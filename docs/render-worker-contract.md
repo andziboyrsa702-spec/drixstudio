@@ -16,7 +16,7 @@ Supabase Edge Functions should enqueue or coordinate work, not run long FFmpeg t
 6. Render to MP4 using FFmpeg in isolated temporary storage. Never interpolate user-provided strings into a shell command; pass arguments as an argv array.
 7. Stream the completed file from disk into the private `project-exports` bucket under `<project-uuid>/<job-uuid>.mp4`; do not read the entire export into memory.
 8. Update the job using a server-only Supabase service-role credential: set `status = 'succeeded'`, `progress = 100`, output path/MIME/size, and `finished_at`. On error, set `status = 'failed'`, a safe user-facing `error_message`, and `finished_at`.
-9. Clean temporary files and signed URLs. Apply retry limits and make uploads/updates idempotent. Migration 007 recovers abandoned jobs after the lease expires and marks jobs failed after the retry limit.
+9. Clean temporary files and signed URLs. Apply retry limits and make uploads/updates idempotent. Migration 007 recovers abandoned jobs after the lease expires and marks jobs failed after the retry limit. Migration 011 moves project-membership and role-check helpers into a non-exposed `private` schema so they remain usable by RLS policies without appearing as public RPC endpoints.
 
 ## Security requirements
 
