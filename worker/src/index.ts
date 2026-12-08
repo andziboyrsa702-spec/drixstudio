@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
-import { mkdtemp, mkdir, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -14,7 +14,82 @@ type RenderJob = {
   input_timeline: unknown;
   output_bucket: "project-exports";
 };
-type TimelineClip = { assetId: string; trimStart: number; trimEnd: number };
+
+type ClipTransform = {
+  scale?: number;
+  x?: number;
+  y?: number;
+  rotation?: number;
+  opacity?: number;
+  flipH?: boolean;
+};
+
+type ClipColorGrade = {
+  exposure?: number;
+  contrast?: number;
+  saturation?: number;
+  temperature?: number;
+  tint?: number;
+  highlights?: number;
+  shadows?: number;
+};
+
+type ClipAudioSettings = {
+  volume?: number;
+  muted?: boolean;
+  fadeIn?: number;
+  fadeOut?: number;
+};
+
+type CaptionCue = {
+  start: number;
+  end: number;
+  speaker?: string;
+  text: string;
+};
+
+type OverlayLayer = {
+  assetId: string;
+  x?: number;
+  y?: number;
+  scale?: number;
+  opacity?: number;
+};
+
+type AudioTrackClip = {
+  assetId: string;
+  volume?: number;
+  duckOnSpeech?: boolean;
+  muted?: boolean;
+};
+
+type SequenceMeta = {
+  aspectRatio?: "16:9" | "9:16" | "4:5" | "1:1";
+  fps?: number;
+  resolution?: "720p" | "1080p" | "1440p" | "4k";
+  captions?: CaptionCue[];
+  captionStyle?: {
+    fontSize?: number;
+    position?: "bottom" | "center" | "top";
+    background?: boolean;
+    uppercase?: boolean;
+  };
+  overlays?: OverlayLayer[];
+  musicTracks?: AudioTrackClip[];
+};
+
+type TimelineClip = {
+  assetId: string;
+  trimStart: number;
+  trimEnd: number;
+  speed: number;
+  transitionIn: "none" | "cross-dissolve" | "dip-to-black";
+  transform: ClipTransform;
+  color: ClipColorGrade;
+  audio: ClipAudioSettings;
+  sequenceMeta?: SequenceMeta;
+};
+
 type MediaAsset = {
   id: string;
   project_id: string;
@@ -24,7 +99,11 @@ type MediaAsset = {
   mime_type: string | null;
   size_bytes: number | null;
 };
-type Probe = { streams: Array<{ codec_type?: string; width?: number; height?: number; duration?: string }> ; format?: { duration?: string } };
+
+type Probe = {
+  streams: Array<{ codec_type?: string; width?: number; height?: number; duration?: string }>;
+  format?: { duration?: string };
+};
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -50,17 +129,26 @@ function numberEnv(name: string, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
 function run(command: string, args: string[], timeout = timeoutMs): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), timeout);
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => { stdout += chunk; });
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      stdout += chunk;
+    });
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
       stderr = (stderr + chunk).slice(-12000);
     });
-    child.on("error", error => { clearTimeout(timer); reject(error); });
+    child.on("error", error => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.on("close", code => {
       clearTimeout(timer);
       if (code === 0) resolve(stdout);
@@ -74,9 +162,14 @@ async function probe(file: string): Promise<Probe> {
   return JSON.parse(raw) as Probe;
 }
 
-async function downloadAsset(asset: MediaAsset, directory: string, index: number): Promise<string> {
-  if (asset.bucket_id !== "project-media" || asset.media_type !== "video") {
-    throw new Error("Only video assets in the project's private media bucket can be exported.");
+async function downloadAsset(
+  asset: MediaAsset,
+  directory: string,
+  prefix: string,
+  allowedTypes: string[]
+): Promise<string> {
+  if (asset.bucket_id !== "project-media" || !allowedTypes.includes(asset.media_type)) {
+    throw new Error(`Unsupported asset type "${asset.media_type}" for ${prefix}.`);
   }
   if (!asset.object_path || asset.object_path.startsWith("/") || asset.object_path.split("/").includes("..")) {
     throw new Error("A source media path is invalid.");
@@ -98,7 +191,10 @@ async function downloadAsset(asset: MediaAsset, directory: string, index: number
     throw new Error("A source media file exceeds the worker size limit.");
   }
 
-  const destination = join(directory, `source-${index}-${basename(asset.object_path).replace(/[^a-zA-Z0-9._-]/g, "_")}`);
+  const destination = join(
+    directory,
+    `${prefix}-${basename(asset.object_path).replace(/[^a-zA-Z0-9._-]/g, "_")}`
+  );
   let receivedBytes = 0;
   const sizeGuard = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -121,7 +217,10 @@ async function downloadAsset(asset: MediaAsset, directory: string, index: number
 }
 
 async function updateJob(jobId: string, values: Record<string, unknown>) {
-  const { error } = await db.from("render_jobs").update({ ...values, updated_at: new Date().toISOString() }).eq("id", jobId);
+  const { error } = await db
+    .from("render_jobs")
+    .update({ ...values, updated_at: new Date().toISOString() })
+    .eq("id", jobId);
   if (error) throw new Error(`Could not update render job: ${error.message}`);
 }
 
@@ -132,16 +231,235 @@ function parseTimeline(value: unknown): TimelineClip[] {
   return value.map((item, index) => {
     if (!item || typeof item !== "object") throw new Error(`Clip ${index + 1} is invalid.`);
     const clip = item as Record<string, unknown>;
-    if (typeof clip.assetId !== "string" ||
-        typeof clip.trimStart !== "number" || !Number.isFinite(clip.trimStart) ||
-        typeof clip.trimEnd !== "number" || !Number.isFinite(clip.trimEnd) ||
-        clip.trimStart < 0 || clip.trimEnd <= clip.trimStart) {
+    if (
+      typeof clip.assetId !== "string" ||
+      typeof clip.trimStart !== "number" ||
+      !Number.isFinite(clip.trimStart) ||
+      typeof clip.trimEnd !== "number" ||
+      !Number.isFinite(clip.trimEnd) ||
+      clip.trimStart < 0 ||
+      clip.trimEnd <= clip.trimStart
+    ) {
       throw new Error(`Clip ${index + 1} has invalid trim points.`);
     }
     const duration = clip.trimEnd - clip.trimStart;
     if (duration > maxClipSeconds) throw new Error(`Clip ${index + 1} exceeds the maximum clip duration.`);
-    return { assetId: clip.assetId, trimStart: clip.trimStart, trimEnd: clip.trimEnd };
+    const speedRaw = typeof clip.speed === "number" && Number.isFinite(clip.speed) ? clip.speed : 1;
+    const transitionRaw =
+      clip.transitionIn === "cross-dissolve" || clip.transitionIn === "dip-to-black"
+        ? clip.transitionIn
+        : "none";
+    return {
+      assetId: clip.assetId,
+      trimStart: clip.trimStart,
+      trimEnd: clip.trimEnd,
+      speed: clamp(speedRaw, 0.25, 4),
+      transitionIn: transitionRaw,
+      transform: (clip.transform && typeof clip.transform === "object" ? clip.transform : {}) as ClipTransform,
+      color: (clip.color && typeof clip.color === "object" ? clip.color : {}) as ClipColorGrade,
+      audio: (clip.audio && typeof clip.audio === "object" ? clip.audio : {}) as ClipAudioSettings,
+      sequenceMeta:
+        clip.sequenceMeta && typeof clip.sequenceMeta === "object"
+          ? (clip.sequenceMeta as SequenceMeta)
+          : undefined
+    };
   });
+}
+
+function resolveDimensions(
+  resolution: SequenceMeta["resolution"],
+  aspectRatio: SequenceMeta["aspectRatio"]
+): { width: number; height: number } {
+  const shortSide =
+    resolution === "720p" ? 720 : resolution === "1440p" ? 1440 : resolution === "4k" ? 2160 : 1080;
+  let w = 1920;
+  let h = 1080;
+  if (aspectRatio === "9:16") {
+    w = shortSide;
+    h = Math.round((shortSide * 16) / 9);
+  } else if (aspectRatio === "4:5") {
+    w = shortSide;
+    h = Math.round((shortSide * 5) / 4);
+  } else if (aspectRatio === "1:1") {
+    w = shortSide;
+    h = shortSide;
+  } else {
+    h = shortSide;
+    w = Math.round((shortSide * 16) / 9);
+  }
+  // libx264 requires even dimensions
+  return { width: w - (w % 2), height: h - (h % 2) };
+}
+
+function buildAtempoChain(speed: number): string[] {
+  const filters: string[] = [];
+  let remaining = speed;
+  while (remaining > 2.0) {
+    filters.push("atempo=2.0");
+    remaining /= 2.0;
+  }
+  while (remaining < 0.5) {
+    filters.push("atempo=0.5");
+    remaining /= 0.5;
+  }
+  if (Math.abs(remaining - 1) > 0.001) {
+    filters.push(`atempo=${remaining.toFixed(4)}`);
+  }
+  return filters;
+}
+
+function buildClipVideoFilters(
+  clip: TimelineClip,
+  width: number,
+  height: number,
+  fps: number,
+  clipOutDuration: number
+): string {
+  const filters: string[] = [];
+
+  // Speed
+  if (Math.abs(clip.speed - 1) > 0.001) {
+    filters.push(`setpts=PTS/${clip.speed.toFixed(4)}`);
+  }
+
+  // Fit source to target frame first, then apply zoom/pan transform
+  const scalePct = clamp(clip.transform.scale ?? 100, 25, 250);
+  const posX = clamp(clip.transform.x ?? 0, -50, 50);
+  const posY = clamp(clip.transform.y ?? 0, -50, 50);
+  const rotation = clamp(clip.transform.rotation ?? 0, -180, 180);
+
+  if (scalePct > 100) {
+    const sw = Math.round((width * scalePct) / 100);
+    const sh = Math.round((height * scalePct) / 100);
+    const maxOffsetX = Math.max(0, sw - width);
+    const maxOffsetY = Math.max(0, sh - height);
+    const cropX = Math.round(clamp(maxOffsetX / 2 - (posX / 100) * width, 0, maxOffsetX));
+    const cropY = Math.round(clamp(maxOffsetY / 2 - (posY / 100) * height, 0, maxOffsetY));
+    filters.push(
+      `scale=${sw}:${sh}:force_original_aspect_ratio=increase`,
+      `crop=${sw}:${sh}`,
+      `crop=${width}:${height}:${cropX}:${cropY}`
+    );
+  } else {
+    const sw = Math.max(2, Math.round((width * scalePct) / 100) & ~1);
+    const sh = Math.max(2, Math.round((height * scalePct) / 100) & ~1);
+    const padX = Math.round(clamp((width - sw) / 2 + (posX / 100) * width, 0, width - sw));
+    const padY = Math.round(clamp((height - sh) / 2 + (posY / 100) * height, 0, height - sh));
+    filters.push(
+      `scale=${sw}:${sh}:force_original_aspect_ratio=decrease`,
+      `pad=${width}:${height}:${padX}:${padY}:black`
+    );
+  }
+
+  if (clip.transform.flipH) {
+    filters.push("hflip");
+  }
+  if (Math.abs(rotation) > 0.1) {
+    const rad = (rotation * Math.PI) / 180;
+    filters.push(`rotate=${rad.toFixed(4)}:fillcolor=black:ow=${width}:oh=${height}`);
+  }
+
+  // Real Color Grading (exposure, contrast, saturation, temperature, tint, highlights, shadows)
+  const exposure = clamp(clip.color.exposure ?? 0, -100, 100);
+  const contrast = clamp(clip.color.contrast ?? 0, -100, 100);
+  const saturation = clamp(clip.color.saturation ?? 0, -100, 100);
+  const temperature = clamp(clip.color.temperature ?? 0, -100, 100);
+  const tint = clamp(clip.color.tint ?? 0, -100, 100);
+  const highlights = clamp(clip.color.highlights ?? 0, -100, 100);
+  const shadows = clamp(clip.color.shadows ?? 0, -100, 100);
+
+  if (exposure !== 0 || contrast !== 0 || saturation !== 0) {
+    const b = clamp(exposure / 200, -0.5, 0.5).toFixed(3);
+    const c = clamp(1 + contrast / 100, 0.2, 2.0).toFixed(3);
+    const s = clamp(1 + saturation / 100, 0.0, 2.5).toFixed(3);
+    filters.push(`eq=brightness=${b}:contrast=${c}:saturation=${s}`);
+  }
+
+  if (temperature !== 0 || tint !== 0 || highlights !== 0 || shadows !== 0) {
+    const rm = clamp(temperature / 250, -0.4, 0.4).toFixed(3);
+    const bm = clamp(-temperature / 250, -0.4, 0.4).toFixed(3);
+    const gm = clamp(tint / 250, -0.4, 0.4).toFixed(3);
+    const rs = clamp(shadows / 350, -0.3, 0.3).toFixed(3);
+    const rh = clamp(highlights / 350, -0.3, 0.3).toFixed(3);
+    filters.push(
+      `colorbalance=rm=${rm}:gm=${gm}:bm=${bm}:rs=${rs}:gs=${rs}:bs=${rs}:rh=${rh}:gh=${rh}:bh=${rh}`
+    );
+  }
+
+  // Opacity fade / Dip-to-black / Cross-dissolve transition in
+  if (clip.transitionIn === "dip-to-black" || clip.transitionIn === "cross-dissolve") {
+    const fadeDur = Math.min(0.6, clipOutDuration / 3);
+    filters.push(`fade=t=in:st=0:d=${fadeDur.toFixed(2)}`);
+  }
+
+  filters.push(`fps=${fps}`, "setsar=1", "format=yuv420p");
+  return filters.join(",");
+}
+
+function buildClipAudioFilters(clip: TimelineClip, clipOutDuration: number): string {
+  const filters: string[] = [];
+  if (Math.abs(clip.speed - 1) > 0.001) {
+    filters.push(...buildAtempoChain(clip.speed));
+  }
+  const muted = Boolean(clip.audio.muted);
+  const vol = muted ? 0 : clamp(clip.audio.volume ?? 1, 0, 2);
+  if (Math.abs(vol - 1) > 0.001) {
+    filters.push(`volume=${vol.toFixed(3)}`);
+  }
+  const fadeIn = clamp(clip.audio.fadeIn ?? 0, 0, clipOutDuration / 2);
+  const fadeOut = clamp(clip.audio.fadeOut ?? 0, 0, clipOutDuration / 2);
+  if (fadeIn > 0.05) {
+    filters.push(`afade=t=in:st=0:d=${fadeIn.toFixed(2)}`);
+  }
+  if (fadeOut > 0.05) {
+    const st = Math.max(0, clipOutDuration - fadeOut);
+    filters.push(`afade=t=out:st=${st.toFixed(2)}:d=${fadeOut.toFixed(2)}`);
+  }
+  filters.push("aresample=48000");
+  return filters.join(",");
+}
+
+function formatAssTime(seconds: number): string {
+  const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const cs = Math.floor((safe % 1) * 100);
+  const total = Math.floor(safe);
+  const s = total % 60;
+  const m = Math.floor(total / 60) % 60;
+  const h = Math.floor(total / 3600);
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+}
+
+function buildAssSubtitles(
+  captions: CaptionCue[],
+  width: number,
+  height: number,
+  style?: SequenceMeta["captionStyle"]
+): string {
+  const fontSize = Math.round(((style?.fontSize ?? 18) / 18) * Math.max(28, height * 0.042));
+  const alignment = style?.position === "top" ? 8 : style?.position === "center" ? 5 : 2;
+  const borderStyle = style?.background === false ? 1 : 3;
+  const header = [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    `PlayResX: ${width}`,
+    `PlayResY: ${height}`,
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    `Style: Default,DejaVu Sans,${fontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H99000000,-1,0,0,0,100,100,0,0,${borderStyle},2,0,${alignment},40,40,48,1`,
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+  ];
+  const events = captions
+    .filter(c => typeof c.text === "string" && c.text.trim().length > 0 && c.end > c.start)
+    .map(c => {
+      const prefix = c.speaker ? `${c.speaker}: ` : "";
+      const rawText = (prefix + c.text).replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
+      const finalText = style?.uppercase ? rawText.toUpperCase() : rawText;
+      return `Dialogue: 0,${formatAssTime(c.start)},${formatAssTime(c.end)},Default,,0,0,0,,${finalText}`;
+    });
+  return [...header, ...events, ""].join("\n");
 }
 
 async function renderJob(job: RenderJob) {
@@ -149,63 +467,161 @@ async function renderJob(job: RenderJob) {
   let uploadedPath: string | undefined;
   try {
     const clips = parseTimeline(job.input_timeline);
-    const totalDuration = clips.reduce((sum, clip) => sum + clip.trimEnd - clip.trimStart, 0);
+    const meta = clips[0]?.sequenceMeta;
+    const { width, height } = resolveDimensions(meta?.resolution, meta?.aspectRatio);
+    const fps = [24, 25, 30, 50, 60].includes(meta?.fps ?? 30) ? (meta?.fps as number) : 30;
+
+    const totalDuration = clips.reduce((sum, clip) => sum + (clip.trimEnd - clip.trimStart) / clip.speed, 0);
     if (totalDuration > maxTotalSeconds) throw new Error("The sequence exceeds the maximum export duration.");
 
-    const assetIds = [...new Set(clips.map(clip => clip.assetId))];
+    const overlayLayer = meta?.overlays?.[0];
+    const musicTrack = meta?.musicTracks?.[0];
+    const assetIds = [
+      ...new Set([
+        ...clips.map(clip => clip.assetId),
+        ...(overlayLayer?.assetId ? [overlayLayer.assetId] : []),
+        ...(musicTrack?.assetId && !musicTrack.muted ? [musicTrack.assetId] : [])
+      ])
+    ];
+
     const { data: assets, error: assetError } = await db
       .from("media_assets")
       .select("id, project_id, bucket_id, object_path, media_type, mime_type, size_bytes")
       .eq("project_id", job.project_id)
       .in("id", assetIds);
     if (assetError || !assets || assets.length !== assetIds.length) {
-      throw new Error("One or more source clips are missing or do not belong to this project.");
+      throw new Error("One or more source assets are missing or do not belong to this project.");
     }
     const byId = new Map((assets as MediaAsset[]).map(asset => [asset.id, asset]));
+    const downloadedCache = new Map<string, string>();
     const intermediateFiles: string[] = [];
 
+    // Pass 1: Render each clip with trim, speed, transform, color grade, transition and audio mix
     for (let i = 0; i < clips.length; i++) {
       const clip = clips[i];
       const asset = byId.get(clip.assetId);
       if (!asset) throw new Error("A source clip is not available in this project.");
-      if (asset.size_bytes !== null && asset.size_bytes > maxSourceBytes) {
-        throw new Error("A source media file exceeds the worker size limit.");
+
+      let source = downloadedCache.get(asset.id);
+      if (!source) {
+        source = await downloadAsset(asset, workDir, `video-${i}`, ["video"]);
+        downloadedCache.set(asset.id, source);
       }
-      const source = await downloadAsset(asset, workDir, i);
+
       const sourceProbe = await probe(source);
       const video = sourceProbe.streams.find(stream => stream.codec_type === "video");
       if (!video) throw new Error("A source file does not contain a video stream.");
       const sourceDuration = Number(video.duration || sourceProbe.format?.duration || 0);
-      if (sourceDuration > 0 && clip.trimEnd > sourceDuration + 0.25) {
+      if (sourceDuration > 0 && clip.trimEnd > sourceDuration + 0.5) {
         throw new Error(`Clip ${i + 1} ends beyond the source media duration.`);
       }
+
       const hasAudio = sourceProbe.streams.some(stream => stream.codec_type === "audio");
       const intermediate = join(workDir, `clip-${i}.mp4`);
-      const duration = clip.trimEnd - clip.trimStart;
-      const args = ["-y", "-ss", String(clip.trimStart), "-i", source];
-      if (!hasAudio) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000");
+      const srcDuration = clip.trimEnd - clip.trimStart;
+      const outDuration = srcDuration / clip.speed;
+
+      const vf = buildClipVideoFilters(clip, width, height, fps, outDuration);
+      const af = buildClipAudioFilters(clip, outDuration);
+
+      const args = ["-y", "-ss", String(clip.trimStart), "-t", String(srcDuration), "-i", source];
+      if (!hasAudio) {
+        args.push("-f", "lavfi", "-t", String(outDuration), "-i", "anullsrc=channel_layout=stereo:sample_rate=48000");
+      }
       args.push(
-        "-t", String(duration),
         "-map", "0:v:0",
         "-map", hasAudio ? "0:a:0" : "1:a:0",
-        "-vf", "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,setsar=1,format=yuv420p",
-        "-af", "aresample=48000",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+        "-vf", vf,
+        "-af", af,
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-        "-movflags", "+faststart", intermediate
+        "-movflags", "+faststart",
+        intermediate
       );
       await run("ffmpeg", args);
       intermediateFiles.push(intermediate);
-      await updateJob(job.id, { progress: Math.min(85, 5 + Math.round(((i + 1) / clips.length) * 75)) });
+      await updateJob(job.id, { progress: Math.min(72, 5 + Math.round(((i + 1) / clips.length) * 65)) });
     }
 
+    // Pass 2: Concatenate clips
     const concatFile = join(workDir, "concat.txt");
     const concatLines = intermediateFiles.map(file => `file '${file.replace(/'/g, "'\\''")}'`);
-    await import("node:fs/promises").then(fs => fs.writeFile(concatFile, concatLines.join("\n"), "utf8"));
-    const outputFile = join(workDir, "export.mp4");
-    await run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", concatFile, "-c", "copy", "-movflags", "+faststart", outputFile]);
+    await writeFile(concatFile, concatLines.join("\n"), "utf8");
+    const baseMaster = join(workDir, "base-master.mp4");
+    await run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", concatFile, "-c", "copy", baseMaster]);
+
+    // Pass 3: Apply sequence-level V2 transparent logo overlay, burned-in captions and A2 music mix
+    const hasOverlay = Boolean(overlayLayer?.assetId && byId.get(overlayLayer.assetId)?.media_type === "image");
+    const hasMusic = Boolean(musicTrack?.assetId && !musicTrack.muted && byId.get(musicTrack.assetId)?.media_type === "audio");
+    const validCaptions = (meta?.captions ?? []).filter(c => c.text?.trim() && c.end > c.start);
+    const hasCaptions = validCaptions.length > 0;
+
+    let outputFile = baseMaster;
+    if (hasOverlay || hasMusic || hasCaptions) {
+      outputFile = join(workDir, "export.mp4");
+      const finalArgs = ["-y", "-i", baseMaster];
+      const filterParts: string[] = [];
+      let vChain = "[0:v]";
+      let aChain = "[0:a]";
+      let nextInput = 1;
+
+      if (hasOverlay && overlayLayer) {
+        const logoAsset = byId.get(overlayLayer.assetId)!;
+        const logoPath = await downloadAsset(logoAsset, workDir, "logo", ["image"]);
+        finalArgs.push("-i", logoPath);
+        const logoIdx = nextInput++;
+        const targetLogoW = Math.max(16, Math.round((width * clamp(overlayLayer.scale ?? 16, 5, 60)) / 100));
+        const alpha = clamp((overlayLayer.opacity ?? 90) / 100, 0.05, 1).toFixed(3);
+        const posX = clamp(overlayLayer.x ?? 82, 0, 100) / 100;
+        const posY = clamp(overlayLayer.y ?? 12, 0, 100) / 100;
+        filterParts.push(
+          `[${logoIdx}:v]scale=${targetLogoW}:-1,format=rgba,colorchannelmixer=aa=${alpha}[logo_rgba]`,
+          `${vChain}[logo_rgba]overlay=x=(W*${posX.toFixed(3)}-w/2):y=(H*${posY.toFixed(3)}-h/2):format=auto[v_logo]`
+        );
+        vChain = "[v_logo]";
+      }
+
+      if (hasCaptions) {
+        const assPath = join(workDir, "captions.ass");
+        await writeFile(assPath, buildAssSubtitles(validCaptions, width, height, meta?.captionStyle), "utf8");
+        const escapedAss = assPath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+        filterParts.push(`${vChain}ass='${escapedAss}'[v_cc]`);
+        vChain = "[v_cc]";
+      }
+
+      if (hasMusic && musicTrack) {
+        const musicAsset = byId.get(musicTrack.assetId)!;
+        const musicPath = await downloadAsset(musicAsset, workDir, "music", ["audio"]);
+        finalArgs.push("-stream_loop", "-1", "-i", musicPath);
+        const musicIdx = nextInput++;
+        const rawVol = clamp(musicTrack.volume ?? 0.4, 0, 1);
+        const effectiveVol = musicTrack.duckOnSpeech ? rawVol * 0.35 : rawVol;
+        filterParts.push(
+          `[${musicIdx}:a]aresample=48000,volume=${effectiveVol.toFixed(3)}[bg_music]`,
+          `${aChain}[bg_music]amix=inputs=2:duration=first:dropout_transition=2[a_mix]`
+        );
+        aChain = "[a_mix]";
+      }
+
+      finalArgs.push(
+        "-filter_complex", filterParts.join(";"),
+        "-map", vChain,
+        "-map", aChain,
+        "-c:v", hasOverlay || hasCaptions ? "libx264" : "copy",
+        ...(hasOverlay || hasCaptions ? ["-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p"] : []),
+        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+        "-movflags", "+faststart",
+        outputFile
+      );
+      await run("ffmpeg", finalArgs);
+    }
+
+    await updateJob(job.id, { progress: 90 });
+
     const outputStat = await stat(outputFile);
-    if (outputStat.size <= 0 || outputStat.size > maxOutputBytes) throw new Error("The rendered export exceeds the output size limit.");
+    if (outputStat.size <= 0 || outputStat.size > maxOutputBytes) {
+      throw new Error("The rendered export exceeds the output size limit.");
+    }
 
     const objectPath = `${job.project_id}/${job.id}.mp4`;
     const uploadUrl = new URL(
@@ -231,9 +647,13 @@ async function renderJob(job: RenderJob) {
     uploadedPath = objectPath;
 
     await updateJob(job.id, {
-      status: "succeeded", progress: 100, output_path: objectPath,
-      output_mime_type: "video/mp4", output_size_bytes: outputStat.size,
-      error_message: null, finished_at: new Date().toISOString()
+      status: "succeeded",
+      progress: 100,
+      output_path: objectPath,
+      output_mime_type: "video/mp4",
+      output_size_bytes: outputStat.size,
+      error_message: null,
+      finished_at: new Date().toISOString()
     });
     console.log(JSON.stringify({ event: "render_succeeded", jobId: job.id, bytes: outputStat.size }));
   } catch (error) {
@@ -242,7 +662,8 @@ async function renderJob(job: RenderJob) {
     }
     const safeMessage = error instanceof Error ? error.message.slice(0, 500) : "The export failed unexpectedly.";
     await updateJob(job.id, {
-      status: "failed", error_message: safeMessage,
+      status: "failed",
+      error_message: safeMessage,
       finished_at: new Date().toISOString()
     });
     console.error(JSON.stringify({ event: "render_failed", jobId: job.id, error: safeMessage }));
@@ -257,12 +678,21 @@ async function poll() {
   if (data) await renderJob(data as RenderJob);
 }
 
-process.on("SIGINT", () => { stopping = true; });
-process.on("SIGTERM", () => { stopping = true; });
+process.on("SIGINT", () => {
+  stopping = true;
+});
+process.on("SIGTERM", () => {
+  stopping = true;
+});
 
 console.log(JSON.stringify({ event: "worker_started", workerId }));
 while (!stopping) {
-  try { await poll(); }
-  catch (error) { console.error(JSON.stringify({ event: "worker_error", message: error instanceof Error ? error.message : "Unknown error" })); }
+  try {
+    await poll();
+  } catch (error) {
+    console.error(
+      JSON.stringify({ event: "worker_error", message: error instanceof Error ? error.message : "Unknown error" })
+    );
+  }
   if (!stopping) await new Promise(resolve => setTimeout(resolve, pollMs));
 }

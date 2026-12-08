@@ -21,25 +21,19 @@ export default async function EditorIndexPage() {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Video Editor"
-      sectionSubtitle="Create a production project to launch the non-linear editing workstation"
     >
-      <div className="mx-auto mt-12 max-w-lg rounded-[4px] border border-[#222730] bg-[#111317] p-8 text-center">
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[4px] border border-[#2b313d] bg-[#16191f] text-[#e0a130]">
-          <Film className="h-5 w-5" />
-        </div>
-        <h2 className="mt-4 text-[16px] font-semibold text-[#eceef2]">
-          No project selected for editing
-        </h2>
-        <p className="mt-1.5 text-[12.5px] text-[#8d96a5]">
-          Create your first project to upload footage, arrange clips on the multi-track timeline and
-          export MP4 masters.
+      <div className="mx-auto mt-14 max-w-md rounded-xl border border-[#222222] bg-[#121212] p-8 text-center">
+        <Film className="mx-auto h-7 w-7 text-[#666666]" />
+        <h2 className="mt-4 text-[16px] font-medium text-white">No project open</h2>
+        <p className="mt-1.5 text-[13px] text-[#7a7a7a]">
+          Create a project to import footage, edit on the timeline and export MP4 masters.
         </p>
         <Link
           href="/projects?new=1"
-          className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-[#e0a130] px-4 text-[12.5px] font-semibold text-[#0b0c0e] hover:bg-[#f0b94e]"
+          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-4 text-[13px] font-medium text-[#0a0a0a] hover:bg-white"
         >
           <Plus className="h-4 w-4" />
-          Create Project
+          New project
         </Link>
       </div>
     </StudioShell>
