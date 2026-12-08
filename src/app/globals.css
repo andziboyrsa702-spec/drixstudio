@@ -13,3 +13,18 @@
 
 .editor-head-actions{display:flex;align-items:center;gap:7px}.editor-export{height:32px;padding:0 11px;display:flex;align-items:center;gap:7px;border:1px solid #a4c94d;background:#d6ff62;color:#101509;font-size:10px;font-weight:700;cursor:pointer}.editor-export:disabled,.editor-save:disabled{opacity:.45;cursor:not-allowed}.editor-export-status{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #242d2a;margin-top:10px;padding-top:10px;font-size:9px;color:#9eae92}.editor-export-status p{margin:0;color:#e4a79b}.editor-export-status a{color:#d6ff62;text-decoration:none;border:1px solid #4b5c34;padding:7px 10px}
 @media(max-width:430px){.editor-head-actions{gap:5px}.editor-export,.editor-save{padding:0 7px;font-size:9px}.editor-export-status{align-items:flex-start;flex-direction:column}}
+
+
+/* Practical timeline editing controls */
+.editor-tool-button{width:32px;height:32px;display:grid;place-items:center;border:1px solid #35403a;background:#111716;color:#c4cec5;cursor:pointer}
+.editor-tool-button:disabled,.editor-edit-toolbar button:disabled{opacity:.35;cursor:not-allowed}
+.editor-edit-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:14px;padding:9px 0;border-top:1px solid #242d2a;border-bottom:1px solid #242d2a}
+.editor-edit-toolbar button{height:29px;display:flex;align-items:center;gap:6px;padding:0 9px;border:1px solid #35403a;background:#131918;color:#d1d9d1;font-size:9px;cursor:pointer}
+.editor-edit-toolbar button:hover:not(:disabled){border-color:#829b55;color:#e9f3df}
+.editor-edit-toolbar button svg{color:var(--accent)}
+.editor-edit-toolbar kbd{font:inherit;font-size:8px;color:#9eaa9f;border:1px solid #465047;padding:2px 4px}
+.editor-edit-toolbar>span{margin-left:auto;color:#748078;font-size:9px}
+.editor-ruler{overflow:hidden;gap:10px}
+.editor-ruler span{flex:1;min-width:0}
+.editor-clip{flex:0 1 auto}
+@media(max-width:620px){.editor-edit-toolbar{gap:5px}.editor-edit-toolbar button{padding:0 6px}.editor-edit-toolbar>span{width:100%;margin:3px 0 0}}
