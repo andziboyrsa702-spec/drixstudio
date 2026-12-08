@@ -65,3 +65,50 @@ export async function POST(request: Request) {
     message: "Export queued. A separately deployed render worker is required to process this job."
   }, { status: 202 });
 }
+
+
+export async function GET(request: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to view export status." }, { status: 401 });
+  }
+
+  const projectId = new URL(request.url).searchParams.get("projectId") ?? "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
+    return NextResponse.json({ error: "A valid project ID is required." }, { status: 400 });
+  }
+
+  const { data: job, error } = await supabase
+    .from("render_jobs")
+    .select("id, status, progress, output_bucket, output_path, error_message, created_at, finished_at")
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    return NextResponse.json({ error: "Could not load export status." }, { status: 500 });
+  }
+  if (!job) return NextResponse.json({ job: null });
+
+  let downloadUrl: string | null = null;
+  if (job.status === "succeeded" && job.output_path) {
+    const { data: signed, error: signedError } = await supabase.storage
+      .from(job.output_bucket)
+      .createSignedUrl(job.output_path, 3600);
+    if (!signedError) downloadUrl = signed?.signedUrl ?? null;
+  }
+
+  return NextResponse.json({
+    job: {
+      id: job.id,
+      status: job.status,
+      progress: job.progress,
+      errorMessage: job.error_message,
+      downloadUrl,
+      createdAt: job.created_at,
+      finishedAt: job.finished_at
+    }
+  }, { headers: { "Cache-Control": "no-store" } });
+}
