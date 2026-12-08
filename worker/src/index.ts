@@ -175,10 +175,26 @@ async function renderJob(job: RenderJob) {
     if (outputStat.size <= 0 || outputStat.size > maxOutputBytes) throw new Error("The rendered export exceeds the output size limit.");
 
     const objectPath = `${job.project_id}/${job.id}.mp4`;
-    const { error: uploadError } = await db.storage.from(job.output_bucket).upload(objectPath, createReadStream(outputFile), {
-      contentType: "video/mp4", upsert: true
-    });
-    if (uploadError) throw new Error("The rendered MP4 could not be uploaded to project storage.");
+    const uploadUrl = new URL(
+      `/storage/v1/object/${job.output_bucket}/${objectPath.split("/").map(encodeURIComponent).join("/")}`,
+      supabaseUrl
+    );
+    const uploadStream = Readable.toWeb(createReadStream(outputFile));
+    const uploadResponse = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        apikey: serviceKey,
+        "Content-Type": "video/mp4",
+        "x-upsert": "true"
+      },
+      body: uploadStream,
+      duplex: "half"
+    } as RequestInit & { duplex: "half" });
+    if (!uploadResponse.ok) {
+      const detail = (await uploadResponse.text()).slice(0, 1000);
+      throw new Error(`The rendered MP4 could not be uploaded (HTTP ${uploadResponse.status}): ${detail}`);
+    }
     uploadedPath = objectPath;
 
     await updateJob(job.id, {
