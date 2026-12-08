@@ -1,0 +1,20 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET(request: NextRequest) {
+  const requestUrl = new URL(request.url);
+  const code = requestUrl.searchParams.get("code");
+
+  if (!code) {
+    return NextResponse.redirect(new URL("/login?error=Email%20confirmation%20link%20is%20invalid%20or%20expired", requestUrl.origin));
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+  if (error) {
+    return NextResponse.redirect(new URL("/login?error=" + encodeURIComponent("Email confirmation failed. Please request a new confirmation email."), requestUrl.origin));
+  }
+
+  return NextResponse.redirect(new URL("/projects", requestUrl.origin));
+}
