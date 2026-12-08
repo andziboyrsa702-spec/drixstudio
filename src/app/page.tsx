@@ -2,11 +2,15 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
+  AudioLines,
   CheckCircle2,
   Clock,
   Download,
   Film,
+  Mic2,
   Plus,
+  Radio,
+  Scissors,
   Upload,
   XCircle
 } from "lucide-react";
@@ -333,52 +337,112 @@ export default async function HomePage() {
         </>
       }
     >
-      <div className="mx-auto max-w-[1380px] space-y-8">
-        {/* Quiet Horizontal Metrics Strip (No Boxed AI KPI Cards) */}
-        <section className="grid grid-cols-2 gap-6 border-b border-[#1f1f1f] pb-6 lg:grid-cols-4">
-          <div>
-            <div className="text-[12px] text-[#757575]">Projects</div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-[22px] font-medium text-white">
+      <div className="mx-auto max-w-[1380px] space-y-7">
+        {/* Apple Pro-App Studio Hero Banner & Quick-Launch Suite */}
+        <section className="studio-panel overflow-hidden rounded-2xl border border-[#242424] p-6">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#202020] pb-5">
+            <div>
+              <p className="text-[12px] font-medium text-[#808080]">DRIX STUDIO Workspace</p>
+              <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-white">
+                Welcome back{displayName ? `, ${displayName}` : ""}
+              </h1>
+              <p className="mt-1 text-[13px] text-[#888888]">
+                Jump straight into a studio module or resume one of your recent productions.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/templates"
+                className="studio-keycap inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-medium text-[#e0e0e0]"
+              >
+                Browse templates
+              </Link>
+              <Link
+                href="/projects?new=1"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white"
+              >
+                <Plus className="h-3.5 w-3.5" /> New production
+              </Link>
+            </div>
+          </div>
+
+          {/* 5 Core Studio Modules Quick-Launch Dock */}
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              { href: projectList[0] ? `/editor/${projectList[0].id}` : "/editor", title: "Video Editor", sub: "Timeline, Grade & Export", icon: Film },
+              { href: "/audio", title: "Audio Studio", sub: "DAW, EQ, Auto-Tune & FX", icon: AudioLines },
+              { href: "/live", title: "Live Broadcast", sub: "Multi-Cam, IP & Record", icon: Radio },
+              { href: "/podcast", title: "Podcast Studio", sub: "Multi-Angle Switcher", icon: Mic2 },
+              { href: "/shorts", title: "Shorts Factory", sub: "9:16 Reframe & Export", icon: Scissors }
+            ].map(mod => {
+              const Icon = mod.icon;
+              return (
+                <Link
+                  key={mod.title}
+                  href={mod.href}
+                  className="studio-card group flex flex-col justify-between rounded-xl p-3.5 transition-colors hover:border-[#424242]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2c2c2c] bg-[#1a1a1a] text-white">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-[#666] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
+                  </div>
+                  <div className="mt-3.5">
+                    <div className="text-[13.5px] font-semibold text-white">{mod.title}</div>
+                    <div className="mt-0.5 text-[11.5px] text-[#808080]">{mod.sub}</div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Quiet Horizontal Metrics Strip */}
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="studio-card rounded-xl p-4">
+            <div className="text-[12px] text-[#808080]">Projects</div>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="text-[24px] font-semibold tracking-tight text-white">
                 {projectList.length}
               </span>
-              <span className="text-[12px] text-[#6e6e6e]">{activeProjects} active</span>
+              <span className="text-[12px] text-[#757575]">{activeProjects} active</span>
             </div>
           </div>
 
-          <div>
-            <div className="text-[12px] text-[#757575]">Media assets</div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-[22px] font-medium text-white">
+          <div className="studio-card rounded-xl p-4">
+            <div className="text-[12px] text-[#808080]">Media assets</div>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="text-[24px] font-semibold tracking-tight text-white">
                 {assetList.length}
               </span>
-              <span className="text-[12px] text-[#6e6e6e]">private files</span>
+              <span className="text-[12px] text-[#757575]">private files</span>
             </div>
           </div>
 
-          <div>
-            <div className="text-[12px] text-[#757575]">Render queue</div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-[22px] font-medium text-white">
+          <div className="studio-card rounded-xl p-4">
+            <div className="text-[12px] text-[#808080]">Render queue</div>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="text-[24px] font-semibold tracking-tight text-white">
                 {queuedOrRunningJobs}
               </span>
-              <span className="text-[12px] text-[#6e6e6e]">
+              <span className="text-[12px] text-[#757575]">
                 {completedJobs.length} exported
               </span>
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between text-[12px] text-[#757575]">
-              <span>Storage</span>
-              <span className="font-mono text-[11px] text-[#6e6e6e]">{storagePercent}%</span>
+          <div className="studio-card rounded-xl p-4">
+            <div className="flex items-center justify-between text-[12px] text-[#808080]">
+              <span>Cloud storage</span>
+              <span className="font-mono text-[11px] text-[#909090]">{storagePercent}%</span>
             </div>
-            <div className="mt-1 font-mono text-[18px] font-medium text-white">
+            <div className="mt-1.5 text-[20px] font-semibold tracking-tight text-white">
               {formatBytes(totalStorageBytes)}
             </div>
-            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#1f1f1f]">
+            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#222222]">
               <div
-                className="h-full rounded-full bg-[#d4d4d4]"
+                className="h-full rounded-full bg-[#e6e6e6]"
                 style={{ width: `${Math.max(2, storagePercent)}%` }}
               />
             </div>
@@ -565,6 +629,17 @@ export default async function HomePage() {
             </div>
           )}
         </section>
+
+        {/* Quiet Platform Legal Footer */}
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1c1c1c] pt-4 text-[11.5px] text-[#6e6e6e]">
+          <span>DRIX STUDIO · Professional Multimedia Production Platform</span>
+          <div className="flex items-center gap-4">
+            <Link href="/legal/terms" className="hover:text-white">Terms &amp; Conditions</Link>
+            <Link href="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
+            <Link href="/legal/cookies" className="hover:text-white">Cookies</Link>
+            <Link href="/settings" className="hover:text-white">Account Settings</Link>
+          </div>
+        </footer>
       </div>
     </StudioShell>
   );

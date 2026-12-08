@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { Film, Plus, Search, Trash2, X } from "lucide-react";
 import { createProject, deleteProject, updateProjectStatus } from "@/app/auth/actions";
 import { parseProjectDescription, PROJECT_TYPE_LABELS, type ProjectType } from "@/lib/types";
@@ -16,6 +17,39 @@ export type ProjectSummary = {
   created_at: string;
   mediaCount: number;
 };
+
+function CreateProjectSubmitButtons({ selectedType }: { selectedType: ProjectType }) {
+  const { pending } = useFormStatus();
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#1f1f1f] pt-4">
+      <button
+        type="submit"
+        name="launch"
+        value="projects"
+        disabled={pending}
+        className="studio-keycap inline-flex h-9 items-center rounded-md px-4 text-[12.5px] font-medium text-[#d4d4d4] hover:text-white disabled:opacity-45 cursor-pointer"
+      >
+        {pending ? "Creating…" : "Create only"}
+      </button>
+      <button
+        type="submit"
+        name="launch"
+        value={
+          selectedType === "podcast"
+            ? "podcast"
+            : selectedType === "audio"
+              ? "audio"
+              : "editor"
+        }
+        disabled={pending}
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-45 cursor-pointer"
+      >
+        <Plus className="h-3.5 w-3.5" />
+        {pending ? "Opening studio…" : "Create & open"}
+      </button>
+    </div>
+  );
+}
 
 export function ProjectsClient({
   projects,
@@ -77,7 +111,7 @@ export function ProjectsClient({
 
       {/* New Project Sheet */}
       {showCreate && (
-        <section className="rounded-xl border border-[#242424] bg-[#131313]">
+        <section className="studio-panel rounded-xl border border-[#242424]">
           <div className="flex items-center justify-between border-b border-[#1f1f1f] px-6 py-4">
             <div>
               <h2 className="text-[14.5px] font-medium text-white">New project</h2>
@@ -188,31 +222,7 @@ export function ProjectsClient({
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#1f1f1f] pt-4">
-              <button
-                type="submit"
-                name="launch"
-                value="projects"
-                className="inline-flex h-9 items-center rounded-md border border-[#2c2c2c] bg-[#1a1a1a] px-4 text-[12.5px] font-medium text-[#d4d4d4] hover:border-[#444444] hover:text-white cursor-pointer"
-              >
-                Create only
-              </button>
-              <button
-                type="submit"
-                name="launch"
-                value={
-                  selectedType === "podcast"
-                    ? "podcast"
-                    : selectedType === "audio"
-                      ? "audio"
-                      : "editor"
-                }
-                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Create & open
-              </button>
-            </div>
+            <CreateProjectSubmitButtons selectedType={selectedType} />
           </form>
         </section>
       )}

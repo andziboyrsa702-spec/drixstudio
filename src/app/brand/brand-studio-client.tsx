@@ -1,8 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Check, Plus, Save, Trash2, UploadCloud } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Image as ImageIcon,
+  Palette,
+  Plus,
+  Trash2,
+  Type,
+  Upload
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatBytes } from "@/lib/timecode";
 
@@ -16,35 +25,37 @@ export type BrandLogoAsset = {
   signedUrl: string | null;
 };
 
-type BrandProfile = {
+type BrandKit = {
   id: string;
   name: string;
   primaryColor: string;
-  secondaryColor: string;
+  accentColor: string;
+  surfaceColor: string;
+  textColor: string;
   fontFamily: string;
-  watermarkCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
-  watermarkOpacity: number;
-  watermarkScale: number;
-  lowerThirdName: string;
   lowerThirdTitle: string;
-  logoAssetId: string | null;
+  lowerThirdSubtitle: string;
+  watermarkPosition: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+  watermarkOpacity: number;
 };
 
-const STORAGE_KEY = "drix_studio_brand_profiles_v1";
+const BRAND_KITS_KEY = "drix_brand_kits_v1";
 
-const DEFAULT_BRAND: BrandProfile = {
-  id: "default-brand",
-  name: "Primary Studio Brand",
-  primaryColor: "#FFFFFF",
-  secondaryColor: "#141414",
-  fontFamily: "Inter",
-  watermarkCorner: "top-right",
-  watermarkOpacity: 85,
-  watermarkScale: 15,
-  lowerThirdName: "Jordan Vance",
-  lowerThirdTitle: "Executive Producer",
-  logoAssetId: null
-};
+const DEFAULT_KITS: BrandKit[] = [
+  {
+    id: "default-cinema",
+    name: "Studio Master Identity",
+    primaryColor: "#F2F2F2",
+    accentColor: "#E5484D",
+    surfaceColor: "#0E0E0E",
+    textColor: "#FFFFFF",
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif",
+    lowerThirdTitle: "DRIX STUDIO",
+    lowerThirdSubtitle: "Executive Production",
+    watermarkPosition: "top-right",
+    watermarkOpacity: 85
+  }
+];
 
 export function BrandStudioClient({
   projects,
@@ -55,88 +66,82 @@ export function BrandStudioClient({
   initialLogos: BrandLogoAsset[];
   userId: string;
 }) {
-  const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
-
+  const [kits, setKits] = useState<BrandKit[]>(DEFAULT_KITS);
+  const [activeKitId, setActiveKitId] = useState(DEFAULT_KITS[0].id);
   const [logos, setLogos] = useState<BrandLogoAsset[]>(initialLogos);
+  const [selectedLogoId, setSelectedLogoId] = useState(initialLogos[0]?.id ?? "");
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
   const [uploading, setUploading] = useState(false);
-  const [statusMsg, setStatusMsg] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
-
-  const [brands, setBrands] = useState<BrandProfile[]>([DEFAULT_BRAND]);
-  const [activeBrandId, setActiveBrandId] = useState<string>(DEFAULT_BRAND.id);
-  const [showChecker, setShowChecker] = useState(false);
-  const [showLowerThird, setShowLowerThird] = useState(true);
+  const [copiedHex, setCopiedHex] = useState("");
+  const [status, setStatus] = useState("Customize brand kits, upload transparent PNG/SVG logos, and preview broadcast overlays.");
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as BrandProfile[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setBrands(parsed);
-          setActiveBrandId(parsed[0].id);
+      const raw = localStorage.getItem(BRAND_KITS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as BrandKit[];
+        if (parsed.length > 0) {
+          setKits(parsed);
+          setActiveKitId(parsed[0].id);
         }
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, []);
 
-  const activeBrand = brands.find(b => b.id === activeBrandId) ?? brands[0];
-  const selectedLogo = logos.find(l => l.id === activeBrand.logoAssetId) ?? logos[0] ?? null;
+  const activeKit = kits.find(k => k.id === activeKitId) ?? kits[0];
+  const selectedLogo = logos.find(l => l.id === selectedLogoId) ?? logos[0] ?? null;
 
-  function updateActiveBrand(patch: Partial<BrandProfile>) {
-    setBrands(prev => prev.map(b => (b.id === activeBrand.id ? { ...b, ...patch } : b)));
+  function persistKits(next: BrandKit[]) {
+    setKits(next);
+    try {
+      localStorage.setItem(BRAND_KITS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
   }
 
-  function saveBrands() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(brands));
-    setStatusMsg("Brand preset saved.");
+  function updateKit(patch: Partial<BrandKit>) {
+    persistKits(kits.map(k => (k.id === activeKit.id ? { ...k, ...patch } : k)));
   }
 
-  function addBrandProfile() {
-    const next: BrandProfile = {
-      ...DEFAULT_BRAND,
+  function handleAddKit() {
+    const created: BrandKit = {
+      ...DEFAULT_KITS[0],
       id: crypto.randomUUID(),
-      name: `Brand ${brands.length + 1}`
+      name: `Brand Kit #${kits.length + 1}`
     };
-    setBrands(prev => [...prev, next]);
-    setActiveBrandId(next.id);
+    persistKits([...kits, created]);
+    setActiveKitId(created.id);
+    setStatus(`Created "${created.name}"`);
   }
 
-  function deleteBrandProfile(id: string) {
-    if (brands.length <= 1) return;
-    const next = brands.filter(b => b.id !== id);
-    setBrands(next);
-    setActiveBrandId(next[0].id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  function handleDeleteKit(id: string) {
+    if (kits.length <= 1) return;
+    const next = kits.filter(k => k.id !== id);
+    persistKits(next);
+    setActiveKitId(next[0].id);
   }
 
-  async function uploadLogo(file: File) {
-    setErrorMsg("");
-    setStatusMsg("");
+  async function handleLogoUpload(file: File) {
     if (!targetProjectId) {
-      setErrorMsg("Create a project first to store logo assets.");
+      setStatus("Create a project first so your logo can be stored in Supabase project media.");
       return;
     }
-    if (!["image/png", "image/webp", "image/jpeg", "image/gif"].includes(file.type)) {
-      setErrorMsg("Upload a transparent PNG, WebP or JPEG logo.");
-      return;
-    }
-
     setUploading(true);
+    setStatus(`Uploading ${file.name}…`);
     try {
       const supabase = createClient();
       const cleaned = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-100);
       const objectPath = `${targetProjectId}/${crypto.randomUUID()}-${cleaned}`;
-      const { error: uploadError } = await supabase.storage
+      const { error: upErr } = await supabase.storage
         .from("project-media")
         .upload(objectPath, file, { contentType: file.type, upsert: false });
-      if (uploadError) throw new Error(uploadError.message);
+      if (upErr) throw new Error(upErr.message);
 
-      const { data: row, error: dbError } = await supabase
+      const { data: row, error: dbErr } = await supabase
         .from("media_assets")
         .insert({
           project_id: targetProjectId,
@@ -146,394 +151,358 @@ export function BrandStudioClient({
           original_filename: file.name,
           media_type: "image",
           mime_type: file.type,
-          size_bytes: file.size
+          size_bytes: file.size,
+          metadata: { folder: "Brand Logos" }
         })
         .select("id, project_id, original_filename, mime_type, size_bytes")
         .single();
-      if (dbError || !row) throw new Error(dbError?.message || "Could not save logo record.");
+      if (dbErr || !row) throw new Error(dbErr?.message || "Database insert failed");
 
       const { data: signed } = await supabase.storage
         .from("project-media")
         .createSignedUrl(objectPath, 3600);
 
-      const newLogo: BrandLogoAsset = {
+      const projName = projects.find(p => p.id === targetProjectId)?.name ?? "Project";
+      const added: BrandLogoAsset = {
         ...row,
-        projectName: projects.find(p => p.id === targetProjectId)?.name ?? "Project",
+        projectName: projName,
         signedUrl: signed?.signedUrl ?? null
       };
-      setLogos(prev => [newLogo, ...prev]);
-      updateActiveBrand({ logoAssetId: newLogo.id });
-      setStatusMsg(`Uploaded "${file.name}" with transparency preserved.`);
-      router.refresh();
+      setLogos(prev => [added, ...prev]);
+      setSelectedLogoId(added.id);
+      setStatus(`Uploaded ${file.name} to Brand Library.`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Logo upload failed.");
+      setStatus(`Upload failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {
       setUploading(false);
     }
   }
 
-  const cornerClass: Record<BrandProfile["watermarkCorner"], string> = {
-    "top-left": "top-5 left-5",
-    "top-right": "top-5 right-5",
-    "bottom-left": "bottom-5 left-5",
-    "bottom-right": "bottom-5 right-5"
-  };
+  function copyColor(hex: string) {
+    void navigator.clipboard.writeText(hex);
+    setCopiedHex(hex);
+    setTimeout(() => setCopiedHex(""), 1400);
+  }
+
+  const wmPosClass =
+    activeKit.watermarkPosition === "top-left"
+      ? "top-4 left-4"
+      : activeKit.watermarkPosition === "top-right"
+        ? "top-4 right-4"
+        : activeKit.watermarkPosition === "bottom-left"
+          ? "bottom-20 left-4"
+          : "bottom-20 right-4";
 
   return (
-    <div className="mx-auto max-w-[1380px] space-y-6">
-      {errorMsg && (
-        <div className="rounded-lg border border-[#4a2020] bg-[#1a1010] px-4 py-2.5 text-[12.5px] text-[#f0a5a5]">
-          {errorMsg}
-        </div>
-      )}
-      {statusMsg && (
-        <div className="rounded-lg border border-[#1f4230] bg-[#0e1f16] px-4 py-2.5 text-[12.5px] text-[#8fd9b2]">
-          {statusMsg}
-        </div>
-      )}
-
-      {/* Brand Selector Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {brands.map(brand => (
+    <div className="mx-auto max-w-[1400px] space-y-5">
+      {/* Brand Kit Switcher Bar */}
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242424] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {kits.map(k => (
             <button
-              key={brand.id}
+              key={k.id}
               type="button"
-              onClick={() => setActiveBrandId(brand.id)}
-              className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12.5px] font-medium cursor-pointer ${
-                brand.id === activeBrand.id
-                  ? "border-[#f2f2f2] bg-[#f2f2f2] text-[#0a0a0a]"
-                  : "border-[#262626] bg-[#141414] text-[#9a9a9a] hover:text-white"
+              onClick={() => setActiveKitId(k.id)}
+              className={`h-8 rounded-md px-3 text-[12.5px] font-medium cursor-pointer ${
+                k.id === activeKit.id
+                  ? "bg-[#f2f2f2] text-[#0a0a0a]"
+                  : "text-[#9a9a9a] hover:bg-[#1e1e1e] hover:text-white"
               }`}
             >
-              {brand.name}
+              {k.name}
             </button>
           ))}
           <button
             type="button"
-            onClick={addBrandProfile}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-dashed border-[#303030] px-3 text-[12px] text-[#8a8a8a] hover:border-[#555555] hover:text-white cursor-pointer"
+            onClick={handleAddKit}
+            className="studio-keycap inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-[12px] text-white cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" /> New brand
+            <Plus className="h-3.5 w-3.5" /> New Brand Kit
           </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {brands.length > 1 && (
+          {kits.length > 1 && (
             <button
               type="button"
-              onClick={() => deleteBrandProfile(activeBrand.id)}
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-[#452222] bg-[#1a1010] px-2.5 text-[12px] text-[#e89598] cursor-pointer"
+              onClick={() => handleDeleteKit(activeKit.id)}
+              className="rounded p-1.5 text-[#757575] hover:text-[#e5484d] cursor-pointer"
+              title="Delete active brand kit"
             >
-              <Trash2 className="h-3.5 w-3.5" /> Remove
+              <Trash2 className="h-3.5 w-3.5" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={saveBrands}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" /> Save preset
-          </button>
         </div>
+
+        <span className="truncate text-[12px] text-[#8a8a8a]">{status}</span>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="space-y-6">
-          {/* Preview Monitor */}
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[13.5px] font-medium text-[#e6e6e6]">Overlay preview</h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowChecker(v => !v)}
-                  className={`rounded-md border px-2.5 py-1 text-[11.5px] cursor-pointer ${
-                    showChecker
-                      ? "border-[#f2f2f2] bg-[#242424] text-white"
-                      : "border-[#2a2a2a] bg-[#161616] text-[#8a8a8a]"
-                  }`}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_1fr]">
+        {/* LEFT: LIVE BROADCAST OVERLAY PREVIEW + LOGOS */}
+        <div className="space-y-5">
+          <section className="studio-panel overflow-hidden rounded-xl border border-[#242424]">
+            <div className="studio-toolbar flex items-center justify-between border-b border-[#222222] px-4 py-2.5">
+              <span className="text-[12.5px] font-medium text-white">Live Broadcast Identity &amp; Safe-Zone Preview</span>
+              {targetProjectId && (
+                <Link
+                  href={`/editor/${targetProjectId}`}
+                  className="text-[12px] font-medium text-[#d4d4d4] hover:text-white"
                 >
-                  Alpha grid
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowLowerThird(v => !v)}
-                  className={`rounded-md border px-2.5 py-1 text-[11.5px] cursor-pointer ${
-                    showLowerThird
-                      ? "border-[#f2f2f2] bg-[#242424] text-white"
-                      : "border-[#2a2a2a] bg-[#161616] text-[#8a8a8a]"
-                  }`}
-                >
-                  Lower third
-                </button>
-              </div>
+                  Open in Video Editor →
+                </Link>
+              )}
             </div>
 
-            <div
-              className={`relative aspect-video w-full overflow-hidden rounded-lg border border-[#242424] ${
-                showChecker ? "checkerboard" : "bg-[#090909]"
-              }`}
-            >
-              <div className="safe-action-guide" />
-              <div className="safe-title-guide" />
+            <div className="studio-well p-4">
+              <div
+                className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#2a2a2a]"
+                style={{ background: "radial-gradient(circle at 50% 40%, #1d1d1d 0%, #090909 100%)" }}
+              >
+                <div className="safe-action-guide" />
+                <div className="safe-title-guide" />
 
-              {selectedLogo?.signedUrl ? (
-                <div
-                  className={`absolute ${cornerClass[activeBrand.watermarkCorner]} pointer-events-none`}
-                  style={{
-                    width: `${activeBrand.watermarkScale}%`,
-                    opacity: activeBrand.watermarkOpacity / 100
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                {/* Live Watermark / Logo Bug */}
+                {selectedLogo?.signedUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={selectedLogo.signedUrl}
                     alt={selectedLogo.original_filename}
-                    className="h-auto w-full object-contain"
+                    className={`absolute max-h-12 max-w-[140px] object-contain ${wmPosClass}`}
+                    style={{ opacity: activeKit.watermarkOpacity / 100 }}
                   />
-                </div>
-              ) : (
-                <div
-                  className={`absolute ${cornerClass[activeBrand.watermarkCorner]} rounded border border-dashed border-[#3a3a3a] px-3 py-1.5 text-[11px] text-[#707070]`}
-                >
-                  Logo placement
-                </div>
-              )}
+                )}
 
-              {showLowerThird && (
-                <div className="absolute bottom-7 left-7 max-w-[65%]">
-                  <div
-                    className="flex items-stretch overflow-hidden rounded border border-white/10 shadow-xl"
-                    style={{ backgroundColor: `${activeBrand.secondaryColor}ee` }}
-                  >
+                {/* Live Broadcast Lower-Third Plate */}
+                <div
+                  className="absolute bottom-6 left-6 flex items-stretch overflow-hidden rounded-md shadow-xl"
+                  style={{
+                    backgroundColor: activeKit.surfaceColor,
+                    fontFamily: activeKit.fontFamily
+                  }}
+                >
+                  <div className="w-1.5" style={{ backgroundColor: activeKit.accentColor }} />
+                  <div className="px-4 py-2.5">
                     <div
-                      className="w-1 shrink-0"
-                      style={{ backgroundColor: activeBrand.primaryColor }}
-                    />
-                    <div className="px-4 py-2.5">
-                      <div className="text-[14px] font-medium tracking-tight text-white">
-                        {activeBrand.lowerThirdName || "Speaker name"}
-                      </div>
-                      <div className="text-[11.5px] text-[#a6a6a6]">
-                        {activeBrand.lowerThirdTitle || "Role / organization"}
-                      </div>
+                      className="text-[16px] font-semibold leading-tight"
+                      style={{ color: activeKit.textColor }}
+                    >
+                      {activeKit.lowerThirdTitle}
+                    </div>
+                    <div
+                      className="mt-0.5 text-[12px] opacity-80"
+                      style={{ color: activeKit.primaryColor }}
+                    >
+                      {activeKit.lowerThirdSubtitle}
                     </div>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           </section>
 
-          {/* Logo Assets */}
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[13.5px] font-medium text-[#e6e6e6]">
-                Logo assets ({logos.length})
-              </h2>
+          {/* Transparent PNG / SVG Logo Vault */}
+          <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222222] pb-3">
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
+                <ImageIcon className="h-4 w-4" /> Logo &amp; Watermark Vault ({logos.length})
+              </div>
               <div className="flex items-center gap-2">
                 <select
                   value={targetProjectId}
                   onChange={e => setTargetProjectId(e.target.value)}
-                  className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-[#d4d4d4]"
+                  className="h-8 max-w-[180px] rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[11.5px] text-white"
                 >
+                  {projects.length === 0 && <option value="">No project yet</option>}
                   {projects.map(p => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
+                    <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  disabled={uploading || !projects.length}
-                  onClick={() => fileRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#1a1a1a] px-3 text-[12px] font-medium text-white hover:border-[#4a4a4a] disabled:opacity-50 cursor-pointer"
-                >
-                  <UploadCloud className="h-3.5 w-3.5" />
-                  {uploading ? "Uploading…" : "Upload logo"}
-                </button>
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="image/png,image/webp,image/jpeg"
+                  accept="image/png,image/svg+xml,image/webp,image/jpeg"
                   className="hidden"
                   onChange={e => {
                     const f = e.target.files?.[0];
+                    if (f) void handleLogoUpload(f);
                     e.target.value = "";
-                    if (f) void uploadLogo(f);
                   }}
                 />
+                <button
+                  type="button"
+                  disabled={uploading || !targetProjectId}
+                  onClick={() => fileRef.current?.click()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploading ? "Uploading…" : "Upload Logo"}
+                </button>
               </div>
             </div>
 
-            {logos.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                {logos.map(logo => {
-                  const chosen = selectedLogo?.id === logo.id;
-                  return (
-                    <button
-                      key={logo.id}
-                      type="button"
-                      onClick={() => updateActiveBrand({ logoAssetId: logo.id })}
-                      className={`overflow-hidden rounded-lg border text-left transition-colors cursor-pointer ${
-                        chosen
-                          ? "border-[#f2f2f2] bg-[#1c1c1c]"
-                          : "border-[#222222] bg-[#151515] hover:border-[#383838]"
-                      }`}
-                    >
-                      <div className="checkerboard relative flex h-24 items-center justify-center p-3">
-                        {logo.signedUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={logo.signedUrl}
-                            alt={logo.original_filename}
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        )}
-                        {chosen && (
-                          <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-white text-black">
-                            <Check className="h-3 w-3" />
-                          </span>
-                        )}
-                      </div>
-                      <div className="border-t border-[#222222] px-2.5 py-2">
-                        <div className="truncate text-[11.5px] font-medium text-[#e6e6e6]">
-                          {logo.original_filename}
-                        </div>
-                        <div className="font-mono text-[10px] text-[#707070]">
-                          {formatBytes(logo.size_bytes)}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+            {logos.length === 0 ? (
+              <p className="py-8 text-center text-[12.5px] text-[#7a7a7a]">
+                Upload a transparent PNG or SVG logo to preview it over your video safe zones.
+              </p>
             ) : (
-              <div className="rounded-lg border border-dashed border-[#2a2a2a] bg-[#0d0d0d] px-5 py-8 text-center text-[12.5px] text-[#7a7a7a]">
-                Upload a transparent PNG or WebP logo above to inspect alpha transparency and attach
-                it to productions.
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {logos.map(logo => (
+                  <button
+                    key={logo.id}
+                    type="button"
+                    onClick={() => setSelectedLogoId(logo.id)}
+                    className={`group overflow-hidden rounded-lg border text-left transition-colors cursor-pointer ${
+                      selectedLogo?.id === logo.id
+                        ? "border-[#f2f2f2] bg-[#1b1b1b]"
+                        : "border-[#262626] bg-[#131313] hover:border-[#3e3e3e]"
+                    }`}
+                  >
+                    <div className="checkerboard flex h-24 items-center justify-center p-3">
+                      {logo.signedUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={logo.signedUrl}
+                          alt={logo.original_filename}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      ) : (
+                        <ImageIcon className="h-6 w-6 text-[#555]" />
+                      )}
+                    </div>
+                    <div className="p-2.5">
+                      <div className="truncate text-[11.5px] font-medium text-white">
+                        {logo.original_filename}
+                      </div>
+                      <div className="mt-0.5 text-[10.5px] text-[#7c7c7c]">
+                        {logo.projectName} · {formatBytes(logo.size_bytes ?? 0)}
+                      </div>
+                    </div>
+                  </button>
+                ))}
               </div>
             )}
           </section>
         </div>
 
-        {/* Parameters Panel */}
-        <aside className="space-y-5 rounded-xl border border-[#222222] bg-[#121212] p-5">
-          <h2 className="border-b border-[#1f1f1f] pb-3 text-[13.5px] font-medium text-white">
-            Brand parameters
-          </h2>
-
-          <label className="block space-y-1.5">
-            <span className="text-[12px] text-[#9a9a9a]">Profile name</span>
-            <input
-              value={activeBrand.name}
-              onChange={e => updateActiveBrand({ name: e.target.value })}
-              className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white focus:border-[#555555] focus:outline-none"
-            />
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1.5">
-              <span className="text-[12px] text-[#9a9a9a]">Accent bar</span>
-              <div className="flex items-center gap-2 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 py-1.5">
-                <input
-                  type="color"
-                  value={activeBrand.primaryColor}
-                  onChange={e => updateActiveBrand({ primaryColor: e.target.value })}
-                  className="h-5 w-6 cursor-pointer border-0 bg-transparent"
-                />
-                <span className="font-mono text-[11.5px] text-[#d4d4d4]">
-                  {activeBrand.primaryColor.toUpperCase()}
-                </span>
-              </div>
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-[12px] text-[#9a9a9a]">Plate fill</span>
-              <div className="flex items-center gap-2 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 py-1.5">
-                <input
-                  type="color"
-                  value={activeBrand.secondaryColor}
-                  onChange={e => updateActiveBrand({ secondaryColor: e.target.value })}
-                  className="h-5 w-6 cursor-pointer border-0 bg-transparent"
-                />
-                <span className="font-mono text-[11.5px] text-[#d4d4d4]">
-                  {activeBrand.secondaryColor.toUpperCase()}
-                </span>
-              </div>
-            </label>
-          </div>
-
-          <div className="space-y-3 border-t border-[#1f1f1f] pt-4">
-            <div className="text-[12px] font-medium text-[#b5b5b5]">Watermark position</div>
-            <div className="grid grid-cols-2 gap-2">
-              {(["top-left", "top-right", "bottom-left", "bottom-right"] as const).map(corner => (
-                <button
-                  key={corner}
-                  type="button"
-                  onClick={() => updateActiveBrand({ watermarkCorner: corner })}
-                  className={`rounded-md border py-1.5 text-[11.5px] capitalize cursor-pointer ${
-                    activeBrand.watermarkCorner === corner
-                      ? "border-[#f2f2f2] bg-[#242424] text-white"
-                      : "border-[#262626] bg-[#161616] text-[#8a8a8a]"
-                  }`}
-                >
-                  {corner.replace("-", " ")}
-                </button>
-              ))}
+        {/* RIGHT: COLOR PALETTE, TYPOGRAPHY & LOWER-THIRD CONTROLS */}
+        <div className="space-y-5">
+          <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-5">
+            <div className="flex items-center gap-2 border-b border-[#222222] pb-3 text-[13.5px] font-semibold text-white">
+              <Palette className="h-4 w-4" /> Brand Kit Identity &amp; Palette
             </div>
 
             <label className="block space-y-1.5">
-              <div className="flex justify-between text-[12px]">
-                <span className="text-[#8a8a8a]">Scale</span>
-                <span className="font-mono text-[#e6e6e6]">{activeBrand.watermarkScale}%</span>
-              </div>
+              <span className="text-[12px] text-[#a0a0a0]">Brand Kit Name</span>
               <input
-                type="range"
-                min={6}
-                max={40}
-                value={activeBrand.watermarkScale}
-                onChange={e => updateActiveBrand({ watermarkScale: Number(e.target.value) })}
-                className="studio-slider w-full"
+                type="text"
+                value={activeKit.name}
+                onChange={e => updateKit({ name: e.target.value })}
+                className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
               />
             </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  ["primaryColor", "Primary Ink"],
+                  ["accentColor", "Accent Bar"],
+                  ["surfaceColor", "Plate Surface"],
+                  ["textColor", "Title Text"]
+                ] as const
+              ).map(([key, label]) => (
+                <div key={key} className="rounded-lg border border-[#252525] bg-[#111] p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#909090]">
+                    <span>{label}</span>
+                    <button
+                      type="button"
+                      onClick={() => copyColor(activeKit[key])}
+                      className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                    >
+                      {copiedHex === activeKit[key] ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {activeKit[key]}
+                    </button>
+                  </div>
+                  <input
+                    type="color"
+                    value={activeKit[key]}
+                    onChange={e => updateKit({ [key]: e.target.value })}
+                    className="h-8 w-full cursor-pointer rounded border border-[#2c2c2c] bg-transparent"
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-5">
+            <div className="flex items-center gap-2 border-b border-[#222222] pb-3 text-[13.5px] font-semibold text-white">
+              <Type className="h-4 w-4" /> Typography, Lower-Third &amp; Watermark
+            </div>
 
             <label className="block space-y-1.5">
-              <div className="flex justify-between text-[12px]">
-                <span className="text-[#8a8a8a]">Opacity</span>
-                <span className="font-mono text-[#e6e6e6]">{activeBrand.watermarkOpacity}%</span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={100}
-                value={activeBrand.watermarkOpacity}
-                onChange={e => updateActiveBrand({ watermarkOpacity: Number(e.target.value) })}
-                className="studio-slider w-full"
-              />
+              <span className="text-[12px] text-[#a0a0a0]">Broadcast Font Stack</span>
+              <select
+                value={activeKit.fontFamily}
+                onChange={e => updateKit({ fontFamily: e.target.value })}
+                className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[12.5px] text-white"
+              >
+                <option value="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">SF Pro Display (Apple System)</option>
+                <option value="'Helvetica Neue', Helvetica, Arial, sans-serif">Helvetica Neue Broadcast</option>
+                <option value="Georgia, 'Times New Roman', serif">Editorial Cinema Serif</option>
+                <option value="'SF Mono', Menlo, monospace">Technical Monospace</option>
+              </select>
             </label>
-          </div>
 
-          <div className="space-y-3 border-t border-[#1f1f1f] pt-4">
-            <div className="text-[12px] font-medium text-[#b5b5b5]">Lower third</div>
-            <label className="block space-y-1">
-              <span className="text-[11.5px] text-[#8a8a8a]">Name</span>
-              <input
-                value={activeBrand.lowerThirdName}
-                onChange={e => updateActiveBrand({ lowerThirdName: e.target.value })}
-                className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11.5px] text-[#8a8a8a]">Title</span>
-              <input
-                value={activeBrand.lowerThirdTitle}
-                onChange={e => updateActiveBrand({ lowerThirdTitle: e.target.value })}
-                className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
-              />
-            </label>
-          </div>
-        </aside>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1">
+                <span className="text-[11.5px] text-[#a0a0a0]">Lower-Third Title</span>
+                <input
+                  type="text"
+                  value={activeKit.lowerThirdTitle}
+                  onChange={e => updateKit({ lowerThirdTitle: e.target.value })}
+                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11.5px] text-[#a0a0a0]">Lower-Third Subtitle</span>
+                <input
+                  type="text"
+                  value={activeKit.lowerThirdSubtitle}
+                  onChange={e => updateKit({ lowerThirdSubtitle: e.target.value })}
+                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1">
+                <span className="text-[11.5px] text-[#a0a0a0]">Watermark Corner</span>
+                <select
+                  value={activeKit.watermarkPosition}
+                  onChange={e =>
+                    updateKit({ watermarkPosition: e.target.value as BrandKit["watermarkPosition"] })
+                  }
+                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[12px] text-white"
+                >
+                  <option value="top-left">Top Left</option>
+                  <option value="top-right">Top Right</option>
+                  <option value="bottom-left">Bottom Left</option>
+                  <option value="bottom-right">Bottom Right</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <div className="flex justify-between text-[11.5px] text-[#a0a0a0]">
+                  <span>Logo Opacity</span>
+                  <span className="font-mono text-white">{activeKit.watermarkOpacity}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={activeKit.watermarkOpacity}
+                  onChange={e => updateKit({ watermarkOpacity: Number(e.target.value) })}
+                  className="studio-slider mt-2 w-full"
+                />
+              </label>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

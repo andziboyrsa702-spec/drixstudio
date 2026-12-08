@@ -307,13 +307,14 @@ export function LiveStudioClient({
       if (json.ffmpegCommand) setBridgeCmd(json.ffmpegCommand);
 
       if (json.browserDirect) {
+        const proxied = `/api/live/proxy?url=${encodeURIComponent(trimmed)}`;
         if (json.protocol === "mjpeg") {
           setNetMode("mjpeg");
           setScene("net");
         } else {
           setNetMode("video");
           if (netVideoRef.current) {
-            netVideoRef.current.src = trimmed;
+            netVideoRef.current.src = proxied;
             void netVideoRef.current.play().catch(() => {});
           }
           setScene("net");
@@ -592,8 +593,8 @@ export function LiveStudioClient({
 
   return (
     <div className="space-y-4">
-      {/* Hidden Live Video/Image Elements feeding the 30fps Program Compositor */}
-      <div className="hidden">
+      {/* Active offscreen-decoded live video/MJPEG sources (never display:none so browsers decode frames) */}
+      <div className="pointer-events-none fixed left-0 top-0 h-1 w-1 overflow-hidden opacity-0">
         {[0, 1, 2, 3].map(i => (
           <video
             key={i}
@@ -608,7 +609,12 @@ export function LiveStudioClient({
         <video ref={netVideoRef} crossOrigin="anonymous" playsInline muted />
         {netMode === "mjpeg" && netUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img ref={netImgRef} src={netUrl} alt="Network camera" crossOrigin="anonymous" />
+          <img
+            ref={netImgRef}
+            src={`/api/live/proxy?url=${encodeURIComponent(netUrl.trim())}`}
+            alt="Network camera"
+            crossOrigin="anonymous"
+          />
         )}
       </div>
 

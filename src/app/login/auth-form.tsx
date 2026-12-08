@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { requestPasswordReset, signIn, signInWithProvider, signUp } from "@/app/auth/actions";
@@ -189,6 +190,22 @@ export default function AuthForm({ error, message }: { error?: string; message?:
           <EmailSubmit mode={mode} />
         )}
       </form>
+
+      <p className="pt-1 text-center text-[11.5px] leading-relaxed text-[#707070]">
+        By continuing, you agree to DRIX STUDIO&apos;s{" "}
+        <Link href="/legal/terms" className="text-[#a8a8a8] underline underline-offset-2 hover:text-white">
+          Terms &amp; Conditions
+        </Link>
+        ,{" "}
+        <Link href="/legal/privacy" className="text-[#a8a8a8] underline underline-offset-2 hover:text-white">
+          Privacy Policy
+        </Link>{" "}
+        and{" "}
+        <Link href="/legal/cookies" className="text-[#a8a8a8] underline underline-offset-2 hover:text-white">
+          Cookie Policy
+        </Link>
+        .
+      </p>
     </div>
   );
 }

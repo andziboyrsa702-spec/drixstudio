@@ -30,7 +30,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
 import {
-  applyPitchCorrectionOffline,
+  applyPitchCorrectionAsync,
   detectPitchAutocorrelation,
   hzToMidi,
   midiToNoteName,
@@ -63,6 +63,7 @@ type TrackGroup = "Vocals" | "Dialogue" | "Music" | "SFX" | "Master";
 
 type DawTrack = {
   id: string;
+  assetId?: string;
   name: string;
   group: TrackGroup;
   buffer: AudioBuffer;
@@ -119,6 +120,7 @@ type SavedCustomPreset = {
 };
 
 const CUSTOM_PRESETS_KEY = "drix_daw_custom_presets_v1";
+const WORKSPACE_STATE_KEY = "drix_daw_workspace_v1";
 
 const DEFAULT_DYNAMICS: DynamicsSettings = {
   compEnabled: true,
@@ -198,6 +200,7 @@ export function AudioStudioClient({
   const [pitchMode, setPitchMode] = useState<"natural" | "robotic">("natural");
   const [formantShift, setFormantShift] = useState(0); // -12..+12 semitones eq shift
   const [processingPitch, setProcessingPitch] = useState(false);
+  const [pitchProgress, setPitchProgress] = useState(0);
 
   // Transport & Live Mic Recording
   const [playing, setPlaying] = useState(false);
@@ -263,6 +266,8 @@ export function AudioStudioClient({
     );
   }, [tracks]);
 
+  const restoredWorkspaceRef = useRef(false);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
@@ -271,6 +276,155 @@ export function AudioStudioClient({
       // ignore storage errors
     }
   }, []);
+
+  // Auto-restore saved Audio Studio workspace (EQ, Dynamics, FX, Auto-Tune, Master & project tracks)
+  useEffect(() => {
+    if (restoredWorkspaceRef.current) return;
+    restoredWorkspaceRef.current = true;
+    try {
+      const raw = localStorage.getItem(WORKSPACE_STATE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        rackTab?: RackTab;
+        eqBands?: EqBandConfig[];
+        activeEqPreset?: string;
+        dynamics?: DynamicsSettings;
+        fxRack?: FxSlot[];
+        mastering?: MasteringSettings;
+        pitchKey?: number;
+        pitchScale?: ScaleType;
+        pitchStrength?: number;
+        pitchSpeed?: number;
+        pitchMode?: "natural" | "robotic";
+        formantShift?: number;
+        savedTracks?: {
+          assetId: string;
+          group: TrackGroup;
+          volume: number;
+          pan: number;
+          mono: boolean;
+          muted: boolean;
+          solo: boolean;
+          trimStart: number;
+          trimEnd: number;
+          offset: number;
+          crossfadeSec: number;
+        }[];
+      };
+      if (saved.rackTab) setRackTab(saved.rackTab);
+      if (saved.eqBands?.length) setEqBands(saved.eqBands);
+      if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
+      if (saved.dynamics) setDynamics({ ...DEFAULT_DYNAMICS, ...saved.dynamics });
+      if (saved.fxRack?.length) setFxRack(saved.fxRack);
+      if (saved.mastering) setMastering({ ...DEFAULT_MASTERING, ...saved.mastering });
+      if (typeof saved.pitchKey === "number") setPitchKey(saved.pitchKey);
+      if (saved.pitchScale) setPitchScale(saved.pitchScale);
+      if (typeof saved.pitchStrength === "number") setPitchStrength(saved.pitchStrength);
+      if (typeof saved.pitchSpeed === "number") setPitchSpeed(saved.pitchSpeed);
+      if (saved.pitchMode) setPitchMode(saved.pitchMode);
+      if (typeof saved.formantShift === "number") setFormantShift(saved.formantShift);
+
+      if (saved.savedTracks?.length && assets.length > 0) {
+        void (async () => {
+          const restored: DawTrack[] = [];
+          const AC =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          const ctx = audioCtxRef.current ?? new AC();
+          audioCtxRef.current = ctx;
+          for (const st of saved.savedTracks ?? []) {
+            const match = assets.find(a => a.id === st.assetId && a.url);
+            if (!match?.url) continue;
+            try {
+              const res = await fetch(match.url);
+              if (!res.ok) continue;
+              const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
+              restored.push({
+                id: crypto.randomUUID(),
+                assetId: match.id,
+                name: match.name,
+                group: st.group,
+                buffer: decoded,
+                originalBuffer: decoded,
+                volume: st.volume,
+                pan: st.pan,
+                mono: st.mono,
+                muted: st.muted,
+                solo: st.solo,
+                frozen: false,
+                trimStart: Math.min(st.trimStart, decoded.duration),
+                trimEnd: Math.min(st.trimEnd || decoded.duration, decoded.duration),
+                offset: st.offset,
+                crossfadeSec: st.crossfadeSec,
+                peaks: computePeaks(decoded)
+              });
+            } catch {
+              // skip unreadable track
+            }
+          }
+          if (restored.length > 0) {
+            setTracks(restored);
+            setActiveTrackId(restored[0].id);
+            setStatus(`Restored your previous Audio Studio session (${restored.length} track${restored.length > 1 ? "s" : ""} + DSP settings).`);
+          }
+        })();
+      }
+    } catch {
+      // ignore invalid saved state
+    }
+  }, [assets]);
+
+  // Continuously persist Audio Studio workspace so navigating to Podcast / Video Editor never erases work
+  useEffect(() => {
+    try {
+      const payload = {
+        rackTab,
+        eqBands,
+        activeEqPreset,
+        dynamics,
+        fxRack,
+        mastering,
+        pitchKey,
+        pitchScale,
+        pitchStrength,
+        pitchSpeed,
+        pitchMode,
+        formantShift,
+        savedTracks: tracks
+          .filter(t => t.assetId)
+          .map(t => ({
+            assetId: t.assetId!,
+            group: t.group,
+            volume: t.volume,
+            pan: t.pan,
+            mono: t.mono,
+            muted: t.muted,
+            solo: t.solo,
+            trimStart: t.trimStart,
+            trimEnd: t.trimEnd,
+            offset: t.offset,
+            crossfadeSec: t.crossfadeSec
+          }))
+      };
+      localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    rackTab,
+    eqBands,
+    activeEqPreset,
+    dynamics,
+    fxRack,
+    mastering,
+    pitchKey,
+    pitchScale,
+    pitchStrength,
+    pitchSpeed,
+    pitchMode,
+    formantShift,
+    tracks
+  ]);
 
   const getAudioContext = useCallback(() => {
     if (!audioCtxRef.current) {
@@ -311,10 +465,11 @@ export function AudioStudioClient({
   }, []);
 
   const appendBufferAsTrack = useCallback(
-    (name: string, buffer: AudioBuffer, group: TrackGroup = "Vocals") => {
+    (name: string, buffer: AudioBuffer, group: TrackGroup = "Vocals", assetId?: string) => {
       const id = crypto.randomUUID();
       const newTrack: DawTrack = {
         id,
+        assetId,
         name,
         group,
         buffer,
@@ -349,7 +504,7 @@ export function AudioStudioClient({
       const ab = await res.arrayBuffer();
       const ctx = getAudioContext();
       const decoded = await ctx.decodeAudioData(ab);
-      appendBufferAsTrack(asset.name, decoded, asset.media_type === "audio" ? "Music" : "Dialogue");
+      appendBufferAsTrack(asset.name, decoded, asset.media_type === "audio" ? "Music" : "Dialogue", asset.id);
     } catch (err) {
       setStatus(`Decode error: ${err instanceof Error ? err.message : "Unsupported audio"}`);
     } finally {
@@ -879,19 +1034,21 @@ export function AudioStudioClient({
 
   useEffect(() => () => stopPlayback(), [stopPlayback]);
 
-  // Apply real offline pitch correction to active track
+  // Apply real non-blocking chunked pitch correction to active track (never freezes UI)
   async function handleApplyPitchCorrection() {
     if (!activeTrack) return;
     setProcessingPitch(true);
+    setPitchProgress(1);
     setStatus(`Running Auto-Tune DSP (${NOTE_NAMES[pitchKey]} ${pitchScale}, ${pitchMode}) on ${activeTrack.name}…`);
     try {
       const ctx = getAudioContext();
       const speed = pitchMode === "robotic" ? 0.98 : pitchSpeed;
       const strength = pitchMode === "robotic" ? 1.0 : pitchStrength;
-      const { buffer, correctedFrames, totalVoicedFrames } = applyPitchCorrectionOffline(
+      const { buffer, correctedFrames, totalVoicedFrames } = await applyPitchCorrectionAsync(
         ctx,
         activeTrack.originalBuffer,
-        { rootKey: pitchKey, scale: pitchScale, strength, retuneSpeed: speed }
+        { rootKey: pitchKey, scale: pitchScale, strength, retuneSpeed: speed },
+        pct => setPitchProgress(pct)
       );
       setTracks(prev =>
         prev.map(t =>
@@ -1164,6 +1321,17 @@ export function AudioStudioClient({
             className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[11.5px] text-[#d8d8d8] disabled:opacity-40 cursor-pointer"
           >
             <Scissors className="h-3.5 w-3.5" /> Split
+          </button>
+          <button
+            type="button"
+            onClick={() => setRackTab("pitch")}
+            className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
+              rackTab === "pitch"
+                ? "border-[#f2f2f2] bg-[#f2f2f2] text-[#0a0a0a]"
+                : "studio-keycap text-[#e5e5e5]"
+            }`}
+          >
+            <Wand2 className="h-3.5 w-3.5" /> Auto-Tune
           </button>
           <button
             type="button"
@@ -2011,7 +2179,7 @@ export function AudioStudioClient({
                     className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-4 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
-                    {processingPitch ? "Processing Pitch DSP…" : "Apply Non-Destructive Pitch Correction"}
+                    {processingPitch ? `Processing Auto-Tune ${pitchProgress}%…` : "Apply Non-Destructive Pitch Correction"}
                   </button>
                   <button
                     type="button"

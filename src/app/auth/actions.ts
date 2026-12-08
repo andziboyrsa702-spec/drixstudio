@@ -169,17 +169,31 @@ export async function createProject(formData: FormData) {
     aspectRatio: aspectRatio || DEFAULT_PROJECT_SPECS.aspectRatio
   });
 
-  const projectId = crypto.randomUUID();
-  const { error } = await supabase.from("projects").insert({
-    id: projectId,
-    name,
-    description: encodedDescription,
-    owner_id: user.id,
-    status: "active"
-  });
+  // Server-side idempotency guard: prevent accidental double-click / double-submit duplicate projects
+  const tenSecondsAgo = new Date(Date.now() - 10_000).toISOString();
+  const { data: recentDuplicate } = await supabase
+    .from("projects")
+    .select("id")
+    .eq("owner_id", user.id)
+    .eq("name", name)
+    .gte("created_at", tenSecondsAgo)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
-  if (error) {
-    redirect("/projects?error=" + encodeURIComponent(error.message || "Could not create project."));
+  const projectId = recentDuplicate?.id ?? crypto.randomUUID();
+  if (!recentDuplicate) {
+    const { error } = await supabase.from("projects").insert({
+      id: projectId,
+      name,
+      description: encodedDescription,
+      owner_id: user.id,
+      status: "active"
+    });
+
+    if (error) {
+      redirect("/projects?error=" + encodeURIComponent(error.message || "Could not create project."));
+    }
   }
 
   revalidatePath("/");
@@ -229,20 +243,64 @@ export async function deleteProject(formData: FormData) {
 
 export async function updateProfile(formData: FormData) {
   const displayName = String(formData.get("display_name") ?? "").trim().slice(0, 80);
+  const studioName = String(formData.get("studio_name") ?? "").trim().slice(0, 80);
+  const roleTitle = String(formData.get("role_title") ?? "").trim().slice(0, 80);
+  const bio = String(formData.get("bio") ?? "").trim().slice(0, 280);
+  const website = String(formData.get("website") ?? "").trim().slice(0, 160);
+  const timezone = String(formData.get("timezone") ?? "").trim().slice(0, 60);
+  const avatarUrl = String(formData.get("avatar_url") ?? "").trim().slice(0, 500);
+
   const supabase = await createClient();
   const {
     data: { user }
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { error } = await supabase
-    .from("profiles")
-    .upsert({ id: user.id, display_name: displayName || null, updated_at: new Date().toISOString() });
+  const [{ error: profileErr }, { error: authErr }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .upsert({ id: user.id, display_name: displayName || null, updated_at: new Date().toISOString() }),
+    supabase.auth.updateUser({
+      data: {
+        full_name: displayName || undefined,
+        studio_name: studioName || undefined,
+        role_title: roleTitle || undefined,
+        bio: bio || undefined,
+        website: website || undefined,
+        timezone: timezone || undefined,
+        avatar_url: avatarUrl || undefined
+      }
+    })
+  ]);
 
   revalidatePath("/settings");
   revalidatePath("/");
+  const errMsg = profileErr?.message || authErr?.message;
+  if (errMsg) {
+    redirect("/settings?error=" + encodeURIComponent(errMsg));
+  }
+  redirect("/settings?saved=1");
+}
+
+export async function changeAccountPassword(formData: FormData) {
+  const nextPassword = String(formData.get("new_password") ?? "");
+  const confirm = String(formData.get("confirm_password") ?? "");
+  if (nextPassword.length < 8) {
+    redirect("/settings?error=New%20password%20must%20be%20at%20least%208%20characters");
+  }
+  if (nextPassword !== confirm) {
+    redirect("/settings?error=Passwords%20do%20not%20match");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: nextPassword });
   if (error) {
     redirect("/settings?error=" + encodeURIComponent(error.message));
   }
-  redirect("/settings?saved=1");
+  redirect("/settings?saved=password");
+}
+
+export async function signOutAllSessions() {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "global" });
+  redirect("/login?message=" + encodeURIComponent("Signed out of all devices."));
 }
