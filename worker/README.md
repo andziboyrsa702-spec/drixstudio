@@ -9,6 +9,8 @@ web app and is not deployed automatically by the repository CI workflow.
 - SUPABASE_SERVICE_ROLE_KEY (worker only; never expose to the browser)
 - WORKER_ID (unique stable name per worker instance)
 
+Source media is fetched through short-lived signed URLs and streamed to bounded temporary disk files; rendered MP4 output is streamed from disk into the private export bucket. The worker enforces source and output byte limits while processing.
+
 Optional settings: POLL_INTERVAL_MS (default 3000), MAX_CLIP_SECONDS (default 3600),
 MAX_TOTAL_SECONDS (default 7200), MAX_SOURCE_BYTES (default 2 GiB),
 MAX_OUTPUT_BYTES (default 2 GiB), FFMPEG_TIMEOUT_MS (default 2 hours),
@@ -47,6 +49,6 @@ present and inserts silence for clips without an audio stream. Transitions, over
 captions, separate audio tracks, effects and multi-camera edits are not represented by
 the current saved timeline and are not claimed as supported.
 
-A successful worker run requires migrations 001–008 to have been
+A successful worker run requires migrations 001–010 to have been
 applied to the target Supabase project. No production worker is deployed by adding
 these files to GitHub.
