@@ -6,10 +6,10 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY worker/package*.json ./
-RUN npm install --omit=dev=false
+RUN npm install
 COPY worker/tsconfig.json ./
 COPY worker/src ./src
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
 ENV NODE_ENV=production
 CMD ["npm", "start"]
