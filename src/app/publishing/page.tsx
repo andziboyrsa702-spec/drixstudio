@@ -1,0 +1,85 @@
+import { requireStudioUser } from "@/lib/studio-data";
+import { StudioShell } from "@/components/studio-shell";
+import { PublishingClient, type ReadyExportItem } from "./publishing-client";
+
+export default async function PublishingPage() {
+  const { supabase, user, displayName } = await requireStudioUser();
+
+  const [{ data: projects }, { data: jobs }] = await Promise.all([
+    supabase.from("projects").select("id, name"),
+    supabase
+      .from("render_jobs")
+      .select("id, project_id, output_bucket, output_path, output_size_bytes, created_at")
+      .eq("status", "succeeded")
+      .order("created_at", { ascending: false })
+      .limit(30)
+  ]);
+
+  const projectMap = new Map((projects ?? []).map(p => [p.id, p.name]));
+
+  const exportsList: ReadyExportItem[] = await Promise.all(
+    (jobs ?? []).map(async job => {
+      let downloadUrl: string | null = null;
+      if (job.output_path) {
+        const { data } = await supabase.storage
+          .from(job.output_bucket)
+          .createSignedUrl(job.output_path, 3600);
+        downloadUrl = data?.signedUrl ?? null;
+      }
+      return {
+        id: job.id,
+        projectId: job.project_id,
+        projectName: projectMap.get(job.project_id) ?? "Exported Production",
+        sizeBytes: job.output_size_bytes,
+        createdAt: job.created_at,
+        downloadUrl
+      };
+    })
+  );
+
+  const platforms = [
+    {
+      id: "youtube",
+      name: "YouTube",
+      configured: Boolean(process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET),
+      requiredEnv: "YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET",
+      uploadUrl: "https://studio.youtube.com/",
+      formatNotes: "16:9 1080p/4K H.264 MP4 or 9:16 Shorts (≤ 3 min)."
+    },
+    {
+      id: "tiktok",
+      name: "TikTok",
+      configured: Boolean(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET),
+      requiredEnv: "TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET",
+      uploadUrl: "https://www.tiktok.com/creator-center/upload",
+      formatNotes: "9:16 Vertical 1080×1920 H.264 MP4, AAC 48 kHz."
+    },
+    {
+      id: "instagram",
+      name: "Instagram Reels",
+      configured: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
+      requiredEnv: "META_APP_ID / META_APP_SECRET",
+      uploadUrl: "https://business.facebook.com/latest/home",
+      formatNotes: "9:16 Reels or 4:5 Feed Portrait MP4, 30/60 fps."
+    },
+    {
+      id: "facebook",
+      name: "Facebook Video",
+      configured: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
+      requiredEnv: "META_APP_ID / META_APP_SECRET",
+      uploadUrl: "https://business.facebook.com/latest/home",
+      formatNotes: "16:9 Landscape or 1:1 Square H.264 MP4."
+    }
+  ];
+
+  return (
+    <StudioShell
+      userEmail={user.email ?? ""}
+      displayName={displayName}
+      sectionTitle="Publishing Centre"
+      sectionSubtitle="Validated MP4 deliverables, platform OAuth readiness and release metadata kits"
+    >
+      <PublishingClient exportsList={exportsList} platforms={platforms} />
+    </StudioShell>
+  );
+}
