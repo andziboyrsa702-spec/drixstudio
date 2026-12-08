@@ -42,7 +42,7 @@ The worker source is in the repository, but a production worker service is not y
 
 ## Supabase migrations
 
-Migrations are in `supabase/migrations`. Apply migrations 001–010 in order to the intended project. The live DRIX STUDIO Supabase project has these migrations applied. The app does not automatically apply migrations.
+Migrations are in `supabase/migrations`. Apply migrations 001–011 in order to the intended project. The live DRIX STUDIO Supabase project has these migrations applied. Project authorization helper functions live in a non-exposed `private` schema; the public API schema does not expose them as RPC endpoints. The app does not automatically apply migrations.
 
 ## Current limitations
 
