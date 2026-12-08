@@ -41,7 +41,7 @@ export default function HomePage() {
         <div className="content studio-content">
           <section className="studio-hero">
             <div className="studio-hero-copy">
-              <div className="eyebrow"><span className="eyebrow-line"/> THE CREATOR'S PRODUCTION DESK</div>
+              <div className="eyebrow"><span className="eyebrow-line"/> THE CREATOR&apos;S PRODUCTION DESK</div>
               <h1>Make every frame<br/><em>mean something.</em></h1>
               <p>One focused workspace for shaping video, building podcasts and finishing sound. Bring your media in, build your edit, and deliver work you are proud to publish.</p>
               <div className="hero-actions">
