@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>DRIX STUDIO</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0a0a0a;
+        color: #f2f2f2;
+        font-family: "Inter", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+      }
+      .box {
+        text-align: center;
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+      .sub {
+        margin-top: 10px;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 11px;
+        color: #7e7e7e;
+        letter-spacing: 0.08em;
+      }
+      .bar {
+        margin: 22px auto 0;
+        width: 220px;
+        height: 2px;
+        background: #1f1f1f;
+        overflow: hidden;
+        position: relative;
+      }
+      .bar::after {
+        content: "";
+        position: absolute;
+        left: -40%;
+        width: 40%;
+        height: 100%;
+        background: #f2f2f2;
+        animation: slide 1.15s linear infinite;
+      }
+      @keyframes slide {
+        from { left: -40%; }
+        to { left: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <div class="brand">DRIX STUDIO</div>
+      <div class="sub">INITIALIZING VIDEO, AUDIO &amp; LIVE ENGINE…</div>
+      <div class="bar"></div>
+    </div>
+  </body>
+</html>
