@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
+import WebSocket from "ws";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, mkdir, rm, stat } from "node:fs/promises";
@@ -33,7 +34,8 @@ if (!supabaseUrl || !serviceKey || !workerId) {
 }
 
 const db = createClient(supabaseUrl, serviceKey, {
-  auth: { autoRefreshToken: false, persistSession: false }
+  auth: { autoRefreshToken: false, persistSession: false },
+  realtime: { transport: WebSocket }
 });
 const pollMs = numberEnv("POLL_INTERVAL_MS", 3000);
 const maxClipSeconds = numberEnv("MAX_CLIP_SECONDS", 3600);
