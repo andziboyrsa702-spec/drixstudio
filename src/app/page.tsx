@@ -6,7 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 export default async function HomePage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) return (
+    <main className="studio-shell studio-home">
+      <section className="main-panel">
+        <header className="topbar"><div className="brand"><span className="brand-mark">D</span><span>DRIX<span className="brand-light">STUDIO</span></span></div><Link className="workspace-link" href="/login">Sign in <ArrowUpRight size={13}/></Link></header>
+        <div className="content studio-content"><section className="dashboard-heading"><div><div className="eyebrow">DRIX STUDIO / PRODUCTION WORKSPACE</div><h1>Production workspace</h1><p>Video, podcast and audio production in one place.</p></div><Link className="primary-button" href="/login">Open workspace</Link></section></div>
+      </section>
+    </main>
+  );
   const { data: projects, error } = await supabase
     .from("projects")
     .select("id,name,status,updated_at")
