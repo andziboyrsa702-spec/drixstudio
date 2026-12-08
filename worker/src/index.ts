@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 
 type RenderJob = {
   id: string;
@@ -79,11 +79,42 @@ async function downloadAsset(asset: MediaAsset, directory: string, index: number
   if (!asset.object_path || asset.object_path.startsWith("/") || asset.object_path.split("/").includes("..")) {
     throw new Error("A source media path is invalid.");
   }
-  const { data, error } = await db.storage.from("project-media").download(asset.object_path);
-  if (error || !data) throw new Error("A source media file could not be downloaded.");
-  if (data.size <= 0 || data.size > maxSourceBytes) throw new Error("A source media file exceeds the worker size limit.");
+  const { data: signed, error: signedError } = await db.storage
+    .from("project-media")
+    .createSignedUrl(asset.object_path, 300);
+  if (signedError || !signed?.signedUrl) {
+    throw new Error("A source media file could not be accessed.");
+  }
+
+  const response = await fetch(signed.signedUrl);
+  if (!response.ok || !response.body) {
+    throw new Error(`A source media download failed (HTTP ${response.status}).`);
+  }
+
+  const declaredSize = Number(response.headers.get("content-length") || 0);
+  if (declaredSize > maxSourceBytes || (asset.size_bytes !== null && asset.size_bytes > maxSourceBytes)) {
+    throw new Error("A source media file exceeds the worker size limit.");
+  }
+
   const destination = join(directory, `source-${index}-${basename(asset.object_path).replace(/[^a-zA-Z0-9._-]/g, "_")}`);
-  await pipeline(Readable.fromWeb(data.stream() as never), createWriteStream(destination, { flags: "wx" }));
+  let receivedBytes = 0;
+  const sizeGuard = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      receivedBytes += chunk.length;
+      if (receivedBytes > maxSourceBytes) {
+        callback(new Error("A source media file exceeds the worker size limit."));
+        return;
+      }
+      callback(null, chunk);
+    }
+  });
+
+  await pipeline(
+    Readable.fromWeb(response.body),
+    sizeGuard,
+    createWriteStream(destination, { flags: "wx" })
+  );
+  if (receivedBytes === 0) throw new Error("A source media file is empty.");
   return destination;
 }
 
