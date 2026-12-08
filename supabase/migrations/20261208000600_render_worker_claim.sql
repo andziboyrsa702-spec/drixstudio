@@ -17,8 +17,8 @@ begin
   from public.render_jobs
   where status = 'queued'
   order by created_at asc
-  for update skip locked
-  limit 1;
+  limit 1
+  for update skip locked;
 
   if not found then
     return;
