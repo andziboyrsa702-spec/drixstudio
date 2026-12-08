@@ -1,27 +1,25 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: "Inter", "SF Pro Text", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  --font-sans: "Inter", "SF Pro Display", "SF Pro Text", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --font-mono: "SFMono-Regular", "JetBrains Mono", "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --surface-canvas: #0a0b0d;
-  --surface-panel: #111317;
-  --surface-elevated: #16191e;
-  --surface-control: #1c2026;
-  --surface-hover: #232830;
-  --border-subtle: #222730;
-  --border-strong: #313744;
-  --text-primary: #eceef2;
-  --text-secondary: #9aa2b1;
-  --text-muted: #687080;
-  --accent-amber: #e0a130;
-  --accent-amber-hi: #f0b94e;
-  --signal-red: #d64545;
-  --signal-green: #2d9b78;
-  --signal-blue: #3b6fa0;
+  --canvas: #0a0a0a;
+  --rail: #111111;
+  --surface: #151515;
+  --elevated: #1c1c1c;
+  --hover: #242424;
+  --active: #2a2a2a;
+  --hairline: #242424;
+  --hairline-strong: #333333;
+  --ink-primary: #f2f2f2;
+  --ink-secondary: #9b9b9b;
+  --ink-muted: #666666;
+  --signal-playhead: #e5484d;
+  --signal-nominal: #30a46c;
 }
 
 * {
@@ -32,11 +30,13 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--surface-canvas);
-  color: var(--text-primary);
+  background-color: var(--canvas);
+  color: var(--ink-primary);
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .font-mono-tc {
@@ -44,41 +44,41 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision studio scrollbars */
+/* Subtle cinema scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #0d0f12;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #282d37;
-  border-radius: 2px;
+  background: #2b2b2b;
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a4252;
+  background: #3d3d3d;
 }
 
-/* Transparency checkerboard for PNG/SVG brand assets */
+/* Transparency checkerboard for alpha PNG/SVG inspection */
 .checkerboard {
-  background-color: #16191e;
+  background-color: #161616;
   background-image:
-    linear-gradient(45deg, #22262e 25%, transparent 25%),
-    linear-gradient(-45deg, #22262e 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #22262e 75%),
-    linear-gradient(-45deg, transparent 75%, #22262e 75%);
+    linear-gradient(45deg, #212121 25%, transparent 25%),
+    linear-gradient(-45deg, #212121 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #212121 75%),
+    linear-gradient(-45deg, transparent 75%, #212121 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
-/* Precision broadcast fader sliders */
+/* Precision matte pro-app range slider (Resolve / Final Cut style) */
 input[type="range"].studio-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
-  background: #252b34;
-  border-radius: 1px;
+  height: 2px;
+  background: #303030;
+  border-radius: 999px;
   outline: none;
   cursor: pointer;
 }
@@ -86,41 +86,44 @@ input[type="range"].studio-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 11px;
-  height: 14px;
-  background: #eceef2;
-  border: 1px solid #0a0b0d;
-  border-radius: 2px;
+  height: 11px;
+  background: #efefef;
+  border: 1px solid #0a0a0a;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
   cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.1s ease;
 }
 input[type="range"].studio-slider:hover::-webkit-slider-thumb {
-  background: #f0b94e;
+  background: #ffffff;
+  transform: scale(1.12);
 }
 input[type="range"].studio-slider:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
-/* Timeline subtle vertical time grid */
+/* Subtle timeline vertical grid */
 .timeline-grid-bg {
   background-image: linear-gradient(
     to right,
-    rgba(255, 255, 255, 0.04) 1px,
+    rgba(255, 255, 255, 0.035) 1px,
     transparent 1px
   );
   background-size: 80px 100%;
 }
 
-/* Broadcast safe-area overlay */
+/* Broadcast title/action safe overlays */
 .safe-action-guide {
   position: absolute;
   inset: 5%;
-  border: 1px dashed rgba(236, 238, 242, 0.22);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
   pointer-events: none;
 }
 .safe-title-guide {
   position: absolute;
   inset: 10%;
-  border: 1px dashed rgba(224, 161, 48, 0.28);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
   pointer-events: none;
 }
 

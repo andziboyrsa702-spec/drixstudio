@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DRIX STUDIO — Professional Video, Podcast & Audio Production",
+  title: "DRIX STUDIO",
   description:
-    "Broadcast-grade non-linear video editing, multi-cam podcast production, audio mastering, shorts factory and publishing workspace."
+    "Video editing, podcast production, audio mastering, short-form reframing and publishing studio."
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#0a0b0d] text-[#eceef2] antialiased selection:bg-[#e0a130]/30 selection:text-[#f8f9fb]">
+      <body className="min-h-screen bg-[#0a0a0a] text-[#f2f2f2] antialiased selection:bg-white/20 selection:text-white">
         {children}
       </body>
     </html>

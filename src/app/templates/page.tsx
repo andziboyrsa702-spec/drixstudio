@@ -89,24 +89,24 @@ export default async function TemplatesPage() {
             return (
               <article
                 key={tpl.name}
-                className="flex flex-col justify-between rounded-[4px] border border-[#222730] bg-[#111317] p-5 hover:border-[#343b49]"
+                className="flex flex-col justify-between rounded-xl border border-[#222222] bg-[#121212] p-5 hover:border-[#363636]"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-[3px] border border-[#2b313d] bg-[#16191f] text-[#e0a130]">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-md border border-[#2c2c2c] bg-[#181818] text-[#f2f2f2]">
                       <Icon className="h-4 w-4" />
                     </div>
-                    <span className="rounded-[2px] border border-[#262b34] bg-[#15181e] px-2 py-0.5 font-mono text-[10px] text-[#9aa2b1]">
+                    <span className="rounded border border-[#252525] bg-[#171717] px-2 py-0.5 font-mono text-[10px] text-[#9a9a9a]">
                       {tpl.resolution.toUpperCase()} · {tpl.fps} FPS · {tpl.aspectRatio}
                     </span>
                   </div>
-                  <h2 className="mt-4 text-[15px] font-semibold text-[#eceef2]">{tpl.name}</h2>
-                  <p className="mt-1.5 text-[12px] leading-relaxed text-[#8d96a5]">
+                  <h2 className="mt-4 text-[15px] font-semibold text-[#f2f2f2]">{tpl.name}</h2>
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-[#8a8a8a]">
                     {tpl.description}
                   </p>
                 </div>
 
-                <form action={createProject} className="mt-5 border-t border-[#1f242e] pt-4">
+                <form action={createProject} className="mt-5 border-t border-[#202020] pt-4">
                   <input type="hidden" name="name" value={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`} />
                   <input type="hidden" name="description" value={tpl.description} />
                   <input type="hidden" name="project_type" value={tpl.type} />
@@ -116,7 +116,7 @@ export default async function TemplatesPage() {
                   <input type="hidden" name="launch" value={tpl.launch} />
                   <button
                     type="submit"
-                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[3px] bg-[#e0a130] text-[12px] font-semibold text-[#0b0c0e] hover:bg-[#f0b94e] cursor-pointer"
+                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#f2f2f2] text-[12px] font-semibold text-[#0a0a0a] hover:bg-[#ffffff] cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Use Template & Launch

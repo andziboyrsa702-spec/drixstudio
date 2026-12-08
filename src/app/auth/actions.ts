@@ -90,28 +90,26 @@ export async function createProject(formData: FormData) {
     aspectRatio: aspectRatio || DEFAULT_PROJECT_SPECS.aspectRatio
   });
 
-  const { data, error } = await supabase
-    .from("projects")
-    .insert({
-      name,
-      description: encodedDescription,
-      owner_id: user.id,
-      status: "active"
-    })
-    .select("id")
-    .single();
+  const projectId = crypto.randomUUID();
+  const { error } = await supabase.from("projects").insert({
+    id: projectId,
+    name,
+    description: encodedDescription,
+    owner_id: user.id,
+    status: "active"
+  });
 
-  if (error || !data) {
-    redirect("/projects?error=" + encodeURIComponent(error?.message || "Could not create project."));
+  if (error) {
+    redirect("/projects?error=" + encodeURIComponent(error.message || "Could not create project."));
   }
 
   revalidatePath("/");
   revalidatePath("/projects");
 
-  if (launchTarget === "editor") redirect(`/editor/${data.id}`);
-  if (launchTarget === "podcast") redirect(`/podcast?project=${data.id}`);
-  if (launchTarget === "audio") redirect(`/audio?project=${data.id}`);
-  if (launchTarget === "shorts") redirect(`/shorts?project=${data.id}`);
+  if (launchTarget === "editor") redirect(`/editor/${projectId}`);
+  if (launchTarget === "podcast") redirect(`/podcast?project=${projectId}`);
+  if (launchTarget === "audio") redirect(`/audio?project=${projectId}`);
+  if (launchTarget === "shorts") redirect(`/shorts?project=${projectId}`);
   redirect("/projects?created=1");
 }
 

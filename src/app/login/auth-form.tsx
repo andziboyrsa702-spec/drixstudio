@@ -14,63 +14,60 @@ export default function AuthForm({
 
   return (
     <div>
-      {/* Mode Switch Tabs */}
-      <div className="mb-5 grid grid-cols-2 rounded-[3px] border border-[#252a33] bg-[#0c0e11] p-0.5">
+      <div className="mb-6 grid grid-cols-2 rounded-lg bg-[#0b0b0b] p-1 border border-[#1f1f1f]">
         <button
           type="button"
           onClick={() => setMode("signin")}
-          className={`rounded-[2px] py-1.5 text-[12px] font-medium transition-colors ${
+          className={`rounded-md py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
             mode === "signin"
-              ? "bg-[#1e232b] text-[#eceef2]"
-              : "text-[#7c8494] hover:text-[#c7cdd8]"
+              ? "bg-[#222222] text-white"
+              : "text-[#7a7a7a] hover:text-[#cccccc]"
           }`}
         >
-          Sign In
+          Sign in
         </button>
         <button
           type="button"
           onClick={() => setMode("signup")}
-          className={`rounded-[2px] py-1.5 text-[12px] font-medium transition-colors ${
+          className={`rounded-md py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
             mode === "signup"
-              ? "bg-[#1e232b] text-[#eceef2]"
-              : "text-[#7c8494] hover:text-[#c7cdd8]"
+              ? "bg-[#222222] text-white"
+              : "text-[#7a7a7a] hover:text-[#cccccc]"
           }`}
         >
-          Create Account
+          Create account
         </button>
       </div>
 
       <form className="space-y-4" action={mode === "signin" ? signIn : signUp}>
         {mode === "signup" && (
           <label className="block space-y-1.5">
-            <span className="block text-[11.5px] font-medium text-[#b8bfcc]">
-              Producer / Display Name
-            </span>
+            <span className="block text-[12px] font-medium text-[#b5b5b5]">Full name</span>
             <input
               name="display_name"
               type="text"
               autoComplete="name"
-              placeholder="e.g. Alex Rivera"
+              placeholder="Alex Rivera"
               maxLength={80}
-              className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-3 text-[13px] text-[#eceef2] placeholder:text-[#555c6a] focus:border-[#e0a130] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-[#282828] bg-[#0b0b0b] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] transition-colors focus:border-[#555555] focus:outline-none"
             />
           </label>
         )}
 
         <label className="block space-y-1.5">
-          <span className="block text-[11.5px] font-medium text-[#b8bfcc]">Work Email</span>
+          <span className="block text-[12px] font-medium text-[#b5b5b5]">Email</span>
           <input
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="editor@studio.com"
+            placeholder="name@studio.com"
             required
-            className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-3 text-[13px] text-[#eceef2] placeholder:text-[#555c6a] focus:border-[#e0a130] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-[#282828] bg-[#0b0b0b] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] transition-colors focus:border-[#555555] focus:outline-none"
           />
         </label>
 
         <label className="block space-y-1.5">
-          <span className="block text-[11.5px] font-medium text-[#b8bfcc]">Password</span>
+          <span className="block text-[12px] font-medium text-[#b5b5b5]">Password</span>
           <input
             name="password"
             type="password"
@@ -78,14 +75,14 @@ export default function AuthForm({
             placeholder="Minimum 8 characters"
             minLength={8}
             required
-            className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-3 text-[13px] text-[#eceef2] placeholder:text-[#555c6a] focus:border-[#e0a130] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-[#282828] bg-[#0b0b0b] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] transition-colors focus:border-[#555555] focus:outline-none"
           />
         </label>
 
         {error && (
           <div
             role="alert"
-            className="rounded-[3px] border border-[#6e2f2f] bg-[#241315] px-3 py-2 text-[12px] text-[#f3a8a8]"
+            className="rounded-lg border border-[#4a2020] bg-[#1f1010] px-3.5 py-2.5 text-[12.5px] text-[#f0a5a5]"
           >
             {error}
           </div>
@@ -94,7 +91,7 @@ export default function AuthForm({
         {message && (
           <div
             role="status"
-            className="rounded-[3px] border border-[#2a5946] bg-[#11241c] px-3 py-2 text-[12px] text-[#8be0be]"
+            className="rounded-lg border border-[#1f4230] bg-[#0e1f16] px-3.5 py-2.5 text-[12.5px] text-[#8fd9b2]"
           >
             {message}
           </div>
@@ -102,9 +99,9 @@ export default function AuthForm({
 
         <button
           type="submit"
-          className="h-9 w-full rounded-[3px] bg-[#e0a130] text-[12.5px] font-semibold text-[#0b0c0e] transition-colors hover:bg-[#f0b94e] cursor-pointer"
+          className="mt-1 h-10 w-full rounded-lg bg-[#f2f2f2] text-[13px] font-medium text-[#0a0a0a] transition-colors hover:bg-white cursor-pointer"
         >
-          {mode === "signin" ? "Enter Production Workspace" : "Create Studio Account"}
+          {mode === "signin" ? "Continue" : "Create studio account"}
         </button>
       </form>
     </div>

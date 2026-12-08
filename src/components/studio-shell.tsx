@@ -7,9 +7,9 @@ import {
   AudioLines,
   CreditCard,
   Film,
-  FolderKanban,
+  Folder,
   HardDrive,
-  LayoutDashboard,
+  Home,
   LayoutTemplate,
   LogOut,
   Menu,
@@ -37,10 +37,16 @@ type NavGroup = {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    title: "Production",
+    title: "Workspace",
     items: [
-      { href: "/", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/projects", label: "Projects", icon: FolderKanban },
+      { href: "/", label: "Overview", icon: Home },
+      { href: "/projects", label: "Projects", icon: Folder },
+      { href: "/media", label: "Media Library", icon: HardDrive }
+    ]
+  },
+  {
+    title: "Studios",
+    items: [
       { href: "/editor", label: "Video Editor", icon: Film, matchPrefix: "/editor" },
       { href: "/audio", label: "Audio Studio", icon: AudioLines },
       { href: "/podcast", label: "Podcast Studio", icon: Mic2 },
@@ -48,18 +54,17 @@ const NAV_GROUPS: NavGroup[] = [
     ]
   },
   {
-    title: "Assets & Delivery",
+    title: "Delivery",
     items: [
-      { href: "/media", label: "Media Library", icon: HardDrive },
       { href: "/brand", label: "Brand Library", icon: Palette },
-      { href: "/publishing", label: "Publishing Centre", icon: Send },
-      { href: "/templates", label: "Templates", icon: LayoutTemplate }
+      { href: "/templates", label: "Templates", icon: LayoutTemplate },
+      { href: "/publishing", label: "Publishing", icon: Send }
     ]
   },
   {
     title: "Studio",
     items: [
-      { href: "/team", label: "Team Workspace", icon: Users },
+      { href: "/team", label: "Team", icon: Users },
       { href: "/settings", label: "Settings", icon: Settings },
       { href: "/billing", label: "Billing & Usage", icon: CreditCard }
     ]
@@ -69,18 +74,20 @@ const NAV_GROUPS: NavGroup[] = [
 export function DrixWordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
-      <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[#e0a130]/60 bg-[#17191e] font-mono text-[13px] font-bold tracking-tight text-[#f0b94e]">
-        D
-        <span className="absolute -right-[2px] -top-[2px] h-1.5 w-1.5 rounded-full bg-[#e0a130]" />
-      </span>
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0 text-[#f2f2f2]"
+      >
+        <rect x="2" y="3" width="20" height="18" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M9.5 8.5V15.5L15.5 12L9.5 8.5Z" fill="currentColor" />
+      </svg>
       {!compact && (
-        <span className="flex flex-col leading-none">
-          <span className="text-[13px] font-semibold tracking-[0.16em] text-[#eceef2]">
-            DRIX <span className="font-normal text-[#8e96a5]">STUDIO</span>
-          </span>
-          <span className="mt-0.5 font-mono text-[9px] tracking-[0.14em] text-[#687080]">
-            POST-PRODUCTION
-          </span>
+        <span className="text-[13px] font-semibold tracking-[0.18em] text-[#f2f2f2]">
+          DRIX <span className="font-normal text-[#808080]">STUDIO</span>
         </span>
       )}
     </span>
@@ -119,25 +126,25 @@ export function StudioShell({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0e1014] border-r border-[#222730]">
-      <div className="flex h-14 items-center justify-between border-b border-[#222730] px-4">
+    <div className="flex h-full flex-col bg-[#111111] border-r border-[#222222]">
+      <div className="flex h-14 items-center justify-between px-4">
         <Link href="/" className="focus:outline-none">
           <DrixWordmark />
         </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="rounded p-1 text-[#9aa2b1] hover:bg-[#1c2026] hover:text-[#eceef2] lg:hidden"
+          className="rounded-md p-1.5 text-[#8a8a8a] hover:bg-[#1e1e1e] hover:text-white lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2.5 py-3">
+      <div className="flex-1 overflow-y-auto px-3 py-2">
         {NAV_GROUPS.map(group => (
-          <div key={group.title} className="mb-4 last:mb-0">
-            <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#687080]">
+          <div key={group.title} className="mb-5 last:mb-0">
+            <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#666666]">
               {group.title}
             </div>
             <nav className="space-y-0.5">
@@ -149,19 +156,18 @@ export function StudioShell({
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`group flex items-center gap-2.5 rounded-[3px] px-2.5 py-2 text-[12.5px] font-medium transition-colors ${
+                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13px] font-medium transition-colors ${
                       active
-                        ? "bg-[#1c2028] text-[#eceef2] border border-[#323846]"
-                        : "border border-transparent text-[#9aa2b1] hover:bg-[#16191f] hover:text-[#eceef2]"
+                        ? "bg-[#222222] text-white"
+                        : "text-[#9a9a9a] hover:bg-[#191919] hover:text-[#e6e6e6]"
                     }`}
                   >
                     <Icon
-                      className={`h-4 w-4 shrink-0 ${
-                        active ? "text-[#f0b94e]" : "text-[#687080] group-hover:text-[#9aa2b1]"
+                      className={`h-[15px] w-[15px] shrink-0 ${
+                        active ? "text-white" : "text-[#6e6e6e]"
                       }`}
                     />
                     <span className="truncate">{item.label}</span>
-                    {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#e0a130]" />}
                   </Link>
                 );
               })}
@@ -170,23 +176,23 @@ export function StudioShell({
         ))}
       </div>
 
-      <div className="border-t border-[#222730] p-3">
-        <div className="flex items-center gap-2.5 rounded-[3px] bg-[#14171c] border border-[#222730] px-2.5 py-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] bg-[#222732] font-mono text-[11px] font-semibold text-[#f0b94e]">
-            {initials || "DS"}
+      <div className="border-t border-[#1f1f1f] p-3">
+        <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#242424] text-[11px] font-medium text-[#e6e6e6]">
+            {initials || "D"}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12px] font-medium text-[#eceef2]">
-              {displayName || "Studio Operator"}
+            <div className="truncate text-[12.5px] font-medium text-[#ededed]">
+              {displayName || "Producer"}
             </div>
-            <div className="truncate font-mono text-[10px] text-[#687080]">{userEmail}</div>
+            <div className="truncate text-[11px] text-[#6e6e6e]">{userEmail}</div>
           </div>
           <form action={signOut}>
             <button
               type="submit"
               title="Sign out"
               aria-label="Sign out"
-              className="rounded p-1.5 text-[#7f8899] hover:bg-[#232830] hover:text-[#eceef2]"
+              className="rounded-md p-1.5 text-[#757575] transition-colors hover:bg-[#1f1f1f] hover:text-white cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
             </button>
@@ -197,17 +203,15 @@ export function StudioShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#0a0b0d] text-[#eceef2]">
-      {/* Desktop Fixed Rail */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] lg:block">
+    <div className="flex min-h-screen bg-[#0a0a0a] text-[#f2f2f2]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] lg:block">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/70"
+            className="fixed inset-0 bg-black/75"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
@@ -215,39 +219,33 @@ export function StudioShell({
         </div>
       )}
 
-      {/* Main Panel */}
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-[232px]">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#222730] bg-[#0e1014]/95 px-4 backdrop-blur-sm sm:px-6">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-[228px]">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#1f1f1f] bg-[#0a0a0a]/90 px-5 backdrop-blur-md sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-[3px] border border-[#2a303b] bg-[#16191e] p-1.5 text-[#9aa2b1] hover:text-[#eceef2] lg:hidden"
+              className="rounded-md border border-[#2a2a2a] bg-[#161616] p-1.5 text-[#a1a1a1] hover:text-white lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-[14px] font-semibold tracking-tight text-[#eceef2]">
-                  {sectionTitle}
-                </h1>
-                <span className="hidden rounded-[2px] border border-[#28322e] bg-[#121d19] px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider text-[#3fc194] sm:inline-block">
-                  ONLINE
-                </span>
-              </div>
+              <h1 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[#f5f5f5]">
+                {sectionTitle}
+              </h1>
               {sectionSubtitle && (
-                <p className="hidden truncate text-[11px] text-[#7c8494] sm:block">
+                <p className="hidden truncate text-[12px] text-[#7a7a7a] sm:block">
                   {sectionSubtitle}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          <div className="flex shrink-0 items-center gap-2.5">{actions}</div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="flex-1 px-5 py-6 sm:px-8 sm:py-7">{children}</main>
       </div>
     </div>
   );

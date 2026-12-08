@@ -234,7 +234,7 @@ export function ShortsFactoryClient({
   return (
     <div className="mx-auto max-w-[1440px] space-y-5">
       {/* Top Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#222730] bg-[#111317] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#222222] bg-[#121212] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={projectId}
@@ -243,7 +243,7 @@ export function ShortsFactoryClient({
               setCandidates([]);
             }}
             aria-label="Project"
-            className="h-8 rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-2.5 text-[12px] text-[#eceef2]"
+            className="h-8 rounded-md border border-[#2c2c2c] bg-[#0b0b0b] px-2.5 text-[12px] text-[#f2f2f2]"
           >
             {projects.map(p => (
               <option key={p.id} value={p.id}>
@@ -256,7 +256,7 @@ export function ShortsFactoryClient({
             value={activeVideo?.id ?? ""}
             onChange={e => setSourceAssetId(e.target.value)}
             aria-label="Long-form source video"
-            className="h-8 max-w-[240px] rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-2.5 text-[12px] text-[#eceef2]"
+            className="h-8 max-w-[240px] rounded-md border border-[#2c2c2c] bg-[#0b0b0b] px-2.5 text-[12px] text-[#f2f2f2]"
           >
             {projectVideos.length ? (
               projectVideos.map(v => (
@@ -269,14 +269,14 @@ export function ShortsFactoryClient({
             )}
           </select>
 
-          <div className="flex items-center rounded-[3px] border border-[#262b34] bg-[#0c0e11] p-0.5 font-mono text-[11px]">
+          <div className="flex items-center rounded-md border border-[#252525] bg-[#0d0d0d] p-0.5 font-mono text-[11px]">
             {(["9:16", "4:5", "1:1", "16:9"] as AspectRatio[]).map(r => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setAspect(r)}
-                className={`rounded-[2px] px-2 py-1 cursor-pointer ${
-                  aspect === r ? "bg-[#1e232c] text-[#f0b94e]" : "text-[#7c8494]"
+                className={`rounded px-2 py-1 cursor-pointer ${
+                  aspect === r ? "bg-[#242424] text-[#ffffff]" : "text-[#7a7a7a]"
                 }`}
               >
                 {r}
@@ -290,16 +290,16 @@ export function ShortsFactoryClient({
             type="button"
             disabled={!activeVideo || scanning}
             onClick={() => void scanHighlights()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#343b49] bg-[#181b21] px-3 text-[12px] font-medium text-[#eceef2] hover:border-[#e0a130] disabled:opacity-45 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#363636] bg-[#1a1a1a] px-3 text-[12px] font-medium text-[#f2f2f2] hover:border-[#f2f2f2] disabled:opacity-45 cursor-pointer"
           >
-            <Activity className="h-3.5 w-3.5 text-[#3fc194]" />
+            <Activity className="h-3.5 w-3.5 text-[#a1a1a1]" />
             {scanning ? "Scanning Audio…" : "Detect Audio Highlights"}
           </button>
           <button
             type="button"
             disabled={!activeVideo}
             onClick={addManualClip}
-            className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-[#343b49] bg-[#181b21] px-3 text-[12px] text-[#eceef2] hover:border-[#e0a130] disabled:opacity-45 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-[#363636] bg-[#1a1a1a] px-3 text-[12px] text-[#f2f2f2] hover:border-[#f2f2f2] disabled:opacity-45 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Add Clip
           </button>
@@ -307,7 +307,7 @@ export function ShortsFactoryClient({
             type="button"
             disabled={saving || !candidates.length}
             onClick={() => void saveApprovedToEditor()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-[#e0a130] px-3.5 text-[12px] font-semibold text-[#0b0c0e] hover:bg-[#f0b94e] disabled:opacity-45 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-semibold text-[#0a0a0a] hover:bg-[#ffffff] disabled:opacity-45 cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
             {saving ? "Saving…" : "Open in Editor & Export"}
@@ -318,15 +318,15 @@ export function ShortsFactoryClient({
       {/* Main Reframe Stage + Candidate Review Queue */}
       <div className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
         {/* Left: Vertical Reframing Preview */}
-        <section className="rounded-[4px] border border-[#222730] bg-[#111317] p-5">
-          <div className="mb-3 flex items-center justify-between font-mono text-[10px] text-[#8d96a5]">
+        <section className="rounded-xl border border-[#222222] bg-[#121212] p-5">
+          <div className="mb-3 flex items-center justify-between font-mono text-[10px] text-[#8a8a8a]">
             <span>VERTICAL REFRAME MONITOR ({aspect})</span>
             <span>{statusMsg}</span>
           </div>
 
-          <div className="flex min-h-[450px] flex-col items-center justify-center rounded-[3px] border border-[#1f242e] bg-[#07080a] p-4">
+          <div className="flex min-h-[450px] flex-col items-center justify-center rounded-md border border-[#202020] bg-[#07080a] p-4">
             <div
-              className={`relative overflow-hidden rounded-[3px] border border-[#353d4c] bg-black ${aspectFrame[aspect]}`}
+              className={`relative overflow-hidden rounded-md border border-[#363636] bg-black ${aspectFrame[aspect]}`}
             >
               {activeVideo?.url ? (
                 <video
@@ -350,12 +350,12 @@ export function ShortsFactoryClient({
                   }}
                 />
               ) : (
-                <div className="flex h-full flex-col items-center justify-center p-6 text-center text-[#7c8494]">
-                  <Scissors className="h-7 w-7 text-[#3a4252]" />
+                <div className="flex h-full flex-col items-center justify-center p-6 text-center text-[#7a7a7a]">
+                  <Scissors className="h-7 w-7 text-[#3a3a3a]" />
                   <p className="mt-2 text-[12px]">
                     Upload a long-form video in the Media Library to cut vertical shorts.
                   </p>
-                  <Link href="/media" className="mt-2 text-[11.5px] text-[#e0a130] hover:underline">
+                  <Link href="/media" className="mt-2 text-[11.5px] text-[#f2f2f2] hover:underline">
                     Go to Media Library →
                   </Link>
                 </div>
@@ -363,7 +363,7 @@ export function ShortsFactoryClient({
 
               {activeCandidate?.hook && (
                 <div className="pointer-events-none absolute inset-x-3 top-5 text-center">
-                  <span className="inline-block rounded-[2px] bg-[#0a0b0d]/85 px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide text-[#f0b94e]">
+                  <span className="inline-block rounded bg-[#0b0b0b]/85 px-2.5 py-1 text-[12px] font-bold uppercase tracking-wide text-[#ffffff]">
                     {activeCandidate.hook}
                   </span>
                 </div>
@@ -387,7 +387,7 @@ export function ShortsFactoryClient({
                       setPlaying(false);
                     }
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-[3px] bg-[#e0a130] text-[#0b0c0e] cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-md bg-[#f2f2f2] text-[#0a0a0a] cursor-pointer"
                 >
                   {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                 </button>
@@ -404,7 +404,7 @@ export function ShortsFactoryClient({
                   }}
                   className="studio-slider flex-1"
                 />
-                <span className="font-mono text-[11px] text-[#9aa2b1]">
+                <span className="font-mono text-[11px] text-[#9a9a9a]">
                   {formatDuration(currentTime)} / {formatDuration(duration)}
                 </span>
               </div>
@@ -413,17 +413,17 @@ export function ShortsFactoryClient({
         </section>
 
         {/* Right: Candidate Clips & Individual Controls */}
-        <section className="rounded-[4px] border border-[#222730] bg-[#111317] p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#222730] pb-3">
+        <section className="rounded-xl border border-[#222222] bg-[#121212] p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#222222] pb-3">
             <div>
-              <h2 className="text-[13.5px] font-semibold text-[#eceef2]">
+              <h2 className="text-[13.5px] font-semibold text-[#f2f2f2]">
                 Candidate Clips ({candidates.length})
               </h2>
-              <p className="text-[11px] text-[#7c8494]">
+              <p className="text-[11px] text-[#7a7a7a]">
                 Approve, reject and fine-tune framing for each short before export
               </p>
             </div>
-            <span className="font-mono text-[10.5px] text-[#4ad0a0]">
+            <span className="font-mono text-[10.5px] text-[#e6e6e6]">
               {candidates.filter(c => c.status === "approved").length} APPROVED
             </span>
           </div>
@@ -442,10 +442,10 @@ export function ShortsFactoryClient({
                         setCurrentTime(cand.start);
                       }
                     }}
-                    className={`cursor-pointer rounded-[3px] border p-3.5 space-y-3 transition-colors ${
+                    className={`cursor-pointer rounded-md border p-3.5 space-y-3 transition-colors ${
                       isSelected
-                        ? "border-[#e0a130] bg-[#171613]"
-                        : "border-[#252a33] bg-[#14171c] hover:border-[#374050]"
+                        ? "border-[#f2f2f2] bg-[#1c1c1c]"
+                        : "border-[#242424] bg-[#161616] hover:border-[#383838]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -453,9 +453,9 @@ export function ShortsFactoryClient({
                         value={cand.title}
                         onClick={e => e.stopPropagation()}
                         onChange={e => updateCandidate(cand.id, { title: e.target.value })}
-                        className="h-7 flex-1 rounded-[2px] border border-transparent bg-transparent text-[13px] font-semibold text-[#eceef2] focus:border-[#e0a130] focus:bg-[#0a0b0d] focus:px-2 focus:outline-none"
+                        className="h-7 flex-1 rounded border border-transparent bg-transparent text-[13px] font-semibold text-[#f2f2f2] focus:border-[#f2f2f2] focus:bg-[#0b0b0b] focus:px-2 focus:outline-none"
                       />
-                      <span className="rounded-[2px] border border-[#2a303c] bg-[#0e1014] px-1.5 py-0.5 font-mono text-[10px] text-[#9aa2b1]">
+                      <span className="rounded border border-[#2b2b2b] bg-[#101010] px-1.5 py-0.5 font-mono text-[10px] text-[#9a9a9a]">
                         {formatDuration(Math.max(0, cand.end - cand.start))} · PEAK {cand.energyScore}%
                       </span>
                       <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
@@ -465,8 +465,8 @@ export function ShortsFactoryClient({
                           title="Approve clip"
                           className={`rounded p-1 cursor-pointer ${
                             cand.status === "approved"
-                              ? "bg-[#12261f] text-[#4ad0a0]"
-                              : "text-[#767f90] hover:text-[#4ad0a0]"
+                              ? "bg-[#1c1c1c] text-[#e6e6e6]"
+                              : "text-[#707070] hover:text-[#e6e6e6]"
                           }`}
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -478,7 +478,7 @@ export function ShortsFactoryClient({
                           className={`rounded p-1 cursor-pointer ${
                             cand.status === "rejected"
                               ? "bg-[#2a1718] text-[#ea6868]"
-                              : "text-[#767f90] hover:text-[#ea6868]"
+                              : "text-[#707070] hover:text-[#ea6868]"
                           }`}
                         >
                           <X className="h-3.5 w-3.5" />
@@ -489,7 +489,7 @@ export function ShortsFactoryClient({
                             setCandidates(prev => prev.filter(item => item.id !== cand.id))
                           }
                           title="Delete clip"
-                          className="rounded p-1 text-[#767f90] hover:text-[#ea6868] cursor-pointer"
+                          className="rounded p-1 text-[#707070] hover:text-[#ea6868] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -498,40 +498,40 @@ export function ShortsFactoryClient({
 
                     <div className="grid grid-cols-3 gap-2" onClick={e => e.stopPropagation()}>
                       <label className="space-y-1">
-                        <span className="font-mono text-[9.5px] text-[#8d96a5]">START (s)</span>
+                        <span className="font-mono text-[9.5px] text-[#8a8a8a]">START (s)</span>
                         <input
                           type="number"
                           step="0.5"
                           min={0}
                           value={cand.start}
                           onChange={e => updateCandidate(cand.id, { start: Number(e.target.value) })}
-                          className="h-7 w-full rounded-[2px] border border-[#2c323e] bg-[#0a0b0d] px-2 font-mono text-[11px]"
+                          className="h-7 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11px]"
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-mono text-[9.5px] text-[#8d96a5]">END (s)</span>
+                        <span className="font-mono text-[9.5px] text-[#8a8a8a]">END (s)</span>
                         <input
                           type="number"
                           step="0.5"
                           min={cand.start + 1}
                           value={cand.end}
                           onChange={e => updateCandidate(cand.id, { end: Number(e.target.value) })}
-                          className="h-7 w-full rounded-[2px] border border-[#2c323e] bg-[#0a0b0d] px-2 font-mono text-[11px]"
+                          className="h-7 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11px]"
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="font-mono text-[9.5px] text-[#8d96a5]">HOOK TEXT</span>
+                        <span className="font-mono text-[9.5px] text-[#8a8a8a]">HOOK TEXT</span>
                         <input
                           value={cand.hook}
                           onChange={e => updateCandidate(cand.id, { hook: e.target.value })}
-                          className="h-7 w-full rounded-[2px] border border-[#2c323e] bg-[#0a0b0d] px-2 text-[11px]"
+                          className="h-7 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[11px]"
                         />
                       </label>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3" onClick={e => e.stopPropagation()}>
                       <label className="space-y-1">
-                        <div className="flex justify-between text-[10.5px] text-[#9aa2b1]">
+                        <div className="flex justify-between text-[10.5px] text-[#9a9a9a]">
                           <span>Focal Pan X</span>
                           <span className="font-mono">{cand.panX}%</span>
                         </div>
@@ -545,7 +545,7 @@ export function ShortsFactoryClient({
                         />
                       </label>
                       <label className="space-y-1">
-                        <div className="flex justify-between text-[10.5px] text-[#9aa2b1]">
+                        <div className="flex justify-between text-[10.5px] text-[#9a9a9a]">
                           <span>Crop Zoom</span>
                           <span className="font-mono">{cand.zoom}%</span>
                         </div>
@@ -564,12 +564,12 @@ export function ShortsFactoryClient({
               })}
             </div>
           ) : (
-            <div className="rounded-[3px] border border-dashed border-[#2d3340] bg-[#0d0f13] px-5 py-12 text-center">
-              <Film className="mx-auto h-7 w-7 text-[#4d5668]" />
-              <p className="mt-3 text-[13px] font-medium text-[#dce0e8]">
+            <div className="rounded-md border border-dashed border-[#2c2c2c] bg-[#0e0e0e] px-5 py-12 text-center">
+              <Film className="mx-auto h-7 w-7 text-[#555555]" />
+              <p className="mt-3 text-[13px] font-medium text-[#dedede]">
                 No short-form candidates yet
               </p>
-              <p className="mt-1 text-[11.5px] text-[#7c8494]">
+              <p className="mt-1 text-[11.5px] text-[#7a7a7a]">
                 Click <strong>Detect Audio Highlights</strong> to scan real energy peaks in your
                 video, or click <strong>Add Clip</strong> to cut a custom segment.
               </p>

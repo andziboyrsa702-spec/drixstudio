@@ -37,14 +37,13 @@ export default async function ProjectsPage({ searchParams }: Props) {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Projects"
-      sectionSubtitle="Manage sequences, production formats and launch editing workspaces"
       actions={
         <Link
           href="/media"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#2c323e] bg-[#16191e] px-3 text-[12px] font-medium text-[#dce0e8] hover:border-[#3e4656]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#161616] px-3 text-[12.5px] font-medium text-[#d4d4d4] hover:border-[#3d3d3d] hover:text-white"
         >
-          <Upload className="h-3.5 w-3.5 text-[#9aa2b1]" />
-          Import Media
+          <Upload className="h-3.5 w-3.5 text-[#8a8a8a]" />
+          Import media
         </Link>
       }
     >

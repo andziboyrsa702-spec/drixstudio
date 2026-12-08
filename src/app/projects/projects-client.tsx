@@ -2,23 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import {
-  AudioLines,
-  Film,
-  FolderPlus,
-  Mic2,
-  Plus,
-  Scissors,
-  Search,
-  Trash2,
-  X
-} from "lucide-react";
+import { Film, Plus, Search, Trash2, X } from "lucide-react";
 import { createProject, deleteProject, updateProjectStatus } from "@/app/auth/actions";
-import {
-  parseProjectDescription,
-  PROJECT_TYPE_LABELS,
-  type ProjectType
-} from "@/lib/types";
+import { parseProjectDescription, PROJECT_TYPE_LABELS, type ProjectType } from "@/lib/types";
 import { formatRelativeDate } from "@/lib/timecode";
 
 export type ProjectSummary = {
@@ -71,11 +57,11 @@ export function ProjectsClient({
   }
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5">
+    <div className="mx-auto max-w-[1380px] space-y-6">
       {error && (
         <div
           role="alert"
-          className="rounded-[3px] border border-[#6e2f2f] bg-[#241315] px-4 py-2.5 text-[12.5px] text-[#f3a8a8]"
+          className="rounded-lg border border-[#4a2020] bg-[#1a1010] px-4 py-3 text-[13px] text-[#f0a5a5]"
         >
           {error}
         </div>
@@ -83,56 +69,50 @@ export function ProjectsClient({
       {created && (
         <div
           role="status"
-          className="rounded-[3px] border border-[#2a5946] bg-[#11241c] px-4 py-2.5 text-[12.5px] text-[#8be0be]"
+          className="rounded-lg border border-[#1f4230] bg-[#0e1f16] px-4 py-3 text-[13px] text-[#8fd9b2]"
         >
-          Project created and saved to Supabase. Ready for media import and editing.
+          Project created and ready for media ingest.
         </div>
       )}
 
-      {/* Create Project Panel */}
+      {/* New Project Sheet */}
       {showCreate && (
-        <section className="rounded-[4px] border border-[#323846] bg-[#111317]">
-          <div className="flex items-center justify-between border-b border-[#222730] bg-[#15181e] px-5 py-3">
-            <div className="flex items-center gap-2.5">
-              <FolderPlus className="h-4 w-4 text-[#e0a130]" />
-              <div>
-                <h2 className="text-[13.5px] font-semibold text-[#eceef2]">
-                  New Production Project
-                </h2>
-                <p className="text-[11px] text-[#7c8494]">
-                  Configure sequence resolution, frame rate, aspect ratio and production workflow
-                </p>
-              </div>
+        <section className="rounded-xl border border-[#242424] bg-[#131313]">
+          <div className="flex items-center justify-between border-b border-[#1f1f1f] px-6 py-4">
+            <div>
+              <h2 className="text-[14.5px] font-medium text-white">New project</h2>
+              <p className="mt-0.5 text-[12px] text-[#7a7a7a]">
+                Configure format, resolution and frame rate for your sequence
+              </p>
             </div>
             {projects.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="rounded p-1 text-[#8d96a5] hover:bg-[#232830] hover:text-[#eceef2]"
-                aria-label="Close create project panel"
+                className="rounded-md p-1.5 text-[#7a7a7a] hover:bg-[#222222] hover:text-white cursor-pointer"
+                aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          <form action={createProject} className="space-y-4 p-5">
-            {/* Project Type Selector Pills */}
+          <form action={createProject} className="space-y-5 p-6">
             <div>
-              <span className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-[#8d96a5]">
-                Production Type
+              <span className="mb-2 block text-[12px] font-medium text-[#9a9a9a]">
+                Production type
               </span>
               <input type="hidden" name="project_type" value={selectedType} />
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              <div className="flex flex-wrap gap-2">
                 {(Object.keys(PROJECT_TYPE_LABELS) as ProjectType[]).map(type => (
                   <button
                     key={type}
                     type="button"
                     onClick={() => handleTypeSelect(type)}
-                    className={`rounded-[3px] border px-2.5 py-2 text-left text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    className={`rounded-md border px-3 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
                       selectedType === type
-                        ? "border-[#e0a130] bg-[#211c12] text-[#f4d48e]"
-                        : "border-[#262b34] bg-[#15181e] text-[#9aa2b1] hover:border-[#394150] hover:text-[#eceef2]"
+                        ? "border-[#f2f2f2] bg-[#f2f2f2] text-[#0a0a0a]"
+                        : "border-[#262626] bg-[#181818] text-[#9a9a9a] hover:border-[#3b3b3b] hover:text-white"
                     }`}
                   >
                     {PROJECT_TYPE_LABELS[type]}
@@ -143,50 +123,46 @@ export function ProjectsClient({
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1.5fr_1.5fr_1fr_0.8fr_0.9fr]">
               <label className="block space-y-1.5">
-                <span className="block text-[11.5px] font-medium text-[#b8bfcc]">
-                  Project Name *
-                </span>
+                <span className="block text-[12px] font-medium text-[#b0b0b0]">Project name</span>
                 <input
                   name="name"
                   required
                   maxLength={120}
-                  placeholder="e.g. EP043 — Founder Interview"
-                  className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-3 text-[13px] text-[#eceef2] placeholder:text-[#555c6a] focus:border-[#e0a130] focus:outline-none"
+                  placeholder="Episode 04 — Studio Cut"
+                  className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[11.5px] font-medium text-[#b8bfcc]">
-                  Production Notes
-                </span>
+                <span className="block text-[12px] font-medium text-[#b0b0b0]">Notes</span>
                 <input
                   name="description"
                   maxLength={320}
-                  placeholder="Client, deliverable notes or shoot date"
-                  className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-3 text-[13px] text-[#eceef2] placeholder:text-[#555c6a] focus:border-[#e0a130] focus:outline-none"
+                  placeholder="Optional shoot or client notes"
+                  className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[11.5px] font-medium text-[#b8bfcc]">Resolution</span>
+                <span className="block text-[12px] font-medium text-[#b0b0b0]">Resolution</span>
                 <select
                   name="resolution"
                   defaultValue="1080p"
-                  className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-2.5 font-mono text-[12px] text-[#eceef2] focus:border-[#e0a130] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
                   <option value="720p">720p HD</option>
-                  <option value="1080p">1080p Full HD</option>
+                  <option value="1080p">1080p FHD</option>
                   <option value="1440p">1440p QHD</option>
                   <option value="4k">4K UHD</option>
                 </select>
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[11.5px] font-medium text-[#b8bfcc]">Frame Rate</span>
+                <span className="block text-[12px] font-medium text-[#b0b0b0]">Frame rate</span>
                 <select
                   name="fps"
                   defaultValue="30"
-                  className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-2.5 font-mono text-[12px] text-[#eceef2] focus:border-[#e0a130] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
                   <option value="24">24 fps</option>
                   <option value="25">25 fps</option>
@@ -197,68 +173,74 @@ export function ProjectsClient({
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[11.5px] font-medium text-[#b8bfcc]">Aspect Ratio</span>
+                <span className="block text-[12px] font-medium text-[#b0b0b0]">Aspect</span>
                 <select
                   name="aspect_ratio"
                   value={aspectRatio}
                   onChange={e => setAspectRatio(e.target.value)}
-                  className="h-9 w-full rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] px-2.5 font-mono text-[12px] text-[#eceef2] focus:border-[#e0a130] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
-                  <option value="16:9">16:9 Landscape</option>
-                  <option value="9:16">9:16 Vertical</option>
-                  <option value="4:5">4:5 Portrait</option>
-                  <option value="1:1">1:1 Square</option>
+                  <option value="16:9">16:9</option>
+                  <option value="9:16">9:16</option>
+                  <option value="4:5">4:5</option>
+                  <option value="1:1">1:1</option>
                 </select>
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#222730] pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#1f1f1f] pt-4">
               <button
                 type="submit"
                 name="launch"
                 value="projects"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-[#323846] bg-[#181b21] px-4 text-[12px] font-medium text-[#dce0e8] hover:border-[#4b5466] cursor-pointer"
+                className="inline-flex h-9 items-center rounded-md border border-[#2c2c2c] bg-[#1a1a1a] px-4 text-[12.5px] font-medium text-[#d4d4d4] hover:border-[#444444] hover:text-white cursor-pointer"
               >
-                Create & Stay Here
+                Create only
               </button>
               <button
                 type="submit"
                 name="launch"
-                value={selectedType === "podcast" ? "podcast" : selectedType === "audio" ? "audio" : "editor"}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-[#e0a130] px-4 text-[12px] font-semibold text-[#0b0c0e] hover:bg-[#f0b94e] cursor-pointer"
+                value={
+                  selectedType === "podcast"
+                    ? "podcast"
+                    : selectedType === "audio"
+                      ? "audio"
+                      : "editor"
+                }
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Create & Open Studio
+                Create & open
               </button>
             </div>
           </form>
         </section>
       )}
 
-      {/* Filter & Search Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#222730] bg-[#111317] px-4 py-3">
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#687080]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#666666]" />
             <input
               type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search productions…"
-              className="h-8 w-56 rounded-[3px] border border-[#2c323e] bg-[#0a0b0d] pl-8 pr-3 text-[12px] text-[#eceef2] placeholder:text-[#5b6270] focus:border-[#e0a130] focus:outline-none"
+              placeholder="Search projects"
+              className="h-9 w-60 rounded-md border border-[#242424] bg-[#131313] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#5c5c5c] focus:border-[#444444] focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center rounded-[3px] border border-[#262b34] bg-[#0c0e11] p-0.5 text-[11.5px]">
+          <div className="flex items-center rounded-md border border-[#242424] bg-[#131313] p-0.5 text-[12px]">
             {(["all", "active", "draft", "archived"] as const).map(st => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded-[2px] px-2.5 py-1 capitalize cursor-pointer ${
+                className={`rounded px-3 py-1 capitalize transition-colors cursor-pointer ${
                   statusFilter === st
-                    ? "bg-[#1e232c] font-medium text-[#eceef2]"
-                    : "text-[#7c8494] hover:text-[#c7cdd8]"
+                    ? "bg-[#262626] font-medium text-white"
+                    : "text-[#808080] hover:text-[#cccccc]"
                 }`}
               >
                 {st}
@@ -269,8 +251,8 @@ export function ProjectsClient({
           <select
             value={typeFilter}
             onChange={e => setTypeFilter(e.target.value as "all" | ProjectType)}
-            aria-label="Filter by project type"
-            className="h-8 rounded-[3px] border border-[#262b34] bg-[#0c0e11] px-2.5 text-[11.5px] text-[#c7cdd8] focus:border-[#e0a130] focus:outline-none"
+            aria-label="Filter by type"
+            className="h-9 rounded-md border border-[#242424] bg-[#131313] px-3 text-[12px] text-[#b8b8b8] focus:border-[#444444] focus:outline-none"
           >
             <option value="all">All types</option>
             {(Object.keys(PROJECT_TYPE_LABELS) as ProjectType[]).map(type => (
@@ -282,131 +264,127 @@ export function ProjectsClient({
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="font-mono text-[11px] text-[#7c8494]">
-            {filtered.length} of {projects.length} shown
+          <span className="text-[12px] text-[#707070]">
+            {filtered.length} of {projects.length}
           </span>
           {!showCreate && (
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] bg-[#e0a130] px-3 text-[12px] font-semibold text-[#0b0c0e] hover:bg-[#f0b94e] cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              New Project
+              New project
             </button>
           )}
         </div>
       </div>
 
-      {/* Projects Grid */}
+      {/* Resolve-Style Project Grid */}
       {filtered.length > 0 ? (
-        <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map(project => {
             const { summary, specs } = parseProjectDescription(project.description);
             return (
               <article
                 key={project.id}
-                className="flex flex-col rounded-[4px] border border-[#222730] bg-[#111317] transition-colors hover:border-[#343b49]"
+                className="group flex flex-col overflow-hidden rounded-lg border border-[#222222] bg-[#131313] transition-colors hover:border-[#363636]"
               >
-                <div className="flex items-start justify-between gap-3 border-b border-[#1d2129] p-4">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-[2px] border border-[#2c323e] bg-[#171b22] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-[#9aa2b1]">
-                        {PROJECT_TYPE_LABELS[specs.type]}
-                      </span>
-                      <span className="font-mono text-[10px] text-[#767f90]">
-                        {specs.resolution.toUpperCase()} · {specs.fps}p · {specs.aspectRatio}
-                      </span>
+                <Link
+                  href={`/editor/${project.id}`}
+                  className="relative flex aspect-video items-center justify-center border-b border-[#1f1f1f] bg-[#0c0c0c]"
+                >
+                  <span className="absolute left-3 top-3 h-2.5 w-2.5 border-l border-t border-[#2a2a2a]" />
+                  <span className="absolute right-3 top-3 h-2.5 w-2.5 border-r border-t border-[#2a2a2a]" />
+                  <span className="absolute bottom-3 left-3 h-2.5 w-2.5 border-b border-l border-[#2a2a2a]" />
+                  <span className="absolute bottom-3 right-3 h-2.5 w-2.5 border-b border-r border-[#2a2a2a]" />
+                  <Film className="h-6 w-6 text-[#353535] transition-colors group-hover:text-[#9a9a9a]" />
+                  <span className="absolute bottom-2.5 left-3.5 font-mono text-[10.5px] text-[#707070]">
+                    {specs.aspectRatio}
+                  </span>
+                  <span className="absolute bottom-2.5 right-3.5 font-mono text-[10.5px] text-[#707070]">
+                    {specs.resolution.toUpperCase()} · {specs.fps}p
+                  </span>
+                </Link>
+
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-[14.5px] font-medium text-[#f2f2f2]">
+                        <Link href={`/editor/${project.id}`} className="hover:text-white">
+                          {project.name}
+                        </Link>
+                      </h3>
+                      <p className="mt-1 line-clamp-2 min-h-[36px] text-[12.5px] text-[#7d7d7d]">
+                        {summary || PROJECT_TYPE_LABELS[specs.type]}
+                      </p>
                     </div>
-                    <h3 className="mt-2 truncate text-[15px] font-semibold text-[#f2f4f8]">
-                      <Link href={`/editor/${project.id}`} className="hover:text-[#f0b94e]">
-                        {project.name}
-                      </Link>
-                    </h3>
-                    <p className="mt-1 line-clamp-2 min-h-[34px] text-[12px] text-[#8d96a5]">
-                      {summary || "No production notes added."}
-                    </p>
-                  </div>
 
-                  <form action={updateProjectStatus} className="shrink-0">
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <select
-                      name="status"
-                      defaultValue={project.status}
-                      onChange={e => e.currentTarget.form?.requestSubmit()}
-                      aria-label={`Status for ${project.name}`}
-                      className={`h-6 rounded-[2px] border px-1.5 font-mono text-[10px] uppercase focus:outline-none cursor-pointer ${
-                        project.status === "active"
-                          ? "border-[#255745] bg-[#12261f] text-[#4ad0a0]"
-                          : project.status === "archived"
-                            ? "border-[#343a46] bg-[#1a1e25] text-[#8d96a5]"
-                            : "border-[#5e4823] bg-[#241d11] text-[#f0b94e]"
-                      }`}
-                    >
-                      <option value="draft" className="bg-[#111317] text-[#eceef2]">
-                        draft
-                      </option>
-                      <option value="active" className="bg-[#111317] text-[#eceef2]">
-                        active
-                      </option>
-                      <option value="archived" className="bg-[#111317] text-[#eceef2]">
-                        archived
-                      </option>
-                    </select>
-                  </form>
-                </div>
-
-                {/* Launch Bar */}
-                <div className="mt-auto flex items-center justify-between gap-2 bg-[#14171c] px-4 py-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Link
-                      href={`/editor/${project.id}`}
-                      className="inline-flex items-center gap-1 rounded-[2px] bg-[#e0a130] px-2.5 py-1 text-[11px] font-semibold text-[#0b0c0e] hover:bg-[#f0b94e]"
-                    >
-                      <Film className="h-3 w-3" /> Video Editor
-                    </Link>
-                    <Link
-                      href={`/audio?project=${project.id}`}
-                      className="inline-flex items-center gap-1 rounded-[2px] border border-[#2a303c] bg-[#191d24] px-2 py-1 text-[11px] text-[#c7cdd8] hover:border-[#3e4656] hover:text-white"
-                    >
-                      <AudioLines className="h-3 w-3 text-[#3fc194]" /> Audio
-                    </Link>
-                    <Link
-                      href={`/podcast?project=${project.id}`}
-                      className="inline-flex items-center gap-1 rounded-[2px] border border-[#2a303c] bg-[#191d24] px-2 py-1 text-[11px] text-[#c7cdd8] hover:border-[#3e4656] hover:text-white"
-                    >
-                      <Mic2 className="h-3 w-3 text-[#e0a130]" /> Podcast
-                    </Link>
-                    <Link
-                      href={`/shorts?project=${project.id}`}
-                      className="inline-flex items-center gap-1 rounded-[2px] border border-[#2a303c] bg-[#191d24] px-2 py-1 text-[11px] text-[#c7cdd8] hover:border-[#3e4656] hover:text-white"
-                    >
-                      <Scissors className="h-3 w-3 text-[#9aa2b1]" /> Shorts
-                    </Link>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="hidden font-mono text-[10px] text-[#687080] sm:inline">
-                      {project.mediaCount} media · {formatRelativeDate(project.updated_at)}
-                    </span>
-                    <form
-                      action={deleteProject}
-                      onSubmit={e => {
-                        if (!confirm(`Delete project "${project.name}" and its timeline?`)) {
-                          e.preventDefault();
-                        }
-                      }}
-                    >
+                    <form action={updateProjectStatus} className="shrink-0">
                       <input type="hidden" name="projectId" value={project.id} />
-                      <button
-                        type="submit"
-                        title="Delete project"
-                        aria-label={`Delete ${project.name}`}
-                        className="rounded p-1 text-[#687080] hover:bg-[#2a1718] hover:text-[#ea6868] cursor-pointer"
+                      <select
+                        name="status"
+                        defaultValue={project.status}
+                        onChange={e => e.currentTarget.form?.requestSubmit()}
+                        aria-label={`Status for ${project.name}`}
+                        className="h-6 rounded border border-[#2a2a2a] bg-[#191919] px-1.5 text-[11px] capitalize text-[#a8a8a8] focus:outline-none cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <option value="draft">draft</option>
+                        <option value="active">active</option>
+                        <option value="archived">archived</option>
+                      </select>
                     </form>
+                  </div>
+
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#1e1e1e] pt-3">
+                    <div className="flex items-center gap-1 text-[12px]">
+                      <Link
+                        href={`/editor/${project.id}`}
+                        className="rounded-md bg-[#222222] px-2.5 py-1 font-medium text-white hover:bg-[#2f2f2f]"
+                      >
+                        Editor
+                      </Link>
+                      <Link
+                        href={`/audio?project=${project.id}`}
+                        className="rounded-md px-2 py-1 text-[#8a8a8a] hover:bg-[#1e1e1e] hover:text-white"
+                      >
+                        Audio
+                      </Link>
+                      <Link
+                        href={`/podcast?project=${project.id}`}
+                        className="rounded-md px-2 py-1 text-[#8a8a8a] hover:bg-[#1e1e1e] hover:text-white"
+                      >
+                        Podcast
+                      </Link>
+                      <Link
+                        href={`/shorts?project=${project.id}`}
+                        className="rounded-md px-2 py-1 text-[#8a8a8a] hover:bg-[#1e1e1e] hover:text-white"
+                      >
+                        Shorts
+                      </Link>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-[#666666]">
+                        {project.mediaCount} · {formatRelativeDate(project.updated_at)}
+                      </span>
+                      <form
+                        action={deleteProject}
+                        onSubmit={e => {
+                          if (!confirm(`Delete project "${project.name}"?`)) e.preventDefault();
+                        }}
+                      >
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <button
+                          type="submit"
+                          title="Delete project"
+                          aria-label={`Delete ${project.name}`}
+                          className="rounded p-1 text-[#666666] hover:bg-[#241414] hover:text-[#e56b6f] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -414,12 +392,12 @@ export function ProjectsClient({
           })}
         </div>
       ) : (
-        <div className="rounded-[4px] border border-dashed border-[#2d3340] bg-[#111317] px-6 py-12 text-center">
-          <p className="text-[13.5px] font-semibold text-[#eceef2]">No matching projects</p>
-          <p className="mt-1 text-[12px] text-[#7c8494]">
+        <div className="rounded-lg border border-dashed border-[#282828] bg-[#121212] px-6 py-14 text-center">
+          <p className="text-[14px] font-medium text-white">No matching projects</p>
+          <p className="mt-1 text-[12.5px] text-[#757575]">
             {projects.length === 0
-              ? "Use the New Production Project panel above to start your first production."
-              : "Adjust your search or status filter to view other projects."}
+              ? "Create your first project above to get started."
+              : "Adjust your search or status filter."}
           </p>
         </div>
       )}

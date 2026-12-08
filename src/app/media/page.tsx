@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FolderPlus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { MediaLibraryClient, type LibraryAsset } from "./media-library-client";
@@ -46,14 +46,13 @@ export default async function MediaPage() {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Media Library"
-      sectionSubtitle="Private source footage, audio stems, transparent logos and project assets"
       actions={
         <Link
           href="/projects?new=1"
-          className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#2c323e] bg-[#16191e] px-3 text-[12px] font-medium text-[#dce0e8] hover:border-[#3e4656]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white"
         >
-          <FolderPlus className="h-3.5 w-3.5 text-[#e0a130]" />
-          New Project
+          <Plus className="h-3.5 w-3.5" />
+          New project
         </Link>
       }
     >

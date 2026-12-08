@@ -1,6 +1,10 @@
 -- DRIX STUDIO: Phase 2-8 production studio schema extension.
 -- Additive migration built cleanly on top of migrations 001-011 and private.* RLS helpers.
 
+-- Allow project owners to read newly inserted rows immediately inside INSERT ... RETURNING.
+alter policy "Members can read projects" on public.projects
+  using (owner_id = (select auth.uid()) or private.is_project_member(id));
+
 -- Expand allowed media types for SVG logos, FLAC/M4A audio and MKV containers.
 update storage.buckets
 set allowed_mime_types = array[
