@@ -120,32 +120,32 @@ type SavedCustomPreset = {
 };
 
 const CUSTOM_PRESETS_KEY = "drix_daw_custom_presets_v1";
-const WORKSPACE_STATE_KEY = "drix_daw_workspace_v1";
+const WORKSPACE_STATE_KEY = "drix_daw_workspace_v2";
 
 const DEFAULT_DYNAMICS: DynamicsSettings = {
-  compEnabled: true,
+  compEnabled: false,
   multiband: false,
   threshold: -18,
   ratio: 3.5,
   attack: 0.008,
   release: 0.18,
   knee: 12,
-  makeupDb: 2.0,
+  makeupDb: 0,
   gateEnabled: false,
   gateThreshold: -42,
-  deEsserEnabled: true,
+  deEsserEnabled: false,
   deEsserFreq: 6800,
-  deEsserAmount: 4.5,
+  deEsserAmount: 0,
   humRemoval: "off",
-  plosiveFilter: true,
-  roomDenoise: 25,
+  plosiveFilter: false,
+  roomDenoise: 0,
   voiceIsolate: false,
-  breathControl: 20
+  breathControl: 0
 };
 
 const DEFAULT_MASTERING: MasteringSettings = {
-  masterComp: true,
-  masterLimiter: true,
+  masterComp: false,
+  masterLimiter: false,
   limiterCeilingDb: -1.0,
   masterGainDb: 0,
   targetLufs: -14
@@ -183,11 +183,11 @@ export function AudioStudioClient({
   const [rackTab, setRackTab] = useState<RackTab>("eq");
   const [bypassAll, setBypassAll] = useState(false);
 
-  // DSP Rack States
+  // DSP Rack States (100% clean flat passthrough by default — no auto-applied effects)
   const [eqBands, setEqBands] = useState<EqBandConfig[]>(() =>
-    EQ_PRESETS.podcast.bands.map(b => ({ ...b }))
+    EQ_PRESETS.flat.bands.map(b => ({ ...b }))
   );
-  const [activeEqPreset, setActiveEqPreset] = useState("podcast");
+  const [activeEqPreset, setActiveEqPreset] = useState("flat");
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS);
   const [fxRack, setFxRack] = useState<FxSlot[]>(() => DEFAULT_FX_RACK.map(s => ({ ...s })));
   const [mastering, setMastering] = useState<MasteringSettings>(DEFAULT_MASTERING);
@@ -252,6 +252,7 @@ export function AudioStudioClient({
   const mixBusRef = useRef<GainNode | null>(null);
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
+  const skipNextHotSwapRef = useRef(false);
   const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode }>>(new Map());
 
   const activeTrack = useMemo(
@@ -767,21 +768,21 @@ export function AudioStudioClient({
     [bypassAll, dynamics, eqBands, formantShift, fxRack, mastering]
   );
 
-  // Real-time Metering, RTA Spectrum, & Stereo Goniometer Loop
+  // Real-time Metering, RTA Spectrum, & Stereo Goniometer Loop (throttled React state to prevent audio cutting)
   const startTelemetryLoop = useCallback(
     (ctx: AudioContext, duration: number) => {
       const freqBins = new Uint8Array(256);
       const timeL = new Float32Array(2048);
       const timeR = new Float32Array(2048);
+      let lastUiUpdate = 0;
 
-      const tick = () => {
+      const tick = (nowMs: number) => {
         const elapsed = startOffsetRef.current + (ctx.currentTime - startWallRef.current);
         if (elapsed >= duration) {
           setPlayhead(0);
           stopPlayback();
           return;
         }
-        setPlayhead(elapsed);
 
         const anL = analyserLRef.current;
         const anR = analyserRRef.current;
@@ -790,19 +791,24 @@ export function AudioStudioClient({
           anL.getFloatTimeDomainData(timeL);
           anR.getFloatTimeDomainData(timeR);
 
-          const m = measureAudioMetrics(timeL, timeR);
-          const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
-          const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
+          // Update React HUD state at ~8 fps (every 120ms) so main thread never starves Web Audio
+          if (nowMs - lastUiUpdate >= 120) {
+            lastUiUpdate = nowMs;
+            setPlayhead(elapsed);
+            const m = measureAudioMetrics(timeL, timeR);
+            const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
+            const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
 
-          setLiveMetrics({
-            lufs: m.lufs,
-            peakDb: m.peakDb,
-            phase: m.phaseCorrelation,
-            grDb: gr,
-            clipping: m.clipping,
-            note: f0 ? midiToNoteName(hzToMidi(f0)) : "--",
-            hz: f0 ? Math.round(f0) : 0
-          });
+            setLiveMetrics({
+              lufs: m.lufs,
+              peakDb: m.peakDb,
+              phase: m.phaseCorrelation,
+              grDb: gr,
+              clipping: m.clipping,
+              note: f0 ? midiToNoteName(hzToMidi(f0)) : "--",
+              hz: f0 ? Math.round(f0) : 0
+            });
+          }
 
           // Draw RTA + EQ Curve
           const rta = rtaCanvasRef.current;
@@ -984,6 +990,7 @@ export function AudioStudioClient({
     activeSourcesRef.current = sources;
     startWallRef.current = ctx.currentTime;
     startOffsetRef.current = offset;
+    skipNextHotSwapRef.current = true;
     setPlaying(true);
     startTelemetryLoop(ctx, totalDuration);
   }, [
@@ -997,10 +1004,13 @@ export function AudioStudioClient({
     tracks
   ]);
 
-  // REAL-TIME LIVE DSP HOT-SWAP: every EQ, Dynamics, FX, 3D Direction, Mastering, or Bypass change
-  // updates the live audio output immediately without stopping or restarting playback!
+  // REAL-TIME LIVE DSP HOT-SWAP: only runs when the user changes an EQ/Dynamics/FX/Master control while playing
   useEffect(() => {
     if (!playing || !audioCtxRef.current || !mixBusRef.current || !meterTapRef.current) return;
+    if (skipNextHotSwapRef.current) {
+      skipNextHotSwapRef.current = false;
+      return;
+    }
     const ctx = audioCtxRef.current;
     const mixBus = mixBusRef.current;
     const meterTap = meterTapRef.current;
@@ -1014,7 +1024,7 @@ export function AudioStudioClient({
         // ignore already disconnected nodes
       }
       buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
-    }, 35);
+    }, 60);
     return () => clearTimeout(timer);
   }, [playing, buildProcessingGraph]);
 

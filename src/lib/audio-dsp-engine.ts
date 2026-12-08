@@ -45,11 +45,11 @@ export type EqBandConfig = {
 };
 
 export const DEFAULT_EQ_BANDS: EqBandConfig[] = [
-  { id: "hpf", label: "HPF", type: "highpass", freq: 80, gain: 0, q: 0.71, enabled: true },
-  { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 140, gain: 0, q: 0.71, enabled: true },
-  { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 420, gain: 0, q: 1.2, enabled: true },
-  { id: "presence", label: "Presence", type: "peaking", freq: 2800, gain: 0, q: 1.1, enabled: true },
-  { id: "air", label: "High Shelf", type: "highshelf", freq: 10000, gain: 0, q: 0.71, enabled: true },
+  { id: "hpf", label: "HPF", type: "highpass", freq: 80, gain: 0, q: 0.71, enabled: false },
+  { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 140, gain: 0, q: 0.71, enabled: false },
+  { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 420, gain: 0, q: 1.2, enabled: false },
+  { id: "presence", label: "Presence", type: "peaking", freq: 2800, gain: 0, q: 1.1, enabled: false },
+  { id: "air", label: "High Shelf", type: "highshelf", freq: 10000, gain: 0, q: 0.71, enabled: false },
   { id: "lpf", label: "LPF", type: "lowpass", freq: 18500, gain: 0, q: 0.71, enabled: false }
 ];
 
