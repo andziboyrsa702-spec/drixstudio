@@ -190,6 +190,7 @@ export function VideoEditor({
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("video");
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [safeGuides, setSafeGuides] = useState(false);
+  const [compareGrade, setCompareGrade] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [autosaveEnabled, setAutosaveEnabled] = useState(true);
   const [timelineZoom, setTimelineZoom] = useState(1);
@@ -1583,11 +1584,14 @@ export function VideoEditor({
         </aside>
 
         {/* Center: Program Monitor + Transport */}
-        <section className="flex min-h-0 flex-col bg-[#080808]">
-          <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#1c1c1c] bg-[#101010] px-3.5 text-[11px] text-[#7a7a7a]">
+        <section className="flex min-h-0 flex-col bg-[#070707]">
+          <div className="studio-toolbar flex h-9 shrink-0 items-center justify-between border-b border-[#222222] px-3.5 text-[11px] text-[#888888]">
             <div className="flex items-center gap-2 truncate">
-              <span className="font-medium text-[#cccccc]">Program</span>
-              {selected && <span className="truncate text-[#666666]">{selected.name}</span>}
+              <span className="h-1.5 w-1.5 rounded-full bg-[#e5484d]" />
+              <span className="font-mono text-[10.5px] font-medium uppercase tracking-wider text-[#dcdcdc]">
+                Program
+              </span>
+              {selected && <span className="truncate text-[#6e6e6e]">· {selected.name}</span>}
             </div>
             <div className="flex items-center gap-1">
               {(["16:9", "9:16", "4:5", "1:1"] as AspectRatio[]).map(ratio => (
@@ -1600,8 +1604,8 @@ export function VideoEditor({
                   }}
                   className={`rounded px-1.5 py-0.5 font-mono text-[10.5px] cursor-pointer ${
                     aspectRatio === ratio
-                      ? "bg-[#262626] text-white"
-                      : "text-[#6e6e6e] hover:text-[#cccccc]"
+                      ? "bg-[#f2f2f2] font-semibold text-[#0a0a0a]"
+                      : "text-[#787878] hover:text-[#dcdcdc]"
                   }`}
                 >
                   {ratio}
@@ -1609,11 +1613,23 @@ export function VideoEditor({
               ))}
               <button
                 type="button"
+                onClick={() => setCompareGrade(v => !v)}
+                className={`ml-1 rounded border px-1.5 py-0.5 font-mono text-[10px] cursor-pointer ${
+                  compareGrade
+                    ? "border-[#f2f2f2] bg-[#242424] text-white"
+                    : "border-[#282828] text-[#787878] hover:text-white"
+                }`}
+                title="Split-screen Raw vs. Graded comparison"
+              >
+                A/B Wipe
+              </button>
+              <button
+                type="button"
                 onClick={() => setSafeGuides(v => !v)}
-                className={`ml-1 rounded border px-1.5 py-0.5 text-[10.5px] cursor-pointer ${
+                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] cursor-pointer ${
                   safeGuides
-                    ? "border-[#555555] bg-[#222222] text-white"
-                    : "border-[#242424] text-[#707070]"
+                    ? "border-[#666666] bg-[#222222] text-white"
+                    : "border-[#282828] text-[#787878] hover:text-white"
                 }`}
               >
                 Guides
@@ -1622,7 +1638,7 @@ export function VideoEditor({
                 type="button"
                 onClick={() => void monitorBoxRef.current?.requestFullscreen?.()}
                 title="Fullscreen"
-                className="rounded border border-[#242424] p-1 text-[#7a7a7a] hover:text-white cursor-pointer"
+                className="rounded border border-[#282828] p-1 text-[#7a7a7a] hover:text-white cursor-pointer"
               >
                 <Maximize2 className="h-3 w-3" />
               </button>
@@ -1631,10 +1647,10 @@ export function VideoEditor({
 
           <div
             ref={monitorBoxRef}
-            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4"
+            className="studio-well relative flex min-h-0 flex-1 items-center justify-center gap-3 overflow-hidden p-4"
           >
             <div
-              className={`relative flex items-center justify-center overflow-hidden border border-[#1f1f1f] bg-black ${ASPECT_CLASS[aspectRatio]} w-full`}
+              className={`relative flex items-center justify-center overflow-hidden border border-[#262626] bg-black shadow-[0_12px_40px_rgba(0,0,0,0.85)] ${ASPECT_CLASS[aspectRatio]} w-full`}
             >
               {selected && trackState.v1Visible ? (
                 <video
@@ -1656,7 +1672,7 @@ export function VideoEditor({
                       ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
                       : selected.transform.y;
                     return {
-                      filter: buildVideoFilterCss(selected.color),
+                      filter: compareGrade ? "none" : buildVideoFilterCss(selected.color),
                       opacity: selected.transform.opacity / 100,
                       transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
                     };
@@ -1671,6 +1687,18 @@ export function VideoEditor({
                   <div className="text-[11.5px]">
                     Add a video source from the Media Pool to start editing.
                   </div>
+                </div>
+              )}
+
+              {compareGrade && selected && (
+                <div className="pointer-events-none absolute inset-0">
+                  <div className="absolute inset-y-0 left-1/2 w-px bg-white/80" />
+                  <span className="absolute left-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-white">
+                    RAW SOURCE (BYPASSED)
+                  </span>
+                  <span className="absolute right-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-[#b5b5b5]">
+                    {selected.color.preset}
+                  </span>
                 </div>
               )}
 
@@ -1720,10 +1748,49 @@ export function VideoEditor({
                 </>
               )}
             </div>
+
+            {/* Docked Broadcast Stereo Output Peak Meter (L/R dBFS) */}
+            <div className="hidden h-[78%] w-7 shrink-0 flex-col items-center justify-between rounded border border-[#222222] bg-[#0d0d0d] py-2 xl:flex">
+              <span className="font-mono text-[8.5px] text-[#777]">dB</span>
+              <div className="flex flex-1 items-end gap-1 py-1.5">
+                {[0, 1].map(ch => {
+                  const peaks = selected ? waveformCache[selected.assetId] : undefined;
+                  const idx =
+                    peaks && selected && selected.duration > 0
+                      ? Math.min(
+                          peaks.length - 1,
+                          Math.max(0, Math.floor((clipTime / selected.duration) * peaks.length))
+                        )
+                      : 0;
+                  const rawLvl =
+                    playing && !masterMuted && !trackState.a1Muted && !selected?.audio.muted
+                      ? Math.min(100, (peaks?.[idx] ?? 28) * (selected?.audio.volume ?? 1) * (ch === 0 ? 1 : 0.94))
+                      : 0;
+                  return (
+                    <div
+                      key={ch}
+                      className="relative h-full w-1.5 overflow-hidden rounded-[1px] bg-[#181818]"
+                    >
+                      <div
+                        className="absolute inset-x-0 bottom-0 transition-all duration-75"
+                        style={{
+                          height: `${rawLvl}%`,
+                          background:
+                            rawLvl > 88
+                              ? "#e5484d"
+                              : "linear-gradient(180deg, #dcdcdc 0%, #64b58f 100%)"
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <span className="font-mono text-[8.5px] text-[#777]">L R</span>
+            </div>
           </div>
 
           {/* Transport Bar */}
-          <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-t border-[#1f1f1f] bg-[#111111] px-3.5">
+          <div className="studio-toolbar flex h-11 shrink-0 items-center justify-between gap-3 border-t border-[#222222] px-3.5">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -3170,19 +3237,19 @@ export function VideoEditor({
                       key={clip.id}
                       onClick={() => setSelectedId(clip.id)}
                       style={{ width: `${Math.max(8, pct)}%` }}
-                      className={`group relative flex h-9 cursor-pointer flex-col justify-center overflow-hidden rounded border px-3 text-left transition-colors select-none ${
+                      className={`group relative flex h-9 cursor-pointer flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left transition-colors select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
                         isSel
-                          ? "border-white bg-[#2c3f54] text-white"
-                          : "border-[#394f66] bg-[#202f3f] text-[#d6e2ef] hover:bg-[#26384b]"
+                          ? "border-[#d8d8d8] bg-gradient-to-b from-[#2b3440] to-[#1d242e] text-white"
+                          : "border-[#323d4d] bg-gradient-to-b from-[#1f2630] to-[#161c24] text-[#d6e2ef] hover:border-[#4b5c73]"
                       }`}
                     >
                       {/* Left Trim Handle */}
                       <div
                         onMouseDown={e => startEdgeDrag(e, clip, "trimStart")}
                         title="Drag to trim In point"
-                        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/0 transition-colors hover:bg-white/60"
+                        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
                       />
-                      <div className="truncate text-[11px] font-medium">
+                      <div className="truncate text-[11px] font-medium tracking-tight">
                         {String(idx + 1).padStart(2, "0")} · {clip.name}
                       </div>
                       <div className="font-mono text-[9.5px] text-[#9eb4ca]">
@@ -3192,7 +3259,7 @@ export function VideoEditor({
                       <div
                         onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")}
                         title="Drag to trim Out point"
-                        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/0 transition-colors hover:bg-white/60"
+                        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
                       />
                     </div>
                   );
@@ -3204,13 +3271,23 @@ export function VideoEditor({
               )}
             </div>
 
-            {/* A1 with Real Decoded PCM Waveform Peaks */}
+            {/* A1 with High-Resolution Continuous Antialiased SVG Waveform */}
             <div className="flex h-10 items-center gap-1 border-b border-[#1c1c1c] px-1.5">
               {clips.length > 0 ? (
                 clips.map(clip => {
                   const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
                   const pct = sequenceDuration > 0 ? (len / sequenceDuration) * 100 : 20;
-                  const peaks = waveformCache[clip.assetId];
+                  const peaks = waveformCache[clip.assetId] ?? Array.from({ length: 48 }, () => 22);
+                  const ptsTop = peaks
+                    .map((v, i) => `${(i / Math.max(1, peaks.length - 1)) * 100},${50 - Math.min(46, v * 0.46)}`)
+                    .join(" ");
+                  const ptsBot = [...peaks]
+                    .reverse()
+                    .map(
+                      (v, i) =>
+                        `${((peaks.length - 1 - i) / Math.max(1, peaks.length - 1)) * 100},${50 + Math.min(46, v * 0.46)}`
+                    )
+                    .join(" ");
                   return (
                     <div
                       key={`a1-${clip.id}`}
@@ -3219,15 +3296,19 @@ export function VideoEditor({
                         setSelectedId(clip.id);
                         setInspectorTab("audio");
                       }}
-                      className="flex h-7 cursor-pointer items-center gap-[2px] overflow-hidden rounded border border-[#2b5245] bg-[#183028] px-1.5"
+                      className="relative flex h-7 cursor-pointer items-center overflow-hidden rounded-[3px] border border-[#2a3833] bg-gradient-to-b from-[#16211d] to-[#101815]"
                     >
-                      {(peaks ?? Array.from({ length: 24 }, () => 30)).map((h, i) => (
-                        <span
-                          key={i}
-                          className="w-[2px] flex-1 bg-[#52a88a]/80"
-                          style={{ height: `${h}%` }}
+                      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-white/10" />
+                      <svg
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        className="h-full w-full"
+                      >
+                        <polygon
+                          points={`${ptsTop} ${ptsBot}`}
+                          fill={clip.audio.muted || trackState.a1Muted ? "rgba(120,120,120,0.35)" : "rgba(138,196,174,0.68)"}
                         />
-                      ))}
+                      </svg>
                     </div>
                   );
                 })

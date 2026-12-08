@@ -1,373 +1,465 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
+  Check,
   Circle,
-  Columns2,
+  Copy,
   Download,
-  Info,
+  FolderPlus,
+  Globe,
+  Layers,
   Mic,
+  MicOff,
   Monitor,
-  PictureInPicture2,
+  Radio,
   RefreshCw,
+  Smartphone,
   Square,
-  UploadCloud,
+  Type,
   Video
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
 
-type DeviceOption = { deviceId: string; label: string };
-type SceneId = "cam1" | "cam2" | "split" | "pip" | "screen";
+type ProjectOption = { id: string; name: string };
+
+type SceneMode =
+  | "cam1"
+  | "cam2"
+  | "cam3"
+  | "cam4"
+  | "net"
+  | "split2"
+  | "quad4"
+  | "screen_pip";
+
+type TransitionType = "cut" | "fade";
+
+type CamSlotIndex = 0 | 1 | 2 | 3;
+
+function classifyCameraDevice(label: string): string {
+  const l = label.toLowerCase();
+  if (l.includes("ndi")) return "NDI Virtual";
+  if (l.includes("droidcam") || l.includes("iriun") || l.includes("epoccam") || l.includes("camo")) {
+    return "Mobile / Phone Cam";
+  }
+  if (l.includes("obs") || l.includes("virtual") || l.includes("snap")) return "Virtual Camera";
+  if (l.includes("cam link") || l.includes("elgato") || l.includes("capture") || l.includes("hdmi") || l.includes("blackmagic") || l.includes("magewell")) {
+    return "USB Capture Card";
+  }
+  if (l.includes("integrated") || l.includes("facetime") || l.includes("built-in") || l.includes("hd user")) {
+    return "Built-in Laptop";
+  }
+  return "USB / External Cam";
+}
 
 export function LiveStudioClient({
   projects,
   userId
 }: {
-  projects: { id: string; name: string }[];
+  projects: ProjectOption[];
   userId: string;
 }) {
-  const router = useRouter();
-  const programCanvasRef = useRef<HTMLCanvasElement>(null);
-  const waveCanvasRef = useRef<HTMLCanvasElement>(null);
-  const cam1VideoRef = useRef<HTMLVideoElement>(null);
-  const cam2VideoRef = useRef<HTMLVideoElement>(null);
-  const screenVideoRef = useRef<HTMLVideoElement>(null);
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
+  const [camDeviceIds, setCamDeviceIds] = useState<[string, string, string, string]>(["", "", "", ""]);
+  const [camLive, setCamLive] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
+  const [screenLive, setScreenLive] = useState(false);
 
-  const cam1StreamRef = useRef<MediaStream | null>(null);
-  const cam2StreamRef = useRef<MediaStream | null>(null);
-  const screenStreamRef = useRef<MediaStream | null>(null);
-  const micStreamRef = useRef<MediaStream | null>(null);
+  // Network / IP / Mobile / RTSP / NDI Stream
+  const [netUrl, setNetUrl] = useState("");
+  const [netMode, setNetMode] = useState<"off" | "mjpeg" | "video">("off");
+  const [netInfo, setNetInfo] = useState<string>("");
+  const [bridgeCmd, setBridgeCmd] = useState<string>("");
+  const [copiedCmd, setCopiedCmd] = useState(false);
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const micGainNodeRef = useRef<GainNode | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const audioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const [cameras, setCameras] = useState<DeviceOption[]>([]);
-  const [mics, setMics] = useState<DeviceOption[]>([]);
-  const [cam1Id, setCam1Id] = useState("");
-  const [cam2Id, setCam2Id] = useState("");
+  // Audio Mixer
   const [micId, setMicId] = useState("");
-  const [cam1Active, setCam1Active] = useState(false);
-  const [cam2Active, setCam2Active] = useState(false);
-  const [screenActive, setScreenActive] = useState(false);
-  const [micActive, setMicActive] = useState(false);
-
-  const [programScene, setProgramScene] = useState<SceneId>("cam1");
-  const [transitionMode, setTransitionMode] = useState<"cut" | "fade">("fade");
-  const fadeAlphaRef = useRef(1);
-  const [micGain, setMicGain] = useState(100);
-  const [micPeakDb, setMicPeakDb] = useState(-60);
+  const [micLive, setMicLive] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [micGain, setMicGain] = useState(1.0);
+  const [peakLevel, setPeakLevel] = useState(0);
   const [clipping, setClipping] = useState(false);
 
-  const [showLowerThird, setShowLowerThird] = useState(true);
-  const [lowerName, setLowerName] = useState("DRIX Live Studio");
-  const [lowerTitle, setLowerTitle] = useState("Multi-Camera Broadcast Feed");
+  // Switcher & Graphics
+  const [scene, setScene] = useState<SceneMode>("cam1");
+  const [transition, setTransition] = useState<TransitionType>("cut");
+  const [showLowerThird, setShowLowerThird] = useState(false);
+  const [lowerThirdTitle, setLowerThirdTitle] = useState("DRIX STUDIO LIVE");
+  const [lowerThirdSub, setLowerThirdSub] = useState("Multi-Camera Broadcast Feed");
 
+  // Recording & Project Save
   const [recording, setRecording] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
-  const [recordedBlob, setRecordedBlob] = useState<{ blob: Blob; url: string; ext: string } | null>(
-    null
-  );
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
-  const [uploadingRec, setUploadingRec] = useState(false);
-  const [statusMsg, setStatusMsg] = useState(
-    "Scan devices to connect USB webcams, capture cards, DroidCam/virtual cameras and microphones."
-  );
-  const [errorMsg, setErrorMsg] = useState("");
+  const [savingToProject, setSavingToProject] = useState(false);
+  const [status, setStatus] = useState("Click Scan Devices to detect USB webcams, capture cards, virtual cameras (OBS/DroidCam/NDI), and microphones.");
 
-  async function scanDevices() {
-    setErrorMsg("");
+  // Refs
+  const programCanvasRef = useRef<HTMLCanvasElement>(null);
+  const waveCanvasRef = useRef<HTMLCanvasElement>(null);
+  const camVideoRefs = useRef<(HTMLVideoElement | null)[]>([null, null, null, null]);
+  const camStreamRefs = useRef<(MediaStream | null)[]>([null, null, null, null]);
+  const screenVideoRef = useRef<HTMLVideoElement | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const netImgRef = useRef<HTMLImageElement | null>(null);
+  const netVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const micGainNodeRef = useRef<GainNode | null>(null);
+  const micDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fadeAlphaRef = useRef(1);
+  const sceneRef = useRef<SceneMode>(scene);
+  const showLowerThirdRef = useRef(showLowerThird);
+  const lowerThirdTitleRef = useRef(lowerThirdTitle);
+  const lowerThirdSubRef = useRef(lowerThirdSub);
+  const netModeRef = useRef(netMode);
+
+  useEffect(() => {
+    sceneRef.current = scene;
+  }, [scene]);
+  useEffect(() => {
+    showLowerThirdRef.current = showLowerThird;
+    lowerThirdTitleRef.current = lowerThirdTitle;
+    lowerThirdSubRef.current = lowerThirdSub;
+  }, [showLowerThird, lowerThirdTitle, lowerThirdSub]);
+  useEffect(() => {
+    netModeRef.current = netMode;
+  }, [netMode]);
+
+  const scanDevices = useCallback(async () => {
     try {
-      // Request temporary permission so browser exposes real device labels
-      const temp = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }).catch(() => null);
-      const list = await navigator.mediaDevices.enumerateDevices();
-      temp?.getTracks().forEach(t => t.stop());
-
-      const vList = list
-        .filter(d => d.kind === "videoinput")
-        .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Camera ${i + 1}` }));
-      const aList = list
-        .filter(d => d.kind === "audioinput")
-        .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Microphone ${i + 1}` }));
-
-      setCameras(vList);
-      setMics(aList);
-      if (vList[0] && !cam1Id) setCam1Id(vList[0].deviceId);
-      if (vList[1] && !cam2Id) setCam2Id(vList[1].deviceId);
-      if (aList[0] && !micId) setMicId(aList[0].deviceId);
-      setStatusMsg(`Detected ${vList.length} camera(s) and ${aList.length} microphone(s).`);
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const vids = devices.filter(d => d.kind === "videoinput");
+      const auds = devices.filter(d => d.kind === "audioinput");
+      setVideoDevices(vids);
+      setAudioDevices(auds);
+      setCamDeviceIds(prev => [
+        prev[0] || vids[0]?.deviceId || "",
+        prev[1] || vids[1]?.deviceId || vids[0]?.deviceId || "",
+        prev[2] || vids[2]?.deviceId || "",
+        prev[3] || vids[3]?.deviceId || ""
+      ]);
+      if (!micId && auds[0]?.deviceId) setMicId(auds[0].deviceId);
+      setStatus(`Detected ${vids.length} video input(s) and ${auds.length} audio input(s).`);
     } catch (err) {
-      setErrorMsg(
-        `Device enumeration failed: ${err instanceof Error ? err.message : "Allow camera/mic permissions"}`
-      );
+      setStatus(`Device scan error: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
-  }
+  }, [micId]);
 
   useEffect(() => {
     void scanDevices();
+    const streams = camStreamRefs.current;
     return () => {
-      cam1StreamRef.current?.getTracks().forEach(t => t.stop());
-      cam2StreamRef.current?.getTracks().forEach(t => t.stop());
+      streams.forEach(s => s?.getTracks().forEach(t => t.stop()));
       screenStreamRef.current?.getTracks().forEach(t => t.stop());
       micStreamRef.current?.getTracks().forEach(t => t.stop());
-      if (recTimerRef.current) clearInterval(recTimerRef.current);
-      void audioCtxRef.current?.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [scanDevices]);
 
-  async function toggleCamera(slot: 1 | 2) {
-    setErrorMsg("");
-    const ref = slot === 1 ? cam1StreamRef : cam2StreamRef;
-    const videoEl = slot === 1 ? cam1VideoRef.current : cam2VideoRef.current;
-    const isActive = slot === 1 ? cam1Active : cam2Active;
-    const deviceId = slot === 1 ? cam1Id : cam2Id;
-
-    if (isActive) {
-      ref.current?.getTracks().forEach(t => t.stop());
-      ref.current = null;
-      if (videoEl) videoEl.srcObject = null;
-      if (slot === 1) setCam1Active(false);
-      else setCam2Active(false);
+  async function toggleCamera(slot: CamSlotIndex) {
+    if (camLive[slot]) {
+      camStreamRefs.current[slot]?.getTracks().forEach(t => t.stop());
+      camStreamRefs.current[slot] = null;
+      setCamLive(prev => prev.map((v, i) => (i === slot ? false : v)) as [boolean, boolean, boolean, boolean]);
+      setStatus(`CAM ${slot + 1} disconnected.`);
       return;
     }
 
     try {
+      const devId = camDeviceIds[slot];
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30 }
-        },
+        video: devId
+          ? { deviceId: { exact: devId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
+          : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
         audio: false
       });
-      ref.current = stream;
-      if (videoEl) {
-        videoEl.srcObject = stream;
-        await videoEl.play();
+      camStreamRefs.current[slot] = stream;
+      const vid = camVideoRefs.current[slot];
+      if (vid) {
+        vid.srcObject = stream;
+        await vid.play();
       }
-      if (slot === 1) setCam1Active(true);
-      else setCam2Active(true);
-      setStatusMsg(`Connected Camera ${slot}.`);
+      setCamLive(prev => prev.map((v, i) => (i === slot ? true : v)) as [boolean, boolean, boolean, boolean]);
+      await scanDevices();
+      setStatus(`CAM ${slot + 1} live (1280×720 @ 30fps).`);
     } catch (err) {
-      setErrorMsg(
-        `Could not open Camera ${slot}: ${err instanceof Error ? err.message : "Check permissions or device lock"}`
-      );
+      setStatus(`CAM ${slot + 1} error: ${err instanceof Error ? err.message : "Camera busy or denied"}`);
     }
   }
 
-  async function toggleScreenCapture() {
-    setErrorMsg("");
-    if (screenActive) {
+  async function toggleScreenShare() {
+    if (screenLive) {
       screenStreamRef.current?.getTracks().forEach(t => t.stop());
       screenStreamRef.current = null;
-      if (screenVideoRef.current) screenVideoRef.current.srcObject = null;
-      setScreenActive(false);
+      setScreenLive(false);
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+        audio: false
+      });
       screenStreamRef.current = stream;
-      stream.getVideoTracks()[0]?.addEventListener("ended", () => setScreenActive(false));
       if (screenVideoRef.current) {
         screenVideoRef.current.srcObject = stream;
         await screenVideoRef.current.play();
       }
-      setScreenActive(true);
-      setProgramScene("screen");
-    } catch (err) {
-      setErrorMsg(`Screen capture cancelled: ${err instanceof Error ? err.message : "Denied"}`);
+      stream.getVideoTracks()[0].onended = () => setScreenLive(false);
+      setScreenLive(true);
+      setStatus("Screen / Window capture active.");
+    } catch {
+      setStatus("Screen capture canceled.");
     }
   }
 
-  async function toggleMicrophone() {
-    setErrorMsg("");
-    if (micActive) {
+  async function handleConnectNetworkCamera() {
+    const trimmed = netUrl.trim();
+    if (!trimmed) return;
+    setBridgeCmd("");
+    setNetInfo("Validating camera stream protocol…");
+    try {
+      const res = await fetch("/api/live/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: trimmed })
+      });
+      const json = (await res.json()) as {
+        protocol?: string;
+        browserDirect?: boolean;
+        ffmpegCommand?: string;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setNetInfo(json.error ?? "Invalid stream URL.");
+        setNetMode("off");
+        return;
+      }
+      setNetInfo(json.message ?? "Connected.");
+      if (json.ffmpegCommand) setBridgeCmd(json.ffmpegCommand);
+
+      if (json.browserDirect) {
+        if (json.protocol === "mjpeg") {
+          setNetMode("mjpeg");
+          setScene("net");
+        } else {
+          setNetMode("video");
+          if (netVideoRef.current) {
+            netVideoRef.current.src = trimmed;
+            void netVideoRef.current.play().catch(() => {});
+          }
+          setScene("net");
+        }
+      } else {
+        setNetMode("off");
+      }
+    } catch {
+      setNetInfo("Failed to validate stream URL.");
+    }
+  }
+
+  async function toggleMic() {
+    if (micLive) {
       micStreamRef.current?.getTracks().forEach(t => t.stop());
       micStreamRef.current = null;
-      setMicActive(false);
-      setMicPeakDb(-60);
-      setClipping(false);
+      setMicLive(false);
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          ...(micId ? { deviceId: { exact: micId } } : {}),
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        }
+        audio: micId
+          ? { deviceId: { exact: micId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       });
       micStreamRef.current = stream;
-      const ctx = audioCtxRef.current ?? new AudioContext();
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = audioCtxRef.current ?? new AC();
       audioCtxRef.current = ctx;
       if (ctx.state === "suspended") await ctx.resume();
 
       const src = ctx.createMediaStreamSource(stream);
       const gain = ctx.createGain();
-      gain.gain.value = micGain / 100;
+      gain.gain.value = micMuted ? 0 : micGain;
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      const dest = audioDestRef.current ?? ctx.createMediaStreamDestination();
-      audioDestRef.current = dest;
+      analyser.fftSize = 512;
+      const dest = ctx.createMediaStreamDestination();
 
-      src.connect(gain).connect(analyser).connect(dest);
+      src.connect(gain);
+      gain.connect(analyser);
+      gain.connect(dest);
+
       micGainNodeRef.current = gain;
       analyserRef.current = analyser;
-      setMicActive(true);
-      setStatusMsg("Live microphone monitoring active.");
+      micDestRef.current = dest;
+      setMicLive(true);
+      setStatus("Live microphone connected to broadcast audio bus.");
     } catch (err) {
-      setErrorMsg(`Microphone error: ${err instanceof Error ? err.message : "Permission denied"}`);
+      setStatus(`Microphone error: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
   }
 
   useEffect(() => {
-    if (micGainNodeRef.current && audioCtxRef.current) {
-      micGainNodeRef.current.gain.setTargetAtTime(micGain / 100, audioCtxRef.current.currentTime, 0.02);
+    if (micGainNodeRef.current) {
+      micGainNodeRef.current.gain.value = micMuted ? 0 : micGain;
     }
-  }, [micGain]);
+  }, [micGain, micMuted]);
 
-  function switchScene(next: SceneId) {
-    if (next === programScene) return;
-    if (transitionMode === "fade") fadeAlphaRef.current = 0.08;
-    setProgramScene(next);
+  function switchScene(next: SceneMode) {
+    if (transition === "fade") fadeAlphaRef.current = 0;
+    setScene(next);
   }
 
-  // Real-time 30 FPS Program Canvas Compositor + Live Audio Waveform Monitor
+  // 1280×720 30fps Program Compositor + Live Audio Waveform Monitor
   useEffect(() => {
     let raf = 0;
-    const waveData = new Float32Array(1024);
+    const waveData = new Uint8Array(256);
 
-    const drawCover = (
-      ctx: CanvasRenderingContext2D,
-      v: HTMLVideoElement | null,
+    const drawFit = (
+      g: CanvasRenderingContext2D,
+      src: HTMLVideoElement | HTMLImageElement | null,
       x: number,
       y: number,
       w: number,
-      h: number
+      h: number,
+      label: string
     ) => {
-      if (!v || v.readyState < 2 || !v.videoWidth) {
-        ctx.fillStyle = "#0e0e0e";
-        ctx.fillRect(x, y, w, h);
-        return;
+      g.fillStyle = "#0b0b0b";
+      g.fillRect(x, y, w, h);
+      const ready =
+        src instanceof HTMLVideoElement
+          ? src.readyState >= 2 && src.videoWidth > 0
+          : src instanceof HTMLImageElement
+            ? src.complete && src.naturalWidth > 0
+            : false;
+      if (src && ready) {
+        const sw = src instanceof HTMLVideoElement ? src.videoWidth : src.naturalWidth;
+        const sh = src instanceof HTMLVideoElement ? src.videoHeight : src.naturalHeight;
+        const scale = Math.max(w / sw, h / sh);
+        const dw = sw * scale;
+        const dh = sh * scale;
+        g.save();
+        g.beginPath();
+        g.rect(x, y, w, h);
+        g.clip();
+        g.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+        g.restore();
+      } else {
+        g.fillStyle = "#484848";
+        g.font = "600 18px monospace";
+        g.textAlign = "center";
+        g.fillText(`${label} · NO SIGNAL`, x + w / 2, y + h / 2 + 6);
+        g.textAlign = "left";
       }
-      const scale = Math.max(w / v.videoWidth, h / v.videoHeight);
-      const dw = v.videoWidth * scale;
-      const dh = v.videoHeight * scale;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-      ctx.drawImage(v, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-      ctx.restore();
     };
 
-    const renderLoop = () => {
+    const loop = () => {
       const canvas = programCanvasRef.current;
       if (canvas) {
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          const W = canvas.width;
-          const H = canvas.height;
+        const g = canvas.getContext("2d");
+        if (g) {
+          const w = canvas.width;
+          const h = canvas.height;
           if (fadeAlphaRef.current < 1) {
             fadeAlphaRef.current = Math.min(1, fadeAlphaRef.current + 0.08);
           }
+          g.globalAlpha = fadeAlphaRef.current;
 
-          ctx.fillStyle = "#060606";
-          ctx.fillRect(0, 0, W, H);
-          ctx.save();
-          ctx.globalAlpha = fadeAlphaRef.current;
+          const cur = sceneRef.current;
+          const netSrc =
+            netModeRef.current === "mjpeg"
+              ? netImgRef.current
+              : netModeRef.current === "video"
+                ? netVideoRef.current
+                : null;
 
-          if (programScene === "cam1") {
-            drawCover(ctx, cam1VideoRef.current, 0, 0, W, H);
-          } else if (programScene === "cam2") {
-            drawCover(ctx, cam2VideoRef.current, 0, 0, W, H);
-          } else if (programScene === "split") {
-            drawCover(ctx, cam1VideoRef.current, 0, 0, W / 2 - 2, H);
-            drawCover(ctx, cam2VideoRef.current, W / 2 + 2, 0, W / 2 - 2, H);
-          } else if (programScene === "pip") {
-            drawCover(ctx, cam1VideoRef.current, 0, 0, W, H);
-            const pw = W * 0.28;
-            const ph = H * 0.28;
-            drawCover(ctx, cam2VideoRef.current, W - pw - 28, H - ph - 28, pw, ph);
-            ctx.strokeStyle = "rgba(255,255,255,0.45)";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(W - pw - 28, H - ph - 28, pw, ph);
-          } else if (programScene === "screen") {
-            drawCover(ctx, screenVideoRef.current, 0, 0, W, H);
-            if (cam1Active) {
-              const pw = W * 0.24;
-              const ph = H * 0.24;
-              drawCover(ctx, cam1VideoRef.current, W - pw - 24, H - ph - 24, pw, ph);
-              ctx.strokeStyle = "rgba(255,255,255,0.4)";
-              ctx.lineWidth = 2;
-              ctx.strokeRect(W - pw - 24, H - ph - 24, pw, ph);
-            }
+          if (cur === "cam1") drawFit(g, camVideoRefs.current[0], 0, 0, w, h, "CAM 1");
+          else if (cur === "cam2") drawFit(g, camVideoRefs.current[1], 0, 0, w, h, "CAM 2");
+          else if (cur === "cam3") drawFit(g, camVideoRefs.current[2], 0, 0, w, h, "CAM 3");
+          else if (cur === "cam4") drawFit(g, camVideoRefs.current[3], 0, 0, w, h, "CAM 4");
+          else if (cur === "net") drawFit(g, netSrc, 0, 0, w, h, "NETWORK / IP CAM");
+          else if (cur === "split2") {
+            drawFit(g, camVideoRefs.current[0], 0, 0, w / 2 - 2, h, "CAM 1");
+            drawFit(g, camVideoRefs.current[1], w / 2 + 2, 0, w / 2 - 2, h, "CAM 2");
+          } else if (cur === "quad4") {
+            drawFit(g, camVideoRefs.current[0], 0, 0, w / 2 - 2, h / 2 - 2, "CAM 1");
+            drawFit(g, camVideoRefs.current[1], w / 2 + 2, 0, w / 2 - 2, h / 2 - 2, "CAM 2");
+            drawFit(g, camVideoRefs.current[2], 0, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 3");
+            drawFit(g, camVideoRefs.current[3] ?? netSrc, w / 2 + 2, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 4");
+          } else if (cur === "screen_pip") {
+            drawFit(g, screenVideoRef.current, 0, 0, w, h, "SCREEN");
+            const pw = 340;
+            const ph = 192;
+            g.strokeStyle = "#f2f2f2";
+            g.lineWidth = 2;
+            drawFit(g, camVideoRefs.current[0], w - pw - 24, h - ph - 24, pw, ph, "CAM 1");
+            g.strokeRect(w - pw - 24, h - ph - 24, pw, ph);
           }
-          ctx.restore();
 
-          // Lower-third broadcast plate
-          if (showLowerThird && (lowerName.trim() || lowerTitle.trim())) {
-            ctx.fillStyle = "rgba(14, 14, 14, 0.88)";
-            ctx.fillRect(36, H - 108, 430, 72);
-            ctx.fillStyle = "#f2f2f2";
-            ctx.fillRect(36, H - 108, 5, 72);
-            ctx.font = "600 22px Inter, -apple-system, sans-serif";
-            ctx.fillText(lowerName, 56, H - 76, 390);
-            ctx.fillStyle = "#a6a6a6";
-            ctx.font = "400 15px Inter, -apple-system, sans-serif";
-            ctx.fillText(lowerTitle, 56, H - 51, 390);
+          g.globalAlpha = 1;
+
+          // Lower-third broadcast overlay
+          if (showLowerThirdRef.current) {
+            g.fillStyle = "rgba(10,10,10,0.88)";
+            g.fillRect(42, h - 126, 540, 82);
+            g.fillStyle = "#f2f2f2";
+            g.fillRect(42, h - 126, 4, 82);
+            g.font = "600 26px Inter, sans-serif";
+            g.fillText(lowerThirdTitleRef.current, 64, h - 88);
+            g.fillStyle = "#a8a8a8";
+            g.font = "400 17px Inter, sans-serif";
+            g.fillText(lowerThirdSubRef.current, 64, h - 58);
           }
         }
       }
 
-      // Live audio waveform + clipping check
-      const analyser = analyserRef.current;
-      const wCanvas = waveCanvasRef.current;
-      if (analyser && wCanvas) {
-        const wCtx = wCanvas.getContext("2d");
-        if (wCtx) {
-          analyser.getFloatTimeDomainData(waveData);
-          let peak = 0;
+      // Live audio waveform & peak monitor
+      if (analyserRef.current && waveCanvasRef.current) {
+        analyserRef.current.getByteTimeDomainData(waveData);
+        let maxDev = 0;
+        for (let i = 0; i < waveData.length; i++) {
+          const d = Math.abs(waveData[i] - 128) / 128;
+          if (d > maxDev) maxDev = d;
+        }
+        setPeakLevel(Math.min(100, Math.round(maxDev * 140)));
+        setClipping(maxDev > 0.94);
+
+        const wc = waveCanvasRef.current;
+        const wg = wc.getContext("2d");
+        if (wg) {
+          wg.fillStyle = "#080808";
+          wg.fillRect(0, 0, wc.width, wc.height);
+          wg.strokeStyle = maxDev > 0.94 ? "#e5484d" : "#e6e6e6";
+          wg.lineWidth = 1.5;
+          wg.beginPath();
           for (let i = 0; i < waveData.length; i++) {
-            const a = Math.abs(waveData[i]);
-            if (a > peak) peak = a;
+            const x = (i / waveData.length) * wc.width;
+            const y = (waveData[i] / 255) * wc.height;
+            if (i === 0) wg.moveTo(x, y);
+            else wg.lineTo(x, y);
           }
-          const db = peak > 0.0001 ? Math.max(-60, 20 * Math.log10(peak)) : -60;
-          setMicPeakDb(db);
-          setClipping(db > -1.0);
-
-          const ww = wCanvas.width;
-          const wh = wCanvas.height;
-          wCtx.fillStyle = "#080808";
-          wCtx.fillRect(0, 0, ww, wh);
-          wCtx.strokeStyle = db > -1 ? "#e5484d" : "#4ec98c";
-          wCtx.lineWidth = 1.5;
-          wCtx.beginPath();
-          for (let i = 0; i < waveData.length; i += 2) {
-            const x = (i / waveData.length) * ww;
-            const y = wh / 2 + waveData[i] * (wh * 0.45);
-            if (i === 0) wCtx.moveTo(x, y);
-            else wCtx.lineTo(x, y);
-          }
-          wCtx.stroke();
+          wg.stroke();
         }
       }
 
-      raf = requestAnimationFrame(renderLoop);
+      raf = requestAnimationFrame(loop);
     };
 
-    raf = requestAnimationFrame(renderLoop);
+    raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [programScene, cam1Active, showLowerThird, lowerName, lowerTitle]);
+  }, []);
 
   function toggleRecording() {
     if (recording) {
@@ -376,53 +468,49 @@ export function LiveStudioClient({
       setRecording(false);
       return;
     }
-
     const canvas = programCanvasRef.current;
     if (!canvas) return;
-    setErrorMsg("");
-    if (recordedBlob?.url) URL.revokeObjectURL(recordedBlob.url);
-    setRecordedBlob(null);
 
-    const videoStream = canvas.captureStream(30);
-    const tracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
-    if (audioDestRef.current) {
-      tracks.push(...audioDestRef.current.stream.getAudioTracks());
+    const stream = canvas.captureStream(30);
+    if (micDestRef.current) {
+      for (const track of micDestRef.current.stream.getAudioTracks()) {
+        stream.addTrack(track);
+      }
     }
-    const combined = new MediaStream(tracks);
+    chunksRef.current = [];
     const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
       ? "video/webm;codecs=vp9,opus"
       : "video/webm";
-    const rec = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
-    const chunks: BlobPart[] = [];
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    recorderRef.current = rec;
     rec.ondataavailable = e => {
-      if (e.data.size > 0) chunks.push(e.data);
+      if (e.data.size > 0) chunksRef.current.push(e.data);
     };
     rec.onstop = () => {
-      const blob = new Blob(chunks, { type: mime });
-      const url = URL.createObjectURL(blob);
-      setRecordedBlob({ blob, url, ext: "webm" });
-      setStatusMsg("Live recording saved. Preview, download or upload directly to your project.");
+      const blob = new Blob(chunksRef.current, { type: "video/webm" });
+      if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+      setRecordedBlob(blob);
+      setRecordedUrl(URL.createObjectURL(blob));
+      setStatus(`Recording ready (${(blob.size / (1024 * 1024)).toFixed(2)} MB WebM). Download or save to project.`);
     };
-
-    recorderRef.current = rec;
-    rec.start(250);
+    rec.start(500);
     setRecSeconds(0);
     setRecording(true);
+    setStatus("Recording live multi-camera program feed (1280×720 @ 30fps)…");
     recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
-    setStatusMsg("Recording live program feed — switch cameras/scenes freely without interruption.");
   }
 
-  async function saveRecordingToProject() {
+  async function handleSaveRecordingToProject() {
     if (!recordedBlob || !targetProjectId) return;
-    setUploadingRec(true);
-    setErrorMsg("");
+    setSavingToProject(true);
+    setStatus("Uploading live recording to Supabase project Media Library…");
     try {
       const supabase = createClient();
-      const filename = `Live_Recording_${new Date().toISOString().replace(/[:.]/g, "-")}.${recordedBlob.ext}`;
+      const filename = `drix-live-${Date.now()}.webm`;
       const objectPath = `${targetProjectId}/${crypto.randomUUID()}-${filename}`;
       const { error: upErr } = await supabase.storage
         .from("project-media")
-        .upload(objectPath, recordedBlob.blob, { contentType: "video/webm", upsert: false });
+        .upload(objectPath, recordedBlob, { contentType: "video/webm", upsert: false });
       if (upErr) throw new Error(upErr.message);
 
       const { error: dbErr } = await supabase.from("media_assets").insert({
@@ -433,335 +521,401 @@ export function LiveStudioClient({
         original_filename: filename,
         media_type: "video",
         mime_type: "video/webm",
-        size_bytes: recordedBlob.blob.size,
+        size_bytes: recordedBlob.size,
         metadata: { folder: "Live Recordings" }
       });
       if (dbErr) throw new Error(dbErr.message);
-
-      setStatusMsg(`Saved "${filename}" to your project Media Library.`);
-      router.refresh();
+      setStatus(`Saved ${filename} to your project Media Library.`);
     } catch (err) {
-      setErrorMsg(`Upload failed: ${err instanceof Error ? err.message : "Error"}`);
+      setStatus(`Upload failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {
-      setUploadingRec(false);
+      setSavingToProject(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
-      {/* Hidden source video elements feeding the live canvas compositor */}
-      <video ref={cam1VideoRef} muted playsInline className="hidden" />
-      <video ref={cam2VideoRef} muted playsInline className="hidden" />
-      <video ref={screenVideoRef} muted playsInline className="hidden" />
+    <div className="space-y-4">
+      {/* Hidden Live Video/Image Elements feeding the 30fps Program Compositor */}
+      <div className="hidden">
+        {[0, 1, 2, 3].map(i => (
+          <video
+            key={i}
+            ref={el => {
+              camVideoRefs.current[i] = el;
+            }}
+            playsInline
+            muted
+          />
+        ))}
+        <video ref={screenVideoRef} playsInline muted />
+        <video ref={netVideoRef} crossOrigin="anonymous" playsInline muted />
+        {netMode === "mjpeg" && netUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img ref={netImgRef} src={netUrl} alt="Network camera" crossOrigin="anonymous" />
+        )}
+      </div>
 
-      {errorMsg && (
-        <div className="rounded-lg border border-[#4a2020] bg-[#1a1010] px-4 py-2.5 text-[12.5px] text-[#f0a5a5]">
-          {errorMsg}
-        </div>
-      )}
-
-      {/* Top Live Control Deck */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#222222] bg-[#121212] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void scanDevices()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2c2c2c] bg-[#181818] px-3 text-[12px] text-[#dedede] hover:border-[#4a4a4a] cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Scan hardware
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void toggleScreenCapture()}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12px] cursor-pointer ${
-              screenActive
-                ? "border-[#f2f2f2] bg-[#242424] text-white"
-                : "border-[#2c2c2c] bg-[#181818] text-[#b5b5b5] hover:text-white"
-            }`}
-          >
-            <Monitor className="h-3.5 w-3.5" />
-            {screenActive ? "Stop screen" : "Share screen"}
-          </button>
-
-          <select
-            value={transitionMode}
-            onChange={e => setTransitionMode(e.target.value as "cut" | "fade")}
-            aria-label="Transition mode"
-            className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
-          >
-            <option value="fade">Transition: Smooth Fade</option>
-            <option value="cut">Transition: Hard Cut</option>
-          </select>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {recording && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[#e5484d]">
-              <Circle className="h-2.5 w-2.5 fill-current animate-pulse" />
-              REC {formatDuration(recSeconds)}
-            </span>
-          )}
+      {/* BROADCAST CONTROL BAR */}
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#252525] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded border border-[#2c2c2c] bg-[#141414] px-2.5 py-1 font-mono text-[11px] text-white">
+            <Radio className={`h-3.5 w-3.5 ${recording ? "text-[#e5484d]" : "text-[#8a8a8a]"}`} />
+            {recording ? `ON AIR / REC ${formatDuration(recSeconds)}` : "PGM STANDBY · 1080p/720p"}
+          </span>
           <button
             type="button"
             onClick={toggleRecording}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-4 text-[12.5px] font-medium cursor-pointer ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded px-3.5 text-[12px] font-medium cursor-pointer ${
               recording
-                ? "bg-[#e5484d] text-white hover:bg-[#d13b40]"
+                ? "bg-[#e5484d] text-white"
                 : "bg-[#f2f2f2] text-[#0a0a0a] hover:bg-white"
             }`}
           >
-            {recording ? <Square className="h-3.5 w-3.5 fill-current" /> : <Circle className="h-3.5 w-3.5 fill-current text-[#e5484d]" />}
-            {recording ? "Stop recording" : "Start live recording"}
+            {recording ? <Square className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5 fill-current" />}
+            {recording ? "Stop Recording" : "Start Live Recording"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void scanDevices()}
+            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[11.5px] text-[#dcdcdc] cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Scan Cameras & Mics
           </button>
         </div>
+
+        <span className="truncate text-[11.5px] text-[#8a8a8a]">{status}</span>
       </div>
 
-      {/* Main Live Production Grid */}
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
-        {/* Left: Live Program Output + Scene Switcher */}
+      {/* MAIN BROADCAST SWITCHER LAYOUT */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_370px]">
+        {/* LEFT: PROGRAM MONITOR + SCENE BUS + LOWER THIRD */}
         <div className="space-y-4">
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4">
-            <div className="mb-2.5 flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
-              <span className="font-medium text-white">Program output (1280×720 · 30 fps)</span>
-              <span>{statusMsg}</span>
+          <div className="studio-panel overflow-hidden rounded-lg border border-[#252525]">
+            <div className="studio-toolbar flex items-center justify-between border-b border-[#222222] px-3.5 py-2">
+              <div className="flex items-center gap-2 font-mono text-[11px] text-white">
+                <span className="h-2 w-2 rounded-full bg-[#e5484d]" />
+                PROGRAM OUTPUT (PGM)
+              </div>
+              <div className="flex items-center gap-1.5 font-mono text-[10.5px]">
+                <span className="text-[#777]">TRANSITION:</span>
+                {(["cut", "fade"] as TransitionType[]).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTransition(t)}
+                    className={`rounded px-2 py-0.5 uppercase cursor-pointer ${
+                      transition === t
+                        ? "bg-[#f2f2f2] font-semibold text-[#0a0a0a]"
+                        : "border border-[#2a2a2a] bg-[#161616] text-[#999]"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="overflow-hidden rounded-lg border border-[#242424] bg-black">
+            <div className="studio-well p-3">
               <canvas
                 ref={programCanvasRef}
                 width={1280}
                 height={720}
-                className="block aspect-video w-full"
+                className="aspect-video w-full rounded border border-[#242424] bg-black"
               />
             </div>
 
-            {/* Scene Switcher Bar */}
-            <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {(
-                [
-                  { id: "cam1", label: "Cam 1 Full", icon: Camera },
-                  { id: "cam2", label: "Cam 2 Full", icon: Camera },
-                  { id: "split", label: "2-Up Split", icon: Columns2 },
-                  { id: "pip", label: "Cam PiP", icon: PictureInPicture2 },
-                  { id: "screen", label: "Screen + Cam", icon: Monitor }
-                ] as const
-              ).map(scene => {
-                const Icon = scene.icon;
-                const active = programScene === scene.id;
-                return (
+            {/* Hardware Switcher Scene Bus */}
+            <div className="border-t border-[#222222] bg-[#121212] p-3">
+              <div className="mb-2 flex items-center justify-between text-[10.5px] font-mono uppercase tracking-wider text-[#7f7f7f]">
+                <span>Program Switcher Bus (Live Tally)</span>
+                <span>Active: {scene.toUpperCase()}</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+                {(
+                  [
+                    ["cam1", "CAM 1"],
+                    ["cam2", "CAM 2"],
+                    ["cam3", "CAM 3"],
+                    ["cam4", "CAM 4"],
+                    ["net", "IP / NET"],
+                    ["split2", "2-UP"],
+                    ["quad4", "4-QUAD"],
+                    ["screen_pip", "SCR+PIP"]
+                  ] as const
+                ).map(([id, label]) => (
                   <button
-                    key={scene.id}
+                    key={id}
                     type="button"
-                    onClick={() => switchScene(scene.id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-md border py-2 text-[12px] font-medium transition-colors cursor-pointer ${
-                      active
-                        ? "border-[#e5484d] bg-[#241314] text-white"
-                        : "border-[#262626] bg-[#161616] text-[#9a9a9a] hover:text-white"
+                    onClick={() => switchScene(id)}
+                    className={`h-9 rounded font-mono text-[11px] font-medium transition-colors cursor-pointer ${
+                      scene === id
+                        ? "border border-[#e5484d] bg-[#e5484d] text-white"
+                        : "studio-keycap text-[#d0d0d0]"
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    {scene.label}
+                    {label}
                   </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Recorded Output Preview & Save to Project */}
-          {recordedBlob && (
-            <section className="rounded-xl border border-[#242424] bg-[#121212] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[13.5px] font-medium text-white">Recorded live production</h2>
-                <div className="flex flex-wrap items-center gap-2">
-                  {projects.length > 0 && (
-                    <>
-                      <select
-                        value={targetProjectId}
-                        onChange={e => setTargetProjectId(e.target.value)}
-                        className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
-                      >
-                        {projects.map(p => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={uploadingRec}
-                        onClick={() => void saveRecordingToProject()}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-45 cursor-pointer"
-                      >
-                        <UploadCloud className="h-3.5 w-3.5" />
-                        {uploadingRec ? "Saving…" : "Save to project"}
-                      </button>
-                    </>
-                  )}
-                  <a
-                    href={recordedBlob.url}
-                    download={`drix_live_${Date.now()}.${recordedBlob.ext}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#303030] bg-[#1a1a1a] px-3 text-[12px] text-white hover:border-[#555555]"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Download
-                  </a>
-                </div>
+                ))}
               </div>
-              <video
-                src={recordedBlob.url}
-                controls
-                className="aspect-video w-full rounded-md border border-[#242424] bg-black"
-              />
-            </section>
+            </div>
+          </div>
+
+          {/* Recorded Master Actions */}
+          {recordedUrl && (
+            <div className="studio-card flex flex-wrap items-center justify-between gap-3 rounded-lg p-3.5">
+              <div className="text-[12px] text-[#e0e0e0]">
+                Live recording ready ·{" "}
+                <span className="font-mono text-[#909090]">
+                  {recordedBlob ? `${(recordedBlob.size / (1024 * 1024)).toFixed(2)} MB WebM` : ""}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={recordedUrl}
+                  download={`drix-live-${Date.now()}.webm`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-3 text-[11.5px] font-medium text-[#0a0a0a]"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download Recording
+                </a>
+                {projects.length > 0 && (
+                  <>
+                    <select
+                      value={targetProjectId}
+                      onChange={e => setTargetProjectId(e.target.value)}
+                      className="h-8 rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[11.5px] text-white"
+                    >
+                      {projects.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={savingToProject}
+                      onClick={() => void handleSaveRecordingToProject()}
+                      className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-3 text-[11.5px] text-white disabled:opacity-40 cursor-pointer"
+                    >
+                      <FolderPlus className="h-3.5 w-3.5" />
+                      {savingToProject ? "Saving…" : "Save to Project"}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
-        {/* Right: Camera Sources, Live Audio Monitor & Overlays */}
-        <aside className="space-y-4">
-          {/* Hardware Cameras */}
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-3">
-            <h2 className="text-[13px] font-medium text-white">Camera inputs</h2>
-            {([1, 2] as const).map(slot => {
-              const active = slot === 1 ? cam1Active : cam2Active;
-              const val = slot === 1 ? cam1Id : cam2Id;
-              const setVal = slot === 1 ? setCam1Id : setCam2Id;
-              return (
-                <div key={slot} className="space-y-1.5 rounded-md border border-[#222222] bg-[#161616] p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white">
-                      <Video className="h-3.5 w-3.5 text-[#8a8a8a]" /> Camera {slot}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void toggleCamera(slot)}
-                      className={`rounded px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
-                        active
-                          ? "bg-[#2a1213] text-[#f0a5a5] border border-[#5a2426]"
-                          : "bg-[#f2f2f2] text-[#0a0a0a]"
-                      }`}
-                    >
-                      {active ? "Disconnect" : "Connect"}
-                    </button>
-                  </div>
-                  <select
-                    value={val}
-                    onChange={e => setVal(e.target.value)}
-                    disabled={active}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[11.5px] text-[#dedede]"
-                  >
-                    {cameras.length ? (
-                      cameras.map(c => (
-                        <option key={c.deviceId} value={c.deviceId}>
-                          {c.label}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">No camera detected</option>
-                    )}
-                  </select>
-                </div>
-              );
-            })}
-          </section>
-
-          {/* Live Microphone Monitor & Waveform */}
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-white">
-                <Mic className="h-3.5 w-3.5 text-[#8a8a8a]" /> Live audio monitor
+        {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
+        <div className="space-y-4">
+          {/* 4 Hardware / USB Capture / Virtual / Phone Camera Slots */}
+          <div className="studio-panel space-y-3 rounded-lg border border-[#252525] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#222222] pb-2">
+              <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
+                <Camera className="h-3.5 w-3.5" /> Hardware, USB Capture & Virtual Cameras
               </span>
+              <span className="font-mono text-[10px] text-[#7c7c7c]">
+                {videoDevices.length} FOUND
+              </span>
+            </div>
+
+            {([0, 1, 2, 3] as CamSlotIndex[]).map(slot => (
+              <div key={slot} className="space-y-1.5 rounded border border-[#222222] bg-[#111111] p-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] font-medium text-[#e0e0e0]">
+                    CAM {slot + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void toggleCamera(slot)}
+                    className={`h-6 rounded px-2.5 font-mono text-[10.5px] font-medium cursor-pointer ${
+                      camLive[slot]
+                        ? "bg-[#e5484d] text-white"
+                        : "bg-[#f2f2f2] text-[#0a0a0a]"
+                    }`}
+                  >
+                    {camLive[slot] ? "STOP" : "CONNECT"}
+                  </button>
+                </div>
+                <select
+                  value={camDeviceIds[slot]}
+                  onChange={e =>
+                    setCamDeviceIds(prev => {
+                      const next = [...prev] as [string, string, string, string];
+                      next[slot] = e.target.value;
+                      return next;
+                    })
+                  }
+                  className="h-7 w-full rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-[#dcdcdc]"
+                >
+                  {videoDevices.length === 0 && <option value="">Default System Camera</option>}
+                  {videoDevices.map((d, idx) => (
+                    <option key={d.deviceId || idx} value={d.deviceId}>
+                      [{classifyCameraDevice(d.label || "Camera")}] {d.label || `Camera ${idx + 1}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => void toggleScreenShare()}
+              className={`flex h-8 w-full items-center justify-center gap-1.5 rounded border text-[11.5px] font-medium cursor-pointer ${
+                screenLive
+                  ? "border-[#e5484d] bg-[#e5484d]/20 text-white"
+                  : "studio-keycap text-[#e0e0e0]"
+              }`}
+            >
+              <Monitor className="h-3.5 w-3.5" />
+              {screenLive ? "Stop Screen / Window Capture" : "Add Screen / Display Capture"}
+            </button>
+          </div>
+
+          {/* Network / IP / Android DroidCam / iPhone / RTSP / NDI Camera Ingest */}
+          <div className="studio-panel space-y-2.5 rounded-lg border border-[#252525] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#222222] pb-2">
+              <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
+                <Globe className="h-3.5 w-3.5" /> IP, RTSP, NDI & Mobile Cameras
+              </span>
+              <Smartphone className="h-3.5 w-3.5 text-[#7a7a7a]" />
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#858585]">
+              Paste an Android DroidCam/IP Webcam URL (<code className="text-[#cfcfcf]">http://ip:4747/video</code>),
+              iPhone HTTP/HLS stream, <code className="text-[#cfcfcf]">rtsp://</code> IP camera, or{" "}
+              <code className="text-[#cfcfcf]">ndi://</code> source.
+            </p>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                placeholder="http://192.168.1.25:4747/video or rtsp://..."
+                value={netUrl}
+                onChange={e => setNetUrl(e.target.value)}
+                className="h-8 flex-1 rounded border border-[#2a2a2a] bg-[#0a0a0a] px-2 font-mono text-[11px] text-white"
+              />
               <button
                 type="button"
-                onClick={() => void toggleMicrophone()}
-                className={`rounded px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
-                  micActive
-                    ? "bg-[#2a1213] text-[#f0a5a5] border border-[#5a2426]"
-                    : "bg-[#f2f2f2] text-[#0a0a0a]"
+                onClick={() => void handleConnectNetworkCamera()}
+                className="h-8 rounded bg-[#f2f2f2] px-3 text-[11.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+              >
+                Connect
+              </button>
+            </div>
+            {netInfo && (
+              <div className="rounded border border-[#262626] bg-[#0e0e0e] p-2 text-[11px] text-[#b8b8b8]">
+                {netInfo}
+              </div>
+            )}
+            {bridgeCmd && (
+              <div className="space-y-1 rounded border border-[#2c2c2c] bg-[#090909] p-2">
+                <div className="flex items-center justify-between font-mono text-[10px] text-[#888]">
+                  <span>LOCAL FFmpeg RTSP → LIVE BRIDGE</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(bridgeCmd);
+                      setCopiedCmd(true);
+                      setTimeout(() => setCopiedCmd(false), 1800);
+                    }}
+                    className="inline-flex items-center gap-1 text-white cursor-pointer"
+                  >
+                    {copiedCmd ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {copiedCmd ? "Copied" : "Copy"}
+                  </button>
+                </div>
+                <code className="block break-all font-mono text-[10px] text-[#d0d0d0]">{bridgeCmd}</code>
+              </div>
+            )}
+          </div>
+
+          {/* Broadcast Audio Mixer + Lower-Third Overlay */}
+          <div className="studio-panel space-y-3 rounded-lg border border-[#252525] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#222222] pb-2">
+              <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
+                <Mic className="h-3.5 w-3.5" /> Broadcast Audio Bus
+              </span>
+              <span className={`font-mono text-[10px] ${clipping ? "text-[#e5484d]" : "text-[#8a8a8a]"}`}>
+                {clipping ? "CLIP!" : `${peakLevel}%`}
+              </span>
+            </div>
+
+            <div className="flex gap-1.5">
+              <select
+                value={micId}
+                onChange={e => setMicId(e.target.value)}
+                className="h-8 flex-1 rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-[#dcdcdc]"
+              >
+                {audioDevices.length === 0 && <option value="">Default Microphone</option>}
+                {audioDevices.map((d, i) => (
+                  <option key={d.deviceId || i} value={d.deviceId}>
+                    {d.label || `Mic ${i + 1}`}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => void toggleMic()}
+                className={`h-8 rounded px-2.5 text-[11px] font-medium cursor-pointer ${
+                  micLive ? "bg-[#e5484d] text-white" : "bg-[#f2f2f2] text-[#0a0a0a]"
                 }`}
               >
-                {micActive ? "Mute / Stop" : "Enable mic"}
+                {micLive ? "Stop" : "Arm"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMicMuted(m => !m)}
+                className="studio-keycap inline-flex h-8 w-8 items-center justify-center rounded text-[#d4d4d4] cursor-pointer"
+              >
+                {micMuted ? <MicOff className="h-3.5 w-3.5 text-[#e5484d]" /> : <Mic className="h-3.5 w-3.5" />}
               </button>
             </div>
 
-            <select
-              value={micId}
-              onChange={e => setMicId(e.target.value)}
-              disabled={micActive}
-              className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[11.5px] text-[#dedede]"
-            >
-              {mics.length ? (
-                mics.map(m => (
-                  <option key={m.deviceId} value={m.deviceId}>
-                    {m.label}
-                  </option>
-                ))
-              ) : (
-                <option value="">No microphone detected</option>
-              )}
-            </select>
-
-            <div className="overflow-hidden rounded border border-[#242424] bg-[#080808]">
-              <canvas ref={waveCanvasRef} width={340} height={68} className="block h-[68px] w-full" />
-            </div>
-
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-[#8a8a8a]">
-                Peak: {micPeakDb <= -59 ? "-∞ dB" : `${micPeakDb.toFixed(1)} dB`}
-              </span>
-              {clipping && <span className="font-semibold text-[#e5484d]">CLIPPING</span>}
+            <div className="studio-well overflow-hidden rounded border border-[#242424]">
+              <canvas ref={waveCanvasRef} width={320} height={44} className="h-11 w-full" />
             </div>
 
             <label className="block space-y-1">
-              <div className="flex justify-between text-[11.5px]">
-                <span className="text-[#8a8a8a]">Input gain</span>
-                <span className="font-mono text-white">{micGain}%</span>
+              <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                <span>Mic Input Gain</span>
+                <span className="font-mono text-white">{Math.round(micGain * 100)}%</span>
               </div>
               <input
                 type="range"
                 min={0}
                 max={200}
-                value={micGain}
-                onChange={e => setMicGain(Number(e.target.value))}
+                value={Math.round(micGain * 100)}
+                onChange={e => setMicGain(Number(e.target.value) / 100)}
                 className="studio-slider w-full"
               />
             </label>
-          </section>
 
-          {/* Broadcast Lower-Third Overlay */}
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-2.5">
-            <label className="flex items-center justify-between text-[13px] font-medium text-white">
-              <span>Lower-third overlay</span>
-              <input
-                type="checkbox"
-                checked={showLowerThird}
-                onChange={e => setShowLowerThird(e.target.checked)}
-                className="accent-white"
-              />
-            </label>
-            <input
-              value={lowerName}
-              onChange={e => setLowerName(e.target.value)}
-              placeholder="Speaker name"
-              className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
-            />
-            <input
-              value={lowerTitle}
-              onChange={e => setLowerTitle(e.target.value)}
-              placeholder="Title / topic"
-              className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-[#9a9a9a]"
-            />
-          </section>
-
-          {/* Transparent Hardware Protocol Note */}
-          <div className="flex items-start gap-2 rounded-lg border border-[#222222] bg-[#111111] p-3 text-[11.5px] text-[#7a7a7a]">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8a8a8a]" />
-            <span>
-              Browser capture natively supports USB webcams, capture cards, screen sharing, and
-              virtual cameras (DroidCam / OBS Virtual Cam). Direct RTSP, NDI, RTMP and SRT broadcast
-              protocols require a native desktop ingest bridge.
-            </span>
+            <div className="space-y-2 border-t border-[#222222] pt-2.5">
+              <label className="flex items-center justify-between text-[11.5px] text-[#d4d4d4]">
+                <span className="flex items-center gap-1.5">
+                  <Type className="h-3.5 w-3.5" /> Broadcast Lower-Third
+                </span>
+                <input
+                  type="checkbox"
+                  checked={showLowerThird}
+                  onChange={e => setShowLowerThird(e.target.checked)}
+                  className="accent-white"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={lowerThirdTitle}
+                  onChange={e => setLowerThirdTitle(e.target.value)}
+                  className="h-7 rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-white"
+                />
+                <input
+                  type="text"
+                  value={lowerThirdSub}
+                  onChange={e => setLowerThirdSub(e.target.value)}
+                  className="h-7 rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-[#b8b8b8]"
+                />
+              </div>
+            </div>
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   );

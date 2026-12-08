@@ -1,20 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
+  ArrowDown,
+  ArrowUp,
   AudioLines,
+  Compass,
+  Copy,
+  Disc,
   Download,
+  FolderPlus,
+  Layers,
   Mic,
-  Music,
   Pause,
   Play,
+  Plus,
+  Power,
   RotateCcw,
+  Save,
+  Scissors,
   Sliders,
+  Snowflake,
   Square,
-  UploadCloud,
+  Trash2,
+  Upload,
+  Volume2,
+  VolumeX,
   Wand2
 } from "lucide-react";
-import { formatDuration, formatTimecode } from "@/lib/timecode";
+import { createClient } from "@/lib/supabase/client";
+import { formatDuration } from "@/lib/timecode";
 import {
   applyPitchCorrectionOffline,
   detectPitchAutocorrelation,
@@ -23,6 +39,18 @@ import {
   NOTE_NAMES,
   type ScaleType
 } from "@/lib/pitch-dsp";
+import {
+  buildFxChain,
+  DEFAULT_EQ_BANDS,
+  DEFAULT_FX_RACK,
+  encodeWavWithFormat,
+  EQ_PRESETS,
+  measureAudioMetrics,
+  type EqBandConfig,
+  type ExportSampleRate,
+  type FxSlot,
+  type WavBitDepth
+} from "@/lib/audio-dsp-engine";
 
 export type StudioAudioAsset = {
   id: string;
@@ -33,157 +61,111 @@ export type StudioAudioAsset = {
   url: string | null;
 };
 
-type DspSettings = {
-  bypass: boolean;
-  highPassHz: number;
-  eqLowDb: number;
-  eqMidDb: number;
-  eqHighDb: number;
-  deEsserDb: number; // 0 to -12 dB at 6.5 kHz
-  compThreshold: number;
-  compRatio: number;
-  limiterEnabled: boolean;
-  reverbWet: number; // 0 to 0.6
-  delayMs: number; // 0 to 450 ms
-  delayMix: number; // 0 to 0.5
-  pitchRate: number; // 0.75 to 1.25
-  gainDb: number;
-  pan: number;
-  fadeIn: number;
-  fadeOut: number;
-  trimStart: number;
-  trimEnd: number;
-  musicVolume: number;
-  musicDuck: boolean;
+type TrackGroup = "Vocals" | "Dialogue" | "Music" | "SFX" | "Master";
+
+type DawTrack = {
+  id: string;
+  name: string;
+  group: TrackGroup;
+  buffer: AudioBuffer;
+  originalBuffer: AudioBuffer;
+  volume: number;         // 0..2
+  pan: number;            // -1..1
+  mono: boolean;
+  muted: boolean;
+  solo: boolean;
+  frozen: boolean;
+  trimStart: number;      // seconds
+  trimEnd: number;        // seconds
+  offset: number;         // timeline start offset (seconds)
+  crossfadeSec: number;   // 0..3
+  peaks: number[];
 };
 
-const DEFAULT_DSP: DspSettings = {
-  bypass: false,
-  highPassHz: 80,
-  eqLowDb: 0,
-  eqMidDb: 0,
-  eqHighDb: 0,
-  deEsserDb: 0,
-  compThreshold: -18,
-  compRatio: 3,
-  limiterEnabled: true,
-  reverbWet: 0,
-  delayMs: 0,
-  delayMix: 0,
-  pitchRate: 1,
-  gainDb: 0,
-  pan: 0,
-  fadeIn: 0,
-  fadeOut: 0,
-  trimStart: 0,
-  trimEnd: 0,
-  musicVolume: 0.25,
-  musicDuck: true
+type DynamicsSettings = {
+  compEnabled: boolean;
+  multiband: boolean;
+  threshold: number;      // -48..0 dB
+  ratio: number;          // 1..20
+  attack: number;         // 0.001..0.1 s
+  release: number;        // 0.05..1.0 s
+  knee: number;           // 0..30 dB
+  makeupDb: number;       // 0..18 dB
+  gateEnabled: boolean;
+  gateThreshold: number;  // -60..-10 dB
+  deEsserEnabled: boolean;
+  deEsserFreq: number;    // 4500..9500 Hz
+  deEsserAmount: number;  // 0..12 dB cut
+  humRemoval: "off" | "50hz" | "60hz";
+  plosiveFilter: boolean;
+  roomDenoise: number;    // 0..100%
+  voiceIsolate: boolean;
+  breathControl: number;  // 0..100%
 };
 
-const DSP_PRESETS: Record<string, Partial<DspSettings>> = {
-  "Broadcast Voice": {
-    bypass: false,
-    highPassHz: 95,
-    eqLowDb: -1.5,
-    eqMidDb: 2.5,
-    eqHighDb: 2.0,
-    deEsserDb: -4,
-    compThreshold: -20,
-    compRatio: 4,
-    limiterEnabled: true,
-    reverbWet: 0.05,
-    gainDb: 2.5
-  },
-  "Podcast Warmth": {
-    bypass: false,
-    highPassHz: 75,
-    eqLowDb: 2.5,
-    eqMidDb: 1.0,
-    eqHighDb: 1.5,
-    deEsserDb: -3,
-    compThreshold: -18,
-    compRatio: 3.5,
-    limiterEnabled: true,
-    reverbWet: 0,
-    gainDb: 2.0
-  },
-  "De-Hum & Clean": {
-    bypass: false,
-    highPassHz: 140,
-    eqLowDb: -3.0,
-    eqMidDb: 1.5,
-    eqHighDb: 0.5,
-    deEsserDb: -5,
-    compThreshold: -16,
-    compRatio: 2.5,
-    limiterEnabled: true,
-    reverbWet: 0,
-    gainDb: 1.0
-  },
-  "Room Reverb": {
-    bypass: false,
-    highPassHz: 85,
-    eqLowDb: 0,
-    eqMidDb: 1,
-    eqHighDb: 1.5,
-    reverbWet: 0.28,
-    delayMs: 120,
-    delayMix: 0.12,
-    limiterEnabled: true
-  },
-  "Flat Bypass": { ...DEFAULT_DSP, bypass: true }
+type MasteringSettings = {
+  masterComp: boolean;
+  masterLimiter: boolean;
+  limiterCeilingDb: number;
+  masterGainDb: number;
+  targetLufs: number;
 };
 
-function createImpulseResponse(ctx: BaseAudioContext, durationSec = 1.4, decay = 2.6): AudioBuffer {
-  const rate = ctx.sampleRate;
-  const length = Math.floor(rate * durationSec);
-  const impulse = ctx.createBuffer(2, length, rate);
-  for (let ch = 0; ch < 2; ch++) {
-    const channelData = impulse.getChannelData(ch);
-    for (let i = 0; i < length; i++) {
-      channelData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+type RackTab = "eq" | "dynamics" | "pitch" | "fx" | "master";
+
+type SavedCustomPreset = {
+  name: string;
+  eqBands: EqBandConfig[];
+  fxRack: FxSlot[];
+  dynamics: DynamicsSettings;
+};
+
+const CUSTOM_PRESETS_KEY = "drix_daw_custom_presets_v1";
+
+const DEFAULT_DYNAMICS: DynamicsSettings = {
+  compEnabled: true,
+  multiband: false,
+  threshold: -18,
+  ratio: 3.5,
+  attack: 0.008,
+  release: 0.18,
+  knee: 12,
+  makeupDb: 2.0,
+  gateEnabled: false,
+  gateThreshold: -42,
+  deEsserEnabled: true,
+  deEsserFreq: 6800,
+  deEsserAmount: 4.5,
+  humRemoval: "off",
+  plosiveFilter: true,
+  roomDenoise: 25,
+  voiceIsolate: false,
+  breathControl: 20
+};
+
+const DEFAULT_MASTERING: MasteringSettings = {
+  masterComp: true,
+  masterLimiter: true,
+  limiterCeilingDb: -1.0,
+  masterGainDb: 0,
+  targetLufs: -14
+};
+
+function computePeaks(buffer: AudioBuffer, bars = 180): number[] {
+  const ch = buffer.getChannelData(0);
+  const block = Math.max(1, Math.floor(ch.length / bars));
+  const out: number[] = [];
+  for (let i = 0; i < bars; i++) {
+    let max = 0;
+    const start = i * block;
+    const end = Math.min(ch.length, start + block);
+    for (let j = start; j < end; j += Math.max(1, Math.floor(block / 64))) {
+      const v = Math.abs(ch[j]);
+      if (v > max) max = v;
     }
+    out.push(max);
   }
-  return impulse;
-}
-
-function encodeWav(buffer: AudioBuffer): Blob {
-  const numChannels = buffer.numberOfChannels;
-  const sampleRate = buffer.sampleRate;
-  const numFrames = buffer.length;
-  const blockAlign = numChannels * 2;
-  const dataSize = numFrames * blockAlign;
-  const arrayBuffer = new ArrayBuffer(44 + dataSize);
-  const view = new DataView(arrayBuffer);
-
-  const writeStr = (offset: number, str: string) => {
-    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-  };
-
-  writeStr(0, "RIFF");
-  view.setUint32(4, 36 + dataSize, true);
-  writeStr(8, "WAVE");
-  writeStr(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, numChannels, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * blockAlign, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, "data");
-  view.setUint32(40, dataSize, true);
-
-  let offset = 44;
-  for (let i = 0; i < numFrames; i++) {
-    for (let ch = 0; ch < numChannels; ch++) {
-      const sample = Math.max(-1, Math.min(1, buffer.getChannelData(ch)[i]));
-      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-      offset += 2;
-    }
-  }
-  return new Blob([arrayBuffer], { type: "audio/wav" });
+  return out;
 }
 
 export function AudioStudioClient({
@@ -193,1042 +175,2064 @@ export function AudioStudioClient({
   assets: StudioAudioAsset[];
   initialProjectId?: string;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const spectrumCanvasRef = useRef<HTMLCanvasElement>(null);
-  const localFileRef = useRef<HTMLInputElement>(null);
-  const musicFileRef = useRef<HTMLInputElement>(null);
-  const mediaRecRef = useRef<MediaRecorder | null>(null);
-  const micStreamRef = useRef<MediaStream | null>(null);
-  const originalBufferRef = useRef<AudioBuffer | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
-  const musicNodeRef = useRef<AudioBufferSourceNode | null>(null);
-  const nodesRef = useRef<{
-    hp: BiquadFilterNode;
-    low: BiquadFilterNode;
-    mid: BiquadFilterNode;
-    high: BiquadFilterNode;
-    deEss: BiquadFilterNode;
-    comp: DynamicsCompressorNode;
-    limiter: DynamicsCompressorNode;
-    dryGain: GainNode;
-    wetGain: GainNode;
-    delayNode: DelayNode;
-    delayWet: GainNode;
-    gain: GainNode;
-    pan: StereoPannerNode;
-    musicGain: GainNode | null;
-    analyser: AnalyserNode;
-  } | null>(null);
-  const rafRef = useRef<number>(0);
-  const playStartedAtRef = useRef<number>(0);
-  const offsetRef = useRef<number>(0);
+  const [selectedAssetId, setSelectedAssetId] = useState(
+    () => assets.find(a => a.project_id === initialProjectId)?.id ?? assets[0]?.id ?? ""
+  );
+  const [tracks, setTracks] = useState<DawTrack[]>([]);
+  const [activeTrackId, setActiveTrackId] = useState<string>("");
+  const [rackTab, setRackTab] = useState<RackTab>("eq");
+  const [bypassAll, setBypassAll] = useState(false);
 
-  const initialAsset =
-    (initialProjectId ? assets.find(a => a.project_id === initialProjectId) : null) ??
-    assets[0] ??
-    null;
+  // DSP Rack States
+  const [eqBands, setEqBands] = useState<EqBandConfig[]>(() =>
+    EQ_PRESETS.podcast.bands.map(b => ({ ...b }))
+  );
+  const [activeEqPreset, setActiveEqPreset] = useState("podcast");
+  const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS);
+  const [fxRack, setFxRack] = useState<FxSlot[]>(() => DEFAULT_FX_RACK.map(s => ({ ...s })));
+  const [mastering, setMastering] = useState<MasteringSettings>(DEFAULT_MASTERING);
 
-  const [selectedId, setSelectedId] = useState<string>(initialAsset?.id ?? "");
-  const [loadedName, setLoadedName] = useState<string>(initialAsset?.name ?? "");
-  const [audioBuffer, setAudioBuffer] = useState<AudioBuffer | null>(null);
-  const [musicBuffer, setMusicBuffer] = useState<AudioBuffer | null>(null);
-  const [musicName, setMusicName] = useState<string>("");
-  const [loadingAudio, setLoadingAudio] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [dsp, setDsp] = useState<DspSettings>(DEFAULT_DSP);
-  const [activePreset, setActivePreset] = useState("Custom");
+  // Vocal Pitch / Auto-Tune State
+  const [pitchKey, setPitchKey] = useState(0); // 0=C
+  const [pitchScale, setPitchScale] = useState<ScaleType>("major");
+  const [pitchStrength, setPitchStrength] = useState(0.85);
+  const [pitchSpeed, setPitchSpeed] = useState(0.35);
+  const [pitchMode, setPitchMode] = useState<"natural" | "robotic">("natural");
+  const [formantShift, setFormantShift] = useState(0); // -12..+12 semitones eq shift
+  const [processingPitch, setProcessingPitch] = useState(false);
+
+  // Transport & Live Mic Recording
   const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [meterDb, setMeterDb] = useState(-60);
-  const [peakDb, setPeakDb] = useState(-60);
-  const [bouncing, setBouncing] = useState(false);
-
-  // Live Mic Recording & Vocal Pitch Correction (Auto-Tune)
+  const [playhead, setPlayhead] = useState(0);
+  const [loadingAsset, setLoadingAsset] = useState(false);
   const [recordingMic, setRecordingMic] = useState(false);
-  const [detectedNote, setDetectedNote] = useState<string>("—");
-  const [tuneKey, setTuneKey] = useState<number>(0); // 0 = C
-  const [tuneScale, setTuneScale] = useState<ScaleType>("major");
-  const [tuneStrength, setTuneStrength] = useState<number>(80);
-  const [tuneSpeed, setTuneSpeed] = useState<number>(40);
-  const [tuningBusy, setTuningBusy] = useState(false);
-  const [tuneReport, setTuneReport] = useState("");
+  const [recSeconds, setRecSeconds] = useState(0);
 
-  const duration = audioBuffer?.duration ?? 0;
+  // Export & Reference
+  const [exportBitDepth, setExportBitDepth] = useState<WavBitDepth>(24);
+  const [exportSampleRate, setExportSampleRate] = useState<ExportSampleRate>(48000);
+  const [exporting, setExporting] = useState(false);
+  const [savingToProject, setSavingToProject] = useState(false);
+  const [status, setStatus] = useState("Load a project track, import audio, or record from your microphone to begin mastering.");
 
-  const drawWaveform = (buf: AudioBuffer | null, playheadSec: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+  // Custom presets
+  const [customPresets, setCustomPresets] = useState<SavedCustomPreset[]>([]);
+  const [presetNameInput, setPresetNameInput] = useState("");
 
-    const width = canvas.width;
-    const height = canvas.height;
-    ctx.fillStyle = "#080808";
-    ctx.fillRect(0, 0, width, height);
+  // Live Telemetry
+  const [liveMetrics, setLiveMetrics] = useState({
+    lufs: -70,
+    peakDb: -70,
+    phase: 1,
+    grDb: 0,
+    clipping: false,
+    note: "--",
+    hz: 0
+  });
 
-    ctx.strokeStyle = "#1f1f1f";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, height / 2);
-    ctx.lineTo(width, height / 2);
-    ctx.stroke();
+  // Web Audio & Canvas Refs
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const activeSourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  const compNodeRef = useRef<DynamicsCompressorNode | null>(null);
+  const analyserLRef = useRef<AnalyserNode | null>(null);
+  const analyserRRef = useRef<AnalyserNode | null>(null);
+  const startWallRef = useRef(0);
+  const startOffsetRef = useRef(0);
+  const rafRef = useRef(0);
 
-    if (!buf) return;
-    const data = buf.getChannelData(0);
-    const step = Math.max(1, Math.floor(data.length / width));
-    const amp = height / 2 - 8;
+  const micRecorderRef = useRef<MediaRecorder | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const micChunksRef = useRef<Blob[]>([]);
+  const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-    ctx.fillStyle = "#48967d";
-    for (let x = 0; x < width; x++) {
-      let min = 1;
-      let max = -1;
-      const base = x * step;
-      for (let j = 0; j < step && base + j < data.length; j++) {
-        const val = data[base + j];
-        if (val < min) min = val;
-        if (val > max) max = val;
-      }
-      const yTop = height / 2 - max * amp;
-      const barH = Math.max(1.5, (max - min) * amp);
-      ctx.fillRect(x, yTop, 1, barH);
-    }
+  const rtaCanvasRef = useRef<HTMLCanvasElement>(null);
+  const goniometerCanvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Trim region shade
-    if (buf.duration > 0) {
-      const startPx = (dsp.trimStart / buf.duration) * width;
-      const endPx = ((dsp.trimEnd > dsp.trimStart ? dsp.trimEnd : buf.duration) / buf.duration) * width;
-      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-      if (startPx > 0) ctx.fillRect(0, 0, startPx, height);
-      if (endPx < width) ctx.fillRect(endPx, 0, width - endPx, height);
+  const activeTrack = useMemo(
+    () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
+    [tracks, activeTrackId]
+  );
 
-      const px = Math.min(width - 1, Math.max(0, (playheadSec / buf.duration) * width));
-      ctx.fillStyle = "#e5484d";
-      ctx.fillRect(px, 0, 2, height);
-    }
-  };
+  const totalDuration = useMemo(() => {
+    if (tracks.length === 0) return 0;
+    return Math.max(
+      ...tracks.map(t => t.offset + Math.max(0.1, t.trimEnd - t.trimStart))
+    );
+  }, [tracks]);
 
   useEffect(() => {
-    drawWaveform(audioBuffer, currentTime);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audioBuffer, currentTime, dsp.trimStart, dsp.trimEnd]);
-
-  const stopPlayback = () => {
-    for (const ref of [sourceNodeRef, musicNodeRef]) {
-      if (ref.current) {
-        try {
-          ref.current.stop();
-          ref.current.disconnect();
-        } catch {
-          // ignore
-        }
-        ref.current = null;
-      }
+    try {
+      const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
+      if (raw) setCustomPresets(JSON.parse(raw) as SavedCustomPreset[]);
+    } catch {
+      // ignore storage errors
     }
-    cancelAnimationFrame(rafRef.current);
-    setPlaying(false);
-    setMeterDb(-60);
-  };
-
-  useEffect(() => {
-    return () => {
-      stopPlayback();
-      void audioCtxRef.current?.close();
-    };
   }, []);
 
-  async function decodeArrayBuffer(ab: ArrayBuffer, name: string, asMusic = false) {
-    if (!asMusic) stopPlayback();
-    setLoadingAudio(true);
-    setErrorMsg("");
-    try {
-      const ctx = audioCtxRef.current ?? new AudioContext();
-      audioCtxRef.current = ctx;
-      const decoded = await ctx.decodeAudioData(ab.slice(0));
-      if (asMusic) {
-        setMusicBuffer(decoded);
-        setMusicName(name);
-      } else {
-        originalBufferRef.current = decoded;
-        setAudioBuffer(decoded);
-        setLoadedName(name);
-        setTuneReport("");
-        setDsp(prev => ({ ...prev, trimStart: 0, trimEnd: Number(decoded.duration.toFixed(2)) }));
-        offsetRef.current = 0;
-        setCurrentTime(0);
-        setPeakDb(-60);
+  const getAudioContext = useCallback(() => {
+    if (!audioCtxRef.current) {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audioCtxRef.current = new AC();
+    }
+    if (audioCtxRef.current.state === "suspended") {
+      void audioCtxRef.current.resume();
+    }
+    return audioCtxRef.current;
+  }, []);
+
+  const stopPlayback = useCallback(() => {
+    for (const src of activeSourcesRef.current) {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // already stopped
       }
-    } catch {
-      setErrorMsg("Could not decode audio stream. Try WAV, MP3, AAC or MP4.");
+    }
+    activeSourcesRef.current = [];
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    setPlaying(false);
+  }, []);
+
+  const appendBufferAsTrack = useCallback(
+    (name: string, buffer: AudioBuffer, group: TrackGroup = "Vocals") => {
+      const id = crypto.randomUUID();
+      const newTrack: DawTrack = {
+        id,
+        name,
+        group,
+        buffer,
+        originalBuffer: buffer,
+        volume: 1,
+        pan: 0,
+        mono: buffer.numberOfChannels === 1,
+        muted: false,
+        solo: false,
+        frozen: false,
+        trimStart: 0,
+        trimEnd: buffer.duration,
+        offset: 0,
+        crossfadeSec: 0.05,
+        peaks: computePeaks(buffer)
+      };
+      setTracks(prev => [...prev, newTrack]);
+      setActiveTrackId(id);
+      setStatus(`Added track "${name}" (${buffer.sampleRate} Hz, ${buffer.numberOfChannels}ch, ${formatDuration(buffer.duration)})`);
+    },
+    []
+  );
+
+  async function handleLoadProjectAsset() {
+    const asset = assets.find(a => a.id === selectedAssetId);
+    if (!asset?.url) return;
+    setLoadingAsset(true);
+    setStatus(`Decoding ${asset.name} into DAW multitrack engine…`);
+    try {
+      const res = await fetch(asset.url);
+      if (!res.ok) throw new Error("Failed to fetch media asset.");
+      const ab = await res.arrayBuffer();
+      const ctx = getAudioContext();
+      const decoded = await ctx.decodeAudioData(ab);
+      appendBufferAsTrack(asset.name, decoded, asset.media_type === "audio" ? "Music" : "Dialogue");
+    } catch (err) {
+      setStatus(`Decode error: ${err instanceof Error ? err.message : "Unsupported audio"}`);
     } finally {
-      setLoadingAudio(false);
+      setLoadingAsset(false);
     }
   }
 
-  async function toggleMicRecording() {
+  async function handleImportLocalFile(file: File) {
+    setLoadingAsset(true);
+    setStatus(`Importing ${file.name}…`);
+    try {
+      const ab = await file.arrayBuffer();
+      const ctx = getAudioContext();
+      const decoded = await ctx.decodeAudioData(ab);
+      appendBufferAsTrack(file.name, decoded, "Vocals");
+    } catch (err) {
+      setStatus(`Import failed: ${err instanceof Error ? err.message : "Invalid audio file"}`);
+    } finally {
+      setLoadingAsset(false);
+    }
+  }
+
+  async function handleToggleMicRecording() {
     if (recordingMic) {
-      mediaRecRef.current?.stop();
-      micStreamRef.current?.getTracks().forEach(t => t.stop());
-      micStreamRef.current = null;
+      micRecorderRef.current?.stop();
+      if (recTimerRef.current) clearInterval(recTimerRef.current);
       setRecordingMic(false);
       return;
     }
-    setErrorMsg("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          sampleRate: 48000
+        }
       });
       micStreamRef.current = stream;
-      const chunks: BlobPart[] = [];
-      const rec = new MediaRecorder(stream);
-      rec.ondataavailable = e => {
-        if (e.data.size > 0) chunks.push(e.data);
+      micChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      micRecorderRef.current = recorder;
+      recorder.ondataavailable = e => {
+        if (e.data.size > 0) micChunksRef.current.push(e.data);
       };
-      rec.onstop = async () => {
-        const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
-        const ab = await blob.arrayBuffer();
-        await decodeArrayBuffer(ab, `Mic_Recording_${new Date().toLocaleTimeString().replace(/[: ]/g, "-")}.webm`, false);
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(micChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        try {
+          const ctx = getAudioContext();
+          const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+          appendBufferAsTrack(`Vocal Take ${tracks.length + 1}`, decoded, "Vocals");
+        } catch {
+          setStatus("Could not decode recorded microphone take.");
+        }
       };
-      mediaRecRef.current = rec;
-      rec.start();
+      recorder.start(250);
+      setRecSeconds(0);
       setRecordingMic(true);
+      setStatus("Recording live microphone into multitrack DAW…");
+      recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
     } catch (err) {
-      setErrorMsg(
-        `Microphone access denied or unavailable: ${err instanceof Error ? err.message : "Permission required"}`
-      );
+      setStatus(`Microphone access failed: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
   }
 
-  function applyVocalAutoTune() {
-    const sourceBuf = originalBufferRef.current ?? audioBuffer;
-    if (!sourceBuf) return;
-    stopPlayback();
-    setTuningBusy(true);
-    setErrorMsg("");
-    try {
-      const ctx = audioCtxRef.current ?? new AudioContext();
-      audioCtxRef.current = ctx;
-      const res = applyPitchCorrectionOffline(ctx, sourceBuf, {
-        rootKey: tuneKey,
-        scale: tuneScale,
-        strength: tuneStrength / 100,
-        retuneSpeed: tuneSpeed / 100
-      });
-      setAudioBuffer(res.buffer);
-      setTuneReport(
-        `Pitch corrected ${res.correctedFrames} of ${res.totalVoicedFrames} voiced frames to ${NOTE_NAMES[tuneKey]} ${tuneScale}.`
-      );
-    } catch (err) {
-      setErrorMsg(`Pitch correction failed: ${err instanceof Error ? err.message : "DSP error"}`);
-    } finally {
-      setTuningBusy(false);
-    }
-  }
-
-  function revertOriginalAudio() {
-    if (!originalBufferRef.current) return;
-    stopPlayback();
-    setAudioBuffer(originalBufferRef.current);
-    setTuneReport("Reverted to original untouched recording.");
-  }
-
-  async function loadStudioAsset(asset: StudioAudioAsset) {
-    if (!asset.url) return;
-    setSelectedId(asset.id);
-    setLoadingAudio(true);
-    setErrorMsg("");
-    try {
-      const res = await fetch(asset.url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const ab = await res.arrayBuffer();
-      await decodeArrayBuffer(ab, asset.name);
-    } catch (err) {
-      setLoadingAudio(false);
-      setErrorMsg(`Failed to load audio: ${err instanceof Error ? err.message : "Error"}`);
-    }
-  }
-
-  // Live real-time DSP parameter updates
-  useEffect(() => {
-    const n = nodesRef.current;
-    const ctx = audioCtxRef.current;
-    if (!n || !ctx) return;
-    const now = ctx.currentTime;
-    const b = dsp.bypass;
-    n.hp.frequency.setTargetAtTime(b ? 10 : dsp.highPassHz, now, 0.02);
-    n.low.gain.setTargetAtTime(b ? 0 : dsp.eqLowDb, now, 0.02);
-    n.mid.gain.setTargetAtTime(b ? 0 : dsp.eqMidDb, now, 0.02);
-    n.high.gain.setTargetAtTime(b ? 0 : dsp.eqHighDb, now, 0.02);
-    n.deEss.gain.setTargetAtTime(b ? 0 : dsp.deEsserDb, now, 0.02);
-    n.comp.threshold.setTargetAtTime(b ? 0 : dsp.compThreshold, now, 0.02);
-    n.comp.ratio.setTargetAtTime(b ? 1 : dsp.compRatio, now, 0.02);
-    n.limiter.threshold.setTargetAtTime(!b && dsp.limiterEnabled ? -1 : 0, now, 0.02);
-    n.limiter.ratio.setTargetAtTime(!b && dsp.limiterEnabled ? 20 : 1, now, 0.02);
-    n.wetGain.gain.setTargetAtTime(b ? 0 : dsp.reverbWet, now, 0.02);
-    n.dryGain.gain.setTargetAtTime(b ? 1 : Math.max(0.4, 1 - dsp.reverbWet * 0.5), now, 0.02);
-    n.delayNode.delayTime.setTargetAtTime(b ? 0 : dsp.delayMs / 1000, now, 0.02);
-    n.delayWet.gain.setTargetAtTime(b || dsp.delayMs === 0 ? 0 : dsp.delayMix, now, 0.02);
-    n.gain.gain.setTargetAtTime(b ? 1 : Math.pow(10, dsp.gainDb / 20), now, 0.02);
-    n.pan.pan.setTargetAtTime(b ? 0 : dsp.pan, now, 0.02);
-    if (n.musicGain) {
-      n.musicGain.gain.setTargetAtTime(
-        dsp.musicDuck ? dsp.musicVolume * 0.35 : dsp.musicVolume,
-        now,
-        0.02
-      );
-    }
-    if (sourceNodeRef.current) {
-      sourceNodeRef.current.playbackRate.setTargetAtTime(dsp.pitchRate, now, 0.02);
-    }
-  }, [dsp]);
-
-  function startPlayback(fromSec = offsetRef.current) {
-    if (!audioBuffer) return;
-    stopPlayback();
-    const ctx = audioCtxRef.current ?? new AudioContext();
-    audioCtxRef.current = ctx;
-    if (ctx.state === "suspended") void ctx.resume();
-
-    const source = ctx.createBufferSource();
-    source.buffer = audioBuffer;
-    source.playbackRate.value = dsp.pitchRate;
-
-    const hp = ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = dsp.bypass ? 10 : dsp.highPassHz;
-
-    const low = ctx.createBiquadFilter();
-    low.type = "lowshelf";
-    low.frequency.value = 100;
-    low.gain.value = dsp.bypass ? 0 : dsp.eqLowDb;
-
-    const mid = ctx.createBiquadFilter();
-    mid.type = "peaking";
-    mid.frequency.value = 1200;
-    mid.Q.value = 1.0;
-    mid.gain.value = dsp.bypass ? 0 : dsp.eqMidDb;
-
-    const high = ctx.createBiquadFilter();
-    high.type = "highshelf";
-    high.frequency.value = 8000;
-    high.gain.value = dsp.bypass ? 0 : dsp.eqHighDb;
-
-    const deEss = ctx.createBiquadFilter();
-    deEss.type = "peaking";
-    deEss.frequency.value = 6500;
-    deEss.Q.value = 4.5;
-    deEss.gain.value = dsp.bypass ? 0 : dsp.deEsserDb;
-
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = dsp.bypass ? 0 : dsp.compThreshold;
-    comp.ratio.value = dsp.bypass ? 1 : dsp.compRatio;
-    comp.attack.value = 0.008;
-    comp.release.value = 0.15;
-
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = !dsp.bypass && dsp.limiterEnabled ? -1 : 0;
-    limiter.ratio.value = !dsp.bypass && dsp.limiterEnabled ? 20 : 1;
-    limiter.attack.value = 0.002;
-    limiter.release.value = 0.05;
-
-    // Parallel Reverb + Stereo Delay bus
-    const dryGain = ctx.createGain();
-    dryGain.gain.value = dsp.bypass ? 1 : Math.max(0.4, 1 - dsp.reverbWet * 0.5);
-
-    const convolver = ctx.createConvolver();
-    convolver.buffer = createImpulseResponse(ctx);
-    const wetGain = ctx.createGain();
-    wetGain.gain.value = dsp.bypass ? 0 : dsp.reverbWet;
-
-    const delayNode = ctx.createDelay(1.0);
-    delayNode.delayTime.value = dsp.bypass ? 0 : dsp.delayMs / 1000;
-    const delayWet = ctx.createGain();
-    delayWet.gain.value = dsp.bypass || dsp.delayMs === 0 ? 0 : dsp.delayMix;
-
-    const gain = ctx.createGain();
-    gain.gain.value = dsp.bypass ? 1 : Math.pow(10, dsp.gainDb / 20);
-
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = dsp.bypass ? 0 : dsp.pan;
-
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024;
-
-    source
-      .connect(hp)
-      .connect(low)
-      .connect(mid)
-      .connect(high)
-      .connect(deEss)
-      .connect(comp)
-      .connect(limiter);
-
-    limiter.connect(dryGain).connect(gain);
-    limiter.connect(convolver).connect(wetGain).connect(gain);
-    limiter.connect(delayNode).connect(delayWet).connect(gain);
-    gain.connect(pan).connect(analyser).connect(ctx.destination);
-
-    let musicGain: GainNode | null = null;
-    if (musicBuffer) {
-      const mSrc = ctx.createBufferSource();
-      mSrc.buffer = musicBuffer;
-      mSrc.loop = true;
-      musicGain = ctx.createGain();
-      musicGain.gain.value = dsp.musicDuck ? dsp.musicVolume * 0.35 : dsp.musicVolume;
-      mSrc.connect(musicGain).connect(analyser);
-      mSrc.start(0);
-      musicNodeRef.current = mSrc;
-    }
-
-    nodesRef.current = {
-      hp,
-      low,
-      mid,
-      high,
-      deEss,
-      comp,
-      limiter,
-      dryGain,
-      wetGain,
-      delayNode,
-      delayWet,
-      gain,
-      pan,
-      musicGain,
-      analyser
-    };
-    sourceNodeRef.current = source;
-
-    const effectiveEnd = dsp.trimEnd > dsp.trimStart ? dsp.trimEnd : audioBuffer.duration;
-    const startOffset = Math.max(dsp.trimStart, Math.min(effectiveEnd - 0.05, fromSec));
-    playStartedAtRef.current = ctx.currentTime - startOffset;
-    source.start(0, startOffset, Math.max(0.1, effectiveEnd - startOffset));
-    setPlaying(true);
-
-    const timeData = new Float32Array(analyser.fftSize);
-    const freqData = new Uint8Array(analyser.frequencyBinCount);
-    const loop = () => {
-      const elapsed = ctx.currentTime - playStartedAtRef.current;
-      if (elapsed >= effectiveEnd) {
-        offsetRef.current = dsp.trimStart;
-        setCurrentTime(dsp.trimStart);
-        stopPlayback();
+  /**
+   * Builds the full professional signal path (Cleanup -> 6-band EQ -> Dynamics -> FX Chain -> Master Bus)
+   * on either live AudioContext or OfflineAudioContext.
+   */
+  const buildProcessingGraph = useCallback(
+    (
+      ctx: BaseAudioContext,
+      sourceBus: AudioNode,
+      destination: AudioNode,
+      startTime: number,
+      captureRefs: boolean
+    ) => {
+      if (bypassAll) {
+        sourceBus.connect(destination);
         return;
       }
-      offsetRef.current = elapsed;
-      setCurrentTime(elapsed);
 
-      analyser.getFloatTimeDomainData(timeData);
-      let sumSq = 0;
-      for (let i = 0; i < timeData.length; i++) sumSq += timeData[i] * timeData[i];
-      const rms = Math.sqrt(sumSq / timeData.length);
-      const db = rms > 0.00001 ? Math.max(-60, 20 * Math.log10(rms)) : -60;
-      setMeterDb(db);
-      setPeakDb(prev => Math.max(prev, db));
+      let node: AudioNode = sourceBus;
 
-      // Live vocal pitch readout
-      const f0 = detectPitchAutocorrelation(timeData, ctx.sampleRate);
-      if (f0) {
-        const midi = hzToMidi(f0);
-        const cents = Math.round((midi - Math.round(midi)) * 100);
-        setDetectedNote(`${midiToNoteName(midi)} (${cents >= 0 ? "+" : ""}${cents}¢)`);
-      }
-
-      // Real-time Frequency Spectrum canvas
-      const specCanvas = spectrumCanvasRef.current;
-      if (specCanvas) {
-        const sCtx = specCanvas.getContext("2d");
-        if (sCtx) {
-          analyser.getByteFrequencyData(freqData);
-          const sw = specCanvas.width;
-          const sh = specCanvas.height;
-          sCtx.fillStyle = "#080808";
-          sCtx.fillRect(0, 0, sw, sh);
-          const bars = 48;
-          const step = Math.max(1, Math.floor((freqData.length * 0.65) / bars));
-          const barW = sw / bars;
-          for (let b = 0; b < bars; b++) {
-            const val = freqData[b * step] / 255;
-            const bh = Math.max(2, val * (sh - 4));
-            sCtx.fillStyle = val > 0.85 ? "#e5484d" : "#a1a1a1";
-            sCtx.fillRect(b * barW + 1, sh - bh, Math.max(1, barW - 2), bh);
-          }
+      // 1. Vocal Cleanup: Hum Notch (50/60 Hz) + Plosive HPF + De-Esser + Room/Voice Isolate
+      if (dynamics.humRemoval !== "off") {
+        const baseFreq = dynamics.humRemoval === "50hz" ? 50 : 60;
+        for (const mult of [1, 2]) {
+          const notch = ctx.createBiquadFilter();
+          notch.type = "notch";
+          notch.frequency.value = baseFreq * mult;
+          notch.Q.value = 18;
+          node.connect(notch);
+          node = notch;
         }
       }
+      if (dynamics.plosiveFilter) {
+        const plosiveHpf = ctx.createBiquadFilter();
+        plosiveHpf.type = "highpass";
+        plosiveHpf.frequency.value = 72;
+        plosiveHpf.Q.value = 0.85;
+        node.connect(plosiveHpf);
+        node = plosiveHpf;
+      }
+      if (dynamics.voiceIsolate) {
+        const vhp = ctx.createBiquadFilter();
+        vhp.type = "highpass";
+        vhp.frequency.value = 120;
+        const vlp = ctx.createBiquadFilter();
+        vlp.type = "lowpass";
+        vlp.frequency.value = 7500;
+        const presence = ctx.createBiquadFilter();
+        presence.type = "peaking";
+        presence.frequency.value = 2600;
+        presence.gain.value = 3.2;
+        presence.Q.value = 0.9;
+        node.connect(vhp);
+        vhp.connect(vlp);
+        vlp.connect(presence);
+        node = presence;
+      }
+      if (dynamics.roomDenoise > 0) {
+        const roomCut = ctx.createBiquadFilter();
+        roomCut.type = "peaking";
+        roomCut.frequency.value = 440;
+        roomCut.Q.value = 1.1;
+        roomCut.gain.value = -(dynamics.roomDenoise / 100) * 3.8;
+        node.connect(roomCut);
+        node = roomCut;
+      }
+      if (dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) {
+        const deEss = ctx.createBiquadFilter();
+        deEss.type = "peaking";
+        deEss.frequency.value = dynamics.deEsserFreq;
+        deEss.Q.value = 3.2;
+        deEss.gain.value = -dynamics.deEsserAmount;
+        node.connect(deEss);
+        node = deEss;
+      }
+      if (Math.abs(formantShift) > 0.2) {
+        // Formant tilt filter approximation
+        const formant = ctx.createBiquadFilter();
+        formant.type = "peaking";
+        formant.frequency.value = formantShift > 0 ? 2200 : 650;
+        formant.Q.value = 1.0;
+        formant.gain.value = Math.min(8, Math.abs(formantShift) * 0.7);
+        node.connect(formant);
+        node = formant;
+      }
 
-      rafRef.current = requestAnimationFrame(loop);
-    };
-    rafRef.current = requestAnimationFrame(loop);
-  }
+      // 2. 6-Band Parametric Equalizer
+      for (const band of eqBands) {
+        if (!band.enabled) continue;
+        const bq = ctx.createBiquadFilter();
+        bq.type = band.type;
+        bq.frequency.value = band.freq;
+        bq.gain.value = band.gain;
+        bq.Q.value = band.q;
+        node.connect(bq);
+        node = bq;
+      }
 
-  async function bounceMasterWav() {
-    if (!audioBuffer) return;
-    setBouncing(true);
+      // 3. Single-band or 3-band Multiband Compression + Makeup Gain
+      if (dynamics.compEnabled) {
+        if (dynamics.multiband) {
+          const sum = ctx.createGain();
+          const lowLP = ctx.createBiquadFilter();
+          lowLP.type = "lowpass";
+          lowLP.frequency.value = 250;
+          const midBP = ctx.createBiquadFilter();
+          midBP.type = "bandpass";
+          midBP.frequency.value = 1200;
+          midBP.Q.value = 0.65;
+          const highHP = ctx.createBiquadFilter();
+          highHP.type = "highpass";
+          highHP.frequency.value = 3600;
+
+          const cLow = ctx.createDynamicsCompressor();
+          const cMid = ctx.createDynamicsCompressor();
+          const cHigh = ctx.createDynamicsCompressor();
+          for (const c of [cLow, cMid, cHigh]) {
+            c.threshold.value = dynamics.threshold;
+            c.ratio.value = dynamics.ratio;
+            c.attack.value = dynamics.attack;
+            c.release.value = dynamics.release;
+            c.knee.value = dynamics.knee;
+          }
+          if (captureRefs) compNodeRef.current = cMid;
+
+          node.connect(lowLP);
+          lowLP.connect(cLow);
+          cLow.connect(sum);
+
+          node.connect(midBP);
+          midBP.connect(cMid);
+          cMid.connect(sum);
+
+          node.connect(highHP);
+          highHP.connect(cHigh);
+          cHigh.connect(sum);
+          node = sum;
+        } else {
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = dynamics.threshold;
+          comp.ratio.value = dynamics.ratio;
+          comp.attack.value = dynamics.attack;
+          comp.release.value = dynamics.release;
+          comp.knee.value = dynamics.knee;
+          if (captureRefs) compNodeRef.current = comp;
+          node.connect(comp);
+          node = comp;
+        }
+
+        if (Math.abs(dynamics.makeupDb) > 0.05) {
+          const makeup = ctx.createGain();
+          makeup.gain.value = Math.pow(10, dynamics.makeupDb / 20);
+          node.connect(makeup);
+          node = makeup;
+        }
+      } else if (captureRefs) {
+        compNodeRef.current = null;
+      }
+
+      // 4. Chainable / Reorderable Pro FX Rack (incl. Stereo Imager & 3D Sound Direction)
+      node = buildFxChain(ctx, node, fxRack, startTime);
+
+      // 5. Master Bus (Glue Compressor + True-Peak Limiter + Master Gain)
+      if (mastering.masterComp) {
+        const mComp = ctx.createDynamicsCompressor();
+        mComp.threshold.value = -10;
+        mComp.ratio.value = 2.0;
+        mComp.attack.value = 0.015;
+        mComp.release.value = 0.2;
+        mComp.knee.value = 6;
+        node.connect(mComp);
+        node = mComp;
+      }
+      if (mastering.masterLimiter) {
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = mastering.limiterCeilingDb;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.001;
+        limiter.release.value = 0.06;
+        limiter.knee.value = 0;
+        node.connect(limiter);
+        node = limiter;
+      }
+      if (Math.abs(mastering.masterGainDb) > 0.05) {
+        const mg = ctx.createGain();
+        mg.gain.value = Math.pow(10, mastering.masterGainDb / 20);
+        node.connect(mg);
+        node = mg;
+      }
+
+      node.connect(destination);
+    },
+    [bypassAll, dynamics, eqBands, formantShift, fxRack, mastering]
+  );
+
+  // Real-time Metering, RTA Spectrum, & Stereo Goniometer Loop
+  const startTelemetryLoop = useCallback(
+    (ctx: AudioContext, duration: number) => {
+      const freqBins = new Uint8Array(256);
+      const timeL = new Float32Array(2048);
+      const timeR = new Float32Array(2048);
+
+      const tick = () => {
+        const elapsed = startOffsetRef.current + (ctx.currentTime - startWallRef.current);
+        if (elapsed >= duration) {
+          setPlayhead(0);
+          stopPlayback();
+          return;
+        }
+        setPlayhead(elapsed);
+
+        const anL = analyserLRef.current;
+        const anR = analyserRRef.current;
+        if (anL && anR) {
+          anL.getByteFrequencyData(freqBins);
+          anL.getFloatTimeDomainData(timeL);
+          anR.getFloatTimeDomainData(timeR);
+
+          const m = measureAudioMetrics(timeL, timeR);
+          const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
+          const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
+
+          setLiveMetrics({
+            lufs: m.lufs,
+            peakDb: m.peakDb,
+            phase: m.phaseCorrelation,
+            grDb: gr,
+            clipping: m.clipping,
+            note: f0 ? midiToNoteName(hzToMidi(f0)) : "--",
+            hz: f0 ? Math.round(f0) : 0
+          });
+
+          // Draw RTA + EQ Curve
+          const rta = rtaCanvasRef.current;
+          if (rta) {
+            const g = rta.getContext("2d");
+            if (g) {
+              const w = rta.width;
+              const h = rta.height;
+              g.fillStyle = "#080808";
+              g.fillRect(0, 0, w, h);
+
+              // Subtle frequency grid
+              g.strokeStyle = "#1b1b1b";
+              g.lineWidth = 1;
+              for (let x = 1; x < 8; x++) {
+                g.beginPath();
+                g.moveTo((w / 8) * x, 0);
+                g.lineTo((w / 8) * x, h);
+                g.stroke();
+              }
+              g.beginPath();
+              g.moveTo(0, h / 2);
+              g.lineTo(w, h / 2);
+              g.stroke();
+
+              // FFT Spectrum Bars
+              const barW = w / 96;
+              for (let i = 0; i < 96; i++) {
+                const idx = Math.min(freqBins.length - 1, Math.floor(Math.pow(i / 96, 1.55) * freqBins.length));
+                const mag = freqBins[idx] / 255;
+                const bh = mag * (h - 10);
+                g.fillStyle = mag > 0.85 ? "rgba(229,72,77,0.75)" : "rgba(235,235,235,0.28)";
+                g.fillRect(i * barW, h - bh, Math.max(1, barW - 1), bh);
+              }
+
+              // EQ Response Curve Overlay
+              g.strokeStyle = "#f2f2f2";
+              g.lineWidth = 1.75;
+              g.beginPath();
+              for (let px = 0; px < w; px += 3) {
+                const f = 20 * Math.pow(1000, px / w);
+                let db = 0;
+                for (const b of eqBands) {
+                  if (!b.enabled) continue;
+                  const ratio = f / b.freq;
+                  if (b.type === "peaking") {
+                    const dist = Math.log2(ratio);
+                    db += b.gain * Math.exp(-(dist * dist) * b.q * 1.4);
+                  } else if (b.type === "lowshelf") {
+                    db += b.gain / (1 + Math.pow(ratio, 2));
+                  } else if (b.type === "highshelf") {
+                    db += b.gain / (1 + Math.pow(1 / ratio, 2));
+                  } else if (b.type === "highpass" && ratio < 1) {
+                    db -= Math.min(24, Math.abs(Math.log2(ratio)) * 12);
+                  } else if (b.type === "lowpass" && ratio > 1) {
+                    db -= Math.min(24, Math.abs(Math.log2(ratio)) * 12);
+                  }
+                }
+                const y = h / 2 - (db / 18) * (h / 2 - 12);
+                if (px === 0) g.moveTo(px, y);
+                else g.lineTo(px, y);
+              }
+              g.stroke();
+            }
+          }
+
+          // Draw Stereo Goniometer / Vectorscope
+          const gonio = goniometerCanvasRef.current;
+          if (gonio) {
+            const g = gonio.getContext("2d");
+            if (g) {
+              const w = gonio.width;
+              const h = gonio.height;
+              g.fillStyle = "#080808";
+              g.fillRect(0, 0, w, h);
+              g.strokeStyle = "#1f1f1f";
+              g.beginPath();
+              g.moveTo(w / 2, 0);
+              g.lineTo(w / 2, h);
+              g.moveTo(0, h / 2);
+              g.lineTo(w, h / 2);
+              g.stroke();
+
+              g.strokeStyle = "rgba(242,242,242,0.65)";
+              g.lineWidth = 1;
+              g.beginPath();
+              for (let i = 0; i < timeL.length; i += 8) {
+                const mid = (timeL[i] + timeR[i]) * 0.5;
+                const side = (timeL[i] - timeR[i]) * 0.5;
+                const x = w / 2 + side * (w * 0.45);
+                const y = h / 2 - mid * (h * 0.45);
+                if (i === 0) g.moveTo(x, y);
+                else g.lineTo(x, y);
+              }
+              g.stroke();
+            }
+          }
+        }
+
+        rafRef.current = requestAnimationFrame(tick);
+      };
+
+      rafRef.current = requestAnimationFrame(tick);
+    },
+    [eqBands, stopPlayback]
+  );
+
+  const handleTogglePlay = useCallback(() => {
+    if (playing) {
+      stopPlayback();
+      return;
+    }
+    if (tracks.length === 0) return;
+
+    const ctx = getAudioContext();
+    const anySolo = tracks.some(t => t.solo);
+    const mixBus = ctx.createGain();
+
+    const splitter = ctx.createChannelSplitter(2);
+    const anL = ctx.createAnalyser();
+    const anR = ctx.createAnalyser();
+    anL.fftSize = 2048;
+    anR.fftSize = 2048;
+    analyserLRef.current = anL;
+    analyserRRef.current = anR;
+
+    const meterTap = ctx.createGain();
+    meterTap.connect(splitter);
+    splitter.connect(anL, 0);
+    splitter.connect(anR, 1);
+    meterTap.connect(ctx.destination);
+
+    buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
+
+    const sources: AudioBufferSourceNode[] = [];
+    const offset = playhead >= totalDuration - 0.05 ? 0 : playhead;
+
+    for (const track of tracks) {
+      if (track.muted || (anySolo && !track.solo)) continue;
+      const clipLen = Math.max(0.05, track.trimEnd - track.trimStart);
+      const trackEnd = track.offset + clipLen;
+      if (offset >= trackEnd) continue;
+
+      const src = ctx.createBufferSource();
+      src.buffer = track.buffer;
+
+      const gain = ctx.createGain();
+      gain.gain.value = track.volume;
+
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = track.mono ? 0 : track.pan;
+
+      src.connect(gain);
+      gain.connect(panner);
+      panner.connect(mixBus);
+
+      const delay = Math.max(0, track.offset - offset);
+      const startInClip = track.trimStart + Math.max(0, offset - track.offset);
+      const playLen = Math.max(0.01, track.trimEnd - startInClip);
+
+      // Apply smooth crossfade envelope
+      const fade = Math.min(track.crossfadeSec, playLen / 3);
+      if (fade > 0.005) {
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+        gain.gain.linearRampToValueAtTime(track.volume, ctx.currentTime + delay + fade);
+        gain.gain.setValueAtTime(track.volume, ctx.currentTime + delay + playLen - fade);
+        gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + delay + playLen);
+      }
+
+      src.start(ctx.currentTime + delay, startInClip, playLen);
+      sources.push(src);
+    }
+
+    activeSourcesRef.current = sources;
+    startWallRef.current = ctx.currentTime;
+    startOffsetRef.current = offset;
+    setPlaying(true);
+    startTelemetryLoop(ctx, totalDuration);
+  }, [
+    buildProcessingGraph,
+    getAudioContext,
+    playhead,
+    playing,
+    startTelemetryLoop,
+    stopPlayback,
+    totalDuration,
+    tracks
+  ]);
+
+  useEffect(() => () => stopPlayback(), [stopPlayback]);
+
+  // Apply real offline pitch correction to active track
+  async function handleApplyPitchCorrection() {
+    if (!activeTrack) return;
+    setProcessingPitch(true);
+    setStatus(`Running Auto-Tune DSP (${NOTE_NAMES[pitchKey]} ${pitchScale}, ${pitchMode}) on ${activeTrack.name}…`);
     try {
-      const effectiveEnd = dsp.trimEnd > dsp.trimStart ? dsp.trimEnd : audioBuffer.duration;
-      const outDuration = Math.max(0.2, (effectiveEnd - dsp.trimStart) / dsp.pitchRate);
-      const offline = new OfflineAudioContext(
-        audioBuffer.numberOfChannels,
-        Math.ceil(outDuration * audioBuffer.sampleRate),
-        audioBuffer.sampleRate
+      const ctx = getAudioContext();
+      const speed = pitchMode === "robotic" ? 0.98 : pitchSpeed;
+      const strength = pitchMode === "robotic" ? 1.0 : pitchStrength;
+      const { buffer, correctedFrames, totalVoicedFrames } = applyPitchCorrectionOffline(
+        ctx,
+        activeTrack.originalBuffer,
+        { rootKey: pitchKey, scale: pitchScale, strength, retuneSpeed: speed }
       );
-      const src = offline.createBufferSource();
-      src.buffer = audioBuffer;
-      src.playbackRate.value = dsp.pitchRate;
-
-      const hp = offline.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.value = dsp.bypass ? 10 : dsp.highPassHz;
-
-      const low = offline.createBiquadFilter();
-      low.type = "lowshelf";
-      low.frequency.value = 100;
-      low.gain.value = dsp.bypass ? 0 : dsp.eqLowDb;
-
-      const mid = offline.createBiquadFilter();
-      mid.type = "peaking";
-      mid.frequency.value = 1200;
-      mid.gain.value = dsp.bypass ? 0 : dsp.eqMidDb;
-
-      const high = offline.createBiquadFilter();
-      high.type = "highshelf";
-      high.frequency.value = 8000;
-      high.gain.value = dsp.bypass ? 0 : dsp.eqHighDb;
-
-      const deEss = offline.createBiquadFilter();
-      deEss.type = "peaking";
-      deEss.frequency.value = 6500;
-      deEss.Q.value = 4.5;
-      deEss.gain.value = dsp.bypass ? 0 : dsp.deEsserDb;
-
-      const comp = offline.createDynamicsCompressor();
-      comp.threshold.value = dsp.bypass ? 0 : dsp.compThreshold;
-      comp.ratio.value = dsp.bypass ? 1 : dsp.compRatio;
-
-      const limiter = offline.createDynamicsCompressor();
-      limiter.threshold.value = !dsp.bypass && dsp.limiterEnabled ? -1 : 0;
-      limiter.ratio.value = !dsp.bypass && dsp.limiterEnabled ? 20 : 1;
-
-      const dryGain = offline.createGain();
-      dryGain.gain.value = dsp.bypass ? 1 : Math.max(0.4, 1 - dsp.reverbWet * 0.5);
-      const conv = offline.createConvolver();
-      conv.buffer = createImpulseResponse(offline);
-      const wetGain = offline.createGain();
-      wetGain.gain.value = dsp.bypass ? 0 : dsp.reverbWet;
-
-      const gain = offline.createGain();
-      const targetGain = dsp.bypass ? 1 : Math.pow(10, dsp.gainDb / 20);
-      gain.gain.setValueAtTime(targetGain, 0);
-      if (dsp.fadeIn > 0) {
-        gain.gain.setValueAtTime(0.0001, 0);
-        gain.gain.linearRampToValueAtTime(targetGain, Math.min(dsp.fadeIn, outDuration));
-      }
-      if (dsp.fadeOut > 0) {
-        const outStart = Math.max(0, outDuration - dsp.fadeOut);
-        gain.gain.setValueAtTime(targetGain, outStart);
-        gain.gain.linearRampToValueAtTime(0.0001, outDuration);
-      }
-
-      src.connect(hp).connect(low).connect(mid).connect(high).connect(deEss).connect(comp).connect(limiter);
-      limiter.connect(dryGain).connect(gain);
-      limiter.connect(conv).connect(wetGain).connect(gain);
-      gain.connect(offline.destination);
-      src.start(0, dsp.trimStart, effectiveEnd - dsp.trimStart);
-
-      if (musicBuffer) {
-        const mSrc = offline.createBufferSource();
-        mSrc.buffer = musicBuffer;
-        mSrc.loop = true;
-        const mGain = offline.createGain();
-        mGain.gain.value = dsp.musicDuck ? dsp.musicVolume * 0.35 : dsp.musicVolume;
-        mSrc.connect(mGain).connect(offline.destination);
-        mSrc.start(0);
-      }
-
-      const rendered = await offline.startRendering();
-      const wavBlob = encodeWav(rendered);
-      const url = URL.createObjectURL(wavBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${(loadedName || "drix_master").replace(/\.[^.]+$/, "")}_mastered.wav`;
-      a.click();
-      URL.revokeObjectURL(url);
+      setTracks(prev =>
+        prev.map(t =>
+          t.id === activeTrack.id ? { ...t, buffer, peaks: computePeaks(buffer) } : t
+        )
+      );
+      setStatus(
+        `Pitch corrected ${correctedFrames}/${totalVoicedFrames} voiced frames (${NOTE_NAMES[pitchKey]} ${pitchScale}) on ${activeTrack.name}`
+      );
     } catch (err) {
-      setErrorMsg(`WAV export failed: ${err instanceof Error ? err.message : "Error"}`);
+      setStatus(`Pitch DSP failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {
-      setBouncing(false);
+      setProcessingPitch(false);
     }
   }
 
-  const meterPercent = Math.max(0, Math.min(100, ((meterDb + 60) / 60) * 100));
+  function handleRevertPitch() {
+    if (!activeTrack) return;
+    setTracks(prev =>
+      prev.map(t =>
+        t.id === activeTrack.id
+          ? { ...t, buffer: t.originalBuffer, peaks: computePeaks(t.originalBuffer) }
+          : t
+      )
+    );
+    setStatus(`Reverted ${activeTrack.name} to original dry recording.`);
+  }
+
+  // Track operations
+  function updateTrack(id: string, patch: Partial<DawTrack>) {
+    setTracks(prev => prev.map(t => (t.id === id ? { ...t, ...patch } : t)));
+  }
+
+  function handleDuplicateTrack(track: DawTrack) {
+    const copy: DawTrack = {
+      ...track,
+      id: crypto.randomUUID(),
+      name: `${track.name} (Copy)`
+    };
+    setTracks(prev => [...prev, copy]);
+    setActiveTrackId(copy.id);
+    setStatus(`Duplicated track "${track.name}"`);
+  }
+
+  function handleSplitActiveTrack() {
+    if (!activeTrack) return;
+    const localSplit = playhead - activeTrack.offset + activeTrack.trimStart;
+    if (localSplit <= activeTrack.trimStart + 0.1 || localSplit >= activeTrack.trimEnd - 0.1) {
+      setStatus("Move playhead inside the active region to split.");
+      return;
+    }
+    const rightRegion: DawTrack = {
+      ...activeTrack,
+      id: crypto.randomUUID(),
+      name: `${activeTrack.name} (Part 2)`,
+      trimStart: localSplit,
+      offset: playhead
+    };
+    setTracks(prev =>
+      prev.flatMap(t =>
+        t.id === activeTrack.id ? [{ ...t, trimEnd: localSplit }, rightRegion] : [t]
+      )
+    );
+    setStatus(`Split "${activeTrack.name}" at ${formatDuration(playhead)}`);
+  }
+
+  // Render full multitrack mix or single track offline at chosen Sample Rate & Bit Depth
+  async function renderOfflineWav(singleTrack?: DawTrack): Promise<{ blob: Blob; filename: string }> {
+    const targetTracks = singleTrack ? [singleTrack] : tracks;
+    const anySolo = !singleTrack && targetTracks.some(t => t.solo);
+    const dur = singleTrack
+      ? Math.max(0.1, singleTrack.trimEnd - singleTrack.trimStart)
+      : Math.max(0.1, totalDuration);
+
+    const frameCount = Math.ceil(dur * exportSampleRate);
+    const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
+    const mixBus = offline.createGain();
+    buildProcessingGraph(offline, mixBus, offline.destination, 0, false);
+
+    for (const track of targetTracks) {
+      if (!singleTrack && (track.muted || (anySolo && !track.solo))) continue;
+      const src = offline.createBufferSource();
+      src.buffer = track.buffer;
+      const g = offline.createGain();
+      g.gain.value = track.volume;
+      const pan = offline.createStereoPanner();
+      pan.pan.value = track.mono ? 0 : track.pan;
+      src.connect(g);
+      g.connect(pan);
+      pan.connect(mixBus);
+
+      const startAt = singleTrack ? 0 : track.offset;
+      const len = Math.max(0.05, track.trimEnd - track.trimStart);
+      src.start(startAt, track.trimStart, len);
+    }
+
+    const rendered = await offline.startRendering();
+    const channels = [rendered.getChannelData(0), rendered.getChannelData(1)];
+    const wavBuf = encodeWavWithFormat(channels, exportSampleRate, exportBitDepth);
+    const blob = new Blob([wavBuf], { type: "audio/wav" });
+    const base = (singleTrack ? singleTrack.name : "drix-master-mix")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-");
+    return {
+      blob,
+      filename: `${base}-${exportSampleRate / 1000}kHz-${exportBitDepth}bit.wav`
+    };
+  }
+
+  async function handleExportWav(singleTrack?: DawTrack) {
+    if (tracks.length === 0) return;
+    setExporting(true);
+    setStatus(
+      `Rendering ${exportSampleRate / 1000} kHz / ${exportBitDepth}-bit ${exportBitDepth === 32 ? "Float " : ""}WAV…`
+    );
+    try {
+      const { blob, filename } = await renderOfflineWav(singleTrack);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setStatus(`Exported ${filename} (${(blob.size / (1024 * 1024)).toFixed(2)} MB)`);
+    } catch (err) {
+      setStatus(`Export failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleSaveMasterToProject() {
+    const projectId =
+      initialProjectId ?? assets.find(a => a.id === selectedAssetId)?.project_id ?? assets[0]?.project_id;
+    if (!projectId || tracks.length === 0) {
+      setStatus("Select a project asset first to save master WAV back to your Supabase project.");
+      return;
+    }
+    setSavingToProject(true);
+    setStatus("Mastering and uploading WAV to project Media Library…");
+    try {
+      const { blob, filename } = await renderOfflineWav();
+      const supabase = createClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Sign in required.");
+      const objectPath = `${projectId}/${crypto.randomUUID()}-${filename}`;
+      const { error: upErr } = await supabase.storage
+        .from("project-media")
+        .upload(objectPath, blob, { contentType: "audio/wav", upsert: false });
+      if (upErr) throw new Error(upErr.message);
+
+      const { error: dbErr } = await supabase.from("media_assets").insert({
+        project_id: projectId,
+        uploaded_by: auth.user.id,
+        bucket_id: "project-media",
+        object_path: objectPath,
+        original_filename: filename,
+        media_type: "audio",
+        mime_type: "audio/wav",
+        size_bytes: blob.size,
+        metadata: { folder: "Mastered Audio", sampleRate: exportSampleRate, bitDepth: exportBitDepth }
+      });
+      if (dbErr) throw new Error(dbErr.message);
+      setStatus(`Saved ${filename} to Supabase Project Media Library.`);
+    } catch (err) {
+      setStatus(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setSavingToProject(false);
+    }
+  }
+
+  async function handleFreezeTrack(track: DawTrack) {
+    setStatus(`Freezing & bouncing DSP chain onto "${track.name}"…`);
+    try {
+      const dur = Math.max(0.1, track.trimEnd - track.trimStart);
+      const offline = new OfflineAudioContext(2, Math.ceil(dur * 48000), 48000);
+      const bus = offline.createGain();
+      buildProcessingGraph(offline, bus, offline.destination, 0, false);
+      const src = offline.createBufferSource();
+      src.buffer = track.buffer;
+      src.connect(bus);
+      src.start(0, track.trimStart, dur);
+      const rendered = await offline.startRendering();
+      updateTrack(track.id, {
+        buffer: rendered,
+        frozen: true,
+        trimStart: 0,
+        trimEnd: rendered.duration,
+        peaks: computePeaks(rendered)
+      });
+      setStatus(`Froze "${track.name}" with current EQ/Dynamics/FX baked in.`);
+    } catch {
+      setStatus("Track freeze failed.");
+    }
+  }
+
+  function moveFxSlot(index: number, delta: -1 | 1) {
+    setFxRack(prev => {
+      const next = [...prev];
+      const target = index + delta;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  function handleSaveCustomPreset() {
+    const clean = presetNameInput.trim();
+    if (!clean) return;
+    const entry: SavedCustomPreset = {
+      name: clean,
+      eqBands: eqBands.map(b => ({ ...b })),
+      fxRack: fxRack.map(f => ({ ...f })),
+      dynamics: { ...dynamics }
+    };
+    const next = [entry, ...customPresets.filter(p => p.name !== clean)].slice(0, 12);
+    setCustomPresets(next);
+    setPresetNameInput("");
+    try {
+      localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    setStatus(`Saved custom FX & EQ preset "${clean}"`);
+  }
+
+  const spatialSlot = fxRack.find(f => f.type === "spatial_3d");
 
   return (
-    <div className="mx-auto max-w-[1380px] space-y-5">
-      {errorMsg && (
-        <div className="rounded-lg border border-[#4a2020] bg-[#1a1010] px-4 py-2.5 text-[12.5px] text-[#f0a5a5]">
-          {errorMsg}
+    <div className="space-y-4">
+      {/* TOP HARDWARE TRANSPORT & INGEST CONSOLE */}
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#262626] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            disabled={tracks.length === 0}
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+          >
+            {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {playing ? "Pause" : "Play Mix"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              stopPlayback();
+              setPlayhead(0);
+            }}
+            className="studio-keycap inline-flex h-8 w-8 items-center justify-center rounded text-[#d8d8d8] cursor-pointer"
+            title="Stop & return to 00:00"
+          >
+            <Square className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleToggleMicRecording()}
+            className={`inline-flex h-8 items-center gap-1.5 rounded border px-3 text-[12px] font-medium cursor-pointer ${
+              recordingMic
+                ? "border-[#e5484d] bg-[#e5484d] text-white"
+                : "studio-keycap text-[#e5e5e5]"
+            }`}
+          >
+            <Mic className="h-3.5 w-3.5" />
+            {recordingMic ? `REC ${formatDuration(recSeconds)}` : "Record Mic"}
+          </button>
+          <button
+            type="button"
+            onClick={handleSplitActiveTrack}
+            disabled={!activeTrack}
+            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[11.5px] text-[#d8d8d8] disabled:opacity-40 cursor-pointer"
+          >
+            <Scissors className="h-3.5 w-3.5" /> Split
+          </button>
+          <button
+            type="button"
+            onClick={() => setBypassAll(b => !b)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
+              bypassAll
+                ? "border-[#e5484d]/70 bg-[#e5484d]/15 text-[#f2a2a4]"
+                : "border-[#2e2e2e] bg-[#191919] text-[#d4d4d4]"
+            }`}
+          >
+            <Power className="h-3.5 w-3.5" />
+            {bypassAll ? "A/B: DRY BYPASS" : "A/B: PROCESSED"}
+          </button>
         </div>
-      )}
 
-      <div className="grid gap-5 xl:grid-cols-[270px_minmax(0,1fr)]">
-        {/* Left: Track & Music Rack */}
-        <aside className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-2.5">
-            <span className="text-[12.5px] font-medium text-white">Audio sources</span>
+        {/* Precision Digital Timecode & Loudness Readout */}
+        <div className="studio-well flex items-center gap-4 rounded border border-[#242424] px-3.5 py-1 font-mono text-[11.5px]">
+          <span className="text-white">
+            {formatDuration(playhead)} <span className="text-[#666]">/ {formatDuration(totalDuration)}</span>
+          </span>
+          <span className="text-[#999]">
+            LUFS <strong className="text-[#f2f2f2]">{liveMetrics.lufs.toFixed(1)}</strong>
+          </span>
+          <span className="text-[#999]">
+            TP <strong className={liveMetrics.clipping ? "text-[#e5484d]" : "text-[#f2f2f2]"}>
+              {liveMetrics.peakDb.toFixed(1)} dB
+            </strong>
+          </span>
+          <span className="text-[#999]">
+            GR <strong className="text-[#d4d4d4]">-{liveMetrics.grDb.toFixed(1)} dB</strong>
+          </span>
+          <span className="text-[#999]">
+            PITCH <strong className="text-white">{liveMetrics.note}</strong>
+          </span>
+        </div>
+
+        {/* Source Track Loader */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedAssetId}
+            onChange={e => setSelectedAssetId(e.target.value)}
+            className="h-8 max-w-[200px] rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[11.5px] text-[#e6e6e6]"
+          >
+            {assets.length === 0 && <option value="">No project media</option>}
+            {assets.map(a => (
+              <option key={a.id} value={a.id}>
+                {a.projectName} · {a.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void handleLoadProjectAsset()}
+            disabled={loadingAsset || !selectedAssetId}
+            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-white disabled:opacity-40 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Track
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/*,video/*"
+            className="hidden"
+            onChange={e => {
+              const f = e.target.files?.[0];
+              if (f) void handleImportLocalFile(f);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#d4d4d4] cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" /> Local File
+          </button>
+        </div>
+      </div>
+
+      {/* MULTITRACK ARRANGE WORKSTATION */}
+      <div className="studio-panel overflow-hidden rounded-lg border border-[#252525]">
+        <div className="flex items-center justify-between border-b border-[#222222] bg-[#131313] px-3.5 py-2">
+          <div className="flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-wider text-[#9a9a9a]">
+            <Layers className="h-3.5 w-3.5 text-[#d4d4d4]" />
+            Multitrack Arrange ({tracks.length} {tracks.length === 1 ? "Track" : "Tracks"})
+          </div>
+          <span className="truncate text-[11.5px] text-[#888888]">{status}</span>
+        </div>
+
+        {tracks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+            <AudioLines className="h-7 w-7 text-[#4a4a4a]" />
+            <p className="text-[13px] font-medium text-[#d8d8d8]">No audio tracks loaded in workstation</p>
+            <p className="max-w-md text-[12px] text-[#7a7a7a]">
+              Add any audio or video stem from your project above, import a local WAV/MP3/FLAC file,
+              or click Record Mic to capture live vocals directly into the multitrack console.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#1f1f1f]">
+            {tracks.map((track, idx) => {
+              const isSelected = track.id === activeTrack?.id;
+              return (
+                <div
+                  key={track.id}
+                  onClick={() => setActiveTrackId(track.id)}
+                  className={`grid grid-cols-1 gap-3 p-3 transition-colors lg:grid-cols-[310px_1fr] ${
+                    isSelected ? "bg-[#181818]" : "bg-[#111111] hover:bg-[#141414]"
+                  }`}
+                >
+                  {/* Channel Strip Header */}
+                  <div className="space-y-2 border-r border-[#222222] pr-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="font-mono text-[10.5px] text-[#6e6e6e]">
+                          T{String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <span className="truncate text-[12.5px] font-medium text-white">
+                          {track.name}
+                        </span>
+                        {track.frozen && (
+                          <span className="rounded border border-[#343434] bg-[#202020] px-1 text-[9.5px] text-[#bdbdbd]">
+                            FROZEN
+                          </span>
+                        )}
+                      </div>
+                      <select
+                        value={track.group}
+                        onChange={e => updateTrack(track.id, { group: e.target.value as TrackGroup })}
+                        className="h-6 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-1.5 text-[10px] text-[#c0c0c0]"
+                      >
+                        {(["Vocals", "Dialogue", "Music", "SFX", "Master"] as TrackGroup[]).map(g => (
+                          <option key={g} value={g}>{g}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          updateTrack(track.id, { muted: !track.muted });
+                        }}
+                        className={`h-6 rounded px-2 text-[10.5px] font-mono cursor-pointer ${
+                          track.muted
+                            ? "bg-[#e5484d] text-white"
+                            : "border border-[#2b2b2b] bg-[#1a1a1a] text-[#a0a0a0]"
+                        }`}
+                      >
+                        M
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          updateTrack(track.id, { solo: !track.solo });
+                        }}
+                        className={`h-6 rounded px-2 text-[10.5px] font-mono cursor-pointer ${
+                          track.solo
+                            ? "bg-[#f2f2f2] text-[#0a0a0a] font-semibold"
+                            : "border border-[#2b2b2b] bg-[#1a1a1a] text-[#a0a0a0]"
+                        }`}
+                      >
+                        S
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          updateTrack(track.id, { mono: !track.mono });
+                        }}
+                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-2 font-mono text-[10px] text-[#c8c8c8] cursor-pointer"
+                      >
+                        {track.mono ? "MONO" : "STEREO"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          handleDuplicateTrack(track);
+                        }}
+                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        title="Duplicate track"
+                      >
+                        <Copy className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          void handleFreezeTrack(track);
+                        }}
+                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        title="Freeze / Render DSP onto track"
+                      >
+                        <Snowflake className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          void handleExportWav(track);
+                        }}
+                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        title="Export individual track WAV"
+                      >
+                        <Download className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setTracks(prev => prev.filter(t => t.id !== track.id));
+                        }}
+                        className="ml-auto h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#888] hover:text-[#e5484d] cursor-pointer"
+                        title="Delete track"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+                      <label className="space-y-1">
+                        <div className="flex justify-between text-[10px] text-[#8a8a8a]">
+                          <span>Gain</span>
+                          <span className="font-mono text-[#e0e0e0]">{Math.round(track.volume * 100)}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={200}
+                          value={Math.round(track.volume * 100)}
+                          onChange={e => updateTrack(track.id, { volume: Number(e.target.value) / 100 })}
+                          className="studio-slider w-full"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <div className="flex justify-between text-[10px] text-[#8a8a8a]">
+                          <span>Pan L/R</span>
+                          <span className="font-mono text-[#e0e0e0]">
+                            {track.pan === 0 ? "C" : track.pan < 0 ? `L${Math.round(Math.abs(track.pan) * 100)}` : `R${Math.round(track.pan * 100)}`}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-100}
+                          max={100}
+                          value={Math.round(track.pan * 100)}
+                          onChange={e => updateTrack(track.id, { pan: Number(e.target.value) / 100 })}
+                          className="studio-slider w-full"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* High-Resolution Waveform Lane + Region Trim/Sync */}
+                  <div className="flex flex-col justify-between gap-2">
+                    <div
+                      onClick={e => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                        setPlayhead(frac * Math.max(0.1, totalDuration));
+                      }}
+                      className="studio-well relative h-16 w-full cursor-pointer overflow-hidden rounded border border-[#242424] px-1"
+                    >
+                      {/* Center Zero-Crossing Hairline */}
+                      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#252525]" />
+                      {/* Continuous Waveform Bars */}
+                      <div className="flex h-full items-center gap-px">
+                        {track.peaks.map((pk, i) => (
+                          <div
+                            key={i}
+                            className="flex-1 rounded-[1px]"
+                            style={{
+                              height: `${Math.max(4, Math.min(96, pk * 96))}%`,
+                              backgroundColor: track.muted
+                                ? "#333333"
+                                : isSelected
+                                  ? "#e8e8e8"
+                                  : "#8d8d8d"
+                            }}
+                          />
+                        ))}
+                      </div>
+                      {/* Playhead */}
+                      {totalDuration > 0 && (
+                        <div
+                          className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#e5484d]"
+                          style={{ left: `${Math.min(100, (playhead / totalDuration) * 100)}%` }}
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 text-[10.5px] text-[#8a8a8a]">
+                      <label className="flex items-center gap-1.5">
+                        <span>In</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={track.trimEnd}
+                          step={0.1}
+                          value={Number(track.trimStart.toFixed(2))}
+                          onChange={e => updateTrack(track.id, { trimStart: Math.max(0, Number(e.target.value)) })}
+                          className="h-6 w-16 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <span>Out</span>
+                        <input
+                          type="number"
+                          min={track.trimStart + 0.1}
+                          max={track.buffer.duration}
+                          step={0.1}
+                          value={Number(track.trimEnd.toFixed(2))}
+                          onChange={e =>
+                            updateTrack(track.id, {
+                              trimEnd: Math.min(track.buffer.duration, Number(e.target.value))
+                            })
+                          }
+                          className="h-6 w-16 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <span>Sync Offset (s)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={0.05}
+                          value={Number(track.offset.toFixed(2))}
+                          onChange={e => updateTrack(track.id, { offset: Math.max(0, Number(e.target.value)) })}
+                          className="h-6 w-16 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <span>Crossfade (s)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={3}
+                          step={0.05}
+                          value={Number(track.crossfadeSec.toFixed(2))}
+                          onChange={e =>
+                            updateTrack(track.id, { crossfadeSec: Math.max(0, Math.min(3, Number(e.target.value))) })
+                          }
+                          className="h-6 w-14 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* PRO DSP CONSOLE RACK TABS */}
+      <div className="studio-panel overflow-hidden rounded-lg border border-[#252525]">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#222222] px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ["eq", "Parametric EQ & RTA", Sliders],
+                ["dynamics", "Dynamics & Vocal Cleanup", Activity],
+                ["pitch", "Vocal Auto-Tune DSP", Wand2],
+                ["fx", "FX Rack & 3D Direction", Compass],
+                ["master", "Master Bus & Export", Disc]
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRackTab(id)}
+                className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] font-medium cursor-pointer ${
+                  rackTab === id
+                    ? "bg-[#f2f2f2] text-[#0a0a0a]"
+                    : "text-[#a0a0a0] hover:bg-[#1f1f1f] hover:text-white"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Save Custom Preset */}
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              placeholder="Save preset name…"
+              value={presetNameInput}
+              onChange={e => setPresetNameInput(e.target.value)}
+              className="h-7 w-36 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[11px] text-white"
+            />
             <button
               type="button"
-              onClick={() => localFileRef.current?.click()}
-              className="inline-flex items-center gap-1 rounded border border-[#2c2c2c] bg-[#181818] px-2 py-1 text-[11px] text-[#e6e6e6] hover:border-[#444444] cursor-pointer"
+              onClick={handleSaveCustomPreset}
+              className="studio-keycap inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] text-[#e0e0e0] cursor-pointer"
             >
-              <UploadCloud className="h-3 w-3" /> Local
+              <Save className="h-3 w-3" /> Save Preset
             </button>
-            <input
-              ref={localFileRef}
-              type="file"
-              accept="audio/*,video/mp4,video/webm"
-              className="hidden"
-              onChange={async e => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) await decodeArrayBuffer(await f.arrayBuffer(), f.name, false);
-              }}
-            />
           </div>
+        </div>
 
-          <div className="space-y-1.5 max-h-[320px] overflow-y-auto">
-            {assets.length > 0 ? (
-              assets.map(asset => (
-                <button
-                  key={asset.id}
-                  type="button"
-                  onClick={() => void loadStudioAsset(asset)}
-                  className={`flex w-full items-center gap-2.5 rounded-md border p-2.5 text-left transition-colors cursor-pointer ${
-                    selectedId === asset.id
-                      ? "border-[#f2f2f2] bg-[#1e1e1e] text-white"
-                      : "border-[#222222] bg-[#161616] text-[#b5b5b5] hover:border-[#363636]"
-                  }`}
-                >
-                  <AudioLines className="h-4 w-4 shrink-0 text-[#8a8a8a]" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[12px] font-medium">{asset.name}</div>
-                    <div className="font-mono text-[10px] text-[#707070]">{asset.projectName}</div>
-                  </div>
-                </button>
-              ))
-            ) : (
-              <div className="rounded-md border border-dashed border-[#2a2a2a] bg-[#0e0e0e] p-4 text-center text-[11.5px] text-[#7a7a7a]">
-                Load a local audio file above or upload media in Media Library.
-              </div>
-            )}
-          </div>
-
-          {/* Background Music Layer */}
-          <div className="space-y-2.5 border-t border-[#1f1f1f] pt-3.5">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white">
-                <Music className="h-3.5 w-3.5 text-[#8a8a8a]" /> Music bed
-              </span>
-              <button
-                type="button"
-                onClick={() => musicFileRef.current?.click()}
-                className="rounded border border-[#2c2c2c] bg-[#181818] px-2 py-0.5 text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
-              >
-                Load track
-              </button>
-              <input
-                ref={musicFileRef}
-                type="file"
-                accept="audio/*"
-                className="hidden"
-                onChange={async e => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) await decodeArrayBuffer(await f.arrayBuffer(), f.name, true);
-                }}
-              />
-            </div>
-
-            {musicBuffer ? (
-              <div className="space-y-2 rounded-md border border-[#242424] bg-[#161616] p-2.5 text-[11.5px]">
-                <div className="truncate font-medium text-white">{musicName}</div>
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px] text-[#8a8a8a]">
-                    <span>Bed volume</span>
-                    <span className="font-mono">{Math.round(dsp.musicVolume * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={Math.round(dsp.musicVolume * 100)}
-                    onChange={e => setDsp(p => ({ ...p, musicVolume: Number(e.target.value) / 100 }))}
-                    className="studio-slider w-full"
-                  />
-                </label>
-                <label className="flex items-center justify-between text-[11px] text-[#b0b0b0]">
-                  <span>Auto-duck under voice</span>
-                  <input
-                    type="checkbox"
-                    checked={dsp.musicDuck}
-                    onChange={e => setDsp(p => ({ ...p, musicDuck: e.target.checked }))}
-                    className="accent-white"
-                  />
-                </label>
-              </div>
-            ) : (
-              <p className="text-[11px] text-[#707070]">
-                Layer background music into your real-time mix and WAV bounce.
-              </p>
-            )}
-          </div>
-        </aside>
-
-        {/* Right: Waveform + Expanded Mastering Rack */}
-        <div className="space-y-5">
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-[11.5px] text-[#8a8a8a]">Waveform & 48 kHz mastering</div>
-                <div className="mt-0.5 text-[14px] font-medium text-white">
-                  {loadingAudio
-                    ? "Decoding PCM stream…"
-                    : loadedName || "Select a project track or load a local file"}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void toggleMicRecording()}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12px] font-medium cursor-pointer ${
-                    recordingMic
-                      ? "border-[#e5484d] bg-[#2a1213] text-[#f49ea1]"
-                      : "border-[#2c2c2c] bg-[#181818] text-[#e6e6e6] hover:border-[#4a4a4a]"
-                  }`}
-                >
-                  <Mic className="h-3.5 w-3.5" />
-                  {recordingMic ? "Stop mic rec" : "Record mic"}
-                </button>
-                <button
-                  type="button"
-                  disabled={!audioBuffer || bouncing}
-                  onClick={() => void bounceMasterWav()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-35 cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  {bouncing ? "Rendering WAV…" : "Export 48 kHz WAV"}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-[1.6fr_0.8fr]">
-              <div className="overflow-hidden rounded-lg border border-[#242424] bg-[#080808]">
-                <canvas
-                  ref={canvasRef}
-                  width={960}
-                  height={150}
-                  onClick={e => {
-                    if (!audioBuffer) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                    const target = ratio * audioBuffer.duration;
-                    offsetRef.current = target;
-                    setCurrentTime(target);
-                    if (playing) startPlayback(target);
-                  }}
-                  className="block h-[150px] w-full cursor-ew-resize"
-                />
-              </div>
-              <div className="flex flex-col justify-between overflow-hidden rounded-lg border border-[#242424] bg-[#080808] p-2.5">
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#7a7a7a]">
-                  <span>SPECTRUM RTA</span>
-                  <span className="text-white">PITCH: {detectedNote}</span>
-                </div>
-                <canvas
-                  ref={spectrumCanvasRef}
-                  width={320}
-                  height={112}
-                  className="mt-1.5 block h-[112px] w-full"
-                />
-              </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-4 border-t border-[#1f1f1f] pt-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!audioBuffer}
-                  onClick={() => (playing ? stopPlayback() : startPlayback(offsetRef.current))}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-35 cursor-pointer"
-                >
-                  {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-                  {playing ? "Pause" : "Play Live DSP"}
-                </button>
-                <button
-                  type="button"
-                  disabled={!audioBuffer}
-                  onClick={() => {
-                    stopPlayback();
-                    offsetRef.current = dsp.trimStart;
-                    setCurrentTime(dsp.trimStart);
-                  }}
-                  className="flex h-8 w-8 items-center justify-center rounded-md border border-[#2c2c2c] bg-[#181818] text-[#b5b5b5] hover:text-white disabled:opacity-35 cursor-pointer"
-                >
-                  <Square className="h-3.5 w-3.5" />
-                </button>
-                <span className="ml-2 font-mono text-[12px] text-white">
-                  {formatTimecode(currentTime, 30)}{" "}
-                  <span className="text-[#6e6e6e]">/ {formatDuration(duration)}</span>
-                </span>
-              </div>
-
-              <div className="flex min-w-[260px] max-w-md flex-1 items-center gap-3">
-                <span className="font-mono text-[10px] text-[#8a8a8a]">RMS</span>
-                <div className="relative h-2.5 flex-1 overflow-hidden rounded bg-[#0b0b0b] border border-[#242424]">
-                  <div
-                    className={`h-full transition-all duration-75 ${
-                      meterDb > -3 ? "bg-[#e5484d]" : meterDb > -12 ? "bg-[#d4d4d4]" : "bg-[#30a46c]"
-                    }`}
-                    style={{ width: `${meterPercent}%` }}
-                  />
-                </div>
-                <span className="w-20 text-right font-mono text-[11px] text-[#dedede]">
-                  {meterDb <= -59 ? "-∞ dB" : `${meterDb.toFixed(1)} dB`}
-                </span>
-                <span className="font-mono text-[10px] text-[#707070]">
-                  PK {peakDb <= -59 ? "—" : `${peakDb.toFixed(1)}`}
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* Vocal Pitch Correction (Auto-Tune DSP) Rack */}
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f1f1f] pb-3">
-              <div className="flex items-center gap-2">
-                <Wand2 className="h-4 w-4 text-[#a1a1a1]" />
-                <div>
-                  <h2 className="text-[13.5px] font-medium text-white">
-                    Vocal pitch correction (Auto-Tune DSP)
-                  </h2>
-                  <p className="text-[11px] text-[#7a7a7a]">
-                    Autocorrelation pitch detection & Hann-windowed scale quantization (non-destructive)
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {originalBufferRef.current && (
-                  <button
-                    type="button"
-                    onClick={revertOriginalAudio}
-                    className="h-8 rounded-md border border-[#2c2c2c] bg-[#181818] px-3 text-[11.5px] text-[#cccccc] hover:text-white cursor-pointer"
-                  >
-                    Revert original
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={!audioBuffer || tuningBusy}
-                  onClick={applyVocalAutoTune}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-35 cursor-pointer"
-                >
-                  <Wand2 className="h-3.5 w-3.5" />
-                  {tuningBusy ? "Processing…" : "Apply pitch correction"}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="space-y-1">
-                <span className="text-[11.5px] text-[#8a8a8a]">Musical key</span>
-                <select
-                  value={tuneKey}
-                  onChange={e => setTuneKey(Number(e.target.value))}
-                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 font-mono text-[12px] text-white"
-                >
-                  {NOTE_NAMES.map((note, idx) => (
-                    <option key={note} value={idx}>
-                      {note}
-                    </option>
+        <div className="p-4">
+          {/* TAB 1: 6-BAND PARAMETRIC EQ + REAL-TIME SPECTRUM RTA */}
+          {rackTab === "eq" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {Object.entries(EQ_PRESETS).map(([key, preset]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setActiveEqPreset(key);
+                        setEqBands(preset.bands.map(b => ({ ...b })));
+                      }}
+                      className={`h-7 rounded px-2.5 text-[11.5px] cursor-pointer ${
+                        activeEqPreset === key
+                          ? "bg-[#f2f2f2] font-medium text-[#0a0a0a]"
+                          : "border border-[#2a2a2a] bg-[#171717] text-[#b4b4b4] hover:border-[#444]"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
                   ))}
-                </select>
-              </label>
-
-              <label className="space-y-1">
-                <span className="text-[11.5px] text-[#8a8a8a]">Scale</span>
-                <select
-                  value={tuneScale}
-                  onChange={e => setTuneScale(e.target.value as ScaleType)}
-                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
-                >
-                  <option value="chromatic">Chromatic (All 12)</option>
-                  <option value="major">Major</option>
-                  <option value="minor">Natural Minor</option>
-                  <option value="pentatonic">Pentatonic</option>
-                </select>
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex justify-between text-[11.5px]">
-                  <span className="text-[#8a8a8a]">Correction strength</span>
-                  <span className="font-mono text-[#e6e6e6]">{tuneStrength}%</span>
+                  {customPresets.map(cp => (
+                    <button
+                      key={cp.name}
+                      type="button"
+                      onClick={() => {
+                        setActiveEqPreset(cp.name);
+                        setEqBands(cp.eqBands.map(b => ({ ...b })));
+                        setFxRack(cp.fxRack.map(f => ({ ...f })));
+                        setDynamics({ ...cp.dynamics });
+                        setStatus(`Loaded custom preset "${cp.name}"`);
+                      }}
+                      className="h-7 rounded border border-[#3a3a3a] bg-[#1e1e1e] px-2.5 text-[11.5px] text-white cursor-pointer"
+                    >
+                      ★ {cp.name}
+                    </button>
+                  ))}
                 </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={tuneStrength}
-                  onChange={e => setTuneStrength(Number(e.target.value))}
-                  className="studio-slider mt-2 w-full"
-                />
-              </label>
-
-              <label className="space-y-1">
-                <div className="flex justify-between text-[11.5px]">
-                  <span className="text-[#8a8a8a]">Retune speed</span>
-                  <span className="font-mono text-[#e6e6e6]">
-                    {tuneSpeed >= 80 ? "Robotic" : tuneSpeed >= 40 ? "Modern" : "Natural"} ({tuneSpeed}%)
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={tuneSpeed}
-                  onChange={e => setTuneSpeed(Number(e.target.value))}
-                  className="studio-slider mt-2 w-full"
-                />
-              </label>
-            </div>
-
-            {tuneReport && (
-              <div className="rounded-md border border-[#1f4230] bg-[#0e1f16] px-3 py-2 text-[12px] text-[#8fd9b2]">
-                {tuneReport}
-              </div>
-            )}
-          </section>
-
-          {/* 4-Module Mastering Rack */}
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f1f1f] pb-3">
-              <div className="flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-[#a1a1a1]" />
-                <h2 className="text-[13.5px] font-medium text-white">Mastering rack</h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {Object.entries(DSP_PRESETS).map(([name, preset]) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => {
-                      setDsp(prev => ({ ...prev, ...preset }));
-                      setActivePreset(name);
-                    }}
-                    className={`rounded border px-2.5 py-1 text-[11px] cursor-pointer ${
-                      activePreset === name
-                        ? "border-[#f2f2f2] bg-[#242424] text-white"
-                        : "border-[#252525] bg-[#171717] text-[#9a9a9a] hover:text-white"
-                    }`}
-                  >
-                    {name}
-                  </button>
-                ))}
                 <button
                   type="button"
                   onClick={() => {
-                    setDsp(prev => ({
-                      ...DEFAULT_DSP,
-                      trimStart: prev.trimStart,
-                      trimEnd: prev.trimEnd
-                    }));
-                    setActivePreset("Custom");
+                    setActiveEqPreset("flat");
+                    setEqBands(DEFAULT_EQ_BANDS.map(b => ({ ...b })));
                   }}
-                  className="rounded border border-[#2c2c2c] bg-[#181818] p-1 text-[#9a9a9a] hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11.5px] text-[#8a8a8a] hover:text-white cursor-pointer"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3 w-3" /> Flatten EQ
                 </button>
               </div>
-            </div>
 
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {/* EQ & De-Esser */}
-              <div className="rounded-lg border border-[#222222] bg-[#161616] p-3.5 space-y-3">
-                <div className="text-[12px] font-medium text-white">EQ & de-esser</div>
-                {[
-                  { key: "highPassHz" as const, label: "High-pass hum cut", min: 20, max: 240, unit: " Hz", step: 5 },
-                  { key: "eqLowDb" as const, label: "Low (100 Hz)", min: -12, max: 12, unit: " dB", step: 0.5 },
-                  { key: "eqMidDb" as const, label: "Presence (1.2 kHz)", min: -12, max: 12, unit: " dB", step: 0.5 },
-                  { key: "eqHighDb" as const, label: "Air (8 kHz)", min: -12, max: 12, unit: " dB", step: 0.5 },
-                  { key: "deEsserDb" as const, label: "De-esser (6.5 kHz)", min: -12, max: 0, unit: " dB", step: 0.5 }
-                ].map(item => (
-                  <label key={item.key} className="block space-y-1">
-                    <div className="flex justify-between text-[11px]">
-                      <span className="text-[#8a8a8a]">{item.label}</span>
-                      <span className="font-mono text-[#e6e6e6]">
-                        {dsp[item.key]}
-                        {item.unit}
-                      </span>
+              <div className="studio-well overflow-hidden rounded border border-[#242424] p-2">
+                <canvas ref={rtaCanvasRef} width={960} height={165} className="h-[165px] w-full" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+                {eqBands.map((band, i) => (
+                  <div
+                    key={band.id}
+                    className={`studio-card space-y-2.5 rounded-md p-3 ${
+                      band.enabled ? "opacity-100" : "opacity-45"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11.5px] font-medium text-white">{band.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={band.enabled}
+                        onChange={e =>
+                          setEqBands(prev =>
+                            prev.map((b, idx) => (idx === i ? { ...b, enabled: e.target.checked } : b))
+                          )
+                        }
+                        className="accent-white"
+                      />
+                    </div>
+                    <label className="block space-y-1">
+                      <div className="flex justify-between text-[10px] text-[#888]">
+                        <span>Freq</span>
+                        <span className="font-mono text-[#e0e0e0]">{Math.round(band.freq)} Hz</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40}
+                        max={band.type === "highpass" ? 300 : band.type === "lowpass" ? 20000 : 16000}
+                        value={band.freq}
+                        onChange={e =>
+                          setEqBands(prev =>
+                            prev.map((b, idx) => (idx === i ? { ...b, freq: Number(e.target.value) } : b))
+                          )
+                        }
+                        className="studio-slider w-full"
+                      />
+                    </label>
+                    {band.type !== "highpass" && band.type !== "lowpass" && (
+                      <label className="block space-y-1">
+                        <div className="flex justify-between text-[10px] text-[#888]">
+                          <span>Gain</span>
+                          <span className="font-mono text-[#e0e0e0]">
+                            {band.gain > 0 ? `+${band.gain.toFixed(1)}` : band.gain.toFixed(1)} dB
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-15}
+                          max={15}
+                          step={0.2}
+                          value={band.gain}
+                          onChange={e =>
+                            setEqBands(prev =>
+                              prev.map((b, idx) => (idx === i ? { ...b, gain: Number(e.target.value) } : b))
+                            )
+                          }
+                          className="studio-slider w-full"
+                        />
+                      </label>
+                    )}
+                    <label className="block space-y-1">
+                      <div className="flex justify-between text-[10px] text-[#888]">
+                        <span>Q</span>
+                        <span className="font-mono text-[#e0e0e0]">{band.q.toFixed(2)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.3}
+                        max={6}
+                        step={0.1}
+                        value={band.q}
+                        onChange={e =>
+                          setEqBands(prev =>
+                            prev.map((b, idx) => (idx === i ? { ...b, q: Number(e.target.value) } : b))
+                          )
+                        }
+                        className="studio-slider w-full"
+                      />
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: DYNAMICS, MULTIBAND COMPRESSION & VOCAL CLEANUP */}
+          {rackTab === "dynamics" && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="studio-card space-y-3.5 rounded-md p-4">
+                <div className="flex items-center justify-between border-b border-[#242424] pb-2">
+                  <span className="text-[12.5px] font-medium text-white">Compressor & Gain Reduction</span>
+                  <div className="flex items-center gap-3 text-[11px]">
+                    <label className="flex items-center gap-1.5 text-[#c0c0c0]">
+                      <input
+                        type="checkbox"
+                        checked={dynamics.multiband}
+                        onChange={e => setDynamics(d => ({ ...d, multiband: e.target.checked }))}
+                        className="accent-white"
+                      />
+                      3-Band Multiband
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[#c0c0c0]">
+                      <input
+                        type="checkbox"
+                        checked={dynamics.compEnabled}
+                        onChange={e => setDynamics(d => ({ ...d, compEnabled: e.target.checked }))}
+                        className="accent-white"
+                      />
+                      Active
+                    </label>
+                  </div>
+                </div>
+
+                {/* Live GR Meter */}
+                <div className="space-y-1">
+                  <div className="flex justify-between font-mono text-[10.5px] text-[#909090]">
+                    <span>GAIN REDUCTION</span>
+                    <span className="text-white">-{liveMetrics.grDb.toFixed(1)} dB</span>
+                  </div>
+                  <div className="studio-well h-2.5 w-full overflow-hidden rounded border border-[#242424]">
+                    <div
+                      className="h-full bg-[#e5484d] transition-all duration-75"
+                      style={{ width: `${Math.min(100, (liveMetrics.grDb / 24) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      ["Threshold", "threshold", -48, 0, 1, "dB"],
+                      ["Ratio", "ratio", 1, 20, 0.5, ":1"],
+                      ["Attack", "attack", 0.001, 0.1, 0.002, "s"],
+                      ["Release", "release", 0.05, 1.0, 0.02, "s"],
+                      ["Knee", "knee", 0, 30, 1, "dB"],
+                      ["Makeup Gain", "makeupDb", 0, 18, 0.5, "dB"]
+                    ] as const
+                  ).map(([label, key, min, max, step, unit]) => (
+                    <label key={key} className="space-y-1">
+                      <div className="flex justify-between text-[11px] text-[#909090]">
+                        <span>{label}</span>
+                        <span className="font-mono text-[#e8e8e8]">
+                          {Number(dynamics[key]).toFixed(key === "attack" ? 3 : 1)} {unit}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={min}
+                        max={max}
+                        step={step}
+                        value={dynamics[key]}
+                        onChange={e => setDynamics(d => ({ ...d, [key]: Number(e.target.value) }))}
+                        className="studio-slider w-full"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="studio-card space-y-3.5 rounded-md p-4">
+                <div className="border-b border-[#242424] pb-2 text-[12.5px] font-medium text-white">
+                  Vocal Cleanup, De-Esser, Gate & Restoration
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#909090]">
+                      <span>De-Esser Cut</span>
+                      <span className="font-mono text-[#e8e8e8]">-{dynamics.deEsserAmount.toFixed(1)} dB</span>
                     </div>
                     <input
                       type="range"
-                      min={item.min}
-                      max={item.max}
-                      step={item.step}
-                      value={dsp[item.key]}
-                      onChange={e => {
-                        setActivePreset("Custom");
-                        setDsp(prev => ({ ...prev, bypass: false, [item.key]: Number(e.target.value) }));
-                      }}
+                      min={0}
+                      max={12}
+                      step={0.5}
+                      value={dynamics.deEsserAmount}
+                      onChange={e => setDynamics(d => ({ ...d, deEsserAmount: Number(e.target.value) }))}
                       className="studio-slider w-full"
                     />
                   </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#909090]">
+                      <span>De-Esser Freq</span>
+                      <span className="font-mono text-[#e8e8e8]">{dynamics.deEsserFreq} Hz</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={4500}
+                      max={9500}
+                      step={100}
+                      value={dynamics.deEsserFreq}
+                      onChange={e => setDynamics(d => ({ ...d, deEsserFreq: Number(e.target.value) }))}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#909090]">
+                      <span>Room & Echo Reduction</span>
+                      <span className="font-mono text-[#e8e8e8]">{dynamics.roomDenoise}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={dynamics.roomDenoise}
+                      onChange={e => setDynamics(d => ({ ...d, roomDenoise: Number(e.target.value) }))}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#909090]">
+                      <span>Noise Gate / Breath</span>
+                      <span className="font-mono text-[#e8e8e8]">{dynamics.gateThreshold} dB</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-60}
+                      max={-10}
+                      value={dynamics.gateThreshold}
+                      onChange={e => setDynamics(d => ({ ...d, gateThreshold: Number(e.target.value) }))}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1 text-[11.5px]">
+                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                    <span className="text-[#c0c0c0]">Mains Hum Removal</span>
+                    <select
+                      value={dynamics.humRemoval}
+                      onChange={e =>
+                        setDynamics(d => ({ ...d, humRemoval: e.target.value as DynamicsSettings["humRemoval"] }))
+                      }
+                      className="rounded border border-[#2e2e2e] bg-[#0a0a0a] px-1.5 py-0.5 font-mono text-[10.5px] text-white"
+                    >
+                      <option value="off">Off</option>
+                      <option value="50hz">50 Hz</option>
+                      <option value="60hz">60 Hz</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                    <span className="text-[#c0c0c0]">Plosive Pop Filter</span>
+                    <input
+                      type="checkbox"
+                      checked={dynamics.plosiveFilter}
+                      onChange={e => setDynamics(d => ({ ...d, plosiveFilter: e.target.checked }))}
+                      className="accent-white"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                    <span className="text-[#c0c0c0]">Voice Isolation Focus</span>
+                    <input
+                      type="checkbox"
+                      checked={dynamics.voiceIsolate}
+                      onChange={e => setDynamics(d => ({ ...d, voiceIsolate: e.target.checked }))}
+                      className="accent-white"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                    <span className="text-[#c0c0c0]">De-Esser Active</span>
+                    <input
+                      type="checkbox"
+                      checked={dynamics.deEsserEnabled}
+                      onChange={e => setDynamics(d => ({ ...d, deEsserEnabled: e.target.checked }))}
+                      className="accent-white"
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: VOCAL PITCH CORRECTION & AUTO-TUNE DSP */}
+          {rackTab === "pitch" && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_1fr]">
+              <div className="studio-well flex flex-col items-center justify-center rounded-md border border-[#242424] p-5 text-center">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-[#777]">
+                  REAL-TIME F0 DETECTOR
+                </span>
+                <div className="mt-2 font-mono text-4xl font-semibold text-white">
+                  {liveMetrics.note}
+                </div>
+                <div className="mt-1 font-mono text-[12px] text-[#8f8f8f]">
+                  {liveMetrics.hz > 0 ? `${liveMetrics.hz} Hz` : "Play vocal track to detect"}
+                </div>
+                <div className="mt-4 w-full space-y-1.5 border-t border-[#1e1e1e] pt-3 text-[11px] text-[#888]">
+                  <div>Target Scale: <strong className="text-white">{NOTE_NAMES[pitchKey]} {pitchScale}</strong></div>
+                  <div>Active Track: <strong className="text-white">{activeTrack?.name ?? "None"}</strong></div>
+                </div>
+              </div>
+
+              <div className="studio-card space-y-4 rounded-md p-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-[#8f8f8f]">Musical Key</span>
+                    <select
+                      value={pitchKey}
+                      onChange={e => setPitchKey(Number(e.target.value))}
+                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[12px] text-white"
+                    >
+                      {NOTE_NAMES.map((n, idx) => (
+                        <option key={n} value={idx}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-[#8f8f8f]">Scale</span>
+                    <select
+                      value={pitchScale}
+                      onChange={e => setPitchScale(e.target.value as ScaleType)}
+                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[12px] text-white"
+                    >
+                      <option value="chromatic">Chromatic</option>
+                      <option value="major">Major</option>
+                      <option value="minor">Minor</option>
+                      <option value="pentatonic">Pentatonic</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-[#8f8f8f]">Tuning Style</span>
+                    <select
+                      value={pitchMode}
+                      onChange={e => setPitchMode(e.target.value as "natural" | "robotic")}
+                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[12px] text-white"
+                    >
+                      <option value="natural">Natural Vocal Correction</option>
+                      <option value="robotic">Hard Creative Auto-Tune</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#8f8f8f]">
+                      <span>Formant Shift</span>
+                      <span className="font-mono text-white">{formantShift > 0 ? `+${formantShift}` : formantShift}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-12}
+                      max={12}
+                      step={1}
+                      value={formantShift}
+                      onChange={e => setFormantShift(Number(e.target.value))}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#8f8f8f]">
+                      <span>Retune Speed</span>
+                      <span className="font-mono text-white">{Math.round(pitchSpeed * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={100}
+                      value={Math.round(pitchSpeed * 100)}
+                      onChange={e => setPitchSpeed(Number(e.target.value) / 100)}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-[#8f8f8f]">
+                      <span>Correction Strength</span>
+                      <span className="font-mono text-white">{Math.round(pitchStrength * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      value={Math.round(pitchStrength * 100)}
+                      onChange={e => setPitchStrength(Number(e.target.value) / 100)}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={!activeTrack || processingPitch}
+                    onClick={() => void handleApplyPitchCorrection()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-4 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    {processingPitch ? "Processing Pitch DSP…" : "Apply Non-Destructive Pitch Correction"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activeTrack}
+                    onClick={handleRevertPitch}
+                    className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] text-[#d4d4d4] disabled:opacity-40 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Revert Original Vocal
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: CHAINABLE / REORDERABLE FX RACK & 3D SOUND DIRECTION */}
+          {rackTab === "fx" && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_270px]">
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                {fxRack.map((slot, idx) => (
+                  <div
+                    key={slot.id}
+                    className={`studio-card space-y-2.5 rounded-md p-3 ${
+                      slot.enabled ? "border-[#3a3a3a]" : "opacity-55"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="flex items-center gap-2 text-[12px] font-medium text-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={slot.enabled}
+                          onChange={e =>
+                            setFxRack(prev =>
+                              prev.map((s, i) => (i === idx ? { ...s, enabled: e.target.checked } : s))
+                            )
+                          }
+                          className="accent-white"
+                        />
+                        {slot.label}
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveFxSlot(idx, -1)}
+                          className="rounded border border-[#2a2a2a] bg-[#141414] p-1 text-[#999] hover:text-white cursor-pointer"
+                          title="Move earlier in FX chain"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveFxSlot(idx, 1)}
+                          className="rounded border border-[#2a2a2a] bg-[#141414] p-1 text-[#999] hover:text-white cursor-pointer"
+                          title="Move later in FX chain"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {slot.type === "stereo_width" ? (
+                        <label className="col-span-2 space-y-1">
+                          <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                            <span>Stereo Width (0% Mono · 100% Normal · 200% Wide)</span>
+                            <span className="font-mono text-white">{Math.round(slot.param3 ?? 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={200}
+                            value={slot.param3 ?? 100}
+                            onChange={e =>
+                              setFxRack(prev =>
+                                prev.map((s, i) => (i === idx ? { ...s, param3: Number(e.target.value) } : s))
+                              )
+                            }
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                      ) : slot.type === "spatial_3d" ? (
+                        <>
+                          <label className="space-y-1">
+                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                              <span>Azimuth Direction</span>
+                              <span className="font-mono text-white">{Math.round(slot.param3 ?? 0)}°</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-180}
+                              max={180}
+                              value={slot.param3 ?? 0}
+                              onChange={e =>
+                                setFxRack(prev =>
+                                  prev.map((s, i) => (i === idx ? { ...s, param3: Number(e.target.value) } : s))
+                                )
+                              }
+                              className="studio-slider w-full"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                              <span>Distance Depth</span>
+                              <span className="font-mono text-white">{Math.round(slot.param2 * 100)}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={Math.round(slot.param2 * 100)}
+                              onChange={e =>
+                                setFxRack(prev =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, param2: Number(e.target.value) / 100 } : s
+                                  )
+                                )
+                              }
+                              className="studio-slider w-full"
+                            />
+                          </label>
+                        </>
+                      ) : (
+                        <>
+                          <label className="space-y-1">
+                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                              <span>Wet Mix</span>
+                              <span className="font-mono text-white">{Math.round(slot.mix * 100)}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={Math.round(slot.mix * 100)}
+                              onChange={e =>
+                                setFxRack(prev =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, mix: Number(e.target.value) / 100 } : s
+                                  )
+                                )
+                              }
+                              className="studio-slider w-full"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                              <span>Intensity / Time</span>
+                              <span className="font-mono text-white">{Math.round(slot.param1 * 100)}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={Math.round(slot.param1 * 100)}
+                              onChange={e =>
+                                setFxRack(prev =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, param1: Number(e.target.value) / 100 } : s
+                                  )
+                                )
+                              }
+                              className="studio-slider w-full"
+                            />
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 ))}
               </div>
 
-              {/* Compressor & Limiter */}
-              <div className="rounded-lg border border-[#222222] bg-[#161616] p-3.5 space-y-3">
-                <div className="text-[12px] font-medium text-white">Dynamics & limiter</div>
+              {/* Interactive 3D Sound Direction Radar */}
+              <div className="studio-card flex flex-col items-center justify-between rounded-md p-4">
+                <div className="w-full text-center">
+                  <div className="text-[12px] font-medium text-white">3D Sound Direction Radar</div>
+                  <div className="text-[10.5px] text-[#7e7e7e]">HRTF Binaural Spatial Positioning</div>
+                </div>
+                <div className="studio-well relative my-4 h-44 w-44 rounded-full border border-[#2c2c2c]">
+                  <div className="absolute inset-4 rounded-full border border-[#1f1f1f]" />
+                  <div className="absolute inset-10 rounded-full border border-[#1a1a1a]" />
+                  <div className="absolute inset-y-0 left-1/2 w-px bg-[#1f1f1f]" />
+                  <div className="absolute inset-x-0 top-1/2 h-px bg-[#1f1f1f]" />
+                  <span className="absolute top-1 left-1/2 -translate-x-1/2 font-mono text-[9px] text-[#777]">FRONT</span>
+                  <span className="absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[9px] text-[#777]">REAR</span>
+                  <span className="absolute left-1.5 top-1/2 -translate-y-1/2 font-mono text-[9px] text-[#777]">L</span>
+                  <span className="absolute right-1.5 top-1/2 -translate-y-1/2 font-mono text-[9px] text-[#777]">R</span>
+                  {(() => {
+                    const az = ((spatialSlot?.param3 ?? 0) * Math.PI) / 180;
+                    const r = 18 + (spatialSlot?.param2 ?? 0.4) * 56;
+                    const x = 88 + Math.sin(az) * r;
+                    const y = 88 - Math.cos(az) * r;
+                    return (
+                      <div
+                        className="absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#0a0a0a] bg-[#f2f2f2] shadow"
+                        style={{ left: `${x}px`, top: `${y}px` }}
+                      />
+                    );
+                  })()}
+                </div>
+                <div className="font-mono text-[11px] text-[#a0a0a0]">
+                  Azimuth: <strong className="text-white">{Math.round(spatialSlot?.param3 ?? 0)}°</strong> ·{" "}
+                  {spatialSlot?.enabled ? "HRTF ACTIVE" : "ENABLE 3D DIRECTION"}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: MASTER BUS, LOUDNESS, PHASE CORRELATION & HI-RES EXPORT */}
+          {rackTab === "master" && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr_320px]">
+              {/* Stereo Goniometer & Phase Correlation */}
+              <div className="studio-card space-y-3 rounded-md p-3.5">
+                <div className="text-[11.5px] font-medium text-white">Stereo Vectorscope & Phase</div>
+                <div className="studio-well overflow-hidden rounded border border-[#242424]">
+                  <canvas ref={goniometerCanvasRef} width={200} height={150} className="h-[150px] w-full" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between font-mono text-[10px] text-[#888]">
+                    <span>-1 (OUT)</span>
+                    <span className="text-white">PHASE {liveMetrics.phase.toFixed(2)}</span>
+                    <span>+1 (MONO)</span>
+                  </div>
+                  <div className="studio-well relative h-2 rounded border border-[#242424]">
+                    <div
+                      className="absolute top-0 bottom-0 w-2 -translate-x-1/2 rounded-sm bg-[#f2f2f2]"
+                      style={{ left: `${((liveMetrics.phase + 1) / 2) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Master Bus Controls */}
+              <div className="studio-card space-y-3.5 rounded-md p-4">
+                <div className="border-b border-[#242424] pb-2 text-[12.5px] font-medium text-white">
+                  Master Bus Dynamics & Loudness Target
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 text-[11.5px]">
+                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                    <span className="text-[#c0c0c0]">Master Glue Comp</span>
+                    <input
+                      type="checkbox"
+                      checked={mastering.masterComp}
+                      onChange={e => setMastering(m => ({ ...m, masterComp: e.target.checked }))}
+                      className="accent-white"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                    <span className="text-[#c0c0c0]">True-Peak Limiter</span>
+                    <input
+                      type="checkbox"
+                      checked={mastering.masterLimiter}
+                      onChange={e => setMastering(m => ({ ...m, masterLimiter: e.target.checked }))}
+                      className="accent-white"
+                    />
+                  </label>
+                </div>
+
                 <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Threshold</span>
-                    <span className="font-mono text-[#e6e6e6]">{dsp.compThreshold} dB</span>
+                  <div className="flex justify-between text-[11px] text-[#909090]">
+                    <span>Limiter Ceiling</span>
+                    <span className="font-mono text-white">{mastering.limiterCeilingDb.toFixed(1)} dBTP</span>
                   </div>
                   <input
                     type="range"
-                    min={-48}
-                    max={0}
-                    step={1}
-                    value={dsp.compThreshold}
-                    onChange={e =>
-                      setDsp(prev => ({ ...prev, bypass: false, compThreshold: Number(e.target.value) }))
-                    }
+                    min={-6}
+                    max={-0.1}
+                    step={0.1}
+                    value={mastering.limiterCeilingDb}
+                    onChange={e => setMastering(m => ({ ...m, limiterCeilingDb: Number(e.target.value) }))}
                     className="studio-slider w-full"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Ratio</span>
-                    <span className="font-mono text-[#e6e6e6]">{dsp.compRatio}:1</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={12}
-                    step={0.5}
-                    value={dsp.compRatio}
-                    onChange={e =>
-                      setDsp(prev => ({ ...prev, bypass: false, compRatio: Number(e.target.value) }))
-                    }
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Output gain</span>
-                    <span className="font-mono text-[#e6e6e6]">
-                      {dsp.gainDb > 0 ? "+" : ""}
-                      {dsp.gainDb} dB
+                  <div className="flex justify-between text-[11px] text-[#909090]">
+                    <span>Master Output Trim</span>
+                    <span className="font-mono text-white">
+                      {mastering.masterGainDb > 0 ? `+${mastering.masterGainDb.toFixed(1)}` : mastering.masterGainDb.toFixed(1)} dB
                     </span>
                   </div>
                   <input
@@ -1236,190 +2240,68 @@ export function AudioStudioClient({
                     min={-12}
                     max={12}
                     step={0.5}
-                    value={dsp.gainDb}
-                    onChange={e =>
-                      setDsp(prev => ({ ...prev, bypass: false, gainDb: Number(e.target.value) }))
-                    }
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111111] px-2.5 py-2 text-[11.5px]">
-                  <span className="text-[#b5b5b5]">Brickwall limiter (-1 dB)</span>
-                  <input
-                    type="checkbox"
-                    checked={dsp.limiterEnabled}
-                    onChange={e => setDsp(prev => ({ ...prev, limiterEnabled: e.target.checked }))}
-                    className="accent-white"
-                  />
-                </label>
-              </div>
-
-              {/* Reverb, Delay & Pitch */}
-              <div className="rounded-lg border border-[#222222] bg-[#161616] p-3.5 space-y-3">
-                <div className="text-[12px] font-medium text-white">Space & effects</div>
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Studio reverb</span>
-                    <span className="font-mono text-[#e6e6e6]">{Math.round(dsp.reverbWet * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={60}
-                    step={2}
-                    value={Math.round(dsp.reverbWet * 100)}
-                    onChange={e =>
-                      setDsp(prev => ({ ...prev, bypass: false, reverbWet: Number(e.target.value) / 100 }))
-                    }
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Delay time</span>
-                    <span className="font-mono text-[#e6e6e6]">{dsp.delayMs} ms</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={450}
-                    step={10}
-                    value={dsp.delayMs}
-                    onChange={e =>
-                      setDsp(prev => ({ ...prev, bypass: false, delayMs: Number(e.target.value) }))
-                    }
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Delay mix</span>
-                    <span className="font-mono text-[#e6e6e6]">{Math.round(dsp.delayMix * 100)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={50}
-                    step={2}
-                    value={Math.round(dsp.delayMix * 100)}
-                    onChange={e =>
-                      setDsp(prev => ({ ...prev, bypass: false, delayMix: Number(e.target.value) / 100 }))
-                    }
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Pitch / speed</span>
-                    <span className="font-mono text-[#e6e6e6]">{dsp.pitchRate.toFixed(2)}×</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.75}
-                    max={1.25}
-                    step={0.05}
-                    value={dsp.pitchRate}
-                    onChange={e => setDsp(prev => ({ ...prev, pitchRate: Number(e.target.value) }))}
+                    value={mastering.masterGainDb}
+                    onChange={e => setMastering(m => ({ ...m, masterGainDb: Number(e.target.value) }))}
                     className="studio-slider w-full"
                   />
                 </label>
               </div>
 
-              {/* Trim, Pan & Fades */}
-              <div className="rounded-lg border border-[#222222] bg-[#161616] p-3.5 space-y-3">
-                <div className="text-[12px] font-medium text-white">Trim, pan & fades</div>
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-[#8a8a8a]">Stereo pan</span>
-                    <span className="font-mono text-[#e6e6e6]">
-                      {dsp.pan === 0
-                        ? "Center"
-                        : dsp.pan < 0
-                          ? `L ${Math.round(Math.abs(dsp.pan) * 100)}%`
-                          : `R ${Math.round(dsp.pan * 100)}%`}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-1}
-                    max={1}
-                    step={0.05}
-                    value={dsp.pan}
-                    onChange={e => setDsp(prev => ({ ...prev, pan: Number(e.target.value) }))}
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <div className="grid grid-cols-2 gap-2">
+              {/* Hi-Res Mastering Export */}
+              <div className="studio-card space-y-3 rounded-md p-4">
+                <div className="border-b border-[#242424] pb-2 text-[12.5px] font-medium text-white">
+                  Studio Mastering Export
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
                   <label className="space-y-1">
-                    <span className="text-[10.5px] text-[#8a8a8a]">Trim In (s)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={duration || undefined}
-                      step={0.2}
-                      value={dsp.trimStart}
-                      onChange={e => setDsp(prev => ({ ...prev, trimStart: Number(e.target.value) }))}
-                      className="h-7 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11px]"
-                    />
+                    <span className="text-[11px] text-[#8f8f8f]">Sample Rate</span>
+                    <select
+                      value={exportSampleRate}
+                      onChange={e => setExportSampleRate(Number(e.target.value) as ExportSampleRate)}
+                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11.5px] text-white"
+                    >
+                      <option value={44100}>44.1 kHz (CD)</option>
+                      <option value={48000}>48 kHz (Broadcast)</option>
+                      <option value={96000}>96 kHz (Hi-Res)</option>
+                    </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[10.5px] text-[#8a8a8a]">Trim Out (s)</span>
-                    <input
-                      type="number"
-                      min={dsp.trimStart}
-                      max={duration || undefined}
-                      step={0.2}
-                      value={dsp.trimEnd}
-                      onChange={e => setDsp(prev => ({ ...prev, trimEnd: Number(e.target.value) }))}
-                      className="h-7 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11px]"
-                    />
+                    <span className="text-[11px] text-[#8f8f8f]">Bit Depth</span>
+                    <select
+                      value={exportBitDepth}
+                      onChange={e => setExportBitDepth(Number(e.target.value) as WavBitDepth)}
+                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11.5px] text-white"
+                    >
+                      <option value={16}>16-bit PCM</option>
+                      <option value={24}>24-bit Studio</option>
+                      <option value={32}>32-bit Float</option>
+                    </select>
                   </label>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="space-y-1">
-                    <span className="text-[10.5px] text-[#8a8a8a]">Fade in (s)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={15}
-                      step={0.2}
-                      value={dsp.fadeIn}
-                      onChange={e => setDsp(prev => ({ ...prev, fadeIn: Number(e.target.value) }))}
-                      className="h-7 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11px]"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[10.5px] text-[#8a8a8a]">Fade out (s)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={15}
-                      step={0.2}
-                      value={dsp.fadeOut}
-                      onChange={e => setDsp(prev => ({ ...prev, fadeOut: Number(e.target.value) }))}
-                      className="h-7 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11px]"
-                    />
-                  </label>
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={tracks.length === 0 || exporting}
+                    onClick={() => void handleExportWav()}
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#f2f2f2] text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {exporting ? "Rendering Master WAV…" : "Export Master WAV"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={tracks.length === 0 || savingToProject}
+                    onClick={() => void handleSaveMasterToProject()}
+                    className="studio-keycap flex h-9 w-full items-center justify-center gap-1.5 rounded text-[12px] text-[#e0e0e0] disabled:opacity-40 cursor-pointer"
+                  >
+                    <FolderPlus className="h-3.5 w-3.5" />
+                    {savingToProject ? "Uploading to Library…" : "Save Master to Project Library"}
+                  </button>
                 </div>
-
-                <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111111] px-2.5 py-2 text-[11.5px]">
-                  <span className="text-[#b5b5b5]">Bypass DSP</span>
-                  <input
-                    type="checkbox"
-                    checked={dsp.bypass}
-                    onChange={e => setDsp(prev => ({ ...prev, bypass: e.target.checked }))}
-                    className="accent-white"
-                  />
-                </label>
               </div>
             </div>
-          </section>
+          )}
         </div>
       </div>
     </div>

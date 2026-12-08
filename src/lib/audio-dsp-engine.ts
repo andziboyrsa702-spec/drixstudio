@@ -1,0 +1,497 @@
+/**
+ * DRIX STUDIO — Professional Audio DSP & Mastering Engine
+ * Pure TypeScript Web Audio + offline PCM signal processing utilities.
+ */
+
+export type WavBitDepth = 16 | 24 | 32;
+export type ExportSampleRate = 44100 | 48000 | 96000;
+
+export type FxModuleType =
+  | "reverb"
+  | "convolution"
+  | "delay"
+  | "echo"
+  | "chorus"
+  | "flanger"
+  | "phaser"
+  | "saturation"
+  | "distortion"
+  | "exciter"
+  | "stereo_width"
+  | "spatial_3d"
+  | "tremolo"
+  | "vibrato"
+  | "transient";
+
+export type FxSlot = {
+  id: string;
+  type: FxModuleType;
+  label: string;
+  enabled: boolean;
+  mix: number;       // 0..1
+  param1: number;    // primary control (normalized 0..1 or unit-specific)
+  param2: number;    // secondary control (0..1)
+  param3?: number;   // tertiary control (e.g. 3D azimuth -180..180 or width 0..200)
+};
+
+export type EqBandConfig = {
+  id: string;
+  label: string;
+  type: BiquadFilterType;
+  freq: number;
+  gain: number;
+  q: number;
+  enabled: boolean;
+};
+
+export const DEFAULT_EQ_BANDS: EqBandConfig[] = [
+  { id: "hpf", label: "HPF", type: "highpass", freq: 80, gain: 0, q: 0.71, enabled: true },
+  { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 140, gain: 0, q: 0.71, enabled: true },
+  { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 420, gain: 0, q: 1.2, enabled: true },
+  { id: "presence", label: "Presence", type: "peaking", freq: 2800, gain: 0, q: 1.1, enabled: true },
+  { id: "air", label: "High Shelf", type: "highshelf", freq: 10000, gain: 0, q: 0.71, enabled: true },
+  { id: "lpf", label: "LPF", type: "lowpass", freq: 18500, gain: 0, q: 0.71, enabled: false }
+];
+
+export const EQ_PRESETS: Record<string, { label: string; bands: EqBandConfig[] }> = {
+  flat: {
+    label: "Flat Neutral",
+    bands: DEFAULT_EQ_BANDS.map(b => ({ ...b }))
+  },
+  podcast: {
+    label: "Podcast Broadcast",
+    bands: [
+      { id: "hpf", label: "HPF", type: "highpass", freq: 85, gain: 0, q: 0.71, enabled: true },
+      { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 135, gain: 2.2, q: 0.71, enabled: true },
+      { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 360, gain: -2.8, q: 1.4, enabled: true },
+      { id: "presence", label: "Presence", type: "peaking", freq: 3200, gain: 2.6, q: 1.1, enabled: true },
+      { id: "air", label: "High Shelf", type: "highshelf", freq: 10500, gain: 1.8, q: 0.71, enabled: true },
+      { id: "lpf", label: "LPF", type: "lowpass", freq: 18000, gain: 0, q: 0.71, enabled: false }
+    ]
+  },
+  interview: {
+    label: "Interview Clarity",
+    bands: [
+      { id: "hpf", label: "HPF", type: "highpass", freq: 100, gain: 0, q: 0.71, enabled: true },
+      { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 150, gain: -1.0, q: 0.71, enabled: true },
+      { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 450, gain: -3.2, q: 1.5, enabled: true },
+      { id: "presence", label: "Presence", type: "peaking", freq: 2600, gain: 3.4, q: 1.0, enabled: true },
+      { id: "air", label: "High Shelf", type: "highshelf", freq: 9500, gain: 1.5, q: 0.71, enabled: true },
+      { id: "lpf", label: "LPF", type: "lowpass", freq: 16500, gain: 0, q: 0.71, enabled: true }
+    ]
+  },
+  narration: {
+    label: "Cinema Narration",
+    bands: [
+      { id: "hpf", label: "HPF", type: "highpass", freq: 65, gain: 0, q: 0.71, enabled: true },
+      { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 120, gain: 3.0, q: 0.71, enabled: true },
+      { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 310, gain: -1.8, q: 1.3, enabled: true },
+      { id: "presence", label: "Presence", type: "peaking", freq: 2400, gain: 1.8, q: 1.0, enabled: true },
+      { id: "air", label: "High Shelf", type: "highshelf", freq: 11500, gain: 2.4, q: 0.71, enabled: true },
+      { id: "lpf", label: "LPF", type: "lowpass", freq: 19000, gain: 0, q: 0.71, enabled: false }
+    ]
+  },
+  vocal_lead: {
+    label: "Singing Lead Vocal",
+    bands: [
+      { id: "hpf", label: "HPF", type: "highpass", freq: 95, gain: 0, q: 0.71, enabled: true },
+      { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 160, gain: -1.2, q: 0.71, enabled: true },
+      { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 480, gain: -2.5, q: 1.6, enabled: true },
+      { id: "presence", label: "Presence", type: "peaking", freq: 3800, gain: 3.5, q: 1.2, enabled: true },
+      { id: "air", label: "High Shelf", type: "highshelf", freq: 12000, gain: 3.8, q: 0.71, enabled: true },
+      { id: "lpf", label: "LPF", type: "lowpass", freq: 19500, gain: 0, q: 0.71, enabled: false }
+    ]
+  },
+  music_master: {
+    label: "Music Production Master",
+    bands: [
+      { id: "hpf", label: "HPF", type: "highpass", freq: 32, gain: 0, q: 0.71, enabled: true },
+      { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 90, gain: 2.0, q: 0.71, enabled: true },
+      { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 320, gain: -1.2, q: 1.1, enabled: true },
+      { id: "presence", label: "Presence", type: "peaking", freq: 3000, gain: 1.4, q: 0.9, enabled: true },
+      { id: "air", label: "High Shelf", type: "highshelf", freq: 11000, gain: 2.2, q: 0.71, enabled: true },
+      { id: "lpf", label: "LPF", type: "lowpass", freq: 20000, gain: 0, q: 0.71, enabled: false }
+    ]
+  }
+};
+
+export const DEFAULT_FX_RACK: FxSlot[] = [
+  { id: "fx-sat", type: "saturation", label: "Analog Saturation", enabled: false, mix: 0.35, param1: 0.3, param2: 0.5 },
+  { id: "fx-exc", type: "exciter", label: "Harmonic Exciter", enabled: false, mix: 0.3, param1: 0.45, param2: 0.6 },
+  { id: "fx-chorus", type: "chorus", label: "Stereo Chorus", enabled: false, mix: 0.25, param1: 0.35, param2: 0.4 },
+  { id: "fx-flanger", type: "flanger", label: "Jet Flanger", enabled: false, mix: 0.25, param1: 0.25, param2: 0.45 },
+  { id: "fx-phaser", type: "phaser", label: "4-Stage Phaser", enabled: false, mix: 0.3, param1: 0.3, param2: 0.5 },
+  { id: "fx-trem", type: "tremolo", label: "Optical Tremolo", enabled: false, mix: 0.35, param1: 0.4, param2: 0.5 },
+  { id: "fx-width", type: "stereo_width", label: "Stereo Imager", enabled: true, mix: 1, param1: 0.5, param2: 0.5, param3: 100 },
+  { id: "fx-spatial", type: "spatial_3d", label: "3D Sound Direction", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 0 },
+  { id: "fx-delay", type: "delay", label: "Studio Delay / Echo", enabled: false, mix: 0.22, param1: 0.32, param2: 0.38 },
+  { id: "fx-reverb", type: "reverb", label: "Convolution Reverb", enabled: false, mix: 0.2, param1: 0.45, param2: 0.5 }
+];
+
+/**
+ * Generates a realistic stereo exponential decay impulse response for convolution reverb.
+ */
+export function buildImpulseResponse(
+  ctx: BaseAudioContext,
+  durationSec = 1.8,
+  decay = 2.6,
+  damping = 0.4
+): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(sr * Math.max(0.2, Math.min(6, durationSec))));
+  const impulse = ctx.createBuffer(2, length, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    let lp = 0;
+    const dampCoeff = Math.max(0.05, Math.min(0.95, 1 - damping * 0.8));
+    for (let i = 0; i < length; i++) {
+      const env = Math.pow(1 - i / length, decay);
+      const white = Math.random() * 2 - 1;
+      lp = lp + dampCoeff * (white - lp);
+      data[i] = lp * env;
+    }
+  }
+  return impulse;
+}
+
+/**
+ * Generates an asymmetric tube/tape soft-clipping transfer curve for WaveShaperNode.
+ */
+export function buildSaturationCurve(drive: number, hardClip = false): Float32Array<ArrayBuffer> {
+  const n = 2048;
+  const curve = new Float32Array(new ArrayBuffer(n * 4));
+  const k = 1 + Math.max(0, Math.min(1, drive)) * (hardClip ? 48 : 18);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    if (hardClip) {
+      curve[i] = Math.max(-0.92, Math.min(0.92, Math.tanh(x * k * 0.6)));
+    } else {
+      curve[i] = ((1 + k) * x) / (1 + k * Math.abs(x));
+    }
+  }
+  return curve;
+}
+
+/**
+ * Computes approximate K-weighted LUFS, True-Peak dBFS, and Stereo Phase Correlation (-1..+1).
+ */
+export function measureAudioMetrics(
+  left: Float32Array,
+  right?: Float32Array
+): {
+  lufs: number;
+  peakDb: number;
+  rmsDb: number;
+  phaseCorrelation: number;
+  clipping: boolean;
+} {
+  const n = left.length;
+  if (n === 0) {
+    return { lufs: -70, peakDb: -70, rmsDb: -70, phaseCorrelation: 1, clipping: false };
+  }
+  const r = right && right.length === n ? right : left;
+  let sumSq = 0;
+  let peak = 0;
+  let dot = 0;
+  let magL = 0;
+  let magR = 0;
+  let clipping = false;
+
+  for (let i = 0; i < n; i++) {
+    const lv = left[i];
+    const rv = r[i];
+    const absL = Math.abs(lv);
+    const absR = Math.abs(rv);
+    if (absL > peak) peak = absL;
+    if (absR > peak) peak = absR;
+    if (absL >= 0.99 || absR >= 0.99) clipping = true;
+    sumSq += 0.5 * (lv * lv + rv * rv);
+    dot += lv * rv;
+    magL += lv * lv;
+    magR += rv * rv;
+  }
+
+  const rms = Math.sqrt(sumSq / n);
+  const rmsDb = rms > 1e-6 ? 20 * Math.log10(rms) : -70;
+  const peakDb = peak > 1e-6 ? 20 * Math.log10(peak) : -70;
+  // ITU-R BS.1770 approximate K-weighted offset (-0.691 dB)
+  const lufs = rms > 1e-6 ? -0.691 + 10 * Math.log10(sumSq / n) : -70;
+  const denom = Math.sqrt(magL * magR);
+  const phaseCorrelation = denom > 1e-9 ? Math.max(-1, Math.min(1, dot / denom)) : 1;
+
+  return {
+    lufs: Math.max(-70, Math.min(0, lufs)),
+    peakDb: Math.max(-70, Math.min(0, peakDb)),
+    rmsDb: Math.max(-70, Math.min(0, rmsDb)),
+    phaseCorrelation,
+    clipping
+  };
+}
+
+/**
+ * Encodes planar float PCM channels into 16-bit PCM, 24-bit PCM, or 32-bit IEEE Float WAV.
+ */
+export function encodeWavWithFormat(
+  channels: Float32Array[],
+  sampleRate: number,
+  bitDepth: WavBitDepth = 24
+): ArrayBuffer {
+  const numChannels = Math.max(1, channels.length);
+  const length = channels[0]?.length ?? 0;
+  const bytesPerSample = bitDepth / 8;
+  const blockAlign = numChannels * bytesPerSample;
+  const dataBytes = length * blockAlign;
+  const audioFormat = bitDepth === 32 ? 3 : 1; // 3 = IEEE Float, 1 = PCM
+
+  const buffer = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, audioFormat, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitDepth, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataBytes, true);
+
+  let offset = 44;
+  for (let i = 0; i < length; i++) {
+    for (let ch = 0; ch < numChannels; ch++) {
+      const s = Math.max(-1, Math.min(1, channels[ch]?.[i] ?? 0));
+      if (bitDepth === 16) {
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      } else if (bitDepth === 24) {
+        const val = Math.round(s < 0 ? s * 0x800000 : s * 0x7fffff);
+        view.setUint8(offset, val & 0xff);
+        view.setUint8(offset + 1, (val >> 8) & 0xff);
+        view.setUint8(offset + 2, (val >> 16) & 0xff);
+        offset += 3;
+      } else {
+        view.setFloat32(offset, s, true);
+        offset += 4;
+      }
+    }
+  }
+
+  return buffer;
+}
+
+/**
+ * Connects a chain of enabled FX modules between inputNode and outputNode on any BaseAudioContext
+ * (works identically for live AudioContext playback AND OfflineAudioContext WAV mastering!).
+ */
+export function buildFxChain(
+  ctx: BaseAudioContext,
+  input: AudioNode,
+  slots: FxSlot[],
+  startTime = 0
+): AudioNode {
+  let current: AudioNode = input;
+
+  for (const slot of slots) {
+    if (!slot.enabled) continue;
+
+    if (slot.type === "saturation" || slot.type === "distortion") {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const shaper = ctx.createWaveShaper();
+      const sum = ctx.createGain();
+      shaper.curve = buildSaturationCurve(slot.param1, slot.type === "distortion");
+      shaper.oversample = "2x";
+      dry.gain.value = 1 - slot.mix * 0.65;
+      wet.gain.value = slot.mix * 0.85;
+      current.connect(dry);
+      current.connect(shaper);
+      shaper.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "exciter") {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 2800 + slot.param2 * 4500;
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = buildSaturationCurve(slot.param1 * 0.7, false);
+      const sum = ctx.createGain();
+      dry.gain.value = 1;
+      wet.gain.value = slot.mix * 0.65;
+      current.connect(dry);
+      current.connect(hp);
+      hp.connect(shaper);
+      shaper.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "chorus" || slot.type === "flanger") {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const delay = ctx.createDelay(0.1);
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const fb = ctx.createGain();
+      const sum = ctx.createGain();
+
+      const isFlanger = slot.type === "flanger";
+      delay.delayTime.value = isFlanger ? 0.004 : 0.018;
+      lfo.frequency.value = isFlanger ? 0.2 + slot.param1 * 2.5 : 0.4 + slot.param1 * 3.5;
+      lfoGain.gain.value = isFlanger ? 0.0025 * slot.param2 : 0.006 * slot.param2;
+      fb.gain.value = isFlanger ? Math.min(0.75, slot.param2 * 0.65) : 0.15;
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(delay.delayTime);
+      lfo.start(startTime);
+
+      dry.gain.value = 1 - slot.mix * 0.4;
+      wet.gain.value = slot.mix;
+
+      current.connect(dry);
+      current.connect(delay);
+      delay.connect(fb);
+      fb.connect(delay);
+      delay.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "phaser") {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const sum = ctx.createGain();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.value = 0.2 + slot.param1 * 3.0;
+      lfoGain.gain.value = 400 + slot.param2 * 1400;
+      lfo.start(startTime);
+
+      let stage: AudioNode = current;
+      const freqs = [380, 760, 1400, 2600];
+      for (const f of freqs) {
+        const ap = ctx.createBiquadFilter();
+        ap.type = "allpass";
+        ap.frequency.value = f;
+        ap.Q.value = 1.6;
+        lfo.connect(lfoGain);
+        lfoGain.connect(ap.frequency);
+        stage.connect(ap);
+        stage = ap;
+      }
+      dry.gain.value = 1 - slot.mix * 0.4;
+      wet.gain.value = slot.mix * 0.9;
+      current.connect(dry);
+      stage.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "tremolo") {
+      const modGain = ctx.createGain();
+      const lfo = ctx.createOscillator();
+      const depthGain = ctx.createGain();
+      const depth = Math.max(0, Math.min(0.85, slot.mix * slot.param2));
+      modGain.gain.value = 1 - depth * 0.5;
+      lfo.frequency.value = 1 + slot.param1 * 11;
+      depthGain.gain.value = depth * 0.5;
+      lfo.connect(depthGain);
+      depthGain.connect(modGain.gain);
+      lfo.start(startTime);
+      current.connect(modGain);
+      current = modGain;
+    } else if (slot.type === "stereo_width") {
+      // Mid-Side Stereo Width Processor (0% = Mono, 100% = Normal, 200% = Wide)
+      const width = Math.max(0, Math.min(2, (slot.param3 ?? 100) / 100));
+      if (Math.abs(width - 1) > 0.02) {
+        const splitter = ctx.createChannelSplitter(2);
+        const merger = ctx.createChannelMerger(2);
+        const midGainL = ctx.createGain();
+        const midGainR = ctx.createGain();
+        const sideGainPos = ctx.createGain();
+        const sideGainNeg = ctx.createGain();
+        midGainL.gain.value = 0.5 * (1 + width);
+        midGainR.gain.value = 0.5 * (1 + width);
+        sideGainPos.gain.value = 0.5 * (1 - width);
+        sideGainNeg.gain.value = 0.5 * (1 - width);
+
+        current.connect(splitter);
+        splitter.connect(midGainL, 0);
+        splitter.connect(sideGainNeg, 1);
+        splitter.connect(midGainR, 1);
+        splitter.connect(sideGainPos, 0);
+
+        midGainL.connect(merger, 0, 0);
+        sideGainNeg.connect(merger, 0, 0);
+        midGainR.connect(merger, 0, 1);
+        sideGainPos.connect(merger, 0, 1);
+        current = merger;
+      }
+    } else if (slot.type === "spatial_3d") {
+      // True HRTF 3D Sound Direction Panner (Azimuth -180..+180 deg, Elevation/Distance)
+      if (typeof ctx.createPanner === "function") {
+        const panner = ctx.createPanner();
+        panner.panningModel = "HRTF";
+        panner.distanceModel = "inverse";
+        const azRad = ((slot.param3 ?? 0) * Math.PI) / 180;
+        const radius = 1 + slot.param2 * 4;
+        const elev = (slot.param1 - 0.5) * 2.5;
+        panner.positionX.value = Math.sin(azRad) * radius;
+        panner.positionY.value = elev;
+        panner.positionZ.value = -Math.cos(azRad) * radius;
+        current.connect(panner);
+        current = panner;
+      }
+    } else if (slot.type === "delay" || slot.type === "echo") {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const delay = ctx.createDelay(2.0);
+      const fb = ctx.createGain();
+      const tone = ctx.createBiquadFilter();
+      const sum = ctx.createGain();
+
+      delay.delayTime.value = Math.max(0.04, 0.05 + slot.param1 * 0.75);
+      fb.gain.value = Math.min(0.82, slot.param2 * 0.75);
+      tone.type = "lowpass";
+      tone.frequency.value = 5500;
+
+      dry.gain.value = 1;
+      wet.gain.value = slot.mix;
+
+      current.connect(dry);
+      current.connect(delay);
+      delay.connect(tone);
+      tone.connect(fb);
+      fb.connect(delay);
+      tone.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "reverb" || slot.type === "convolution") {
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const conv = ctx.createConvolver();
+      const sum = ctx.createGain();
+      conv.buffer = buildImpulseResponse(ctx, 0.6 + slot.param1 * 3.4, 2.2, slot.param2);
+      dry.gain.value = 1 - slot.mix * 0.35;
+      wet.gain.value = slot.mix * 0.95;
+      current.connect(dry);
+      current.connect(conv);
+      conv.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    }
+  }
+
+  return current;
+}

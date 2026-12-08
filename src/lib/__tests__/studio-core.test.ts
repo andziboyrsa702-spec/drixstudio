@@ -26,6 +26,7 @@ import {
   midiToNoteName,
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
+import { encodeWavWithFormat, measureAudioMetrics } from "../audio-dsp-engine.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
   const encoded = encodeProjectDescription("Season 2 Premiere", {
@@ -153,4 +154,38 @@ test("encodePcmToWav produces valid RIFF/WAVE 16-bit stereo PCM buffer", () => {
   assert.equal(view.getUint16(22, true), 2);
   assert.equal(view.getUint32(24, true), 48000);
   assert.equal(view.getUint16(34, true), 16);
+});
+
+test("audio DSP engine encodes 24-bit PCM and 32-bit Float WAV at 96 kHz", () => {
+  const chL = new Float32Array(256).fill(0.25);
+  const chR = new Float32Array(256).fill(-0.25);
+
+  const wav24 = encodeWavWithFormat([chL, chR], 96000, 24);
+  assert.equal(wav24.byteLength, 44 + 256 * 2 * 3);
+  const v24 = new DataView(wav24);
+  assert.equal(v24.getUint16(20, true), 1); // PCM
+  assert.equal(v24.getUint32(24, true), 96000);
+  assert.equal(v24.getUint16(34, true), 24);
+
+  const wav32 = encodeWavWithFormat([chL, chR], 48000, 32);
+  assert.equal(wav32.byteLength, 44 + 256 * 2 * 4);
+  const v32 = new DataView(wav32);
+  assert.equal(v32.getUint16(20, true), 3); // IEEE Float
+  assert.equal(v32.getUint16(34, true), 32);
+});
+
+test("measureAudioMetrics accurately computes LUFS, peak dB, and phase correlation", () => {
+  const sig = new Float32Array(1024);
+  const inv = new Float32Array(1024);
+  for (let i = 0; i < sig.length; i++) {
+    sig[i] = 0.5 * Math.sin((2 * Math.PI * 1000 * i) / 48000);
+    inv[i] = -sig[i];
+  }
+  const inPhase = measureAudioMetrics(sig, sig);
+  assert.ok(inPhase.phaseCorrelation > 0.99);
+  assert.equal(inPhase.clipping, false);
+  assert.ok(inPhase.lufs > -12 && inPhase.lufs < -6);
+
+  const outOfPhase = measureAudioMetrics(sig, inv);
+  assert.ok(outOfPhase.phaseCorrelation < -0.99);
 });
