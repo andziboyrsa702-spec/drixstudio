@@ -38,7 +38,7 @@ Never put a Supabase service-role key in browser code or a `NEXT_PUBLIC_` variab
 
 The worker is a separate service and must be deployed independently from the Next.js app. See [worker/README.md](worker/README.md) and [docs/render-worker-contract.md](docs/render-worker-contract.md). Configure its server-only Supabase credentials in the worker host's secret manager. Do not commit worker secrets.
 
-The worker is not yet deployed or connected to the live Supabase project. Its queue-claim migration and all preceding migrations must be applied before it can process jobs.
+The worker is not yet deployed or connected to the live Supabase project. Its queue-claim and retry migrations (006 and 007) and all preceding migrations must be applied before it can process jobs.
 
 ## Supabase migrations
 
