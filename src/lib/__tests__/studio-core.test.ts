@@ -18,6 +18,14 @@ import {
 } from "../timecode.ts";
 import { getEntitlements } from "../entitlements.ts";
 import { buildTusEndpoint } from "../tus-upload.ts";
+import {
+  detectPitchAutocorrelation,
+  encodePcmToWav,
+  hzToMidi,
+  midiToHz,
+  midiToNoteName,
+  quantizeMidiToScale
+} from "../pitch-dsp.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
   const encoded = encodeProjectDescription("Season 2 Premiere", {
@@ -98,4 +106,51 @@ test("central entitlements return accurate tier limits", () => {
   assert.equal(getEntitlements("creator").limits.maxExportResolution, "1440p");
   assert.equal(getEntitlements("professional").limits.maxExportResolution, "4k");
   assert.equal(getEntitlements("studio").limits.teamSeats, 25);
+});
+
+test("pitch DSP converts Hz/MIDI/note names and quantizes scales accurately", () => {
+  assert.equal(Math.round(hzToMidi(440)), 69);
+  assert.ok(Math.abs(midiToHz(69) - 440) < 0.001);
+  assert.equal(midiToNoteName(69), "A4");
+  assert.equal(midiToNoteName(60), "C4");
+
+  // C#4 (61) quantized to C Major should snap to C4 (60) or D4 (62)
+  const snappedMajor = quantizeMidiToScale(61.1, 0, "major");
+  assert.equal(snappedMajor, 62);
+  // A#4 (70) quantized to A Minor (root 9) -> A4 (69) or B4 (71)
+  const snappedMinor = quantizeMidiToScale(69.4, 9, "minor");
+  assert.equal(snappedMinor, 69);
+  // Chromatic snaps to nearest semitone
+  assert.equal(quantizeMidiToScale(60.6, 0, "chromatic"), 61);
+});
+
+test("detectPitchAutocorrelation accurately detects a 440 Hz vocal tone", () => {
+  const sampleRate = 48000;
+  const frame = new Float32Array(2048);
+  for (let i = 0; i < frame.length; i++) {
+    frame[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / sampleRate);
+  }
+  const detected = detectPitchAutocorrelation(frame, sampleRate);
+  assert.ok(detected !== null, "Expected a pitched detection for 440 Hz sine wave");
+  assert.ok(Math.abs(detected - 440) < 3, `Expected ~440 Hz, got ${detected}`);
+
+  // Silence should return null
+  const silence = new Float32Array(2048);
+  assert.equal(detectPitchAutocorrelation(silence, sampleRate), null);
+});
+
+test("encodePcmToWav produces valid RIFF/WAVE 16-bit stereo PCM buffer", () => {
+  const left = new Float32Array(480);
+  const right = new Float32Array(480);
+  left[0] = 0.5;
+  right[0] = -0.5;
+  const wav = encodePcmToWav([left, right], 48000);
+  assert.equal(wav.byteLength, 44 + 480 * 2 * 2);
+  const bytes = new Uint8Array(wav);
+  assert.equal(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]), "RIFF");
+  assert.equal(String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]), "WAVE");
+  const view = new DataView(wav);
+  assert.equal(view.getUint16(22, true), 2);
+  assert.equal(view.getUint32(24, true), 48000);
+  assert.equal(view.getUint16(34, true), 16);
 });

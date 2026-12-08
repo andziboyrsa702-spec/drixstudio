@@ -4,15 +4,25 @@ import { useEffect, useRef, useState } from "react";
 import {
   AudioLines,
   Download,
+  Mic,
   Music,
   Pause,
   Play,
   RotateCcw,
   Sliders,
   Square,
-  UploadCloud
+  UploadCloud,
+  Wand2
 } from "lucide-react";
 import { formatDuration, formatTimecode } from "@/lib/timecode";
+import {
+  applyPitchCorrectionOffline,
+  detectPitchAutocorrelation,
+  hzToMidi,
+  midiToNoteName,
+  NOTE_NAMES,
+  type ScaleType
+} from "@/lib/pitch-dsp";
 
 export type StudioAudioAsset = {
   id: string;
@@ -184,8 +194,12 @@ export function AudioStudioClient({
   initialProjectId?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const spectrumCanvasRef = useRef<HTMLCanvasElement>(null);
   const localFileRef = useRef<HTMLInputElement>(null);
   const musicFileRef = useRef<HTMLInputElement>(null);
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const originalBufferRef = useRef<AudioBuffer | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
   const musicNodeRef = useRef<AudioBufferSourceNode | null>(null);
@@ -229,6 +243,16 @@ export function AudioStudioClient({
   const [meterDb, setMeterDb] = useState(-60);
   const [peakDb, setPeakDb] = useState(-60);
   const [bouncing, setBouncing] = useState(false);
+
+  // Live Mic Recording & Vocal Pitch Correction (Auto-Tune)
+  const [recordingMic, setRecordingMic] = useState(false);
+  const [detectedNote, setDetectedNote] = useState<string>("—");
+  const [tuneKey, setTuneKey] = useState<number>(0); // 0 = C
+  const [tuneScale, setTuneScale] = useState<ScaleType>("major");
+  const [tuneStrength, setTuneStrength] = useState<number>(80);
+  const [tuneSpeed, setTuneSpeed] = useState<number>(40);
+  const [tuningBusy, setTuningBusy] = useState(false);
+  const [tuneReport, setTuneReport] = useState("");
 
   const duration = audioBuffer?.duration ?? 0;
 
@@ -325,8 +349,10 @@ export function AudioStudioClient({
         setMusicBuffer(decoded);
         setMusicName(name);
       } else {
+        originalBufferRef.current = decoded;
         setAudioBuffer(decoded);
         setLoadedName(name);
+        setTuneReport("");
         setDsp(prev => ({ ...prev, trimStart: 0, trimEnd: Number(decoded.duration.toFixed(2)) }));
         offsetRef.current = 0;
         setCurrentTime(0);
@@ -337,6 +363,73 @@ export function AudioStudioClient({
     } finally {
       setLoadingAudio(false);
     }
+  }
+
+  async function toggleMicRecording() {
+    if (recordingMic) {
+      mediaRecRef.current?.stop();
+      micStreamRef.current?.getTracks().forEach(t => t.stop());
+      micStreamRef.current = null;
+      setRecordingMic(false);
+      return;
+    }
+    setErrorMsg("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      micStreamRef.current = stream;
+      const chunks: BlobPart[] = [];
+      const rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+      rec.onstop = async () => {
+        const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        const ab = await blob.arrayBuffer();
+        await decodeArrayBuffer(ab, `Mic_Recording_${new Date().toLocaleTimeString().replace(/[: ]/g, "-")}.webm`, false);
+      };
+      mediaRecRef.current = rec;
+      rec.start();
+      setRecordingMic(true);
+    } catch (err) {
+      setErrorMsg(
+        `Microphone access denied or unavailable: ${err instanceof Error ? err.message : "Permission required"}`
+      );
+    }
+  }
+
+  function applyVocalAutoTune() {
+    const sourceBuf = originalBufferRef.current ?? audioBuffer;
+    if (!sourceBuf) return;
+    stopPlayback();
+    setTuningBusy(true);
+    setErrorMsg("");
+    try {
+      const ctx = audioCtxRef.current ?? new AudioContext();
+      audioCtxRef.current = ctx;
+      const res = applyPitchCorrectionOffline(ctx, sourceBuf, {
+        rootKey: tuneKey,
+        scale: tuneScale,
+        strength: tuneStrength / 100,
+        retuneSpeed: tuneSpeed / 100
+      });
+      setAudioBuffer(res.buffer);
+      setTuneReport(
+        `Pitch corrected ${res.correctedFrames} of ${res.totalVoicedFrames} voiced frames to ${NOTE_NAMES[tuneKey]} ${tuneScale}.`
+      );
+    } catch (err) {
+      setErrorMsg(`Pitch correction failed: ${err instanceof Error ? err.message : "DSP error"}`);
+    } finally {
+      setTuningBusy(false);
+    }
+  }
+
+  function revertOriginalAudio() {
+    if (!originalBufferRef.current) return;
+    stopPlayback();
+    setAudioBuffer(originalBufferRef.current);
+    setTuneReport("Reverted to original untouched recording.");
   }
 
   async function loadStudioAsset(asset: StudioAudioAsset) {
@@ -513,6 +606,7 @@ export function AudioStudioClient({
     setPlaying(true);
 
     const timeData = new Float32Array(analyser.fftSize);
+    const freqData = new Uint8Array(analyser.frequencyBinCount);
     const loop = () => {
       const elapsed = ctx.currentTime - playStartedAtRef.current;
       if (elapsed >= effectiveEnd) {
@@ -531,6 +625,36 @@ export function AudioStudioClient({
       const db = rms > 0.00001 ? Math.max(-60, 20 * Math.log10(rms)) : -60;
       setMeterDb(db);
       setPeakDb(prev => Math.max(prev, db));
+
+      // Live vocal pitch readout
+      const f0 = detectPitchAutocorrelation(timeData, ctx.sampleRate);
+      if (f0) {
+        const midi = hzToMidi(f0);
+        const cents = Math.round((midi - Math.round(midi)) * 100);
+        setDetectedNote(`${midiToNoteName(midi)} (${cents >= 0 ? "+" : ""}${cents}¢)`);
+      }
+
+      // Real-time Frequency Spectrum canvas
+      const specCanvas = spectrumCanvasRef.current;
+      if (specCanvas) {
+        const sCtx = specCanvas.getContext("2d");
+        if (sCtx) {
+          analyser.getByteFrequencyData(freqData);
+          const sw = specCanvas.width;
+          const sh = specCanvas.height;
+          sCtx.fillStyle = "#080808";
+          sCtx.fillRect(0, 0, sw, sh);
+          const bars = 48;
+          const step = Math.max(1, Math.floor((freqData.length * 0.65) / bars));
+          const barW = sw / bars;
+          for (let b = 0; b < bars; b++) {
+            const val = freqData[b * step] / 255;
+            const bh = Math.max(2, val * (sh - 4));
+            sCtx.fillStyle = val > 0.85 ? "#e5484d" : "#a1a1a1";
+            sCtx.fillRect(b * barW + 1, sh - bh, Math.max(1, barW - 2), bh);
+          }
+        }
+      }
 
       rafRef.current = requestAnimationFrame(loop);
     };
@@ -771,33 +895,61 @@ export function AudioStudioClient({
                     : loadedName || "Select a project track or load a local file"}
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={!audioBuffer || bouncing}
-                onClick={() => void bounceMasterWav()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-35 cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {bouncing ? "Rendering WAV…" : "Export 48 kHz WAV"}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void toggleMicRecording()}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12px] font-medium cursor-pointer ${
+                    recordingMic
+                      ? "border-[#e5484d] bg-[#2a1213] text-[#f49ea1]"
+                      : "border-[#2c2c2c] bg-[#181818] text-[#e6e6e6] hover:border-[#4a4a4a]"
+                  }`}
+                >
+                  <Mic className="h-3.5 w-3.5" />
+                  {recordingMic ? "Stop mic rec" : "Record mic"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!audioBuffer || bouncing}
+                  onClick={() => void bounceMasterWav()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-35 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {bouncing ? "Rendering WAV…" : "Export 48 kHz WAV"}
+                </button>
+              </div>
             </div>
 
-            <div className="overflow-hidden rounded-lg border border-[#242424] bg-[#080808]">
-              <canvas
-                ref={canvasRef}
-                width={960}
-                height={150}
-                onClick={e => {
-                  if (!audioBuffer) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                  const target = ratio * audioBuffer.duration;
-                  offsetRef.current = target;
-                  setCurrentTime(target);
-                  if (playing) startPlayback(target);
-                }}
-                className="block h-[150px] w-full cursor-ew-resize"
-              />
+            <div className="grid gap-3 md:grid-cols-[1.6fr_0.8fr]">
+              <div className="overflow-hidden rounded-lg border border-[#242424] bg-[#080808]">
+                <canvas
+                  ref={canvasRef}
+                  width={960}
+                  height={150}
+                  onClick={e => {
+                    if (!audioBuffer) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                    const target = ratio * audioBuffer.duration;
+                    offsetRef.current = target;
+                    setCurrentTime(target);
+                    if (playing) startPlayback(target);
+                  }}
+                  className="block h-[150px] w-full cursor-ew-resize"
+                />
+              </div>
+              <div className="flex flex-col justify-between overflow-hidden rounded-lg border border-[#242424] bg-[#080808] p-2.5">
+                <div className="flex items-center justify-between font-mono text-[10px] text-[#7a7a7a]">
+                  <span>SPECTRUM RTA</span>
+                  <span className="text-white">PITCH: {detectedNote}</span>
+                </div>
+                <canvas
+                  ref={spectrumCanvasRef}
+                  width={320}
+                  height={112}
+                  className="mt-1.5 block h-[112px] w-full"
+                />
+              </div>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-4 border-t border-[#1f1f1f] pt-3">
@@ -847,6 +999,112 @@ export function AudioStudioClient({
                 </span>
               </div>
             </div>
+          </section>
+
+          {/* Vocal Pitch Correction (Auto-Tune DSP) Rack */}
+          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f1f1f] pb-3">
+              <div className="flex items-center gap-2">
+                <Wand2 className="h-4 w-4 text-[#a1a1a1]" />
+                <div>
+                  <h2 className="text-[13.5px] font-medium text-white">
+                    Vocal pitch correction (Auto-Tune DSP)
+                  </h2>
+                  <p className="text-[11px] text-[#7a7a7a]">
+                    Autocorrelation pitch detection & Hann-windowed scale quantization (non-destructive)
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {originalBufferRef.current && (
+                  <button
+                    type="button"
+                    onClick={revertOriginalAudio}
+                    className="h-8 rounded-md border border-[#2c2c2c] bg-[#181818] px-3 text-[11.5px] text-[#cccccc] hover:text-white cursor-pointer"
+                  >
+                    Revert original
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!audioBuffer || tuningBusy}
+                  onClick={applyVocalAutoTune}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-35 cursor-pointer"
+                >
+                  <Wand2 className="h-3.5 w-3.5" />
+                  {tuningBusy ? "Processing…" : "Apply pitch correction"}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="space-y-1">
+                <span className="text-[11.5px] text-[#8a8a8a]">Musical key</span>
+                <select
+                  value={tuneKey}
+                  onChange={e => setTuneKey(Number(e.target.value))}
+                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 font-mono text-[12px] text-white"
+                >
+                  {NOTE_NAMES.map((note, idx) => (
+                    <option key={note} value={idx}>
+                      {note}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="space-y-1">
+                <span className="text-[11.5px] text-[#8a8a8a]">Scale</span>
+                <select
+                  value={tuneScale}
+                  onChange={e => setTuneScale(e.target.value as ScaleType)}
+                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                >
+                  <option value="chromatic">Chromatic (All 12)</option>
+                  <option value="major">Major</option>
+                  <option value="minor">Natural Minor</option>
+                  <option value="pentatonic">Pentatonic</option>
+                </select>
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex justify-between text-[11.5px]">
+                  <span className="text-[#8a8a8a]">Correction strength</span>
+                  <span className="font-mono text-[#e6e6e6]">{tuneStrength}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={tuneStrength}
+                  onChange={e => setTuneStrength(Number(e.target.value))}
+                  className="studio-slider mt-2 w-full"
+                />
+              </label>
+
+              <label className="space-y-1">
+                <div className="flex justify-between text-[11.5px]">
+                  <span className="text-[#8a8a8a]">Retune speed</span>
+                  <span className="font-mono text-[#e6e6e6]">
+                    {tuneSpeed >= 80 ? "Robotic" : tuneSpeed >= 40 ? "Modern" : "Natural"} ({tuneSpeed}%)
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={tuneSpeed}
+                  onChange={e => setTuneSpeed(Number(e.target.value))}
+                  className="studio-slider mt-2 w-full"
+                />
+              </label>
+            </div>
+
+            {tuneReport && (
+              <div className="rounded-md border border-[#1f4230] bg-[#0e1f16] px-3 py-2 text-[12px] text-[#8fd9b2]">
+                {tuneReport}
+              </div>
+            )}
           </section>
 
           {/* 4-Module Mastering Rack */}

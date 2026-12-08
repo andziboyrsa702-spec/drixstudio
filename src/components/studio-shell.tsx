@@ -15,6 +15,7 @@ import {
   Menu,
   Mic2,
   Palette,
+  Radio,
   Scissors,
   Send,
   Settings,
@@ -48,6 +49,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Studios",
     items: [
       { href: "/editor", label: "Video Editor", icon: Film, matchPrefix: "/editor" },
+      { href: "/live", label: "Live Studio", icon: Radio },
       { href: "/audio", label: "Audio Studio", icon: AudioLines },
       { href: "/podcast", label: "Podcast Studio", icon: Mic2 },
       { href: "/shorts", label: "Shorts Factory", icon: Scissors }

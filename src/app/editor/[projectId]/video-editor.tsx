@@ -79,6 +79,7 @@ import {
 } from "@/lib/timecode";
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
+import { encodePcmToWav } from "@/lib/pitch-dsp";
 
 type EditorAsset = {
   id: string;
@@ -213,6 +214,14 @@ export function VideoEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingInline, setUploadingInline] = useState(false);
+  const [extractingAudio, setExtractingAudio] = useState(false);
+  const [muteVideoOnDetach, setMuteVideoOnDetach] = useState(true);
+  const [extractedStem, setExtractedStem] = useState<{
+    url: string;
+    filename: string;
+    size: number;
+    savedToLibrary: boolean;
+  } | null>(null);
   const [exportingCloud, setExportingCloud] = useState(false);
   const [exportJob, setExportJob] = useState<ExportJobState | null>(null);
   const [exportRes, setExportRes] = useState(projectSpecs.resolution);
@@ -1124,6 +1133,125 @@ export function VideoEditor({
       setStatus(`Import failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {
       setUploadingInline(false);
+    }
+  }
+
+  async function handleExtractAudioFromClip(saveToProject: boolean) {
+    if (!selected?.url) return;
+    setExtractingAudio(true);
+    setStatus(`Extracting PCM audio track from ${selected.name}…`);
+    try {
+      const res = await fetch(selected.url);
+      if (!res.ok) throw new Error("Unable to read video source audio.");
+      const arrayBuf = await res.arrayBuffer();
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      try {
+        const decoded = await ctx.decodeAudioData(arrayBuf);
+        const sr = decoded.sampleRate;
+        const startSample = Math.max(0, Math.floor(selected.trimStart * sr));
+        const endSample = Math.min(
+          decoded.length,
+          selected.trimEnd > selected.trimStart
+            ? Math.floor(selected.trimEnd * sr)
+            : decoded.length
+        );
+        const frameCount = Math.max(1, endSample - startSample);
+        const channels: Float32Array[] = [];
+        const chCount = Math.min(2, decoded.numberOfChannels);
+        for (let ch = 0; ch < chCount; ch++) {
+          channels.push(decoded.getChannelData(ch).slice(startSample, startSample + frameCount));
+        }
+
+        const wavBuffer = encodePcmToWav(channels, sr);
+        const wavBlob = new Blob([wavBuffer], { type: "audio/wav" });
+        const baseName = selected.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "-");
+        const filename = `${baseName}-audio-stem.wav`;
+
+        if (extractedStem?.url) URL.revokeObjectURL(extractedStem.url);
+        const blobUrl = URL.createObjectURL(wavBlob);
+
+        let savedToLibrary = false;
+        if (saveToProject) {
+          setStatus(`Saving ${filename} to project Media Library…`);
+          const supabase = createClient();
+          const objectPath = `${projectId}/${crypto.randomUUID()}-${filename}`;
+          const { error: upErr } = await supabase.storage
+            .from("project-media")
+            .upload(objectPath, wavBlob, { contentType: "audio/wav", upsert: false });
+          if (upErr) throw new Error(upErr.message);
+
+          const { data: row, error: dbErr } = await supabase
+            .from("media_assets")
+            .insert({
+              project_id: projectId,
+              uploaded_by: userId,
+              bucket_id: "project-media",
+              object_path: objectPath,
+              original_filename: filename,
+              media_type: "audio",
+              mime_type: "audio/wav",
+              size_bytes: wavBlob.size,
+              metadata: { folder: "Extracted Audio", source_clip_id: selected.assetId }
+            })
+            .select("id, original_filename, media_type, mime_type, size_bytes")
+            .single();
+          if (dbErr || !row) throw new Error(dbErr?.message || "Failed to register audio stem.");
+
+          const { data: signed } = await supabase.storage
+            .from("project-media")
+            .createSignedUrl(objectPath, 3600);
+
+          const stemUrl = signed?.signedUrl ?? blobUrl;
+          const addedAsset: EditorAsset = {
+            id: row.id,
+            name: row.original_filename,
+            type: "audio",
+            mimeType: "audio/wav",
+            sizeBytes: row.size_bytes,
+            url: stemUrl
+          };
+          setAssets(prev => [addedAsset, ...prev]);
+          setMusicTracks([
+            {
+              id: crypto.randomUUID(),
+              assetId: row.id,
+              name: row.original_filename,
+              startTime: 0,
+              duration: frameCount / sr,
+              volume: 1,
+              duckOnSpeech: false,
+              muted: false
+            }
+          ]);
+          savedToLibrary = true;
+        }
+
+        if (muteVideoOnDetach) {
+          updateSelectedClip({ audio: { ...selected.audio, muted: true } });
+        }
+
+        setExtractedStem({
+          url: blobUrl,
+          filename,
+          size: wavBlob.size,
+          savedToLibrary
+        });
+        setDirty(true);
+        setStatus(
+          savedToLibrary
+            ? `Separated ${filename} (${formatBytes(wavBlob.size)}) to A2 & Media Library`
+            : `Extracted ${filename} (${formatBytes(wavBlob.size)}) ready for download`
+        );
+      } finally {
+        await ctx.close();
+      }
+    } catch (err) {
+      setStatus(`Audio separation failed: ${err instanceof Error ? err.message : "No audio track found"}`);
+    } finally {
+      setExtractingAudio(false);
     }
   }
 
@@ -2119,6 +2247,66 @@ export function VideoEditor({
                           className="h-8 w-full rounded-md border border-[#282828] bg-[#0b0b0b] px-2 font-mono text-[11.5px]"
                         />
                       </label>
+                    </div>
+
+                    <div className="space-y-2.5 rounded-md border border-[#242424] bg-[#141414] p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11.5px] font-medium text-white">
+                          Audio / Video Separation
+                        </span>
+                        <span className="font-mono text-[10px] text-[#787878]">PCM WAV</span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-[#828282]">
+                        Non-destructively extract the audio track from this video clip into an
+                        independent WAV stem while preserving the original video.
+                      </p>
+                      <label className="flex items-center justify-between text-[11px] text-[#b0b0b0]">
+                        <span>Mute embedded video audio after detach</span>
+                        <input
+                          type="checkbox"
+                          checked={muteVideoOnDetach}
+                          onChange={e => setMuteVideoOnDetach(e.target.checked)}
+                          className="accent-white"
+                        />
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          disabled={extractingAudio}
+                          onClick={() => void handleExtractAudioFromClip(true)}
+                          className="h-8 rounded-md bg-[#f2f2f2] px-2 text-[11px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-50 cursor-pointer"
+                        >
+                          {extractingAudio ? "Extracting…" : "Detach to A2 & Library"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={extractingAudio}
+                          onClick={() => void handleExtractAudioFromClip(false)}
+                          className="h-8 rounded-md border border-[#2c2c2c] bg-[#1a1a1a] px-2 text-[11px] font-medium text-[#e0e0e0] hover:border-[#444444] disabled:opacity-50 cursor-pointer"
+                        >
+                          Extract WAV only
+                        </button>
+                      </div>
+                      {extractedStem && (
+                        <div className="flex items-center justify-between gap-2 rounded border border-[#262626] bg-[#0e0e0e] px-2.5 py-1.5">
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] text-[#e6e6e6]">
+                              {extractedStem.filename}
+                            </div>
+                            <div className="font-mono text-[10px] text-[#7a7a7a]">
+                              {formatBytes(extractedStem.size)}
+                              {extractedStem.savedToLibrary ? " · Saved to Library" : ""}
+                            </div>
+                          </div>
+                          <a
+                            href={extractedStem.url}
+                            download={extractedStem.filename}
+                            className="shrink-0 inline-flex items-center gap-1 rounded border border-[#2e2e2e] bg-[#1a1a1a] px-2 py-1 text-[10.5px] text-white hover:border-[#4a4a4a]"
+                          >
+                            <Download className="h-3 w-3" /> WAV
+                          </a>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (

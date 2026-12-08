@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -55,6 +56,84 @@ export async function signUp(formData: FormData) {
     redirect("/");
   }
   redirect("/login?message=Check%20your%20email%20to%20confirm%20your%20account");
+}
+
+async function resolveOrigin(): Promise<string> {
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin) return origin.replace(/\/$/, "");
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
+  return host ? `${proto}://${host}` : siteUrl;
+}
+
+export async function signInWithProvider(formData: FormData) {
+  const provider = String(formData.get("provider") ?? "");
+  if (provider !== "google" && provider !== "azure") {
+    redirect("/login?error=Unsupported%20sign-in%20provider");
+  }
+
+  const origin = await resolveOrigin();
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: `${origin}/auth/callback?next=/`,
+      // Microsoft (Azure AD) requires the email scope to return the user's address
+      ...(provider === "azure" ? { scopes: "email openid profile offline_access" } : {}),
+      ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {})
+    }
+  });
+
+  if (error || !data?.url) {
+    const label = provider === "google" ? "Google" : "Microsoft";
+    redirect(
+      "/login?error=" +
+        encodeURIComponent(
+          error?.message?.includes("not enabled")
+            ? `${label} sign-in is not enabled for this workspace yet.`
+            : error?.message || `Could not start ${label} sign-in.`
+        )
+    );
+  }
+
+  redirect(data.url);
+}
+
+export async function requestPasswordReset(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email) {
+    redirect("/login?error=Enter%20your%20email%20address%20to%20recover%20your%20password");
+  }
+  const origin = await resolveOrigin();
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${origin}/auth/callback?next=/auth/reset-password`
+  });
+  if (error) {
+    redirect("/login?error=" + encodeURIComponent(error.message));
+  }
+  redirect(
+    "/login?message=" +
+      encodeURIComponent("Password recovery link sent. Check your inbox to set a new password.")
+  );
+}
+
+export async function updatePassword(formData: FormData) {
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm_password") ?? "");
+  if (password.length < 8) {
+    redirect("/auth/reset-password?error=Password%20must%20be%20at%20least%208%20characters");
+  }
+  if (password !== confirm) {
+    redirect("/auth/reset-password?error=Passwords%20do%20not%20match");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    redirect("/auth/reset-password?error=" + encodeURIComponent(error.message));
+  }
+  redirect("/?password_updated=1");
 }
 
 export async function signOut() {
