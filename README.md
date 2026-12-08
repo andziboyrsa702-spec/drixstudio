@@ -38,11 +38,11 @@ Never put a Supabase service-role key in browser code or a `NEXT_PUBLIC_` variab
 
 The worker is a separate service and must be deployed independently from the Next.js app. See [worker/README.md](worker/README.md) and [docs/render-worker-contract.md](docs/render-worker-contract.md). Configure its server-only Supabase credentials in the worker host's secret manager. Do not commit worker secrets.
 
-The worker source is in the repository, but a production worker service is not yet deployed. The live Supabase project has migrations 001–010 applied; a worker host still needs to be provisioned with server-only secrets and verified with a real test export.
+The dedicated Railway worker service is now deployed on the `main` branch and confirmed online with one running replica. Its startup event is verified. A complete authenticated render-and-upload test using real project media is still pending; do not treat production export as verified until that test passes.
 
 ## Supabase migrations
 
-Migrations are in `supabase/migrations`. Apply migrations 001–011 in order to the intended project. The live DRIX STUDIO Supabase project has these migrations applied. Project authorization helper functions live in a non-exposed `private` schema; the public API schema does not expose them as RPC endpoints. The app does not automatically apply migrations.
+Migrations are in `supabase/migrations`. Apply migrations 001–011 in order to the intended project. The live DRIX STUDIO Supabase project has migrations 001–011 applied. Project authorization helper functions live in a non-exposed `private` schema; the public API schema does not expose them as RPC endpoints. The app does not automatically apply migrations.
 
 ## Current limitations
 
