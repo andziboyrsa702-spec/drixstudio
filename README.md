@@ -7,6 +7,7 @@ A professional production workspace for video, podcast and audio workflows.
 - Next.js App Router, React and TypeScript
 - Supabase Auth, Postgres, Storage and Row Level Security
 - Tailwind CSS
+- Dedicated Node.js/FFmpeg render worker (containerized)
 
 ## Local setup
 
@@ -28,7 +29,16 @@ Never put a Supabase service-role key in browser code or a `NEXT_PUBLIC_` variab
 - Authenticated project creation and listing.
 - Private project media bucket with project-role-based Storage policies.
 - Media Library at `/media`: authenticated users can upload image, video and audio files to projects, view metadata, and open files through short-lived signed URLs.
-- Browser uploads are currently limited to 100 MB per file. Larger resumable uploads and background media processing are not implemented yet.
+- Browser uploads are currently limited to 100 MB per file. Larger resumable uploads are not implemented.
+- Video editor foundation: source preview, clip ordering, trim points and saved timeline metadata.
+- Authenticated export queue API and private export bucket.
+- FFmpeg worker source, Dockerfile and atomic database queue-claim RPC. The worker supports the current linear video-clip timeline and produces normalized H.264/AAC MP4 files, preserving source audio and inserting silence where a source has no audio.
+
+## Render worker
+
+The worker is a separate service and must be deployed independently from the Next.js app. See [worker/README.md](worker/README.md) and [docs/render-worker-contract.md](docs/render-worker-contract.md). Configure its server-only Supabase credentials in the worker host's secret manager. Do not commit worker secrets.
+
+The worker is not yet deployed or connected to the live Supabase project. Its queue-claim migration and all preceding migrations must be applied before it can process jobs.
 
 ## Supabase migrations
 
@@ -36,8 +46,8 @@ Migrations are in `supabase/migrations`. Apply them in order to the intended pro
 
 ## Current limitations
 
-The video editor, podcast recording, audio processing, transcription, automated shorts, publishing integrations, background FFmpeg workers, resumable large-file uploads and billing are not implemented yet. Do not treat planned modules as working features.
+The current editor saves a simple linear sequence. Transitions, overlays, captions, separate audio tracks, effects, multi-camera editing, waveform editing, podcast recording, transcription, automated shorts, social publishing integrations, resumable large-file uploads, team collaboration and billing are not implemented yet. The FFmpeg worker code has not yet been deployed or verified against production media and storage.
 
 ## Verification
 
-Run `npm run lint` and `npm run build` locally or through CI after installing dependencies and configuring the required environment variables.
+CI runs the web app's TypeScript, lint and production build checks, plus the render worker TypeScript build. Run `npm run lint` and `npm run build` locally in the repository root. To build the worker locally, run `npm install && npm run build` from `worker/`.
