@@ -110,7 +110,7 @@ async function downloadAsset(asset: MediaAsset, directory: string, index: number
   });
 
   await pipeline(
-    Readable.fromWeb(response.body),
+    Readable.from(response.body as unknown as AsyncIterable<Uint8Array>),
     sizeGuard,
     createWriteStream(destination, { flags: "wx" })
   );
