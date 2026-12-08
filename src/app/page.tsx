@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   AudioLines, ArrowUpRight, Clapperboard, Clock3, Film, FolderOpen,
   Layers3, Plus, Radio, Scissors, Settings2, Sparkles, Upload, Video,
-  WandSparkles, Waveform
+  WandSparkles
 } from "lucide-react";
 
 const tools = [
@@ -95,7 +95,7 @@ export default function HomePage() {
           <section className="studio-principles">
             <div><Clock3 size={17}/><span><strong>Built for focused work</strong><small>Keep the creative process clear and organised.</small></span></div>
             <div><Sparkles size={17}/><span><strong>Practical tools first</strong><small>No decorative controls pretending to be features.</small></span></div>
-            <div><Waveform size={17}/><span><strong>From picture to sound</strong><small>A production workflow designed to grow.</small></span></div>
+            <div><AudioLines size={17}/><span><strong>From picture to sound</strong><small>A production workflow designed to grow.</small></span></div>
           </section>
           <footer>DRIX STUDIO <span>·</span> Serious tools for serious production.</footer>
         </div>
