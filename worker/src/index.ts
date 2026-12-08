@@ -35,7 +35,7 @@ if (!supabaseUrl || !serviceKey || !workerId) {
 
 const db = createClient(supabaseUrl, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
-  realtime: { transport: WebSocket }
+  realtime: { transport: WebSocket as never }
 });
 const pollMs = numberEnv("POLL_INTERVAL_MS", 3000);
 const maxClipSeconds = numberEnv("MAX_CLIP_SECONDS", 3600);
