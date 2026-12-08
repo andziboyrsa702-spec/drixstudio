@@ -12,4 +12,5 @@ COPY worker/src ./src
 RUN npm run build && npm prune --omit=dev
 
 ENV NODE_ENV=production
+USER node
 CMD ["npm", "start"]
