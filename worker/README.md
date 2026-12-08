@@ -47,6 +47,6 @@ present and inserts silence for clips without an audio stream. Transitions, over
 captions, separate audio tracks, effects and multi-camera edits are not represented by
 the current saved timeline and are not claimed as supported.
 
-A successful worker run requires migration 006 and migrations 001–005 to have been
+A successful worker run requires migrations 001–007 to have been
 applied to the target Supabase project. No production worker is deployed by adding
 these files to GitHub.
