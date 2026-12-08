@@ -32,17 +32,17 @@ Never put a Supabase service-role key in browser code or a `NEXT_PUBLIC_` variab
 - Browser uploads are currently limited to 100 MB per file. Larger resumable uploads are not implemented.
 - Video editor foundation: source preview, clip ordering, trim points and saved timeline metadata.
 - Authenticated export queue API and private export bucket.
-- FFmpeg worker source, Dockerfile and atomic database queue-claim RPC. The worker supports the current linear video-clip timeline and produces normalized H.264/AAC MP4 files, preserving source audio and inserting silence where a source has no audio.
+- FFmpeg worker source, Dockerfile and atomic database queue-claim RPC. The worker streams source media downloads to bounded temporary disk files and streams completed MP4 uploads to private Supabase Storage. It supports the current linear video-clip timeline and produces normalized H.264/AAC MP4 files, preserving source audio and inserting silence where a source has no audio.
 
 ## Render worker
 
 The worker is a separate service and must be deployed independently from the Next.js app. See [worker/README.md](worker/README.md) and [docs/render-worker-contract.md](docs/render-worker-contract.md). Configure its server-only Supabase credentials in the worker host's secret manager. Do not commit worker secrets.
 
-The worker is not yet deployed or connected to the live Supabase project. Its queue-claim and retry migrations (006 and 007) and all preceding migrations must be applied before it can process jobs.
+The worker source is in the repository, but a production worker service is not yet deployed. The live Supabase project has migrations 001–010 applied; a worker host still needs to be provisioned with server-only secrets and verified with a real test export.
 
 ## Supabase migrations
 
-Migrations are in `supabase/migrations`. Apply them in order to the intended project. The app does not automatically apply migrations.
+Migrations are in `supabase/migrations`. Apply migrations 001–010 in order to the intended project. The live DRIX STUDIO Supabase project has these migrations applied. The app does not automatically apply migrations.
 
 ## Current limitations
 
