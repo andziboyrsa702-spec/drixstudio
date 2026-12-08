@@ -9,7 +9,12 @@ type Project = { id: string; name: string };
 type Props = { projects: Project[]; userId: string };
 
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
-const ACCEPTED_PREFIXES = ["video/", "audio/", "image/"];
+const ACCEPTED_MIME_TYPES = new Set([
+  "video/mp4", "video/quicktime", "video/webm", "video/x-m4v",
+  "audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm",
+  "image/jpeg", "image/png", "image/webp", "image/gif"
+]);
+const ACCEPT_ATTRIBUTE = [...ACCEPTED_MIME_TYPES].join(",");
 
 function safeFilename(name: string) {
   const cleaned = name.normalize("NFKC").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-140);
@@ -41,7 +46,7 @@ export function MediaUploader({ projects, userId }: Props) {
       setError("Create a project before uploading media.");
       return;
     }
-    const invalid = selected.find(file => !ACCEPTED_PREFIXES.some(prefix => file.type.startsWith(prefix)));
+    const invalid = selected.find(file => !ACCEPTED_MIME_TYPES.has(file.type.toLowerCase()));
     if (invalid) {
       setError(`“${invalid.name}” is not a supported image, video or audio file.`);
       return;
@@ -85,6 +90,10 @@ export function MediaUploader({ projects, userId }: Props) {
       setMessage(`${uploadedCount} file${uploadedCount === 1 ? "" : "s"} uploaded to the media library.`);
       router.refresh();
     } catch (cause) {
+      if (uploadedCount > 0) {
+        setMessage(`${uploadedCount} file${uploadedCount === 1 ? "" : "s"} uploaded before the next file failed.`);
+        router.refresh();
+      }
       setError(cause instanceof Error ? cause.message : "An unexpected upload error occurred.");
     } finally {
       setBusy(false);
@@ -107,7 +116,7 @@ export function MediaUploader({ projects, userId }: Props) {
         <button className="primary-button media-pick-button" type="button" disabled={busy} onClick={() => inputRef.current?.click()}>
           <UploadCloud size={16}/>{busy ? "Uploading…" : "Choose files"}
         </button>
-        <input ref={inputRef} className="visually-hidden" type="file" accept="video/*,audio/*,image/*" multiple onChange={uploadFiles} disabled={busy}/>
+        <input ref={inputRef} className="visually-hidden" type="file" accept={ACCEPT_ATTRIBUTE} multiple onChange={uploadFiles} disabled={busy}/>
       </div>
       <p className="media-upload-hint">Images, video and audio · Maximum 100 MB per file in this first upload release. Larger/resumable uploads are planned.</p>
       {error && <p className="form-alert" role="alert">{error}</p>}
