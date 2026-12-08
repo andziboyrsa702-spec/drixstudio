@@ -192,6 +192,7 @@ async function createMainWindow() {
 
   const ready = await waitForServer(TARGET_URL, 25000);
   if (ready && mainWindow && !mainWindow.isDestroyed()) {
+    await session.defaultSession.clearCache();
     await mainWindow.loadURL(TARGET_URL);
   }
 }

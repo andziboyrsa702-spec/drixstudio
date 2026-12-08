@@ -122,7 +122,7 @@ export const DEFAULT_FX_RACK: FxSlot[] = [
   { id: "fx-flanger", type: "flanger", label: "Jet Flanger", enabled: false, mix: 0.25, param1: 0.25, param2: 0.45 },
   { id: "fx-phaser", type: "phaser", label: "4-Stage Phaser", enabled: false, mix: 0.3, param1: 0.3, param2: 0.5 },
   { id: "fx-trem", type: "tremolo", label: "Optical Tremolo", enabled: false, mix: 0.35, param1: 0.4, param2: 0.5 },
-  { id: "fx-width", type: "stereo_width", label: "Stereo Imager", enabled: true, mix: 1, param1: 0.5, param2: 0.5, param3: 100 },
+  { id: "fx-width", type: "stereo_width", label: "Stereo Imager", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 100 },
   { id: "fx-spatial", type: "spatial_3d", label: "3D Sound Direction", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 0 },
   { id: "fx-delay", type: "delay", label: "Studio Delay / Echo", enabled: false, mix: 0.22, param1: 0.32, param2: 0.38 },
   { id: "fx-reverb", type: "reverb", label: "Convolution Reverb", enabled: false, mix: 0.2, param1: 0.45, param2: 0.5 }

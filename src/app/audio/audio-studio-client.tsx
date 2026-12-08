@@ -484,7 +484,7 @@ export function AudioStudioClient({
         trimStart: 0,
         trimEnd: buffer.duration,
         offset: 0,
-        crossfadeSec: 0.05,
+        crossfadeSec: 0,
         peaks: computePeaks(buffer)
       };
       setTracks(prev => [...prev, newTrack]);
@@ -584,9 +584,25 @@ export function AudioStudioClient({
       startTime: number,
       captureRefs: boolean
     ) => {
-      if (bypassAll) {
+      const hasActiveEq = eqBands.some(b => b.enabled && (b.type === "highpass" || b.type === "lowpass" || Math.abs(b.gain) > 0.05));
+      const hasActiveDyn =
+        dynamics.compEnabled ||
+        (dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) ||
+        dynamics.humRemoval !== "off" ||
+        dynamics.plosiveFilter ||
+        dynamics.roomDenoise > 0 ||
+        dynamics.voiceIsolate ||
+        Math.abs(formantShift) > 0.2;
+      const hasActiveFx = fxRack.some(s => s.enabled);
+      const hasActiveMaster =
+        mastering.masterComp || mastering.masterLimiter || Math.abs(mastering.masterGainDb) > 0.05;
+
+      if (bypassAll || (!hasActiveEq && !hasActiveDyn && !hasActiveFx && !hasActiveMaster)) {
         sourceBus.connect(destination);
-        if (captureRefs) dspTailRef.current = sourceBus;
+        if (captureRefs) {
+          compNodeRef.current = null;
+          dspTailRef.current = sourceBus;
+        }
         return;
       }
 
@@ -916,7 +932,7 @@ export function AudioStudioClient({
     [eqBands, stopPlayback]
   );
 
-  const handleTogglePlay = useCallback(() => {
+  const handleTogglePlay = useCallback(async () => {
     if (playing) {
       stopPlayback();
       return;
@@ -924,6 +940,9 @@ export function AudioStudioClient({
     if (tracks.length === 0) return;
 
     const ctx = getAudioContext();
+    if (ctx.state === "suspended") {
+      await ctx.resume();
+    }
     const anySolo = tracks.some(t => t.solo);
     const mixBus = ctx.createGain();
 
@@ -1037,6 +1056,7 @@ export function AudioStudioClient({
       const nodes = trackNodesRef.current.get(track.id);
       if (!nodes) continue;
       const isAudible = !track.muted && (!anySolo || track.solo);
+      nodes.gain.gain.cancelScheduledValues(now);
       nodes.gain.gain.setTargetAtTime(isAudible ? track.volume : 0, now, 0.015);
       nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
     }
@@ -1294,7 +1314,7 @@ export function AudioStudioClient({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleTogglePlay}
+            onClick={() => void handleTogglePlay()}
             disabled={tracks.length === 0}
             className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
           >
