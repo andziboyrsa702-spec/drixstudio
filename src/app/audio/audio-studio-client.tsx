@@ -25,8 +25,6 @@ import {
   Square,
   Trash2,
   Upload,
-  Volume2,
-  VolumeX,
   Wand2
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -248,6 +246,10 @@ export function AudioStudioClient({
   const rtaCanvasRef = useRef<HTMLCanvasElement>(null);
   const goniometerCanvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mixBusRef = useRef<GainNode | null>(null);
+  const meterTapRef = useRef<GainNode | null>(null);
+  const dspTailRef = useRef<AudioNode | null>(null);
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode }>>(new Map());
 
   const activeTrack = useMemo(
     () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -293,6 +295,17 @@ export function AudioStudioClient({
       }
     }
     activeSourcesRef.current = [];
+    try {
+      mixBusRef.current?.disconnect();
+      dspTailRef.current?.disconnect();
+      meterTapRef.current?.disconnect();
+    } catch {
+      // ignore disconnect errors
+    }
+    mixBusRef.current = null;
+    dspTailRef.current = null;
+    meterTapRef.current = null;
+    trackNodesRef.current.clear();
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     setPlaying(false);
   }, []);
@@ -417,6 +430,7 @@ export function AudioStudioClient({
     ) => {
       if (bypassAll) {
         sourceBus.connect(destination);
+        if (captureRefs) dspTailRef.current = sourceBus;
         return;
       }
 
@@ -593,6 +607,7 @@ export function AudioStudioClient({
       }
 
       node.connect(destination);
+      if (captureRefs) dspTailRef.current = node;
     },
     [bypassAll, dynamics, eqBands, formantShift, fxRack, mastering]
   );
@@ -765,13 +780,16 @@ export function AudioStudioClient({
     splitter.connect(anR, 1);
     meterTap.connect(ctx.destination);
 
+    mixBusRef.current = mixBus;
+    meterTapRef.current = meterTap;
+    trackNodesRef.current.clear();
+
     buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
 
     const sources: AudioBufferSourceNode[] = [];
     const offset = playhead >= totalDuration - 0.05 ? 0 : playhead;
 
     for (const track of tracks) {
-      if (track.muted || (anySolo && !track.solo)) continue;
       const clipLen = Math.max(0.05, track.trimEnd - track.trimStart);
       const trackEnd = track.offset + clipLen;
       if (offset >= trackEnd) continue;
@@ -779,8 +797,9 @@ export function AudioStudioClient({
       const src = ctx.createBufferSource();
       src.buffer = track.buffer;
 
+      const isAudible = !track.muted && (!anySolo || track.solo);
       const gain = ctx.createGain();
-      gain.gain.value = track.volume;
+      gain.gain.value = isAudible ? track.volume : 0;
 
       const panner = ctx.createStereoPanner();
       panner.pan.value = track.mono ? 0 : track.pan;
@@ -788,14 +807,15 @@ export function AudioStudioClient({
       src.connect(gain);
       gain.connect(panner);
       panner.connect(mixBus);
+      trackNodesRef.current.set(track.id, { gain, panner });
 
       const delay = Math.max(0, track.offset - offset);
       const startInClip = track.trimStart + Math.max(0, offset - track.offset);
       const playLen = Math.max(0.01, track.trimEnd - startInClip);
 
-      // Apply smooth crossfade envelope
+      // Apply smooth crossfade envelope when audible
       const fade = Math.min(track.crossfadeSec, playLen / 3);
-      if (fade > 0.005) {
+      if (isAudible && fade > 0.005) {
         gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
         gain.gain.linearRampToValueAtTime(track.volume, ctx.currentTime + delay + fade);
         gain.gain.setValueAtTime(track.volume, ctx.currentTime + delay + playLen - fade);
@@ -821,6 +841,41 @@ export function AudioStudioClient({
     totalDuration,
     tracks
   ]);
+
+  // REAL-TIME LIVE DSP HOT-SWAP: every EQ, Dynamics, FX, 3D Direction, Mastering, or Bypass change
+  // updates the live audio output immediately without stopping or restarting playback!
+  useEffect(() => {
+    if (!playing || !audioCtxRef.current || !mixBusRef.current || !meterTapRef.current) return;
+    const ctx = audioCtxRef.current;
+    const mixBus = mixBusRef.current;
+    const meterTap = meterTapRef.current;
+    const timer = setTimeout(() => {
+      try {
+        mixBus.disconnect();
+        if (dspTailRef.current && dspTailRef.current !== mixBus) {
+          dspTailRef.current.disconnect();
+        }
+      } catch {
+        // ignore already disconnected nodes
+      }
+      buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
+    }, 35);
+    return () => clearTimeout(timer);
+  }, [playing, buildProcessingGraph]);
+
+  // REAL-TIME TRACK GAIN / PAN / MUTE / SOLO LIVE UPDATES
+  useEffect(() => {
+    if (!playing || !audioCtxRef.current) return;
+    const now = audioCtxRef.current.currentTime;
+    const anySolo = tracks.some(t => t.solo);
+    for (const track of tracks) {
+      const nodes = trackNodesRef.current.get(track.id);
+      if (!nodes) continue;
+      const isAudible = !track.muted && (!anySolo || track.solo);
+      nodes.gain.gain.setTargetAtTime(isAudible ? track.volume : 0, now, 0.015);
+      nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
+    }
+  }, [playing, tracks]);
 
   useEffect(() => () => stopPlayback(), [stopPlayback]);
 

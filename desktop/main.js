@@ -145,17 +145,20 @@ async function createMainWindow() {
   buildStudioMenu(mainWindow);
 
   // Grant camera, microphone, and screen capture permissions automatically for desktop studio
+  const allowedPermissions = [
+    "media",
+    "mediaKeySystem",
+    "display-capture",
+    "audioCapture",
+    "fullscreen",
+    "clipboard-read",
+    "clipboard-sanitized-write"
+  ];
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+    return allowedPermissions.includes(permission);
+  });
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    const allowed = [
-      "media",
-      "mediaKeySystem",
-      "display-capture",
-      "audioCapture",
-      "fullscreen",
-      "clipboard-read",
-      "clipboard-sanitized-write"
-    ];
-    callback(allowed.includes(permission));
+    callback(allowedPermissions.includes(permission));
   });
 
   // Enable native desktop screen capture picker for getDisplayMedia in Live Studio

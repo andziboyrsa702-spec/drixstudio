@@ -1129,6 +1129,27 @@ export function VideoEditor({
       };
       setAssets(prev => [added, ...prev]);
       setMediaTab(mType === "other" ? "video" : mType);
+      if (mType === "video" && added.url && clips.length === 0) {
+        const newClip: TimelineClip = {
+          id: crypto.randomUUID(),
+          assetId: added.id,
+          name: added.name,
+          url: added.url,
+          trimStart: 0,
+          trimEnd: 0,
+          duration: 0,
+          speed: 1,
+          transitionIn: "none",
+          transform: { ...DEFAULT_TRANSFORM },
+          chromaKey: { ...DEFAULT_CHROMA_KEY },
+          keyframes: { ...DEFAULT_KEYFRAMES },
+          color: { ...DEFAULT_COLOR_GRADE },
+          audio: { ...DEFAULT_CLIP_AUDIO }
+        };
+        setClips([newClip]);
+        setSelectedId(newClip.id);
+        setDirty(true);
+      }
       setStatus(`Imported ${file.name}`);
     } catch (err) {
       setStatus(`Import failed: ${err instanceof Error ? err.message : "Error"}`);

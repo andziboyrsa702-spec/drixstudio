@@ -9,7 +9,6 @@ import {
   Download,
   FolderPlus,
   Globe,
-  Layers,
   Mic,
   MicOff,
   Monitor,
@@ -17,8 +16,7 @@ import {
   RefreshCw,
   Smartphone,
   Square,
-  Type,
-  Video
+  Type
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
@@ -137,30 +135,72 @@ export function LiveStudioClient({
     netModeRef.current = netMode;
   }, [netMode]);
 
-  const scanDevices = useCallback(async () => {
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const vids = devices.filter(d => d.kind === "videoinput");
-      const auds = devices.filter(d => d.kind === "audioinput");
-      setVideoDevices(vids);
-      setAudioDevices(auds);
-      setCamDeviceIds(prev => [
-        prev[0] || vids[0]?.deviceId || "",
-        prev[1] || vids[1]?.deviceId || vids[0]?.deviceId || "",
-        prev[2] || vids[2]?.deviceId || "",
-        prev[3] || vids[3]?.deviceId || ""
-      ]);
-      if (!micId && auds[0]?.deviceId) setMicId(auds[0].deviceId);
-      setStatus(`Detected ${vids.length} video input(s) and ${auds.length} audio input(s).`);
-    } catch (err) {
-      setStatus(`Device scan error: ${err instanceof Error ? err.message : "Permission denied"}`);
-    }
-  }, [micId]);
+  const scanDevices = useCallback(
+    async (requestPermission = false) => {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices) {
+        setStatus(
+          "Camera API unavailable in this context. Open DRIX STUDIO on http://localhost:4000, HTTPS, or the Desktop App."
+        );
+        return;
+      }
+      try {
+        if (requestPermission && navigator.mediaDevices.getUserMedia) {
+          // Unlock OS/browser camera & microphone device labels and real deviceIds
+          try {
+            const probe = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            probe.getTracks().forEach(t => t.stop());
+          } catch {
+            try {
+              const vProbe = await navigator.mediaDevices.getUserMedia({ video: true });
+              vProbe.getTracks().forEach(t => t.stop());
+            } catch {
+              try {
+                const aProbe = await navigator.mediaDevices.getUserMedia({ audio: true });
+                aProbe.getTracks().forEach(t => t.stop());
+              } catch {
+                // proceed to enumerate whatever is visible
+              }
+            }
+          }
+        }
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const vids = devices.filter(d => d.kind === "videoinput");
+        const auds = devices.filter(d => d.kind === "audioinput");
+        setVideoDevices(vids);
+        setAudioDevices(auds);
+        setCamDeviceIds(prev => [
+          prev[0] || vids[0]?.deviceId || "",
+          prev[1] || vids[1]?.deviceId || vids[0]?.deviceId || "",
+          prev[2] || vids[2]?.deviceId || "",
+          prev[3] || vids[3]?.deviceId || ""
+        ]);
+        if (!micId && auds[0]?.deviceId) setMicId(auds[0].deviceId);
+        if (vids.length === 0) {
+          setStatus(
+            "No camera detected yet. Click 'Scan Cameras & Mics' to grant Windows camera permission, or verify your webcam isn't locked by another app."
+          );
+        } else {
+          const namedCount = vids.filter(v => v.label).length;
+          setStatus(
+            namedCount > 0
+              ? `Ready: detected ${vids.length} camera(s) and ${auds.length} microphone(s). Click CONNECT on CAM 1.`
+              : `Detected ${vids.length} camera(s). Click 'Scan Cameras & Mics' or CONNECT to unlock camera names.`
+          );
+        }
+      } catch (err) {
+        setStatus(`Device scan error: ${err instanceof Error ? err.message : "Permission denied"}`);
+      }
+    },
+    [micId]
+  );
 
   useEffect(() => {
-    void scanDevices();
+    void scanDevices(false);
+    const onChange = () => void scanDevices(false);
+    navigator.mediaDevices?.addEventListener?.("devicechange", onChange);
     const streams = camStreamRefs.current;
     return () => {
+      navigator.mediaDevices?.removeEventListener?.("devicechange", onChange);
       streams.forEach(s => s?.getTracks().forEach(t => t.stop()));
       screenStreamRef.current?.getTracks().forEach(t => t.stop());
       micStreamRef.current?.getTracks().forEach(t => t.stop());
@@ -176,25 +216,42 @@ export function LiveStudioClient({
       return;
     }
 
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus("Camera API not available. Ensure you are running on localhost, HTTPS, or DRIX Desktop.");
+      return;
+    }
+
     try {
       const devId = camDeviceIds[slot];
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: devId
-          ? { deviceId: { exact: devId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
-          : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-        audio: false
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: devId
+            ? { deviceId: { ideal: devId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+      } catch {
+        // Automatic universal fallback for built-in laptop cameras / strict drivers
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       camStreamRefs.current[slot] = stream;
       const vid = camVideoRefs.current[slot];
       if (vid) {
         vid.srcObject = stream;
         await vid.play();
       }
+      const trackLabel = stream.getVideoTracks()[0]?.label || `Camera ${slot + 1}`;
+      const settings = stream.getVideoTracks()[0]?.getSettings?.();
       setCamLive(prev => prev.map((v, i) => (i === slot ? true : v)) as [boolean, boolean, boolean, boolean]);
-      await scanDevices();
-      setStatus(`CAM ${slot + 1} live (1280×720 @ 30fps).`);
+      await scanDevices(false);
+      setStatus(
+        `CAM ${slot + 1} LIVE: ${trackLabel}${settings?.width ? ` (${settings.width}×${settings.height})` : ""}`
+      );
     } catch (err) {
-      setStatus(`CAM ${slot + 1} error: ${err instanceof Error ? err.message : "Camera busy or denied"}`);
+      setStatus(
+        `CAM ${slot + 1} error: ${err instanceof Error ? err.message : "Camera busy or Windows privacy permission denied"}`
+      );
     }
   }
 
@@ -576,7 +633,7 @@ export function LiveStudioClient({
           </button>
           <button
             type="button"
-            onClick={() => void scanDevices()}
+            onClick={() => void scanDevices(true)}
             className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[11.5px] text-[#dcdcdc] cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Scan Cameras & Mics
