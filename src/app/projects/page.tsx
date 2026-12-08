@@ -1,30 +1,59 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { Film, FolderPlus, LogOut, Plus } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { createProject, signOut } from "@/app/auth/actions";
+import { Upload } from "lucide-react";
+import { requireStudioUser } from "@/lib/studio-data";
+import { StudioShell } from "@/components/studio-shell";
+import { ProjectsClient, type ProjectSummary } from "./projects-client";
 
-type Props = { searchParams: Promise<{ error?: string; created?: string }> };
+type Props = { searchParams: Promise<{ error?: string; created?: string; new?: string }> };
 
 export default async function ProjectsPage({ searchParams }: Props) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-  const [{ data: projects, error }, params] = await Promise.all([
-    supabase.from("projects").select("id,name,description,status,updated_at").order("updated_at", { ascending: false }),
+  const { supabase, user, displayName } = await requireStudioUser();
+  const [{ data: projects, error }, { data: mediaRows }, params] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, description, status, updated_at, created_at")
+      .order("updated_at", { ascending: false }),
+    supabase.from("media_assets").select("project_id"),
     searchParams
   ]);
+
+  const counts = new Map<string, number>();
+  for (const row of mediaRows ?? []) {
+    counts.set(row.project_id, (counts.get(row.project_id) ?? 0) + 1);
+  }
+
+  const summaries: ProjectSummary[] = (projects ?? []).map(p => ({
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    status: p.status as ProjectSummary["status"],
+    updated_at: p.updated_at,
+    created_at: p.created_at,
+    mediaCount: counts.get(p.id) ?? 0
+  }));
+
   return (
-    <main className="projects-page">
-      <header className="projects-top"><Link className="brand" href="/"><span className="brand-mark">D</span><span>DRIX<span className="brand-light">STUDIO</span></span></Link><div className="projects-user"><span>{user.email}</span><form action={signOut}><button className="signout-button" type="submit"><LogOut size={15}/> Sign out</button></form></div></header>
-      <section className="projects-content">
-        <div className="eyebrow">PRODUCTION WORKSPACE</div><h1>Your projects.</h1><p className="projects-lead">Every production starts with a project. Keep your footage, edits and deliverables organised in one place.</p>
-        <div className="project-create-panel"><div className="create-icon"><FolderPlus size={22}/></div><div className="create-copy"><h2>Create a project</h2><p>Set up a home for your next production.</p></div><form action={createProject} className="project-create-form"><input name="name" placeholder="Project name" aria-label="Project name" maxLength={120} required/><input name="description" placeholder="Description (optional)" aria-label="Project description" maxLength={500}/><button className="primary-button" type="submit"><Plus size={16}/> Create project</button></form></div>
-        {params.error && <p className="form-alert">{params.error}</p>}
-        {params.created && <p className="form-success">Project created successfully.</p>}
-        <div className="projects-heading"><h2>All projects</h2><span>{projects?.length ?? 0} projects</span></div>
-        {error ? <div className="empty-state"><h3>Could not load projects</h3><p>{error.message}</p><p>Check that the Supabase migration has been applied to your project.</p></div> : projects?.length ? <div className="projects-grid">{projects.map(project=><article className="project-card" key={project.id}><div className="project-card-top"><span className="project-icon"><Film size={19}/></span><span className="project-status">{project.status}</span></div><h3>{project.name}</h3><p>{project.description || "No description added."}</p><div className="project-card-bottom"><span>Updated {new Date(project.updated_at).toLocaleDateString()}</span><Link className="project-open-editor" href={`/editor/${project.id}`}>Open editor →</Link></div></article>)}</div> : <div className="empty-state"><div className="empty-icon"><FolderPlus size={24}/></div><h3>Your production space is ready.</h3><p>Create your first project above. Your project library will appear here.</p></div>}
-      </section>
-    </main>
+    <StudioShell
+      userEmail={user.email ?? ""}
+      displayName={displayName}
+      sectionTitle="Projects"
+      sectionSubtitle="Manage sequences, production formats and launch editing workspaces"
+      actions={
+        <Link
+          href="/media"
+          className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#2c323e] bg-[#16191e] px-3 text-[12px] font-medium text-[#dce0e8] hover:border-[#3e4656]"
+        >
+          <Upload className="h-3.5 w-3.5 text-[#9aa2b1]" />
+          Import Media
+        </Link>
+      }
+    >
+      <ProjectsClient
+        projects={summaries}
+        initialShowCreate={params.new === "1"}
+        error={params.error || error?.message}
+        created={params.created === "1"}
+      />
+    </StudioShell>
   );
 }

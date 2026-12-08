@@ -1,83 +1,63 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { ArrowLeft, AudioLines, FileImage, Film, FolderOpen, Image as ImageIcon } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { MediaUploader } from "./media-uploader";
-
-type MediaAsset = {
-  id: string;
-  project_id: string;
-  object_path: string;
-  original_filename: string;
-  media_type: "video" | "audio" | "image" | "other";
-  mime_type: string | null;
-  size_bytes: number | null;
-  created_at: string;
-};
-
-function formatBytes(bytes: number | null) {
-  if (bytes === null) return "Size unavailable";
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function MediaIcon({ type }: { type: MediaAsset["media_type"] }) {
-  if (type === "video") return <Film size={18}/>;
-  if (type === "audio") return <AudioLines size={18}/>;
-  if (type === "image") return <ImageIcon size={18}/>;
-  return <FileImage size={18}/>;
-}
+import { FolderPlus } from "lucide-react";
+import { requireStudioUser } from "@/lib/studio-data";
+import { StudioShell } from "@/components/studio-shell";
+import { MediaLibraryClient, type LibraryAsset } from "./media-library-client";
 
 export default async function MediaPage() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const { supabase, user, displayName } = await requireStudioUser();
 
-  const [{ data: projects, error: projectsError }, { data: assets, error: assetsError }] = await Promise.all([
-    supabase.from("projects").select("id,name").order("name"),
-    supabase.from("media_assets").select("id,project_id,object_path,original_filename,media_type,mime_type,size_bytes,created_at").order("created_at", { ascending: false }).limit(200)
+  const [{ data: projects }, { data: assets }] = await Promise.all([
+    supabase.from("projects").select("id, name").order("updated_at", { ascending: false }),
+    supabase
+      .from("media_assets")
+      .select(
+        "id, project_id, object_path, original_filename, media_type, mime_type, size_bytes, created_at"
+      )
+      .order("created_at", { ascending: false })
+      .limit(200)
   ]);
 
   const projectList = projects ?? [];
-  const projectNames = new Map(projectList.map(project => [project.id, project.name]));
-  const media = (assets ?? []) as MediaAsset[];
-  const signed = await Promise.all(media.map(async asset => {
-    const { data } = await supabase.storage.from("project-media").createSignedUrl(asset.object_path, 60 * 60);
-    return [asset.id, data?.signedUrl ?? null] as const;
-  }));
-  const signedUrls = new Map(signed);
+  const projectMap = new Map(projectList.map(p => [p.id, p.name]));
+
+  const hydrated: LibraryAsset[] = await Promise.all(
+    (assets ?? []).map(async asset => {
+      const { data } = await supabase.storage
+        .from("project-media")
+        .createSignedUrl(asset.object_path, 3600);
+      return {
+        id: asset.id,
+        project_id: asset.project_id,
+        projectName: projectMap.get(asset.project_id) ?? "Project",
+        object_path: asset.object_path,
+        original_filename: asset.original_filename,
+        media_type: asset.media_type as LibraryAsset["media_type"],
+        mime_type: asset.mime_type,
+        size_bytes: asset.size_bytes,
+        created_at: asset.created_at,
+        signedUrl: data?.signedUrl ?? null
+      };
+    })
+  );
 
   return (
-    <main className="media-page">
-      <header className="projects-top">
-        <Link className="brand" href="/"><span className="brand-mark">D</span><span>DRIX<span className="brand-light">STUDIO</span></span></Link>
-        <Link className="media-back-link" href="/projects"><ArrowLeft size={15}/> Projects</Link>
-      </header>
-      <section className="media-content">
-        <div className="eyebrow">ASSET MANAGEMENT</div>
-        <h1>Media library.</h1>
-        <p className="projects-lead">A private home for the source footage, recordings and images used in your productions.</p>
-        {projectsError && <p className="form-alert">Could not load projects: {projectsError.message}</p>}
-        {assetsError && <p className="form-alert">Could not load media records: {assetsError.message}. Apply the Supabase database migrations first.</p>}
-        <MediaUploader projects={projectList} userId={user.id}/>
-        <div className="media-library-heading"><div><span className="section-kicker">YOUR ASSETS</span><h2>Library files</h2></div><span>{media.length} files shown · latest 200</span></div>
-        {media.length ? (
-          <div className="media-list">
-            {media.map(asset => {
-              const url = signedUrls.get(asset.id);
-              return <article className="media-row" key={asset.id}>
-                <span className="media-file-icon"><MediaIcon type={asset.media_type}/></span>
-                <div className="media-file-main"><strong title={asset.original_filename}>{asset.original_filename}</strong><span>{projectNames.get(asset.project_id) ?? "Project"} · {asset.mime_type || asset.media_type}</span></div>
-                <span className="media-file-size">{formatBytes(asset.size_bytes)}</span>
-                <span className="media-file-date">{new Date(asset.created_at).toLocaleDateString()}</span>
-                {url ? <a className="media-open-link" href={url} target="_blank" rel="noreferrer">Open file</a> : <span className="media-unavailable">Unavailable</span>}
-              </article>;
-            })}
-          </div>
-        ) : !assetsError ? (
-          <div className="empty-state media-empty-state"><div className="empty-icon"><FolderOpen size={23}/></div><h3>Your media library is empty.</h3><p>Choose a project above and upload your first source files. They will remain private to authorised project members.</p></div>
-        ) : null}
-      </section>
-    </main>
+    <StudioShell
+      userEmail={user.email ?? ""}
+      displayName={displayName}
+      sectionTitle="Media Library"
+      sectionSubtitle="Private source footage, audio stems, transparent logos and project assets"
+      actions={
+        <Link
+          href="/projects?new=1"
+          className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#2c323e] bg-[#16191e] px-3 text-[12px] font-medium text-[#dce0e8] hover:border-[#3e4656]"
+        >
+          <FolderPlus className="h-3.5 w-3.5 text-[#e0a130]" />
+          New Project
+        </Link>
+      }
+    >
+      <MediaLibraryClient projects={projectList} initialAssets={hydrated} userId={user.id} />
+    </StudioShell>
   );
 }
