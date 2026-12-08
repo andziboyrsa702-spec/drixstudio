@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-The application can create durable render jobs from a saved project timeline. This repository does **not** yet contain or deploy a production FFmpeg worker. A queued job will remain queued until a trusted worker is deployed and connected. The UI/API must never report a finished export or fabricated progress.
+The application can create durable render jobs from a saved project timeline. The FFmpeg worker is deployed as a dedicated Railway service from `main`; its container build and startup event have been verified. A full authenticated render-and-upload against real project media has not yet been verified. The UI/API must never report a finished export or fabricated progress.
 
 Supabase Edge Functions should enqueue or coordinate work, not run long FFmpeg transcodes. Run FFmpeg in a dedicated worker/container with controlled CPU, memory, disk, concurrency, and time limits.
 
@@ -38,7 +38,7 @@ The editor currently persists an array of objects shaped like:
 
 This is a first editing milestone, not a complete interchange format. It does not yet describe transitions, overlays, audio mixing, captions, effects, or multi-track timing. The worker must reject unsupported features rather than silently produce an inaccurate result.
 
-## Required worker tests before production
+## Required worker tests before production export is declared verified
 
 - Atomic claim under concurrent workers.
 - Unauthorized and cross-project asset references.
