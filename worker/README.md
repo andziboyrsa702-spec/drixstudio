@@ -29,6 +29,18 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... WORKER_ID=local-worker npm start
 
 FFmpeg and FFprobe must be installed and available on PATH.
 
+## Railway deployment
+
+The repository root contains `railway.json`, which points Railway at `worker/Dockerfile` while keeping the repository root as the Docker build context. Create a Railway service from this GitHub repository and deploy the `main` branch. Do not configure a public domain or HTTP health check: this is a background queue worker, not a web server.
+
+Set these service variables in Railway's private Variables panel:
+
+- `SUPABASE_URL` — the project URL.
+- `SUPABASE_SERVICE_ROLE_KEY` — the Supabase service-role secret; keep it only in Railway and never commit or expose it to the web app.
+- `WORKER_ID` — a unique identifier such as `drix-render-worker-1`.
+
+Optional resource controls: `MAX_SOURCE_BYTES`, `MAX_OUTPUT_BYTES`, `MAX_TOTAL_SECONDS`, `FFMPEG_TIMEOUT_MS`, `POLL_INTERVAL_MS`, and `TEMP_DIR`. Start with one worker instance and conservative limits; scale only after measuring memory, CPU, disk and export throughput.
+
 ## Container
 
 Build from the repository root:
