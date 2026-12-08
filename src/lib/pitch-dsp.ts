@@ -116,8 +116,8 @@ export type PitchCorrectionOptions = {
 };
 
 /**
- * Non-blocking chunked offline vocal pitch correction (Hann-windowed overlap-add resampling).
- * Yields to the browser event loop every batch so the UI never freezes and reports 0-100% progress.
+ * Non-blocking chunked offline vocal pitch correction using exact 50% COLA Hann overlap-add.
+ * Preserves duration and transients cleanly while pulling clear voiced frames toward the target scale.
  */
 export async function applyPitchCorrectionAsync(
   ctx: BaseAudioContext,
@@ -131,10 +131,10 @@ export async function applyPitchCorrectionAsync(
   const output = ctx.createBuffer(numChannels, length, sampleRate);
 
   const frameSize = 2048;
-  const hopSize = 512;
+  const hopSize = 1024; // Exact 50% Hann COLA overlap -> 2x faster & zero amplitude ripple
   const hann = new Float32Array(frameSize);
   for (let i = 0; i < frameSize; i++) {
-    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (frameSize - 1)));
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / frameSize));
   }
 
   const mono = input.getChannelData(0);
@@ -157,17 +157,19 @@ export async function applyPitchCorrectionAsync(
     const f0 = detectPitchAutocorrelation(frameBuf, sampleRate);
 
     let targetRatio = 1.0;
-    if (f0 !== null) {
+    if (f0 !== null && f0 >= 90 && f0 <= 950) {
       totalVoicedFrames += 1;
       const midi = hzToMidi(f0);
       const snappedMidi = quantizeMidiToScale(midi, options.rootKey, options.scale);
-      const targetMidi = midi + (snappedMidi - midi) * Math.max(0, Math.min(1, options.strength));
+      const deltaSemis = Math.max(-1.5, Math.min(1.5, snappedMidi - midi));
+      const targetMidi = midi + deltaSemis * Math.max(0, Math.min(1, options.strength));
       const desiredRatio = midiToHz(targetMidi) / f0;
-      targetRatio = Math.max(0.75, Math.min(1.33, desiredRatio));
-      if (Math.abs(targetRatio - 1) > 0.005) correctedFrames += 1;
+      targetRatio = Math.max(0.91, Math.min(1.09, desiredRatio));
+      if (Math.abs(targetRatio - 1) > 0.004) correctedFrames += 1;
     }
 
-    const alpha = Math.max(0.05, Math.min(1, options.retuneSpeed));
+    // Smooth vocal glide prevents sudden phase jumps / cutting artifacts
+    const alpha = 0.06 + Math.max(0, Math.min(1, options.retuneSpeed)) * 0.22;
     smoothedRatio = smoothedRatio + (targetRatio - smoothedRatio) * alpha;
 
     for (let ch = 0; ch < numChannels; ch++) {
@@ -189,7 +191,7 @@ export async function applyPitchCorrectionAsync(
     }
 
     stepCount += 1;
-    if (stepCount % 24 === 0) {
+    if (stepCount % 32 === 0) {
       onProgress?.(Math.min(99, Math.round((stepCount / totalSteps) * 100)));
       await new Promise(resolve => setTimeout(resolve, 0));
     }
