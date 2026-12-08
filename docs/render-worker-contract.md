@@ -11,10 +11,10 @@ Supabase Edge Functions should enqueue or coordinate work, not run long FFmpeg t
 1. Poll or claim rows in `public.render_jobs` where `status = 'queued'`, ordered by `created_at`.
 2. Claim atomically through `claim_render_job` so two workers cannot process the same job. The RPC increments `attempt_count`; abandoned running jobs become eligible for retry after a three-hour lease, with a maximum of three attempts.
 3. Read `project_id` and the immutable `input_timeline` snapshot. Resolve each referenced media asset through `public.media_assets`; verify it belongs to the same project.
-4. Obtain short-lived signed download URLs for source objects in the private `project-media` bucket. Do not make source media public.
+4. Obtain short-lived signed download URLs for source objects in the private `project-media` bucket. Stream each response to bounded temporary disk storage; do not buffer whole source files in process memory or make source media public.
 5. Validate every clip reference and trim range. Reject missing, cross-project, unsupported, or malformed inputs as failed jobs.
 6. Render to MP4 using FFmpeg in isolated temporary storage. Never interpolate user-provided strings into a shell command; pass arguments as an argv array.
-7. Upload the completed file to the private `project-exports` bucket under `<project-uuid>/<job-uuid>.mp4`.
+7. Stream the completed file from disk into the private `project-exports` bucket under `<project-uuid>/<job-uuid>.mp4`; do not read the entire export into memory.
 8. Update the job using a server-only Supabase service-role credential: set `status = 'succeeded'`, `progress = 100`, output path/MIME/size, and `finished_at`. On error, set `status = 'failed'`, a safe user-facing `error_message`, and `finished_at`.
 9. Clean temporary files and signed URLs. Apply retry limits and make uploads/updates idempotent. Migration 007 recovers abandoned jobs after the lease expires and marks jobs failed after the retry limit.
 
@@ -42,7 +42,7 @@ This is a first editing milestone, not a complete interchange format. It does no
 
 - Atomic claim under concurrent workers.
 - Unauthorized and cross-project asset references.
-- Missing source objects and expired signed URLs.
+- Missing source objects, expired signed URLs, and interrupted streaming downloads.
 - Invalid trim values and zero-length clips.
 - FFmpeg process timeout, crash, and disk exhaustion.
 - Upload interruption and duplicate retry.
