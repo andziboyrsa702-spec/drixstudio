@@ -3,7 +3,9 @@ import {
   type AspectRatio,
   type CaptionCue,
   type ClipAudioSettings,
+  type ClipChromaKey,
   type ClipColorGrade,
+  type ClipKeyframes,
   type ClipTransform,
   type OverlayLayer
 } from "./types";
@@ -15,6 +17,8 @@ export type RenderableClip = {
   speed: number;
   transitionIn: "none" | "cross-dissolve" | "dip-to-black";
   transform: ClipTransform;
+  chromaKey?: ClipChromaKey;
+  keyframes?: ClipKeyframes;
   color: ClipColorGrade;
   audio: ClipAudioSettings;
 };
@@ -148,11 +152,25 @@ export async function renderSequenceLocally(
       const vw = videoEl.videoWidth || width;
       const vh = videoEl.videoHeight || height;
       const baseScale = Math.min(width / vw, height / vh);
-      const userScale = (activeClip.transform.scale || 100) / 100;
+      const clipOutLen = Math.max(0.1, (activeClip.trimEnd - activeClip.trimStart) / (activeClip.speed || 1));
+      const elapsedInClip = Math.max(0, (videoEl.currentTime - activeClip.trimStart) / (activeClip.speed || 1));
+      const progress = Math.max(0, Math.min(1, elapsedInClip / clipOutLen));
+
+      const kf = activeClip.keyframes;
+      const effScale = kf?.enabled
+        ? activeClip.transform.scale + (kf.endScale - activeClip.transform.scale) * progress
+        : activeClip.transform.scale || 100;
+      const effX = kf?.enabled
+        ? activeClip.transform.x + (kf.endX - activeClip.transform.x) * progress
+        : activeClip.transform.x || 0;
+      const effY = kf?.enabled
+        ? activeClip.transform.y + (kf.endY - activeClip.transform.y) * progress
+        : activeClip.transform.y || 0;
+
+      const userScale = effScale / 100;
       const drawW = vw * baseScale * userScale;
       const drawH = vh * baseScale * userScale;
 
-      const elapsedInClip = Math.max(0, (videoEl.currentTime - activeClip.trimStart) / (activeClip.speed || 1));
       let fadeAlpha = (activeClip.transform.opacity ?? 100) / 100;
       if (
         (activeClip.transitionIn === "dip-to-black" || activeClip.transitionIn === "cross-dissolve") &&
@@ -163,15 +181,35 @@ export async function renderSequenceLocally(
 
       ctx.globalAlpha = fadeAlpha;
       ctx.filter = buildVideoFilterCss(activeClip.color);
-      ctx.translate(
-        width / 2 + ((activeClip.transform.x || 0) / 100) * width,
-        height / 2 + ((activeClip.transform.y || 0) / 100) * height
-      );
+      ctx.translate(width / 2 + (effX / 100) * width, height / 2 + (effY / 100) * height);
       ctx.rotate(((activeClip.transform.rotation || 0) * Math.PI) / 180);
       if (activeClip.transform.flipH) ctx.scale(-1, 1);
       ctx.drawImage(videoEl, -drawW / 2, -drawH / 2, drawW, drawH);
     }
     ctx.restore();
+
+    // Real pixel-level Chroma Key removal (green/blue screen)
+    if (activeClip.chromaKey?.enabled) {
+      const hex = activeClip.chromaKey.color.replace("#", "");
+      const kr = parseInt(hex.slice(0, 2) || "00", 16);
+      const kg = parseInt(hex.slice(2, 4) || "b1", 16);
+      const kb = parseInt(hex.slice(4, 6) || "40", 16);
+      const maxDist = Math.max(15, (activeClip.chromaKey.similarity ?? 0.22) * 255);
+      const imgData = ctx.getImageData(0, 0, width, height);
+      const px = imgData.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const dr = px[i] - kr;
+        const dg = px[i + 1] - kg;
+        const db = px[i + 2] - kb;
+        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (dist < maxDist) {
+          px[i] = 16;
+          px[i + 1] = 16;
+          px[i + 2] = 18;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
 
     // V2 Transparent PNG Logo Overlay (alpha preserved)
     if (logoImg && overlay?.layer) {

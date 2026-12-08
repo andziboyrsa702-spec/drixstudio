@@ -79,3 +79,46 @@ export function exportToVTT(cues: CaptionCue[]): string {
     .join("\n\n");
   return `WEBVTT\n\n${body}`;
 }
+
+function parseTimestampToSeconds(raw: string): number {
+  const clean = raw.trim().replace(",", ".");
+  const parts = clean.split(":").map(Number);
+  if (parts.some(n => !Number.isFinite(n))) return 0;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] ?? 0;
+}
+
+export function parseSubtitles(content: string): CaptionCue[] {
+  const normalized = content.replace(/\r\n/g, "\n").replace(/^WEBVTT[^\n]*\n+/, "").trim();
+  if (!normalized) return [];
+  const blocks = normalized.split(/\n{2,}/);
+  const cues: CaptionCue[] = [];
+
+  for (const block of blocks) {
+    const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
+    const timeIdx = lines.findIndex(l => l.includes("-->"));
+    if (timeIdx === -1) continue;
+    const [startRaw, endRaw] = lines[timeIdx].split("-->");
+    const start = Number(parseTimestampToSeconds(startRaw).toFixed(2));
+    const end = Number(parseTimestampToSeconds((endRaw || "").trim().split(/\s+/)[0] || "0").toFixed(2));
+    if (end <= start) continue;
+
+    let text = lines.slice(timeIdx + 1).join(" ").trim();
+    let speaker = "";
+    const vTag = text.match(/^<v\s+([^>]+)>([\s\S]*)$/);
+    if (vTag) {
+      speaker = vTag[1].trim();
+      text = vTag[2].replace(/<\/v>/g, "").trim();
+    } else {
+      const colonMatch = text.match(/^([A-Za-z0-9 _.-]{1,28}):\s+(.+)$/);
+      if (colonMatch) {
+        speaker = colonMatch[1].trim();
+        text = colonMatch[2].trim();
+      }
+    }
+    if (!text) continue;
+    cues.push({ id: `imp-${cues.length}-${start}`, start, end, speaker, text });
+  }
+  return cues;
+}

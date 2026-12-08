@@ -9,10 +9,12 @@ import {
   Edit3,
   ExternalLink,
   Film,
+  Folder,
   Grid2x2,
   HardDrive,
   Image as ImageIcon,
   List,
+  RefreshCw,
   Search,
   Trash2,
   UploadCloud,
@@ -20,6 +22,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatBytes, formatRelativeDate } from "@/lib/timecode";
+import { uploadResumableTus } from "@/lib/tus-upload";
 
 export type LibraryAsset = {
   id: string;
@@ -30,30 +33,37 @@ export type LibraryAsset = {
   media_type: "video" | "audio" | "image" | "other";
   mime_type: string | null;
   size_bytes: number | null;
+  folder: string;
   created_at: string;
   signedUrl: string | null;
 };
 
 type ProjectOption = { id: string; name: string };
 
-const MAX_FILE_BYTES = 100 * 1024 * 1024;
+const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB via TUS resumable
+const RESUMABLE_THRESHOLD_BYTES = 18 * 1024 * 1024; // >18 MB automatically uses TUS chunked upload
 const ACCEPTED_MIME_TYPES = new Set([
   "video/mp4",
   "video/quicktime",
   "video/webm",
   "video/x-m4v",
+  "video/x-matroska",
   "audio/mpeg",
   "audio/mp4",
   "audio/aac",
   "audio/wav",
   "audio/x-wav",
+  "audio/flac",
   "audio/ogg",
   "audio/webm",
   "image/jpeg",
   "image/png",
   "image/webp",
-  "image/gif"
+  "image/gif",
+  "image/svg+xml"
 ]);
+
+const DEFAULT_FOLDERS = ["General", "A-Roll", "B-Roll", "Audio & Music", "Graphics & Logos"];
 
 function safeFilename(name: string) {
   const cleaned = name
@@ -75,6 +85,8 @@ type UploadQueueItem = {
   id: string;
   name: string;
   size: number;
+  progress: number;
+  mode: "direct" | "resumable";
   status: "queued" | "uploading" | "done" | "error" | "cancelled";
   error?: string;
 };
@@ -90,12 +102,15 @@ export function MediaLibraryClient({
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const cancelRef = useRef(false);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const [assets, setAssets] = useState<LibraryAsset[]>(initialAssets);
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
+  const [targetFolder, setTargetFolder] = useState("General");
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
   const [bannerError, setBannerError] = useState("");
   const [bannerMessage, setBannerMessage] = useState("");
@@ -104,24 +119,69 @@ export function MediaLibraryClient({
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "video" | "audio" | "image">("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [folderFilter, setFolderFilter] = useState<string>("all");
   const [selectedAsset, setSelectedAsset] = useState<LibraryAsset | null>(null);
   const [editingName, setEditingName] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const allFolders = useMemo(() => {
+    const set = new Set(DEFAULT_FOLDERS);
+    for (const a of assets) if (a.folder) set.add(a.folder);
+    return Array.from(set);
+  }, [assets]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return assets.filter(asset => {
       if (typeFilter !== "all" && asset.media_type !== typeFilter) return false;
       if (projectFilter !== "all" && asset.project_id !== projectFilter) return false;
+      if (folderFilter !== "all" && asset.folder !== folderFilter) return false;
       if (!q) return true;
       return (
         asset.original_filename.toLowerCase().includes(q) ||
         asset.projectName.toLowerCase().includes(q) ||
+        asset.folder.toLowerCase().includes(q) ||
         (asset.mime_type || "").toLowerCase().includes(q)
       );
     });
-  }, [assets, search, typeFilter, projectFilter]);
+  }, [assets, search, typeFilter, projectFilter, folderFilter]);
+
+  async function uploadSingleObject(
+    file: File,
+    objectPath: string,
+    onPct: (pct: number) => void,
+    signal: AbortSignal
+  ) {
+    const supabase = createClient();
+    if (file.size >= RESUMABLE_THRESHOLD_BYTES) {
+      const {
+        data: { session }
+      } = await supabase.auth.getSession();
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      if (!session?.access_token || !supabaseUrl) {
+        throw new Error("Missing active session for resumable upload.");
+      }
+      await uploadResumableTus({
+        supabaseUrl,
+        accessToken: session.access_token,
+        bucketName: "project-media",
+        objectPath,
+        file,
+        signal,
+        onProgress: (up, total) => onPct(Math.round((up / Math.max(1, total)) * 100))
+      });
+    } else {
+      onPct(25);
+      const { error } = await supabase.storage.from("project-media").upload(objectPath, file, {
+        cacheControl: "3600",
+        contentType: file.type,
+        upsert: false
+      });
+      if (error) throw new Error(error.message);
+      onPct(100);
+    }
+  }
 
   async function processFiles(files: File[]) {
     setBannerError("");
@@ -133,26 +193,43 @@ export function MediaLibraryClient({
     }
 
     const validFiles: File[] = [];
-    const errors: string[] = [];
+    const notices: string[] = [];
     for (const file of files) {
       const mime = file.type.toLowerCase();
       if (!ACCEPTED_MIME_TYPES.has(mime)) {
-        errors.push(`"${file.name}" (${mime || "unknown"}) is not supported.`);
-      } else if (file.size > MAX_FILE_BYTES) {
-        errors.push(`"${file.name}" exceeds the 100 MB single-request limit.`);
-      } else {
-        validFiles.push(file);
+        notices.push(`"${file.name}" (${mime || "unknown"}) is not supported.`);
+        continue;
       }
+      if (file.size > MAX_FILE_BYTES) {
+        notices.push(`"${file.name}" exceeds the 2 GB file limit.`);
+        continue;
+      }
+      // Duplicate detection within destination project
+      const dup = assets.find(
+        a =>
+          a.project_id === targetProjectId &&
+          a.original_filename === file.name &&
+          a.size_bytes === file.size
+      );
+      if (dup && !confirm(`"${file.name}" (${formatBytes(file.size)}) already exists in this project. Upload another copy?`)) {
+        notices.push(`Skipped duplicate "${file.name}".`);
+        continue;
+      }
+      validFiles.push(file);
     }
-    if (errors.length) setBannerError(errors.join(" "));
+    if (notices.length) setBannerError(notices.join(" "));
     if (!validFiles.length) return;
 
-    cancelRef.current = false;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setUploading(true);
+
     const queue: UploadQueueItem[] = validFiles.map(file => ({
       id: crypto.randomUUID(),
       name: file.name,
       size: file.size,
+      progress: 0,
+      mode: file.size >= RESUMABLE_THRESHOLD_BYTES ? "resumable" : "direct",
       status: "queued"
     }));
     setUploadQueue(queue);
@@ -163,7 +240,7 @@ export function MediaLibraryClient({
     for (let i = 0; i < validFiles.length; i++) {
       const file = validFiles[i];
       const qItem = queue[i];
-      if (cancelRef.current) {
+      if (controller.signal.aborted) {
         setUploadQueue(prev =>
           prev.map(item => (item.id === qItem.id ? { ...item, status: "cancelled" } : item))
         );
@@ -171,19 +248,21 @@ export function MediaLibraryClient({
       }
 
       setUploadQueue(prev =>
-        prev.map(item => (item.id === qItem.id ? { ...item, status: "uploading" } : item))
+        prev.map(item => (item.id === qItem.id ? { ...item, status: "uploading", progress: 5 } : item))
       );
 
       try {
         const objectPath = `${targetProjectId}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
-        const { error: uploadError } = await supabase.storage
-          .from("project-media")
-          .upload(objectPath, file, {
-            cacheControl: "3600",
-            contentType: file.type,
-            upsert: false
-          });
-        if (uploadError) throw new Error(uploadError.message);
+        await uploadSingleObject(
+          file,
+          objectPath,
+          pct => {
+            setUploadQueue(prev =>
+              prev.map(item => (item.id === qItem.id ? { ...item, progress: pct } : item))
+            );
+          },
+          controller.signal
+        );
 
         const { data: inserted, error: metaError } = await supabase
           .from("media_assets")
@@ -195,7 +274,8 @@ export function MediaLibraryClient({
             original_filename: file.name,
             media_type: detectMediaType(file.type),
             mime_type: file.type,
-            size_bytes: file.size
+            size_bytes: file.size,
+            metadata: { folder: targetFolder }
           })
           .select(
             "id, project_id, object_path, original_filename, media_type, mime_type, size_bytes, created_at"
@@ -213,23 +293,25 @@ export function MediaLibraryClient({
 
         const projectName = projects.find(p => p.id === targetProjectId)?.name ?? "Project";
         const nextAsset: LibraryAsset = {
-          ...(inserted as Omit<LibraryAsset, "projectName" | "signedUrl">),
+          ...(inserted as Omit<LibraryAsset, "projectName" | "signedUrl" | "folder">),
           projectName,
+          folder: targetFolder,
           signedUrl: signed?.signedUrl ?? null
         };
 
         setAssets(prev => [nextAsset, ...prev]);
         setUploadQueue(prev =>
-          prev.map(item => (item.id === qItem.id ? { ...item, status: "done" } : item))
+          prev.map(item => (item.id === qItem.id ? { ...item, status: "done", progress: 100 } : item))
         );
         completed += 1;
       } catch (err) {
+        const isAbort = err instanceof DOMException && err.name === "AbortError";
         setUploadQueue(prev =>
           prev.map(item =>
             item.id === qItem.id
               ? {
                   ...item,
-                  status: "error",
+                  status: isAbort ? "cancelled" : "error",
                   error: err instanceof Error ? err.message : "Upload failed"
                 }
               : item
@@ -239,10 +321,76 @@ export function MediaLibraryClient({
     }
 
     setUploading(false);
+    abortRef.current = null;
     if (completed > 0) {
-      setBannerMessage(`Uploaded ${completed} file${completed === 1 ? "" : "s"}.`);
+      setBannerMessage(`Uploaded ${completed} file${completed === 1 ? "" : "s"} to "${targetFolder}".`);
       router.refresh();
     }
+  }
+
+  async function handleReplaceFile(asset: LibraryAsset, file: File) {
+    setReplacing(true);
+    setBannerError("");
+    setBannerMessage("");
+    try {
+      const supabase = createClient();
+      const newPath = `${asset.project_id}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
+      const controller = new AbortController();
+      await uploadSingleObject(file, newPath, () => {}, controller.signal);
+
+      const { error: dbError } = await supabase
+        .from("media_assets")
+        .update({
+          object_path: newPath,
+          original_filename: file.name,
+          media_type: detectMediaType(file.type),
+          mime_type: file.type,
+          size_bytes: file.size
+        })
+        .eq("id", asset.id);
+      if (dbError) {
+        await supabase.storage.from("project-media").remove([newPath]);
+        throw new Error(dbError.message);
+      }
+
+      // Remove old object cleanly without breaking timeline references to asset.id
+      await supabase.storage.from("project-media").remove([asset.object_path]);
+      const { data: signed } = await supabase.storage
+        .from("project-media")
+        .createSignedUrl(newPath, 3600);
+
+      const updated: LibraryAsset = {
+        ...asset,
+        object_path: newPath,
+        original_filename: file.name,
+        media_type: detectMediaType(file.type),
+        mime_type: file.type,
+        size_bytes: file.size,
+        signedUrl: signed?.signedUrl ?? null
+      };
+      setAssets(prev => prev.map(a => (a.id === asset.id ? updated : a)));
+      setSelectedAsset(updated);
+      setBannerMessage(`Replaced "${asset.original_filename}" without breaking timeline references.`);
+      router.refresh();
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : "Media replacement failed.");
+    } finally {
+      setReplacing(false);
+    }
+  }
+
+  async function handleFolderChange(asset: LibraryAsset, nextFolder: string) {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("media_assets")
+      .update({ metadata: { folder: nextFolder } })
+      .eq("id", asset.id);
+    if (error) {
+      setBannerError(`Could not update folder: ${error.message}`);
+      return;
+    }
+    setAssets(prev => prev.map(a => (a.id === asset.id ? { ...a, folder: nextFolder } : a)));
+    setSelectedAsset(prev => (prev && prev.id === asset.id ? { ...prev, folder: nextFolder } : prev));
   }
 
   async function handleRename(asset: LibraryAsset) {
@@ -299,34 +447,52 @@ export function MediaLibraryClient({
 
   return (
     <div className="mx-auto max-w-[1380px] space-y-6">
-      {/* Ingest Dropzone */}
+      {/* Resumable Ingest Dropzone */}
       <section className="rounded-xl border border-[#222222] bg-[#121212] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[14px] font-medium text-white">Upload media</h2>
             <p className="text-[12px] text-[#7a7a7a]">
-              MP4, MOV, WebM, WAV, MP3, AAC, PNG (transparent), JPG or WebP — up to 100 MB per file
+              MP4, MOV, MKV, WebM, WAV, MP3, AAC, FLAC, PNG/SVG logos — automatic TUS resumable
+              chunked uploads for large files up to 2 GB
             </p>
           </div>
-          <label className="flex items-center gap-2 text-[12px] text-[#8a8a8a]">
-            <span>Project</span>
-            <select
-              value={targetProjectId}
-              onChange={e => setTargetProjectId(e.target.value)}
-              disabled={!projects.length || uploading}
-              className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
-            >
-              {projects.length ? (
-                projects.map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="flex items-center gap-2 text-[12px] text-[#8a8a8a]">
+              <span>Project</span>
+              <select
+                value={targetProjectId}
+                onChange={e => setTargetProjectId(e.target.value)}
+                disabled={!projects.length || uploading}
+                className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12.5px] text-white"
+              >
+                {projects.length ? (
+                  projects.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No projects</option>
+                )}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-[12px] text-[#8a8a8a]">
+              <span>Folder</span>
+              <select
+                value={targetFolder}
+                onChange={e => setTargetFolder(e.target.value)}
+                disabled={uploading}
+                className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12.5px] text-white"
+              >
+                {allFolders.map(f => (
+                  <option key={f} value={f}>
+                    {f}
                   </option>
-                ))
-              ) : (
-                <option value="">No projects</option>
-              )}
-            </select>
-          </label>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         {!projects.length ? (
@@ -375,12 +541,10 @@ export function MediaLibraryClient({
               {uploading && (
                 <button
                   type="button"
-                  onClick={() => {
-                    cancelRef.current = true;
-                  }}
+                  onClick={() => abortRef.current?.abort()}
                   className="inline-flex h-8 items-center rounded-md border border-[#4a2020] bg-[#1a1010] px-3 text-[12px] text-[#f0a5a5] cursor-pointer"
                 >
-                  Cancel
+                  Cancel upload
                 </button>
               )}
             </div>
@@ -402,25 +566,38 @@ export function MediaLibraryClient({
         {uploadQueue.length > 0 && (
           <div className="mt-3 divide-y divide-[#1e1e1e] rounded-lg border border-[#222222] bg-[#0d0d0d]">
             {uploadQueue.map(item => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 px-3.5 py-2 text-[12px]"
-              >
-                <span className="truncate text-[#dcdcdc]">{item.name}</span>
-                <div className="flex shrink-0 items-center gap-3 font-mono text-[11px]">
-                  <span className="text-[#707070]">{formatBytes(item.size)}</span>
-                  <span
-                    className={
-                      item.status === "done"
-                        ? "text-[#4ec98c]"
-                        : item.status === "error"
-                          ? "text-[#e56b6f]"
-                          : "text-[#a1a1a1]"
-                    }
-                  >
-                    {item.status}
+              <div key={item.id} className="space-y-1.5 px-3.5 py-2.5 text-[12px]">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="truncate text-[#dcdcdc]">
+                    {item.name}{" "}
+                    {item.mode === "resumable" && (
+                      <span className="ml-1 font-mono text-[10px] text-[#7a7a7a]">TUS</span>
+                    )}
                   </span>
+                  <div className="flex shrink-0 items-center gap-3 font-mono text-[11px]">
+                    <span className="text-[#707070]">{formatBytes(item.size)}</span>
+                    <span
+                      className={
+                        item.status === "done"
+                          ? "text-[#4ec98c]"
+                          : item.status === "error"
+                            ? "text-[#e56b6f]"
+                            : "text-[#c4c4c4]"
+                      }
+                    >
+                      {item.status === "uploading" ? `${item.progress}%` : item.status}
+                    </span>
+                  </div>
                 </div>
+                {item.status === "uploading" && (
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-[#1f1f1f]">
+                    <div
+                      className="h-full bg-white transition-all"
+                      style={{ width: `${Math.max(4, item.progress)}%` }}
+                    />
+                  </div>
+                )}
+                {item.error && <p className="text-[11px] text-[#f0a5a5]">{item.error}</p>}
               </div>
             ))}
           </div>
@@ -444,7 +621,7 @@ export function MediaLibraryClient({
         )}
       </section>
 
-      {/* Filter & View Bar */}
+      {/* Filter & Folder Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative">
@@ -454,7 +631,7 @@ export function MediaLibraryClient({
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search media"
-              className="h-9 w-56 rounded-md border border-[#242424] bg-[#131313] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#5c5c5c] focus:border-[#444444] focus:outline-none"
+              className="h-9 w-52 rounded-md border border-[#242424] bg-[#131313] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#5c5c5c] focus:border-[#444444] focus:outline-none"
             />
           </div>
 
@@ -464,7 +641,7 @@ export function MediaLibraryClient({
                 key={t}
                 type="button"
                 onClick={() => setTypeFilter(t)}
-                className={`rounded px-3 py-1 capitalize cursor-pointer ${
+                className={`rounded px-2.5 py-1 capitalize cursor-pointer ${
                   typeFilter === t
                     ? "bg-[#262626] font-medium text-white"
                     : "text-[#808080] hover:text-[#cccccc]"
@@ -479,12 +656,26 @@ export function MediaLibraryClient({
             value={projectFilter}
             onChange={e => setProjectFilter(e.target.value)}
             aria-label="Filter by project"
-            className="h-9 rounded-md border border-[#242424] bg-[#131313] px-3 text-[12px] text-[#b8b8b8] focus:border-[#444444] focus:outline-none"
+            className="h-9 rounded-md border border-[#242424] bg-[#131313] px-3 text-[12px] text-[#b8b8b8]"
           >
             <option value="all">All projects</option>
             {projects.map(p => (
               <option key={p.id} value={p.id}>
                 {p.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={folderFilter}
+            onChange={e => setFolderFilter(e.target.value)}
+            aria-label="Filter by folder"
+            className="h-9 rounded-md border border-[#242424] bg-[#131313] px-3 text-[12px] text-[#b8b8b8]"
+          >
+            <option value="all">All folders</option>
+            {allFolders.map(f => (
+              <option key={f} value={f}>
+                {f}
               </option>
             ))}
           </select>
@@ -519,7 +710,7 @@ export function MediaLibraryClient({
         </div>
       </div>
 
-      {/* Media Browser + Slide Inspector */}
+      {/* Media Grid / Table + Inspector */}
       <div className={`grid gap-6 ${selectedAsset ? "xl:grid-cols-[1fr_360px]" : ""}`}>
         <div>
           {filtered.length === 0 ? (
@@ -527,7 +718,7 @@ export function MediaLibraryClient({
               <HardDrive className="mx-auto h-6 w-6 text-[#555555]" />
               <p className="mt-3 text-[14px] font-medium text-white">No media assets</p>
               <p className="mt-1 text-[12.5px] text-[#757575]">
-                Upload video, audio or graphic files above.
+                Upload files above or clear your active folder/type filters.
               </p>
             </div>
           ) : viewMode === "grid" ? (
@@ -566,6 +757,9 @@ export function MediaLibraryClient({
                       ) : (
                         <Film className="h-6 w-6 text-[#757575]" />
                       )}
+                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-[#b8b8b8]">
+                        <Folder className="h-2.5 w-2.5" /> {asset.folder}
+                      </span>
                       <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-[#c4c4c4]">
                         {formatBytes(asset.size_bytes)}
                       </span>
@@ -592,8 +786,8 @@ export function MediaLibraryClient({
                 <thead>
                   <tr className="border-b border-[#1f1f1f] text-[11.5px] text-[#707070]">
                     <th className="px-4 py-3 font-medium">Name</th>
+                    <th className="px-3 py-3 font-medium">Folder</th>
                     <th className="px-3 py-3 font-medium">Project</th>
-                    <th className="px-3 py-3 font-medium">Format</th>
                     <th className="px-3 py-3 font-medium">Size</th>
                     <th className="px-4 py-3 text-right font-medium">Added</th>
                   </tr>
@@ -616,15 +810,13 @@ export function MediaLibraryClient({
                           ) : (
                             <ImageIcon className="h-4 w-4 shrink-0 text-[#8a8a8a]" />
                           )}
-                          <span className="max-w-[280px] truncate font-medium text-[#efefef]">
+                          <span className="max-w-[260px] truncate font-medium text-[#efefef]">
                             {asset.original_filename}
                           </span>
                         </div>
                       </td>
+                      <td className="px-3 py-3 text-[12px] text-[#8a8a8a]">{asset.folder}</td>
                       <td className="px-3 py-3 text-[#8a8a8a]">{asset.projectName}</td>
-                      <td className="px-3 py-3 font-mono text-[11.5px] text-[#757575]">
-                        {asset.mime_type || asset.media_type}
-                      </td>
                       <td className="px-3 py-3 font-mono text-[11.5px] text-[#9a9a9a]">
                         {formatBytes(asset.size_bytes)}
                       </td>
@@ -639,7 +831,7 @@ export function MediaLibraryClient({
           )}
         </div>
 
-        {/* Clean Frame.io-Style Asset Inspector */}
+        {/* Media Inspector */}
         {selectedAsset && (
           <aside className="h-fit rounded-xl border border-[#242424] bg-[#131313]">
             <div className="flex items-center justify-between border-b border-[#1f1f1f] px-4 py-3">
@@ -725,6 +917,21 @@ export function MediaLibraryClient({
                 )}
               </div>
 
+              <label className="block space-y-1">
+                <span className="text-[11.5px] text-[#757575]">Folder / Collection</span>
+                <select
+                  value={selectedAsset.folder}
+                  onChange={e => void handleFolderChange(selectedAsset, e.target.value)}
+                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                >
+                  {allFolders.map(f => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <dl className="grid grid-cols-2 gap-3 border-t border-[#1f1f1f] pt-3.5 text-[12px]">
                 <div>
                   <dt className="text-[#6e6e6e]">Project</dt>
@@ -757,6 +964,28 @@ export function MediaLibraryClient({
                 >
                   Open in Video Editor
                 </Link>
+
+                <button
+                  type="button"
+                  disabled={replacing}
+                  onClick={() => replaceInputRef.current?.click()}
+                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#181818] text-[12px] text-[#d4d4d4] hover:border-[#444444] hover:text-white disabled:opacity-45 cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  {replacing ? "Replacing…" : "Replace media file"}
+                </button>
+                <input
+                  ref={replaceInputRef}
+                  type="file"
+                  accept={[...ACCEPTED_MIME_TYPES].join(",")}
+                  className="hidden"
+                  onChange={e => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f && selectedAsset) void handleReplaceFile(selectedAsset, f);
+                  }}
+                />
+
                 <div className="grid grid-cols-2 gap-2">
                   {selectedAsset.signedUrl && (
                     <a

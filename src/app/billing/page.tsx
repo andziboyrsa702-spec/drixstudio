@@ -3,6 +3,7 @@ import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { ENTITLEMENTS, getEntitlements, type PlanTier } from "@/lib/entitlements";
 import { formatBytes } from "@/lib/timecode";
+import { UpgradeButton } from "./upgrade-button";
 
 export default async function BillingPage() {
   const { supabase, user, displayName } = await requireStudioUser();
@@ -151,21 +152,12 @@ export default async function BillingPage() {
                     </ul>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={isCurrent || !stripeConfigured}
-                    className={`mt-5 h-8 w-full rounded-md text-[11.5px] font-semibold ${
-                      isCurrent
-                        ? "border border-[#363636] bg-[#222222] text-[#8a8a8a]"
-                        : "border border-[#363636] bg-[#222222] text-[#dedede] disabled:opacity-50"
-                    }`}
-                  >
-                    {isCurrent
-                      ? "Active Plan"
-                      : stripeConfigured
-                        ? `Upgrade to ${plan.name}`
-                        : "Configure Stripe to Upgrade"}
-                  </button>
+                  <UpgradeButton
+                    tier={plan.id}
+                    planName={plan.name}
+                    isCurrent={isCurrent}
+                    stripeConfigured={stripeConfigured}
+                  />
                 </div>
               );
             })}

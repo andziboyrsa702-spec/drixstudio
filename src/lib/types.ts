@@ -89,6 +89,28 @@ export type ClipTransform = {
   flipH: boolean;
 };
 
+export type ClipChromaKey = {
+  enabled: boolean;
+  color: string;       // hex e.g. #00b140
+  similarity: number;  // 0.05..0.55
+  blend: number;       // 0.0..0.3
+};
+
+export type ClipKeyframes = {
+  enabled: boolean;
+  endScale: number;
+  endX: number;
+  endY: number;
+};
+
+export type TimelineVersionSnapshot = {
+  id: string;
+  label: string;
+  createdAt: string;
+  clipCount: number;
+  clips: Array<{ assetId: string; trimStart: number; trimEnd: number; label?: string }>;
+};
+
 export type ClipColorGrade = {
   exposure: number;    // -100 to 100
   contrast: number;    // -100 to 100
@@ -160,6 +182,7 @@ export type SequenceMeta = {
   markers?: TimelineMarker[];
   overlays?: OverlayLayer[];
   musicTracks?: AudioTrackClip[];
+  versions?: TimelineVersionSnapshot[];
 };
 
 export type SavedTimelineItem = {
@@ -170,9 +193,25 @@ export type SavedTimelineItem = {
   speed?: number;
   transitionIn?: "none" | "cross-dissolve" | "dip-to-black";
   transform?: Partial<ClipTransform>;
+  chromaKey?: Partial<ClipChromaKey>;
+  keyframes?: Partial<ClipKeyframes>;
   color?: Partial<ClipColorGrade>;
   audio?: Partial<ClipAudioSettings>;
   sequenceMeta?: SequenceMeta;
+};
+
+export const DEFAULT_CHROMA_KEY: ClipChromaKey = {
+  enabled: false,
+  color: "#00b140",
+  similarity: 0.22,
+  blend: 0.08
+};
+
+export const DEFAULT_KEYFRAMES: ClipKeyframes = {
+  enabled: false,
+  endScale: 115,
+  endX: 0,
+  endY: 0
 };
 
 export const DEFAULT_TRANSFORM: ClipTransform = {

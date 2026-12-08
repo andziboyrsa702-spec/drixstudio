@@ -1,0 +1,69 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { ENTITLEMENTS, type PlanTier } from "@/lib/entitlements";
+
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:4000").replace(/\/$/, "");
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to manage billing." }, { status: 401 });
+  }
+
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  if (!stripeKey) {
+    return NextResponse.json(
+      { error: "Stripe billing is not configured yet. Set STRIPE_SECRET_KEY in server environment variables." },
+      { status: 503 }
+    );
+  }
+
+  let body: { tier?: PlanTier };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Valid JSON required." }, { status: 400 });
+  }
+
+  const tier = body.tier;
+  if (!tier || !(tier in ENTITLEMENTS) || tier === "starter") {
+    return NextResponse.json({ error: "Choose a paid subscription tier (creator, professional, studio)." }, { status: 400 });
+  }
+
+  const plan = ENTITLEMENTS[tier];
+  const params = new URLSearchParams({
+    mode: "subscription",
+    success_url: `${SITE_URL}/billing?checkout=success`,
+    cancel_url: `${SITE_URL}/billing?checkout=cancelled`,
+    customer_email: user.email || "",
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": "usd",
+    "line_items[0][price_data][unit_amount]": String(plan.monthlyUsd * 100),
+    "line_items[0][price_data][recurring][interval]": "month",
+    "line_items[0][price_data][product_data][name]": `DRIX STUDIO — ${plan.name}`,
+    "metadata[user_id]": user.id,
+    "metadata[plan_tier]": tier
+  });
+
+  const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${stripeKey}`,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: params.toString()
+  });
+
+  const data = (await stripeRes.json()) as { url?: string; error?: { message?: string } };
+  if (!stripeRes.ok || !data.url) {
+    return NextResponse.json(
+      { error: data.error?.message || "Could not create Stripe checkout session." },
+      { status: 502 }
+    );
+  }
+
+  return NextResponse.json({ url: data.url });
+}

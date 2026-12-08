@@ -12,7 +12,7 @@ export default async function MediaPage() {
     supabase
       .from("media_assets")
       .select(
-        "id, project_id, object_path, original_filename, media_type, mime_type, size_bytes, created_at"
+        "id, project_id, object_path, original_filename, media_type, mime_type, size_bytes, metadata, created_at"
       )
       .order("created_at", { ascending: false })
       .limit(200)
@@ -26,6 +26,9 @@ export default async function MediaPage() {
       const { data } = await supabase.storage
         .from("project-media")
         .createSignedUrl(asset.object_path, 3600);
+      const meta = (asset.metadata && typeof asset.metadata === "object"
+        ? asset.metadata
+        : {}) as Record<string, unknown>;
       return {
         id: asset.id,
         project_id: asset.project_id,
@@ -35,6 +38,7 @@ export default async function MediaPage() {
         media_type: asset.media_type as LibraryAsset["media_type"],
         mime_type: asset.mime_type,
         size_bytes: asset.size_bytes,
+        folder: typeof meta.folder === "string" && meta.folder.trim() ? meta.folder.trim() : "General",
         created_at: asset.created_at,
         signedUrl: data?.signedUrl ?? null
       };

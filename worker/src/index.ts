@@ -78,6 +78,13 @@ type SequenceMeta = {
   musicTracks?: AudioTrackClip[];
 };
 
+type ClipChromaKey = {
+  enabled?: boolean;
+  color?: string;
+  similarity?: number;
+  blend?: number;
+};
+
 type TimelineClip = {
   assetId: string;
   trimStart: number;
@@ -85,6 +92,7 @@ type TimelineClip = {
   speed: number;
   transitionIn: "none" | "cross-dissolve" | "dip-to-black";
   transform: ClipTransform;
+  chromaKey: ClipChromaKey;
   color: ClipColorGrade;
   audio: ClipAudioSettings;
   sequenceMeta?: SequenceMeta;
@@ -256,6 +264,7 @@ function parseTimeline(value: unknown): TimelineClip[] {
       speed: clamp(speedRaw, 0.25, 4),
       transitionIn: transitionRaw,
       transform: (clip.transform && typeof clip.transform === "object" ? clip.transform : {}) as ClipTransform,
+      chromaKey: (clip.chromaKey && typeof clip.chromaKey === "object" ? clip.chromaKey : {}) as ClipChromaKey,
       color: (clip.color && typeof clip.color === "object" ? clip.color : {}) as ClipColorGrade,
       audio: (clip.audio && typeof clip.audio === "object" ? clip.audio : {}) as ClipAudioSettings,
       sequenceMeta:
@@ -384,6 +393,14 @@ function buildClipVideoFilters(
     filters.push(
       `colorbalance=rm=${rm}:gm=${gm}:bm=${bm}:rs=${rs}:gs=${rs}:bs=${rs}:rh=${rh}:gh=${rh}:bh=${rh}`
     );
+  }
+
+  // Chroma key / green screen removal
+  if (clip.chromaKey?.enabled) {
+    const cleanHex = String(clip.chromaKey.color || "#00b140").replace(/[^0-9a-fA-F]/g, "").slice(0, 6) || "00b140";
+    const sim = clamp(clip.chromaKey.similarity ?? 0.22, 0.05, 0.55).toFixed(2);
+    const blend = clamp(clip.chromaKey.blend ?? 0.08, 0.0, 0.3).toFixed(2);
+    filters.push(`chromakey=0x${cleanHex}:${sim}:${blend}`);
   }
 
   // Opacity fade / Dip-to-black / Cross-dissolve transition in

@@ -50,26 +50,32 @@ import { DrixWordmark } from "@/components/studio-shell";
 import {
   buildVideoFilterCss,
   COLOR_PRESETS,
+  DEFAULT_CHROMA_KEY,
   DEFAULT_CLIP_AUDIO,
   DEFAULT_COLOR_GRADE,
+  DEFAULT_KEYFRAMES,
   DEFAULT_TRANSFORM,
   type AspectRatio,
   type AudioTrackClip,
   type CaptionCue,
   type ClipAudioSettings,
+  type ClipChromaKey,
   type ClipColorGrade,
+  type ClipKeyframes,
   type ClipTransform,
   type OverlayLayer,
   type ProjectSpecs,
   type SavedTimelineItem,
-  type TimelineMarker
+  type TimelineMarker,
+  type TimelineVersionSnapshot
 } from "@/lib/types";
 import {
   exportToSRT,
   exportToVTT,
   formatBytes,
   formatDuration,
-  formatTimecode
+  formatTimecode,
+  parseSubtitles
 } from "@/lib/timecode";
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
@@ -94,6 +100,8 @@ type TimelineClip = {
   speed: number;
   transitionIn: "none" | "cross-dissolve" | "dip-to-black";
   transform: ClipTransform;
+  chromaKey: ClipChromaKey;
+  keyframes: ClipKeyframes;
   color: ClipColorGrade;
   audio: ClipAudioSettings;
 };
@@ -166,6 +174,9 @@ export function VideoEditor({
   const [musicTracks, setMusicTracks] = useState<AudioTrackClip[]>([]);
   const [captions, setCaptions] = useState<CaptionCue[]>([]);
   const [markers, setMarkers] = useState<TimelineMarker[]>([]);
+  const [versions, setVersions] = useState<TimelineVersionSnapshot[]>([]);
+  const [transcribing, setTranscribing] = useState(false);
+  const srtInputRef = useRef<HTMLInputElement>(null);
   const [captionStyle, setCaptionStyle] = useState({
     fontSize: 18,
     position: "bottom" as "bottom" | "center" | "top",
@@ -240,6 +251,8 @@ export function VideoEditor({
           speed: item.speed ?? 1,
           transitionIn: item.transitionIn ?? "none",
           transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
+          chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
+          keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
           color: { ...DEFAULT_COLOR_GRADE, ...(item.color ?? {}) },
           audio: { ...DEFAULT_CLIP_AUDIO, ...(item.audio ?? {}) }
         }
@@ -261,6 +274,7 @@ export function VideoEditor({
       if (Array.isArray(meta.markers)) setMarkers(meta.markers);
       if (Array.isArray(meta.overlays)) setOverlays(meta.overlays);
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
+      if (Array.isArray(meta.versions)) setVersions(meta.versions);
     }
   }, [initialTimeline, initialAssets]);
 
@@ -527,6 +541,8 @@ export function VideoEditor({
       speed: 1,
       transitionIn: "none",
       transform: { ...DEFAULT_TRANSFORM },
+      chromaKey: { ...DEFAULT_CHROMA_KEY },
+      keyframes: { ...DEFAULT_KEYFRAMES },
       color: { ...DEFAULT_COLOR_GRADE },
       audio: { ...DEFAULT_CLIP_AUDIO }
     };
@@ -671,6 +687,107 @@ export function VideoEditor({
     setStatus(`Marker ${marker.label} added`);
   }
 
+  function insertFreezeFrame() {
+    if (!selected || trackState.v1Locked) return;
+    const t = Number((videoRef.current?.currentTime ?? clipTime).toFixed(2));
+    const idx = clips.findIndex(c => c.id === selected.id);
+    const freeze: TimelineClip = {
+      ...selected,
+      id: crypto.randomUUID(),
+      name: `${selected.name} · Freeze`,
+      trimStart: t,
+      trimEnd: Number(Math.min(selected.duration || t + 0.4, t + 0.35).toFixed(2)),
+      speed: 0.25,
+      audio: { ...selected.audio, muted: true }
+    };
+    const next = [...clips];
+    next.splice(idx + 1, 0, freeze);
+    commit(next, freeze.id, "Inserted freeze-frame beat");
+  }
+
+  function saveVersionSnapshot() {
+    if (!clips.length) return;
+    const snap: TimelineVersionSnapshot = {
+      id: crypto.randomUUID(),
+      label: `v${versions.length + 1} · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+      createdAt: new Date().toISOString(),
+      clipCount: clips.length,
+      clips: clips.map(c => ({
+        assetId: c.assetId,
+        trimStart: c.trimStart,
+        trimEnd: c.trimEnd,
+        label: c.name
+      }))
+    };
+    setVersions(prev => [snap, ...prev].slice(0, 12));
+    setDirty(true);
+    setStatus(`Saved version snapshot ${snap.label}`);
+  }
+
+  function restoreVersion(snap: TimelineVersionSnapshot) {
+    const assetMap = new Map(assets.map(a => [a.id, a]));
+    const restored: TimelineClip[] = snap.clips.flatMap((c, idx) => {
+      const a = assetMap.get(c.assetId);
+      if (!a?.url) return [];
+      return [
+        {
+          id: `${a.id}-v-${idx}-${Date.now()}`,
+          assetId: a.id,
+          name: c.label || a.name,
+          url: a.url,
+          trimStart: c.trimStart,
+          trimEnd: c.trimEnd,
+          duration: Math.max(c.trimEnd, 0),
+          speed: 1,
+          transitionIn: "none",
+          transform: { ...DEFAULT_TRANSFORM },
+          chromaKey: { ...DEFAULT_CHROMA_KEY },
+          keyframes: { ...DEFAULT_KEYFRAMES },
+          color: { ...DEFAULT_COLOR_GRADE },
+          audio: { ...DEFAULT_CLIP_AUDIO }
+        }
+      ];
+    });
+    if (restored.length) {
+      commit(restored, restored[0].id, `Restored snapshot ${snap.label}`);
+    }
+  }
+
+  async function runCloudTranscribe() {
+    if (!selected) return;
+    setTranscribing(true);
+    setStatus("Requesting speech-to-text transcription…");
+    try {
+      const res = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, assetId: selected.assetId })
+      });
+      const json = (await res.json()) as { captions?: CaptionCue[]; error?: string; provider?: string };
+      if (!res.ok) throw new Error(json.error || "Transcription unavailable.");
+      const imported = json.captions ?? [];
+      setCaptions(imported);
+      setDirty(true);
+      setStatus(`Transcribed ${imported.length} caption cues via ${json.provider}.`);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Transcription failed.");
+    } finally {
+      setTranscribing(false);
+    }
+  }
+
+  async function importSubtitleFile(file: File) {
+    const text = await file.text();
+    const parsed = parseSubtitles(text);
+    if (!parsed.length) {
+      setStatus("Could not parse any valid subtitle cues from that file.");
+      return;
+    }
+    setCaptions(parsed);
+    setDirty(true);
+    setStatus(`Imported ${parsed.length} caption cues from ${file.name}`);
+  }
+
   function addCaptionAtPlayhead() {
     const start = Number(sequenceTime.toFixed(2));
     const end = Number(Math.min(Math.max(sequenceDuration, start + 3), start + 3).toFixed(2));
@@ -803,6 +920,8 @@ export function VideoEditor({
         speed: clip.speed,
         transitionIn: clip.transitionIn,
         transform: clip.transform,
+        chromaKey: clip.chromaKey,
+        keyframes: clip.keyframes,
         color: clip.color,
         audio: clip.audio,
         ...(idx === 0
@@ -815,7 +934,8 @@ export function VideoEditor({
                 captionStyle,
                 markers,
                 overlays,
-                musicTracks
+                musicTracks,
+                versions
               }
             }
           : {})
@@ -849,6 +969,7 @@ export function VideoEditor({
     markers,
     overlays,
     musicTracks,
+    versions,
     projectId,
     userId
   ]);
@@ -887,6 +1008,8 @@ export function VideoEditor({
           speed: c.speed,
           transitionIn: c.transitionIn,
           transform: c.transform,
+          chromaKey: c.chromaKey,
+          keyframes: c.keyframes,
           color: c.color,
           audio: c.audio
         })),
@@ -1392,11 +1515,24 @@ export function VideoEditor({
                   playsInline
                   preload="metadata"
                   className="h-full w-full object-contain"
-                  style={{
-                    filter: buildVideoFilterCss(selected.color),
-                    opacity: selected.transform.opacity / 100,
-                    transform: `translate(${selected.transform.x}%, ${selected.transform.y}%) scale(${selected.transform.scale / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
-                  }}
+                  style={(() => {
+                    const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+                    const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
+                    const sc = selected.keyframes.enabled
+                      ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
+                      : selected.transform.scale;
+                    const tx = selected.keyframes.enabled
+                      ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
+                      : selected.transform.x;
+                    const ty = selected.keyframes.enabled
+                      ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
+                      : selected.transform.y;
+                    return {
+                      filter: buildVideoFilterCss(selected.color),
+                      opacity: selected.transform.opacity / 100,
+                      transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
+                    };
+                  })()}
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center text-[#666666]">
@@ -1695,6 +1831,142 @@ export function VideoEditor({
                       className="accent-white"
                     />
                   </label>
+
+                  {/* Motion Keyframes (Start -> End Interpolation) */}
+                  <div className="space-y-2.5 border-t border-[#1f1f1f] pt-3.5">
+                    <label className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium text-white">Keyframe motion (Start → End)</span>
+                      <input
+                        type="checkbox"
+                        checked={selected.keyframes.enabled}
+                        onChange={e =>
+                          updateSelectedClip({
+                            keyframes: { ...selected.keyframes, enabled: e.target.checked }
+                          })
+                        }
+                        className="accent-white"
+                      />
+                    </label>
+                    {selected.keyframes.enabled && (
+                      <div className="space-y-2 rounded-md border border-[#242424] bg-[#161616] p-2.5">
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-[#8a8a8a]">End scale</span>
+                            <span className="font-mono">{selected.keyframes.endScale}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={50}
+                            max={250}
+                            value={selected.keyframes.endScale}
+                            onChange={e =>
+                              updateSelectedClip({
+                                keyframes: { ...selected.keyframes, endScale: Number(e.target.value) }
+                              })
+                            }
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="space-y-1">
+                            <span className="text-[10.5px] text-[#8a8a8a]">End X%</span>
+                            <input
+                              type="number"
+                              min={-50}
+                              max={50}
+                              value={selected.keyframes.endX}
+                              onChange={e =>
+                                updateSelectedClip({
+                                  keyframes: { ...selected.keyframes, endX: Number(e.target.value) }
+                                })
+                              }
+                              className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 font-mono text-[11px]"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[10.5px] text-[#8a8a8a]">End Y%</span>
+                            <input
+                              type="number"
+                              min={-50}
+                              max={50}
+                              value={selected.keyframes.endY}
+                              onChange={e =>
+                                updateSelectedClip({
+                                  keyframes: { ...selected.keyframes, endY: Number(e.target.value) }
+                                })
+                              }
+                              className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 font-mono text-[11px]"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Green-Screen / Chroma Key Removal */}
+                  <div className="space-y-2.5 border-t border-[#1f1f1f] pt-3.5">
+                    <label className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium text-white">Chroma key (green screen)</span>
+                      <input
+                        type="checkbox"
+                        checked={selected.chromaKey.enabled}
+                        onChange={e =>
+                          updateSelectedClip({
+                            chromaKey: { ...selected.chromaKey, enabled: e.target.checked }
+                          })
+                        }
+                        className="accent-white"
+                      />
+                    </label>
+                    {selected.chromaKey.enabled && (
+                      <div className="space-y-2 rounded-md border border-[#242424] bg-[#161616] p-2.5">
+                        <label className="flex items-center justify-between text-[11px]">
+                          <span className="text-[#8a8a8a]">Key color</span>
+                          <input
+                            type="color"
+                            value={selected.chromaKey.color}
+                            onChange={e =>
+                              updateSelectedClip({
+                                chromaKey: { ...selected.chromaKey, color: e.target.value }
+                              })
+                            }
+                            className="h-6 w-8 cursor-pointer border-0 bg-transparent"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-[#8a8a8a]">Tolerance</span>
+                            <span className="font-mono">
+                              {Math.round(selected.chromaKey.similarity * 100)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={5}
+                            max={50}
+                            value={Math.round(selected.chromaKey.similarity * 100)}
+                            onChange={e =>
+                              updateSelectedClip({
+                                chromaKey: {
+                                  ...selected.chromaKey,
+                                  similarity: Number(e.target.value) / 100
+                                }
+                              })
+                            }
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={insertFreezeFrame}
+                    className="flex h-8 w-full items-center justify-center rounded-md border border-[#2c2c2c] bg-[#181818] text-[12px] text-[#d4d4d4] hover:border-[#4a4a4a] hover:text-white cursor-pointer"
+                  >
+                    Insert freeze frame at playhead
+                  </button>
                 </div>
               ) : (
                 <p className="py-10 text-center text-[12.5px] text-[#707070]">
@@ -2002,6 +2274,35 @@ export function VideoEditor({
                   </button>
                 </div>
 
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!selected || transcribing}
+                    onClick={() => void runCloudTranscribe()}
+                    className="rounded-md border border-[#303030] bg-[#1b1b1b] py-1.5 text-[11px] font-medium text-white hover:border-[#555555] disabled:opacity-40 cursor-pointer"
+                  >
+                    {transcribing ? "Transcribing…" : "Auto-transcribe"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => srtInputRef.current?.click()}
+                    className="rounded-md border border-[#2a2a2a] bg-[#161616] py-1.5 text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                  >
+                    Import .SRT / .VTT
+                  </button>
+                  <input
+                    ref={srtInputRef}
+                    type="file"
+                    accept=".srt,.vtt,text/vtt,application/x-subrip"
+                    className="hidden"
+                    onChange={e => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) void importSubtitleFile(f);
+                    }}
+                  />
+                </div>
+
                 {captions.length > 0 && (
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
@@ -2211,6 +2512,51 @@ export function VideoEditor({
                     Select a video clip on V1 to analyze pauses.
                   </p>
                 )}
+
+                {/* Project Version History & Rollback */}
+                <div className="space-y-2.5 border-t border-[#1f1f1f] pt-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-medium text-white">
+                      Version history ({versions.length})
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!clips.length}
+                      onClick={saveVersionSnapshot}
+                      className="rounded border border-[#303030] bg-[#1a1a1a] px-2 py-0.5 text-[11px] text-[#e0e0e0] hover:border-[#555555] disabled:opacity-35 cursor-pointer"
+                    >
+                      Save snapshot
+                    </button>
+                  </div>
+                  {versions.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {versions.map(v => (
+                        <div
+                          key={v.id}
+                          className="flex items-center justify-between rounded border border-[#242424] bg-[#161616] px-2.5 py-1.5 text-[11px]"
+                        >
+                          <div>
+                            <div className="font-medium text-[#e6e6e6]">{v.label}</div>
+                            <div className="font-mono text-[10px] text-[#707070]">
+                              {v.clipCount} clips
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => restoreVersion(v)}
+                            className="rounded border border-[#303030] bg-[#1f1f1f] px-2 py-0.5 text-[10.5px] text-white hover:border-[#555555] cursor-pointer"
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#707070]">
+                      Save timeline snapshots before major edits to roll back anytime.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
