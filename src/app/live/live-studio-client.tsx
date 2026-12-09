@@ -118,6 +118,9 @@ export function LiveStudioClient({
 
   // Recording & Project Save
   const [recording, setRecording] = useState(false);
+  const [rtmpOutputUrl, setRtmpOutputUrl] = useState("");
+  const [rtmpOutputLive, setRtmpOutputLive] = useState(false);
+  const [rtmpOutputStarting, setRtmpOutputStarting] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -150,6 +153,8 @@ export function LiveStudioClient({
   const auxAnalyserRefs = useRef<(AnalyserNode | null)[]>([null, null, null]);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const rtmpRecorderRef = useRef<MediaRecorder | null>(null);
+  const rtmpWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
   const chunksRef = useRef<Blob[]>([]);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeAlphaRef = useRef(1);
@@ -845,6 +850,74 @@ export function LiveStudioClient({
     recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
   }
 
+  async function startRtmpOutput() {
+    const target = rtmpOutputUrl.trim();
+    if (!/^rtmps?:\/\//i.test(target)) {
+      setStatus("Enter a valid RTMP or RTMPS ingest URL.");
+      return;
+    }
+    const desktop = (window as Window & {
+      drixDesktop?: {
+        startRtmpOutput: (url: string) => Promise<{ ok: boolean; error?: string }>;
+        writeRtmpChunk: (chunk: ArrayBuffer) => void;
+        stopRtmpOutput: () => Promise<{ ok: boolean }>;
+      };
+    }).drixDesktop;
+    if (!desktop?.startRtmpOutput) {
+      setStatus("RTMP publishing is available in DRIX STUDIO Desktop with FFmpeg installed and available on PATH.");
+      return;
+    }
+    const canvas = programCanvasRef.current;
+    if (!canvas) return;
+    setRtmpOutputStarting(true);
+    try {
+      const result = await desktop.startRtmpOutput(target);
+      if (!result.ok) throw new Error(result.error || "Could not start the FFmpeg output process.");
+      const stream = canvas.captureStream(30);
+      if (mixDestRef.current) {
+        mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+      }
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+        ? "video/webm;codecs=vp8,opus"
+        : "video/webm";
+      const recorder = new MediaRecorder(stream, { mimeType });
+      rtmpWriteQueueRef.current = Promise.resolve();
+      recorder.ondataavailable = event => {
+        if (!event.data.size) return;
+        rtmpWriteQueueRef.current = rtmpWriteQueueRef.current.then(async () => {
+          const chunk = await event.data.arrayBuffer();
+          desktop.writeRtmpChunk(chunk);
+        }).catch(error => {
+          setStatus(`RTMP transport error: ${error instanceof Error ? error.message : "Unable to forward media chunk"}`);
+        });
+      };
+      recorder.onstop = () => {
+        void rtmpWriteQueueRef.current.finally(async () => {
+          await desktop.stopRtmpOutput();
+          setRtmpOutputLive(false);
+          setStatus("RTMP output stopped.");
+        });
+      };
+      rtmpRecorderRef.current = recorder;
+      recorder.start(1000);
+      setRtmpOutputLive(true);
+      setStatus("RTMP output is publishing the Program feed and broadcast audio through the desktop FFmpeg bridge.");
+    } catch (error) {
+      await desktop.stopRtmpOutput();
+      setStatus(`RTMP start failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+    } finally {
+      setRtmpOutputStarting(false);
+    }
+  }
+
+  function stopRtmpOutput() {
+    if (rtmpRecorderRef.current?.state === "recording") {
+      rtmpRecorderRef.current.stop();
+      rtmpRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      rtmpRecorderRef.current = null;
+    }
+  }
+
   async function handleSaveRecordingToProject() {
     if (!recordedBlob || !targetProjectId) return;
     setSavingToProject(true);
@@ -955,6 +1028,35 @@ export function LiveStudioClient({
         </div>
 
         <span className="truncate text-[11.5px] text-[#8a8a8a]">{status}</span>
+      </div>
+
+      <div className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#cbd5e1]">
+            <Radio className="h-3.5 w-3.5" /> RTMP / RTMPS Program Output
+            <span className={`rounded px-1.5 py-0.5 text-[9px] ${rtmpOutputLive ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{rtmpOutputLive ? "ON AIR" : "STANDBY"}</span>
+          </div>
+          <span className="text-[9px] text-[#788497]">Desktop + FFmpeg required</span>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={rtmpOutputUrl}
+            onChange={e => setRtmpOutputUrl(e.target.value)}
+            disabled={rtmpOutputLive || rtmpOutputStarting}
+            placeholder="rtmps://ingest.example.com/app/stream-key"
+            aria-label="RTMP ingest URL and stream key"
+            className="h-9 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-3 text-[11px] text-white"
+          />
+          {rtmpOutputLive ? (
+            <button type="button" onClick={stopRtmpOutput} className="h-9 rounded bg-[#8f343a] px-4 text-[11px] font-semibold text-white">Stop Output</button>
+          ) : (
+            <button type="button" onClick={() => void startRtmpOutput()} disabled={rtmpOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{rtmpOutputStarting ? "Starting…" : "Start RTMP Output"}</button>
+          )}
+        </div>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Publishes the Program canvas and shared audio mix. The ingest URL stays in memory and is not saved to scene presets. Use a private stream key and stop output before leaving the studio.</p>
       </div>
 
       {/* MAIN BROADCAST SWITCHER LAYOUT */}
