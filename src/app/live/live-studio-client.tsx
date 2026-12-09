@@ -130,7 +130,6 @@ export function LiveStudioClient({
   const monitorGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
-  const masterCompressorRef = useRef<DynamicsCompressorNode | null>(null);
   const auxStreamRefs = useRef<(MediaStream | null)[]>([null, null, null]);
   const auxGainRefs = useRef<(GainNode | null)[]>([null, null, null]);
   const auxPanRefs = useRef<(StereoPannerNode | null)[]>([null, null, null]);
@@ -377,7 +376,6 @@ export function LiveStudioClient({
       compressor.connect(destination);
       masterGainRef.current = masterGainNode;
       monitorGainRef.current = monitorGainNode;
-      masterCompressorRef.current = compressor;
       mixDestRef.current = destination;
     }
     return mixDestRef.current;
