@@ -31,7 +31,7 @@ struct PacketHeader {
   std::uint32_t dataSize;
 };
 
-void sendVideo(NDIlib_send_instance_t sender, const PacketHeader& packet) {
+bool sendVideo(NDIlib_send_instance_t sender, const PacketHeader& packet) {
   const auto width = packet.field1;
   const auto height = packet.field2;
   const auto stride = packet.field3;
@@ -39,11 +39,11 @@ void sendVideo(NDIlib_send_instance_t sender, const PacketHeader& packet) {
       stride != width * 4ULL ||
       packet.dataSize != static_cast<std::uint64_t>(stride) * height) {
     std::cerr << "Rejected malformed or oversized video frame." << std::endl;
-    return;
+    return false;
   }
 
   std::vector<std::uint8_t> pixels(packet.dataSize);
-  if (!readExact(reinterpret_cast<char*>(pixels.data()), pixels.size())) return;
+  if (!readExact(reinterpret_cast<char*>(pixels.data()), pixels.size())) return false;
   for (std::size_t i = 0; i < pixels.size(); i += 4) {
     std::swap(pixels[i], pixels[i + 2]);
   }
@@ -61,9 +61,10 @@ void sendVideo(NDIlib_send_instance_t sender, const PacketHeader& packet) {
   frame.line_stride_in_bytes = static_cast<int>(stride);
   frame.p_metadata = nullptr;
   NDIlib_send_send_video_v2(sender, &frame);
+  return true;
 }
 
-void sendAudio(NDIlib_send_instance_t sender, const PacketHeader& packet) {
+bool sendAudio(NDIlib_send_instance_t sender, const PacketHeader& packet) {
   const auto sampleRate = packet.field1;
   const auto channels = packet.field2;
   const auto samples = packet.field3;
@@ -73,11 +74,11 @@ void sendAudio(NDIlib_send_instance_t sender, const PacketHeader& packet) {
       channels < 1 || channels > 2 || samples == 0 || samples > 8192 ||
       expectedBytes != packet.dataSize) {
     std::cerr << "Rejected malformed NDI audio packet." << std::endl;
-    return;
+    return false;
   }
 
   std::vector<float> interleaved(static_cast<std::size_t>(samples) * channels);
-  if (!readExact(reinterpret_cast<char*>(interleaved.data()), packet.dataSize)) return;
+  if (!readExact(reinterpret_cast<char*>(interleaved.data()), packet.dataSize)) return false;
 
   // NDI FLTP expects one contiguous plane per channel, not interleaved PCM.
   std::vector<float> planar(interleaved.size());
@@ -97,6 +98,7 @@ void sendAudio(NDIlib_send_instance_t sender, const PacketHeader& packet) {
   frame.channel_stride_in_bytes = static_cast<int>(samples * sizeof(float));
   frame.p_metadata = nullptr;
   NDIlib_send_send_audio_v3(sender, &frame);
+  return true;
 }
 }
 
@@ -137,15 +139,16 @@ int main(int argc, char** argv) {
     packet.type = prefix[1];
     if (!readExact(reinterpret_cast<char*>(&packet.field1), sizeof(PacketHeader) - sizeof(prefix))) break;
 
+    bool accepted = false;
     if (packet.type == kVideoPacket) {
-      sendVideo(sender, packet);
+      accepted = sendVideo(sender, packet);
     } else if (packet.type == kAudioPacket) {
-      sendAudio(sender, packet);
+      accepted = sendAudio(sender, packet);
     } else {
       std::cerr << "Rejected packet with unknown media type." << std::endl;
       break;
     }
-    if (!std::cin) break;
+    if (!accepted) break;
   }
 
   NDIlib_send_destroy(sender);
