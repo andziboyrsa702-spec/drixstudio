@@ -688,7 +688,7 @@ async function renderJob(job: RenderJob) {
       const finalArgs = ["-y", "-i", baseMaster];
       const filterParts: string[] = [];
       let vChain = "[0:v]";
-      let aChain = "[0:a]";
+      const aChain = "[0:a]";
       let nextInput = 1;
 
       if (hasOverlay && overlayLayer) {

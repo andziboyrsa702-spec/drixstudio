@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/lib/__tests__/studio-core.test.ts",
+    "test": "tsc --noEmit false --module NodeNext --moduleResolution NodeNext --target ES2022 --outDir .test-build --allowImportingTsExtensions --rewriteRelativeImportExtensions --esModuleInterop --skipLibCheck src/lib/__tests__/studio-core.test.ts && node --test .test-build/__tests__/studio-core.test.js",
     "desktop:dev": "npm --prefix desktop run start",
     "desktop:build:win": "npm --prefix desktop run dist:win"
   },

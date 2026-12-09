@@ -723,16 +723,24 @@ export function AudioStudioClient({
       if (dynamics.compEnabled) {
         if (dynamics.multiband) {
           const sum = ctx.createGain();
-          const lowLP = ctx.createBiquadFilter();
-          lowLP.type = "lowpass";
-          lowLP.frequency.value = 250;
-          const midBP = ctx.createBiquadFilter();
-          midBP.type = "bandpass";
-          midBP.frequency.value = 1200;
-          midBP.Q.value = 0.65;
-          const highHP = ctx.createBiquadFilter();
-          highHP.type = "highpass";
-          highHP.frequency.value = 3600;
+          const createLinkwitzRiley4 = (type: "lowpass" | "highpass", frequency: number) => {
+            const first = ctx.createBiquadFilter();
+            const second = ctx.createBiquadFilter();
+            for (const filter of [first, second]) {
+              filter.type = type;
+              filter.frequency.value = frequency;
+              filter.Q.value = Math.SQRT1_2;
+            }
+            first.connect(second);
+            return { input: first, output: second };
+          };
+
+          // Complementary LR4 crossovers keep the three bands phase-aligned at 250 Hz and 3.6 kHz.
+          const lowBand = createLinkwitzRiley4("lowpass", 250);
+          const midHighPass = createLinkwitzRiley4("highpass", 250);
+          const midLowPass = createLinkwitzRiley4("lowpass", 3600);
+          const highBand = createLinkwitzRiley4("highpass", 3600);
+          midHighPass.output.connect(midLowPass.input);
 
           const cLow = ctx.createDynamicsCompressor();
           const cMid = ctx.createDynamicsCompressor();
@@ -746,16 +754,16 @@ export function AudioStudioClient({
           }
           if (captureRefs) compNodeRef.current = cMid;
 
-          node.connect(lowLP);
-          lowLP.connect(cLow);
+          node.connect(lowBand.input);
+          lowBand.output.connect(cLow);
           cLow.connect(sum);
 
-          node.connect(midBP);
-          midBP.connect(cMid);
+          node.connect(midHighPass.input);
+          midLowPass.output.connect(cMid);
           cMid.connect(sum);
 
-          node.connect(highHP);
-          highHP.connect(cHigh);
+          node.connect(highBand.input);
+          highBand.output.connect(cHigh);
           cHigh.connect(sum);
           node = sum;
         } else {
