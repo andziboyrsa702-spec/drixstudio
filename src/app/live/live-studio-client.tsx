@@ -79,7 +79,9 @@ export function LiveStudioClient({
   const [micLive, setMicLive] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
   const [micGain, setMicGain] = useState(1.0);
+  const [micPan, setMicPan] = useState(0);
   const [peakLevel, setPeakLevel] = useState(0);
+  const [micPeakDb, setMicPeakDb] = useState(-60);
   const [clipping, setClipping] = useState(false);
 
   // Switcher & Graphics (DRIX Dual-Bus PVW -> PGM + Broadcast Bitrate/FPS)
@@ -114,6 +116,7 @@ export function LiveStudioClient({
   const micStreamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micGainNodeRef = useRef<GainNode | null>(null);
+  const micPanNodeRef = useRef<StereoPannerNode | null>(null);
   const micDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
 
@@ -362,15 +365,19 @@ export function LiveStudioClient({
       const src = ctx.createMediaStreamSource(stream);
       const gain = ctx.createGain();
       gain.gain.value = micMuted ? 0 : micGain;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = micPan;
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
       const dest = ctx.createMediaStreamDestination();
 
       src.connect(gain);
-      gain.connect(analyser);
-      gain.connect(dest);
+      gain.connect(pan);
+      pan.connect(analyser);
+      pan.connect(dest);
 
       micGainNodeRef.current = gain;
+      micPanNodeRef.current = pan;
       analyserRef.current = analyser;
       micDestRef.current = dest;
       setMicLive(true);
@@ -385,6 +392,10 @@ export function LiveStudioClient({
       micGainNodeRef.current.gain.value = micMuted ? 0 : micGain;
     }
   }, [micGain, micMuted]);
+
+  useEffect(() => {
+    if (micPanNodeRef.current) micPanNodeRef.current.pan.value = micPan;
+  }, [micPan]);
 
   const switchScene = useCallback(
     (next: SceneMode, overrideTransition?: TransitionType) => {
@@ -536,6 +547,7 @@ export function LiveStudioClient({
           if (d > maxDev) maxDev = d;
         }
         setPeakLevel(Math.min(100, Math.round(maxDev * 140)));
+        setMicPeakDb(maxDev > 0 ? Math.max(-60, 20 * Math.log10(maxDev)) : -60);
         setClipping(maxDev > 0.94);
 
         const wc = waveCanvasRef.current;
@@ -1038,10 +1050,31 @@ export function LiveStudioClient({
               <canvas ref={waveCanvasRef} width={320} height={44} className="h-11 w-full" />
             </div>
 
+            <div className="space-y-1.5 rounded border border-[#2c3442] bg-[#11151b] px-2.5 py-2">
+              <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8791a1]">
+                <span>MIC POST-GAIN PEAK</span>
+                <span className={clipping ? "text-[#ef6b70]" : "text-[#d4dbe5]"}>
+                  {micPeakDb <= -59 ? "-∞" : micPeakDb.toFixed(1)} dBFS
+                </span>
+              </div>
+              <div className="flex h-2.5 items-center gap-px overflow-hidden rounded-sm bg-[#080b0f]">
+                {Array.from({ length: 40 }, (_, i) => {
+                  const active = i < Math.round(peakLevel * 0.4);
+                  const warning = i >= 28;
+                  return (
+                    <span
+                      key={i}
+                      className={`h-full flex-1 ${active ? (clipping ? "bg-[#e5484d]" : warning ? "bg-[#d4a44c]" : "bg-[#7eaa98]") : "bg-transparent"}`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
             <label className="block space-y-1">
               <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
                 <span>Mic Input Gain</span>
-                <span className="font-mono text-white">{Math.round(micGain * 100)}%</span>
+                <span className="font-mono text-white">{micGain.toFixed(2)}×</span>
               </div>
               <input
                 type="range"
@@ -1049,6 +1082,21 @@ export function LiveStudioClient({
                 max={200}
                 value={Math.round(micGain * 100)}
                 onChange={e => setMicGain(Number(e.target.value) / 100)}
+                className="studio-slider w-full"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                <span>Mic Pan</span>
+                <span className="font-mono text-white">{micPan === 0 ? "C" : micPan < 0 ? `L${Math.round(Math.abs(micPan) * 100)}` : `R${Math.round(micPan * 100)}`}</span>
+              </div>
+              <input
+                type="range"
+                min={-100}
+                max={100}
+                value={Math.round(micPan * 100)}
+                onChange={e => setMicPan(Number(e.target.value) / 100)}
                 className="studio-slider w-full"
               />
             </label>
