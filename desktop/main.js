@@ -19,6 +19,7 @@ let mainWindow = null;
 let serverProcess = null;
 let rtspProcess = null;
 let rtmpProcess = null;
+let ndiProcess = null;
 
 function pingUrl(urlStr) {
   return new Promise(resolve => {
@@ -197,6 +198,110 @@ async function createMainWindow() {
     await mainWindow.loadURL(TARGET_URL);
   }
 }
+
+// Native NDI sender process. The SDK helper is built separately against the official NDI SDK.
+ipcMain.handle("drix:start-ndi-output", async (_evt, sourceName) => {
+  if (typeof sourceName !== "string" || !sourceName.trim() || sourceName.trim().length > 253) {
+    return { ok: false, error: "Enter an NDI source name up to 253 characters." };
+  }
+  if (ndiProcess) return { ok: false, error: "An NDI sender is already running." };
+
+  const helperPath = path.join(__dirname, "native", "bin", "DRIX-NDI-Sender.exe");
+  if (!fs.existsSync(helperPath)) {
+    return { ok: false, error: "The native NDI sender is not installed. Build desktop/native/ndi with the official NDI SDK; see its README." };
+  }
+
+  return await new Promise(resolve => {
+    const child = spawn(helperPath, [sourceName.trim()], {
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "pipe"]
+    });
+    ndiProcess = child;
+    let stdoutBuffer = "";
+    let settled = false;
+    const startupTimeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        try { child.kill("SIGTERM"); } catch {}
+        if (ndiProcess === child) ndiProcess = null;
+        resolve({ ok: false, error: "NDI sender startup timed out. Check the NDI runtime DLLs beside the helper." });
+      }
+    }, 10000);
+
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", data => {
+      stdoutBuffer += data;
+      if (stdoutBuffer.includes("READY") && !settled) {
+        settled = true;
+        clearTimeout(startupTimeout);
+        resolve({ ok: true });
+      }
+    });
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", data => {
+      const message = String(data).trim();
+      if (message && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("drix:ndi-status", message.slice(-400));
+      }
+    });
+    child.once("error", error => {
+      clearTimeout(startupTimeout);
+      if (ndiProcess === child) ndiProcess = null;
+      if (!settled) {
+        settled = true;
+        resolve({ ok: false, error: error.message });
+      }
+    });
+    child.on("close", code => {
+      clearTimeout(startupTimeout);
+      if (ndiProcess === child) ndiProcess = null;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("drix:ndi-status", code === 0 ? "NDI sender stopped." : `NDI sender exited with code ${code}.`);
+      }
+      if (!settled) {
+        settled = true;
+        resolve({ ok: false, error: "NDI sender exited before becoming ready. Check the SDK runtime." });
+      }
+    });
+  });
+});
+
+ipcMain.on("drix:ndi-frame", (_evt, frameData, width, height) => {
+  if (!ndiProcess?.stdin?.writable || !(frameData instanceof ArrayBuffer)) return;
+  if (!Number.isInteger(width) || !Number.isInteger(height) ||
+      width < 1 || height < 1 || width > 3840 || height > 2160) return;
+  const pixels = Buffer.from(frameData);
+  if (pixels.length !== width * height * 4 || ndiProcess.stdin.writableLength > 16 * 1024 * 1024) return;
+
+  const header = Buffer.allocUnsafe(20);
+  header.writeUInt32LE(0x44524958, 0);
+  header.writeUInt32LE(width, 4);
+  header.writeUInt32LE(height, 8);
+  header.writeUInt32LE(width * 4, 12);
+  header.writeUInt32LE(pixels.length, 16);
+  try {
+    ndiProcess.stdin.write(header);
+    ndiProcess.stdin.write(pixels);
+  } catch {}
+});
+
+ipcMain.handle("drix:stop-ndi-output", async () => {
+  const child = ndiProcess;
+  if (!child) return { ok: true };
+  try {
+    child.stdin?.end();
+    setTimeout(() => {
+      if (ndiProcess === child) {
+        try { child.kill("SIGTERM"); } catch {}
+        ndiProcess = null;
+      }
+    }, 5000);
+  } catch {
+    try { child.kill("SIGTERM"); } catch {}
+    ndiProcess = null;
+  }
+  return { ok: true };
+});
 
 // Native FFmpeg RTMP publisher. MediaRecorder WebM chunks arrive over a narrow IPC bridge.
 ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
