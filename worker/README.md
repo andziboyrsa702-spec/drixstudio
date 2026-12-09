@@ -67,7 +67,7 @@ linear V1 edits; the editor routes layered or non-linear timelines to Cloud FFmp
 Export so it does not silently flatten the arrangement.
 
 The current worker still does not reproduce every editor feature. In particular,
-per-track visibility/solo state, animated keyframes, full opacity compositing,
+per-track solo state, animated keyframes, full opacity compositing,
 transition overlaps, advanced audio automation and all effect types require further
 pipeline work.
 
