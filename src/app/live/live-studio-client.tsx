@@ -676,6 +676,7 @@ export function LiveStudioClient({
 
   useEffect(() => {
     let active = true;
+    let supabaseClient: ReturnType<typeof createClient> | null = null;
     let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
     void (async () => {
       let localPresets: ScenePreset[] = [];
@@ -686,6 +687,7 @@ export function LiveStudioClient({
 
       try {
         const supabase = createClient();
+        supabaseClient = supabase;
         const { data, error } = await supabase
           .from("live_scene_presets")
           .select("id,preset")
@@ -732,7 +734,7 @@ export function LiveStudioClient({
     })();
     return () => {
       active = false;
-      if (channel) void createClient().removeChannel(channel);
+      if (channel && supabaseClient) void supabaseClient.removeChannel(channel);
     };
   }, [persistScenePresets, userId]);
 
