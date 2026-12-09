@@ -400,7 +400,10 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
         }
         if (message.startsWith("frame=")) {
           const frames = Number(message.slice("frame=".length));
-          if (Number.isFinite(frames) && frames >= 0) rtmpStats.outputFrames = frames;
+          if (Number.isFinite(frames) && frames >= 0) {
+            rtmpStats.outputFrames = frames;
+            sendRtmpStatus("publishing", `FFmpeg is encoding Program output · ${frames} frames.`);
+          }
           continue;
         }
         const lower = message.toLowerCase();
