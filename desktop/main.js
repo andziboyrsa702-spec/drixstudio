@@ -332,6 +332,8 @@ ipcMain.handle("drix:stop-ndi-output", async () => {
 let rtmpStopping = false;
 let rtmpWriteBlocked = false;
 let rtmpLastError = "";
+let rtmpStatsTimer = null;
+let rtmpStats = { bytesSent: 0, droppedChunks: 0, lastBytes: 0, lastAt: 0 };
 
 function sendRtmpStatus(state, detail = "") {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -400,6 +402,17 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
 
     child.once("spawn", () => {
       clearTimeout(startupTimeout);
+      rtmpStats.lastAt = Date.now();
+      rtmpStatsTimer = setInterval(() => {
+        if (rtmpProcess !== child) return;
+        const now = Date.now();
+        const elapsed = Math.max(1, now - rtmpStats.lastAt);
+        const delta = Math.max(0, rtmpStats.bytesSent - rtmpStats.lastBytes);
+        const kbps = Math.round((delta * 8) / elapsed);
+        sendRtmpStatus("stats", `Throughput ${kbps} kbps · ${rtmpStats.droppedChunks} dropped chunks · ${(rtmpStats.bytesSent / (1024 * 1024)).toFixed(1)} MB sent`);
+        rtmpStats.lastBytes = rtmpStats.bytesSent;
+        rtmpStats.lastAt = now;
+      }, 2000);
       if (!startupSettled) {
         startupSettled = true;
         sendRtmpStatus("connecting", "FFmpeg started; waiting for ingest connection.");
@@ -420,6 +433,7 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
 
     child.once("close", (code, signal) => {
       clearTimeout(startupTimeout);
+      if (rtmpStatsTimer) { clearInterval(rtmpStatsTimer); rtmpStatsTimer = null; }
       if (rtmpProcess === child) rtmpProcess = null;
       if (rtmpStopping) {
         sendRtmpStatus("stopped", "RTMP publisher stopped.");
@@ -437,9 +451,19 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
 
 ipcMain.on("drix:rtmp-chunk", (_evt, chunk) => {
   const child = rtmpProcess;
-  if (!child?.stdin?.writable || !(chunk instanceof ArrayBuffer)) return;
+  if (!child?.stdin?.writable || !(chunk instanceof ArrayBuffer)) {
+    if (rtmpProcess) rtmpStats.droppedChunks++;
+    return;
+  }
+  const media = Buffer.from(chunk);
+  if (child.stdin.writableLength > 8 * 1024 * 1024) {
+    rtmpStats.droppedChunks++;
+    sendRtmpStatus("backpressure", "Input queue exceeded 8 MB; dropping a media chunk to protect latency.");
+    return;
+  }
   try {
-    const accepted = child.stdin.write(Buffer.from(chunk));
+    const accepted = child.stdin.write(media);
+    rtmpStats.bytesSent += media.length;
     if (!accepted && !rtmpWriteBlocked) {
       rtmpWriteBlocked = true;
       sendRtmpStatus("backpressure", "Publisher input is congested; media chunks may be delayed.");
