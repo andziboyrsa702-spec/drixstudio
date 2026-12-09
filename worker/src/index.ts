@@ -502,14 +502,19 @@ async function renderJob(job: RenderJob) {
     const { width, height } = resolveDimensions(meta?.resolution, meta?.aspectRatio);
     const fps = [24, 25, 30, 50, 60].includes(meta?.fps ?? 30) ? (meta?.fps as number) : 30;
 
-    const totalDuration = clips.reduce(
+    const musicTracks = (meta?.musicTracks ?? []).filter(track => track.assetId && !track.muted);
+    const videoEnd = clips.reduce(
       (end, clip) => Math.max(end, clip.startTime + (clip.trimEnd - clip.trimStart) / clip.speed),
       0
     );
+    const audioEnd = musicTracks.reduce(
+      (end, track) => Math.max(end, (track.startTime ?? 0) + (track.duration ?? 0)),
+      0
+    );
+    const totalDuration = Math.max(videoEnd, audioEnd);
     if (totalDuration > maxTotalSeconds) throw new Error("The sequence exceeds the maximum export duration.");
 
     const overlayLayer = meta?.overlays?.[0];
-    const musicTracks = (meta?.musicTracks ?? []).filter(track => track.assetId && !track.muted);
     const assetIds = [
       ...new Set([
         ...clips.map(clip => clip.assetId),
