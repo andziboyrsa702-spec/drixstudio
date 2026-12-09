@@ -986,43 +986,32 @@ export function LiveStudioClient({
               </div>
             </div>
 
-            <div className="studio-well relative p-3">
-              <div className="relative aspect-video w-full overflow-hidden rounded border border-[#2c3442] bg-black">
-                <canvas
-                  ref={programCanvasRef}
-                  width={1280}
-                  height={720}
-                  className="h-full w-full"
-                />
-                {netMode === "iframe" && netEmbedUrl && scene === "net" && (
-                  <iframe
-                    src={netEmbedUrl}
-                    title="VDO.Ninja Remote Camera"
-                    allow="camera; microphone; autoplay; fullscreen; display-capture"
-                    className="absolute inset-0 h-full w-full border-0 bg-black"
-                  />
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 border-t border-[#2a313f] bg-[#151a22] p-3 md:grid-cols-2">
+            <div className="studio-well grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8fd9b2]">
                   <span>Preview · PVW</span>
                   <span className="font-mono">{previewScene.toUpperCase()}</span>
                 </div>
-                <div className="aspect-video overflow-hidden rounded border border-[#286346] bg-black">
+                <div className="relative aspect-video w-full overflow-hidden rounded border border-[#286346] bg-black">
                   <canvas ref={previewCanvasRef} width={640} height={360} className="h-full w-full" />
                 </div>
-                <p className="text-[9px] text-[#7f8b9e]">Queued source · not included in program recording until taken.</p>
+                <p className="text-[9px] text-[#7f8b9e]">Queued source · not on air until taken.</p>
               </div>
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#ef777c]">
                   <span>Program · PGM</span>
                   <span className="font-mono">{scene.toUpperCase()}</span>
                 </div>
-                <div className="aspect-video overflow-hidden rounded border border-[#71383c] bg-black">
-                  <div className="flex h-full items-center justify-center text-[10px] text-[#7f8b9e]">Live output is shown above</div>
+                <div className="relative aspect-video w-full overflow-hidden rounded border border-[#71383c] bg-black">
+                  <canvas ref={programCanvasRef} width={1280} height={720} className="h-full w-full" />
+                  {netMode === "iframe" && netEmbedUrl && scene === "net" && (
+                    <iframe
+                      src={netEmbedUrl}
+                      title="VDO.Ninja Remote Camera"
+                      allow="camera; microphone; autoplay; fullscreen; display-capture"
+                      className="absolute inset-0 h-full w-full border-0 bg-black"
+                    />
+                  )}
                 </div>
                 <p className="text-[9px] text-[#7f8b9e]">On-air source · captured by the recording pipeline.</p>
               </div>
