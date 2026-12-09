@@ -346,11 +346,13 @@ export function VideoEditor({
     const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
     return (["V1", "V2", "V3"] as const)
       .filter(trackId => trackVisibility[trackId])
-      .map(trackId => clips
-        .filter(clip => clip.trackId === trackId && sequenceTime >= clip.startTime &&
-          sequenceTime < clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)))
-        .sort((left, right) => left.startTime - right.startTime)
-        .at(-1))
+      .map(trackId => {
+        const activeOnTrack = clips
+          .filter(clip => clip.trackId === trackId && sequenceTime >= clip.startTime &&
+            sequenceTime < clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)))
+          .sort((left, right) => left.startTime - right.startTime);
+        return activeOnTrack[activeOnTrack.length - 1];
+      })
       .filter((clip): clip is TimelineClip => Boolean(clip) && clip.id !== selectedId);
   }, [clips, sequenceTime, selectedId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
@@ -1903,7 +1905,6 @@ export function VideoEditor({
                   playsInline
                   preload="metadata"
                   className="absolute inset-0 h-full w-full object-contain"
-                  style={{ zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3, ...( (() => {
                   style={(() => {
                     const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
                     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
@@ -1917,11 +1918,12 @@ export function VideoEditor({
                       ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
                       : selected.transform.y;
                     return {
+                      zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
                       filter: compareGrade ? "none" : buildVideoFilterCss(selected.color),
                       opacity: selected.transform.opacity / 100,
                       transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
                     };
-                  })() ) }}
+                  })()}
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center text-[#666666]">
