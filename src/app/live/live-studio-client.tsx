@@ -121,6 +121,8 @@ export function LiveStudioClient({
   const [rtmpOutputUrl, setRtmpOutputUrl] = useState("");
   const [rtmpOutputLive, setRtmpOutputLive] = useState(false);
   const [rtmpOutputStarting, setRtmpOutputStarting] = useState(false);
+  const [rtmpConnectionState, setRtmpConnectionState] = useState("standby");
+  const [rtmpConnectionDetail, setRtmpConnectionDetail] = useState("");
   const [ndiSourceName, setNdiSourceName] = useState("DRIX STUDIO Program");
   const [ndiOutputLive, setNdiOutputLive] = useState(false);
   const [ndiOutputStarting, setNdiOutputStarting] = useState(false);
@@ -252,9 +254,18 @@ export function LiveStudioClient({
         setStatus(`NDI: ${message}`);
       }
     });
-    const unsubscribe = desktop?.onRtmpStatus?.(message => {
-      if (message.toLowerCase().includes("error") || message.toLowerCase().includes("failed")) {
-        setStatus(`RTMP: ${message}`);
+    const unsubscribe = desktop?.onRtmpStatus?.(event => {
+      const state = typeof event === "string" ? "diagnostic" : event.state;
+      const detail = typeof event === "string" ? event : event.detail;
+      setRtmpConnectionState(state || "diagnostic");
+      if (detail) setRtmpConnectionDetail(detail);
+      if (state === "disconnected" || state === "error") {
+        setRtmpOutputLive(false);
+        setStatus(`RTMP disconnected: ${detail || "Publisher process stopped."} Stop the recorder and restart output to reconnect.`);
+      } else if (state === "connection-error" || state === "transport-error" || state === "backpressure") {
+        setStatus(`RTMP ${state}: ${detail}`);
+      } else if (state === "publishing") {
+        setStatus("RTMP publisher is sending media.");
       }
     });
     return () => { unsubscribe?.(); unsubscribeNdi?.(); };
@@ -1001,7 +1012,9 @@ export function LiveStudioClient({
       rtmpRecorderRef.current = recorder;
       recorder.start(1000);
       setRtmpOutputLive(true);
-      setStatus("RTMP output is publishing the Program feed and broadcast audio through the desktop FFmpeg bridge.");
+      setRtmpConnectionState("connecting");
+      setRtmpConnectionDetail("FFmpeg started; waiting for ingest connection.");
+      setStatus("RTMP publisher started. Waiting for the ingest server to accept the stream.");
     } catch (error) {
       await desktop.stopRtmpOutput();
       setStatus(`RTMP start failed: ${error instanceof Error ? error.message : "Unknown error"}`);
@@ -1203,10 +1216,11 @@ export function LiveStudioClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#cbd5e1]">
             <Radio className="h-3.5 w-3.5" /> RTMP / RTMPS Program Output
-            <span className={`rounded px-1.5 py-0.5 text-[9px] ${rtmpOutputLive ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{rtmpOutputLive ? "ON AIR" : "STANDBY"}</span>
+            <span className={`rounded px-1.5 py-0.5 text-[9px] ${rtmpConnectionState === "publishing" ? "bg-[#173b2c] text-[#8fd9b2]" : rtmpConnectionState === "disconnected" || rtmpConnectionState === "error" || rtmpConnectionState === "connection-error" ? "bg-[#512b30] text-[#f0a0a6]" : "bg-[#252b35] text-[#aeb8c8]"}`}>{rtmpConnectionState === "publishing" ? "PUBLISHING" : rtmpConnectionState.toUpperCase()}</span>
           </div>
           <span className="text-[9px] text-[#788497]">Desktop + FFmpeg required</span>
         </div>
+        {rtmpConnectionDetail ? <p className="text-[9px] leading-relaxed text-[#8995a8]">{rtmpConnectionDetail}</p> : null}
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             type="password"
