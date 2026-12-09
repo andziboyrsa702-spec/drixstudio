@@ -160,6 +160,7 @@ export type AudioTrackClip = {
   id: string;
   assetId: string;
   name: string;
+  trackId?: "A1" | "A2" | "A3";
   startTime: number;
   duration: number;
   volume: number;
