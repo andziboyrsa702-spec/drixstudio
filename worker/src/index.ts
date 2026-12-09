@@ -50,6 +50,8 @@ type CaptionCue = {
 
 type OverlayLayer = {
   assetId: string;
+  startTime?: number;
+  endTime?: number;
   x?: number;
   y?: number;
   scale?: number;
@@ -79,6 +81,14 @@ type SequenceMeta = {
   };
   overlays?: OverlayLayer[];
   musicTracks?: AudioTrackClip[];
+  trackStates?: {
+    v1Visible?: boolean;
+    v2Visible?: boolean;
+    v3Visible?: boolean;
+    a1Muted?: boolean;
+    a2Muted?: boolean;
+    a3Muted?: boolean;
+  };
 };
 
 type ClipChromaKey = {
@@ -502,6 +512,7 @@ async function renderJob(job: RenderJob) {
     const { width, height } = resolveDimensions(meta?.resolution, meta?.aspectRatio);
     const fps = [24, 25, 30, 50, 60].includes(meta?.fps ?? 30) ? (meta?.fps as number) : 30;
 
+    const trackStates = meta?.trackStates ?? {};
     const musicTracks = (meta?.musicTracks ?? []).filter(track => track.assetId && !track.muted);
     const videoEnd = clips.reduce(
       (end, clip) => Math.max(end, clip.startTime + (clip.trimEnd - clip.trimStart) / clip.speed),
@@ -608,12 +619,20 @@ async function renderJob(job: RenderJob) {
       const nextVideoLabel = `composite_${i + 1}`;
       const audioLabel = `clip_audio_${i}`;
       const delayMs = Math.round(start * 1000);
+      const trackVisible = clip.trackId === "V1"
+        ? trackStates.v1Visible !== false
+        : clip.trackId === "V2" ? trackStates.v2Visible !== false : trackStates.v3Visible !== false;
+      if (trackVisible) {
+        filterParts.push(
+          `[${inputIndex}:v]setpts=PTS-STARTPTS+${start.toFixed(4)}/TB[${videoLabel}]`,
+          `${videoChain}[${videoLabel}]overlay=eof_action=pass:shortest=0:enable='between(t,${start.toFixed(4)},${end.toFixed(4)})'[${nextVideoLabel}]`
+        );
+        videoChain = `[${nextVideoLabel}]`;
+      }
+      const clipAudioVolume = trackStates.a1Muted ? 0 : 1;
       filterParts.push(
-        `[${inputIndex}:v]setpts=PTS-STARTPTS+${start.toFixed(4)}/TB[${videoLabel}]`,
-        `${videoChain}[${videoLabel}]overlay=eof_action=pass:shortest=0:enable='between(t,${start.toFixed(4)},${end.toFixed(4)})'[${nextVideoLabel}]`,
-        `[${inputIndex}:a]asetpts=PTS-STARTPTS,adelay=${delayMs}|${delayMs}[${audioLabel}]`
+        `[${inputIndex}:a]asetpts=PTS-STARTPTS,volume=${clipAudioVolume.toFixed(3)},adelay=${delayMs}|${delayMs}[${audioLabel}]`
       );
-      videoChain = `[${nextVideoLabel}]`;
       audioLabels.push(`[${audioLabel}]`);
     }
 
@@ -631,7 +650,8 @@ async function renderJob(job: RenderJob) {
       const start = clamp(track.startTime ?? 0, 0, totalDuration);
       const duration = clamp(track.duration ?? (totalDuration - start), 0, totalDuration - start);
       if (duration <= 0) continue;
-      const volume = clamp(track.volume ?? 0.4, 0, 1) * (track.duckOnSpeech ? 0.35 : 1);
+      const trackMuted = (track.trackId ?? "A2") === "A2" ? trackStates.a2Muted : trackStates.a3Muted;
+      const volume = trackMuted ? 0 : clamp(track.volume ?? 0.4, 0, 1) * (track.duckOnSpeech ? 0.35 : 1);
       const delayMs = Math.round(start * 1000);
       const label = `music_audio_${i}`;
       filterParts.push(
@@ -678,9 +698,11 @@ async function renderJob(job: RenderJob) {
         const alpha = clamp((overlayLayer.opacity ?? 90) / 100, 0.05, 1).toFixed(3);
         const posX = clamp(overlayLayer.x ?? 82, 0, 100) / 100;
         const posY = clamp(overlayLayer.y ?? 12, 0, 100) / 100;
+        const overlayStart = clamp(overlayLayer.startTime ?? 0, 0, totalDuration);
+        const overlayEnd = clamp(overlayLayer.endTime ?? totalDuration, overlayStart, totalDuration);
         filterParts.push(
           `[${logoIdx}:v]scale=${targetLogoW}:-1,format=rgba,colorchannelmixer=aa=${alpha}[logo_rgba]`,
-          `${vChain}[logo_rgba]overlay=x=(W*${posX.toFixed(3)}-w/2):y=(H*${posY.toFixed(3)}-h/2):format=auto[v_logo]`
+          `${vChain}[logo_rgba]overlay=x=(W*${posX.toFixed(3)}-w/2):y=(H*${posY.toFixed(3)}-h/2):format=auto:enable='between(t,${overlayStart.toFixed(4)},${overlayEnd.toFixed(4)})'[v_logo]`
         );
         vChain = "[v_logo]";
       }
