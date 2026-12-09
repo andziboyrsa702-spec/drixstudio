@@ -356,6 +356,7 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
   rtmpStopping = false;
   rtmpWriteBlocked = false;
   rtmpLastError = "";
+  rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: Date.now(), lastAt: Date.now() };
   return await new Promise(resolve => {
     const child = spawn("ffmpeg", [
       "-hide_banner", "-loglevel", "warning",
