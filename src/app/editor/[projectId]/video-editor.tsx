@@ -508,9 +508,17 @@ export function VideoEditor({
       setClipTime(video.currentTime);
       if (selected && selected.trimEnd > selected.trimStart && video.currentTime >= selected.trimEnd) {
         const selectedEnd = selected.startTime + (selected.trimEnd - selected.trimStart) / (selected.speed || 1);
-        const nextClip = clips
-          .filter(clip => clip.id !== selected.id && clip.startTime >= selectedEnd - 0.04)
-          .sort((left, right) => left.startTime - right.startTime)[0] ?? null;
+        const isVisible = (clip: TimelineClip) => clip.trackId === "V1"
+          ? trackState.v1Visible : clip.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible;
+        const trackRank = (clip: TimelineClip) => clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3;
+        const continuing = clips
+          .filter(clip => clip.id !== selected.id && isVisible(clip) &&
+            clip.startTime < selectedEnd - 0.01 &&
+            clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)) > selectedEnd + 0.01)
+          .sort((left, right) => trackRank(right) - trackRank(left) || right.startTime - left.startTime)[0];
+        const nextClip = continuing ?? clips
+          .filter(clip => clip.id !== selected.id && isVisible(clip) && clip.startTime >= selectedEnd - 0.04)
+          .sort((left, right) => left.startTime - right.startTime || trackRank(right) - trackRank(left))[0] ?? null;
         if (nextClip && playing) {
           setSelectedId(nextClip.id);
         } else {
@@ -526,9 +534,17 @@ export function VideoEditor({
       const selectedEnd = selected
         ? selected.startTime + (selected.trimEnd - selected.trimStart) / (selected.speed || 1)
         : 0;
-      const nextClip = clips
-        .filter(clip => clip.id !== selected?.id && clip.startTime >= selectedEnd - 0.04)
-        .sort((left, right) => left.startTime - right.startTime)[0] ?? null;
+      const isVisible = (clip: TimelineClip) => clip.trackId === "V1"
+        ? trackState.v1Visible : clip.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible;
+      const trackRank = (clip: TimelineClip) => clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3;
+      const continuing = clips
+        .filter(clip => clip.id !== selected?.id && isVisible(clip) &&
+          clip.startTime < selectedEnd - 0.01 &&
+          clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)) > selectedEnd + 0.01)
+        .sort((left, right) => trackRank(right) - trackRank(left) || right.startTime - left.startTime)[0];
+      const nextClip = continuing ?? clips
+        .filter(clip => clip.id !== selected?.id && isVisible(clip) && clip.startTime >= selectedEnd - 0.04)
+        .sort((left, right) => left.startTime - right.startTime || trackRank(right) - trackRank(left))[0] ?? null;
       if (nextClip && playing) {
         setSelectedId(nextClip.id);
       } else {
@@ -543,7 +559,7 @@ export function VideoEditor({
       video.removeEventListener("timeupdate", onTimeUpdate);
       video.removeEventListener("ended", onEnded);
     };
-  }, [clips, selected, playing]);
+  }, [clips, selected, playing, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
   const primaryMusic = musicTracks[0] ?? null;
 
