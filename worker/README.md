@@ -55,11 +55,21 @@ instances; database row locking prevents two instances claiming the same queued 
 
 ## Current rendering scope
 
-The worker renders the editor's current linear sequence of video clips to H.264/AAC
-MP4, normalizing picture size, frame rate and audio. It preserves source audio where
-present and inserts silence for clips without an audio stream. Transitions, overlays,
-captions, separate audio tracks, effects and multi-camera edits are not represented by
-the current saved timeline and are not claimed as supported.
+The worker reads each saved clip's `trackId` and absolute `startTime`. It composites
+V1, V2 and V3 in layer order, preserves gaps and overlapping placements, and mixes
+the audio from each clip at the same timeline offset. Saved music tracks are mixed at
+their configured start offsets and durations. Output is normalized to H.264/AAC MP4
+with the sequence frame rate and dimensions.
+
+Legacy timeline entries without `trackId` or `startTime` remain compatible: they are
+treated as sequential V1 clips. The browser-based local renderer remains limited to
+linear V1 edits; the editor routes layered or non-linear timelines to Cloud FFmpeg
+Export so it does not silently flatten the arrangement.
+
+The current worker still does not reproduce every editor feature. In particular,
+per-track visibility/solo state, animated keyframes, full opacity compositing,
+transition overlaps, advanced audio automation and all effect types require further
+pipeline work.
 
 A successful worker run requires migrations 001–011 to have been
 applied to the target Supabase project. No production worker is deployed by adding
