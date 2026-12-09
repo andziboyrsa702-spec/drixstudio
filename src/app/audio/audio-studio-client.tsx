@@ -190,6 +190,8 @@ export function AudioStudioClient({
     EQ_PRESETS.flat.bands.map(b => ({ ...b }))
   );
   const [activeEqPreset, setActiveEqPreset] = useState("flat");
+  const [eqBypass, setEqBypass] = useState(false);
+  const [soloEqBandId, setSoloEqBandId] = useState<string | null>(null);
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS);
   const [fxRack, setFxRack] = useState<FxSlot[]>(() => DEFAULT_FX_RACK.map(s => ({ ...s })));
   const [mastering, setMastering] = useState<MasteringSettings>(DEFAULT_MASTERING);
@@ -591,7 +593,7 @@ export function AudioStudioClient({
       startTime: number,
       captureRefs: boolean
     ) => {
-      const hasActiveEq = eqBands.some(b => b.enabled && (b.type === "highpass" || b.type === "lowpass" || Math.abs(b.gain) > 0.05));
+      const hasActiveEq = !eqBypass && eqBands.some(b => b.enabled && (!soloEqBandId || b.id === soloEqBandId) && (b.type === "highpass" || b.type === "lowpass" || Math.abs(b.gain) > 0.05));
       const hasActiveDyn =
         dynamics.compEnabled ||
         (dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) ||
@@ -683,14 +685,17 @@ export function AudioStudioClient({
 
       // 2. 6-Band Parametric Equalizer
       for (const band of eqBands) {
-        if (!band.enabled) continue;
-        const bq = ctx.createBiquadFilter();
-        bq.type = band.type;
-        bq.frequency.value = band.freq;
-        bq.gain.value = band.gain;
-        bq.Q.value = band.q;
-        node.connect(bq);
-        node = bq;
+        if (!band.enabled || eqBypass || (soloEqBandId && band.id !== soloEqBandId)) continue;
+        const stages = (band.type === "highpass" || band.type === "lowpass") ? Math.max(1, Math.min(3, Math.round((band.slope ?? 12) / 12))) : 1;
+        for (let stage = 0; stage < stages; stage++) {
+          const bq = ctx.createBiquadFilter();
+          bq.type = band.type;
+          bq.frequency.value = band.freq;
+          bq.gain.value = band.gain;
+          bq.Q.value = band.q;
+          node.connect(bq);
+          node = bq;
+        }
       }
 
       // 3. Single-band or 3-band Multiband Compression + Makeup Gain
@@ -788,7 +793,7 @@ export function AudioStudioClient({
       node.connect(destination);
       if (captureRefs) dspTailRef.current = node;
     },
-    [bypassAll, dynamics, eqBands, formantShift, fxRack, mastering]
+    [bypassAll, dynamics, eqBands, eqBypass, soloEqBandId, formantShift, fxRack, mastering]
   );
 
   // Real-time Metering, RTA Spectrum, & Stereo Goniometer Loop (throttled React state to prevent audio cutting)
@@ -955,7 +960,7 @@ export function AudioStudioClient({
 
       rafRef.current = requestAnimationFrame(tick);
     },
-    [eqBands, loopEnabled, stopPlayback]
+    [eqBands, eqBypass, soloEqBandId, loopEnabled, stopPlayback]
   );
 
   const handleTogglePlay = useCallback(async () => {
