@@ -705,7 +705,7 @@ export function AudioStudioClient({
           bq.type = band.type;
           bq.frequency.value = band.freq;
           bq.gain.value = band.gain;
-          bq.Q.value = band.q;
+          bq.Q.value = (band.type === "highpass" || band.type === "lowpass") && stages > 1 ? 0.707 : band.q;
           node.connect(bq);
           node = bq;
         }
@@ -920,7 +920,7 @@ export function AudioStudioClient({
                 const f = 20 * Math.pow(1000, px / w);
                 let db = 0;
                 for (const b of eqBands) {
-                  if (!b.enabled) continue;
+                  if (!b.enabled || eqBypass || (soloEqBandId && b.id !== soloEqBandId)) continue;
                   const ratio = f / b.freq;
                   if (b.type === "peaking") {
                     const dist = Math.log2(ratio);
@@ -2018,7 +2018,7 @@ export function AudioStudioClient({
                   <button type="button" onClick={() => setSoloEqBandId(null)} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-[#aeb5c1] cursor-pointer">Clear Solo</button>
                   <button type="button" disabled={!eqHistory.length} onClick={() => { const previous = eqHistory[eqHistory.length - 1]; setEqFuture(next => [...next, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(previous); setEqHistory(next => next.slice(0, -1)); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Undo</button>
                   <button type="button" disabled={!eqFuture.length} onClick={() => { const next = eqFuture[eqFuture.length - 1]; setEqHistory(history => [...history, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(next); setEqFuture(items => items.slice(0, -1)); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Redo</button>
-                  <button type="button" onClick={() => { if (!eqCompare) { setEqCompare(eqBands.map(b => ({ ...b }))); setEqCompareActive(false); } else { eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompareActive(false); setEqCompare(null); } }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white cursor-pointer">{eqCompare ? "Restore A" : "Capture A"}</button>
+                  <button type="button" onClick={() => { if (!eqCompare) { setEqCompare(eqBands.map(b => ({ ...b }))); setEqCompareActive(false); } else { eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompareActive(false); setEqCompare(null); } }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white cursor-pointer">{eqCompare ? "Clear A/B" : "Capture A"}</button>
                   {eqCompare && <button type="button" onClick={() => { const current = eqBands.map(b => ({ ...b })); eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompare(current); setEqCompareActive(v => !v); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white cursor-pointer">A/B · {eqCompareActive ? "A" : "B"}</button>}
                   {Object.entries(EQ_PRESETS).map(([key, preset]) => (
                     <button
@@ -2092,6 +2092,10 @@ export function AudioStudioClient({
                 }}
               >
                 <canvas ref={rtaCanvasRef} width={960} height={165} className="h-[165px] w-full" />
+                <div className="absolute bottom-2 right-3 flex items-center gap-3 rounded bg-[#080808]/80 px-2 py-1 text-[9px] uppercase tracking-wider">
+                  <span className="flex items-center gap-1 text-[#7dbbd7]"><i className="h-2 w-2 border border-[#7dbbd7]" /> Input</span>
+                  <span className="flex items-center gap-1 text-[#d7dbe1]"><i className="h-2 w-2 bg-[#d7dbe1]" /> Output</span>
+                </div>
                 <svg
                   viewBox="0 0 960 165"
                   preserveAspectRatio="none"
