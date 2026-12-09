@@ -46,3 +46,16 @@ This document tracks source-level findings from the repository review. A source 
 ## Verification status
 
 No production build, live OAuth exchange, actual media render, or deployment smoke test is claimed by this source review. Those checks must be performed in an environment with the project's dependencies and configured provider credentials.
+
+## Recent interaction-quality pass
+
+- The Video Editor timeline ruler now exposes slider semantics and keyboard seeking (arrow keys, Shift+arrow for larger steps, Home, and End).
+- The Audio Studio waveform lanes now expose the same keyboard seeking model.
+- Both timeline surfaces support pointer capture for continuous mouse, pen, and touch scrubbing.
+- Existing seek functions and playback state remain the source of truth; these changes improve input accessibility without introducing a second transport model.
+
+## Latest verification
+
+- The design-system and OAuth hardening rollout was merged to `main` after CI run #98 passed all configured validation steps.
+- The interaction-quality changes are committed directly to `main`; a fresh CI run for the current main revision is pending.
+- No browser-based interaction test or deployment smoke test has been performed for this pass.
