@@ -69,7 +69,7 @@ function PublicStudioLanding() {
   return (
     <div className="min-h-screen bg-[#13161b] text-[#f2f2f2]">
       {/* Minimal Studio Header */}
-      <header className="sticky top-0 z-30 border-b border-[#252b37] bg-[#14171d]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#252b37] bg-[#14171d]">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-6 sm:px-10">
           <Link href="/">
             <DrixWordmark />
