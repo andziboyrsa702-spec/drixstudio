@@ -45,8 +45,8 @@ export default async function TeamWorkspacePage() {
         <TeamWorkspaceClient projects={items} currentUserEmail={user.email ?? ""} />
 
         <div className="grid gap-5 md:grid-cols-2">
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-5 space-y-3">
-            <div className="flex items-center gap-2 border-b border-[#1f1f1f] pb-2.5">
+          <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-5 space-y-3">
+            <div className="flex items-center gap-2 border-b border-[#272e3b] pb-2.5">
               <Shield className="h-4 w-4 text-[#a1a1a1]" />
               <h2 className="text-[13.5px] font-medium text-white">Role permissions</h2>
             </div>
@@ -66,8 +66,8 @@ export default async function TeamWorkspacePage() {
             </div>
           </section>
 
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-5 space-y-3">
-            <div className="flex items-center gap-2 border-b border-[#1f1f1f] pb-2.5">
+          <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-5 space-y-3">
+            <div className="flex items-center gap-2 border-b border-[#272e3b] pb-2.5">
               <Activity className="h-4 w-4 text-[#a1a1a1]" />
               <h2 className="text-[13.5px] font-medium text-white">Recent pipeline activity</h2>
             </div>
@@ -76,7 +76,7 @@ export default async function TeamWorkspacePage() {
                 {recentJobs.map(job => (
                   <div
                     key={job.id}
-                    className="flex items-center justify-between rounded border border-[#202020] bg-[#161616] px-3 py-2 text-[12px]"
+                    className="flex items-center justify-between rounded border border-[#282f3c] bg-[#202530] px-3 py-2 text-[12px]"
                   >
                     <span className="truncate text-[#dedede]">
                       Export · {projectMap.get(job.project_id) ?? "Project"}

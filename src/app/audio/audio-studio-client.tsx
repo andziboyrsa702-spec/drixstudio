@@ -1377,13 +1377,13 @@ export function AudioStudioClient({
   return (
     <div className="space-y-4">
       {/* TOP HARDWARE TRANSPORT & INGEST CONSOLE */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#262626] px-4 py-2.5">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2f3747] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void handleTogglePlay()}
             disabled={tracks.length === 0}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-3.5 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {playing ? "Pause" : "Play Mix"}
@@ -1424,7 +1424,7 @@ export function AudioStudioClient({
             onClick={() => setRackTab("pitch")}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               rackTab === "pitch"
-                ? "border-[#f2f2f2] bg-[#f2f2f2] text-[#0a0a0a]"
+                ? "border-[#3b82f6] bg-[#2563eb] text-white hover:bg-[#3b82f6]"
                 : "studio-keycap text-[#e5e5e5]"
             }`}
           >
@@ -1435,14 +1435,14 @@ export function AudioStudioClient({
             onClick={() => setLoopEnabled(v => !v)}
             className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               loopEnabled
-                ? "border-[#f2f2f2] bg-[#f2f2f2] text-[#0a0a0a]"
+                ? "border-[#3b82f6] bg-[#2563eb] text-white hover:bg-[#3b82f6]"
                 : "studio-keycap text-[#d8d8d8]"
             }`}
             title="Loop Playback (Hotkey: L)"
           >
             <Repeat className="h-3.5 w-3.5" /> Loop
           </button>
-          <div className="flex items-center gap-1 rounded border border-[#2a2a2a] bg-[#0e0e0e] px-2 h-8">
+          <div className="flex items-center gap-1 rounded border border-[#343d4f] bg-[#151921] px-2 h-8">
             <button
               type="button"
               onClick={() => setMetronomeOn(v => !v)}
@@ -1478,7 +1478,7 @@ export function AudioStudioClient({
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               bypassAll
                 ? "border-[#e5484d]/70 bg-[#e5484d]/15 text-[#f2a2a4]"
-                : "border-[#2e2e2e] bg-[#191919] text-[#d4d4d4]"
+                : "border-[#394356] bg-[#242a36] text-[#d4d4d4]"
             }`}
           >
             <Power className="h-3.5 w-3.5" />
@@ -1487,7 +1487,7 @@ export function AudioStudioClient({
         </div>
 
         {/* Precision Digital Timecode & Loudness Readout */}
-        <div className="studio-well flex items-center gap-4 rounded border border-[#242424] px-3.5 py-1 font-mono text-[11.5px]">
+        <div className="studio-well flex items-center gap-4 rounded border border-[#2c3442] px-3.5 py-1 font-mono text-[11.5px]">
           <span className="text-white">
             {formatDuration(playhead)} <span className="text-[#666]">/ {formatDuration(totalDuration)}</span>
           </span>
@@ -1512,7 +1512,7 @@ export function AudioStudioClient({
           <select
             value={selectedAssetId}
             onChange={e => setSelectedAssetId(e.target.value)}
-            className="h-8 max-w-[200px] rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[11.5px] text-[#e6e6e6]"
+            className="h-8 max-w-[200px] rounded border border-[#374053] bg-[#11141a] px-2 text-[11.5px] text-[#e6e6e6]"
           >
             {assets.length === 0 && <option value="">No project media</option>}
             {assets.map(a => (
@@ -1551,8 +1551,8 @@ export function AudioStudioClient({
       </div>
 
       {/* MULTITRACK ARRANGE WORKSTATION */}
-      <div className="studio-panel overflow-hidden rounded-lg border border-[#252525]">
-        <div className="flex items-center justify-between border-b border-[#222222] bg-[#131313] px-3.5 py-2">
+      <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
+        <div className="flex items-center justify-between border-b border-[#2a313f] bg-[#1c212a] px-3.5 py-2">
           <div className="flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-wider text-[#9a9a9a]">
             <Layers className="h-3.5 w-3.5 text-[#d4d4d4]" />
             Multitrack Arrange ({tracks.length} {tracks.length === 1 ? "Track" : "Tracks"})
@@ -1570,7 +1570,7 @@ export function AudioStudioClient({
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#1f1f1f]">
+          <div className="divide-y divide-[#282f3c]">
             {tracks.map((track, idx) => {
               const isSelected = track.id === activeTrack?.id;
               return (
@@ -1578,11 +1578,11 @@ export function AudioStudioClient({
                   key={track.id}
                   onClick={() => setActiveTrackId(track.id)}
                   className={`grid grid-cols-1 gap-3 p-3 transition-colors lg:grid-cols-[310px_1fr] ${
-                    isSelected ? "bg-[#181818]" : "bg-[#111111] hover:bg-[#141414]"
+                    isSelected ? "bg-[#222834]" : "bg-[#181c24] hover:bg-[#1d222b]"
                   }`}
                 >
                   {/* Channel Strip Header */}
-                  <div className="space-y-2 border-r border-[#222222] pr-3">
+                  <div className="space-y-2 border-r border-[#2a313f] pr-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex items-center gap-2">
                         <span className="font-mono text-[10.5px] text-[#6e6e6e]">
@@ -1600,7 +1600,7 @@ export function AudioStudioClient({
                       <select
                         value={track.group}
                         onChange={e => updateTrack(track.id, { group: e.target.value as TrackGroup })}
-                        className="h-6 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-1.5 text-[10px] text-[#c0c0c0]"
+                        className="h-6 rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-[10px] text-[#c0c0c0]"
                       >
                         {(["Vocals", "Dialogue", "Music", "SFX", "Master"] as TrackGroup[]).map(g => (
                           <option key={g} value={g}>{g}</option>
@@ -1618,7 +1618,7 @@ export function AudioStudioClient({
                         className={`h-6 rounded px-2 text-[10.5px] font-mono cursor-pointer ${
                           track.muted
                             ? "bg-[#e5484d] text-white"
-                            : "border border-[#2b2b2b] bg-[#1a1a1a] text-[#a0a0a0]"
+                            : "border border-[#353e50] bg-[#252b38] text-[#a0a0a0]"
                         }`}
                       >
                         M
@@ -1631,8 +1631,8 @@ export function AudioStudioClient({
                         }}
                         className={`h-6 rounded px-2 text-[10.5px] font-mono cursor-pointer ${
                           track.solo
-                            ? "bg-[#f2f2f2] text-[#0a0a0a] font-semibold"
-                            : "border border-[#2b2b2b] bg-[#1a1a1a] text-[#a0a0a0]"
+                            ? "bg-[#2563eb] text-white hover:bg-[#3b82f6] font-semibold"
+                            : "border border-[#353e50] bg-[#252b38] text-[#a0a0a0]"
                         }`}
                       >
                         S
@@ -1643,7 +1643,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           updateTrack(track.id, { mono: !track.mono });
                         }}
-                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-2 font-mono text-[10px] text-[#c8c8c8] cursor-pointer"
+                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-2 font-mono text-[10px] text-[#c8c8c8] cursor-pointer"
                       >
                         {track.mono ? "MONO" : "STEREO"}
                       </button>
@@ -1653,7 +1653,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           handleDuplicateTrack(track);
                         }}
-                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
                         title="Duplicate track"
                       >
                         <Copy className="h-3 w-3" />
@@ -1664,7 +1664,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           void handleFreezeTrack(track);
                         }}
-                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
                         title="Freeze / Render DSP onto track"
                       >
                         <Snowflake className="h-3 w-3" />
@@ -1675,7 +1675,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           void handleExportWav(track);
                         }}
-                        className="h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
                         title="Export individual track WAV"
                       >
                         <Download className="h-3 w-3" />
@@ -1686,7 +1686,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           setTracks(prev => prev.filter(t => t.id !== track.id));
                         }}
-                        className="ml-auto h-6 rounded border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 text-[#888] hover:text-[#e5484d] cursor-pointer"
+                        className="ml-auto h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#888] hover:text-[#e5484d] cursor-pointer"
                         title="Delete track"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -1735,7 +1735,7 @@ export function AudioStudioClient({
                         const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                         setPlayhead(frac * Math.max(0.1, totalDuration));
                       }}
-                      className="studio-well relative h-16 w-full cursor-pointer overflow-hidden rounded border border-[#242424] px-1"
+                      className="studio-well relative h-16 w-full cursor-pointer overflow-hidden rounded border border-[#2c3442] px-1"
                     >
                       {/* Center Zero-Crossing Hairline */}
                       <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#252525]" />
@@ -1775,7 +1775,7 @@ export function AudioStudioClient({
                           step={0.1}
                           value={Number(track.trimStart.toFixed(2))}
                           onChange={e => updateTrack(track.id, { trimStart: Math.max(0, Number(e.target.value)) })}
-                          className="h-6 w-16 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-16 rounded border border-[#2f3747] bg-[#11141a] px-1.5 font-mono text-[#e0e0e0]"
                         />
                       </label>
                       <label className="flex items-center gap-1.5">
@@ -1791,7 +1791,7 @@ export function AudioStudioClient({
                               trimEnd: Math.min(track.buffer.duration, Number(e.target.value))
                             })
                           }
-                          className="h-6 w-16 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-16 rounded border border-[#2f3747] bg-[#11141a] px-1.5 font-mono text-[#e0e0e0]"
                         />
                       </label>
                       <label className="flex items-center gap-1.5">
@@ -1802,7 +1802,7 @@ export function AudioStudioClient({
                           step={0.05}
                           value={Number(track.offset.toFixed(2))}
                           onChange={e => updateTrack(track.id, { offset: Math.max(0, Number(e.target.value)) })}
-                          className="h-6 w-16 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-16 rounded border border-[#2f3747] bg-[#11141a] px-1.5 font-mono text-[#e0e0e0]"
                         />
                       </label>
                       <label className="flex items-center gap-1.5">
@@ -1816,7 +1816,7 @@ export function AudioStudioClient({
                           onChange={e =>
                             updateTrack(track.id, { crossfadeSec: Math.max(0, Math.min(3, Number(e.target.value))) })
                           }
-                          className="h-6 w-14 rounded border border-[#262626] bg-[#0b0b0b] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-14 rounded border border-[#2f3747] bg-[#11141a] px-1.5 font-mono text-[#e0e0e0]"
                         />
                       </label>
                     </div>
@@ -1829,8 +1829,8 @@ export function AudioStudioClient({
       </div>
 
       {/* PRO DSP CONSOLE RACK TABS */}
-      <div className="studio-panel overflow-hidden rounded-lg border border-[#252525]">
-        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#222222] px-3 py-2">
+      <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
           <div className="flex flex-wrap items-center gap-1">
             {(
               [
@@ -1847,7 +1847,7 @@ export function AudioStudioClient({
                 onClick={() => setRackTab(id)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] font-medium cursor-pointer ${
                   rackTab === id
-                    ? "bg-[#f2f2f2] text-[#0a0a0a]"
+                    ? "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
                     : "text-[#a0a0a0] hover:bg-[#1f1f1f] hover:text-white"
                 }`}
               >
@@ -1863,7 +1863,7 @@ export function AudioStudioClient({
               placeholder="Save preset name…"
               value={presetNameInput}
               onChange={e => setPresetNameInput(e.target.value)}
-              className="h-7 w-36 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[11px] text-white"
+              className="h-7 w-36 rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white"
             />
             <button
               type="button"
@@ -1891,8 +1891,8 @@ export function AudioStudioClient({
                       }}
                       className={`h-7 rounded px-2.5 text-[11.5px] cursor-pointer ${
                         activeEqPreset === key
-                          ? "bg-[#f2f2f2] font-medium text-[#0a0a0a]"
-                          : "border border-[#2a2a2a] bg-[#171717] text-[#b4b4b4] hover:border-[#444]"
+                          ? "bg-[#2563eb] font-medium text-white hover:bg-[#3b82f6]"
+                          : "border border-[#343d4f] bg-[#212732] text-[#b4b4b4] hover:border-[#444]"
                       }`}
                     >
                       {preset.label}
@@ -1909,7 +1909,7 @@ export function AudioStudioClient({
                         setDynamics({ ...cp.dynamics });
                         setStatus(`Loaded custom preset "${cp.name}"`);
                       }}
-                      className="h-7 rounded border border-[#3a3a3a] bg-[#1e1e1e] px-2.5 text-[11.5px] text-white cursor-pointer"
+                      className="h-7 rounded border border-[#3a3a3a] bg-[#2a3140] px-2.5 text-[11.5px] text-white cursor-pointer"
                     >
                       ★ {cp.name}
                     </button>
@@ -1927,7 +1927,7 @@ export function AudioStudioClient({
                 </button>
               </div>
 
-              <div className="studio-well overflow-hidden rounded border border-[#242424] p-2">
+              <div className="studio-well overflow-hidden rounded border border-[#2c3442] p-2">
                 <canvas ref={rtaCanvasRef} width={960} height={165} className="h-[165px] w-full" />
               </div>
 
@@ -1949,7 +1949,7 @@ export function AudioStudioClient({
                             prev.map((b, idx) => (idx === i ? { ...b, enabled: e.target.checked } : b))
                           )
                         }
-                        className="accent-white"
+                        className="accent-[#3b82f6]"
                       />
                     </div>
                     <label className="block space-y-1">
@@ -2022,7 +2022,7 @@ export function AudioStudioClient({
           {rackTab === "dynamics" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="studio-card space-y-3.5 rounded-md p-4">
-                <div className="flex items-center justify-between border-b border-[#242424] pb-2">
+                <div className="flex items-center justify-between border-b border-[#2c3442] pb-2">
                   <span className="text-[12.5px] font-medium text-white">Compressor & Gain Reduction</span>
                   <div className="flex items-center gap-3 text-[11px]">
                     <label className="flex items-center gap-1.5 text-[#c0c0c0]">
@@ -2030,7 +2030,7 @@ export function AudioStudioClient({
                         type="checkbox"
                         checked={dynamics.multiband}
                         onChange={e => setDynamics(d => ({ ...d, multiband: e.target.checked }))}
-                        className="accent-white"
+                        className="accent-[#3b82f6]"
                       />
                       3-Band Multiband
                     </label>
@@ -2039,7 +2039,7 @@ export function AudioStudioClient({
                         type="checkbox"
                         checked={dynamics.compEnabled}
                         onChange={e => setDynamics(d => ({ ...d, compEnabled: e.target.checked }))}
-                        className="accent-white"
+                        className="accent-[#3b82f6]"
                       />
                       Active
                     </label>
@@ -2052,7 +2052,7 @@ export function AudioStudioClient({
                     <span>GAIN REDUCTION</span>
                     <span className="text-white">-{liveMetrics.grDb.toFixed(1)} dB</span>
                   </div>
-                  <div className="studio-well h-2.5 w-full overflow-hidden rounded border border-[#242424]">
+                  <div className="studio-well h-2.5 w-full overflow-hidden rounded border border-[#2c3442]">
                     <div
                       className="h-full bg-[#e5484d] transition-all duration-75"
                       style={{ width: `${Math.min(100, (liveMetrics.grDb / 24) * 100)}%` }}
@@ -2093,7 +2093,7 @@ export function AudioStudioClient({
               </div>
 
               <div className="studio-card space-y-3.5 rounded-md p-4">
-                <div className="border-b border-[#242424] pb-2 text-[12.5px] font-medium text-white">
+                <div className="border-b border-[#2c3442] pb-2 text-[12.5px] font-medium text-white">
                   Vocal Cleanup, De-Esser, Gate & Restoration
                 </div>
 
@@ -2159,45 +2159,45 @@ export function AudioStudioClient({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 pt-1 text-[11.5px]">
-                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
                     <span className="text-[#c0c0c0]">Mains Hum Removal</span>
                     <select
                       value={dynamics.humRemoval}
                       onChange={e =>
                         setDynamics(d => ({ ...d, humRemoval: e.target.value as DynamicsSettings["humRemoval"] }))
                       }
-                      className="rounded border border-[#2e2e2e] bg-[#0a0a0a] px-1.5 py-0.5 font-mono text-[10.5px] text-white"
+                      className="rounded border border-[#394356] bg-[#13161b] px-1.5 py-0.5 font-mono text-[10.5px] text-white"
                     >
                       <option value="off">Off</option>
                       <option value="50hz">50 Hz</option>
                       <option value="60hz">60 Hz</option>
                     </select>
                   </label>
-                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
                     <span className="text-[#c0c0c0]">Plosive Pop Filter</span>
                     <input
                       type="checkbox"
                       checked={dynamics.plosiveFilter}
                       onChange={e => setDynamics(d => ({ ...d, plosiveFilter: e.target.checked }))}
-                      className="accent-white"
+                      className="accent-[#3b82f6]"
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
                     <span className="text-[#c0c0c0]">Voice Isolation Focus</span>
                     <input
                       type="checkbox"
                       checked={dynamics.voiceIsolate}
                       onChange={e => setDynamics(d => ({ ...d, voiceIsolate: e.target.checked }))}
-                      className="accent-white"
+                      className="accent-[#3b82f6]"
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
                     <span className="text-[#c0c0c0]">De-Esser Active</span>
                     <input
                       type="checkbox"
                       checked={dynamics.deEsserEnabled}
                       onChange={e => setDynamics(d => ({ ...d, deEsserEnabled: e.target.checked }))}
-                      className="accent-white"
+                      className="accent-[#3b82f6]"
                     />
                   </label>
                 </div>
@@ -2208,7 +2208,7 @@ export function AudioStudioClient({
           {/* TAB 3: VOCAL PITCH CORRECTION & AUTO-TUNE DSP */}
           {rackTab === "pitch" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_1fr]">
-              <div className="studio-well flex flex-col items-center justify-center rounded-md border border-[#242424] p-5 text-center">
+              <div className="studio-well flex flex-col items-center justify-center rounded-md border border-[#2c3442] p-5 text-center">
                 <span className="font-mono text-[10px] uppercase tracking-widest text-[#777]">
                   REAL-TIME F0 DETECTOR
                 </span>
@@ -2231,7 +2231,7 @@ export function AudioStudioClient({
                     <select
                       value={pitchKey}
                       onChange={e => setPitchKey(Number(e.target.value))}
-                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[12px] text-white"
+                      className="h-8 w-full rounded border border-[#374053] bg-[#11141a] px-2 font-mono text-[12px] text-white"
                     >
                       {NOTE_NAMES.map((n, idx) => (
                         <option key={n} value={idx}>{n}</option>
@@ -2243,7 +2243,7 @@ export function AudioStudioClient({
                     <select
                       value={pitchScale}
                       onChange={e => setPitchScale(e.target.value as ScaleType)}
-                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[12px] text-white"
+                      className="h-8 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[12px] text-white"
                     >
                       <option value="chromatic">Chromatic</option>
                       <option value="major">Major</option>
@@ -2256,7 +2256,7 @@ export function AudioStudioClient({
                     <select
                       value={pitchMode}
                       onChange={e => setPitchMode(e.target.value as "natural" | "robotic")}
-                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[12px] text-white"
+                      className="h-8 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[12px] text-white"
                     >
                       <option value="natural">Natural Vocal Correction</option>
                       <option value="robotic">Hard Creative Auto-Tune</option>
@@ -2315,7 +2315,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={!activeTrack || processingPitch}
                     onClick={() => void handleApplyPitchCorrection()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-4 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-4 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
                     {processingPitch ? `Processing Auto-Tune ${pitchProgress}%…` : "Apply Non-Destructive Pitch Correction"}
@@ -2354,7 +2354,7 @@ export function AudioStudioClient({
                               prev.map((s, i) => (i === idx ? { ...s, enabled: e.target.checked } : s))
                             )
                           }
-                          className="accent-white"
+                          className="accent-[#3b82f6]"
                         />
                         {slot.label}
                       </label>
@@ -2362,7 +2362,7 @@ export function AudioStudioClient({
                         <button
                           type="button"
                           onClick={() => moveFxSlot(idx, -1)}
-                          className="rounded border border-[#2a2a2a] bg-[#141414] p-1 text-[#999] hover:text-white cursor-pointer"
+                          className="rounded border border-[#343d4f] bg-[#1d222b] p-1 text-[#999] hover:text-white cursor-pointer"
                           title="Move earlier in FX chain"
                         >
                           <ArrowUp className="h-3 w-3" />
@@ -2370,7 +2370,7 @@ export function AudioStudioClient({
                         <button
                           type="button"
                           onClick={() => moveFxSlot(idx, 1)}
-                          className="rounded border border-[#2a2a2a] bg-[#141414] p-1 text-[#999] hover:text-white cursor-pointer"
+                          className="rounded border border-[#343d4f] bg-[#1d222b] p-1 text-[#999] hover:text-white cursor-pointer"
                           title="Move later in FX chain"
                         >
                           <ArrowDown className="h-3 w-3" />
@@ -2494,8 +2494,8 @@ export function AudioStudioClient({
                   <div className="text-[12px] font-medium text-white">3D Sound Direction Radar</div>
                   <div className="text-[10.5px] text-[#7e7e7e]">HRTF Binaural Spatial Positioning</div>
                 </div>
-                <div className="studio-well relative my-4 h-44 w-44 rounded-full border border-[#2c2c2c]">
-                  <div className="absolute inset-4 rounded-full border border-[#1f1f1f]" />
+                <div className="studio-well relative my-4 h-44 w-44 rounded-full border border-[#374053]">
+                  <div className="absolute inset-4 rounded-full border border-[#272e3b]" />
                   <div className="absolute inset-10 rounded-full border border-[#1a1a1a]" />
                   <div className="absolute inset-y-0 left-1/2 w-px bg-[#1f1f1f]" />
                   <div className="absolute inset-x-0 top-1/2 h-px bg-[#1f1f1f]" />
@@ -2530,7 +2530,7 @@ export function AudioStudioClient({
               {/* Stereo Goniometer & Phase Correlation */}
               <div className="studio-card space-y-3 rounded-md p-3.5">
                 <div className="text-[11.5px] font-medium text-white">Stereo Vectorscope & Phase</div>
-                <div className="studio-well overflow-hidden rounded border border-[#242424]">
+                <div className="studio-well overflow-hidden rounded border border-[#2c3442]">
                   <canvas ref={goniometerCanvasRef} width={200} height={150} className="h-[150px] w-full" />
                 </div>
                 <div className="space-y-1">
@@ -2539,7 +2539,7 @@ export function AudioStudioClient({
                     <span className="text-white">PHASE {liveMetrics.phase.toFixed(2)}</span>
                     <span>+1 (MONO)</span>
                   </div>
-                  <div className="studio-well relative h-2 rounded border border-[#242424]">
+                  <div className="studio-well relative h-2 rounded border border-[#2c3442]">
                     <div
                       className="absolute top-0 bottom-0 w-2 -translate-x-1/2 rounded-sm bg-[#f2f2f2]"
                       style={{ left: `${((liveMetrics.phase + 1) / 2) * 100}%` }}
@@ -2550,26 +2550,26 @@ export function AudioStudioClient({
 
               {/* Master Bus Controls */}
               <div className="studio-card space-y-3.5 rounded-md p-4">
-                <div className="border-b border-[#242424] pb-2 text-[12.5px] font-medium text-white">
+                <div className="border-b border-[#2c3442] pb-2 text-[12.5px] font-medium text-white">
                   Master Bus Dynamics & Loudness Target
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 text-[11.5px]">
-                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
                     <span className="text-[#c0c0c0]">Master Glue Comp</span>
                     <input
                       type="checkbox"
                       checked={mastering.masterComp}
                       onChange={e => setMastering(m => ({ ...m, masterComp: e.target.checked }))}
-                      className="accent-white"
+                      className="accent-[#3b82f6]"
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded border border-[#242424] bg-[#111] px-2.5 py-2">
+                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
                     <span className="text-[#c0c0c0]">True-Peak Limiter</span>
                     <input
                       type="checkbox"
                       checked={mastering.masterLimiter}
                       onChange={e => setMastering(m => ({ ...m, masterLimiter: e.target.checked }))}
-                      className="accent-white"
+                      className="accent-[#3b82f6]"
                     />
                   </label>
                 </div>
@@ -2611,7 +2611,7 @@ export function AudioStudioClient({
 
               {/* Hi-Res Mastering Export */}
               <div className="studio-card space-y-3 rounded-md p-4">
-                <div className="border-b border-[#242424] pb-2 text-[12.5px] font-medium text-white">
+                <div className="border-b border-[#2c3442] pb-2 text-[12.5px] font-medium text-white">
                   Studio Mastering Export
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -2620,7 +2620,7 @@ export function AudioStudioClient({
                     <select
                       value={exportSampleRate}
                       onChange={e => setExportSampleRate(Number(e.target.value) as ExportSampleRate)}
-                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-[#374053] bg-[#11141a] px-2 font-mono text-[11.5px] text-white"
                     >
                       <option value={44100}>44.1 kHz (CD)</option>
                       <option value={48000}>48 kHz (Broadcast)</option>
@@ -2632,7 +2632,7 @@ export function AudioStudioClient({
                     <select
                       value={exportBitDepth}
                       onChange={e => setExportBitDepth(Number(e.target.value) as WavBitDepth)}
-                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 font-mono text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-[#374053] bg-[#11141a] px-2 font-mono text-[11.5px] text-white"
                     >
                       <option value={16}>16-bit PCM</option>
                       <option value={24}>24-bit Studio</option>
@@ -2646,7 +2646,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={tracks.length === 0 || exporting}
                     onClick={() => void handleExportWav()}
-                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#f2f2f2] text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" />
                     {exporting ? "Rendering Master WAV…" : "Export Master WAV"}

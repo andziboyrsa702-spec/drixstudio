@@ -101,7 +101,7 @@ export function PublishingClient({
   return (
     <div className="mx-auto max-w-[1380px] space-y-5">
       {/* Platform API Connection Matrix */}
-      <section className="studio-panel rounded-xl border border-[#242424] p-4">
+      <section className="studio-panel rounded-md border border-[#2c3442] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[13.5px] font-medium text-white">Distribution channels</h2>
@@ -109,7 +109,7 @@ export function PublishingClient({
               Connect official OAuth integrations when configured, or use direct export packages.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#2c2c2c] bg-[#181818] px-2.5 py-1 text-[11px] text-[#9a9a9a]">
+          <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#222834] px-2.5 py-1 text-[11px] text-[#9a9a9a]">
             <Info className="h-3 w-3 text-[#a1a1a1]" /> Official API or manual export
           </span>
         </div>
@@ -118,7 +118,7 @@ export function PublishingClient({
           {platforms.map(p => (
             <div
               key={p.id}
-              className="flex flex-col justify-between rounded-md border border-[#242424] bg-[#161616] p-3.5"
+              className="flex flex-col justify-between rounded-md border border-[#2c3442] bg-[#202530] p-3.5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -126,7 +126,7 @@ export function PublishingClient({
                     <Globe className="h-3.5 w-3.5 text-[#a1a1a1]" />
                     {p.name}
                   </span>
-                  <span className="rounded border border-[#333333] bg-[#1c1c1c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
+                  <span className="rounded border border-[#333333] bg-[#272e3c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
                     {p.configured ? "OAUTH READY" : "MANUAL"}
                   </span>
                 </div>
@@ -141,7 +141,7 @@ export function PublishingClient({
                 {p.configured && (
                   <a
                     href={`/api/publishing/oauth?platform=${p.id}`}
-                    className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#f2f2f2] text-[11px] font-medium text-[#0a0a0a] hover:bg-white"
+                    className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#2563eb] text-[11px] font-medium text-white hover:bg-[#3b82f6]"
                   >
                     Connect OAuth
                   </a>
@@ -150,7 +150,7 @@ export function PublishingClient({
                   href={p.uploadUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#2c2c2c] bg-[#1a1a1a] text-[11px] text-[#dedede] hover:border-[#4a4a4a]"
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#374053] bg-[#252b38] text-[11px] text-[#dedede] hover:border-[#4a4a4a]"
                 >
                   Studio <ExternalLink className="h-3 w-3" />
                 </a>
@@ -163,8 +163,8 @@ export function PublishingClient({
       <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
         {/* Left: Validated Exports + Thumbnail Frame Capture */}
         <div className="space-y-5">
-          <section className="studio-panel rounded-xl border border-[#242424]">
-            <div className="border-b border-[#1f1f1f] px-4 py-3">
+          <section className="studio-panel rounded-md border border-[#2c3442]">
+            <div className="border-b border-[#272e3b] px-4 py-3">
               <h2 className="text-[13.5px] font-medium text-white">
                 Validated master exports ({exportsList.length})
               </h2>
@@ -182,7 +182,7 @@ export function PublishingClient({
                         setCapturedThumbUrl(null);
                       }}
                       className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 ${
-                        active ? "bg-[#1f1f1f]" : "hover:bg-[#171717]"
+                        active ? "bg-[#1f1f1f]" : "hover:bg-[#212732]"
                       }`}
                     >
                       <div className="min-w-0">
@@ -202,7 +202,7 @@ export function PublishingClient({
                           target="_blank"
                           rel="noreferrer"
                           onClick={e => e.stopPropagation()}
-                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-[#2c2c2c] bg-[#1a1a1a] px-2.5 text-[11px] text-white hover:border-[#4a4a4a]"
+                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-[#374053] bg-[#252b38] px-2.5 text-[11px] text-white hover:border-[#4a4a4a]"
                         >
                           <Download className="h-3 w-3" /> MP4
                         </a>
@@ -219,13 +219,13 @@ export function PublishingClient({
           </section>
 
           {selectedExport?.downloadUrl && (
-            <section className="studio-panel rounded-xl border border-[#242424] p-4 space-y-3">
+            <section className="studio-panel rounded-md border border-[#2c3442] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-medium text-white">Thumbnail frame selector</span>
                 <button
                   type="button"
                   onClick={captureThumbnailFrame}
-                  className="inline-flex h-7 items-center gap-1.5 rounded bg-[#f2f2f2] px-2.5 text-[11.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1.5 rounded bg-[#2563eb] px-2.5 text-[11.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
                 >
                   <Camera className="h-3.5 w-3.5" /> Capture frame
                 </button>
@@ -235,15 +235,15 @@ export function PublishingClient({
                 src={selectedExport.downloadUrl}
                 crossOrigin="anonymous"
                 controls
-                className="aspect-video w-full rounded-md border border-[#242424] bg-black"
+                className="aspect-video w-full rounded-md border border-[#2c3442] bg-black"
               />
               {capturedThumbUrl && (
-                <div className="flex items-center justify-between gap-3 rounded-md border border-[#262626] bg-[#161616] p-2.5">
+                <div className="flex items-center justify-between gap-3 rounded-md border border-[#2f3747] bg-[#202530] p-2.5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={capturedThumbUrl}
                     alt="Captured thumbnail"
-                    className="h-14 w-24 rounded object-cover border border-[#2c2c2c]"
+                    className="h-14 w-24 rounded object-cover border border-[#374053]"
                   />
                   <a
                     href={capturedThumbUrl}
@@ -259,8 +259,8 @@ export function PublishingClient({
         </div>
 
         {/* Right: Metadata & Release Package Composer */}
-        <section className="studio-panel rounded-xl border border-[#242424] p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-3">
+        <section className="studio-panel rounded-md border border-[#2c3442] p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#272e3b] pb-3">
             <div className="flex items-center gap-2">
               <Send className="h-4 w-4 text-[#a1a1a1]" />
               <h2 className="text-[13.5px] font-medium text-white">Release metadata kit</h2>
@@ -269,14 +269,14 @@ export function PublishingClient({
               <button
                 type="button"
                 onClick={() => void copyKit()}
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#2c2c2c] bg-[#181818] px-2.5 text-[11px] text-[#dedede] hover:border-[#4a4a4a] cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded border border-[#374053] bg-[#222834] px-2.5 text-[11px] text-[#dedede] hover:border-[#4a4a4a] cursor-pointer"
               >
                 <Copy className="h-3 w-3" /> {copied ? "Copied" : "Copy"}
               </button>
               <button
                 type="button"
                 onClick={downloadMetadataKit}
-                className="inline-flex h-7 items-center gap-1 rounded bg-[#f2f2f2] px-3 text-[11px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded bg-[#2563eb] px-3 text-[11px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
               >
                 <FileText className="h-3 w-3" /> Export .TXT
               </button>
@@ -290,7 +290,7 @@ export function PublishingClient({
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 placeholder="Episode or campaign title"
-                className="h-9 w-full rounded-md border border-[#2c2c2c] bg-[#0b0b0b] px-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
               />
             </label>
 
@@ -301,7 +301,7 @@ export function PublishingClient({
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 placeholder={"00:00 Introduction\n02:15 Main Discussion\n14:40 Final Takeaways"}
-                className="w-full rounded-md border border-[#2c2c2c] bg-[#0b0b0b] p-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
+                className="w-full rounded-md border border-[#374053] bg-[#11141a] p-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
               />
             </label>
 
@@ -311,7 +311,7 @@ export function PublishingClient({
                 <select
                   value={visibility}
                   onChange={e => setVisibility(e.target.value)}
-                  className="h-9 w-full rounded-md border border-[#2c2c2c] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                  className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-white"
                 >
                   <option value="public">Public</option>
                   <option value="unlisted">Unlisted</option>
@@ -324,7 +324,7 @@ export function PublishingClient({
                   type="datetime-local"
                   value={scheduleAt}
                   onChange={e => setScheduleAt(e.target.value)}
-                  className="h-9 w-full rounded-md border border-[#2c2c2c] bg-[#0b0b0b] px-3 font-mono text-[11.5px] text-white"
+                  className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 font-mono text-[11.5px] text-white"
                 />
               </label>
             </div>
@@ -334,7 +334,7 @@ export function PublishingClient({
               <input
                 value={hashtags}
                 onChange={e => setHashtags(e.target.value)}
-                className="h-9 w-full rounded-md border border-[#2c2c2c] bg-[#0b0b0b] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
               />
             </label>
           </div>

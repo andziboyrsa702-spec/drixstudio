@@ -119,9 +119,9 @@ export function CommandPalette({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="studio-panel w-full max-w-[560px] overflow-hidden rounded-xl border border-[#303030] shadow-[0_24px_80px_rgba(0,0,0,0.9)]">
-        <div className="flex items-center gap-2.5 border-b border-[#242424] px-4 py-3">
-          <Search className="h-4 w-4 text-[#787878]" />
+      <div className="studio-panel w-full max-w-[560px] overflow-hidden rounded-lg border border-[#353d4d] shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+        <div className="flex items-center gap-2.5 border-b border-[#2a303c] px-4 py-3">
+          <Search className="h-4 w-4 text-[#60a5fa]" />
           <input
             ref={inputRef}
             type="text"
@@ -153,12 +153,12 @@ export function CommandPalette({
                     onClose();
                     router.push(item.href);
                   }}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
-                    active ? "bg-[#242424] text-white" : "text-[#b0b0b0] hover:bg-[#1a1a1a]"
+                  className={`flex w-full items-center justify-between rounded-[5px] px-3 py-2 text-left transition-colors cursor-pointer ${
+                    active ? "bg-[#253145] text-white" : "text-[#98a2b3] hover:bg-[#222731]"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 ${active ? "text-white" : "text-[#757575]"}`} />
+                    <Icon className={`h-4 w-4 ${active ? "text-[#60a5fa]" : "text-[#717c8f]"}`} />
                     <span className="text-[13px] font-medium">{item.label}</span>
                   </span>
                   <span className="text-[11px] text-[#6e6e6e]">{item.section}</span>

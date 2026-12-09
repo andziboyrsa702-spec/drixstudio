@@ -350,13 +350,13 @@ export function PodcastStudioClient({
   return (
     <div className="mx-auto max-w-[1380px] space-y-5">
       {/* Top Switcher Bar */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242424] px-4 py-3">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={projectId}
             onChange={e => setProjectId(e.target.value)}
             aria-label="Project"
-            className="h-8 rounded-md border border-[#2c2c2c] bg-[#0b0b0b] px-2.5 text-[12px] text-[#f2f2f2]"
+            className="h-8 rounded-md border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
           >
             {projects.length ? (
               projects.map(p => (
@@ -369,7 +369,7 @@ export function PodcastStudioClient({
             )}
           </select>
 
-          <div className="flex items-center rounded-md border border-[#252525] bg-[#0d0d0d] p-0.5 text-[11.5px]">
+          <div className="flex items-center rounded-md border border-[#2e3645] bg-[#13171e] p-0.5 text-[11.5px]">
             {(
               [
                 { id: "active", label: "Speaker", icon: UserCheck },
@@ -385,7 +385,7 @@ export function PodcastStudioClient({
                   onClick={() => setLayoutMode(mode.id)}
                   className={`inline-flex items-center gap-1 rounded px-2.5 py-1 cursor-pointer ${
                     layoutMode === mode.id
-                      ? "bg-[#242424] font-medium text-white"
+                      ? "bg-[#2e3647] font-medium text-white"
                       : "text-[#8a8a8a] hover:text-white"
                   }`}
                 >
@@ -401,7 +401,7 @@ export function PodcastStudioClient({
             <select
               value={minShotSec}
               onChange={e => setMinShotSec(Number(e.target.value))}
-              className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2 font-mono text-[11px] text-white"
+              className="h-8 rounded-md border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-white"
             >
               <option value={2}>2s</option>
               <option value={3}>3s</option>
@@ -416,7 +416,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={autoSwitching || !projectVideos.length}
             onClick={() => void runVoiceActivityAutoSwitch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#333333] bg-[#1a1a1a] px-3 text-[12px] font-medium text-white hover:border-[#555555] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#333333] bg-[#252b38] px-3 text-[12px] font-medium text-white hover:border-[#555555] disabled:opacity-40 cursor-pointer"
           >
             <Activity className="h-3.5 w-3.5" />
             {autoSwitching ? "Analyzing audio…" : "Auto-switch cameras"}
@@ -425,7 +425,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={saving || !projectVideos.length}
             onClick={() => void sendToVideoEditor()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-4 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
             {saving ? "Saving…" : "Send to Video Editor"}
@@ -435,7 +435,7 @@ export function PodcastStudioClient({
 
       <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
         <div className="space-y-4">
-          <section className="rounded-xl border border-[#222222] bg-[#121212] p-4">
+          <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-4">
             <div className="mb-2.5 flex items-center justify-between text-[11px] text-[#8a8a8a]">
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#e5484d]" />
@@ -447,8 +447,8 @@ export function PodcastStudioClient({
                   onClick={() => setShowLowerThird(v => !v)}
                   className={`rounded border px-2 py-0.5 cursor-pointer ${
                     showLowerThird
-                      ? "border-[#f2f2f2] text-white"
-                      : "border-[#2c2c2c] text-[#707070]"
+                      ? "border-[#3b82f6] text-white"
+                      : "border-[#374053] text-[#707070]"
                   }`}
                 >
                   Lower third
@@ -457,10 +457,10 @@ export function PodcastStudioClient({
               </div>
             </div>
 
-            <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#242424] bg-black">
+            <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#2c3442] bg-black">
               {activeVideoAsset?.url ? (
                 layoutMode === "split" && secondaryVideoAsset?.url ? (
-                  <div className="grid h-full w-full grid-cols-2 gap-1 bg-[#0b0b0b]">
+                  <div className="grid h-full w-full grid-cols-2 gap-1 bg-[#11141a]">
                     <video
                       ref={mainVideoRef}
                       src={activeVideoAsset.url}
@@ -507,7 +507,7 @@ export function PodcastStudioClient({
               )}
 
               {showLowerThird && activeVideoAsset && (
-                <div className="pointer-events-none absolute bottom-5 left-5 flex items-stretch overflow-hidden rounded border border-white/10 bg-[#121212]/90">
+                <div className="pointer-events-none absolute bottom-5 left-5 flex items-stretch overflow-hidden rounded border border-white/10 bg-[#1b2028]/90">
                   <div className="w-1 bg-white" />
                   <div className="px-3.5 py-2">
                     <div className="text-[13px] font-medium text-white">
@@ -525,7 +525,7 @@ export function PodcastStudioClient({
                   type="button"
                   disabled={!activeVideoAsset}
                   onClick={togglePlay}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] disabled:opacity-35 cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-3.5 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-35 cursor-pointer"
                 >
                   {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                   {playing ? "Pause" : "Play"}
@@ -545,8 +545,8 @@ export function PodcastStudioClient({
               return (
                 <div
                   key={cam.slot}
-                  className={`rounded-xl border p-3.5 transition-colors ${
-                    isLive ? "border-[#e5484d] bg-[#1a1313]" : "border-[#222222] bg-[#121212]"
+                  className={`rounded-md border p-3.5 transition-colors ${
+                    isLive ? "border-[#e5484d] bg-[#1a1313]" : "border-[#2a313f] bg-[#1b2028]"
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -561,7 +561,7 @@ export function PodcastStudioClient({
                       className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium cursor-pointer ${
                         isLive
                           ? "bg-[#e5484d] text-white"
-                          : "border border-[#333333] bg-[#1c1c1c] text-[#cccccc] hover:text-white"
+                          : "border border-[#333333] bg-[#272e3c] text-[#cccccc] hover:text-white"
                       }`}
                     >
                       {isLive ? "LIVE" : `CUT [${cam.slot}]`}
@@ -576,7 +576,7 @@ export function PodcastStudioClient({
                           prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c))
                         )
                       }
-                      className="h-8 w-full rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[11.5px] text-[#dedede]"
+                      className="h-8 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11.5px] text-[#dedede]"
                     >
                       <option value="">Unassigned</option>
                       {projectVideos.map(v => (
@@ -595,7 +595,7 @@ export function PodcastStudioClient({
                         )
                       }
                       placeholder="Speaker name"
-                      className="h-7 w-full rounded border border-[#252525] bg-[#0b0b0b] px-2 text-[11.5px] text-white"
+                      className="h-7 w-full rounded border border-[#2e3645] bg-[#11141a] px-2 text-[11.5px] text-white"
                     />
                     <input
                       value={cam.speakerRole}
@@ -607,7 +607,7 @@ export function PodcastStudioClient({
                         )
                       }
                       placeholder="Title line"
-                      className="h-7 w-full rounded border border-[#252525] bg-[#0b0b0b] px-2 text-[11px] text-[#9a9a9a]"
+                      className="h-7 w-full rounded border border-[#2e3645] bg-[#11141a] px-2 text-[11px] text-[#9a9a9a]"
                     />
                     <label className="flex items-center justify-between text-[11px] text-[#8a8a8a]">
                       <span>Audio sync offset</span>
@@ -624,7 +624,7 @@ export function PodcastStudioClient({
                             )
                           )
                         }
-                        className="h-6 w-20 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-1.5 text-right font-mono text-[10.5px] text-white"
+                        className="h-6 w-20 rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-right font-mono text-[10.5px] text-white"
                       />
                     </label>
                   </div>
@@ -634,13 +634,13 @@ export function PodcastStudioClient({
           </section>
 
           {/* Intro & Outro Assignment */}
-          <section className="grid gap-3 rounded-xl border border-[#222222] bg-[#121212] p-4 sm:grid-cols-2">
+          <section className="grid gap-3 rounded-md border border-[#2a313f] bg-[#1b2028] p-4 sm:grid-cols-2">
             <label className="block space-y-1">
               <span className="text-[12px] font-medium text-[#b5b5b5]">Episode intro clip</span>
               <select
                 value={introAssetId}
                 onChange={e => setIntroAssetId(e.target.value)}
-                className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
               >
                 <option value="">None</option>
                 {projectVideos.map(v => (
@@ -655,7 +655,7 @@ export function PodcastStudioClient({
               <select
                 value={outroAssetId}
                 onChange={e => setOutroAssetId(e.target.value)}
-                className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
               >
                 <option value="">None</option>
                 {projectVideos.map(v => (
@@ -669,8 +669,8 @@ export function PodcastStudioClient({
         </div>
 
         {/* Right: Multi-Cam Cut List with Manual Override */}
-        <aside className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-2.5">
+        <aside className="rounded-md border border-[#2a313f] bg-[#1b2028] p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-[#272e3b] pb-2.5">
             <div>
               <div className="text-[13px] font-medium text-white">Cut list ({cuts.length})</div>
               <p className="text-[11px] text-[#7a7a7a]">
@@ -681,7 +681,7 @@ export function PodcastStudioClient({
               type="button"
               onClick={() => switchCamera(activeSlot)}
               disabled={!activeCamera.assetId}
-              className="inline-flex items-center gap-1 rounded border border-[#333333] bg-[#1a1a1a] px-2 py-1 text-[11px] text-white cursor-pointer"
+              className="inline-flex items-center gap-1 rounded border border-[#333333] bg-[#252b38] px-2 py-1 text-[11px] text-white cursor-pointer"
             >
               <Plus className="h-3 w-3" /> Log cut
             </button>
@@ -692,7 +692,7 @@ export function PodcastStudioClient({
               cuts.map((cut, idx) => (
                 <div
                   key={cut.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-[#242424] bg-[#161616] px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-md border border-[#2c3442] bg-[#202530] px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -719,7 +719,7 @@ export function PodcastStudioClient({
                             )
                           );
                         }}
-                        className="h-6 rounded border border-[#2c2c2c] bg-[#0b0b0b] px-1.5 text-[11.5px] text-white"
+                        className="h-6 rounded border border-[#374053] bg-[#11141a] px-1.5 text-[11.5px] text-white"
                       >
                         {cameras.map(c => (
                           <option key={c.slot} value={c.slot}>
@@ -743,7 +743,7 @@ export function PodcastStudioClient({
                 </div>
               ))
             ) : (
-              <div className="rounded-md border border-dashed border-[#2a2a2a] bg-[#0e0e0e] p-5 text-center text-[12px] text-[#7a7a7a]">
+              <div className="rounded-md border border-dashed border-[#343d4f] bg-[#151921] p-5 text-center text-[12px] text-[#7a7a7a]">
                 Click <strong>Auto-switch cameras</strong> to analyze speaker voices automatically,
                 or press keys <strong>1 / 2 / 3</strong> while playing to cut live.
               </div>
@@ -753,7 +753,7 @@ export function PodcastStudioClient({
           {projectId && (
             <Link
               href={`/editor/${projectId}`}
-              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#2c2c2c] bg-[#181818] text-[12px] text-[#cccccc] hover:text-white"
+              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#374053] bg-[#222834] text-[12px] text-[#cccccc] hover:text-white"
             >
               <Film className="h-3.5 w-3.5" />
               Open timeline

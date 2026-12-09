@@ -658,9 +658,9 @@ export function LiveStudioClient({
       </div>
 
       {/* BROADCAST CONTROL BAR */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#252525] px-4 py-2.5">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2e3645] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#2c2c2c] bg-[#141414] px-2.5 py-1 font-mono text-[11px] text-white">
+          <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#1d222b] px-2.5 py-1 font-mono text-[11px] text-white">
             <Radio className={`h-3.5 w-3.5 ${recording ? "text-[#e5484d]" : "text-[#8a8a8a]"}`} />
             {recording ? `ON AIR / REC ${formatDuration(recSeconds)}` : "PGM STANDBY · 1080p/720p"}
           </span>
@@ -670,7 +670,7 @@ export function LiveStudioClient({
             className={`inline-flex h-8 items-center gap-1.5 rounded px-3.5 text-[12px] font-medium cursor-pointer ${
               recording
                 ? "bg-[#e5484d] text-white"
-                : "bg-[#f2f2f2] text-[#0a0a0a] hover:bg-white"
+                : "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
             }`}
           >
             {recording ? <Square className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5 fill-current" />}
@@ -688,7 +688,7 @@ export function LiveStudioClient({
             onChange={e => setRecFps(Number(e.target.value) as 30 | 60)}
             disabled={recording}
             aria-label="Recording FPS"
-            className="h-8 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 font-mono text-[11px] text-[#e0e0e0]"
+            className="h-8 rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-[#e0e0e0]"
           >
             <option value={30}>30 FPS</option>
             <option value={60}>60 FPS</option>
@@ -698,7 +698,7 @@ export function LiveStudioClient({
             onChange={e => setRecBitrateMbps(Number(e.target.value) as 4 | 8 | 14)}
             disabled={recording}
             aria-label="Recording Bitrate"
-            className="h-8 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 font-mono text-[11px] text-[#e0e0e0]"
+            className="h-8 rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-[#e0e0e0]"
           >
             <option value={4}>4 Mbps</option>
             <option value={8}>8 Mbps HD</option>
@@ -713,8 +713,8 @@ export function LiveStudioClient({
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_370px]">
         {/* LEFT: PROGRAM MONITOR + SCENE BUS + LOWER THIRD */}
         <div className="space-y-4">
-          <div className="studio-panel overflow-hidden rounded-lg border border-[#252525]">
-            <div className="studio-toolbar flex items-center justify-between border-b border-[#222222] px-3.5 py-2">
+          <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
+            <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2">
               <div className="flex items-center gap-2 font-mono text-[11px] text-white">
                 <span className="h-2 w-2 rounded-full bg-[#e5484d]" />
                 PROGRAM OUTPUT (PGM)
@@ -728,8 +728,8 @@ export function LiveStudioClient({
                     onClick={() => setTransition(t)}
                     className={`rounded px-2 py-0.5 uppercase cursor-pointer ${
                       transition === t
-                        ? "bg-[#f2f2f2] font-semibold text-[#0a0a0a]"
-                        : "border border-[#2a2a2a] bg-[#161616] text-[#999]"
+                        ? "bg-[#2563eb] font-semibold text-white hover:bg-[#3b82f6]"
+                        : "border border-[#343d4f] bg-[#202530] text-[#999]"
                     }`}
                   >
                     {t}
@@ -743,12 +743,12 @@ export function LiveStudioClient({
                 ref={programCanvasRef}
                 width={1280}
                 height={720}
-                className="aspect-video w-full rounded border border-[#242424] bg-black"
+                className="aspect-video w-full rounded border border-[#2c3442] bg-black"
               />
             </div>
 
             {/* Hardware Switcher PVW / PGM Bus + TAKE Bar */}
-            <div className="space-y-2.5 border-t border-[#222222] bg-[#121212] p-3">
+            <div className="space-y-2.5 border-t border-[#2a313f] bg-[#1b2028] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono uppercase tracking-wider">
                 <span className="text-[#8a8a8a]">
                   ATEM / OBS Bus · Hotkeys 1–8 · Space = TAKE
@@ -759,7 +759,7 @@ export function LiveStudioClient({
                   <button
                     type="button"
                     onClick={() => takePreviewToProgram("cut")}
-                    className="h-7 rounded bg-[#f2f2f2] px-3 font-mono text-[10.5px] font-semibold text-[#0a0a0a] hover:bg-white cursor-pointer"
+                    className="h-7 rounded bg-[#2563eb] px-3 font-mono text-[10.5px] font-semibold text-white hover:bg-[#3b82f6] cursor-pointer"
                   >
                     CUT TAKE
                   </button>
@@ -822,7 +822,7 @@ export function LiveStudioClient({
                 <a
                   href={recordedUrl}
                   download={`drix-live-${Date.now()}.webm`}
-                  className="inline-flex h-8 items-center gap-1.5 rounded bg-[#f2f2f2] px-3 text-[11.5px] font-medium text-[#0a0a0a]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-3 text-[11.5px] font-medium text-white hover:bg-[#3b82f6]"
                 >
                   <Download className="h-3.5 w-3.5" /> Download Recording
                 </a>
@@ -831,7 +831,7 @@ export function LiveStudioClient({
                     <select
                       value={targetProjectId}
                       onChange={e => setTargetProjectId(e.target.value)}
-                      className="h-8 rounded border border-[#2c2c2c] bg-[#0b0b0b] px-2 text-[11.5px] text-white"
+                      className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 text-[11.5px] text-white"
                     >
                       {projects.map(p => (
                         <option key={p.id} value={p.id}>{p.name}</option>
@@ -856,8 +856,8 @@ export function LiveStudioClient({
         {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
         <div className="space-y-4">
           {/* 4 Hardware / USB Capture / Virtual / Phone Camera Slots */}
-          <div className="studio-panel space-y-3 rounded-lg border border-[#252525] p-3.5">
-            <div className="flex items-center justify-between border-b border-[#222222] pb-2">
+          <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
                 <Camera className="h-3.5 w-3.5" /> Hardware, USB Capture & Virtual Cameras
               </span>
@@ -867,7 +867,7 @@ export function LiveStudioClient({
             </div>
 
             {([0, 1, 2, 3] as CamSlotIndex[]).map(slot => (
-              <div key={slot} className="space-y-1.5 rounded border border-[#222222] bg-[#111111] p-2.5">
+              <div key={slot} className="space-y-1.5 rounded border border-[#2a313f] bg-[#181c24] p-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] font-medium text-[#e0e0e0]">
                     CAM {slot + 1}
@@ -878,7 +878,7 @@ export function LiveStudioClient({
                     className={`h-6 rounded px-2.5 font-mono text-[10.5px] font-medium cursor-pointer ${
                       camLive[slot]
                         ? "bg-[#e5484d] text-white"
-                        : "bg-[#f2f2f2] text-[#0a0a0a]"
+                        : "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
                     }`}
                   >
                     {camLive[slot] ? "STOP" : "CONNECT"}
@@ -893,7 +893,7 @@ export function LiveStudioClient({
                       return next;
                     })
                   }
-                  className="h-7 w-full rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-[#dcdcdc]"
+                  className="h-7 w-full rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#dcdcdc]"
                 >
                   {videoDevices.length === 0 && <option value="">Default System Camera</option>}
                   {videoDevices.map((d, idx) => (
@@ -920,8 +920,8 @@ export function LiveStudioClient({
           </div>
 
           {/* Network / IP / Android DroidCam / iPhone / RTSP / NDI Camera Ingest */}
-          <div className="studio-panel space-y-2.5 rounded-lg border border-[#252525] p-3.5">
-            <div className="flex items-center justify-between border-b border-[#222222] pb-2">
+          <div className="studio-panel space-y-2.5 rounded-lg border border-[#2e3645] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
                 <Globe className="h-3.5 w-3.5" /> IP, RTSP, NDI & Mobile Cameras
               </span>
@@ -938,23 +938,23 @@ export function LiveStudioClient({
                 placeholder="http://192.168.1.25:4747/video or rtsp://..."
                 value={netUrl}
                 onChange={e => setNetUrl(e.target.value)}
-                className="h-8 flex-1 rounded border border-[#2a2a2a] bg-[#0a0a0a] px-2 font-mono text-[11px] text-white"
+                className="h-8 flex-1 rounded border border-[#343d4f] bg-[#13161b] px-2 font-mono text-[11px] text-white"
               />
               <button
                 type="button"
                 onClick={() => void handleConnectNetworkCamera()}
-                className="h-8 rounded bg-[#f2f2f2] px-3 text-[11.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+                className="h-8 rounded bg-[#2563eb] px-3 text-[11.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
               >
                 Connect
               </button>
             </div>
             {netInfo && (
-              <div className="rounded border border-[#262626] bg-[#0e0e0e] p-2 text-[11px] text-[#b8b8b8]">
+              <div className="rounded border border-[#2f3747] bg-[#151921] p-2 text-[11px] text-[#b8b8b8]">
                 {netInfo}
               </div>
             )}
             {bridgeCmd && (
-              <div className="space-y-1 rounded border border-[#2c2c2c] bg-[#090909] p-2">
+              <div className="space-y-1 rounded border border-[#374053] bg-[#090909] p-2">
                 <div className="flex items-center justify-between font-mono text-[10px] text-[#888]">
                   <span>LOCAL FFmpeg RTSP → LIVE BRIDGE</span>
                   <button
@@ -976,8 +976,8 @@ export function LiveStudioClient({
           </div>
 
           {/* Broadcast Audio Mixer + Lower-Third Overlay */}
-          <div className="studio-panel space-y-3 rounded-lg border border-[#252525] p-3.5">
-            <div className="flex items-center justify-between border-b border-[#222222] pb-2">
+          <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
                 <Mic className="h-3.5 w-3.5" /> Broadcast Audio Bus
               </span>
@@ -990,7 +990,7 @@ export function LiveStudioClient({
               <select
                 value={micId}
                 onChange={e => setMicId(e.target.value)}
-                className="h-8 flex-1 rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-[#dcdcdc]"
+                className="h-8 flex-1 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#dcdcdc]"
               >
                 {audioDevices.length === 0 && <option value="">Default Microphone</option>}
                 {audioDevices.map((d, i) => (
@@ -1003,7 +1003,7 @@ export function LiveStudioClient({
                 type="button"
                 onClick={() => void toggleMic()}
                 className={`h-8 rounded px-2.5 text-[11px] font-medium cursor-pointer ${
-                  micLive ? "bg-[#e5484d] text-white" : "bg-[#f2f2f2] text-[#0a0a0a]"
+                  micLive ? "bg-[#e5484d] text-white" : "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
                 }`}
               >
                 {micLive ? "Stop" : "Arm"}
@@ -1017,7 +1017,7 @@ export function LiveStudioClient({
               </button>
             </div>
 
-            <div className="studio-well overflow-hidden rounded border border-[#242424]">
+            <div className="studio-well overflow-hidden rounded border border-[#2c3442]">
               <canvas ref={waveCanvasRef} width={320} height={44} className="h-11 w-full" />
             </div>
 
@@ -1036,7 +1036,7 @@ export function LiveStudioClient({
               />
             </label>
 
-            <div className="space-y-2 border-t border-[#222222] pt-2.5">
+            <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
               <label className="flex items-center justify-between text-[11.5px] text-[#d4d4d4]">
                 <span className="flex items-center gap-1.5">
                   <Type className="h-3.5 w-3.5" /> Broadcast Lower-Third
@@ -1045,7 +1045,7 @@ export function LiveStudioClient({
                   type="checkbox"
                   checked={showLowerThird}
                   onChange={e => setShowLowerThird(e.target.checked)}
-                  className="accent-white"
+                  className="accent-[#3b82f6]"
                 />
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1053,13 +1053,13 @@ export function LiveStudioClient({
                   type="text"
                   value={lowerThirdTitle}
                   onChange={e => setLowerThirdTitle(e.target.value)}
-                  className="h-7 rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-white"
+                  className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-white"
                 />
                 <input
                   type="text"
                   value={lowerThirdSub}
                   onChange={e => setLowerThirdSub(e.target.value)}
-                  className="h-7 rounded border border-[#282828] bg-[#0a0a0a] px-2 text-[11px] text-[#b8b8b8]"
+                  className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#b8b8b8]"
                 />
               </div>
             </div>

@@ -36,7 +36,7 @@ export default async function BillingPage() {
       <div className="mx-auto max-w-[1440px] space-y-5">
         {/* Real Usage Telemetry */}
         <section className="grid gap-3.5 md:grid-cols-3">
-          <div className="rounded-xl border border-[#222222] bg-[#121212] p-4">
+          <div className="rounded-md border border-[#2a313f] bg-[#1b2028] p-4">
             <div className="flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
               <span>Storage Used (Media + Exports)</span>
               <HardDrive className="h-4 w-4 text-[#f2f2f2]" />
@@ -44,7 +44,7 @@ export default async function BillingPage() {
             <div className="mt-2 font-mono text-[22px] font-semibold text-[#f2f2f2]">
               {formatBytes(totalBytes)}
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-[1px] bg-[#1e1e1e]">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-[1px] bg-[#2a3140]">
               <div className="h-full bg-[#f2f2f2]" style={{ width: `${Math.max(2, storagePct)}%` }} />
             </div>
             <div className="mt-1.5 font-mono text-[10px] text-[#707070]">
@@ -52,7 +52,7 @@ export default async function BillingPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#222222] bg-[#121212] p-4">
+          <div className="rounded-md border border-[#2a313f] bg-[#1b2028] p-4">
             <div className="flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
               <span>Active Projects</span>
               <Layers className="h-4 w-4 text-[#a1a1a1]" />
@@ -68,7 +68,7 @@ export default async function BillingPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#222222] bg-[#121212] p-4">
+          <div className="rounded-md border border-[#2a313f] bg-[#1b2028] p-4">
             <div className="flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
               <span>FFmpeg Render Jobs</span>
               <Video className="h-4 w-4 text-[#a1a1a1]" />
@@ -83,7 +83,7 @@ export default async function BillingPage() {
         </section>
 
         {/* Central Entitlements Tier Comparison */}
-        <section className="rounded-xl border border-[#222222] bg-[#121212] p-5">
+        <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[14px] font-semibold text-[#f2f2f2]">
@@ -93,7 +93,7 @@ export default async function BillingPage() {
                 Managed via central entitlement definitions (`src/lib/entitlements.ts`)
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded border border-[#2c2c2c] bg-[#181818] px-2.5 py-1 font-mono text-[10px] text-[#9a9a9a]">
+            <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#222834] px-2.5 py-1 font-mono text-[10px] text-[#9a9a9a]">
               <CreditCard className="h-3.5 w-3.5 text-[#f2f2f2]" />
               {stripeConfigured
                 ? "STRIPE CHECKOUT CONNECTED"
@@ -107,17 +107,17 @@ export default async function BillingPage() {
               return (
                 <div
                   key={plan.id}
-                  className={`flex flex-col justify-between rounded-xl border p-4 ${
+                  className={`flex flex-col justify-between rounded-md border p-4 ${
                     isCurrent
-                      ? "border-[#f2f2f2] bg-[#1c1c1c]"
-                      : "border-[#242424] bg-[#161616]"
+                      ? "border-[#3b82f6] bg-[#272e3c]"
+                      : "border-[#2c3442] bg-[#202530]"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between">
                       <span className="text-[14px] font-semibold text-[#f2f2f2]">{plan.name}</span>
                       {isCurrent && (
-                        <span className="rounded bg-[#f2f2f2] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#0a0a0a]">
+                        <span className="rounded bg-[#2563eb] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white hover:bg-[#3b82f6]">
                           CURRENT
                         </span>
                       )}
@@ -128,7 +128,7 @@ export default async function BillingPage() {
                     </div>
                     <p className="mt-1.5 text-[11.5px] text-[#8a8a8a]">{plan.tagline}</p>
 
-                    <ul className="mt-4 space-y-1.5 border-t border-[#222222] pt-3 text-[11.5px] text-[#c8c8c8]">
+                    <ul className="mt-4 space-y-1.5 border-t border-[#2a313f] pt-3 text-[11.5px] text-[#c8c8c8]">
                       <li className="flex items-center gap-2">
                         <Check className="h-3.5 w-3.5 text-[#a1a1a1]" />
                         {plan.limits.maxProjects ? `${plan.limits.maxProjects} projects` : "Unlimited projects"}

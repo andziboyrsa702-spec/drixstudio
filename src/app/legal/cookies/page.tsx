@@ -3,13 +3,13 @@ import { ArrowLeft } from "lucide-react";
 
 export default function CookiesPage() {
   return (
-    <main className="min-h-screen bg-[#0a0a0a] px-6 py-12 text-[#e6e6e6]">
+    <main className="min-h-screen bg-[#13161b] px-6 py-12 text-[#e6e6e6]">
       <div className="mx-auto max-w-3xl space-y-8">
         <Link href="/settings" className="inline-flex items-center gap-1.5 text-[13px] text-[#909090] hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to DRIX STUDIO
         </Link>
 
-        <header className="space-y-2 border-b border-[#222222] pb-6">
+        <header className="space-y-2 border-b border-[#2a313f] pb-6">
           <h1 className="text-3xl font-semibold tracking-tight text-white">Cookie &amp; Local Storage Policy</h1>
           <p className="text-[13px] text-[#888888]">Effective Date: December 8, 2026 · DRIX STUDIO Platform</p>
         </header>
@@ -30,7 +30,7 @@ export default function CookiesPage() {
           </p>
         </section>
 
-        <footer className="flex gap-4 border-t border-[#222222] pt-6 text-[12.5px] text-[#888888]">
+        <footer className="flex gap-4 border-t border-[#2a313f] pt-6 text-[12.5px] text-[#888888]">
           <Link href="/legal/terms" className="hover:text-white">Terms &amp; Conditions</Link>
           <Link href="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
         </footer>

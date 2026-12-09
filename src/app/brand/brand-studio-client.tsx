@@ -197,7 +197,7 @@ export function BrandStudioClient({
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
       {/* Brand Kit Switcher Bar */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242424] px-4 py-2.5">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {kits.map(k => (
             <button
@@ -206,8 +206,8 @@ export function BrandStudioClient({
               onClick={() => setActiveKitId(k.id)}
               className={`h-8 rounded-md px-3 text-[12.5px] font-medium cursor-pointer ${
                 k.id === activeKit.id
-                  ? "bg-[#f2f2f2] text-[#0a0a0a]"
-                  : "text-[#9a9a9a] hover:bg-[#1e1e1e] hover:text-white"
+                  ? "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                  : "text-[#9a9a9a] hover:bg-[#2a3140] hover:text-white"
               }`}
             >
               {k.name}
@@ -238,11 +238,11 @@ export function BrandStudioClient({
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_1fr]">
         {/* LEFT: LIVE BROADCAST OVERLAY PREVIEW + LOGOS */}
         <div className="space-y-5">
-          <section className="studio-panel overflow-hidden rounded-xl border border-[#242424]">
-            <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#222222] px-4 py-2.5">
+          <section className="studio-panel overflow-hidden rounded-md border border-[#2c3442]">
+            <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-4 py-2.5">
               <span className="text-[12.5px] font-medium text-white">Live Broadcast Identity &amp; Safe-Zone Preview</span>
               <div className="flex items-center gap-2">
-                <div className="flex rounded border border-[#2a2a2a] bg-[#0e0e0e] p-0.5 text-[10.5px]">
+                <div className="flex rounded border border-[#343d4f] bg-[#151921] p-0.5 text-[10.5px]">
                   {(
                     [
                       ["dark", "Dark"],
@@ -256,7 +256,7 @@ export function BrandStudioClient({
                       type="button"
                       onClick={() => setPreviewBg(id)}
                       className={`rounded px-2 py-0.5 cursor-pointer ${
-                        previewBg === id ? "bg-[#f2f2f2] font-medium text-[#0a0a0a]" : "text-[#888] hover:text-white"
+                        previewBg === id ? "bg-[#2563eb] font-medium text-white hover:bg-[#3b82f6]" : "text-[#888] hover:text-white"
                       }`}
                     >
                       {lbl}
@@ -276,7 +276,7 @@ export function BrandStudioClient({
 
             <div className="studio-well p-4">
               <div
-                className={`relative aspect-video w-full overflow-hidden rounded-lg border border-[#2a2a2a] ${
+                className={`relative aspect-video w-full overflow-hidden rounded-lg border border-[#343d4f] ${
                   previewBg === "checker" ? "checkerboard" : ""
                 }`}
                 style={{
@@ -333,8 +333,8 @@ export function BrandStudioClient({
           </section>
 
           {/* Transparent PNG / SVG Logo Vault */}
-          <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222222] pb-3">
+          <section className="studio-panel space-y-4 rounded-md border border-[#2c3442] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] pb-3">
               <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
                 <ImageIcon className="h-4 w-4" /> Logo &amp; Watermark Vault ({logos.length})
               </div>
@@ -342,7 +342,7 @@ export function BrandStudioClient({
                 <select
                   value={targetProjectId}
                   onChange={e => setTargetProjectId(e.target.value)}
-                  className="h-8 max-w-[180px] rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[11.5px] text-white"
+                  className="h-8 max-w-[180px] rounded-md border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white"
                 >
                   {projects.length === 0 && <option value="">No project yet</option>}
                   {projects.map(p => (
@@ -364,7 +364,7 @@ export function BrandStudioClient({
                   type="button"
                   disabled={uploading || !targetProjectId}
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-3 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   {uploading ? "Uploading…" : "Upload Logo"}
@@ -385,8 +385,8 @@ export function BrandStudioClient({
                     onClick={() => setSelectedLogoId(logo.id)}
                     className={`group overflow-hidden rounded-lg border text-left transition-colors cursor-pointer ${
                       selectedLogo?.id === logo.id
-                        ? "border-[#f2f2f2] bg-[#1b1b1b]"
-                        : "border-[#262626] bg-[#131313] hover:border-[#3e3e3e]"
+                        ? "border-[#3b82f6] bg-[#262d3a]"
+                        : "border-[#2f3747] bg-[#1c212a] hover:border-[#3e3e3e]"
                     }`}
                   >
                     <div className="checkerboard flex h-24 items-center justify-center p-3">
@@ -418,8 +418,8 @@ export function BrandStudioClient({
 
         {/* RIGHT: COLOR PALETTE, TYPOGRAPHY & LOWER-THIRD CONTROLS */}
         <div className="space-y-5">
-          <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-5">
-            <div className="flex items-center gap-2 border-b border-[#222222] pb-3 text-[13.5px] font-semibold text-white">
+          <section className="studio-panel space-y-4 rounded-md border border-[#2c3442] p-5">
+            <div className="flex items-center gap-2 border-b border-[#2a313f] pb-3 text-[13.5px] font-semibold text-white">
               <Palette className="h-4 w-4" /> Brand Kit Identity &amp; Palette
             </div>
 
@@ -429,7 +429,7 @@ export function BrandStudioClient({
                 type="text"
                 value={activeKit.name}
                 onChange={e => updateKit({ name: e.target.value })}
-                className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
               />
             </label>
 
@@ -442,7 +442,7 @@ export function BrandStudioClient({
                   ["textColor", "Title Text"]
                 ] as const
               ).map(([key, label]) => (
-                <div key={key} className="rounded-lg border border-[#252525] bg-[#111] p-2.5">
+                <div key={key} className="rounded-lg border border-[#2e3645] bg-[#181c24] p-2.5">
                   <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#909090]">
                     <span>{label}</span>
                     <button
@@ -458,15 +458,15 @@ export function BrandStudioClient({
                     type="color"
                     value={activeKit[key]}
                     onChange={e => updateKit({ [key]: e.target.value })}
-                    className="h-8 w-full cursor-pointer rounded border border-[#2c2c2c] bg-transparent"
+                    className="h-8 w-full cursor-pointer rounded border border-[#374053] bg-transparent"
                   />
                 </div>
               ))}
             </div>
           </section>
 
-          <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-5">
-            <div className="flex items-center gap-2 border-b border-[#222222] pb-3 text-[13.5px] font-semibold text-white">
+          <section className="studio-panel space-y-4 rounded-md border border-[#2c3442] p-5">
+            <div className="flex items-center gap-2 border-b border-[#2a313f] pb-3 text-[13.5px] font-semibold text-white">
               <Type className="h-4 w-4" /> Typography, Lower-Third &amp; Watermark
             </div>
 
@@ -475,7 +475,7 @@ export function BrandStudioClient({
               <select
                 value={activeKit.fontFamily}
                 onChange={e => updateKit({ fontFamily: e.target.value })}
-                className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[12.5px] text-white"
+                className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white"
               >
                 <option value="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">SF Pro Display (Apple System)</option>
                 <option value="'Helvetica Neue', Helvetica, Arial, sans-serif">Helvetica Neue Broadcast</option>
@@ -491,7 +491,7 @@ export function BrandStudioClient({
                   type="text"
                   value={activeKit.lowerThirdTitle}
                   onChange={e => updateKit({ lowerThirdTitle: e.target.value })}
-                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                  className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
                 />
               </label>
               <label className="space-y-1">
@@ -500,7 +500,7 @@ export function BrandStudioClient({
                   type="text"
                   value={activeKit.lowerThirdSubtitle}
                   onChange={e => updateKit({ lowerThirdSubtitle: e.target.value })}
-                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                  className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
                 />
               </label>
             </div>
@@ -513,7 +513,7 @@ export function BrandStudioClient({
                   onChange={e =>
                     updateKit({ watermarkPosition: e.target.value as BrandKit["watermarkPosition"] })
                   }
-                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2 text-[12px] text-white"
+                  className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2 text-[12px] text-white"
                 >
                   <option value="top-left">Top Left</option>
                   <option value="top-right">Top Right</option>

@@ -43,10 +43,10 @@ export function UpgradeButton({
         onClick={() => void startCheckout()}
         className={`h-8 w-full rounded-md text-[12px] font-medium transition-colors ${
           isCurrent
-            ? "border border-[#333333] bg-[#222222] text-[#8a8a8a]"
+            ? "border border-[#333333] bg-[#2c3444] text-[#8a8a8a]"
             : stripeConfigured
-              ? "bg-[#f2f2f2] text-[#0a0a0a] hover:bg-white cursor-pointer"
-              : "border border-[#2e2e2e] bg-[#1a1a1a] text-[#7a7a7a] disabled:opacity-55"
+              ? "bg-[#2563eb] text-white hover:bg-[#3b82f6] cursor-pointer"
+              : "border border-[#394356] bg-[#252b38] text-[#7a7a7a] disabled:opacity-55"
         }`}
       >
         {isCurrent

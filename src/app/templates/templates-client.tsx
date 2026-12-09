@@ -153,7 +153,7 @@ function LaunchButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#f2f2f2] text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-50 cursor-pointer"
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-50 cursor-pointer"
     >
       <Plus className="h-3.5 w-3.5" />
       {pending ? "Creating project…" : label}
@@ -269,7 +269,7 @@ export function TemplatesClient() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
       {/* Top Filter & Builder Toolbar */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242424] px-4 py-3">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {(["All", "Favorites", "Video & Cinema", "Podcast & Broadcast", "Shorts & Social", "Audio & Music", "Custom"] as const).map(
             cat => (
@@ -279,8 +279,8 @@ export function TemplatesClient() {
                 onClick={() => setCategory(cat)}
                 className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
                   category === cat
-                    ? "bg-[#f2f2f2] text-[#0a0a0a]"
-                    : "text-[#9a9a9a] hover:bg-[#1e1e1e] hover:text-white"
+                    ? "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                    : "text-[#9a9a9a] hover:bg-[#2a3140] hover:text-white"
                 }`}
               >
                 {cat}
@@ -297,7 +297,7 @@ export function TemplatesClient() {
               placeholder="Search templates…"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              className="h-8 w-48 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] pl-8 pr-2.5 text-[12px] text-white"
+              className="h-8 w-48 rounded-md border border-[#343d4f] bg-[#11141a] pl-8 pr-2.5 text-[12px] text-white"
             />
           </div>
           <button
@@ -312,7 +312,7 @@ export function TemplatesClient() {
 
       {/* Custom Template Builder */}
       {showBuilder && (
-        <section className="studio-panel space-y-4 rounded-xl border border-[#2c2c2c] p-5">
+        <section className="studio-panel space-y-4 rounded-md border border-[#374053] p-5">
           <div className="text-[14px] font-semibold text-white">Save Reusable Production Template</div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <input
@@ -320,12 +320,12 @@ export function TemplatesClient() {
               placeholder="Template name (e.g. Weekly Vlog 4K)"
               value={newName}
               onChange={e => setNewName(e.target.value)}
-              className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[12.5px] text-white sm:col-span-2"
+              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white sm:col-span-2"
             />
             <select
               value={newRes}
               onChange={e => setNewRes(e.target.value as StudioTemplate["resolution"])}
-              className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
             >
               <option value="1080p">1080p FHD</option>
               <option value="1440p">1440p QHD</option>
@@ -334,7 +334,7 @@ export function TemplatesClient() {
             <select
               value={newFps}
               onChange={e => setNewFps(Number(e.target.value))}
-              className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
             >
               <option value={24}>24 fps</option>
               <option value={30}>30 fps</option>
@@ -343,7 +343,7 @@ export function TemplatesClient() {
             <select
               value={newAspect}
               onChange={e => setNewAspect(e.target.value as StudioTemplate["aspectRatio"])}
-              className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
             >
               <option value="16:9">16:9 Widescreen</option>
               <option value="9:16">9:16 Vertical</option>
@@ -353,7 +353,7 @@ export function TemplatesClient() {
             <select
               value={newLaunch}
               onChange={e => setNewLaunch(e.target.value)}
-              className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
             >
               <option value="editor">Open Video Editor</option>
               <option value="audio">Open Audio DAW</option>
@@ -367,12 +367,12 @@ export function TemplatesClient() {
               placeholder="Short description of workflow…"
               value={newDesc}
               onChange={e => setNewDesc(e.target.value)}
-              className="h-9 flex-1 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[12.5px] text-white"
+              className="h-9 flex-1 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white"
             />
             <button
               type="button"
               onClick={handleSaveCustomTemplate}
-              className="h-9 rounded-md bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+              className="h-9 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
             >
               Save Template
             </button>
@@ -395,12 +395,12 @@ export function TemplatesClient() {
           return (
             <article
               key={tpl.id}
-              className="studio-card flex flex-col justify-between rounded-xl p-5 transition-colors hover:border-[#3c3c3c]"
+              className="studio-card flex flex-col justify-between rounded-md p-5 transition-colors hover:border-[#3c3c3c]"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#2e2e2e] bg-[#1a1a1a] text-white">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#394356] bg-[#252b38] text-white">
                       <Icon className="h-4.5 w-4.5" />
                     </div>
                     <div>
@@ -421,7 +421,7 @@ export function TemplatesClient() {
                     </button>
                     <div
                       title={`Aspect Ratio ${tpl.aspectRatio}`}
-                      className={`studio-well flex items-center justify-center rounded border border-[#303030] font-mono text-[9px] text-[#999] ${ratioBox}`}
+                      className={`studio-well flex items-center justify-center rounded border border-[#3b4559] font-mono text-[9px] text-[#999] ${ratioBox}`}
                     >
                       {tpl.aspectRatio}
                     </div>
@@ -443,13 +443,13 @@ export function TemplatesClient() {
                 </p>
 
                 <div className="mt-3.5 flex flex-wrap gap-1.5">
-                  <span className="rounded border border-[#2a2a2a] bg-[#121212] px-2 py-0.5 font-mono text-[10px] text-[#d4d4d4]">
+                  <span className="rounded border border-[#343d4f] bg-[#1b2028] px-2 py-0.5 font-mono text-[10px] text-[#d4d4d4]">
                     {tpl.resolution.toUpperCase()} · {tpl.fps} FPS
                   </span>
                   {tpl.tracks.map(tr => (
                     <span
                       key={tr}
-                      className="rounded border border-[#242424] bg-[#161616] px-2 py-0.5 text-[10.5px] text-[#969696]"
+                      className="rounded border border-[#2c3442] bg-[#202530] px-2 py-0.5 text-[10.5px] text-[#969696]"
                     >
                       {tr}
                     </span>
@@ -457,13 +457,13 @@ export function TemplatesClient() {
                 </div>
               </div>
 
-              <form action={createProject} className="mt-5 space-y-2 border-t border-[#222222] pt-4">
+              <form action={createProject} className="mt-5 space-y-2 border-t border-[#2a313f] pt-4">
                 <input
                   name="name"
                   defaultValue={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
                   required
                   maxLength={120}
-                  className="h-8 w-full rounded-md border border-[#282828] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                  className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2.5 text-[12px] text-white"
                 />
                 <input type="hidden" name="description" value={tpl.description} />
                 <input type="hidden" name="project_type" value={tpl.type} />

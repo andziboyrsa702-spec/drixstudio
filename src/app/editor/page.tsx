@@ -22,7 +22,7 @@ export default async function EditorIndexPage() {
       displayName={displayName}
       sectionTitle="Video Editor"
     >
-      <div className="mx-auto mt-14 max-w-md rounded-xl border border-[#222222] bg-[#121212] p-8 text-center">
+      <div className="mx-auto mt-14 max-w-md rounded-md border border-[#2a313f] bg-[#1b2028] p-8 text-center">
         <Film className="mx-auto h-7 w-7 text-[#666666]" />
         <h2 className="mt-4 text-[16px] font-medium text-white">No project open</h2>
         <p className="mt-1.5 text-[13px] text-[#7a7a7a]">
@@ -30,7 +30,7 @@ export default async function EditorIndexPage() {
         </p>
         <Link
           href="/projects?new=1"
-          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-4 text-[13px] font-medium text-[#0a0a0a] hover:bg-white"
+          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[13px] font-medium text-white hover:bg-[#3b82f6]"
         >
           <Plus className="h-4 w-4" />
           New project

@@ -53,7 +53,7 @@ export default async function MediaPage() {
       actions={
         <Link
           href="/projects?new=1"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-3 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-3 text-[12.5px] font-medium text-white hover:bg-[#3b82f6]"
         >
           <Plus className="h-3.5 w-3.5" />
           New project

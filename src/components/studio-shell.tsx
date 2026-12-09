@@ -82,20 +82,14 @@ const SIDEBAR_KEY = "drix_sidebar_collapsed_v1";
 export function DrixWordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        className="shrink-0 text-[#f2f2f2]"
-      >
-        <rect x="2" y="3" width="20" height="18" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M9.5 8.5V15.5L15.5 12L9.5 8.5Z" fill="currentColor" />
-      </svg>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] bg-[#2563eb] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M8 6.5V17.5L17.5 12L8 6.5Z" fill="currentColor" />
+        </svg>
+      </span>
       {!compact && (
-        <span className="text-[13px] font-semibold tracking-[0.18em] text-[#f2f2f2]">
-          DRIX <span className="font-normal text-[#808080]">STUDIO</span>
+        <span className="text-[13px] font-semibold tracking-[0.16em] text-[#f1f5f9]">
+          DRIX <span className="font-normal text-[#8b96a9]">STUDIO</span>
         </span>
       )}
     </span>
@@ -142,7 +136,6 @@ export function StudioShell({
     });
   }
 
-  // Global Ctrl+K / Cmd+K Command Palette & '[' Sidebar Collapse shortcut
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -174,8 +167,12 @@ export function StudioShell({
   };
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col border-r border-[#222222] bg-[#111111]">
-      <div className={`flex h-14 items-center ${isCompact ? "justify-center px-2" : "justify-between px-4"}`}>
+    <div className="flex h-full flex-col border-r border-[#282e38] bg-[#181c22]">
+      <div
+        className={`flex h-13 items-center border-b border-[#242a34] ${
+          isCompact ? "justify-center px-2" : "justify-between px-4"
+        }`}
+      >
         <Link href="/" className="focus:outline-none" title="DRIX STUDIO Overview">
           <DrixWordmark compact={isCompact} />
         </Link>
@@ -185,7 +182,7 @@ export function StudioShell({
             onClick={toggleCollapsed}
             title="Collapse sidebar ([)"
             aria-label="Collapse sidebar"
-            className="hidden rounded-md p-1.5 text-[#787878] hover:bg-[#1e1e1e] hover:text-white lg:inline-flex cursor-pointer"
+            className="hidden rounded p-1 text-[#7d889b] hover:bg-[#232934] hover:text-white lg:inline-flex cursor-pointer"
           >
             <PanelLeftClose className="h-4 w-4" />
           </button>
@@ -193,7 +190,7 @@ export function StudioShell({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="rounded-md p-1.5 text-[#8a8a8a] hover:bg-[#1e1e1e] hover:text-white lg:hidden"
+          className="rounded p-1.5 text-[#8c96a8] hover:bg-[#232934] hover:text-white lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-4 w-4" />
@@ -201,24 +198,24 @@ export function StudioShell({
       </div>
 
       {isCompact && (
-        <div className="flex justify-center pb-2">
+        <div className="flex justify-center border-b border-[#242a34] py-2">
           <button
             type="button"
             onClick={toggleCollapsed}
             title="Expand sidebar ([)"
             aria-label="Expand sidebar"
-            className="rounded-md p-1.5 text-[#787878] hover:bg-[#1e1e1e] hover:text-white cursor-pointer"
+            className="rounded p-1.5 text-[#7d889b] hover:bg-[#232934] hover:text-white cursor-pointer"
           >
             <PanelLeftOpen className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      <div className={`flex-1 overflow-y-auto py-2 ${isCompact ? "px-2" : "px-3"}`}>
+      <div className={`flex-1 overflow-y-auto py-3 ${isCompact ? "px-2" : "px-2.5"}`}>
         {NAV_GROUPS.map(group => (
           <div key={group.title} className="mb-4 last:mb-0">
             {!isCompact && (
-              <div className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.08em] text-[#606060]">
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.09em] text-[#667085]">
                 {group.title}
               </div>
             )}
@@ -232,17 +229,20 @@ export function StudioShell({
                     href={item.href}
                     title={item.label}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center rounded-md transition-colors ${
+                    className={`relative flex items-center rounded-[5px] transition-colors ${
                       isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-[7px]"
                     } text-[13px] font-medium ${
                       active
-                        ? "bg-[#222222] text-white"
-                        : "text-[#9a9a9a] hover:bg-[#191919] hover:text-[#e6e6e6]"
+                        ? "bg-[#242d3d] text-white"
+                        : "text-[#98a2b3] hover:bg-[#20252e] hover:text-[#edf1f7]"
                     }`}
                   >
+                    {active && !isCompact && (
+                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#3b82f6]" />
+                    )}
                     <Icon
                       className={`h-[15px] w-[15px] shrink-0 ${
-                        active ? "text-white" : "text-[#707070]"
+                        active ? "text-[#60a5fa]" : "text-[#6e788a]"
                       }`}
                     />
                     {!isCompact && <span className="truncate">{item.label}</span>}
@@ -254,29 +254,33 @@ export function StudioShell({
         ))}
       </div>
 
-      <div className="border-t border-[#1f1f1f] p-2.5">
-        <div className={`flex items-center rounded-md ${isCompact ? "justify-center py-1" : "gap-2.5 px-2 py-1.5"}`}>
+      <div className="border-t border-[#242a34] bg-[#15181e] p-2.5">
+        <div
+          className={`flex items-center rounded-[5px] ${
+            isCompact ? "justify-center py-1" : "gap-2.5 px-2 py-1.5"
+          }`}
+        >
           <Link
             href="/settings"
             title={`${displayName || "Producer"} · Account Settings`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#242424] text-[11px] font-medium text-[#e6e6e6] hover:bg-[#303030]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#364152] bg-[#242c38] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#3b82f6]"
           >
             {initials || "D"}
           </Link>
           {!isCompact && (
             <>
               <Link href="/settings" className="min-w-0 flex-1">
-                <div className="truncate text-[12.5px] font-medium text-[#ededed]">
+                <div className="truncate text-[12.5px] font-medium text-[#f1f5f9]">
                   {displayName || "Producer"}
                 </div>
-                <div className="truncate text-[11px] text-[#6e6e6e]">{userEmail}</div>
+                <div className="truncate text-[11px] text-[#778296]">{userEmail}</div>
               </Link>
               <form action={signOut}>
                 <button
                   type="submit"
                   title="Sign out"
                   aria-label="Sign out"
-                  className="rounded-md p-1.5 text-[#757575] transition-colors hover:bg-[#1f1f1f] hover:text-white cursor-pointer"
+                  className="rounded p-1.5 text-[#7c879b] transition-colors hover:bg-[#242a35] hover:text-white cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -289,12 +293,12 @@ export function StudioShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#0a0a0a] text-[#f2f2f2]">
+    <div className="flex min-h-screen bg-[#13161b] text-[#eef1f6]">
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-150 lg:block ${
-          collapsed ? "w-[60px]" : "w-[228px]"
+          collapsed ? "w-[58px]" : "w-[228px]"
         }`}
       >
         {renderSidebar(collapsed)}
@@ -307,31 +311,31 @@ export function StudioShell({
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[248px] max-w-[82vw]">{renderSidebar(false)}</aside>
+          <aside className="relative z-10 w-[244px] max-w-[82vw]">{renderSidebar(false)}</aside>
         </div>
       )}
 
       <div
         className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-150 ${
-          collapsed ? "lg:pl-[60px]" : "lg:pl-[228px]"
+          collapsed ? "lg:pl-[58px]" : "lg:pl-[228px]"
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#1f1f1f] bg-[#0a0a0a]/90 px-5 backdrop-blur-md sm:px-8">
+        <header className="studio-toolbar sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-[#282e38] px-5 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-md border border-[#2a2a2a] bg-[#161616] p-1.5 text-[#a1a1a1] hover:text-white lg:hidden"
+              className="studio-keycap rounded p-1.5 text-[#98a2b3] hover:text-white lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[#f5f5f5]">
+              <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.015em] text-[#f8fafc]">
                 {sectionTitle}
               </h1>
               {sectionSubtitle && (
-                <p className="hidden truncate text-[12px] text-[#7a7a7a] sm:block">
+                <p className="hidden truncate text-[11.5px] text-[#848fa3] sm:block">
                   {sectionSubtitle}
                 </p>
               )}
@@ -342,12 +346,12 @@ export function StudioShell({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="studio-keycap hidden h-8 items-center gap-2 rounded-md px-2.5 text-[12px] text-[#9a9a9a] hover:text-white sm:inline-flex cursor-pointer"
+              className="studio-keycap hidden h-8 items-center gap-2 rounded-[5px] px-2.5 text-[12px] text-[#98a2b3] hover:text-white sm:inline-flex cursor-pointer"
               title="Open Command Palette (Ctrl+K)"
             >
-              <Search className="h-3.5 w-3.5" />
+              <Search className="h-3.5 w-3.5 text-[#60a5fa]" />
               <span>Command</span>
-              <kbd className="rounded border border-[#2f2f2f] bg-[#111] px-1 font-mono text-[10px] text-[#808080]">
+              <kbd className="rounded border border-[#384152] bg-[#15181e] px-1 font-mono text-[10px] text-[#8d98ac]">
                 ⌘K
               </kbd>
             </button>
@@ -355,7 +359,24 @@ export function StudioShell({
           </div>
         </header>
 
-        <main className="flex-1 px-5 py-6 sm:px-8 sm:py-7">{children}</main>
+        <main className="flex-1 px-5 py-5 sm:px-7 sm:py-6">{children}</main>
+
+        {/* Pro-App Persistent Bottom Status Bar */}
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#242a34] bg-[#161920] px-5 font-mono text-[10.5px] text-[#778296] sm:px-7">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-[#9aa5b8]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+              DRIX ENGINE READY
+            </span>
+            <span className="hidden sm:inline">48 kHz PCM</span>
+            <span className="hidden md:inline">Rec.709</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="hidden sm:inline">⌘K Command · [ Rail</span>
+            <Link href="/legal/terms" className="hover:text-white">Terms</Link>
+            <Link href="/legal/privacy" className="hover:text-white">Privacy</Link>
+          </div>
+        </footer>
       </div>
     </div>
   );

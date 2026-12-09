@@ -149,13 +149,13 @@ export function TeamWorkspaceClient({
   return (
     <div className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
       {/* Left: Project Access & Collaborator Invites */}
-      <section className="rounded-xl border border-[#222222] bg-[#121212] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1f1f1f] pb-3">
+      <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#272e3b] pb-3">
           <h2 className="text-[14px] font-medium text-white">Project access & collaborators</h2>
           <select
             value={selectedProject?.id ?? ""}
             onChange={e => setSelectedProjectId(e.target.value)}
-            className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+            className="h-8 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
           >
             {projectState.map(p => (
               <option key={p.id} value={p.id}>
@@ -173,19 +173,19 @@ export function TeamWorkspaceClient({
                   value={memberUserId}
                   onChange={e => setMemberUserId(e.target.value)}
                   placeholder="Collaborator Supabase User UUID"
-                  className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
                 />
                 <select
                   value={memberRole}
                   onChange={e => setMemberRole(e.target.value as "editor" | "viewer")}
-                  className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                  className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
                 >
                   <option value="editor">Editor</option>
                   <option value="viewer">Viewer</option>
                 </select>
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[#f2f2f2] px-3.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[#2563eb] px-3.5 text-[12px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" /> Grant
                 </button>
@@ -203,7 +203,7 @@ export function TeamWorkspaceClient({
               </div>
             )}
 
-            <div className="divide-y divide-[#1e1e1e] rounded-lg border border-[#222222] bg-[#151515]">
+            <div className="divide-y divide-[#1e1e1e] rounded-lg border border-[#2a313f] bg-[#1f242e]">
               <div className="flex items-center justify-between px-3.5 py-2.5 text-[12.5px]">
                 <div>
                   <div className="font-medium text-white">{currentUserEmail}</div>
@@ -223,7 +223,7 @@ export function TeamWorkspaceClient({
                 >
                   <span className="font-mono text-[#cccccc]">{m.user_id}</span>
                   <div className="flex items-center gap-2">
-                    <span className="rounded border border-[#2e2e2e] bg-[#1a1a1a] px-2 py-0.5 font-mono text-[10px] uppercase text-[#a1a1a1]">
+                    <span className="rounded border border-[#394356] bg-[#252b38] px-2 py-0.5 font-mono text-[10px] uppercase text-[#a1a1a1]">
                       {m.role}
                     </span>
                     {selectedProject.isOwner && (
@@ -242,7 +242,7 @@ export function TeamWorkspaceClient({
 
             <Link
               href={`/editor/${selectedProject.id}`}
-              className="inline-flex h-8 items-center rounded-md border border-[#2e2e2e] bg-[#181818] px-3 text-[12px] text-[#dedede] hover:border-[#4a4a4a]"
+              className="inline-flex h-8 items-center rounded-md border border-[#394356] bg-[#222834] px-3 text-[12px] text-[#dedede] hover:border-[#4a4a4a]"
             >
               Open {selectedProject.name} in Video Editor →
             </Link>
@@ -253,8 +253,8 @@ export function TeamWorkspaceClient({
       </section>
 
       {/* Right: Timestamped Review Notes & Approval Workflow */}
-      <section className="rounded-xl border border-[#222222] bg-[#121212] p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-3">
+      <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#272e3b] pb-3">
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-[#a1a1a1]" />
             <h2 className="text-[14px] font-medium text-white">
@@ -271,18 +271,18 @@ export function TeamWorkspaceClient({
             value={noteTimecode}
             onChange={e => setNoteTimecode(e.target.value)}
             placeholder="00:01:15"
-            className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 font-mono text-[11.5px] text-white"
+            className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 font-mono text-[11.5px] text-white"
           />
           <input
             value={noteText}
             onChange={e => setNoteText(e.target.value)}
             placeholder="Add frame-accurate edit note or approval sign-off…"
-            className="h-9 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
+            className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
           />
           <button
             type="submit"
             disabled={!selectedProject}
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-[#f2f2f2] px-3 text-[12px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-[#2563eb] px-3 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Add
           </button>
@@ -296,12 +296,12 @@ export function TeamWorkspaceClient({
                 className={`flex items-start justify-between gap-3 rounded-md border p-3 text-[12.5px] ${
                   item.approved
                     ? "border-[#1f4230] bg-[#101c15]"
-                    : "border-[#242424] bg-[#161616]"
+                    : "border-[#2c3442] bg-[#202530]"
                 }`}
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-[#222222] px-1.5 py-0.5 font-mono text-[10.5px] text-white">
+                    <span className="rounded bg-[#2c3444] px-1.5 py-0.5 font-mono text-[10.5px] text-white">
                       {item.timecode}
                     </span>
                     <span className="text-[11px] text-[#7a7a7a]">{item.author}</span>

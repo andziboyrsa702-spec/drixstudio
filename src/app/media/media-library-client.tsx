@@ -448,7 +448,7 @@ export function MediaLibraryClient({
   return (
     <div className="mx-auto max-w-[1380px] space-y-6">
       {/* Resumable Ingest Dropzone */}
-      <section className="studio-panel rounded-xl border border-[#242424] p-5">
+      <section className="studio-panel rounded-md border border-[#2c3442] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[14px] font-medium text-white">Upload media</h2>
@@ -464,7 +464,7 @@ export function MediaLibraryClient({
                 value={targetProjectId}
                 onChange={e => setTargetProjectId(e.target.value)}
                 disabled={!projects.length || uploading}
-                className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12.5px] text-white"
+                className="h-8 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12.5px] text-white"
               >
                 {projects.length ? (
                   projects.map(p => (
@@ -483,7 +483,7 @@ export function MediaLibraryClient({
                 value={targetFolder}
                 onChange={e => setTargetFolder(e.target.value)}
                 disabled={uploading}
-                className="h-8 rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12.5px] text-white"
+                className="h-8 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12.5px] text-white"
               >
                 {allFolders.map(f => (
                   <option key={f} value={f}>
@@ -496,13 +496,13 @@ export function MediaLibraryClient({
         </div>
 
         {!projects.length ? (
-          <div className="mt-4 rounded-lg border border-dashed border-[#2c2c2c] bg-[#0d0d0d] p-6 text-center">
+          <div className="mt-4 rounded-lg border border-dashed border-[#374053] bg-[#13171e] p-6 text-center">
             <p className="text-[13px] text-[#9a9a9a]">
               Create a project first to store uploaded files privately.
             </p>
             <Link
               href="/projects?new=1"
-              className="mt-3 inline-flex h-8 items-center rounded-md bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a]"
+              className="mt-3 inline-flex h-8 items-center rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6]"
             >
               Create project
             </Link>
@@ -521,8 +521,8 @@ export function MediaLibraryClient({
             }}
             className={`mt-4 flex flex-col items-center justify-center rounded-lg border border-dashed px-6 py-7 text-center transition-colors ${
               dragging
-                ? "border-white/50 bg-[#1a1a1a]"
-                : "border-[#2a2a2a] bg-[#0c0c0c] hover:border-[#3d3d3d]"
+                ? "border-white/50 bg-[#252b38]"
+                : "border-[#343d4f] bg-[#12161c] hover:border-[#3d3d3d]"
             }`}
           >
             <UploadCloud className="h-5 w-5 text-[#8a8a8a]" />
@@ -534,7 +534,7 @@ export function MediaLibraryClient({
                 type="button"
                 disabled={uploading}
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-50 cursor-pointer"
               >
                 {uploading ? "Uploading…" : "Browse files"}
               </button>
@@ -564,7 +564,7 @@ export function MediaLibraryClient({
         )}
 
         {uploadQueue.length > 0 && (
-          <div className="mt-3 divide-y divide-[#1e1e1e] rounded-lg border border-[#222222] bg-[#0d0d0d]">
+          <div className="mt-3 divide-y divide-[#1e1e1e] rounded-lg border border-[#2a313f] bg-[#13171e]">
             {uploadQueue.map(item => (
               <div key={item.id} className="space-y-1.5 px-3.5 py-2.5 text-[12px]">
                 <div className="flex items-center justify-between gap-3">
@@ -631,11 +631,11 @@ export function MediaLibraryClient({
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search media"
-              className="h-9 w-52 rounded-md border border-[#242424] bg-[#131313] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#5c5c5c] focus:border-[#444444] focus:outline-none"
+              className="h-9 w-52 rounded-md border border-[#2c3442] bg-[#1c212a] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#5c5c5c] focus:border-[#444444] focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center rounded-md border border-[#242424] bg-[#131313] p-0.5 text-[12px]">
+          <div className="flex items-center rounded-md border border-[#2c3442] bg-[#1c212a] p-0.5 text-[12px]">
             {(["all", "video", "audio", "image"] as const).map(t => (
               <button
                 key={t}
@@ -643,7 +643,7 @@ export function MediaLibraryClient({
                 onClick={() => setTypeFilter(t)}
                 className={`rounded px-2.5 py-1 capitalize cursor-pointer ${
                   typeFilter === t
-                    ? "bg-[#262626] font-medium text-white"
+                    ? "bg-[#313a4c] font-medium text-white"
                     : "text-[#808080] hover:text-[#cccccc]"
                 }`}
               >
@@ -656,7 +656,7 @@ export function MediaLibraryClient({
             value={projectFilter}
             onChange={e => setProjectFilter(e.target.value)}
             aria-label="Filter by project"
-            className="h-9 rounded-md border border-[#242424] bg-[#131313] px-3 text-[12px] text-[#b8b8b8]"
+            className="h-9 rounded-md border border-[#2c3442] bg-[#1c212a] px-3 text-[12px] text-[#b8b8b8]"
           >
             <option value="all">All projects</option>
             {projects.map(p => (
@@ -670,7 +670,7 @@ export function MediaLibraryClient({
             value={folderFilter}
             onChange={e => setFolderFilter(e.target.value)}
             aria-label="Filter by folder"
-            className="h-9 rounded-md border border-[#242424] bg-[#131313] px-3 text-[12px] text-[#b8b8b8]"
+            className="h-9 rounded-md border border-[#2c3442] bg-[#1c212a] px-3 text-[12px] text-[#b8b8b8]"
           >
             <option value="all">All folders</option>
             {allFolders.map(f => (
@@ -685,13 +685,13 @@ export function MediaLibraryClient({
           <span className="font-mono text-[11.5px] text-[#707070]">
             {filtered.length} files · {formatBytes(totalBytes)}
           </span>
-          <div className="flex items-center rounded-md border border-[#242424] bg-[#131313] p-0.5">
+          <div className="flex items-center rounded-md border border-[#2c3442] bg-[#1c212a] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
               aria-label="Grid view"
               className={`rounded p-1.5 cursor-pointer ${
-                viewMode === "grid" ? "bg-[#262626] text-white" : "text-[#707070]"
+                viewMode === "grid" ? "bg-[#313a4c] text-white" : "text-[#707070]"
               }`}
             >
               <Grid2x2 className="h-3.5 w-3.5" />
@@ -701,7 +701,7 @@ export function MediaLibraryClient({
               onClick={() => setViewMode("list")}
               aria-label="List view"
               className={`rounded p-1.5 cursor-pointer ${
-                viewMode === "list" ? "bg-[#262626] text-white" : "text-[#707070]"
+                viewMode === "list" ? "bg-[#313a4c] text-white" : "text-[#707070]"
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -714,7 +714,7 @@ export function MediaLibraryClient({
       <div className={`grid gap-6 ${selectedAsset ? "xl:grid-cols-[1fr_360px]" : ""}`}>
         <div>
           {filtered.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#282828] bg-[#121212] px-6 py-14 text-center">
+            <div className="rounded-lg border border-dashed border-[#323a4b] bg-[#1b2028] px-6 py-14 text-center">
               <HardDrive className="mx-auto h-6 w-6 text-[#555555]" />
               <p className="mt-3 text-[14px] font-medium text-white">No media assets</p>
               <p className="mt-1 text-[12.5px] text-[#757575]">
@@ -729,13 +729,13 @@ export function MediaLibraryClient({
                   <article
                     key={asset.id}
                     onClick={() => openInspector(asset)}
-                    className={`group cursor-pointer overflow-hidden rounded-lg border bg-[#131313] transition-colors ${
-                      active ? "border-[#f2f2f2]" : "border-[#222222] hover:border-[#3a3a3a]"
+                    className={`group cursor-pointer overflow-hidden rounded-lg border bg-[#1c212a] transition-colors ${
+                      active ? "border-[#3b82f6]" : "border-[#2a313f] hover:border-[#3a3a3a]"
                     }`}
                   >
                     <div
                       className={`relative flex aspect-video items-center justify-center overflow-hidden border-b border-[#1e1e1e] ${
-                        asset.media_type === "image" ? "checkerboard" : "bg-[#0a0a0a]"
+                        asset.media_type === "image" ? "checkerboard" : "bg-[#13161b]"
                       }`}
                     >
                       {asset.media_type === "image" && asset.signedUrl ? (
@@ -781,10 +781,10 @@ export function MediaLibraryClient({
               })}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-[#222222] bg-[#121212]">
+            <div className="overflow-x-auto rounded-lg border border-[#2a313f] bg-[#1b2028]">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-[#1f1f1f] text-[11.5px] text-[#707070]">
+                  <tr className="border-b border-[#272e3b] text-[11.5px] text-[#707070]">
                     <th className="px-4 py-3 font-medium">Name</th>
                     <th className="px-3 py-3 font-medium">Folder</th>
                     <th className="px-3 py-3 font-medium">Project</th>
@@ -792,13 +792,13 @@ export function MediaLibraryClient({
                     <th className="px-4 py-3 text-right font-medium">Added</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1c1c1c] text-[13px]">
+                <tbody className="divide-y divide-[#252b37] text-[13px]">
                   {filtered.map(asset => (
                     <tr
                       key={asset.id}
                       onClick={() => openInspector(asset)}
                       className={`cursor-pointer ${
-                        selectedAsset?.id === asset.id ? "bg-[#1e1e1e]" : "hover:bg-[#171717]"
+                        selectedAsset?.id === asset.id ? "bg-[#2a3140]" : "hover:bg-[#212732]"
                       }`}
                     >
                       <td className="px-4 py-3">
@@ -833,13 +833,13 @@ export function MediaLibraryClient({
 
         {/* Media Inspector */}
         {selectedAsset && (
-          <aside className="h-fit rounded-xl border border-[#242424] bg-[#131313]">
-            <div className="flex items-center justify-between border-b border-[#1f1f1f] px-4 py-3">
+          <aside className="h-fit rounded-md border border-[#2c3442] bg-[#1c212a]">
+            <div className="flex items-center justify-between border-b border-[#272e3b] px-4 py-3">
               <span className="text-[12.5px] font-medium text-[#d4d4d4]">Inspector</span>
               <button
                 type="button"
                 onClick={() => setSelectedAsset(null)}
-                className="rounded p-1 text-[#7a7a7a] hover:bg-[#222222] hover:text-white cursor-pointer"
+                className="rounded p-1 text-[#7a7a7a] hover:bg-[#2c3444] hover:text-white cursor-pointer"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
@@ -848,7 +848,7 @@ export function MediaLibraryClient({
 
             <div className="space-y-4 p-4">
               <div
-                className={`overflow-hidden rounded-lg border border-[#222222] ${
+                className={`overflow-hidden rounded-lg border border-[#2a313f] ${
                   selectedAsset.media_type === "image" ? "checkerboard" : "bg-black"
                 }`}
               >
@@ -889,12 +889,12 @@ export function MediaLibraryClient({
                     <input
                       value={editingName}
                       onChange={e => setEditingName(e.target.value)}
-                      className="h-8 flex-1 rounded-md border border-[#444444] bg-[#0a0a0a] px-2.5 text-[12.5px] text-white focus:outline-none"
+                      className="h-8 flex-1 rounded-md border border-[#444444] bg-[#13161b] px-2.5 text-[12.5px] text-white focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => void handleRename(selectedAsset)}
-                      className="flex h-8 w-8 items-center justify-center rounded-md bg-[#f2f2f2] text-[#0a0a0a] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-md bg-[#2563eb] text-white hover:bg-[#3b82f6] cursor-pointer"
                       aria-label="Save name"
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -908,7 +908,7 @@ export function MediaLibraryClient({
                     <button
                       type="button"
                       onClick={() => setRenaming(true)}
-                      className="rounded p-1 text-[#7a7a7a] hover:bg-[#222222] hover:text-white cursor-pointer"
+                      className="rounded p-1 text-[#7a7a7a] hover:bg-[#2c3444] hover:text-white cursor-pointer"
                       title="Rename"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
@@ -922,7 +922,7 @@ export function MediaLibraryClient({
                 <select
                   value={selectedAsset.folder}
                   onChange={e => void handleFolderChange(selectedAsset, e.target.value)}
-                  className="h-8 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-2.5 text-[12px] text-white"
+                  className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
                 >
                   {allFolders.map(f => (
                     <option key={f} value={f}>
@@ -932,7 +932,7 @@ export function MediaLibraryClient({
                 </select>
               </label>
 
-              <dl className="grid grid-cols-2 gap-3 border-t border-[#1f1f1f] pt-3.5 text-[12px]">
+              <dl className="grid grid-cols-2 gap-3 border-t border-[#272e3b] pt-3.5 text-[12px]">
                 <div>
                   <dt className="text-[#6e6e6e]">Project</dt>
                   <dd className="mt-0.5 text-[#dcdcdc]">{selectedAsset.projectName}</dd>
@@ -957,10 +957,10 @@ export function MediaLibraryClient({
                 </div>
               </dl>
 
-              <div className="space-y-2 border-t border-[#1f1f1f] pt-3.5">
+              <div className="space-y-2 border-t border-[#272e3b] pt-3.5">
                 <Link
                   href={`/editor/${selectedAsset.project_id}`}
-                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#f2f2f2] text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white"
+                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#2563eb] text-[12.5px] font-medium text-white hover:bg-[#3b82f6]"
                 >
                   Open in Video Editor
                 </Link>
@@ -969,7 +969,7 @@ export function MediaLibraryClient({
                   type="button"
                   disabled={replacing}
                   onClick={() => replaceInputRef.current?.click()}
-                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#181818] text-[12px] text-[#d4d4d4] hover:border-[#444444] hover:text-white disabled:opacity-45 cursor-pointer"
+                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#343d4f] bg-[#222834] text-[12px] text-[#d4d4d4] hover:border-[#444444] hover:text-white disabled:opacity-45 cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   {replacing ? "Replacing…" : "Replace media file"}
@@ -992,7 +992,7 @@ export function MediaLibraryClient({
                       href={selectedAsset.signedUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#181818] text-[12px] text-[#cccccc] hover:text-white"
+                      className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-[#343d4f] bg-[#222834] text-[12px] text-[#cccccc] hover:text-white"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       Open file

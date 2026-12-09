@@ -15,8 +15,8 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
   const params = await searchParams;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0a0a0a] text-[#f2f2f2]">
-      <header className="flex h-16 items-center justify-between border-b border-[#1c1c1c] px-6 sm:px-10">
+    <div className="flex min-h-screen flex-col bg-[#13161b] text-[#f2f2f2]">
+      <header className="flex h-16 items-center justify-between border-b border-[#252b37] px-6 sm:px-10">
         <Link href="/">
           <DrixWordmark />
         </Link>
@@ -31,7 +31,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
               Signed in as {user.email}. Choose a strong password for your studio account.
             </p>
           </div>
-          <div className="rounded-xl border border-[#222222] bg-[#121212] p-7">
+          <div className="rounded-md border border-[#2a313f] bg-[#1b2028] p-7">
             <form action={updatePassword} className="space-y-4">
               <label className="block space-y-1.5">
                 <span className="block text-[12px] font-medium text-[#b5b5b5]">New password</span>
@@ -41,7 +41,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
                   minLength={8}
                   required
                   placeholder="Minimum 8 characters"
-                  className="h-10 w-full rounded-lg border border-[#282828] bg-[#0b0b0b] px-3.5 text-[13.5px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[#323a4b] bg-[#11141a] px-3.5 text-[13.5px] text-white focus:border-[#555555] focus:outline-none"
                 />
               </label>
               <label className="block space-y-1.5">
@@ -54,7 +54,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
                   minLength={8}
                   required
                   placeholder="Re-enter password"
-                  className="h-10 w-full rounded-lg border border-[#282828] bg-[#0b0b0b] px-3.5 text-[13.5px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[#323a4b] bg-[#11141a] px-3.5 text-[13.5px] text-white focus:border-[#555555] focus:outline-none"
                 />
               </label>
               {params.error && (
@@ -67,7 +67,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
               )}
               <button
                 type="submit"
-                className="h-10 w-full rounded-lg bg-[#f2f2f2] text-[13px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+                className="h-10 w-full rounded-lg bg-[#2563eb] text-[13px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
               >
                 Update password
               </button>

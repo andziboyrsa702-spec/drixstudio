@@ -154,14 +154,14 @@ export function SettingsClient({
         </div>
       )}
       {prefsSavedMsg && (
-        <div className="rounded-lg border border-[#2d2d2d] bg-[#161616] px-4 py-2.5 text-[12.5px] text-[#e0e0e0]">
+        <div className="rounded-lg border border-[#2d2d2d] bg-[#202530] px-4 py-2.5 text-[12.5px] text-[#e0e0e0]">
           {prefsSavedMsg}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[230px_1fr]">
         {/* Left Navigation */}
-        <nav className="studio-panel h-fit space-y-1 rounded-xl border border-[#242424] p-2">
+        <nav className="studio-panel h-fit space-y-1 rounded-md border border-[#2c3442] p-2">
           {(
             [
               ["profile", "Profile & Identity", User],
@@ -177,8 +177,8 @@ export function SettingsClient({
               onClick={() => setTab(id)}
               className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
                 tab === id
-                  ? "bg-[#f2f2f2] text-[#0a0a0a]"
-                  : "text-[#a0a0a0] hover:bg-[#1c1c1c] hover:text-white"
+                  ? "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                  : "text-[#a0a0a0] hover:bg-[#272e3c] hover:text-white"
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -190,8 +190,8 @@ export function SettingsClient({
         {/* Right Panel */}
         <div className="space-y-5">
           {tab === "profile" && (
-            <section className="studio-panel rounded-xl border border-[#242424] p-6">
-              <div className="border-b border-[#222222] pb-4">
+            <section className="studio-panel rounded-md border border-[#2c3442] p-6">
+              <div className="border-b border-[#2a313f] pb-4">
                 <h2 className="text-[16px] font-semibold text-white">Creator Profile</h2>
                 <p className="mt-0.5 text-[12.5px] text-[#888888]">
                   Manage how your name, studio brand, and avatar appear across projects and team reviews.
@@ -202,7 +202,7 @@ export function SettingsClient({
                 <input type="hidden" name="avatar_url" value={avatarUrl} />
 
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#323232] bg-[#1a1a1a] text-[18px] font-semibold text-white">
+                  <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#323232] bg-[#252b38] text-[18px] font-semibold text-white">
                     {avatarUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
@@ -252,7 +252,7 @@ export function SettingsClient({
                       name="display_name"
                       defaultValue={initialProfile.displayName}
                       placeholder="Your name"
-                      className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                      className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                     />
                   </label>
                   <label className="space-y-1.5">
@@ -260,7 +260,7 @@ export function SettingsClient({
                     <input
                       value={email}
                       disabled
-                      className="h-9 w-full rounded-md border border-[#222222] bg-[#121212] px-3 text-[13px] text-[#808080]"
+                      className="h-9 w-full rounded-md border border-[#2a313f] bg-[#1b2028] px-3 text-[13px] text-[#808080]"
                     />
                   </label>
                   <label className="space-y-1.5">
@@ -269,7 +269,7 @@ export function SettingsClient({
                       name="studio_name"
                       defaultValue={initialProfile.studioName}
                       placeholder="e.g. Drixel Labs Production"
-                      className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                      className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                     />
                   </label>
                   <label className="space-y-1.5">
@@ -278,7 +278,7 @@ export function SettingsClient({
                       name="role_title"
                       defaultValue={initialProfile.roleTitle}
                       placeholder="e.g. Video Editor, Producer, Audio Engineer"
-                      className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                      className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                     />
                   </label>
                   <label className="space-y-1.5">
@@ -287,7 +287,7 @@ export function SettingsClient({
                       name="website"
                       defaultValue={initialProfile.website}
                       placeholder="https://youtube.com/@yourchannel"
-                      className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                      className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                     />
                   </label>
                   <label className="space-y-1.5">
@@ -295,7 +295,7 @@ export function SettingsClient({
                     <select
                       name="timezone"
                       defaultValue={initialProfile.timezone || "Africa/Johannesburg"}
-                      className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                      className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                     >
                       <option value="Africa/Johannesburg">Africa / Johannesburg (SAST)</option>
                       <option value="UTC">UTC</option>
@@ -314,14 +314,14 @@ export function SettingsClient({
                     rows={3}
                     defaultValue={initialProfile.bio}
                     placeholder="Short creator bio or studio credits..."
-                    className="w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] p-3 text-[13px] text-white"
+                    className="w-full rounded-md border border-[#343d4f] bg-[#11141a] p-3 text-[13px] text-white"
                   />
                 </label>
 
-                <div className="flex justify-end border-t border-[#222222] pt-4">
+                <div className="flex justify-end border-t border-[#2a313f] pt-4">
                   <button
                     type="submit"
-                    className="h-9 rounded-md bg-[#f2f2f2] px-5 text-[13px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+                    className="h-9 rounded-md bg-[#2563eb] px-5 text-[13px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
                   >
                     Save Profile
                   </button>
@@ -332,7 +332,7 @@ export function SettingsClient({
 
           {tab === "security" && (
             <div className="space-y-4">
-              <section className="studio-panel rounded-xl border border-[#242424] p-6">
+              <section className="studio-panel rounded-md border border-[#2c3442] p-6">
                 <h2 className="text-[15.5px] font-semibold text-white">Connected Sign-In Methods</h2>
                 <p className="mt-1 text-[12.5px] text-[#858585]">
                   Authentication providers linked to <strong>{email}</strong>.
@@ -345,8 +345,8 @@ export function SettingsClient({
                         key={p}
                         className={`flex items-center gap-2 rounded-lg border px-3.5 py-2 text-[12.5px] ${
                           active
-                            ? "border-[#3a3a3a] bg-[#1a1a1a] text-white"
-                            : "border-[#222] bg-[#111] text-[#666]"
+                            ? "border-[#3a3a3a] bg-[#252b38] text-white"
+                            : "border-[#2a313f] bg-[#181c24] text-[#666]"
                         }`}
                       >
                         <span className={`h-2 w-2 rounded-full ${active ? "bg-[#30a46c]" : "bg-[#444]"}`} />
@@ -358,7 +358,7 @@ export function SettingsClient({
                 </div>
               </section>
 
-              <section className="studio-panel rounded-xl border border-[#242424] p-6">
+              <section className="studio-panel rounded-md border border-[#2c3442] p-6">
                 <div className="flex items-center gap-2 text-[15.5px] font-semibold text-white">
                   <KeyRound className="h-4 w-4" /> Change Password
                 </div>
@@ -370,7 +370,7 @@ export function SettingsClient({
                       name="new_password"
                       required
                       minLength={8}
-                      className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                      className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                     />
                   </label>
                   <label className="space-y-1.5">
@@ -380,13 +380,13 @@ export function SettingsClient({
                       name="confirm_password"
                       required
                       minLength={8}
-                      className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                      className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                     />
                   </label>
                   <div className="sm:col-span-2 flex justify-end pt-2">
                     <button
                       type="submit"
-                      className="h-9 rounded-md bg-[#f2f2f2] px-4 text-[12.5px] font-medium text-[#0a0a0a] hover:bg-white cursor-pointer"
+                      className="h-9 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
                     >
                       Update Password
                     </button>
@@ -394,7 +394,7 @@ export function SettingsClient({
                 </form>
               </section>
 
-              <section className="studio-panel flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3a2222] p-5">
+              <section className="studio-panel flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#3a2222] p-5">
                 <div>
                   <h3 className="text-[14px] font-semibold text-white">Active Sessions</h3>
                   <p className="text-[12px] text-[#8a8a8a]">
@@ -414,8 +414,8 @@ export function SettingsClient({
           )}
 
           {tab === "preferences" && (
-            <section className="studio-panel space-y-5 rounded-xl border border-[#242424] p-6">
-              <div className="border-b border-[#222222] pb-3">
+            <section className="studio-panel space-y-5 rounded-md border border-[#2c3442] p-6">
+              <div className="border-b border-[#2a313f] pb-3">
                 <h2 className="text-[15.5px] font-semibold text-white">Default Production Preferences</h2>
                 <p className="text-[12.5px] text-[#858585]">
                   Applied across new projects, video timelines, and audio mastering sessions.
@@ -427,7 +427,7 @@ export function SettingsClient({
                   <select
                     value={prefs.defaultResolution}
                     onChange={e => updatePrefs({ defaultResolution: e.target.value as StudioPrefs["defaultResolution"] })}
-                    className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                    className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                   >
                     <option value="1080p">1080p Full HD</option>
                     <option value="1440p">1440p QHD</option>
@@ -439,7 +439,7 @@ export function SettingsClient({
                   <select
                     value={prefs.defaultFps}
                     onChange={e => updatePrefs({ defaultFps: Number(e.target.value) as StudioPrefs["defaultFps"] })}
-                    className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                    className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                   >
                     <option value={24}>24 fps (Cinema)</option>
                     <option value={30}>30 fps (Standard)</option>
@@ -453,7 +453,7 @@ export function SettingsClient({
                     onChange={e =>
                       updatePrefs({ defaultSampleRate: Number(e.target.value) as StudioPrefs["defaultSampleRate"] })
                     }
-                    className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                    className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                   >
                     <option value={44100}>44.1 kHz (Music / CD)</option>
                     <option value={48000}>48 kHz (Video / Broadcast)</option>
@@ -468,24 +468,24 @@ export function SettingsClient({
                     max={120}
                     value={prefs.autosaveSeconds}
                     onChange={e => updatePrefs({ autosaveSeconds: Number(e.target.value) })}
-                    className="h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0b0b0b] px-3 text-[13px] text-white"
+                    className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                   />
                 </label>
               </div>
-              <label className="flex items-center justify-between rounded-lg border border-[#242424] bg-[#111] px-4 py-3 text-[13px] text-[#d4d4d4]">
+              <label className="flex items-center justify-between rounded-lg border border-[#2c3442] bg-[#181c24] px-4 py-3 text-[13px] text-[#d4d4d4]">
                 <span>Hardware-Accelerated Canvas & Web Audio Monitoring</span>
                 <input
                   type="checkbox"
                   checked={prefs.hardwareAccel}
                   onChange={e => updatePrefs({ hardwareAccel: e.target.checked })}
-                  className="accent-white"
+                  className="accent-[#3b82f6]"
                 />
               </label>
             </section>
           )}
 
           {tab === "notifications" && (
-            <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-6">
+            <section className="studio-panel space-y-4 rounded-md border border-[#2c3442] p-6">
               <h2 className="text-[15.5px] font-semibold text-white">Notifications & Local Storage</h2>
               {(
                 [
@@ -496,19 +496,19 @@ export function SettingsClient({
               ).map(([key, label]) => (
                 <label
                   key={key}
-                  className="flex items-center justify-between rounded-lg border border-[#242424] bg-[#111] px-4 py-3 text-[13px] text-[#d4d4d4]"
+                  className="flex items-center justify-between rounded-lg border border-[#2c3442] bg-[#181c24] px-4 py-3 text-[13px] text-[#d4d4d4]"
                 >
                   <span>{label}</span>
                   <input
                     type="checkbox"
                     checked={prefs[key]}
                     onChange={e => updatePrefs({ [key]: e.target.checked })}
-                    className="accent-white"
+                    className="accent-[#3b82f6]"
                   />
                 </label>
               ))}
 
-              <div className="flex items-center justify-between rounded-lg border border-[#2a2a2a] bg-[#111] p-4">
+              <div className="flex items-center justify-between rounded-lg border border-[#343d4f] bg-[#181c24] p-4">
                 <div>
                   <div className="text-[13px] font-medium text-white">Reset Local Studio Cache</div>
                   <div className="text-[12px] text-[#808080]">
@@ -527,7 +527,7 @@ export function SettingsClient({
           )}
 
           {tab === "legal" && (
-            <section className="studio-panel space-y-4 rounded-xl border border-[#242424] p-6">
+            <section className="studio-panel space-y-4 rounded-md border border-[#2c3442] p-6">
               <h2 className="text-[15.5px] font-semibold text-white">Legal Documents & Platform Policies</h2>
               <p className="text-[12.5px] text-[#888888]">
                 Review DRIX STUDIO&apos;s terms, privacy protections, content ownership rules, and cookie practices.

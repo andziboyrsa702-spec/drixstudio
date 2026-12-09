@@ -16,8 +16,8 @@ export default async function LoginPage({ searchParams }: Props) {
   const params = await searchParams;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0a0a0a] text-[#f2f2f2]">
-      <header className="flex h-16 items-center justify-between border-b border-[#1c1c1c] px-6 sm:px-10">
+    <div className="flex min-h-screen flex-col bg-[#13161b] text-[#f2f2f2]">
+      <header className="flex h-16 items-center justify-between border-b border-[#252b37] px-6 sm:px-10">
         <Link href="/">
           <DrixWordmark />
         </Link>
@@ -41,7 +41,7 @@ export default async function LoginPage({ searchParams }: Props) {
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#222222] bg-[#121212] p-7">
+          <div className="rounded-md border border-[#2a313f] bg-[#1b2028] p-7">
             <AuthForm error={params.error} message={params.message} />
           </div>
 
