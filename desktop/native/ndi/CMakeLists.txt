@@ -23,7 +23,7 @@ elseif(APPLE)
 elseif(UNIX)
   find_library(NDI_LIBRARY
     NAMES ndi libndi
-    PATHS "${NDI_SDK_DIR}/lib/linux-x86_64" "${NDI_SDK_DIR}/lib"
+    PATHS "${NDI_SDK_DIR}/lib/linux-x86_64" "${NDI_SDK_DIR}/lib/x86_64-linux-gnu" "${NDI_SDK_DIR}/lib"
     NO_DEFAULT_PATH)
 endif()
 
