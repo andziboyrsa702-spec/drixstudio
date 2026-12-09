@@ -540,6 +540,8 @@ export function VideoEditor({
     };
   }, [clips, selected, playing]);
 
+  const primaryMusic = musicTracks[0] ?? null;
+
   useEffect(() => {
     for (const track of musicTracks) {
       const asset = assets.find(item => item.id === track.assetId);
@@ -557,9 +559,8 @@ export function VideoEditor({
       if (Math.abs(audio.currentTime - localTime) > 0.35) audio.currentTime = localTime;
       if (audio.paused) void audio.play().catch(() => undefined);
     }
-  }, [musicTracks, assets, sequenceTime, playing, masterMuted, trackState.a2Muted, trackState.a3Muted]);
+  }, [musicTracks, assets, sequenceTime, playing, masterMuted, trackState.a2Muted, trackState.a3Muted, primaryMusic?.id]);
 
-  const primaryMusic = musicTracks[0] ?? null;
   const primaryMusicAsset = primaryMusic
     ? assets.find(a => a.id === primaryMusic.assetId) ?? null
     : null;
@@ -567,12 +568,13 @@ export function VideoEditor({
   useEffect(() => {
     const audio = musicAudioRef.current;
     if (!audio || !primaryMusic) return;
-    audio.muted = masterMuted || trackState.a2Muted || primaryMusic.muted;
+    audio.muted = masterMuted || primaryMusic.muted ||
+      ((primaryMusic.trackId ?? "A2") === "A2" ? trackState.a2Muted : trackState.a3Muted);
     audio.volume = Math.min(
       1,
       Math.max(0, primaryMusic.duckOnSpeech ? primaryMusic.volume * 0.35 : primaryMusic.volume)
     );
-  }, [masterMuted, trackState.a2Muted, primaryMusic]);
+  }, [masterMuted, trackState.a2Muted, trackState.a3Muted, primaryMusic]);
 
   const commit = useCallback(
     (next: TimelineClip[], nextSelected = selectedId, label = "Unsaved changes") => {
