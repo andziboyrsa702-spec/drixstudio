@@ -823,10 +823,14 @@ export function VideoEditor({
   function removeSelected() {
     if (!selected || isTrackLocked(selected.trackId)) return;
     const idx = clips.findIndex(c => c.id === selected.id);
-    const next = rippleDeletePlacement(clips.map(c => ({
-      ...c,
-      duration: Math.max(0.1, (c.trimEnd - c.trimStart) / (c.speed || 1))
-    })), selected.id).map(({ duration: _duration, ...clip }) => clip);
+    const next: TimelineClip[] = rippleDeletePlacement(
+      clips.map(c => ({
+        ...c,
+        sourceDuration: c.duration,
+        duration: Math.max(0.1, (c.trimEnd - c.trimStart) / (c.speed || 1))
+      })),
+      selected.id
+    ).map(({ sourceDuration, ...clip }) => ({ ...clip, duration: sourceDuration }));
     commit(next, next[Math.min(idx, next.length - 1)]?.id ?? "", "Ripple deleted clip");
   }
 
@@ -851,11 +855,12 @@ export function VideoEditor({
     const proposedStart = ratio * sequenceDuration;
     const placements = clips.map(clip => ({
       ...clip,
+      sourceDuration: clip.duration,
       duration: Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1))
     }));
     const moved = moveTimelinePlacement(placements, clipId, { trackId, startTime: proposedStart }, snapEnabled ? 0.18 : 0);
     if (moved === placements) return;
-    setClips(moved.map(({ duration: _duration, ...clip }) => clip));
+    setClips(moved.map(({ sourceDuration, ...clip }) => ({ ...clip, duration: sourceDuration })));
     setSelectedId(clipId);
     setDirty(true);
     setStatus(`Moved clip to ${trackId}`);
@@ -961,7 +966,7 @@ export function VideoEditor({
           trimEnd: c.trimEnd,
           duration: Math.max(c.trimEnd, 0),
           speed: 1,
-          transitionIn: "none",
+          transitionIn: "none" as const,
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
@@ -1387,7 +1392,7 @@ export function VideoEditor({
           trimEnd: 0,
           duration: 0,
           speed: 1,
-          transitionIn: "none",
+          transitionIn: "none" as const,
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
