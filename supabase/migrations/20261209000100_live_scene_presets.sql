@@ -47,4 +47,4 @@ create policy "Users delete their own live scene presets"
 
 create trigger set_live_scene_presets_updated_at
   before update on public.live_scene_presets
-  for each row execute function private.set_updated_at();
+  for each row execute function public.set_updated_at();
