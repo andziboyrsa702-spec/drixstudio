@@ -190,6 +190,12 @@ export function AudioStudioClient({
     EQ_PRESETS.flat.bands.map(b => ({ ...b }))
   );
   const [activeEqPreset, setActiveEqPreset] = useState("flat");
+  const [eqCompare, setEqCompare] = useState<EqBandConfig[] | null>(null);
+  const [eqCompareActive, setEqCompareActive] = useState(false);
+  const [eqHistory, setEqHistory] = useState<EqBandConfig[][]>([]);
+  const [eqFuture, setEqFuture] = useState<EqBandConfig[][]>([]);
+  const eqPreviousRef = useRef<EqBandConfig[] | null>(null);
+  const eqHistoryLockRef = useRef(false);
   const [eqBypass, setEqBypass] = useState(false);
   const [soloEqBandId, setSoloEqBandId] = useState<string | null>(null);
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS);
@@ -262,6 +268,13 @@ export function AudioStudioClient({
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
   const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode }>>(new Map());
+
+  useEffect(() => {
+    const previous = eqPreviousRef.current;
+    if (eqHistoryLockRef.current) { eqHistoryLockRef.current = false; eqPreviousRef.current = eqBands.map(b => ({ ...b })); return; }
+    if (previous && JSON.stringify(previous) !== JSON.stringify(eqBands)) { setEqHistory(history => [...history.slice(-49), previous]); setEqFuture([]); }
+    eqPreviousRef.current = eqBands.map(b => ({ ...b }));
+  }, [eqBands]);
 
   const activeTrack = useMemo(
     () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -1993,6 +2006,12 @@ export function AudioStudioClient({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => setEqBypass(v => !v)} className="h-7 rounded border border-[#343d4f] bg-[#171b22] px-2.5 text-[11px] text-white cursor-pointer">{eqBypass ? "EQ BYPASSED" : "EQ ACTIVE"}</button>
+                  <button type="button" onClick={() => setSoloEqBandId(null)} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-[#aeb5c1] cursor-pointer">Clear Solo</button>
+                  <button type="button" disabled={!eqHistory.length} onClick={() => { const previous = eqHistory[eqHistory.length - 1]; setEqFuture(next => [...next, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(previous); setEqHistory(next => next.slice(0, -1)); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Undo</button>
+                  <button type="button" disabled={!eqFuture.length} onClick={() => { const next = eqFuture[eqFuture.length - 1]; setEqHistory(history => [...history, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(next); setEqFuture(items => items.slice(0, -1)); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Redo</button>
+                  <button type="button" onClick={() => { if (!eqCompare) { setEqCompare(eqBands.map(b => ({ ...b }))); setEqCompareActive(false); } else { eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompareActive(false); setEqCompare(null); } }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white cursor-pointer">{eqCompare ? "Restore A" : "Capture A"}</button>
+                  {eqCompare && <button type="button" onClick={() => { const current = eqBands.map(b => ({ ...b })); eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompare(current); setEqCompareActive(v => !v); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white cursor-pointer">A/B · {eqCompareActive ? "A" : "B"}</button>}
                   {Object.entries(EQ_PRESETS).map(([key, preset]) => (
                     <button
                       key={key}
@@ -2127,6 +2146,7 @@ export function AudioStudioClient({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[11.5px] font-medium text-white">{band.label}</span>
+                      <button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-[#343d4f] px-1.5 py-0.5 text-[9px] font-semibold text-[#c8ced8] hover:border-[#b83b44]">{soloEqBandId === band.id ? "SOLO" : "S"}</button>
                       <input
                         type="checkbox"
                         checked={band.enabled}
@@ -2138,6 +2158,11 @@ export function AudioStudioClient({
                         className="accent-[#ca4a53]"
                       />
                     </div>
+                    <label className="block space-y-1">
+                      <span className="text-[10px] text-[#888]">Filter type</span>
+                      <select value={band.type} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, type: e.target.value as BiquadFilterType } : b))} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-[10px] text-white"><option value="peaking">Bell</option><option value="lowshelf">Low shelf</option><option value="highshelf">High shelf</option><option value="highpass">High-pass</option><option value="lowpass">Low-pass</option></select>
+                    </label>
+                    {(band.type === "highpass" || band.type === "lowpass") && <label className="block space-y-1"><span className="text-[10px] text-[#888]">Slope</span><select value={band.slope ?? 12} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, slope: Number(e.target.value) as 12 | 24 | 36 } : b))} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-[10px] text-white"><option value={12}>12 dB/oct</option><option value={24}>24 dB/oct</option><option value={36}>36 dB/oct</option></select></label>}
                     <label className="block space-y-1">
                       <div className="flex justify-between text-[10px] text-[#888]">
                         <span>Freq</span>
