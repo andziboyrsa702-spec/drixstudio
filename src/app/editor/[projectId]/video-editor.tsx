@@ -216,6 +216,8 @@ export function VideoEditor({
   const [playing, setPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [clipTime, setClipTime] = useState(0);
+  const [sequencePlayhead, setSequencePlayhead] = useState(0);
+  const pendingSeekRef = useRef<{ clipId: string; localTime: number; sequenceTime: number } | null>(null);
   const [clipDuration, setClipDuration] = useState(0);
   const [masterMuted, setMasterMuted] = useState(false);
 
@@ -343,13 +345,12 @@ export function VideoEditor({
     return Math.max(videoEnd, audioEnd);
   }, [clips, musicTracks]);
 
-  const sequenceTime = useMemo(() => {
-    if (!selected) return 0;
-    const offset = clipOffsets.find(o => o.id === selected.id);
-    if (!offset) return 0;
-    const local = Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1));
-    return Math.min(sequenceDuration, offset.start + local);
-  }, [selected, clipOffsets, clipTime, sequenceDuration]);
+  // The sequence playhead is independent of clip selection so scrubbing across
+  // clips and gaps never derives its position from stale media-element state.
+  const sequenceTime = useMemo(
+    () => Math.min(sequenceDuration, Math.max(0, sequencePlayhead)),
+    [sequenceDuration, sequencePlayhead]
+  );
 
   const activeLayerClips = useMemo(() => {
     const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
@@ -482,10 +483,16 @@ export function VideoEditor({
             : c
         )
       );
-      const startAt = Math.min(selected.trimStart, dur || selected.trimStart);
+      const pendingSeek = pendingSeekRef.current;
+      const hasPendingSeek = pendingSeek?.clipId === selected.id;
+      const startAt = hasPendingSeek
+        ? Math.min(selected.trimEnd > 0 ? selected.trimEnd : dur, Math.max(selected.trimStart, pendingSeek.localTime))
+        : Math.min(selected.trimStart, dur || selected.trimStart);
       video.currentTime = startAt;
       video.playbackRate = playbackRate * (selected.speed || 1);
       setClipTime(startAt);
+      setSequencePlayhead(hasPendingSeek ? pendingSeek.sequenceTime : selected.startTime);
+      if (hasPendingSeek) pendingSeekRef.current = null;
       if (wasPlaying) {
         void video.play().catch(() => setPlaying(false));
       }
@@ -510,6 +517,9 @@ export function VideoEditor({
 
     const onTimeUpdate = () => {
       setClipTime(video.currentTime);
+      if (selected) {
+        setSequencePlayhead(selected.startTime + Math.max(0, video.currentTime - selected.trimStart) / (selected.speed || 1));
+      }
       if (selected && selected.trimEnd > selected.trimStart && video.currentTime >= selected.trimEnd) {
         const selectedEnd = selected.startTime + (selected.trimEnd - selected.trimStart) / (selected.speed || 1);
         const isVisible = (clip: TimelineClip) => clip.trackId === "V1"
@@ -1094,8 +1104,12 @@ export function VideoEditor({
     if (!targetClip) return;
     const localOffset = (safeTarget - match.start) * (targetClip.speed || 1);
     const localTime = Math.max(targetClip.trimStart, Math.min(targetClip.trimEnd, targetClip.trimStart + localOffset));
-    if (targetClip.id !== selectedId) setSelectedId(targetClip.id);
-    if (videoRef.current && targetClip.id === selectedId) {
+    setSequencePlayhead(safeTarget);
+    if (targetClip.id !== selectedId) {
+      pendingSeekRef.current = { clipId: targetClip.id, localTime, sequenceTime: safeTarget };
+      setSelectedId(targetClip.id);
+    } else if (videoRef.current) {
+      pendingSeekRef.current = null;
       videoRef.current.currentTime = localTime;
       setClipTime(localTime);
     }
@@ -1141,6 +1155,7 @@ export function VideoEditor({
     );
     video.currentTime = nextTime;
     setClipTime(nextTime);
+    setSequencePlayhead(selected.startTime + Math.max(0, nextTime - selected.trimStart) / (selected.speed || 1));
   }
 
   // Fast direct save (no redundant auth.getUser() round-trip)
