@@ -277,7 +277,8 @@ export function LiveStudioClient({
         const context = canvas?.getContext("2d", { willReadFrequently: true });
         if (canvas && context) {
           const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-          desktop.sendNdiFrame(pixels.data.buffer, canvas.width, canvas.height);
+          const frameBuffer = pixels.data.buffer.slice(pixels.data.byteOffset, pixels.data.byteOffset + pixels.data.byteLength) as ArrayBuffer;
+          desktop.sendNdiFrame(frameBuffer, canvas.width, canvas.height);
         }
       }
       animationFrame = window.requestAnimationFrame(sendFrame);
