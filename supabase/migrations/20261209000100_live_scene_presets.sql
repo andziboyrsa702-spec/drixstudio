@@ -48,3 +48,18 @@ create policy "Users delete their own live scene presets"
 create trigger set_live_scene_presets_updated_at
   before update on public.live_scene_presets
   for each row execute function public.set_updated_at();
+
+-- Enable cross-device change notifications through Supabase Realtime.
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'live_scene_presets'
+  ) then
+    alter publication supabase_realtime add table public.live_scene_presets;
+  end if;
+end
+$$;
