@@ -300,6 +300,7 @@ export function VideoEditor({
       if (Array.isArray(meta.markers)) setMarkers(meta.markers);
       if (Array.isArray(meta.overlays)) setOverlays(meta.overlays);
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
+      if (meta.trackStates) setTrackState(current => ({ ...current, ...meta.trackStates }));
       if (Array.isArray(meta.versions)) setVersions(meta.versions);
     }
   }, [initialTimeline, initialAssets]);
@@ -1147,6 +1148,14 @@ export function VideoEditor({
                 markers,
                 overlays,
                 musicTracks,
+                trackStates: {
+                  v1Visible: trackState.v1Visible,
+                  v2Visible: trackState.v2Visible,
+                  v3Visible: trackState.v3Visible,
+                  a1Muted: trackState.a1Muted,
+                  a2Muted: trackState.a2Muted,
+                  a3Muted: trackState.a3Muted
+                },
                 versions
               }
             }
@@ -1181,6 +1190,7 @@ export function VideoEditor({
     markers,
     overlays,
     musicTracks,
+    trackState,
     versions,
     projectId,
     userId
