@@ -34,6 +34,16 @@ type SceneMode =
   | "screen_pip";
 
 type TransitionType = "cut" | "fade";
+type ScenePreset = {
+  id: string;
+  name: string;
+  scene: SceneMode;
+  previewScene: SceneMode;
+  transition: TransitionType;
+  showLowerThird: boolean;
+  lowerThirdTitle: string;
+  lowerThirdSub: string;
+};
 
 type CamSlotIndex = 0 | 1 | 2 | 3;
 type AuxMixerChannel = { id: number; deviceId: string; live: boolean; muted: boolean; gain: number; pan: number; peak: number };
@@ -96,6 +106,9 @@ export function LiveStudioClient({
   // Switcher & Graphics (DRIX Dual-Bus PVW -> PGM + Broadcast Bitrate/FPS)
   const [scene, setScene] = useState<SceneMode>("cam1");
   const [previewScene, setPreviewScene] = useState<SceneMode>("cam2");
+  const [scenePresets, setScenePresets] = useState<ScenePreset[]>([]);
+  const [scenePresetName, setScenePresetName] = useState("");
+  const [selectedScenePresetId, setSelectedScenePresetId] = useState("");
   const [transition, setTransition] = useState<TransitionType>("cut");
   const [recFps, setRecFps] = useState<30 | 60>(30);
   const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
@@ -114,6 +127,7 @@ export function LiveStudioClient({
 
   // Refs
   const programCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const waveCanvasRef = useRef<HTMLCanvasElement>(null);
   const camVideoRefs = useRef<(HTMLVideoElement | null)[]>([null, null, null, null]);
   const camStreamRefs = useRef<(MediaStream | null)[]>([null, null, null, null]);
@@ -140,6 +154,7 @@ export function LiveStudioClient({
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeAlphaRef = useRef(1);
   const sceneRef = useRef<SceneMode>(scene);
+  const previewSceneRef = useRef<SceneMode>(previewScene);
   const showLowerThirdRef = useRef(showLowerThird);
   const lowerThirdTitleRef = useRef(lowerThirdTitle);
   const lowerThirdSubRef = useRef(lowerThirdSub);
@@ -513,6 +528,57 @@ export function LiveStudioClient({
     [previewScene, scene, switchScene]
   );
 
+  const persistScenePresets = useCallback((next: ScenePreset[]) => {
+    setScenePresets(next);
+    try {
+      window.localStorage.setItem("drix-live-scene-presets", JSON.stringify(next));
+    } catch {
+      setStatus("Unable to save scenes in this browser. Check available local storage.");
+    }
+  }, []);
+
+  function saveCurrentScenePreset() {
+    const name = scenePresetName.trim();
+    if (!name) {
+      setStatus("Enter a name before saving this scene.");
+      return;
+    }
+    const preset: ScenePreset = {
+      id: crypto.randomUUID(),
+      name,
+      scene,
+      previewScene,
+      transition,
+      showLowerThird,
+      lowerThirdTitle,
+      lowerThirdSub
+    };
+    persistScenePresets([...scenePresets, preset]);
+    setSelectedScenePresetId(preset.id);
+    setScenePresetName("");
+    setStatus(`Scene preset “${name}” saved in this browser.`);
+  }
+
+  function loadScenePreset() {
+    const preset = scenePresets.find(item => item.id === selectedScenePresetId);
+    if (!preset) return;
+    setScene(preset.scene);
+    setPreviewScene(preset.previewScene);
+    setTransition(preset.transition);
+    setShowLowerThird(preset.showLowerThird);
+    setLowerThirdTitle(preset.lowerThirdTitle);
+    setLowerThirdSub(preset.lowerThirdSub);
+    setStatus(`Loaded scene preset “${preset.name}”.`);
+  }
+
+  function deleteScenePreset() {
+    if (!selectedScenePresetId) return;
+    const next = scenePresets.filter(item => item.id !== selectedScenePresetId);
+    persistScenePresets(next);
+    setSelectedScenePresetId("");
+    setStatus("Scene preset deleted.");
+  }
+
   // DRIX Switcher Hotkeys: 1-8 switch scenes, Shift+1-8 queue Preview, Space = Take Preview -> Program
   useEffect(() => {
     const order: SceneMode[] = ["cam1", "cam2", "cam3", "cam4", "net", "split2", "quad4", "screen_pip"];
@@ -634,6 +700,56 @@ export function LiveStudioClient({
             g.fillStyle = "#a8a8a8";
             g.font = "400 17px Inter, sans-serif";
             g.fillText(lowerThirdSubRef.current, 64, h - 58);
+          }
+        }
+      }
+
+      // Independent Preview monitor compositor (never enters the Program recording feed).
+      const previewCanvas = previewCanvasRef.current;
+      if (previewCanvas) {
+        const pg = previewCanvas.getContext("2d");
+        if (pg) {
+          const pw = previewCanvas.width;
+          const ph = previewCanvas.height;
+          const cur = previewSceneRef.current;
+          const netSrc =
+            netModeRef.current === "mjpeg"
+              ? netImgRef.current
+              : netModeRef.current === "video"
+                ? netVideoRef.current
+                : null;
+          if (cur === "cam1") drawFit(pg, camVideoRefs.current[0], 0, 0, pw, ph, "CAM 1");
+          else if (cur === "cam2") drawFit(pg, camVideoRefs.current[1], 0, 0, pw, ph, "CAM 2");
+          else if (cur === "cam3") drawFit(pg, camVideoRefs.current[2], 0, 0, pw, ph, "CAM 3");
+          else if (cur === "cam4") drawFit(pg, camVideoRefs.current[3], 0, 0, pw, ph, "CAM 4");
+          else if (cur === "net") drawFit(pg, netSrc, 0, 0, pw, ph, "NETWORK / IP CAM");
+          else if (cur === "split2") {
+            drawFit(pg, camVideoRefs.current[0], 0, 0, pw / 2 - 2, ph, "CAM 1");
+            drawFit(pg, camVideoRefs.current[1], pw / 2 + 2, 0, pw / 2 - 2, ph, "CAM 2");
+          } else if (cur === "quad4") {
+            drawFit(pg, camVideoRefs.current[0], 0, 0, pw / 2 - 2, ph / 2 - 2, "CAM 1");
+            drawFit(pg, camVideoRefs.current[1], pw / 2 + 2, 0, pw / 2 - 2, ph / 2 - 2, "CAM 2");
+            drawFit(pg, camVideoRefs.current[2], 0, ph / 2 + 2, pw / 2 - 2, ph / 2 - 2, "CAM 3");
+            drawFit(pg, camVideoRefs.current[3] ?? netSrc, pw / 2 + 2, ph / 2 + 2, pw / 2 - 2, ph / 2 - 2, "CAM 4");
+          } else if (cur === "screen_pip") {
+            drawFit(pg, screenVideoRef.current, 0, 0, pw, ph, "SCREEN");
+            const pipW = 170;
+            const pipH = 96;
+            drawFit(pg, camVideoRefs.current[0], pw - pipW - 12, ph - pipH - 12, pipW, pipH, "CAM 1");
+            pg.strokeStyle = "#f2f2f2";
+            pg.lineWidth = 2;
+            pg.strokeRect(pw - pipW - 12, ph - pipH - 12, pipW, pipH);
+          }
+          if (showLowerThirdRef.current) {
+            pg.fillStyle = "rgba(10,10,10,0.88)";
+            pg.fillRect(20, ph - 64, 310, 44);
+            pg.fillStyle = "#f2f2f2";
+            pg.fillRect(20, ph - 64, 3, 44);
+            pg.font = "600 13px Inter, sans-serif";
+            pg.fillText(lowerThirdTitleRef.current, 32, ph - 44, 286);
+            pg.fillStyle = "#a8a8a8";
+            pg.font = "400 9px Inter, sans-serif";
+            pg.fillText(lowerThirdSubRef.current, 32, ph - 29, 286);
           }
         }
       }
@@ -889,6 +1005,29 @@ export function LiveStudioClient({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 gap-3 border-t border-[#2a313f] bg-[#151a22] p-3 md:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8fd9b2]">
+                  <span>Preview · PVW</span>
+                  <span className="font-mono">{previewScene.toUpperCase()}</span>
+                </div>
+                <div className="aspect-video overflow-hidden rounded border border-[#286346] bg-black">
+                  <canvas ref={previewCanvasRef} width={640} height={360} className="h-full w-full" />
+                </div>
+                <p className="text-[9px] text-[#7f8b9e]">Queued source · not included in program recording until taken.</p>
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#ef777c]">
+                  <span>Program · PGM</span>
+                  <span className="font-mono">{scene.toUpperCase()}</span>
+                </div>
+                <div className="aspect-video overflow-hidden rounded border border-[#71383c] bg-black">
+                  <div className="flex h-full items-center justify-center text-[10px] text-[#7f8b9e]">Live output is shown above</div>
+                </div>
+                <p className="text-[9px] text-[#7f8b9e]">On-air source · captured by the recording pipeline.</p>
+              </div>
+            </div>
+
             {/* DRIX Switcher PVW / PGM Bus + Take Controls */}
             <div className="space-y-2.5 border-t border-[#2a313f] bg-[#1b2028] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
@@ -912,6 +1051,32 @@ export function LiveStudioClient({
                   >
                     Auto Fade
                   </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-2 rounded border border-[#303949] bg-[#151a22] p-2 sm:grid-cols-[1fr_auto_auto]">
+                <div className="flex min-w-0 gap-1.5">
+                  <input
+                    value={scenePresetName}
+                    onChange={e => setScenePresetName(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") saveCurrentScenePreset(); }}
+                    placeholder="Name this scene preset…"
+                    aria-label="Scene preset name"
+                    className="h-8 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#0e1218] px-2 text-[10px] text-white"
+                  />
+                  <button type="button" onClick={saveCurrentScenePreset} className="h-8 rounded bg-[#285f4c] px-3 text-[10px] font-semibold text-white">Save Scene</button>
+                </div>
+                <select
+                  value={selectedScenePresetId}
+                  onChange={e => setSelectedScenePresetId(e.target.value)}
+                  aria-label="Saved scene presets"
+                  className="h-8 min-w-0 rounded border border-[#343d4f] bg-[#0e1218] px-2 text-[10px] text-white"
+                >
+                  <option value="">Saved scenes ({scenePresets.length})</option>
+                  {scenePresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+                </select>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={loadScenePreset} disabled={!selectedScenePresetId} className="h-8 rounded border border-[#394457] px-3 text-[10px] font-semibold text-[#dce2eb] disabled:opacity-30">Load</button>
+                  <button type="button" onClick={deleteScenePreset} disabled={!selectedScenePresetId} className="h-8 rounded border border-[#71383c] px-3 text-[10px] font-semibold text-[#ef9a9e] disabled:opacity-30">Delete</button>
                 </div>
               </div>
               <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
