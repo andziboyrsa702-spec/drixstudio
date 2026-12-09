@@ -161,6 +161,7 @@ export function VideoEditor({
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const layerVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const musicAudioRef = useRef<HTMLAudioElement>(null);
   const monitorBoxRef = useRef<HTMLDivElement>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -340,6 +341,35 @@ export function VideoEditor({
     const local = Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1));
     return Math.min(sequenceDuration, offset.start + local);
   }, [selected, clipOffsets, clipTime, sequenceDuration]);
+
+  const activeLayerClips = useMemo(() => {
+    const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
+    return (["V1", "V2", "V3"] as const)
+      .filter(trackId => trackVisibility[trackId])
+      .map(trackId => clips
+        .filter(clip => clip.trackId === trackId && sequenceTime >= clip.startTime &&
+          sequenceTime < clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)))
+        .sort((left, right) => left.startTime - right.startTime)
+        .at(-1))
+      .filter((clip): clip is TimelineClip => Boolean(clip) && clip.id !== selectedId);
+  }, [clips, sequenceTime, selectedId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
+
+  useEffect(() => {
+    for (const clip of activeLayerClips) {
+      const layerVideo = layerVideoRefs.current[clip.id];
+      if (!layerVideo) continue;
+      layerVideo.muted = true;
+      layerVideo.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)));
+      const syncLayer = () => {
+        const localTime = Math.min(clip.trimEnd, clip.trimStart + Math.max(0, sequenceTime - clip.startTime) * (clip.speed || 1));
+        if (Math.abs(layerVideo.currentTime - localTime) > 0.2) layerVideo.currentTime = localTime;
+        if (playing) void layerVideo.play().catch(() => undefined);
+        else layerVideo.pause();
+      };
+      if (layerVideo.readyState >= 1) syncLayer();
+      else layerVideo.addEventListener("loadedmetadata", syncLayer, { once: true });
+    }
+  }, [activeLayerClips, sequenceTime, playing, playbackRate]);
 
   const activeCaption = useMemo(() => {
     if (!trackState.ccVisible) return null;
@@ -1866,13 +1896,14 @@ export function VideoEditor({
             <div
               className={`relative flex items-center justify-center overflow-hidden border border-[#2f3747] bg-black shadow-[0_12px_40px_rgba(0,0,0,0.85)] ${ASPECT_CLASS[aspectRatio]} w-full`}
             >
-              {selected && trackState.v1Visible ? (
+              {selected && (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible) ? (
                 <video
                   ref={videoRef}
                   crossOrigin="anonymous"
                   playsInline
                   preload="metadata"
-                  className="h-full w-full object-contain"
+                  className="absolute inset-0 h-full w-full object-contain"
+                  style={{ zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3, ...( (() => {
                   style={(() => {
                     const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
                     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
@@ -1890,7 +1921,7 @@ export function VideoEditor({
                       opacity: selected.transform.opacity / 100,
                       transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
                     };
-                  })()}
+                  })() ) }}
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center text-[#666666]">
@@ -1903,6 +1934,25 @@ export function VideoEditor({
                   </div>
                 </div>
               )}
+
+              {activeLayerClips.map(clip => (
+                <video
+                  key={clip.id}
+                  ref={element => { layerVideoRefs.current[clip.id] = element; }}
+                  src={clip.url}
+                  crossOrigin="anonymous"
+                  playsInline
+                  muted
+                  preload="auto"
+                  className="absolute inset-0 h-full w-full object-contain pointer-events-none"
+                  style={{
+                    zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
+                    opacity: clip.transform.opacity / 100,
+                    filter: buildVideoFilterCss(clip.color),
+                    transform: `translate(${clip.transform.x}%, ${clip.transform.y}%) scale(${clip.transform.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1})`
+                  }}
+                />
+              ))}
 
               {compareGrade && selected && (
                 <div className="pointer-events-none absolute inset-0">
