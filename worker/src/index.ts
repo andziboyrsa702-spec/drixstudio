@@ -582,12 +582,13 @@ async function renderJob(job: RenderJob) {
       const trackOrder = { V1: 0, V2: 1, V3: 2 };
       return trackOrder[left.trackId] - trackOrder[right.trackId] || left.startTime - right.startTime;
     });
+    const orderedIntermediateFiles = orderedClips.map(clip => intermediateFiles[clips.indexOf(clip)]);
     const compositionArgs = [
       "-y",
       "-f", "lavfi", "-i", `color=c=black:s=${width}x${height}:r=${fps}:d=${totalDuration}`,
       "-f", "lavfi", "-t", String(totalDuration), "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"
     ];
-    for (const file of intermediateFiles) compositionArgs.push("-i", file);
+    for (const file of orderedIntermediateFiles) compositionArgs.push("-i", file);
     const filterParts: string[] = ["[0:v]format=yuv420p[base0]", `[1:a]atrim=duration=${totalDuration},asetpts=PTS-STARTPTS[base_audio]`];
     let videoChain = "[base0]";
     const audioLabels = ["[base_audio]"];
