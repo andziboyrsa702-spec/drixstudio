@@ -330,10 +330,14 @@ export function VideoEditor({
     return { id: clip.id, trackId: clip.trackId, start: clip.startTime, end: clip.startTime + len, length: len };
   }).sort((left, right) => left.start - right.start), [clips]);
 
-  const sequenceDuration = useMemo(() => getTimelineDuration(clips.map(clip => ({
-    id: clip.id, trackId: clip.trackId, startTime: clip.startTime,
-    duration: Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1))
-  }))), [clips]);
+  const sequenceDuration = useMemo(() => {
+    const videoEnd = getTimelineDuration(clips.map(clip => ({
+      id: clip.id, trackId: clip.trackId, startTime: clip.startTime,
+      duration: Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1))
+    })));
+    const audioEnd = musicTracks.reduce((end, track) => Math.max(end, track.startTime + track.duration), 0);
+    return Math.max(videoEnd, audioEnd);
+  }, [clips, musicTracks]);
 
   const sequenceTime = useMemo(() => {
     if (!selected) return 0;
@@ -849,6 +853,26 @@ export function VideoEditor({
     if (insertAt < 0) return;
     next.splice(insertAt, 0, moved);
     commit(next, sourceId, `Moved ${moved.name}`);
+  }
+
+  function dropAudioClipOnTrack(e: React.DragEvent<HTMLDivElement>, trackId: "A2" | "A3") {
+    e.preventDefault();
+    const trackKey = e.dataTransfer.getData("text/plain");
+    if (!trackKey.startsWith("audio:")) return;
+    const clipId = trackKey.slice("audio:".length);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    const proposed = ratio * sequenceDuration;
+    const candidates = snapEnabled
+      ? musicTracks.filter(track => track.id !== clipId && (track.trackId ?? "A2") === trackId)
+          .flatMap(track => [track.startTime, track.startTime + track.duration])
+      : [];
+    const nearest = candidates.reduce<number | null>((best, point) =>
+      best === null || Math.abs(point - proposed) < Math.abs(best - proposed) ? point : best, null);
+    const startTime = Math.max(0, nearest !== null && Math.abs(nearest - proposed) < 0.18 ? nearest : proposed);
+    setMusicTracks(current => current.map(track => track.id === clipId ? { ...track, trackId, startTime } : track));
+    setDirty(true);
+    setStatus(`Moved audio clip to ${trackId}`);
   }
 
   function addMarkerAtPlayhead() {
@@ -3760,9 +3784,9 @@ export function VideoEditor({
             </div>
 
             {/* A2 */}
-            <div className="relative h-9 border-b border-[#252b37] px-1.5">
+            <div data-audio-track="A2" onDragOver={e => e.preventDefault()} onDrop={e => dropAudioClipOnTrack(e, "A2")} className="relative h-9 border-b border-[#252b37] px-1.5">
               {musicTracks.filter(track => (track.trackId ?? "A2") === "A2").map(track => (
-                <button key={track.id} type="button" onClick={() => setInspectorTab("audio")}
+                <button key={track.id} type="button" draggable onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", `audio:${track.id}`); }} onClick={() => setInspectorTab("audio")}
                   title={track.name}
                   style={{ left: `${sequenceDuration > 0 ? track.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(3, track.duration / sequenceDuration * 100) : 25}%` }}
                   className={`absolute top-[5px] flex h-7 items-center justify-between overflow-hidden rounded border border-[#274a3e] bg-[#152922] px-2.5 font-mono text-[10px] text-[#9ecab9] ${track.muted || trackState.a2Muted ? "opacity-40" : ""}`}>
@@ -3773,7 +3797,7 @@ export function VideoEditor({
             </div>
 
             {/* A3 */}
-            <div className="relative h-9 border-b border-[#252b37] px-1.5">
+            <div data-audio-track="A3" onDragOver={e => e.preventDefault()} onDrop={e => dropAudioClipOnTrack(e, "A3")} className="relative h-9 border-b border-[#252b37] px-1.5">
               {musicTracks.filter(track => track.trackId === "A3").map(track => (
                 <button key={track.id} type="button" onClick={() => setInspectorTab("audio")}
                   title={track.name}
