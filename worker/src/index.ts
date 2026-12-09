@@ -650,7 +650,9 @@ async function renderJob(job: RenderJob) {
       const start = clamp(track.startTime ?? 0, 0, totalDuration);
       const duration = clamp(track.duration ?? (totalDuration - start), 0, totalDuration - start);
       if (duration <= 0) continue;
-      const trackMuted = (track.trackId ?? "A2") === "A2" ? trackStates.a2Muted : trackStates.a3Muted;
+      const trackMuted = track.trackId === "A1"
+        ? trackStates.a1Muted
+        : (track.trackId ?? "A2") === "A2" ? trackStates.a2Muted : trackStates.a3Muted;
       const volume = trackMuted ? 0 : clamp(track.volume ?? 0.4, 0, 1) * (track.duckOnSpeech ? 0.35 : 1);
       const delayMs = Math.round(start * 1000);
       const label = `music_audio_${i}`;
