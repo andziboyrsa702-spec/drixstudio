@@ -633,12 +633,13 @@ export function VideoEditor({
   }, [future, clips, selectedId]);
 
   async function addVideoClip(asset: EditorAsset) {
-    if (!asset.url || trackState.v1Locked) return;
+    const targetTrack = !trackState.v1Locked ? "V1" : !trackState.v2Locked ? "V2" : !trackState.v3Locked ? "V3" : null;
+    if (!asset.url || !targetTrack) return;
     const probedDuration = await probeVideoDuration(asset.url);
     const clip: TimelineClip = {
       id: crypto.randomUUID(),
       assetId: asset.id,
-      trackId: "V1",
+      trackId: targetTrack,
       startTime: sequenceDuration,
       name: asset.name,
       url: asset.url,
@@ -653,7 +654,7 @@ export function VideoEditor({
       color: { ...DEFAULT_COLOR_GRADE },
       audio: { ...DEFAULT_CLIP_AUDIO }
     };
-    commit([...clips, clip], clip.id, `Added ${asset.name}`);
+    commit([...clips, clip], clip.id, `Added ${asset.name} to ${targetTrack}`);
   }
 
   function addMusicClip(asset: EditorAsset) {
