@@ -1345,7 +1345,7 @@ export function LiveStudioClient({
             <button type="button" onClick={() => void startNdiOutput()} disabled={ndiOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{ndiOutputStarting ? "Starting…" : "Start NDI Output"}</button>
           )}
         </div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends the 720p Program canvas (up to 15 fps) and post-master stereo broadcast audio as one discoverable NDI High Bandwidth source. Audio is forwarded in short 32-bit float blocks. Windows x64 helper and matching official NDI SDK runtime DLLs are required. <a href="https://ndi.video/for-developers/ndi-sdk/" target="_blank" rel="noreferrer" className="text-[#9ab9df] underline">NDI SDK information</a>.</p>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends the 720p Program canvas (up to 15 fps) and post-master stereo broadcast audio as one discoverable NDI High Bandwidth source. Audio is forwarded in short 32-bit float blocks. Native helper and matching official NDI SDK runtime are required (Windows x64, macOS x64/arm64, Linux x64). <a href="https://ndi.video/for-developers/ndi-sdk/" target="_blank" rel="noreferrer" className="text-[#9ab9df] underline">NDI SDK information</a>.</p>
         <p className="text-[9px] text-[#7f8b9e]">NDI® is a registered trademark of Vizrt NDI AB.</p>
       </div>
 
