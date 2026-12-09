@@ -3524,7 +3524,7 @@ export function VideoEditor({
                       <div
                         onMouseDown={e => startEdgeDrag(e, clip, "trimStart")}
                         title="Drag to trim In point"
-                        data-trim-handle="true"\n                        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
+                        data-trim-handle="true"                        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
                       />
                       <div className="truncate text-[11px] font-medium tracking-tight">
                         {String(idx + 1).padStart(2, "0")} · {clip.name}
@@ -3536,7 +3536,7 @@ export function VideoEditor({
                       <div
                         onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")}
                         title="Drag to trim Out point"
-                        data-trim-handle="true"\n                        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
+                        data-trim-handle="true"                        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
                       />
                     </div>
                   );
