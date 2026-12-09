@@ -261,7 +261,7 @@ export function LiveStudioClient({
     const unsubscribe = desktop?.onRtmpStatus?.(event => {
       const state = typeof event === "string" ? "diagnostic" : event.state;
       const detail = typeof event === "string" ? event : event.detail;
-      setRtmpConnectionState(state || "diagnostic");
+      if (state !== "stats" && state !== "diagnostic") setRtmpConnectionState(state || "diagnostic");
       if (detail) setRtmpConnectionDetail(detail);
       if (state === "disconnected" || state === "error") {
         setRtmpOutputLive(false);
