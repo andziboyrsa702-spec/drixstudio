@@ -42,10 +42,11 @@ export type EqBandConfig = {
   gain: number;
   q: number;
   enabled: boolean;
+  slope?: 12 | 24 | 36;
 };
 
 export const DEFAULT_EQ_BANDS: EqBandConfig[] = [
-  { id: "hpf", label: "HPF", type: "highpass", freq: 80, gain: 0, q: 0.71, enabled: false },
+  { id: "hpf", label: "HPF", type: "highpass", freq: 80, gain: 0, q: 0.71, enabled: false, slope: 12 },
   { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 140, gain: 0, q: 0.71, enabled: false },
   { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 420, gain: 0, q: 1.2, enabled: false },
   { id: "presence", label: "Presence", type: "peaking", freq: 2800, gain: 0, q: 1.1, enabled: false },
