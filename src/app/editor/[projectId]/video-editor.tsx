@@ -326,8 +326,8 @@ export function VideoEditor({
 
   const clipOffsets = useMemo(() => clips.map(clip => {
     const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-    return { id: clip.id, start: clip.startTime, end: clip.startTime + len, length: len };
-  }), [clips]);
+    return { id: clip.id, trackId: clip.trackId, start: clip.startTime, end: clip.startTime + len, length: len };
+  }).sort((left, right) => left.start - right.start), [clips]);
 
   const sequenceDuration = useMemo(() => getTimelineDuration(clips.map(clip => ({
     id: clip.id, trackId: clip.trackId, startTime: clip.startTime,
@@ -501,8 +501,10 @@ export function VideoEditor({
     const onTimeUpdate = () => {
       setClipTime(video.currentTime);
       if (selected && selected.trimEnd > selected.trimStart && video.currentTime >= selected.trimEnd) {
-        const idx = clips.findIndex(c => c.id === selected.id);
-        const nextClip = idx >= 0 && idx + 1 < clips.length ? clips[idx + 1] : null;
+        const selectedEnd = selected.startTime + (selected.trimEnd - selected.trimStart) / (selected.speed || 1);
+        const nextClip = clips
+          .filter(clip => clip.id !== selected.id && clip.startTime >= selectedEnd - 0.04)
+          .sort((left, right) => left.startTime - right.startTime)[0] ?? null;
         if (nextClip && playing) {
           setSelectedId(nextClip.id);
         } else {
@@ -515,9 +517,14 @@ export function VideoEditor({
     };
 
     const onEnded = () => {
-      const idx = clips.findIndex(c => c.id === selected?.id);
-      if (idx >= 0 && idx + 1 < clips.length && playing) {
-        setSelectedId(clips[idx + 1].id);
+      const selectedEnd = selected
+        ? selected.startTime + (selected.trimEnd - selected.trimStart) / (selected.speed || 1)
+        : 0;
+      const nextClip = clips
+        .filter(clip => clip.id !== selected?.id && clip.startTime >= selectedEnd - 0.04)
+        .sort((left, right) => left.startTime - right.startTime)[0] ?? null;
+      if (nextClip && playing) {
+        setSelectedId(nextClip.id);
       } else {
         musicAudioRef.current?.pause();
         setPlaying(false);
@@ -991,8 +998,12 @@ export function VideoEditor({
   function seekToSequenceTime(targetSec: number) {
     if (!clips.length) return;
     const safeTarget = Math.max(0, Math.min(sequenceDuration, targetSec));
-    const match =
-      clipOffsets.find(o => safeTarget >= o.start && safeTarget <= o.end) ??
+    const activeAtTarget = clipOffsets
+      .filter(offset => safeTarget >= offset.start && safeTarget < offset.end)
+      .sort((left, right) => (left.trackId === "V1" ? 1 : left.trackId === "V2" ? 2 : 3) -
+        (right.trackId === "V1" ? 1 : right.trackId === "V2" ? 2 : 3));
+    const match = activeAtTarget[activeAtTarget.length - 1] ??
+      clipOffsets.find(offset => offset.start >= safeTarget) ??
       clipOffsets[clipOffsets.length - 1];
     if (!match) return;
     const targetClip = clips.find(c => c.id === match.id);
