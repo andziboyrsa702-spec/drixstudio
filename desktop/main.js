@@ -18,6 +18,7 @@ const TARGET_URL = process.env.DRIX_STUDIO_URL || `http://localhost:${DEFAULT_PO
 let mainWindow = null;
 let serverProcess = null;
 let rtspProcess = null;
+let rtmpProcess = null;
 
 function pingUrl(urlStr) {
   return new Promise(resolve => {
@@ -196,6 +197,72 @@ async function createMainWindow() {
     await mainWindow.loadURL(TARGET_URL);
   }
 }
+
+// Native FFmpeg RTMP publisher. MediaRecorder WebM chunks arrive over a narrow IPC bridge.
+ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
+  if (typeof ingestUrl !== "string" || !/^rtmps?:\/\//i.test(ingestUrl)) {
+    return { ok: false, error: "A valid rtmp:// or rtmps:// ingest URL is required." };
+  }
+  if (rtmpProcess) {
+    try { rtmpProcess.kill("SIGTERM"); } catch {}
+    rtmpProcess = null;
+  }
+  try {
+    const child = spawn("ffmpeg", [
+      "-hide_banner", "-loglevel", "warning",
+      "-fflags", "+genpts",
+      "-f", "webm", "-i", "pipe:0",
+      "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+      "-pix_fmt", "yuv420p", "-r", "30", "-g", "60",
+      "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+      "-f", "flv", ingestUrl
+    ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+    child.stderr.on("data", data => {
+      const message = String(data).trim();
+      if (message && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("drix:rtmp-status", message.slice(-500));
+      }
+    });
+    child.on("error", error => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("drix:rtmp-status", error.message);
+      }
+    });
+    child.on("close", code => {
+      if (rtmpProcess === child) rtmpProcess = null;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("drix:rtmp-status", code === 0 ? "RTMP publisher closed." : `FFmpeg exited with code ${code}.`);
+      }
+    });
+    rtmpProcess = child;
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "FFmpeg could not be started. Install FFmpeg and add it to PATH." };
+  }
+});
+
+ipcMain.on("drix:rtmp-chunk", (_evt, chunk) => {
+  if (!rtmpProcess?.stdin?.writable || !(chunk instanceof ArrayBuffer)) return;
+  try { rtmpProcess.stdin.write(Buffer.from(chunk)); } catch {}
+});
+
+ipcMain.handle("drix:stop-rtmp-output", async () => {
+  const child = rtmpProcess;
+  if (!child) return { ok: true };
+  try {
+    child.stdin?.end();
+    setTimeout(() => {
+      if (rtmpProcess === child) {
+        try { child.kill("SIGTERM"); } catch {}
+        rtmpProcess = null;
+      }
+    }, 5000);
+  } catch {
+    try { child.kill("SIGTERM"); } catch {}
+    rtmpProcess = null;
+  }
+  return { ok: true };
+});
 
 // Native FFmpeg RTSP -> MJPEG Bridge IPC for Desktop Live Studio
 ipcMain.handle("drix:start-rtsp-bridge", async (_evt, rtspUrl) => {
