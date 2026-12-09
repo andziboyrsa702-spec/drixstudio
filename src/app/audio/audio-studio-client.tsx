@@ -1728,7 +1728,7 @@ export function AudioStudioClient({
                       <label className="space-y-1">
                         <div className="flex justify-between text-[10px] text-[#8a8a8a]">
                           <span>Gain</span>
-                          <span className="font-mono text-[#e0e0e0]">{Math.round(track.volume * 100)}%</span>
+                          <span className="font-mono text-[#e0e0e0]">{track.volume > 0 ? `${(20 * Math.log10(track.volume)).toFixed(1)} dB` : "-∞ dB"}</span>
                         </div>
                         <input
                           type="range"
