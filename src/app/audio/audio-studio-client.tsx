@@ -1739,10 +1739,28 @@ export function AudioStudioClient({
                       aria-valuenow={Math.round(playhead)}
                       aria-valuetext={formatDuration(playhead)}
                       aria-disabled={totalDuration <= 0}
-                      onClick={e => {
+                      onPointerDown={e => {
+                        if (!totalDuration) return;
+                        e.currentTarget.setPointerCapture(e.pointerId);
                         const rect = e.currentTarget.getBoundingClientRect();
                         const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                        setPlayhead(frac * Math.max(0.1, totalDuration));
+                        setPlayhead(frac * totalDuration);
+                      }}
+                      onPointerMove={e => {
+                        if (!totalDuration || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                        setPlayhead(frac * totalDuration);
+                      }}
+                      onPointerUp={e => {
+                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                          e.currentTarget.releasePointerCapture(e.pointerId);
+                        }
+                      }}
+                      onPointerCancel={e => {
+                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                          e.currentTarget.releasePointerCapture(e.pointerId);
+                        }
                       }}
                       onKeyDown={e => {
                         if (!totalDuration) return;
@@ -1761,7 +1779,7 @@ export function AudioStudioClient({
                           setPlayhead(totalDuration);
                         }
                       }}
-                      className="studio-well relative h-16 w-full cursor-pointer overflow-hidden rounded border border-[#2c3442] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
+                      className="studio-well relative h-16 w-full touch-none cursor-ew-resize overflow-hidden rounded border border-[#2c3442] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
                     >
                       {/* Center Zero-Crossing Hairline */}
                       <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#252525]" />
