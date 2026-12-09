@@ -813,6 +813,7 @@ export function AudioStudioClient({
   const startTelemetryLoop = useCallback(
     (ctx: AudioContext, duration: number) => {
       const freqBins = new Uint8Array(256);
+      const inputFreqBins = new Uint8Array(256);
       const timeL = new Float32Array(2048);
       const timeR = new Float32Array(2048);
       let lastUiUpdate = 0;
@@ -830,6 +831,8 @@ export function AudioStudioClient({
         const anR = analyserRRef.current;
         if (anL && anR) {
           anL.getByteFrequencyData(freqBins);
+          const inputTap = trackNodesRef.current.values().next().value?.analyserL;
+          if (inputTap) inputTap.getByteFrequencyData(inputFreqBins);
           anL.getFloatTimeDomainData(timeL);
           anR.getFloatTimeDomainData(timeR);
 
@@ -894,14 +897,19 @@ export function AudioStudioClient({
               g.lineTo(w, h / 2);
               g.stroke();
 
-              // FFT Spectrum Bars
+              // Pre-processing input spectrum (outline) and post-processing output spectrum (filled).
               const barW = w / 96;
               for (let i = 0; i < 96; i++) {
                 const idx = Math.min(freqBins.length - 1, Math.floor(Math.pow(i / 96, 1.55) * freqBins.length));
-                const mag = freqBins[idx] / 255;
-                const bh = mag * (h - 10);
-                g.fillStyle = mag > 0.85 ? "rgba(229,72,77,0.75)" : "rgba(235,235,235,0.28)";
-                g.fillRect(i * barW, h - bh, Math.max(1, barW - 1), bh);
+                const outMag = freqBins[idx] / 255;
+                const inMag = inputFreqBins[idx] / 255;
+                const outHeight = outMag * (h - 10);
+                const inHeight = inMag * (h - 10);
+                g.fillStyle = outMag > 0.85 ? "rgba(229,72,77,0.72)" : "rgba(235,235,235,0.32)";
+                g.fillRect(i * barW, h - outHeight, Math.max(1, barW - 1), outHeight);
+                g.strokeStyle = "rgba(90,170,210,0.85)";
+                g.lineWidth = 1;
+                g.strokeRect(i * barW + 0.5, h - inHeight, Math.max(1, barW - 1), inHeight);
               }
 
               // EQ Response Curve Overlay
