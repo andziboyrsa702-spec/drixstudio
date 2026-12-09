@@ -906,7 +906,9 @@ export function LiveStudioClient({
       };
       recorder.onstop = () => {
         void rtmpWriteQueueRef.current.finally(async () => {
-          rtmpRecorderRef.current?.stream.getTracks().forEach(track => track.stop());
+          const finishedRecorder = rtmpRecorderRef.current;
+          finishedRecorder?.stream.getTracks().forEach(track => track.stop());
+          rtmpRecorderRef.current = null;
           await desktop.stopRtmpOutput();
           setRtmpOutputLive(false);
           setStatus("RTMP output stopped.");
@@ -927,7 +929,6 @@ export function LiveStudioClient({
   function stopRtmpOutput() {
     if (rtmpRecorderRef.current?.state === "recording") {
       rtmpRecorderRef.current.stop();
-      rtmpRecorderRef.current = null;
     }
   }
 
