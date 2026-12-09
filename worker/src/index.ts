@@ -678,7 +678,7 @@ async function renderJob(job: RenderJob) {
     await updateJob(job.id, { progress: 78 });
 
     // Pass 3: Apply sequence-level graphics overlay and burned-in captions.
-    const hasOverlay = Boolean(overlayLayer?.assetId && byId.get(overlayLayer.assetId)?.media_type === "image");
+    const hasOverlay = Boolean(trackStates.v2Visible !== false && overlayLayer?.assetId && byId.get(overlayLayer.assetId)?.media_type === "image");
     const validCaptions = (meta?.captions ?? []).filter(c => c.text?.trim() && c.end > c.start);
     const hasCaptions = validCaptions.length > 0;
 
