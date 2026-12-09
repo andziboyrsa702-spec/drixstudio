@@ -250,6 +250,7 @@ export function AudioStudioClient({
   const micChunksRef = useRef<Blob[]>([]);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const eqDragRef = useRef<number | null>(null);
   const rtaCanvasRef = useRef<HTMLCanvasElement>(null);
   const goniometerCanvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1971,8 +1972,82 @@ export function AudioStudioClient({
                 </button>
               </div>
 
-              <div className="studio-well overflow-hidden rounded border border-[#2c3442] p-2">
+              <div
+                className="studio-well relative overflow-hidden rounded border border-[#2c3442] p-2"
+                onPointerMove={e => {
+                  const bandIndex = eqDragRef.current;
+                  if (bandIndex === null) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+                  const freq = 20 * Math.pow(1000, x);
+                  const gain = Math.max(-15, Math.min(15, (0.5 - y) * 30));
+                  setEqBands(prev => prev.map((band, index) => index === bandIndex
+                    ? { ...band, freq, gain: band.type === "highpass" || band.type === "lowpass" ? band.gain : gain }
+                    : band
+                  ));
+                  setActiveEqPreset("custom");
+                }}
+                onPointerUp={e => {
+                  eqDragRef.current = null;
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                }}
+                onPointerCancel={e => {
+                  eqDragRef.current = null;
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                }}
+              >
                 <canvas ref={rtaCanvasRef} width={960} height={165} className="h-[165px] w-full" />
+                <svg
+                  viewBox="0 0 960 165"
+                  preserveAspectRatio="none"
+                  className="absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)] touch-none overflow-visible"
+                  role="group"
+                  aria-label="Parametric EQ control graph. Drag a band point horizontally to change frequency and vertically to change gain."
+                >
+                  {[20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 20000].map(freq => {
+                    const x = (Math.log10(freq / 20) / 3) * 960;
+                    return (
+                      <g key={freq}>
+                        <line x1={x} x2={x} y1="0" y2="165" stroke="#667085" strokeOpacity="0.24" strokeWidth="1" />
+                        <text x={x + 3} y="12" fill="#8b95a5" fontSize="9">{freq >= 1000 ? `${freq / 1000}k` : freq}</text>
+                      </g>
+                    );
+                  })}
+                  {[-15, -10, -5, 0, 5, 10, 15].map(db => {
+                    const y = ((15 - db) / 30) * 165;
+                    return (
+                      <g key={db}>
+                        <line x1="0" x2="960" y1={y} y2={y} stroke="#667085" strokeOpacity={db === 0 ? 0.5 : 0.2} strokeWidth="1" />
+                        <text x="5" y={Math.max(10, y - 3)} fill="#8b95a5" fontSize="9">{db > 0 ? `+${db}` : db} dB</text>
+                      </g>
+                    );
+                  })}
+                  {eqBands.map((band, index) => {
+                    const x = (Math.log10(Math.max(20, Math.min(20000, band.freq)) / 20) / 3) * 960;
+                    const y = ((15 - Math.max(-15, Math.min(15, band.gain ?? 0))) / 30) * 165;
+                    return (
+                      <g key={band.id}>
+                        <circle
+                          cx={x}
+                          cy={y}
+                          r="8"
+                          fill={band.enabled ? "#c4474f" : "#596273"}
+                          fillOpacity={band.enabled ? 0.95 : 0.55}
+                          stroke={band.enabled ? "#f4c3c6" : "#a0a8b5"}
+                          strokeWidth="1.5"
+                          className="cursor-grab active:cursor-grabbing"
+                          onPointerDown={e => {
+                            e.stopPropagation();
+                            eqDragRef.current = index;
+                            e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId);
+                          }}
+                        />
+                        <text x={x + 11} y={y - 9} fill={band.enabled ? "#f0d5d6" : "#8b95a5"} fontSize="10">{band.label}</text>
+                      </g>
+                    );
+                  })}
+                </svg>
               </div>
 
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
