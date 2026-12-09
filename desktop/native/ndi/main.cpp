@@ -4,6 +4,10 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 namespace {
 constexpr std::uint32_t kMagic = 0x44524958;
@@ -25,6 +29,9 @@ struct FrameHeader {
 }
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+  _setmode(_fileno(stdin), _O_BINARY);
+#endif
   const std::string sourceName = argc > 1 ? argv[1] : "DRIX STUDIO Program";
   if (!NDIlib_initialize()) {
     std::cerr << "NDI runtime initialization failed.";
@@ -66,7 +73,7 @@ int main(int argc, char** argv) {
     frame.xres = static_cast<int>(header.width);
     frame.yres = static_cast<int>(header.height);
     frame.FourCC = NDIlib_FourCC_type_BGRA;
-    frame.frame_rate_N = 30;
+    frame.frame_rate_N = 15;
     frame.frame_rate_D = 1;
     frame.picture_aspect_ratio = static_cast<float>(header.width) / static_cast<float>(header.height);
     frame.frame_format_type = NDIlib_frame_format_type_progressive;
