@@ -669,7 +669,7 @@ export function LiveStudioClient({
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2e3645] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#1d222b] px-2.5 py-1 text-[12px] font-medium text-white">
-            <Radio className={`h-3.5 w-3.5 ${recording ? "text-[#ef4444]" : "text-[#60a5fa]"}`} />
+            <Radio className={`h-3.5 w-3.5 ${recording ? "text-[#ef4444]" : "text-[#8b949e]"}`} />
             {recording ? `Recording ${formatDuration(recSeconds)}` : "Live Studio · Ready"}
           </span>
           <button
@@ -678,7 +678,7 @@ export function LiveStudioClient({
             className={`inline-flex h-8 items-center gap-1.5 rounded px-3.5 text-[12px] font-medium cursor-pointer ${
               recording
                 ? "bg-[#e5484d] text-white"
-                : "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
             }`}
           >
             {recording ? <Square className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5 fill-current" />}
@@ -736,7 +736,7 @@ export function LiveStudioClient({
                     onClick={() => setTransition(t)}
                     className={`rounded px-2 py-0.5 capitalize cursor-pointer ${
                       transition === t
-                        ? "bg-[#2563eb] font-medium text-white hover:bg-[#3b82f6]"
+                        ? "bg-[#b83b44] font-medium text-white hover:bg-[#ca4a53]"
                         : "border border-[#343d4f] bg-[#202530] text-[#98a2b3]"
                     }`}
                   >
@@ -777,7 +777,7 @@ export function LiveStudioClient({
                   <button
                     type="button"
                     onClick={() => takePreviewToProgram("cut")}
-                    className="h-7 rounded bg-[#2563eb] px-3 text-[11.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                    className="h-7 rounded bg-[#b83b44] px-3 text-[11.5px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
                   >
                     Cut Take
                   </button>
@@ -840,7 +840,7 @@ export function LiveStudioClient({
                 <a
                   href={recordedUrl}
                   download={`drix-live-${Date.now()}.webm`}
-                  className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-3 text-[11.5px] font-medium text-white hover:bg-[#3b82f6]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-3 text-[11.5px] font-medium text-white hover:bg-[#ca4a53]"
                 >
                   <Download className="h-3.5 w-3.5" /> Download Recording
                 </a>
@@ -896,7 +896,7 @@ export function LiveStudioClient({
                     className={`h-6 rounded px-2.5 font-mono text-[10.5px] font-medium cursor-pointer ${
                       camLive[slot]
                         ? "bg-[#e5484d] text-white"
-                        : "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                        : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
                     }`}
                   >
                     {camLive[slot] ? "STOP" : "CONNECT"}
@@ -960,7 +960,7 @@ export function LiveStudioClient({
               <button
                 type="button"
                 onClick={() => void handleConnectNetworkCamera()}
-                className="h-8 rounded bg-[#2563eb] px-3 text-[12px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                className="h-8 rounded bg-[#b83b44] px-3 text-[12px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
               >
                 Connect
               </button>
@@ -1020,7 +1020,7 @@ export function LiveStudioClient({
                 type="button"
                 onClick={() => void toggleMic()}
                 className={`h-8 rounded px-2.5 text-[11px] font-medium cursor-pointer ${
-                  micLive ? "bg-[#e5484d] text-white" : "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                  micLive ? "bg-[#e5484d] text-white" : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
                 }`}
               >
                 {micLive ? "Stop" : "Arm"}
@@ -1062,7 +1062,7 @@ export function LiveStudioClient({
                   type="checkbox"
                   checked={showLowerThird}
                   onChange={e => setShowLowerThird(e.target.checked)}
-                  className="accent-[#3b82f6]"
+                  className="accent-[#ca4a53]"
                 />
               </label>
               <div className="grid grid-cols-2 gap-1.5">
