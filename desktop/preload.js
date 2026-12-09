@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("drixDesktop", {
   stopRtmpOutput: () => ipcRenderer.invoke("drix:stop-rtmp-output"),
   startNdiOutput: sourceName => ipcRenderer.invoke("drix:start-ndi-output", sourceName),
   sendNdiFrame: (frame, width, height) => ipcRenderer.send("drix:ndi-frame", frame, width, height),
+  sendNdiAudio: (frame, sampleRate, channels, samples) => ipcRenderer.send("drix:ndi-audio", frame, sampleRate, channels, samples),
   stopNdiOutput: () => ipcRenderer.invoke("drix:stop-ndi-output"),
   onNdiStatus: callback => {
     const listener = (_event, message) => callback(message);
