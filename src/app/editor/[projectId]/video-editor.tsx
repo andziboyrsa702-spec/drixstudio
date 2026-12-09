@@ -1568,7 +1568,7 @@ export function VideoEditor({
             disabled={saving}
             className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium cursor-pointer ${
               dirty
-                ? "border-[#555555] bg-[#2c3444] text-white"
+                ? "border-[#704047] bg-[#2b2428] text-white"
                 : "border-[#2f3747] bg-[#212732] text-[#b0b0b0] hover:text-white"
             }`}
           >
@@ -1630,7 +1630,7 @@ export function VideoEditor({
                 type="button"
                 onClick={() => setMediaTab(t.id)}
                 className={`rounded py-1 font-medium cursor-pointer ${
-                  mediaTab === t.id ? "bg-[#2c3444] text-white" : "text-[#757575] hover:text-[#cccccc]"
+                  mediaTab === t.id ? "bg-[#2b2428] text-white" : "text-[#757575] hover:text-[#cccccc]"
                 }`}
               >
                 {t.label}
@@ -2000,7 +2000,7 @@ export function VideoEditor({
                   onClick={() => setInspectorTab(t.id)}
                   className={`flex flex-col items-center gap-0.5 rounded py-1.5 cursor-pointer ${
                     inspectorTab === t.id
-                      ? "bg-[#2c3444] text-white"
+                      ? "bg-[#2b2428] text-white"
                       : "text-[#707070] hover:text-[#cccccc]"
                   }`}
                 >
@@ -2027,7 +2027,7 @@ export function VideoEditor({
                         updateSelectedClip({ transform: { ...DEFAULT_TRANSFORM }, speed: 1 })
                       }
                       title="Reset"
-                      className="rounded p-1 text-[#7a7a7a] hover:bg-[#2c3444] hover:text-white cursor-pointer"
+                      className="rounded p-1 text-[#7a7a7a] hover:bg-[#30282c] hover:text-white cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                     </button>
