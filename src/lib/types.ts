@@ -187,6 +187,8 @@ export type SequenceMeta = {
 
 export type SavedTimelineItem = {
   assetId: string;
+  trackId?: "V1" | "V2" | "V3";
+  startTime?: number;
   trimStart: number;
   trimEnd: number;
   label?: string;
