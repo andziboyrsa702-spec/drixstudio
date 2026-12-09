@@ -11,7 +11,11 @@
     "dist:mac": "electron-builder --mac dmg",
     "dist:linux": "electron-builder --linux AppImage",
     "build:ndi:win": "cmake -S native/ndi -B native/ndi/build -DNDI_SDK_DIR=\"%NDI_SDK_DIR%\" -A x64 && cmake --build native/ndi/build --config Release",
-    "dist:win:ndi": "npm run build:ndi:win && electron-builder --win portable --x64"
+    "dist:win:ndi": "npm run build:ndi:win && electron-builder --win portable --x64",
+    "build:ndi:mac": "cmake -S native/ndi -B native/ndi/build -DNDI_SDK_DIR=\"$NDI_SDK_DIR\" && cmake --build native/ndi/build --config Release",
+    "build:ndi:linux": "cmake -S native/ndi -B native/ndi/build -DNDI_SDK_DIR=\"$NDI_SDK_DIR\" && cmake --build native/ndi/build --config Release",
+    "dist:mac:ndi": "npm run build:ndi:mac && electron-builder --mac dmg",
+    "dist:linux:ndi": "npm run build:ndi:linux && electron-builder --linux AppImage"
   },
   "devDependencies": {
     "electron": "^35.1.5",
