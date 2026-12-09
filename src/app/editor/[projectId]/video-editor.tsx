@@ -3660,6 +3660,11 @@ export function VideoEditor({
               )}
             </div>
 
+            {/* A3 */}
+            <div className="relative flex h-9 items-center border-b border-[#252b37] px-1.5">
+              <span className="px-2 text-[10px] text-[#4f4f4f]">Additional music / effects stems</span>
+            </div>
+
             {/* CC */}
             <div className="relative flex h-8 items-center px-1.5">
               {captions.length > 0 ? (
