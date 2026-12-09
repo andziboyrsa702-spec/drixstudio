@@ -261,7 +261,8 @@ export function LiveStudioClient({
       if (detail) setRtmpConnectionDetail(detail);
       if (state === "disconnected" || state === "error") {
         setRtmpOutputLive(false);
-        setStatus(`RTMP disconnected: ${detail || "Publisher process stopped."} Stop the recorder and restart output to reconnect.`);
+        if (rtmpRecorderRef.current?.state === "recording") rtmpRecorderRef.current.stop();
+        setStatus(`RTMP disconnected: ${detail || "Publisher process stopped."} Restart output to reconnect.`);
       } else if (state === "connection-error" || state === "transport-error" || state === "backpressure") {
         setStatus(`RTMP ${state}: ${detail}`);
       } else if (state === "publishing") {
