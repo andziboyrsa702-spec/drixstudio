@@ -651,6 +651,40 @@ export function VideoEditor({
     window.addEventListener("mouseup", onUp);
   }
 
+  function startClipMove(e: React.MouseEvent, clip: TimelineClip) {
+    if (trackState.v1Locked || (e.target as HTMLElement).closest("[data-trim-handle]")) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const originalStart = clip.startTime;
+    const originalClips = clips;
+    const secPerPx = Math.max(0.005, sequenceDuration / Math.max(320, 680 * timelineZoom));
+    let changed = false;
+    const onMove = (moveEvt: MouseEvent) => {
+      const raw = Math.max(0, originalStart + (moveEvt.clientX - startX) * secPerPx);
+      const candidates = snapEnabled
+        ? originalClips.filter(c => c.id !== clip.id && c.trackId === clip.trackId)
+            .flatMap(c => [c.startTime, c.startTime + Math.max(0, (c.trimEnd - c.trimStart) / (c.speed || 1))])
+        : [];
+      const nearest = candidates.reduce<number | null>((best, point) =>
+        best === null || Math.abs(point - raw) < Math.abs(best - raw) ? point : best, null);
+      const nextStart = nearest !== null && Math.abs(nearest - raw) < 0.18 ? nearest : raw;
+      changed = true;
+      setClips(current => current.map(c => c.id === clip.id ? { ...c, startTime: nextStart } : c));
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      if (changed) {
+        setPast(prev => [...prev.slice(-49), originalClips]);
+        setFuture([]);
+        setDirty(true);
+        setStatus(`Moved ${clip.name} on ${clip.trackId}`);
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }
+
   function splitAtPlayhead() {
     if (!selected || trackState.v1Locked) return;
     const cut = videoRef.current?.currentTime ?? clipTime;
@@ -3475,7 +3509,7 @@ export function VideoEditor({
                         e.preventDefault();
                         reorderClip(e.dataTransfer.getData("text/plain"), clip.id);
                       }}
-                      style={{ width: `${Math.max(8, pct)}%` }}
+                      style={{ left: `${sequenceDuration > 0 ? (clip.startTime / sequenceDuration) * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "6px", position: "absolute" }}
                       aria-label={`Timeline clip ${clip.name}. Drag to reposition, or use the trim handles to adjust its in and out points.`}
                       className={`group relative flex h-9 cursor-grab active:cursor-grabbing flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left transition-colors select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
                         isSel
@@ -3487,7 +3521,7 @@ export function VideoEditor({
                       <div
                         onMouseDown={e => startEdgeDrag(e, clip, "trimStart")}
                         title="Drag to trim In point"
-                        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
+                        data-trim-handle="true"\n                        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
                       />
                       <div className="truncate text-[11px] font-medium tracking-tight">
                         {String(idx + 1).padStart(2, "0")} · {clip.name}
@@ -3499,7 +3533,7 @@ export function VideoEditor({
                       <div
                         onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")}
                         title="Drag to trim Out point"
-                        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
+                        data-trim-handle="true"\n                        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
                       />
                     </div>
                   );
