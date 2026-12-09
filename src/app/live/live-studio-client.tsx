@@ -121,6 +121,9 @@ export function LiveStudioClient({
   const [rtmpOutputUrl, setRtmpOutputUrl] = useState("");
   const [rtmpOutputLive, setRtmpOutputLive] = useState(false);
   const [rtmpOutputStarting, setRtmpOutputStarting] = useState(false);
+  const [ndiSourceName, setNdiSourceName] = useState("DRIX STUDIO Program");
+  const [ndiOutputLive, setNdiOutputLive] = useState(false);
+  const [ndiOutputStarting, setNdiOutputStarting] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -238,15 +241,53 @@ export function LiveStudioClient({
 
   useEffect(() => {
     const desktop = (window as Window & {
-      drixDesktop?: { onRtmpStatus?: (callback: (message: string) => void) => () => void };
+      drixDesktop?: {
+        onRtmpStatus?: (callback: (message: string) => void) => () => void;
+        onNdiStatus?: (callback: (message: string) => void) => () => void;
+      };
     }).drixDesktop;
+    const unsubscribeNdi = desktop?.onNdiStatus?.(message => {
+      if (message.toLowerCase().includes("error") || message.toLowerCase().includes("failed") || message.toLowerCase().includes("exited")) {
+        setNdiOutputLive(false);
+        setStatus(`NDI: ${message}`);
+      }
+    });
     const unsubscribe = desktop?.onRtmpStatus?.(message => {
       if (message.toLowerCase().includes("error") || message.toLowerCase().includes("failed")) {
         setStatus(`RTMP: ${message}`);
       }
     });
-    return () => unsubscribe?.();
+    return () => { unsubscribe?.(); unsubscribeNdi?.(); };
   }, []);
+
+  useEffect(() => {
+    if (!ndiOutputLive) return;
+    const desktop = (window as Window & {
+      drixDesktop?: { sendNdiFrame?: (frame: ArrayBuffer, width: number, height: number) => void };
+    }).drixDesktop;
+    if (!desktop?.sendNdiFrame) return;
+    let active = true;
+    let lastFrameAt = 0;
+    let animationFrame = 0;
+    const sendFrame = (timestamp: number) => {
+      if (!active) return;
+      if (timestamp - lastFrameAt >= 66) {
+        lastFrameAt = timestamp;
+        const canvas = programCanvasRef.current;
+        const context = canvas?.getContext("2d", { willReadFrequently: true });
+        if (canvas && context) {
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+          desktop.sendNdiFrame(pixels.data.buffer, canvas.width, canvas.height);
+        }
+      }
+      animationFrame = window.requestAnimationFrame(sendFrame);
+    };
+    animationFrame = window.requestAnimationFrame(sendFrame);
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(animationFrame);
+    };
+  }, [ndiOutputLive]);
 
   useEffect(() => {
     void scanDevices(false);
@@ -932,6 +973,44 @@ export function LiveStudioClient({
     }
   }
 
+  async function startNdiOutput() {
+    const name = ndiSourceName.trim();
+    if (!name || name.length > 253) {
+      setStatus("Enter an NDI source name up to 253 characters.");
+      return;
+    }
+    const desktop = (window as Window & {
+      drixDesktop?: {
+        startNdiOutput: (sourceName: string) => Promise<{ ok: boolean; error?: string }>;
+      };
+    }).drixDesktop;
+    if (!desktop?.startNdiOutput) {
+      setStatus("NDI output requires DRIX STUDIO Desktop.");
+      return;
+    }
+    setNdiOutputStarting(true);
+    try {
+      const result = await desktop.startNdiOutput(name);
+      if (!result.ok) throw new Error(result.error || "Could not start the NDI sender.");
+      setNdiOutputLive(true);
+      setStatus(`NDI source “${name}” is now publishing the Program video.`);
+    } catch (error) {
+      setNdiOutputLive(false);
+      setStatus(`NDI start failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+    } finally {
+      setNdiOutputStarting(false);
+    }
+  }
+
+  async function stopNdiOutput() {
+    const desktop = (window as Window & {
+      drixDesktop?: { stopNdiOutput?: () => Promise<{ ok: boolean }> };
+    }).drixDesktop;
+    await desktop?.stopNdiOutput?.();
+    setNdiOutputLive(false);
+    setStatus("NDI output stopped.");
+  }
+
   async function handleSaveRecordingToProject() {
     if (!recordedBlob || !targetProjectId) return;
     setSavingToProject(true);
@@ -1042,6 +1121,34 @@ export function LiveStudioClient({
         </div>
 
         <span className="truncate text-[11.5px] text-[#8a8a8a]">{status}</span>
+      </div>
+
+      <div className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#cbd5e1]">
+            <Radio className="h-3.5 w-3.5" /> NDI® Program Video Output
+            <span className={`rounded px-1.5 py-0.5 text-[9px] ${ndiOutputLive ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{ndiOutputLive ? "ON AIR" : "STANDBY"}</span>
+          </div>
+          <span className="text-[9px] text-[#788497]">Desktop · Windows x64 · SDK helper</span>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={ndiSourceName}
+            onChange={e => setNdiSourceName(e.target.value)}
+            disabled={ndiOutputLive || ndiOutputStarting}
+            maxLength={253}
+            placeholder="DRIX STUDIO Program"
+            aria-label="NDI source name"
+            className="h-9 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-3 text-[11px] text-white"
+          />
+          {ndiOutputLive ? (
+            <button type="button" onClick={() => void stopNdiOutput()} className="h-9 rounded bg-[#8f343a] px-4 text-[11px] font-semibold text-white">Stop NDI</button>
+          ) : (
+            <button type="button" onClick={() => void startNdiOutput()} disabled={ndiOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{ndiOutputStarting ? "Starting…" : "Start NDI Output"}</button>
+          )}
+        </div>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends Program video as a discoverable NDI High Bandwidth source. Initial bridge sends 720p Program video at up to 15 fps; NDI audio and cross-platform helpers are not included in this slice. Requires the official NDI SDK helper and matching runtime DLLs installed beside it. <a href="https://ndi.video/for-developers/ndi-sdk/" target="_blank" rel="noreferrer" className="text-[#9ab9df] underline">NDI SDK information</a>.</p>
+        <p className="text-[9px] text-[#7f8b9e]">NDI® is a registered trademark of Vizrt NDI AB.</p>
       </div>
 
       <div className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
