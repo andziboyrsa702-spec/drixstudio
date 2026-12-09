@@ -647,14 +647,18 @@ export function VideoEditor({
     setStatus(`Attached ${asset.name} to V2`);
   }
 
+  function isTrackLocked(trackId: TimelineClip["trackId"]): boolean {
+    return trackId === "V1" ? trackState.v1Locked : trackId === "V2" ? trackState.v2Locked : trackState.v3Locked;
+  }
+
   function updateSelectedClip(patch: Partial<TimelineClip>) {
-    if (!selected || trackState.v1Locked) return;
+    if (!selected || isTrackLocked(selected.trackId)) return;
     setClips(prev => prev.map(c => (c.id === selected.id ? { ...c, ...patch } : c)));
     setDirty(true);
   }
 
   function trimClipById(clipId: string, field: "trimStart" | "trimEnd", value: number) {
-    if (trackState.v1Locked) return;
+    if (isTrackLocked(clips.find(c => c.id === clipId)?.trackId ?? "V1")) return;
     setClips(prev =>
       prev.map(c => {
         if (c.id !== clipId) return c;
@@ -675,7 +679,7 @@ export function VideoEditor({
     edge: "trimStart" | "trimEnd"
   ) {
     e.stopPropagation();
-    if (trackState.v1Locked) return;
+    if (isTrackLocked(clip.trackId)) return;
     const startX = e.clientX;
     const initialVal = edge === "trimStart" ? clip.trimStart : clip.trimEnd;
     const secPerPx = Math.max(0.02, sequenceDuration / Math.max(300, 680 * timelineZoom));
@@ -738,7 +742,7 @@ export function VideoEditor({
   }
 
   function splitAtPlayhead() {
-    if (!selected || trackState.v1Locked) return;
+    if (!selected || isTrackLocked(selected.trackId)) return;
     const cut = videoRef.current?.currentTime ?? clipTime;
     if (cut <= selected.trimStart + 0.1 || cut >= selected.trimEnd - 0.1) {
       setStatus("Move playhead inside the selected clip to split.");
@@ -757,7 +761,7 @@ export function VideoEditor({
   }
 
   function duplicateSelected() {
-    if (!selected || trackState.v1Locked) return;
+    if (!selected || isTrackLocked(selected.trackId)) return;
     const idx = clips.findIndex(c => c.id === selected.id);
     const copy: TimelineClip = {
       ...selected,
@@ -771,7 +775,7 @@ export function VideoEditor({
   }
 
   function removeSelected() {
-    if (!selected || trackState.v1Locked) return;
+    if (!selected || isTrackLocked(selected.trackId)) return;
     const idx = clips.findIndex(c => c.id === selected.id);
     const next = rippleDeletePlacement(clips.map(c => ({
       ...c,
@@ -781,7 +785,7 @@ export function VideoEditor({
   }
 
   function moveSelected(dir: -1 | 1) {
-    if (!selected || trackState.v1Locked) return;
+    if (!selected || isTrackLocked(selected.trackId)) return;
     const idx = clips.findIndex(c => c.id === selected.id);
     const dest = idx + dir;
     if (dest < 0 || dest >= clips.length) return;
@@ -837,7 +841,7 @@ export function VideoEditor({
   }
 
   function insertFreezeFrame() {
-    if (!selected || trackState.v1Locked) return;
+    if (!selected || isTrackLocked(selected.trackId)) return;
     const t = Number((videoRef.current?.currentTime ?? clipTime).toFixed(2));
     const idx = clips.findIndex(c => c.id === selected.id);
     const freeze: TimelineClip = {
@@ -875,6 +879,7 @@ export function VideoEditor({
 
   function restoreVersion(snap: TimelineVersionSnapshot) {
     const assetMap = new Map(assets.map(a => [a.id, a]));
+    let restoreCursor = 0;
     const restored: TimelineClip[] = snap.clips.flatMap((c, idx) => {
       const a = assetMap.get(c.assetId);
       if (!a?.url) return [];
@@ -882,6 +887,8 @@ export function VideoEditor({
         {
           id: `${a.id}-v-${idx}-${Date.now()}`,
           assetId: a.id,
+          trackId: "V1" as const,
+          startTime: restoreCursor,
           name: c.label || a.name,
           url: a.url,
           trimStart: c.trimStart,
@@ -895,7 +902,10 @@ export function VideoEditor({
           color: { ...DEFAULT_COLOR_GRADE },
           audio: { ...DEFAULT_CLIP_AUDIO }
         }
-      ];
+      ].map(clip => {
+        restoreCursor += Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+        return clip;
+      });
     });
     if (restored.length) {
       commit(restored, restored[0].id, `Restored snapshot ${snap.label}`);
@@ -1290,6 +1300,8 @@ export function VideoEditor({
         const newClip: TimelineClip = {
           id: crypto.randomUUID(),
           assetId: added.id,
+          trackId: "V1",
+          startTime: 0,
           name: added.name,
           url: added.url,
           trimStart: 0,
