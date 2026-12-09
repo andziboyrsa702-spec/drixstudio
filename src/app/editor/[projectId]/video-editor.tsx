@@ -80,6 +80,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
+import { getTimelineDuration, normalizeTimelinePlacements } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -93,6 +94,8 @@ type EditorAsset = {
 type TimelineClip = {
   id: string;
   assetId: string;
+  trackId: "V1" | "V2" | "V3";
+  startTime: number;
   name: string;
   url: string;
   trimStart: number;
@@ -247,13 +250,19 @@ export function VideoEditor({
 
   useEffect(() => {
     const assetMap = new Map(initialAssets.map(a => [a.id, a]));
-    const restored: TimelineClip[] = initialTimeline.flatMap((item, index) => {
+    let restoreCursor = 0;
+    const restoredRaw: TimelineClip[] = initialTimeline.flatMap((item, index) => {
       const asset = assetMap.get(item.assetId);
       if (!asset?.url || asset.type !== "video") return [];
+      const clipDuration = Math.max(0, ((item.trimEnd || 0) - (item.trimStart || 0)) / (item.speed || 1));
+      const startTime = Number.isFinite(item.startTime) ? Math.max(0, item.startTime as number) : restoreCursor;
+      restoreCursor = Math.max(restoreCursor, startTime + clipDuration);
       return [
         {
           id: `${asset.id}-${index}`,
           assetId: asset.id,
+          trackId: item.trackId ?? "V1",
+          startTime,
           name: item.label || asset.name,
           url: asset.url,
           trimStart: Number.isFinite(item.trimStart) ? item.trimStart : 0,
@@ -269,6 +278,7 @@ export function VideoEditor({
         }
       ];
     });
+    const restored = normalizeTimelinePlacements(restoredRaw);
     setClips(restored);
     setSelectedId(restored[0]?.id ?? "");
     setPast([]);
@@ -310,17 +320,15 @@ export function VideoEditor({
     };
   }, [selected?.assetId, selected?.url, waveformCache]);
 
-  const clipOffsets = useMemo(() => {
-    let cursor = 0;
-    return clips.map(clip => {
-      const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-      const start = cursor;
-      cursor += len;
-      return { id: clip.id, start, end: cursor, length: len };
-    });
-  }, [clips]);
+  const clipOffsets = useMemo(() => clips.map(clip => {
+    const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+    return { id: clip.id, start: clip.startTime, end: clip.startTime + len, length: len };
+  }), [clips]);
 
-  const sequenceDuration = clipOffsets.length ? clipOffsets[clipOffsets.length - 1].end : 0;
+  const sequenceDuration = useMemo(() => getTimelineDuration(clips.map(clip => ({
+    id: clip.id, trackId: clip.trackId, startTime: clip.startTime,
+    duration: Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1))
+  }))), [clips]);
 
   const sequenceTime = useMemo(() => {
     if (!selected) return 0;
@@ -544,6 +552,8 @@ export function VideoEditor({
     const clip: TimelineClip = {
       id: crypto.randomUUID(),
       assetId: asset.id,
+      trackId: "V1",
+      startTime: sequenceDuration,
       name: asset.name,
       url: asset.url,
       trimStart: 0,
@@ -650,7 +660,11 @@ export function VideoEditor({
     }
     const idx = clips.findIndex(c => c.id === selected.id);
     const left: TimelineClip = { ...selected, id: crypto.randomUUID(), trimEnd: Number(cut.toFixed(2)) };
-    const right: TimelineClip = { ...selected, id: crypto.randomUUID(), trimStart: Number(cut.toFixed(2)) };
+    const leftDuration = (cut - selected.trimStart) / (selected.speed || 1);
+    const right: TimelineClip = {
+      ...selected, id: crypto.randomUUID(), trimStart: Number(cut.toFixed(2)),
+      startTime: selected.startTime + leftDuration
+    };
     const next = [...clips];
     next.splice(idx, 1, left, right);
     commit(next, right.id, "Split clip at playhead");
@@ -662,6 +676,7 @@ export function VideoEditor({
     const copy: TimelineClip = {
       ...selected,
       id: crypto.randomUUID(),
+      startTime: selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)),
       name: `${selected.name} (copy)`
     };
     const next = [...clips];
@@ -938,6 +953,8 @@ export function VideoEditor({
       const db = createClient();
       const serialized: SavedTimelineItem[] = clips.map((clip, idx) => ({
         assetId: clip.assetId,
+        trackId: clip.trackId,
+        startTime: Number(clip.startTime.toFixed(3)),
         trimStart: Number(clip.trimStart.toFixed(3)),
         trimEnd: Number(Math.max(clip.trimEnd, clip.trimStart + 0.1).toFixed(3)),
         label: clip.name,
