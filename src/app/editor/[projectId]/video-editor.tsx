@@ -1141,6 +1141,18 @@ export function VideoEditor({
   // Instant Local Baked Video Render (bakes ALL color, transform, logo, captions & audio!)
   async function runLocalBakedExport() {
     if (!clips.length || localRendering) return;
+    const orderedPrimaryClips = clips.filter(clip => clip.trackId === "V1").slice().sort((a, b) => a.startTime - b.startTime);
+    let expectedStart = 0;
+    const localTimelineIsLinear = clips.every(clip => clip.trackId === "V1") && orderedPrimaryClips.every(clip => {
+      const matches = Math.abs(clip.startTime - expectedStart) <= 0.04;
+      expectedStart += Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+      return matches;
+    });
+    if (!localTimelineIsLinear) {
+      setStatus("This timeline uses layered tracks or non-linear placement. Use Cloud FFmpeg Export to preserve the full arrangement.");
+      setInspectorTab("deliver");
+      return;
+    }
     if (dirty) void saveTimeline();
     setLocalRendering(true);
     setLocalProgress(0);
@@ -3185,8 +3197,7 @@ export function VideoEditor({
                       Instant local render (all edits baked)
                     </div>
                     <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
-                      Renders trim, color, zoom/pan, logo overlay, captions and audio right in your
-                      browser for immediate preview & download.
+                      Renders a linear V1 edit in your browser. Use Cloud FFmpeg Export for layered V1/V2/V3 timelines and positioned audio.
                     </p>
                   </div>
 
