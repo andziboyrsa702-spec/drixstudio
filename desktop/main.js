@@ -208,34 +208,35 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
     rtmpProcess = null;
   }
   try {
-    const child = spawn("ffmpeg", [
-      "-hide_banner", "-loglevel", "warning",
-      "-fflags", "+genpts",
-      "-f", "webm", "-i", "pipe:0",
-      "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-      "-pix_fmt", "yuv420p", "-r", "30", "-g", "60",
-      "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
-      "-f", "flv", ingestUrl
-    ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
-    child.stderr.on("data", data => {
-      const message = String(data).trim();
-      if (message && mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send("drix:rtmp-status", message.slice(-500));
-      }
+    return await new Promise(resolve => {
+      const child = spawn("ffmpeg", [
+        "-hide_banner", "-loglevel", "warning",
+        "-fflags", "+genpts",
+        "-f", "webm", "-i", "pipe:0",
+        "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+        "-pix_fmt", "yuv420p", "-r", "30", "-g", "60",
+        "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+        "-f", "flv", ingestUrl
+      ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+      rtmpProcess = child;
+      child.stderr.on("data", data => {
+        const message = String(data).trim();
+        if (message && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send("drix:rtmp-status", message.slice(-500));
+        }
+      });
+      child.once("spawn", () => resolve({ ok: true }));
+      child.once("error", error => {
+        if (rtmpProcess === child) rtmpProcess = null;
+        resolve({ ok: false, error: error.message || "FFmpeg could not be started. Install FFmpeg and add it to PATH." });
+      });
+      child.on("close", code => {
+        if (rtmpProcess === child) rtmpProcess = null;
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send("drix:rtmp-status", code === 0 ? "RTMP publisher closed." : `FFmpeg exited with code ${code}.`);
+        }
+      });
     });
-    child.on("error", error => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send("drix:rtmp-status", error.message);
-      }
-    });
-    child.on("close", code => {
-      if (rtmpProcess === child) rtmpProcess = null;
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send("drix:rtmp-status", code === 0 ? "RTMP publisher closed." : `FFmpeg exited with code ${code}.`);
-      }
-    });
-    rtmpProcess = child;
-    return { ok: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "FFmpeg could not be started. Install FFmpeg and add it to PATH." };
   }
