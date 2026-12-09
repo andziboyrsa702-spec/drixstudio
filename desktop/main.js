@@ -328,70 +328,147 @@ ipcMain.handle("drix:stop-ndi-output", async () => {
   return { ok: true };
 });
 
-// Native FFmpeg RTMP publisher. MediaRecorder WebM chunks arrive over a narrow IPC bridge.
+// Native FFmpeg RTMP publisher with process and transport health reporting.
+let rtmpStopping = false;
+let rtmpWriteBlocked = false;
+let rtmpLastError = "";
+
+function sendRtmpStatus(state, detail = "") {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send("drix:rtmp-status", { state, detail, at: Date.now() });
+}
+
 ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
   if (typeof ingestUrl !== "string" || !/^rtmps?:\/\//i.test(ingestUrl)) {
     return { ok: false, error: "A valid rtmp:// or rtmps:// ingest URL is required." };
   }
   if (rtmpProcess) {
-    try { rtmpProcess.kill("SIGTERM"); } catch {}
-    rtmpProcess = null;
+    return { ok: false, error: "An RTMP publisher is already running. Stop it before starting another." };
   }
-  try {
-    return await new Promise(resolve => {
-      const child = spawn("ffmpeg", [
-        "-hide_banner", "-loglevel", "warning",
-        "-fflags", "+genpts",
-        "-f", "webm", "-i", "pipe:0",
-        "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-        "-pix_fmt", "yuv420p", "-r", "30", "-g", "60",
-        "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
-        "-f", "flv", ingestUrl
-      ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
-      rtmpProcess = child;
-      child.stdin.on("error", () => {});
-      child.stderr.on("data", data => {
-        const message = String(data).trim();
-        if (message && mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send("drix:rtmp-status", message.slice(-500));
-        }
-      });
-      child.once("spawn", () => resolve({ ok: true }));
-      child.once("error", error => {
-        if (rtmpProcess === child) rtmpProcess = null;
-        resolve({ ok: false, error: error.message || "FFmpeg could not be started. Install FFmpeg and add it to PATH." });
-      });
-      child.on("close", code => {
-        if (rtmpProcess === child) rtmpProcess = null;
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send("drix:rtmp-status", code === 0 ? "RTMP publisher closed." : `FFmpeg exited with code ${code}.`);
-        }
-      });
+
+  rtmpStopping = false;
+  rtmpWriteBlocked = false;
+  rtmpLastError = "";
+  return await new Promise(resolve => {
+    const child = spawn("ffmpeg", [
+      "-hide_banner", "-loglevel", "info",
+      "-fflags", "+genpts",
+      "-f", "webm", "-i", "pipe:0",
+      "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+      "-pix_fmt", "yuv420p", "-r", "30", "-g", "60",
+      "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+      "-f", "flv", ingestUrl
+    ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+
+    rtmpProcess = child;
+    let startupSettled = false;
+    const startupTimeout = setTimeout(() => {
+      if (startupSettled) return;
+      startupSettled = true;
+      sendRtmpStatus("error", "FFmpeg did not start in time.");
+      resolve({ ok: false, error: "FFmpeg startup timed out." });
+      try { child.kill("SIGTERM"); } catch {}
+    }, 10000);
+
+    child.stdin.on("error", error => {
+      rtmpLastError = error.message || "RTMP input pipe failed.";
+      sendRtmpStatus("transport-error", rtmpLastError);
     });
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "FFmpeg could not be started. Install FFmpeg and add it to PATH." };
-  }
+
+    child.stderr.setEncoding("utf8");
+    let stderrBuffer = "";
+    child.stderr.on("data", data => {
+      stderrBuffer += String(data);
+      const chunks = stderrBuffer.split(/\r?\n/);
+      stderrBuffer = chunks.pop() || "";
+      for (const raw of chunks) {
+        const message = raw.trim();
+        if (!message) continue;
+        const lower = message.toLowerCase();
+        if (/connection refused|connection reset|broken pipe|timed out|failed to|error opening|server error|403 forbidden|401 unauthorized/.test(lower)) {
+          rtmpLastError = message.slice(-500);
+          sendRtmpStatus("connection-error", rtmpLastError);
+        } else if (/output #0|frame=\s*\d+/.test(lower)) {
+          sendRtmpStatus("publishing", message.slice(-300));
+        } else if (/opening .* for writing|tcp:.*connected/.test(lower)) {
+          sendRtmpStatus("connecting", message.slice(-300));
+        } else {
+          sendRtmpStatus("diagnostic", message.slice(-300));
+        }
+      }
+    });
+
+    child.once("spawn", () => {
+      clearTimeout(startupTimeout);
+      if (!startupSettled) {
+        startupSettled = true;
+        sendRtmpStatus("connecting", "FFmpeg started; waiting for ingest connection.");
+        resolve({ ok: true });
+      }
+    });
+
+    child.once("error", error => {
+      clearTimeout(startupTimeout);
+      if (rtmpProcess === child) rtmpProcess = null;
+      const message = error.message || "FFmpeg could not be started. Install FFmpeg and add it to PATH.";
+      sendRtmpStatus("error", message);
+      if (!startupSettled) {
+        startupSettled = true;
+        resolve({ ok: false, error: message });
+      }
+    });
+
+    child.once("close", (code, signal) => {
+      clearTimeout(startupTimeout);
+      if (rtmpProcess === child) rtmpProcess = null;
+      if (rtmpStopping) {
+        sendRtmpStatus("stopped", "RTMP publisher stopped.");
+      } else {
+        const detail = rtmpLastError || `FFmpeg exited with code ${code ?? "unknown"}${signal ? ` (signal ${signal})` : ""}.`;
+        sendRtmpStatus("disconnected", detail);
+      }
+      if (!startupSettled) {
+        startupSettled = true;
+        resolve({ ok: false, error: rtmpLastError || "FFmpeg exited before publishing could start." });
+      }
+    });
+  });
 });
 
 ipcMain.on("drix:rtmp-chunk", (_evt, chunk) => {
-  if (!rtmpProcess?.stdin?.writable || !(chunk instanceof ArrayBuffer)) return;
-  try { rtmpProcess.stdin.write(Buffer.from(chunk)); } catch {}
+  const child = rtmpProcess;
+  if (!child?.stdin?.writable || !(chunk instanceof ArrayBuffer)) return;
+  try {
+    const accepted = child.stdin.write(Buffer.from(chunk));
+    if (!accepted && !rtmpWriteBlocked) {
+      rtmpWriteBlocked = true;
+      sendRtmpStatus("backpressure", "Publisher input is congested; media chunks may be delayed.");
+      child.stdin.once("drain", () => {
+        rtmpWriteBlocked = false;
+        sendRtmpStatus("publishing", "Publisher input recovered.");
+      });
+    }
+  } catch (error) {
+    sendRtmpStatus("transport-error", error instanceof Error ? error.message : "Unable to write RTMP media data.");
+  }
 });
 
 ipcMain.handle("drix:stop-rtmp-output", async () => {
   const child = rtmpProcess;
-  if (!child) return { ok: true };
+  if (!child) {
+    rtmpStopping = true;
+    return { ok: true };
+  }
+  rtmpStopping = true;
   try {
     child.stdin?.end();
     setTimeout(() => {
       if (rtmpProcess === child) {
         try { child.kill("SIGTERM"); } catch {}
-        rtmpProcess = null;
       }
     }, 5000);
   } catch {
     try { child.kill("SIGTERM"); } catch {}
-    rtmpProcess = null;
   }
   return { ok: true };
 });
