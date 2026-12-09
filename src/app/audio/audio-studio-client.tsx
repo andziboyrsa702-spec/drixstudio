@@ -1730,12 +1730,38 @@ export function AudioStudioClient({
                   {/* High-Resolution Waveform Lane + Region Trim/Sync */}
                   <div className="flex flex-col justify-between gap-2">
                     <div
+                      role="slider"
+                      tabIndex={totalDuration > 0 ? 0 : -1}
+                      aria-label={`Seek timeline for ${track.name}`}
+                      aria-orientation="horizontal"
+                      aria-valuemin={0}
+                      aria-valuemax={Math.max(0, Math.round(totalDuration))}
+                      aria-valuenow={Math.round(playhead)}
+                      aria-valuetext={formatDuration(playhead)}
+                      aria-disabled={totalDuration <= 0}
                       onClick={e => {
                         const rect = e.currentTarget.getBoundingClientRect();
                         const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                         setPlayhead(frac * Math.max(0.1, totalDuration));
                       }}
-                      className="studio-well relative h-16 w-full cursor-pointer overflow-hidden rounded border border-[#2c3442] px-1"
+                      onKeyDown={e => {
+                        if (!totalDuration) return;
+                        const step = e.shiftKey ? 5 : 1;
+                        if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+                          e.preventDefault();
+                          setPlayhead(current => Math.max(0, current - step));
+                        } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+                          e.preventDefault();
+                          setPlayhead(current => Math.min(totalDuration, current + step));
+                        } else if (e.key === "Home") {
+                          e.preventDefault();
+                          setPlayhead(0);
+                        } else if (e.key === "End") {
+                          e.preventDefault();
+                          setPlayhead(totalDuration);
+                        }
+                      }}
+                      className="studio-well relative h-16 w-full cursor-pointer overflow-hidden rounded border border-[#2c3442] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
                     >
                       {/* Center Zero-Crossing Hairline */}
                       <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#252525]" />
