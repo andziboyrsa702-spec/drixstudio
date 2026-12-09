@@ -98,3 +98,50 @@ export function rippleDeletePlacement<T extends TimelinePlacement>(
       : item
     );
 }
+
+
+export type AudioTrackId = typeof AUDIO_TRACKS[number];
+export type AnyTimelineTrackId = TimelineTrackId;
+
+export type ScheduledTimelineItem = {
+  id: string;
+  trackId: AnyTimelineTrackId;
+  startTime: number;
+  duration: number;
+  endTime: number;
+};
+
+export function resolveTimelineSchedule<T extends {
+  id: string;
+  trackId?: AnyTimelineTrackId;
+  startTime?: number;
+  duration: number;
+}>(items: T[]): Array<T & ScheduledTimelineItem> {
+  return items
+    .map((item, index) => {
+      const trackId = item.trackId && [...VIDEO_TRACKS, ...AUDIO_TRACKS].includes(item.trackId as never)
+        ? item.trackId as AnyTimelineTrackId
+        : "V1";
+      const startTime = Number.isFinite(item.startTime) ? Math.max(0, Number(item.startTime)) : 0;
+      const duration = Math.max(0, Number.isFinite(item.duration) ? item.duration : 0);
+      return { ...item, trackId, startTime, duration, endTime: startTime + duration, __order: index };
+    })
+    .sort((a, b) => a.startTime - b.startTime || a.__order - b.__order)
+    .map(({ __order: _order, ...item }) => item as T & ScheduledTimelineItem);
+}
+
+export function getActiveTimelineItems<T extends ScheduledTimelineItem>(
+  items: T[],
+  time: number,
+  trackIds?: AnyTimelineTrackId[]
+): T[] {
+  return items.filter(item =>
+    (!trackIds || trackIds.includes(item.trackId)) &&
+    time >= item.startTime &&
+    time < item.endTime
+  );
+}
+
+export function getTrackEndTime(items: Array<Pick<ScheduledTimelineItem, "trackId" | "endTime">>, trackId: AnyTimelineTrackId): number {
+  return items.reduce((end, item) => item.trackId === trackId ? Math.max(end, item.endTime) : end, 0);
+}
