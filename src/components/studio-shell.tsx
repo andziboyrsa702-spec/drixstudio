@@ -263,7 +263,7 @@ export function StudioShell({
           <Link
             href="/settings"
             title={`${displayName || "Producer"} · Account Settings`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#364152] bg-[#242c38] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#c4474f]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#3b414b] bg-[#252a32] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#c4474f]"
           >
             {initials || "D"}
           </Link>
