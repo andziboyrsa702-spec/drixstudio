@@ -8,6 +8,14 @@ contextBridge.exposeInMainWorld("drixDesktop", {
   startRtmpOutput: ingestUrl => ipcRenderer.invoke("drix:start-rtmp-output", ingestUrl),
   writeRtmpChunk: chunk => ipcRenderer.send("drix:rtmp-chunk", chunk),
   stopRtmpOutput: () => ipcRenderer.invoke("drix:stop-rtmp-output"),
+  startNdiOutput: sourceName => ipcRenderer.invoke("drix:start-ndi-output", sourceName),
+  sendNdiFrame: (frame, width, height) => ipcRenderer.send("drix:ndi-frame", frame, width, height),
+  stopNdiOutput: () => ipcRenderer.invoke("drix:stop-ndi-output"),
+  onNdiStatus: callback => {
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on("drix:ndi-status", listener);
+    return () => ipcRenderer.removeListener("drix:ndi-status", listener);
+  },
   onRtmpStatus: callback => {
     const listener = (_event, message) => callback(message);
     ipcRenderer.on("drix:rtmp-status", listener);
