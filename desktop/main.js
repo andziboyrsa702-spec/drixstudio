@@ -206,9 +206,14 @@ ipcMain.handle("drix:start-ndi-output", async (_evt, sourceName) => {
   }
   if (ndiProcess) return { ok: false, error: "An NDI sender is already running." };
 
+  const supportedPlatform = process.platform === "win32" || process.platform === "darwin" || process.platform === "linux";
+  if (!supportedPlatform || process.arch !== "x64" && !(process.platform === "darwin" && process.arch === "arm64")) {
+    return { ok: false, error: `NDI output is not packaged for ${process.platform}/${process.arch}. Supported targets: Windows x64, macOS x64/arm64 and Linux x64.` };
+  }
+  const helperName = process.platform === "win32" ? "DRIX-NDI-Sender.exe" : "DRIX-NDI-Sender";
   const helperPath = app.isPackaged
-    ? path.join(process.resourcesPath, "ndi", "DRIX-NDI-Sender.exe")
-    : path.join(__dirname, "native", "bin", "DRIX-NDI-Sender.exe");
+    ? path.join(process.resourcesPath, "ndi", helperName)
+    : path.join(__dirname, "native", "bin", helperName);
   if (!fs.existsSync(helperPath)) {
     return { ok: false, error: "The native NDI sender is not installed. Build desktop/native/ndi with the official NDI SDK; see its README." };
   }
