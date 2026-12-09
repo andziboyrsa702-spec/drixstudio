@@ -3338,24 +3338,31 @@ export function VideoEditor({
               aria-valuenow={Math.round((playheadPercent / 100) * sequenceDuration)}
               aria-valuetext={formatDuration((playheadPercent / 100) * sequenceDuration)}
               aria-disabled={sequenceDuration <= 0}
-              onMouseDown={e => {
+              onPointerDown={e => {
                 if (!sequenceDuration) return;
                 scrubbingRulerRef.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
                 const rect = e.currentTarget.getBoundingClientRect();
                 const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                 seekToSequenceTime(ratio * sequenceDuration);
               }}
-              onMouseMove={e => {
+              onPointerMove={e => {
                 if (!scrubbingRulerRef.current || !sequenceDuration) return;
                 const rect = e.currentTarget.getBoundingClientRect();
                 const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                 seekToSequenceTime(ratio * sequenceDuration);
               }}
-              onMouseUp={() => {
+              onPointerUp={e => {
                 scrubbingRulerRef.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
               }}
-              onMouseLeave={() => {
+              onPointerCancel={e => {
                 scrubbingRulerRef.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
               }}
               onKeyDown={e => {
                 if (!sequenceDuration) return;
@@ -3375,7 +3382,7 @@ export function VideoEditor({
                   seekToSequenceTime(sequenceDuration);
                 }
               }}
-              className="relative flex h-7 cursor-ew-resize items-center justify-between border-b border-[#272e3b] bg-[#1d222b] px-2.5 font-mono text-[10px] text-[#666666] select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-[-2px]"
+              className="relative flex h-7 touch-none cursor-ew-resize items-center justify-between border-b border-[#272e3b] bg-[#1d222b] px-2.5 font-mono text-[10px] text-[#666666] select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-[-2px]"
             >
               {Array.from({ length: 9 }, (_, i) => (
                 <span key={i}>{formatDuration((sequenceDuration / 8) * i)}</span>
