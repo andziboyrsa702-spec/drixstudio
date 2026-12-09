@@ -160,6 +160,10 @@ export function LiveStudioClient({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const rtmpRecorderRef = useRef<MediaRecorder | null>(null);
   const rtmpWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const rtmpAutoReconnectEnabledRef = useRef(false);
+  const rtmpReconnectAttemptsRef = useRef(0);
+  const rtmpReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rtmpReconnectHandlerRef = useRef<() => void>(() => {});
   const chunksRef = useRef<Blob[]>([]);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeAlphaRef = useRef(1);
@@ -262,7 +266,8 @@ export function LiveStudioClient({
       if (state === "disconnected" || state === "error") {
         setRtmpOutputLive(false);
         if (rtmpRecorderRef.current?.state === "recording") rtmpRecorderRef.current.stop();
-        setStatus(`RTMP disconnected: ${detail || "Publisher process stopped."} Restart output to reconnect.`);
+        setStatus(`RTMP disconnected: ${detail || "Publisher process stopped."}`);
+        rtmpReconnectHandlerRef.current();
       } else if (state === "connection-error" || state === "transport-error" || state === "backpressure") {
         setStatus(`RTMP ${state}: ${detail}`);
       } else if (state === "publishing") {
@@ -958,7 +963,12 @@ export function LiveStudioClient({
     recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
   }
 
-  async function startRtmpOutput() {
+  async function startRtmpOutput(isAutomaticRetry = false) {
+    if (!isAutomaticRetry) {
+      rtmpAutoReconnectEnabledRef.current = true;
+      rtmpReconnectAttemptsRef.current = 0;
+      if (rtmpReconnectTimerRef.current) clearTimeout(rtmpReconnectTimerRef.current);
+    }
     const target = rtmpOutputUrl.trim();
     if (!/^rtmps?:\/\//i.test(target)) {
       setStatus("Enter a valid RTMP or RTMPS ingest URL.");
@@ -1018,13 +1028,48 @@ export function LiveStudioClient({
       setStatus("RTMP publisher started. Waiting for the ingest server to accept the stream.");
     } catch (error) {
       await desktop.stopRtmpOutput();
-      setStatus(`RTMP start failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+      const message = error instanceof Error ? error.message : "Unknown error";
+      setStatus(`RTMP start failed: ${message}`);
+      if (rtmpAutoReconnectEnabledRef.current) scheduleRtmpReconnect(message);
     } finally {
       setRtmpOutputStarting(false);
     }
   }
 
+  function scheduleRtmpReconnect(reason: string) {
+    if (!rtmpAutoReconnectEnabledRef.current || rtmpReconnectTimerRef.current) return;
+    const attempt = rtmpReconnectAttemptsRef.current + 1;
+    if (attempt > 6) {
+      rtmpAutoReconnectEnabledRef.current = false;
+      setRtmpConnectionState("disconnected");
+      setRtmpConnectionDetail("Automatic recovery stopped after six attempts. Check the ingest URL and network, then restart manually.");
+      setStatus("RTMP automatic reconnection stopped after six attempts.");
+      return;
+    }
+    rtmpReconnectAttemptsRef.current = attempt;
+    const delayMs = Math.min(30000, 1000 * (2 ** (attempt - 1)));
+    setRtmpConnectionState("reconnecting");
+    setRtmpConnectionDetail(`Retry ${attempt}/6 in ${Math.ceil(delayMs / 1000)}s · ${reason}`);
+    setStatus(`RTMP reconnecting in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/6)…`);
+    rtmpReconnectTimerRef.current = setTimeout(() => {
+      rtmpReconnectTimerRef.current = null;
+      if (rtmpAutoReconnectEnabledRef.current) void startRtmpOutput(true);
+    }, delayMs);
+  }
+
+  rtmpReconnectHandlerRef.current = () => {
+    if (rtmpAutoReconnectEnabledRef.current) {
+      scheduleRtmpReconnect("Publisher connection was lost.");
+    }
+  };
+
   function stopRtmpOutput() {
+    rtmpAutoReconnectEnabledRef.current = false;
+    if (rtmpReconnectTimerRef.current) {
+      clearTimeout(rtmpReconnectTimerRef.current);
+      rtmpReconnectTimerRef.current = null;
+    }
+    rtmpReconnectAttemptsRef.current = 0;
     if (rtmpRecorderRef.current?.state === "recording") {
       rtmpRecorderRef.current.stop();
     }
