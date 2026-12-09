@@ -206,7 +206,9 @@ ipcMain.handle("drix:start-ndi-output", async (_evt, sourceName) => {
   }
   if (ndiProcess) return { ok: false, error: "An NDI sender is already running." };
 
-  const helperPath = path.join(__dirname, "native", "bin", "DRIX-NDI-Sender.exe");
+  const helperPath = app.isPackaged
+    ? path.join(process.resourcesPath, "ndi", "DRIX-NDI-Sender.exe")
+    : path.join(__dirname, "native", "bin", "DRIX-NDI-Sender.exe");
   if (!fs.existsSync(helperPath)) {
     return { ok: false, error: "The native NDI sender is not installed. Build desktop/native/ndi with the official NDI SDK; see its README." };
   }
