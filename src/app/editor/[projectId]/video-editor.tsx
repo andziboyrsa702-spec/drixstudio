@@ -310,21 +310,24 @@ export function VideoEditor({
     [clips, selectedId]
   );
 
-  // Decode real waveform peaks for selected asset once
+  // Decode real waveform peaks for every timeline source, not only the selected clip.
+  // This keeps the A1 lane honest: each clip gets its own measured waveform as soon as decoding completes.
+  const waveformRequestsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!selected?.url || waveformCache[selected.assetId]) return;
-    let cancelled = false;
-    void analyzeClipAudio(selected.url, { waveformBins: 192 })
-      .then(result => {
-        if (!cancelled) {
-          setWaveformCache(prev => ({ ...prev, [selected.assetId]: result.waveformPeaks }));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [selected?.assetId, selected?.url, waveformCache]);
+    for (const clip of clips) {
+      if (!clip.url || waveformCache[clip.assetId] || waveformRequestsRef.current.has(clip.assetId)) continue;
+      waveformRequestsRef.current.add(clip.assetId);
+      void analyzeClipAudio(clip.url, { waveformBins: 192 })
+        .then(result => {
+          setWaveformCache(prev => prev[clip.assetId]
+            ? prev
+            : { ...prev, [clip.assetId]: result.waveformPeaks });
+        })
+        .catch(() => {
+          waveformRequestsRef.current.delete(clip.assetId);
+        });
+    }
+  }, [clips, waveformCache]);
 
   const clipOffsets = useMemo(() => clips.map(clip => {
     const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
@@ -3784,17 +3787,13 @@ export function VideoEditor({
                 clips.map(clip => {
                   const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
                   const pct = sequenceDuration > 0 ? (len / sequenceDuration) * 100 : 20;
-                  const peaks = waveformCache[clip.assetId] ?? Array.from({ length: 192 }, () => 22);
-                  const ptsTop = peaks
-                    .map((v, i) => `${(i / Math.max(1, peaks.length - 1)) * 100},${50 - Math.min(46, v * 0.46)}`)
-                    .join(" ");
-                  const ptsBot = [...peaks]
-                    .reverse()
-                    .map(
-                      (v, i) =>
-                        `${((peaks.length - 1 - i) / Math.max(1, peaks.length - 1)) * 100},${50 + Math.min(46, v * 0.46)}`
-                    )
-                    .join(" ");
+                  const peaks = waveformCache[clip.assetId];
+                  const ptsTop = peaks?.map((v, i) =>
+                    `${(i / Math.max(1, peaks.length - 1)) * 100},${50 - Math.min(46, v * 0.46)}`
+                  ).join(" ") ?? "";
+                  const ptsBot = peaks ? [...peaks].reverse().map((v, i) =>
+                    `${((peaks.length - 1 - i) / Math.max(1, peaks.length - 1)) * 100},${50 + Math.min(46, v * 0.46)}`
+                  ).join(" ") : "";
                   return (
                     <div
                       key={`a1-${clip.id}`}
@@ -3806,16 +3805,23 @@ export function VideoEditor({
                       className="flex h-7 cursor-pointer items-center overflow-hidden rounded-[3px] border border-[#2a3833] bg-gradient-to-b from-[#16211d] to-[#101815]"
                     >
                       <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-white/10" />
-                      <svg
-                        viewBox="0 0 100 100"
-                        preserveAspectRatio="none"
-                        className="h-full w-full"
-                      >
-                        <polygon
-                          points={`${ptsTop} ${ptsBot}`}
-                          fill={clip.audio.muted || trackState.a1Muted ? "rgba(120,120,120,0.35)" : "rgba(138,196,174,0.68)"}
-                        />
-                      </svg>
+                      {peaks ? (
+                        <svg
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                          className="h-full w-full"
+                          aria-label={`Measured audio waveform for ${clip.name}`}
+                        >
+                          <polygon
+                            points={`${ptsTop} ${ptsBot}`}
+                            fill={clip.audio.muted || trackState.a1Muted ? "rgba(120,120,120,0.35)" : "rgba(138,196,174,0.68)"}
+                          />
+                        </svg>
+                      ) : (
+                        <span className="px-2 font-mono text-[9px] text-[#8ba99d]">
+                          Decoding waveform…
+                        </span>
+                      )}
                     </div>
                   );
                 })
