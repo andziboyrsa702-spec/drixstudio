@@ -263,7 +263,10 @@ export function LiveStudioClient({
   useEffect(() => {
     if (!ndiOutputLive) return;
     const desktop = (window as Window & {
-      drixDesktop?: { sendNdiFrame?: (frame: ArrayBuffer, width: number, height: number) => void };
+      drixDesktop?: {
+        sendNdiFrame?: (frame: ArrayBuffer, width: number, height: number) => void;
+        sendNdiAudio?: (frame: ArrayBuffer, sampleRate: number, channels: number, samples: number) => void;
+      };
     }).drixDesktop;
     if (!desktop?.sendNdiFrame) return;
     let active = true;
@@ -284,9 +287,48 @@ export function LiveStudioClient({
       animationFrame = window.requestAnimationFrame(sendFrame);
     };
     animationFrame = window.requestAnimationFrame(sendFrame);
+
+    // Tap the post-master broadcast stream and forward short interleaved float PCM blocks.
+    // The zero-gain monitor branch keeps ScriptProcessor callbacks active without audible duplication.
+    const ctx = audioCtxRef.current;
+    const destination = mixDestRef.current;
+    let audioSource: MediaStreamAudioSourceNode | null = null;
+    let audioProcessor: ScriptProcessorNode | null = null;
+    let silentOutput: GainNode | null = null;
+    if (ctx && destination && desktop.sendNdiAudio) {
+      audioSource = ctx.createMediaStreamSource(destination.stream);
+      audioProcessor = ctx.createScriptProcessor(1024, 2, 2);
+      silentOutput = ctx.createGain();
+      silentOutput.gain.value = 0;
+      audioProcessor.onaudioprocess = event => {
+        if (!active) return;
+        const input = event.inputBuffer;
+        const samples = input.length;
+        if (!samples) return;
+        const left = input.getChannelData(0);
+        const right = input.numberOfChannels > 1 ? input.getChannelData(1) : left;
+        const interleaved = new Float32Array(samples * 2);
+        for (let i = 0; i < samples; i++) {
+          interleaved[i * 2] = left[i];
+          interleaved[i * 2 + 1] = right[i];
+        }
+        const pcmBuffer = interleaved.buffer.slice(0) as ArrayBuffer;
+        desktop.sendNdiAudio?.(pcmBuffer, ctx.sampleRate, 2, samples);
+      };
+      audioSource.connect(audioProcessor);
+      audioProcessor.connect(silentOutput);
+      silentOutput.connect(ctx.destination);
+    }
+
     return () => {
       active = false;
       window.cancelAnimationFrame(animationFrame);
+      if (audioProcessor) {
+        audioProcessor.onaudioprocess = null;
+        audioProcessor.disconnect();
+      }
+      audioSource?.disconnect();
+      silentOutput?.disconnect();
     };
   }, [ndiOutputLive]);
 
@@ -991,10 +1033,15 @@ export function LiveStudioClient({
     }
     setNdiOutputStarting(true);
     try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = audioCtxRef.current ?? new AC();
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume();
+      ensureBroadcastBus(ctx);
       const result = await desktop.startNdiOutput(name);
       if (!result.ok) throw new Error(result.error || "Could not start the NDI sender.");
       setNdiOutputLive(true);
-      setStatus(`NDI source “${name}” is now publishing the Program video.`);
+      setStatus(`NDI source “${name}” is publishing Program video and the post-master stereo broadcast mix.`);
     } catch (error) {
       setNdiOutputLive(false);
       setStatus(`NDI start failed: ${error instanceof Error ? error.message : "Unknown error"}`);
@@ -1148,7 +1195,7 @@ export function LiveStudioClient({
             <button type="button" onClick={() => void startNdiOutput()} disabled={ndiOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{ndiOutputStarting ? "Starting…" : "Start NDI Output"}</button>
           )}
         </div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends Program video as a discoverable NDI High Bandwidth source. Initial bridge sends 720p Program video at up to 15 fps; NDI audio and cross-platform helpers are not included in this slice. Requires the official NDI SDK helper and matching runtime DLLs installed beside it. <a href="https://ndi.video/for-developers/ndi-sdk/" target="_blank" rel="noreferrer" className="text-[#9ab9df] underline">NDI SDK information</a>.</p>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends the 720p Program canvas (up to 15 fps) and post-master stereo broadcast audio as one discoverable NDI High Bandwidth source. Audio is forwarded in short 32-bit float blocks. Windows x64 helper and matching official NDI SDK runtime DLLs are required. <a href="https://ndi.video/for-developers/ndi-sdk/" target="_blank" rel="noreferrer" className="text-[#9ab9df] underline">NDI SDK information</a>.</p>
         <p className="text-[9px] text-[#7f8b9e]">NDI® is a registered trademark of Vizrt NDI AB.</p>
       </div>
 
