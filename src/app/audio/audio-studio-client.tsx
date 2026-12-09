@@ -822,6 +822,22 @@ export function AudioStudioClient({
     (ctx: AudioContext, duration: number) => {
       const freqBins = new Uint8Array(256);
       const inputFreqBins = new Uint8Array(256);
+      const responseHz = new Float32Array(320);
+      const responseDb = new Float32Array(320);
+      const responseMagnitude = new Float32Array(320);
+      const responsePhase = new Float32Array(320);
+      for (let i = 0; i < responseHz.length; i++) responseHz[i] = 20 * Math.pow(1000, i / (responseHz.length - 1));
+      const responseFilters = eqBands.filter(band => band.enabled && !eqBypass && (!soloEqBandId || band.id === soloEqBandId)).flatMap(band => {
+        const stages = (band.type === "highpass" || band.type === "lowpass") ? Math.max(1, Math.min(3, Math.round((band.slope ?? 12) / 12))) : 1;
+        return Array.from({ length: stages }, () => {
+          const filter = ctx.createBiquadFilter();
+          filter.type = band.type;
+          filter.frequency.value = band.freq;
+          filter.gain.value = band.gain;
+          filter.Q.value = (band.type === "highpass" || band.type === "lowpass") && stages > 1 ? 0.707 : band.q;
+          return filter;
+        });
+      });
       const timeL = new Float32Array(2048);
       const timeR = new Float32Array(2048);
       let lastUiUpdate = 0;
@@ -920,29 +936,18 @@ export function AudioStudioClient({
                 g.strokeRect(i * barW + 0.5, h - inHeight, Math.max(1, barW - 1), inHeight);
               }
 
-              // EQ Response Curve Overlay
+              // Exact Web Audio filter response, summed in dB across the active EQ stages.
+              responseDb.fill(0);
+              for (const filter of responseFilters) {
+                filter.getFrequencyResponse(responseHz, responseMagnitude, responsePhase);
+                for (let i = 0; i < responseDb.length; i++) responseDb[i] += 20 * Math.log10(Math.max(0.00001, responseMagnitude[i]));
+              }
               g.strokeStyle = "#f2f2f2";
               g.lineWidth = 1.75;
               g.beginPath();
               for (let px = 0; px < w; px += 3) {
-                const f = 20 * Math.pow(1000, px / w);
-                let db = 0;
-                for (const b of eqBands) {
-                  if (!b.enabled || eqBypass || (soloEqBandId && b.id !== soloEqBandId)) continue;
-                  const ratio = f / b.freq;
-                  if (b.type === "peaking") {
-                    const dist = Math.log2(ratio);
-                    db += b.gain * Math.exp(-(dist * dist) * b.q * 1.4);
-                  } else if (b.type === "lowshelf") {
-                    db += b.gain / (1 + Math.pow(ratio, 2));
-                  } else if (b.type === "highshelf") {
-                    db += b.gain / (1 + Math.pow(1 / ratio, 2));
-                  } else if (b.type === "highpass" && ratio < 1) {
-                    db -= Math.min(24, Math.abs(Math.log2(ratio)) * 12);
-                  } else if (b.type === "lowpass" && ratio > 1) {
-                    db -= Math.min(24, Math.abs(Math.log2(ratio)) * 12);
-                  }
-                }
+                const index = Math.min(responseDb.length - 1, Math.round((px / w) * (responseDb.length - 1)));
+                const db = responseDb[index];
                 const y = h / 2 - (db / 18) * (h / 2 - 12);
                 if (px === 0) g.moveTo(px, y);
                 else g.lineTo(px, y);
