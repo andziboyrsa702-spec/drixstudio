@@ -3329,6 +3329,15 @@ export function VideoEditor({
 
             {/* Smooth Drag-to-Scrub Ruler */}
             <div
+              role="slider"
+              tabIndex={sequenceDuration > 0 ? 0 : -1}
+              aria-label="Timeline playhead"
+              aria-orientation="horizontal"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(sequenceDuration)}
+              aria-valuenow={Math.round((playheadPercent / 100) * sequenceDuration)}
+              aria-valuetext={formatDuration((playheadPercent / 100) * sequenceDuration)}
+              aria-disabled={sequenceDuration <= 0}
               onMouseDown={e => {
                 if (!sequenceDuration) return;
                 scrubbingRulerRef.current = true;
@@ -3348,7 +3357,25 @@ export function VideoEditor({
               onMouseLeave={() => {
                 scrubbingRulerRef.current = false;
               }}
-              className="relative flex h-7 cursor-ew-resize items-center justify-between border-b border-[#272e3b] bg-[#1d222b] px-2.5 font-mono text-[10px] text-[#666666] select-none"
+              onKeyDown={e => {
+                if (!sequenceDuration) return;
+                const current = (playheadPercent / 100) * sequenceDuration;
+                const step = e.shiftKey ? 5 : 1;
+                if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+                  e.preventDefault();
+                  seekToSequenceTime(Math.max(0, current - step));
+                } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  seekToSequenceTime(Math.min(sequenceDuration, current + step));
+                } else if (e.key === "Home") {
+                  e.preventDefault();
+                  seekToSequenceTime(0);
+                } else if (e.key === "End") {
+                  e.preventDefault();
+                  seekToSequenceTime(sequenceDuration);
+                }
+              }}
+              className="relative flex h-7 cursor-ew-resize items-center justify-between border-b border-[#272e3b] bg-[#1d222b] px-2.5 font-mono text-[10px] text-[#666666] select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-[-2px]"
             >
               {Array.from({ length: 9 }, (_, i) => (
                 <span key={i}>{formatDuration((sequenceDuration / 8) * i)}</span>
