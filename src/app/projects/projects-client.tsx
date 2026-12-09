@@ -44,7 +44,7 @@ function CreateProjectSubmitButtons({ selectedType }: { selectedType: ProjectTyp
               : "editor"
         }
         disabled={pending}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-45 cursor-pointer"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[12.5px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-45 cursor-pointer"
       >
         <Plus className="h-3.5 w-3.5" />
         {pending ? "Opening studio…" : "Create & open"}
@@ -148,7 +148,7 @@ export function ProjectsClient({
                     onClick={() => handleTypeSelect(type)}
                     className={`rounded-md border px-3 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
                       selectedType === type
-                        ? "border-[#3b82f6] bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                        ? "border-[#ca4a53] bg-[#b83b44] text-white hover:bg-[#ca4a53]"
                         : "border-[#2f3747] bg-[#222834] text-[#9a9a9a] hover:border-[#3b3b3b] hover:text-white"
                     }`}
                   >
@@ -308,7 +308,7 @@ export function ProjectsClient({
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#2563eb] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#b83b44] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               New project

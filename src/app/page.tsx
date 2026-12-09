@@ -69,7 +69,7 @@ function PublicStudioLanding() {
   return (
     <div className="min-h-screen bg-[#13161b] text-[#f2f2f2]">
       {/* Minimal Studio Header */}
-      <header className="sticky top-0 z-30 border-b border-[#252b37] bg-[#14171d]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#252b37] bg-[#14171d]">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-6 sm:px-10">
           <Link href="/">
             <DrixWordmark />
@@ -91,7 +91,7 @@ function PublicStudioLanding() {
             </Link>
             <Link
               href="/login"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#2563eb] px-4 text-[13px] font-medium text-white hover:bg-[#3b82f6] transition-colors hover:bg-white"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[13px] font-medium text-white hover:bg-[#ca4a53] transition-colors "
             >
               Open studio
             </Link>
@@ -117,14 +117,14 @@ function PublicStudioLanding() {
           <div className="mt-10 flex flex-wrap items-center gap-3.5">
             <Link
               href="/login"
-              className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#2563eb] px-6 text-[13.5px] font-medium text-white hover:bg-[#3b82f6] transition-colors hover:bg-white"
+              className="inline-flex h-11 items-center gap-2 rounded-md bg-[#b83b44] px-6 text-[13.5px] font-medium text-white hover:bg-[#ca4a53] transition-colors "
             >
               Launch workspace
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
               href="#disciplines"
-              className="inline-flex h-11 items-center rounded-lg border border-[#343d4f] bg-[#1b2028] px-6 text-[13.5px] font-medium text-[#d8d8d8] transition-colors hover:border-[#404040] hover:text-white"
+              className="inline-flex h-11 items-center rounded-md border border-[#343d4f] bg-[#1b2028] px-6 text-[13.5px] font-medium text-[#d8d8d8] transition-colors hover:border-[#404040] hover:text-white"
             >
               Read specifications
             </a>
@@ -222,7 +222,7 @@ function PublicStudioLanding() {
             </div>
             <Link
               href="/login"
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563eb] px-5 text-[13px] font-medium text-white hover:bg-[#3b82f6] transition-colors hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-[#b83b44] px-5 text-[13px] font-medium text-white hover:bg-[#ca4a53] transition-colors "
             >
               Open studio
               <ArrowUpRight className="h-4 w-4" />
@@ -329,7 +329,7 @@ export default async function HomePage() {
           </Link>
           <Link
             href="/projects?new=1"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] transition-colors hover:bg-white"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#b83b44] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#ca4a53] transition-colors "
           >
             <Plus className="h-3.5 w-3.5" />
             New project
@@ -339,7 +339,7 @@ export default async function HomePage() {
     >
       <div className="mx-auto max-w-[1380px] space-y-7">
         {/* Apple Pro-App Studio Hero Banner & Quick-Launch Suite */}
-        <section className="studio-panel overflow-hidden rounded-lg border border-[#2c3442] p-6">
+        <section className="studio-panel overflow-hidden rounded-md border border-[#2c3442] p-6">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#282f3c] pb-5">
             <div>
               <p className="text-[12px] font-medium text-[#808080]">DRIX STUDIO Workspace</p>
@@ -353,13 +353,13 @@ export default async function HomePage() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/templates"
-                className="studio-keycap inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-medium text-[#e0e0e0]"
+                className="studio-keycap inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-[12.5px] font-medium text-[#e0e0e0]"
               >
                 Browse templates
               </Link>
               <Link
                 href="/projects?new=1"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[12.5px] font-medium text-white hover:bg-[#ca4a53]"
               >
                 <Plus className="h-3.5 w-3.5" /> New production
               </Link>
@@ -380,10 +380,10 @@ export default async function HomePage() {
                 <Link
                   key={mod.title}
                   href={mod.href}
-                  className="studio-card group flex flex-col justify-between rounded-md p-3.5 transition-colors hover:border-[#424242]"
+                  className="studio-card group flex flex-col justify-between rounded-md p-3.5 transition-colors hover:border-[#55505a]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#374053] bg-[#252b38] text-white">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-md border border-[#374053] bg-[#252b38] text-white">
                       <Icon className="h-4 w-4" />
                     </span>
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#666] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
@@ -462,7 +462,7 @@ export default async function HomePage() {
           </div>
 
           {projectsError ? (
-            <div className="rounded-lg border border-[#4a2020] bg-[#1a1010] p-4 text-[13px] text-[#f0a5a5]">
+            <div className="rounded-md border border-[#4a2020] bg-[#1a1010] p-4 text-[13px] text-[#f0a5a5]">
               Could not load projects: {projectsError.message}
             </div>
           ) : projectList.length > 0 ? (
@@ -473,7 +473,7 @@ export default async function HomePage() {
                 return (
                   <article
                     key={project.id}
-                    className="group overflow-hidden rounded-lg border border-[#2a313f] bg-[#1d222b] transition-colors hover:border-[#363636]"
+                    className="group overflow-hidden rounded-md border border-[#2a313f] bg-[#1d222b] transition-colors hover:border-[#363636]"
                   >
                     <Link
                       href={`/editor/${project.id}`}
@@ -544,7 +544,7 @@ export default async function HomePage() {
               })}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[#343d4f] bg-[#1b2028] px-6 py-14 text-center">
+            <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-[#343d4f] bg-[#1b2028] px-6 py-14 text-center">
               <p className="text-[14px] font-medium text-white">No projects yet</p>
               <p className="mt-1 max-w-sm text-[13px] text-[#7a7a7a]">
                 Create your first project to upload source media, cut timelines and render MP4
@@ -552,7 +552,7 @@ export default async function HomePage() {
               </p>
               <Link
                 href="/projects?new=1"
-                className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6]"
+                className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[12.5px] font-medium text-white hover:bg-[#ca4a53]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Create project
@@ -562,7 +562,7 @@ export default async function HomePage() {
         </section>
 
         {/* Render Queue & Recent Exports */}
-        <section className="rounded-lg border border-[#2a313f] bg-[#1b2028]">
+        <section className="rounded-md border border-[#2a313f] bg-[#1b2028]">
           <div className="flex items-center justify-between border-b border-[#272e3b] px-5 py-3.5">
             <h2 className="text-[13.5px] font-medium text-[#f2f2f2]">Render queue & exports</h2>
             <Link

@@ -1377,13 +1377,13 @@ export function AudioStudioClient({
   return (
     <div className="space-y-4">
       {/* TOP HARDWARE TRANSPORT & INGEST CONSOLE */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2f3747] px-4 py-2.5">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2f3747] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void handleTogglePlay()}
             disabled={tracks.length === 0}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-3.5 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-3.5 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {playing ? "Pause" : "Play Mix"}
@@ -1424,7 +1424,7 @@ export function AudioStudioClient({
             onClick={() => setRackTab("pitch")}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               rackTab === "pitch"
-                ? "border-[#3b82f6] bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                ? "border-[#ca4a53] bg-[#b83b44] text-white hover:bg-[#ca4a53]"
                 : "studio-keycap text-[#e5e5e5]"
             }`}
           >
@@ -1435,7 +1435,7 @@ export function AudioStudioClient({
             onClick={() => setLoopEnabled(v => !v)}
             className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               loopEnabled
-                ? "border-[#3b82f6] bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                ? "border-[#ca4a53] bg-[#b83b44] text-white hover:bg-[#ca4a53]"
                 : "studio-keycap text-[#d8d8d8]"
             }`}
             title="Loop Playback (Hotkey: L)"
@@ -1551,10 +1551,10 @@ export function AudioStudioClient({
       </div>
 
       {/* MULTITRACK ARRANGE WORKSTATION */}
-      <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
+      <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="flex items-center justify-between border-b border-[#2a313f] bg-[#1c212a] px-3.5 py-2">
           <div className="flex items-center gap-2 text-[12px] font-medium text-[#cbd5e1]">
-            <Layers className="h-3.5 w-3.5 text-[#60a5fa]" />
+            <Layers className="h-3.5 w-3.5 text-[#d46a70]" />
             Tracks ({tracks.length})
           </div>
           <span className="truncate text-[11.5px] text-[#888888]">{status}</span>
@@ -1578,7 +1578,7 @@ export function AudioStudioClient({
                   key={track.id}
                   onClick={() => setActiveTrackId(track.id)}
                   className={`grid grid-cols-1 gap-3 p-3 transition-colors lg:grid-cols-[310px_1fr] ${
-                    isSelected ? "bg-[#222834]" : "bg-[#181c24] hover:bg-[#1d222b]"
+                    isSelected ? "border-l-2 border-[#c4474f] bg-[#292329]" : "border-l-2 border-transparent bg-[#181c24] hover:bg-[#1d222b]"
                   }`}
                 >
                   {/* Channel Strip Header */}
@@ -1631,7 +1631,7 @@ export function AudioStudioClient({
                         }}
                         className={`h-6 rounded px-2 text-[10.5px] font-mono cursor-pointer ${
                           track.solo
-                            ? "bg-[#2563eb] text-white hover:bg-[#3b82f6] font-semibold"
+                            ? "bg-[#b83b44] text-white hover:bg-[#ca4a53] font-semibold"
                             : "border border-[#353e50] bg-[#252b38] text-[#a0a0a0]"
                         }`}
                       >
@@ -1829,7 +1829,7 @@ export function AudioStudioClient({
       </div>
 
       {/* PRO DSP CONSOLE RACK TABS */}
-      <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
+      <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
           <div className="flex flex-wrap items-center gap-1">
             {(
@@ -1847,7 +1847,7 @@ export function AudioStudioClient({
                 onClick={() => setRackTab(id)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] font-medium cursor-pointer ${
                   rackTab === id
-                    ? "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                    ? "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
                     : "text-[#a0a0a0] hover:bg-[#1f1f1f] hover:text-white"
                 }`}
               >
@@ -1891,7 +1891,7 @@ export function AudioStudioClient({
                       }}
                       className={`h-7 rounded px-2.5 text-[11.5px] cursor-pointer ${
                         activeEqPreset === key
-                          ? "bg-[#2563eb] font-medium text-white hover:bg-[#3b82f6]"
+                          ? "bg-[#b83b44] font-medium text-white hover:bg-[#ca4a53]"
                           : "border border-[#343d4f] bg-[#212732] text-[#b4b4b4] hover:border-[#444]"
                       }`}
                     >
@@ -1949,7 +1949,7 @@ export function AudioStudioClient({
                             prev.map((b, idx) => (idx === i ? { ...b, enabled: e.target.checked } : b))
                           )
                         }
-                        className="accent-[#3b82f6]"
+                        className="accent-[#ca4a53]"
                       />
                     </div>
                     <label className="block space-y-1">
@@ -2030,7 +2030,7 @@ export function AudioStudioClient({
                         type="checkbox"
                         checked={dynamics.multiband}
                         onChange={e => setDynamics(d => ({ ...d, multiband: e.target.checked }))}
-                        className="accent-[#3b82f6]"
+                        className="accent-[#ca4a53]"
                       />
                       3-Band Multiband
                     </label>
@@ -2039,7 +2039,7 @@ export function AudioStudioClient({
                         type="checkbox"
                         checked={dynamics.compEnabled}
                         onChange={e => setDynamics(d => ({ ...d, compEnabled: e.target.checked }))}
-                        className="accent-[#3b82f6]"
+                        className="accent-[#ca4a53]"
                       />
                       Active
                     </label>
@@ -2179,7 +2179,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={dynamics.plosiveFilter}
                       onChange={e => setDynamics(d => ({ ...d, plosiveFilter: e.target.checked }))}
-                      className="accent-[#3b82f6]"
+                      className="accent-[#ca4a53]"
                     />
                   </label>
                   <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
@@ -2188,7 +2188,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={dynamics.voiceIsolate}
                       onChange={e => setDynamics(d => ({ ...d, voiceIsolate: e.target.checked }))}
-                      className="accent-[#3b82f6]"
+                      className="accent-[#ca4a53]"
                     />
                   </label>
                   <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
@@ -2197,7 +2197,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={dynamics.deEsserEnabled}
                       onChange={e => setDynamics(d => ({ ...d, deEsserEnabled: e.target.checked }))}
-                      className="accent-[#3b82f6]"
+                      className="accent-[#ca4a53]"
                     />
                   </label>
                 </div>
@@ -2315,7 +2315,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={!activeTrack || processingPitch}
                     onClick={() => void handleApplyPitchCorrection()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-4 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-4 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
                     {processingPitch ? `Processing Auto-Tune ${pitchProgress}%…` : "Apply Non-Destructive Pitch Correction"}
@@ -2354,7 +2354,7 @@ export function AudioStudioClient({
                               prev.map((s, i) => (i === idx ? { ...s, enabled: e.target.checked } : s))
                             )
                           }
-                          className="accent-[#3b82f6]"
+                          className="accent-[#ca4a53]"
                         />
                         {slot.label}
                       </label>
@@ -2560,7 +2560,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={mastering.masterComp}
                       onChange={e => setMastering(m => ({ ...m, masterComp: e.target.checked }))}
-                      className="accent-[#3b82f6]"
+                      className="accent-[#ca4a53]"
                     />
                   </label>
                   <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
@@ -2569,7 +2569,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={mastering.masterLimiter}
                       onChange={e => setMastering(m => ({ ...m, masterLimiter: e.target.checked }))}
-                      className="accent-[#3b82f6]"
+                      className="accent-[#ca4a53]"
                     />
                   </label>
                 </div>
@@ -2646,7 +2646,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={tracks.length === 0 || exporting}
                     onClick={() => void handleExportWav()}
-                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#b83b44] text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" />
                     {exporting ? "Rendering Master WAV…" : "Export Master WAV"}

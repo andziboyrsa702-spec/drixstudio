@@ -177,7 +177,7 @@ export function SettingsClient({
               onClick={() => setTab(id)}
               className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors cursor-pointer ${
                 tab === id
-                  ? "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
+                  ? "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
                   : "text-[#a0a0a0] hover:bg-[#272e3c] hover:text-white"
               }`}
             >
@@ -321,7 +321,7 @@ export function SettingsClient({
                 <div className="flex justify-end border-t border-[#2a313f] pt-4">
                   <button
                     type="submit"
-                    className="h-9 rounded-md bg-[#2563eb] px-5 text-[13px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                    className="h-9 rounded-md bg-[#b83b44] px-5 text-[13px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
                   >
                     Save Profile
                   </button>
@@ -386,7 +386,7 @@ export function SettingsClient({
                   <div className="sm:col-span-2 flex justify-end pt-2">
                     <button
                       type="submit"
-                      className="h-9 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                      className="h-9 rounded-md bg-[#b83b44] px-4 text-[12.5px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
                     >
                       Update Password
                     </button>
@@ -478,7 +478,7 @@ export function SettingsClient({
                   type="checkbox"
                   checked={prefs.hardwareAccel}
                   onChange={e => updatePrefs({ hardwareAccel: e.target.checked })}
-                  className="accent-[#3b82f6]"
+                  className="accent-[#ca4a53]"
                 />
               </label>
             </section>
@@ -503,7 +503,7 @@ export function SettingsClient({
                     type="checkbox"
                     checked={prefs[key]}
                     onChange={e => updatePrefs({ [key]: e.target.checked })}
-                    className="accent-[#3b82f6]"
+                    className="accent-[#ca4a53]"
                   />
                 </label>
               ))}

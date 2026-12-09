@@ -141,7 +141,7 @@ export function PublishingClient({
                 {p.configured && (
                   <a
                     href={`/api/publishing/oauth?platform=${p.id}`}
-                    className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#2563eb] text-[11px] font-medium text-white hover:bg-[#3b82f6]"
+                    className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#b83b44] text-[11px] font-medium text-white hover:bg-[#ca4a53]"
                   >
                     Connect OAuth
                   </a>
@@ -225,7 +225,7 @@ export function PublishingClient({
                 <button
                   type="button"
                   onClick={captureThumbnailFrame}
-                  className="inline-flex h-7 items-center gap-1.5 rounded bg-[#2563eb] px-2.5 text-[11.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1.5 rounded bg-[#b83b44] px-2.5 text-[11.5px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
                 >
                   <Camera className="h-3.5 w-3.5" /> Capture frame
                 </button>
@@ -276,7 +276,7 @@ export function PublishingClient({
               <button
                 type="button"
                 onClick={downloadMetadataKit}
-                className="inline-flex h-7 items-center gap-1 rounded bg-[#2563eb] px-3 text-[11px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded bg-[#b83b44] px-3 text-[11px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
               >
                 <FileText className="h-3 w-3" /> Export .TXT
               </button>

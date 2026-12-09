@@ -502,7 +502,7 @@ export function MediaLibraryClient({
             </p>
             <Link
               href="/projects?new=1"
-              className="mt-3 inline-flex h-8 items-center rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6]"
+              className="mt-3 inline-flex h-8 items-center rounded-md bg-[#b83b44] px-4 text-[12.5px] font-medium text-white hover:bg-[#ca4a53]"
             >
               Create project
             </Link>
@@ -534,7 +534,7 @@ export function MediaLibraryClient({
                 type="button"
                 disabled={uploading}
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[12.5px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-50 cursor-pointer"
               >
                 {uploading ? "Uploading…" : "Browse files"}
               </button>
@@ -730,7 +730,7 @@ export function MediaLibraryClient({
                     key={asset.id}
                     onClick={() => openInspector(asset)}
                     className={`group cursor-pointer overflow-hidden rounded-lg border bg-[#1c212a] transition-colors ${
-                      active ? "border-[#3b82f6]" : "border-[#2a313f] hover:border-[#3a3a3a]"
+                      active ? "border-[#ca4a53]" : "border-[#2a313f] hover:border-[#3a3a3a]"
                     }`}
                   >
                     <div
@@ -894,7 +894,7 @@ export function MediaLibraryClient({
                     <button
                       type="button"
                       onClick={() => void handleRename(selectedAsset)}
-                      className="flex h-8 w-8 items-center justify-center rounded-md bg-[#2563eb] text-white hover:bg-[#3b82f6] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-md bg-[#b83b44] text-white hover:bg-[#ca4a53] cursor-pointer"
                       aria-label="Save name"
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -960,7 +960,7 @@ export function MediaLibraryClient({
               <div className="space-y-2 border-t border-[#272e3b] pt-3.5">
                 <Link
                   href={`/editor/${selectedAsset.project_id}`}
-                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#2563eb] text-[12.5px] font-medium text-white hover:bg-[#3b82f6]"
+                  className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#b83b44] text-[12.5px] font-medium text-white hover:bg-[#ca4a53]"
                 >
                   Open in Video Editor
                 </Link>

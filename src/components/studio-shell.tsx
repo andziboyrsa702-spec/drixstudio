@@ -82,7 +82,7 @@ const SIDEBAR_KEY = "drix_sidebar_collapsed_v1";
 export function DrixWordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] bg-[#2563eb] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[#b83b44] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M8 6.5V17.5L17.5 12L8 6.5Z" fill="currentColor" />
         </svg>
@@ -233,16 +233,16 @@ export function StudioShell({
                       isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-[7px]"
                     } text-[13px] font-medium ${
                       active
-                        ? "bg-[#242d3d] text-white"
+                        ? "bg-[#2b2428] text-white"
                         : "text-[#98a2b3] hover:bg-[#20252e] hover:text-[#edf1f7]"
                     }`}
                   >
                     {active && !isCompact && (
-                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#3b82f6]" />
+                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#c4474f]" />
                     )}
                     <Icon
                       className={`h-[15px] w-[15px] shrink-0 ${
-                        active ? "text-[#60a5fa]" : "text-[#6e788a]"
+                        active ? "text-[#d46a70]" : "text-[#6e788a]"
                       }`}
                     />
                     {!isCompact && <span className="truncate">{item.label}</span>}
@@ -263,7 +263,7 @@ export function StudioShell({
           <Link
             href="/settings"
             title={`${displayName || "Producer"} · Account Settings`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#364152] bg-[#242c38] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#3b82f6]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#3b414b] bg-[#252a32] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#c4474f]"
           >
             {initials || "D"}
           </Link>
@@ -349,7 +349,7 @@ export function StudioShell({
               className="studio-keycap hidden h-8 items-center gap-2 rounded-[5px] px-2.5 text-[12px] text-[#98a2b3] hover:text-white sm:inline-flex cursor-pointer"
               title="Open Command Palette (Ctrl+K)"
             >
-              <Search className="h-3.5 w-3.5 text-[#60a5fa]" />
+              <Search className="h-3.5 w-3.5 text-[#d46a70]" />
               <span>Command</span>
               <kbd className="rounded border border-[#384152] bg-[#15181e] px-1 font-mono text-[10px] text-[#8d98ac]">
                 ⌘K
