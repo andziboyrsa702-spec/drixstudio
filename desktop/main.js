@@ -219,6 +219,7 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
         "-f", "flv", ingestUrl
       ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
       rtmpProcess = child;
+      child.stdin.on("error", () => {});
       child.stderr.on("data", data => {
         const message = String(data).trim();
         if (message && mainWindow && !mainWindow.isDestroyed()) {
@@ -328,6 +329,10 @@ app.whenReady().then(() => {
 });
 
 app.on("before-quit", () => {
+  if (rtmpProcess) {
+    try { rtmpProcess.kill("SIGTERM"); } catch {}
+    rtmpProcess = null;
+  }
   if (rtspProcess) {
     try {
       rtspProcess.kill("SIGTERM");
