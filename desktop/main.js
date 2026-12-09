@@ -436,6 +436,10 @@ app.whenReady().then(() => {
 });
 
 app.on("before-quit", () => {
+  if (ndiProcess) {
+    try { ndiProcess.kill("SIGTERM"); } catch {}
+    ndiProcess = null;
+  }
   if (rtmpProcess) {
     try { rtmpProcess.kill("SIGTERM"); } catch {}
     rtmpProcess = null;
