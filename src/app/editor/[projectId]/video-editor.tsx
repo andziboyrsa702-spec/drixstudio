@@ -298,7 +298,7 @@ export function VideoEditor({
   useEffect(() => {
     if (!selected?.url || waveformCache[selected.assetId]) return;
     let cancelled = false;
-    void analyzeClipAudio(selected.url, { waveformBins: 48 })
+    void analyzeClipAudio(selected.url, { waveformBins: 192 })
       .then(result => {
         if (!cancelled) {
           setWaveformCache(prev => ({ ...prev, [selected.assetId]: result.waveformPeaks }));
@@ -684,6 +684,19 @@ export function VideoEditor({
     const next = [...clips];
     [next[idx], next[dest]] = [next[dest], next[idx]];
     commit(next, selected.id, "Reordered clips");
+  }
+
+  function reorderClip(sourceId: string, targetId: string) {
+    if (trackState.v1Locked || sourceId === targetId) return;
+    const sourceIndex = clips.findIndex(c => c.id === sourceId);
+    const targetIndex = clips.findIndex(c => c.id === targetId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    const next = [...clips];
+    const [moved] = next.splice(sourceIndex, 1);
+    const insertAt = next.findIndex(c => c.id === targetId);
+    if (insertAt < 0) return;
+    next.splice(insertAt, 0, moved);
+    commit(next, sourceId, `Moved ${moved.name}`);
   }
 
   function addMarkerAtPlayhead() {
@@ -3425,12 +3438,32 @@ export function VideoEditor({
                   return (
                     <div
                       key={clip.id}
+                      draggable={!trackState.v1Locked}
                       onClick={() => setSelectedId(clip.id)}
+                      onDragStart={e => {
+                        if (trackState.v1Locked) {
+                          e.preventDefault();
+                          return;
+                        }
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", clip.id);
+                        setSelectedId(clip.id);
+                      }}
+                      onDragOver={e => {
+                        if (trackState.v1Locked) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                      }}
+                      onDrop={e => {
+                        e.preventDefault();
+                        reorderClip(e.dataTransfer.getData("text/plain"), clip.id);
+                      }}
                       style={{ width: `${Math.max(8, pct)}%` }}
-                      className={`group relative flex h-9 cursor-pointer flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left transition-colors select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
+                      aria-label={`Timeline clip ${clip.name}. Drag to reposition, or use the trim handles to adjust its in and out points.`}
+                      className={`group relative flex h-9 cursor-grab active:cursor-grabbing flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left transition-colors select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
                         isSel
-                          ? "border-[#d8d8d8] bg-gradient-to-b from-[#2b3440] to-[#1d242e] text-white"
-                          : "border-[#323d4d] bg-gradient-to-b from-[#1f2630] to-[#161c24] text-[#d6e2ef] hover:border-[#4b5c73]"
+                          ? "border-[#d8d8d8] bg-[#252e39] text-white"
+                          : "border-[#323d4d] bg-[#1b222c] text-[#d6e2ef] hover:border-[#65748a]"
                       }`}
                     >
                       {/* Left Trim Handle */}
@@ -3456,7 +3489,7 @@ export function VideoEditor({
                 })
               ) : (
                 <span className="px-2 text-[11px] text-[#5c5c5c]">
-                  Add video clips from Media Pool (drag clip edges to trim)
+                  Add video clips from Media Pool · drag a clip to reposition · drag its edges to trim
                 </span>
               )}
             </div>
@@ -3467,7 +3500,7 @@ export function VideoEditor({
                 clips.map(clip => {
                   const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
                   const pct = sequenceDuration > 0 ? (len / sequenceDuration) * 100 : 20;
-                  const peaks = waveformCache[clip.assetId] ?? Array.from({ length: 48 }, () => 22);
+                  const peaks = waveformCache[clip.assetId] ?? Array.from({ length: 192 }, () => 22);
                   const ptsTop = peaks
                     .map((v, i) => `${(i / Math.max(1, peaks.length - 1)) * 100},${50 - Math.min(46, v * 0.46)}`)
                     .join(" ");
