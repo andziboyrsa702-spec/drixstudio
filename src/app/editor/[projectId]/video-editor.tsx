@@ -1226,12 +1226,12 @@ export function VideoEditor({
     if (!clips.length || localRendering) return;
     const orderedPrimaryClips = clips.filter(clip => clip.trackId === "V1").slice().sort((a, b) => a.startTime - b.startTime);
     let expectedStart = 0;
-    const localVideoIsLinear = clips.every(clip => clip.trackId === "V1") && orderedPrimaryClips.every(clip => {
+    const localVideoIsLinear = trackState.v1Visible && clips.every(clip => clip.trackId === "V1") && orderedPrimaryClips.every(clip => {
       const matches = Math.abs(clip.startTime - expectedStart) <= 0.04;
       expectedStart += Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
       return matches;
     });
-    const localAudioIsLinear = musicTracks.length <= 1 && musicTracks.every(track =>
+    const localAudioIsLinear = !trackState.a1Muted && !trackState.a2Muted && musicTracks.length <= 1 && musicTracks.every(track =>
       (track.trackId ?? "A2") === "A2" && track.startTime <= 0.04 && track.duration >= expectedStart
     );
     const localOverlayIsLinear = overlays.every(layer => layer.startTime <= 0.04 && layer.endTime >= expectedStart);
