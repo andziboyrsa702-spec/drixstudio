@@ -13,34 +13,67 @@ export default async function ProjectsPage({ searchParams }: Props) {
       .from("projects")
       .select("id, name, description, status, updated_at, created_at")
       .order("updated_at", { ascending: false }),
-    supabase.from("media_assets").select("project_id"),
+    supabase
+      .from("media_assets")
+      .select("project_id, object_path, media_type, created_at")
+      .order("created_at", { ascending: false }),
     searchParams
   ]);
 
   const counts = new Map<string, number>();
+  const latestVisualByProject = new Map<string, { object_path: string; media_type: string }>();
+
   for (const row of mediaRows ?? []) {
     counts.set(row.project_id, (counts.get(row.project_id) ?? 0) + 1);
+    if (
+      !latestVisualByProject.has(row.project_id) &&
+      (row.media_type === "video" || row.media_type === "image")
+    ) {
+      latestVisualByProject.set(row.project_id, {
+        object_path: row.object_path,
+        media_type: row.media_type
+      });
+    }
   }
 
-  const summaries: ProjectSummary[] = (projects ?? []).map(p => ({
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    status: p.status as ProjectSummary["status"],
-    updated_at: p.updated_at,
-    created_at: p.created_at,
-    mediaCount: counts.get(p.id) ?? 0
-  }));
+  const summaries: ProjectSummary[] = await Promise.all(
+    (projects ?? []).map(async p => {
+      const visual = latestVisualByProject.get(p.id);
+      let thumbnailUrl: string | null = null;
+      let thumbnailType: "video" | "image" | null = null;
+      if (visual) {
+        const { data } = await supabase.storage
+          .from("project-media")
+          .createSignedUrl(visual.object_path, 3600);
+        if (data?.signedUrl) {
+          thumbnailUrl = data.signedUrl;
+          thumbnailType = visual.media_type === "video" ? "video" : "image";
+        }
+      }
+      return {
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        status: p.status as ProjectSummary["status"],
+        updated_at: p.updated_at,
+        created_at: p.created_at,
+        mediaCount: counts.get(p.id) ?? 0,
+        thumbnailUrl,
+        thumbnailType
+      };
+    })
+  );
 
   return (
     <StudioShell
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Projects"
+      sectionSubtitle="Manage productions, sequence specs, real media previews, and version copies"
       actions={
         <Link
           href="/media"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#161616] px-3 text-[12.5px] font-medium text-[#d4d4d4] hover:border-[#3d3d3d] hover:text-white"
+          className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium text-[#d4d4d4] hover:text-white"
         >
           <Upload className="h-3.5 w-3.5 text-[#8a8a8a]" />
           Import media

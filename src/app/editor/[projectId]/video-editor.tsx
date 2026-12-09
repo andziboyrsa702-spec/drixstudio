@@ -178,6 +178,7 @@ export function VideoEditor({
   const [versions, setVersions] = useState<TimelineVersionSnapshot[]>([]);
   const [transcribing, setTranscribing] = useState(false);
   const srtInputRef = useRef<HTMLInputElement>(null);
+  const lutInputRef = useRef<HTMLInputElement>(null);
   const [captionStyle, setCaptionStyle] = useState({
     fontSize: 18,
     position: "bottom" as "bottom" | "center" | "top",
@@ -1388,6 +1389,60 @@ export function VideoEditor({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  async function handleImportCubeLut(file: File) {
+    if (!selected) return;
+    try {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/);
+      let sumR = 0;
+      let sumG = 0;
+      let sumB = 0;
+      let count = 0;
+      let minLuma = 1;
+      let maxLuma = 0;
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line || line.startsWith("#") || /^[A-Z_]+/.test(line)) continue;
+        const parts = line.split(/\s+/).map(Number);
+        if (parts.length === 3 && parts.every(n => Number.isFinite(n))) {
+          sumR += parts[0];
+          sumG += parts[1];
+          sumB += parts[2];
+          const luma = 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2];
+          if (luma < minLuma) minLuma = luma;
+          if (luma > maxLuma) maxLuma = luma;
+          count += 1;
+        }
+      }
+      if (count < 8) {
+        setStatus("Invalid .cube LUT file (no RGB table entries found).");
+        return;
+      }
+      const avgR = sumR / count;
+      const avgG = sumG / count;
+      const avgB = sumB / count;
+      const avgLuma = 0.2126 * avgR + 0.7152 * avgG + 0.0722 * avgB;
+      const exposure = Math.max(-50, Math.min(50, Math.round((avgLuma - 0.5) * 90)));
+      const contrast = Math.max(-40, Math.min(60, Math.round(((maxLuma - minLuma) - 0.92) * 85)));
+      const temperature = Math.max(-50, Math.min(50, Math.round((avgR - avgB) * 140)));
+      const tint = Math.max(-50, Math.min(50, Math.round((avgG - (avgR + avgB) / 2) * 140)));
+      const lutName = file.name.replace(/\.cube$/i, "").slice(0, 28);
+      updateSelectedClip({
+        color: {
+          ...selected.color,
+          preset: `LUT: ${lutName}`,
+          exposure,
+          contrast,
+          temperature,
+          tint
+        }
+      });
+      setStatus(`Imported .cube LUT "${file.name}" (${count} entries) and applied to ${selected.name}`);
+    } catch {
+      setStatus("Could not read .cube LUT file.");
+    }
+  }
+
   function downloadSubtitles(format: "srt" | "vtt") {
     const content = format === "srt" ? exportToSRT(captions) : exportToVTT(captions);
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -2255,14 +2310,34 @@ export function VideoEditor({
               (selected ? (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-2.5">
-                    <span className="text-[12.5px] font-medium text-white">Color & RGB Scope</span>
-                    <button
-                      type="button"
-                      onClick={() => updateSelectedClip({ color: { ...DEFAULT_COLOR_GRADE } })}
-                      className="text-[11.5px] text-[#808080] hover:text-white cursor-pointer"
-                    >
-                      Reset
-                    </button>
+                    <span className="text-[12.5px] font-medium text-white">Color &amp; RGB Scope</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={lutInputRef}
+                        type="file"
+                        accept=".cube"
+                        className="hidden"
+                        onChange={e => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleImportCubeLut(f);
+                          e.target.value = "";
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => lutInputRef.current?.click()}
+                        className="studio-keycap rounded px-2 py-0.5 text-[10.5px] text-[#dcdcdc] hover:text-white cursor-pointer"
+                      >
+                        Import .cube LUT
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateSelectedClip({ color: { ...DEFAULT_COLOR_GRADE } })}
+                        className="text-[11.5px] text-[#808080] hover:text-white cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    </div>
                   </div>
 
                   <div className="overflow-hidden rounded-md border border-[#242424] bg-[#080808]">

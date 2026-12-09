@@ -73,6 +73,7 @@ export function BrandStudioClient({
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
   const [uploading, setUploading] = useState(false);
   const [copiedHex, setCopiedHex] = useState("");
+  const [previewBg, setPreviewBg] = useState<"dark" | "checker" | "light" | "green">("dark");
   const [status, setStatus] = useState("Customize brand kits, upload transparent PNG/SVG logos, and preview broadcast overlays.");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -238,22 +239,56 @@ export function BrandStudioClient({
         {/* LEFT: LIVE BROADCAST OVERLAY PREVIEW + LOGOS */}
         <div className="space-y-5">
           <section className="studio-panel overflow-hidden rounded-xl border border-[#242424]">
-            <div className="studio-toolbar flex items-center justify-between border-b border-[#222222] px-4 py-2.5">
+            <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#222222] px-4 py-2.5">
               <span className="text-[12.5px] font-medium text-white">Live Broadcast Identity &amp; Safe-Zone Preview</span>
-              {targetProjectId && (
-                <Link
-                  href={`/editor/${targetProjectId}`}
-                  className="text-[12px] font-medium text-[#d4d4d4] hover:text-white"
-                >
-                  Open in Video Editor →
-                </Link>
-              )}
+              <div className="flex items-center gap-2">
+                <div className="flex rounded border border-[#2a2a2a] bg-[#0e0e0e] p-0.5 text-[10.5px]">
+                  {(
+                    [
+                      ["dark", "Dark"],
+                      ["checker", "Alpha"],
+                      ["light", "Light"],
+                      ["green", "Key"]
+                    ] as const
+                  ).map(([id, lbl]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPreviewBg(id)}
+                      className={`rounded px-2 py-0.5 cursor-pointer ${
+                        previewBg === id ? "bg-[#f2f2f2] font-medium text-[#0a0a0a]" : "text-[#888] hover:text-white"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                {targetProjectId && (
+                  <Link
+                    href={`/editor/${targetProjectId}`}
+                    className="text-[12px] font-medium text-[#d4d4d4] hover:text-white"
+                  >
+                    Open in Editor →
+                  </Link>
+                )}
+              </div>
             </div>
 
             <div className="studio-well p-4">
               <div
-                className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#2a2a2a]"
-                style={{ background: "radial-gradient(circle at 50% 40%, #1d1d1d 0%, #090909 100%)" }}
+                className={`relative aspect-video w-full overflow-hidden rounded-lg border border-[#2a2a2a] ${
+                  previewBg === "checker" ? "checkerboard" : ""
+                }`}
+                style={{
+                  background:
+                    previewBg === "light"
+                      ? "#e5e5e5"
+                      : previewBg === "green"
+                        ? "#00b140"
+                        : previewBg === "checker"
+                          ? undefined
+                          : "radial-gradient(circle at 50% 40%, #1d1d1d 0%, #090909 100%)"
+                }}
               >
                 <div className="safe-action-guide" />
                 <div className="safe-title-guide" />

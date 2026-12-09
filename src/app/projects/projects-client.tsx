@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Film, Plus, Search, Trash2, X } from "lucide-react";
-import { createProject, deleteProject, updateProjectStatus } from "@/app/auth/actions";
+import { Copy, Film, LayoutGrid, List, Plus, Search, Trash2, X } from "lucide-react";
+import { createProject, deleteProject, duplicateProject, updateProjectStatus } from "@/app/auth/actions";
 import { parseProjectDescription, PROJECT_TYPE_LABELS, type ProjectType } from "@/lib/types";
 import { formatRelativeDate } from "@/lib/timecode";
 
@@ -16,6 +16,8 @@ export type ProjectSummary = {
   updated_at: string;
   created_at: string;
   mediaCount: number;
+  thumbnailUrl?: string | null;
+  thumbnailType?: "video" | "image" | null;
 };
 
 function CreateProjectSubmitButtons({ selectedType }: { selectedType: ProjectType }) {
@@ -68,6 +70,7 @@ export function ProjectsClient({
   const [typeFilter, setTypeFilter] = useState<"all" | ProjectType>("all");
   const [selectedType, setSelectedType] = useState<ProjectType>("video");
   const [aspectRatio, setAspectRatio] = useState("16:9");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -273,7 +276,31 @@ export function ProjectsClient({
           </select>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center rounded-md border border-[#242424] bg-[#131313] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              title="Grid view"
+              aria-label="Grid view"
+              className={`rounded p-1.5 cursor-pointer ${
+                viewMode === "grid" ? "bg-[#262626] text-white" : "text-[#787878] hover:text-white"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              title="List view"
+              aria-label="List view"
+              className={`rounded p-1.5 cursor-pointer ${
+                viewMode === "list" ? "bg-[#262626] text-white" : "text-[#787878] hover:text-white"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <span className="text-[12px] text-[#707070]">
             {filtered.length} of {projects.length}
           </span>
@@ -290,29 +317,49 @@ export function ProjectsClient({
         </div>
       </div>
 
-      {/* Resolve-Style Project Grid */}
+      {/* Resolve-Style Project Grid or Dense Studio List View */}
       {filtered.length > 0 ? (
+        viewMode === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map(project => {
             const { summary, specs } = parseProjectDescription(project.description);
             return (
               <article
                 key={project.id}
-                className="group flex flex-col overflow-hidden rounded-lg border border-[#222222] bg-[#131313] transition-colors hover:border-[#363636]"
+                className="studio-card group flex flex-col overflow-hidden rounded-lg transition-colors hover:border-[#3c3c3c]"
               >
                 <Link
                   href={`/editor/${project.id}`}
-                  className="relative flex aspect-video items-center justify-center border-b border-[#1f1f1f] bg-[#0c0c0c]"
+                  className="relative flex aspect-video items-center justify-center overflow-hidden border-b border-[#1f1f1f] bg-[#0a0a0a]"
                 >
-                  <span className="absolute left-3 top-3 h-2.5 w-2.5 border-l border-t border-[#2a2a2a]" />
-                  <span className="absolute right-3 top-3 h-2.5 w-2.5 border-r border-t border-[#2a2a2a]" />
-                  <span className="absolute bottom-3 left-3 h-2.5 w-2.5 border-b border-l border-[#2a2a2a]" />
-                  <span className="absolute bottom-3 right-3 h-2.5 w-2.5 border-b border-r border-[#2a2a2a]" />
-                  <Film className="h-6 w-6 text-[#353535] transition-colors group-hover:text-[#9a9a9a]" />
-                  <span className="absolute bottom-2.5 left-3.5 font-mono text-[10.5px] text-[#707070]">
+                  {project.thumbnailUrl && project.thumbnailType === "image" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={project.thumbnailUrl}
+                      alt={project.name}
+                      className="h-full w-full object-cover opacity-90 transition-transform duration-200 group-hover:scale-[1.02]"
+                    />
+                  ) : project.thumbnailUrl && project.thumbnailType === "video" ? (
+                    <video
+                      src={project.thumbnailUrl}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover opacity-90"
+                    />
+                  ) : (
+                    <>
+                      <span className="absolute left-3 top-3 h-2.5 w-2.5 border-l border-t border-[#2a2a2a]" />
+                      <span className="absolute right-3 top-3 h-2.5 w-2.5 border-r border-t border-[#2a2a2a]" />
+                      <span className="absolute bottom-3 left-3 h-2.5 w-2.5 border-b border-l border-[#2a2a2a]" />
+                      <span className="absolute bottom-3 right-3 h-2.5 w-2.5 border-b border-r border-[#2a2a2a]" />
+                      <Film className="h-6 w-6 text-[#353535] transition-colors group-hover:text-[#9a9a9a]" />
+                    </>
+                  )}
+                  <span className="absolute bottom-2 left-2.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-[#d4d4d4]">
                     {specs.aspectRatio}
                   </span>
-                  <span className="absolute bottom-2.5 right-3.5 font-mono text-[10.5px] text-[#707070]">
+                  <span className="absolute bottom-2 right-2.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-[#d4d4d4]">
                     {specs.resolution.toUpperCase()} · {specs.fps}p
                   </span>
                 </Link>
@@ -374,10 +421,21 @@ export function ProjectsClient({
                       </Link>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-[11px] text-[#666666]">
                         {project.mediaCount} · {formatRelativeDate(project.updated_at)}
                       </span>
+                      <form action={duplicateProject}>
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <button
+                          type="submit"
+                          title="Duplicate project"
+                          aria-label={`Duplicate ${project.name}`}
+                          className="rounded p-1 text-[#707070] hover:bg-[#222222] hover:text-white cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
                       <form
                         action={deleteProject}
                         onSubmit={e => {
@@ -401,6 +459,81 @@ export function ProjectsClient({
             );
           })}
         </div>
+        ) : (
+          <div className="studio-panel overflow-hidden rounded-xl border border-[#242424]">
+            <div className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr_1.2fr] gap-3 border-b border-[#202020] bg-[#141414] px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#757575]">
+              <span>Project</span>
+              <span>Format</span>
+              <span>Status</span>
+              <span>Updated</span>
+              <span className="text-right">Actions</span>
+            </div>
+            <div className="divide-y divide-[#1d1d1d]">
+              {filtered.map(project => {
+                const { specs } = parseProjectDescription(project.description);
+                return (
+                  <div
+                    key={project.id}
+                    className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr_1.2fr] items-center gap-3 px-4 py-3 text-[12.5px] hover:bg-[#171717]"
+                  >
+                    <div className="min-w-0">
+                      <Link href={`/editor/${project.id}`} className="truncate font-medium text-white hover:underline">
+                        {project.name}
+                      </Link>
+                      <div className="text-[11px] text-[#757575]">
+                        {PROJECT_TYPE_LABELS[specs.type]} · {project.mediaCount} assets
+                      </div>
+                    </div>
+                    <span className="font-mono text-[11.5px] text-[#b5b5b5]">
+                      {specs.resolution.toUpperCase()} · {specs.fps}p · {specs.aspectRatio}
+                    </span>
+                    <span className="capitalize text-[12px] text-[#a8a8a8]">{project.status}</span>
+                    <span className="text-[11.5px] text-[#757575]">{formatRelativeDate(project.updated_at)}</span>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Link
+                        href={`/editor/${project.id}`}
+                        className="rounded bg-[#222222] px-2.5 py-1 text-[11.5px] font-medium text-white hover:bg-[#303030]"
+                      >
+                        Edit
+                      </Link>
+                      <Link
+                        href={`/audio?project=${project.id}`}
+                        className="rounded px-2 py-1 text-[11.5px] text-[#9a9a9a] hover:bg-[#1e1e1e] hover:text-white"
+                      >
+                        Audio
+                      </Link>
+                      <form action={duplicateProject}>
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <button
+                          type="submit"
+                          title="Duplicate"
+                          className="rounded p-1 text-[#787878] hover:text-white cursor-pointer"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                      <form
+                        action={deleteProject}
+                        onSubmit={e => {
+                          if (!confirm(`Delete project "${project.name}"?`)) e.preventDefault();
+                        }}
+                      >
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <button
+                          type="submit"
+                          title="Delete"
+                          className="rounded p-1 text-[#787878] hover:text-[#e56b6f] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )
       ) : (
         <div className="rounded-lg border border-dashed border-[#282828] bg-[#121212] px-6 py-14 text-center">
           <p className="text-[14px] font-medium text-white">No matching projects</p>

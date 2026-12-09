@@ -11,6 +11,7 @@ import {
   Radio,
   Scissors,
   Search,
+  Star,
   Trash2,
   Video
 } from "lucide-react";
@@ -33,6 +34,7 @@ type StudioTemplate = {
 };
 
 const CUSTOM_TPL_KEY = "drix_custom_templates_v1";
+const FAV_TPL_KEY = "drix_fav_templates_v1";
 
 const BUILTIN_TEMPLATES: StudioTemplate[] = [
   {
@@ -160,9 +162,10 @@ function LaunchButton({ label }: { label: string }) {
 }
 
 export function TemplatesClient() {
-  const [category, setCategory] = useState<"All" | TemplateCategory>("All");
+  const [category, setCategory] = useState<"All" | "Favorites" | TemplateCategory>("All");
   const [query, setQuery] = useState("");
   const [customTemplates, setCustomTemplates] = useState<StudioTemplate[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [showBuilder, setShowBuilder] = useState(false);
 
   // Custom template builder state
@@ -177,10 +180,24 @@ export function TemplatesClient() {
     try {
       const raw = localStorage.getItem(CUSTOM_TPL_KEY);
       if (raw) setCustomTemplates(JSON.parse(raw) as StudioTemplate[]);
+      const favRaw = localStorage.getItem(FAV_TPL_KEY);
+      if (favRaw) setFavoriteIds(JSON.parse(favRaw) as string[]);
     } catch {
       // ignore
     }
   }, []);
+
+  function toggleFavorite(id: string) {
+    setFavoriteIds(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem(FAV_TPL_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   const allTemplates = useMemo(
     () => [...customTemplates, ...BUILTIN_TEMPLATES],
@@ -190,7 +207,8 @@ export function TemplatesClient() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allTemplates.filter(t => {
-      if (category !== "All" && t.category !== category) return false;
+      if (category === "Favorites" && !favoriteIds.includes(t.id)) return false;
+      if (category !== "All" && category !== "Favorites" && t.category !== category) return false;
       if (!q) return true;
       return (
         t.name.toLowerCase().includes(q) ||
@@ -198,7 +216,7 @@ export function TemplatesClient() {
         t.aspectRatio.includes(q)
       );
     });
-  }, [allTemplates, category, query]);
+  }, [allTemplates, category, favoriteIds, query]);
 
   function handleSaveCustomTemplate() {
     if (!newName.trim()) return;
@@ -253,7 +271,7 @@ export function TemplatesClient() {
       {/* Top Filter & Builder Toolbar */}
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242424] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          {(["All", "Video & Cinema", "Podcast & Broadcast", "Shorts & Social", "Audio & Music", "Custom"] as const).map(
+          {(["All", "Favorites", "Video & Cinema", "Podcast & Broadcast", "Shorts & Social", "Audio & Music", "Custom"] as const).map(
             cat => (
               <button
                 key={cat}
@@ -391,6 +409,16 @@ export function TemplatesClient() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(tpl.id)}
+                      title={favoriteIds.includes(tpl.id) ? "Remove from Favorites" : "Save to Favorites"}
+                      className={`rounded p-1 cursor-pointer ${
+                        favoriteIds.includes(tpl.id) ? "text-[#f2f2f2]" : "text-[#585858] hover:text-[#b5b5b5]"
+                      }`}
+                    >
+                      <Star className={`h-3.5 w-3.5 ${favoriteIds.includes(tpl.id) ? "fill-current" : ""}`} />
+                    </button>
                     <div
                       title={`Aspect Ratio ${tpl.aspectRatio}`}
                       className={`studio-well flex items-center justify-center rounded border border-[#303030] font-mono text-[9px] text-[#999] ${ratioBox}`}

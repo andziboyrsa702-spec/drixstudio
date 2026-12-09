@@ -241,6 +241,52 @@ export async function deleteProject(formData: FormData) {
   revalidatePath("/projects");
 }
 
+export async function duplicateProject(formData: FormData) {
+  const projectId = String(formData.get("projectId") ?? "");
+  if (!projectId) return;
+
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: source } = await supabase
+    .from("projects")
+    .select("name, description, status")
+    .eq("id", projectId)
+    .maybeSingle();
+
+  if (!source) return;
+
+  const newId = crypto.randomUUID();
+  const copyName = `${source.name} (Copy)`.slice(0, 120);
+  const { error } = await supabase.from("projects").insert({
+    id: newId,
+    name: copyName,
+    description: source.description,
+    owner_id: user.id,
+    status: source.status || "active"
+  });
+
+  if (!error) {
+    const { data: sessionRow } = await supabase
+      .from("edit_sessions")
+      .select("timeline")
+      .eq("project_id", projectId)
+      .maybeSingle();
+    if (sessionRow?.timeline) {
+      await supabase.from("edit_sessions").upsert(
+        { project_id: newId, timeline: sessionRow.timeline, updated_by: user.id },
+        { onConflict: "project_id" }
+      );
+    }
+  }
+
+  revalidatePath("/");
+  revalidatePath("/projects");
+}
+
 export async function updateProfile(formData: FormData) {
   const displayName = String(formData.get("display_name") ?? "").trim().slice(0, 80);
   const studioName = String(formData.get("studio_name") ?? "").trim().slice(0, 80);
