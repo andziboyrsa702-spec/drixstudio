@@ -154,8 +154,8 @@ export function ShortsFactoryClient({
 
       const generated: CandidateShort[] = top.map((w, idx) => ({
         id: crypto.randomUUID(),
-        title: `Viral Short #${idx + 1}`,
-        hook: `Key Moment ${idx + 1}`,
+        title: `Short Clip #${idx + 1}`,
+        hook: `Highlight ${idx + 1}`,
         start: Number(w.start.toFixed(1)),
         end: Number(w.end.toFixed(1)),
         energyScore: Math.round((w.rms / maxRms) * 100),
@@ -186,7 +186,7 @@ export function ShortsFactoryClient({
     const clip: CandidateShort = {
       id: crypto.randomUUID(),
       title: `Short #${candidates.length + 1}`,
-      hook: "Watch this breakdown",
+      hook: "Opening title",
       start,
       end: Math.max(end, start + 3),
       energyScore: 100,
@@ -588,9 +588,9 @@ export function ShortsFactoryClient({
 
         {/* CENTER: LIVE 9:16 VERTICAL PREVIEW MONITOR */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
-          <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2 font-mono text-[11px] text-[#b8b8b8]">
-            <span>VERTICAL PROGRAM PREVIEW · {aspect}</span>
-            <span>
+          <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2 text-[12px] font-medium text-[#cbd5e1]">
+            <span>Preview · {aspect}</span>
+            <span className="font-mono text-[11.5px] text-[#8d98ab]">
               {formatDuration(currentTime)} / {formatDuration(duration)}
             </span>
           </div>
@@ -694,7 +694,7 @@ export function ShortsFactoryClient({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-[#8f8f8f]">Viral Hook Caption Overlay</span>
+                  <span className="text-[11.5px] text-[#98a2b3]">Caption / Hook Overlay</span>
                   <input
                     type="text"
                     value={activeCandidate.hook}

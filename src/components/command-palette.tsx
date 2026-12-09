@@ -42,7 +42,7 @@ const COMMANDS: CommandItem[] = [
   { id: "editor", label: "Video Editor", section: "Studios", href: "/editor", keywords: "video edit timeline color grade cut", icon: Film },
   { id: "audio", label: "Audio Engineering Studio (DAW)", section: "Studios", href: "/audio", keywords: "audio daw eq autotune reverb delay mix master", icon: AudioLines },
   { id: "podcast", label: "Podcast Studio", section: "Studios", href: "/podcast", keywords: "podcast multicam speaker switch", icon: Mic2 },
-  { id: "live", label: "Live Broadcast Studio", section: "Studios", href: "/live", keywords: "live obs camera rtsp ndi stream switch", icon: Radio },
+  { id: "live", label: "Live Broadcast Studio", section: "Studios", href: "/live", keywords: "live camera vdo ninja rtsp ndi stream switch", icon: Radio },
   { id: "shorts", label: "Shorts Factory", section: "Studios", href: "/shorts", keywords: "shorts reels tiktok 9:16 vertical", icon: Scissors },
   { id: "brand", label: "Brand Library", section: "Production", href: "/brand", keywords: "brand logo watermark palette lower third", icon: Palette },
   { id: "templates", label: "Production Templates", section: "Production", href: "/templates", keywords: "templates presets cinema podcast", icon: LayoutTemplate },

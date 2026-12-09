@@ -43,7 +43,7 @@ function classifyCameraDevice(label: string): string {
   if (l.includes("droidcam") || l.includes("iriun") || l.includes("epoccam") || l.includes("camo")) {
     return "Mobile / Phone Cam";
   }
-  if (l.includes("obs") || l.includes("virtual") || l.includes("snap")) return "Virtual Camera";
+  if (l.includes("virtual") || l.includes("snap")) return "Virtual Camera";
   if (l.includes("cam link") || l.includes("elgato") || l.includes("capture") || l.includes("hdmi") || l.includes("blackmagic") || l.includes("magewell")) {
     return "USB Capture Card";
   }
@@ -66,9 +66,10 @@ export function LiveStudioClient({
   const [camLive, setCamLive] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
   const [screenLive, setScreenLive] = useState(false);
 
-  // Network / IP / Mobile / RTSP / NDI Stream
+  // Network / IP / VDO.Ninja / Mobile / RTSP / NDI Stream
   const [netUrl, setNetUrl] = useState("");
-  const [netMode, setNetMode] = useState<"off" | "mjpeg" | "video">("off");
+  const [netEmbedUrl, setNetEmbedUrl] = useState("");
+  const [netMode, setNetMode] = useState<"off" | "mjpeg" | "video" | "iframe">("off");
   const [netInfo, setNetInfo] = useState<string>("");
   const [bridgeCmd, setBridgeCmd] = useState<string>("");
   const [copiedCmd, setCopiedCmd] = useState(false);
@@ -81,7 +82,7 @@ export function LiveStudioClient({
   const [peakLevel, setPeakLevel] = useState(0);
   const [clipping, setClipping] = useState(false);
 
-  // Switcher & Graphics (OBS Studio Mode PVW -> PGM + Broadcast Bitrate/FPS)
+  // Switcher & Graphics (DRIX Dual-Bus PVW -> PGM + Broadcast Bitrate/FPS)
   const [scene, setScene] = useState<SceneMode>("cam1");
   const [previewScene, setPreviewScene] = useState<SceneMode>("cam2");
   const [transition, setTransition] = useState<TransitionType>("cut");
@@ -98,7 +99,7 @@ export function LiveStudioClient({
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id ?? "");
   const [savingToProject, setSavingToProject] = useState(false);
-  const [status, setStatus] = useState("Click Scan Devices to detect USB webcams, capture cards, virtual cameras (OBS/DroidCam/NDI), and microphones.");
+  const [status, setStatus] = useState("Click Scan Cameras & Mics to detect built-in webcams, USB capture cards, virtual cameras, and microphones.");
 
   // Refs
   const programCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -296,6 +297,7 @@ export function LiveStudioClient({
       });
       const json = (await res.json()) as {
         protocol?: string;
+        embedUrl?: string;
         browserDirect?: boolean;
         ffmpegCommand?: string;
         message?: string;
@@ -310,11 +312,17 @@ export function LiveStudioClient({
       if (json.ffmpegCommand) setBridgeCmd(json.ffmpegCommand);
 
       if (json.browserDirect) {
-        const proxied = `/api/live/proxy?url=${encodeURIComponent(trimmed)}`;
-        if (json.protocol === "mjpeg") {
+        if (json.protocol === "webrtc-iframe") {
+          setNetEmbedUrl(json.embedUrl || trimmed);
+          setNetMode("iframe");
+          setScene("net");
+        } else if (json.protocol === "mjpeg") {
+          setNetEmbedUrl("");
           setNetMode("mjpeg");
           setScene("net");
         } else {
+          const proxied = `/api/live/proxy?url=${encodeURIComponent(trimmed)}`;
+          setNetEmbedUrl("");
           setNetMode("video");
           if (netVideoRef.current) {
             netVideoRef.current.src = proxied;
@@ -396,7 +404,7 @@ export function LiveStudioClient({
     [previewScene, scene, switchScene]
   );
 
-  // OBS / ATEM Hardware Hotkeys: 1-8 queue or switch scenes, Space = TAKE Preview -> Program
+  // DRIX Switcher Hotkeys: 1-8 switch scenes, Shift+1-8 queue Preview, Space = Take Preview -> Program
   useEffect(() => {
     const order: SceneMode[] = ["cam1", "cam2", "cam3", "cam4", "net", "split2", "quad4", "screen_pip"];
     const onKey = (e: KeyboardEvent) => {
@@ -660,9 +668,9 @@ export function LiveStudioClient({
       {/* BROADCAST CONTROL BAR */}
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2e3645] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#1d222b] px-2.5 py-1 font-mono text-[11px] text-white">
-            <Radio className={`h-3.5 w-3.5 ${recording ? "text-[#e5484d]" : "text-[#8a8a8a]"}`} />
-            {recording ? `ON AIR / REC ${formatDuration(recSeconds)}` : "PGM STANDBY · 1080p/720p"}
+          <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#1d222b] px-2.5 py-1 text-[12px] font-medium text-white">
+            <Radio className={`h-3.5 w-3.5 ${recording ? "text-[#ef4444]" : "text-[#60a5fa]"}`} />
+            {recording ? `Recording ${formatDuration(recSeconds)}` : "Live Studio · Ready"}
           </span>
           <button
             type="button"
@@ -715,21 +723,21 @@ export function LiveStudioClient({
         <div className="space-y-4">
           <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
             <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2">
-              <div className="flex items-center gap-2 font-mono text-[11px] text-white">
-                <span className="h-2 w-2 rounded-full bg-[#e5484d]" />
-                PROGRAM OUTPUT (PGM)
+              <div className="flex items-center gap-2 text-[12px] font-medium text-white">
+                <span className="h-2 w-2 rounded-full bg-[#ef4444]" />
+                Program Output
               </div>
-              <div className="flex items-center gap-1.5 font-mono text-[10.5px]">
-                <span className="text-[#777]">TRANSITION:</span>
+              <div className="flex items-center gap-1.5 text-[11.5px]">
+                <span className="text-[#8a95a8]">Transition</span>
                 {(["cut", "fade"] as TransitionType[]).map(t => (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setTransition(t)}
-                    className={`rounded px-2 py-0.5 uppercase cursor-pointer ${
+                    className={`rounded px-2 py-0.5 capitalize cursor-pointer ${
                       transition === t
-                        ? "bg-[#2563eb] font-semibold text-white hover:bg-[#3b82f6]"
-                        : "border border-[#343d4f] bg-[#202530] text-[#999]"
+                        ? "bg-[#2563eb] font-medium text-white hover:bg-[#3b82f6]"
+                        : "border border-[#343d4f] bg-[#202530] text-[#98a2b3]"
                     }`}
                   >
                     {t}
@@ -738,37 +746,47 @@ export function LiveStudioClient({
               </div>
             </div>
 
-            <div className="studio-well p-3">
-              <canvas
-                ref={programCanvasRef}
-                width={1280}
-                height={720}
-                className="aspect-video w-full rounded border border-[#2c3442] bg-black"
-              />
+            <div className="studio-well relative p-3">
+              <div className="relative aspect-video w-full overflow-hidden rounded border border-[#2c3442] bg-black">
+                <canvas
+                  ref={programCanvasRef}
+                  width={1280}
+                  height={720}
+                  className="h-full w-full"
+                />
+                {netMode === "iframe" && netEmbedUrl && scene === "net" && (
+                  <iframe
+                    src={netEmbedUrl}
+                    title="VDO.Ninja Remote Camera"
+                    allow="camera; microphone; autoplay; fullscreen; display-capture"
+                    className="absolute inset-0 h-full w-full border-0 bg-black"
+                  />
+                )}
+              </div>
             </div>
 
-            {/* Hardware Switcher PVW / PGM Bus + TAKE Bar */}
+            {/* DRIX Switcher PVW / PGM Bus + Take Controls */}
             <div className="space-y-2.5 border-t border-[#2a313f] bg-[#1b2028] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono uppercase tracking-wider">
-                <span className="text-[#8a8a8a]">
-                  ATEM / OBS Bus · Hotkeys 1–8 · Space = TAKE
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                <span className="text-[#8a95a8]">
+                  DRIX Switcher · Keys 1–8 · Space to Take
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[#30a46c]">PVW: {previewScene.toUpperCase()}</span>
-                  <span className="text-[#e5484d]">PGM: {scene.toUpperCase()}</span>
+                  <span className="text-[#22c55e]">Preview: {previewScene.toUpperCase()}</span>
+                  <span className="text-[#ef4444]">Program: {scene.toUpperCase()}</span>
                   <button
                     type="button"
                     onClick={() => takePreviewToProgram("cut")}
-                    className="h-7 rounded bg-[#2563eb] px-3 font-mono text-[10.5px] font-semibold text-white hover:bg-[#3b82f6] cursor-pointer"
+                    className="h-7 rounded bg-[#2563eb] px-3 text-[11.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
                   >
-                    CUT TAKE
+                    Cut Take
                   </button>
                   <button
                     type="button"
                     onClick={() => takePreviewToProgram("fade")}
-                    className="studio-keycap h-7 rounded px-3 font-mono text-[10.5px] font-semibold text-white cursor-pointer"
+                    className="studio-keycap h-7 rounded px-3 text-[11.5px] font-medium text-white cursor-pointer"
                   >
-                    AUTO FADE
+                    Auto Fade
                   </button>
                 </div>
               </div>
@@ -922,28 +940,27 @@ export function LiveStudioClient({
           {/* Network / IP / Android DroidCam / iPhone / RTSP / NDI Camera Ingest */}
           <div className="studio-panel space-y-2.5 rounded-lg border border-[#2e3645] p-3.5">
             <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
-              <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
-                <Globe className="h-3.5 w-3.5" /> IP, RTSP, NDI & Mobile Cameras
+              <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-white">
+                <Globe className="h-3.5 w-3.5" /> VDO.Ninja, IP, RTSP &amp; Mobile Cameras
               </span>
-              <Smartphone className="h-3.5 w-3.5 text-[#7a7a7a]" />
+              <Smartphone className="h-3.5 w-3.5 text-[#7a8699]" />
             </div>
-            <p className="text-[11px] leading-relaxed text-[#858585]">
-              Paste an Android DroidCam/IP Webcam URL (<code className="text-[#cfcfcf]">http://ip:4747/video</code>),
-              iPhone HTTP/HLS stream, <code className="text-[#cfcfcf]">rtsp://</code> IP camera, or{" "}
-              <code className="text-[#cfcfcf]">ndi://</code> source.
+            <p className="text-[11.5px] leading-relaxed text-[#8d98ab]">
+              Paste a <strong className="text-[#e2e8f0]">VDO.Ninja</strong> view link (<code className="text-[#cbd5e1]">https://vdo.ninja/?view=...</code>),
+              DroidCam/IP Webcam URL (<code className="text-[#cbd5e1]">http://ip:4747/video</code>), <code className="text-[#cbd5e1]">rtsp://</code>, or <code className="text-[#cbd5e1]">ndi://</code>.
             </p>
             <div className="flex gap-1.5">
               <input
                 type="text"
-                placeholder="http://192.168.1.25:4747/video or rtsp://..."
+                placeholder="https://vdo.ninja/?view=... or http://ip:4747/video"
                 value={netUrl}
                 onChange={e => setNetUrl(e.target.value)}
-                className="h-8 flex-1 rounded border border-[#343d4f] bg-[#13161b] px-2 font-mono text-[11px] text-white"
+                className="h-8 flex-1 rounded border border-[#343d4f] bg-[#13161b] px-2.5 text-[12px] text-white"
               />
               <button
                 type="button"
                 onClick={() => void handleConnectNetworkCamera()}
-                className="h-8 rounded bg-[#2563eb] px-3 text-[11.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                className="h-8 rounded bg-[#2563eb] px-3 text-[12px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
               >
                 Connect
               </button>

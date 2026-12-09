@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Validates and inspects Network / IP / RTSP / NDI / Mobile camera stream URLs
+ * Validates and classifies Network / IP / VDO.Ninja / RTSP / NDI / Mobile camera stream URLs
  * for DRIX Live Studio.
  */
 export async function POST(request: Request) {
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       bridgeRequired: true,
       ffmpegCommand: `ffmpeg -rtsp_transport tcp -i "${rawUrl}" -f mjpeg -q:v 5 -r 30 -listen 1 http://127.0.0.1:8090/stream.mjpg`,
       message:
-        "RTSP detected. Browsers cannot decode raw TCP/UDP RTSP natively — run the local FFmpeg bridge command above (or NDI/OBS Virtual Camera) and connect http://127.0.0.1:8090/stream.mjpg."
+        "RTSP camera detected. Run the local FFmpeg bridge command below (or use DRIX Desktop's built-in RTSP bridge) and connect http://127.0.0.1:8090/stream.mjpg."
     });
   }
 
@@ -44,11 +44,34 @@ export async function POST(request: Request) {
       browserDirect: false,
       bridgeRequired: true,
       message:
-        "NDI source detected. Enable NDI Tools Webcam Input (Virtual Camera) and select it in any CAM 1–4 hardware slot for zero-latency 60fps capture."
+        "NDI source detected. Enable NDI Webcam Input on your machine and select it in any Camera 1–4 slot for low-latency 60 fps capture."
     });
   }
 
   if (lower.startsWith("http://") || lower.startsWith("https://")) {
+    // VDO.Ninja & WebRTC browser-based remote camera links
+    const isWebRtcPage =
+      lower.includes("vdo.ninja") ||
+      lower.includes("?view=") ||
+      lower.includes("&view=") ||
+      lower.includes("?room=") ||
+      lower.includes("&room=");
+
+    if (isWebRtcPage) {
+      let cleanEmbedUrl = rawUrl;
+      if (lower.includes("vdo.ninja") && !lower.includes("cleanoutput")) {
+        cleanEmbedUrl += (rawUrl.includes("?") ? "&" : "?") + "cleanoutput&autoplay&transparent";
+      }
+      return NextResponse.json({
+        protocol: "webrtc-iframe",
+        embedUrl: cleanEmbedUrl,
+        browserDirect: true,
+        bridgeRequired: false,
+        message:
+          "VDO.Ninja / remote WebRTC camera connected live in the DRIX Program Monitor."
+      });
+    }
+
     const isHls = lower.includes(".m3u8");
     const isMjpeg =
       lower.includes("mjpg") ||
@@ -57,22 +80,23 @@ export async function POST(request: Request) {
       lower.includes("shot.jpg") ||
       lower.includes(":4747") ||
       lower.includes(":8080");
+
     return NextResponse.json({
       protocol: isHls ? "hls" : isMjpeg ? "mjpeg" : "http-video",
       browserDirect: true,
       bridgeRequired: false,
       message: isMjpeg
-        ? "IP / Mobile MJPEG camera stream ready (DroidCam / IP Webcam / Network Camera)."
+        ? "IP / Mobile MJPEG camera stream connected."
         : isHls
-          ? "HLS (.m3u8) network stream ready."
-          : "HTTP video stream ready for Live Studio canvas."
+          ? "HLS (.m3u8) network stream connected."
+          : "HTTP video stream connected."
     });
   }
 
   return NextResponse.json(
     {
       error:
-        "Unsupported protocol. Use http://, https:// (MJPEG/HLS/DroidCam/IP Webcam), rtsp://, or ndi://."
+        "Unsupported URL. Paste a VDO.Ninja link (https://vdo.ninja/?view=...), IP camera MJPEG URL (http://ip:4747/video), rtsp://, or ndi://."
     },
     { status: 400 }
   );

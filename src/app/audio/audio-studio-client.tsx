@@ -1482,7 +1482,7 @@ export function AudioStudioClient({
             }`}
           >
             <Power className="h-3.5 w-3.5" />
-            {bypassAll ? "A/B: DRY BYPASS" : "A/B: PROCESSED"}
+            {bypassAll ? "Dry Bypass" : "Effects Active"}
           </button>
         </div>
 
@@ -1553,9 +1553,9 @@ export function AudioStudioClient({
       {/* MULTITRACK ARRANGE WORKSTATION */}
       <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
         <div className="flex items-center justify-between border-b border-[#2a313f] bg-[#1c212a] px-3.5 py-2">
-          <div className="flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-wider text-[#9a9a9a]">
-            <Layers className="h-3.5 w-3.5 text-[#d4d4d4]" />
-            Multitrack Arrange ({tracks.length} {tracks.length === 1 ? "Track" : "Tracks"})
+          <div className="flex items-center gap-2 text-[12px] font-medium text-[#cbd5e1]">
+            <Layers className="h-3.5 w-3.5 text-[#60a5fa]" />
+            Tracks ({tracks.length})
           </div>
           <span className="truncate text-[11.5px] text-[#888888]">{status}</span>
         </div>
@@ -2048,9 +2048,9 @@ export function AudioStudioClient({
 
                 {/* Live GR Meter */}
                 <div className="space-y-1">
-                  <div className="flex justify-between font-mono text-[10.5px] text-[#909090]">
-                    <span>GAIN REDUCTION</span>
-                    <span className="text-white">-{liveMetrics.grDb.toFixed(1)} dB</span>
+                  <div className="flex justify-between text-[11px] text-[#909090]">
+                    <span>Gain Reduction</span>
+                    <span className="font-mono text-white">-{liveMetrics.grDb.toFixed(1)} dB</span>
                   </div>
                   <div className="studio-well h-2.5 w-full overflow-hidden rounded border border-[#2c3442]">
                     <div
@@ -2209,8 +2209,8 @@ export function AudioStudioClient({
           {rackTab === "pitch" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_1fr]">
               <div className="studio-well flex flex-col items-center justify-center rounded-md border border-[#2c3442] p-5 text-center">
-                <span className="font-mono text-[10px] uppercase tracking-widest text-[#777]">
-                  REAL-TIME F0 DETECTOR
+                <span className="text-[11px] font-medium text-[#8a95a8]">
+                  Live Pitch Detector
                 </span>
                 <div className="mt-2 font-mono text-4xl font-semibold text-white">
                   {liveMetrics.note}

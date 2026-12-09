@@ -362,17 +362,17 @@ export function StudioShell({
         <main className="flex-1 px-5 py-5 sm:px-7 sm:py-6">{children}</main>
 
         {/* Pro-App Persistent Bottom Status Bar */}
-        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#242a34] bg-[#161920] px-5 font-mono text-[10.5px] text-[#778296] sm:px-7">
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#242a34] bg-[#161920] px-5 text-[11px] text-[#778296] sm:px-7">
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-[#9aa5b8]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#9aa5b8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
-              DRIX ENGINE READY
+              DRIX Studio · Ready
             </span>
-            <span className="hidden sm:inline">48 kHz PCM</span>
-            <span className="hidden md:inline">Rec.709</span>
+            <span className="hidden text-[#6f7b8f] sm:inline">48 kHz</span>
+            <span className="hidden text-[#6f7b8f] md:inline">Rec.709</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="hidden sm:inline">⌘K Command · [ Rail</span>
+            <span className="hidden sm:inline">Ctrl+K Command · [ Sidebar</span>
             <Link href="/legal/terms" className="hover:text-white">Terms</Link>
             <Link href="/legal/privacy" className="hover:text-white">Privacy</Link>
           </div>
