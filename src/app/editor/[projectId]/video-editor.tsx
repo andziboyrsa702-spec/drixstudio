@@ -3699,8 +3699,10 @@ export function VideoEditor({
                     onMouseDown={e => startClipMove(e, clip)}
                     onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
                     style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "6px", position: "absolute" }}
-                    className={`flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
+                    className={`relative flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
                     <span className="truncate">{clip.name}</span>
+                    <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} data-trim-handle="true" title="Trim In" className="absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
+                    <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} data-trim-handle="true" title="Trim Out" className="absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                   </div>
                 );
               })}
@@ -3724,8 +3726,10 @@ export function VideoEditor({
                     onMouseDown={e => startClipMove(e, clip)}
                     onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
                     style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "5px", position: "absolute" }}
-                    className={`flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
+                    className={`relative flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
                     <span className="truncate">{clip.name}</span>
+                    <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} data-trim-handle="true" title="Trim In" className="absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
+                    <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} data-trim-handle="true" title="Trim Out" className="absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                   </div>
                 );
               })}
