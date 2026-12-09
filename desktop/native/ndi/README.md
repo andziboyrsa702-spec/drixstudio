@@ -1,6 +1,6 @@
 # DRIX STUDIO NDI® sender bridge (Windows x64)
 
-This helper sends Live Studio Program video as an NDI High Bandwidth source.
+This helper sends Live Studio Program video and the shared post-master stereo audio mix as one NDI High Bandwidth source.
 
 ## Prerequisites
 
@@ -25,9 +25,13 @@ The executable is written to desktop/native/bin/DRIX-NDI-Sender.exe. Place the S
 
 ## Current transport scope
 
-- Video: Program canvas, RGBA frames converted to BGRA in the helper, 30 fps NDI sender clock.
-- Audio: not yet sent over NDI in this first native slice. RTMP continues to carry the shared broadcast audio mix.
+- Video: Program canvas, RGBA frames converted to BGRA in the helper, 1280×720 at up to 15 fps.
+- Audio: post-master stereo broadcast mix, 32-bit float PCM at the active Web Audio sample rate, forwarded in 1024-sample blocks.
+- Transport: typed binary packets over the helper's standard input; the native process converts interleaved PCM to NDI's planar float format.
+- Timing: video and audio use NDI synthesized timecodes; video is the sender clock and audio is submitted from the same input thread.
 - Platform: Windows x64 only.
 - The source is advertised only while the desktop sender process is running.
 
-The helper uses the official NDI send API and synchronous frame submission so the input buffer can be released safely after each send call returns.
+The helper uses the official NDI send API and synchronous frame submission so each input buffer can be released safely after its send call returns. The audio tap is taken from the post-master MediaStream destination, so channel gain, pan, master level, mute, and master dynamics are reflected in the NDI feed.
+
+The desktop bridge expects a 24-byte little-endian packet header followed by its payload. Packet type 1 carries RGBA video; packet type 2 carries interleaved stereo float audio. Both packet types are length-validated before they reach the NDI SDK.
