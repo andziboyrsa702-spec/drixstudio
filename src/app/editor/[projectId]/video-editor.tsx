@@ -655,24 +655,34 @@ export function VideoEditor({
   }
 
   function startClipMove(e: React.MouseEvent, clip: TimelineClip) {
-    if (trackState.v1Locked || (e.target as HTMLElement).closest("[data-trim-handle]")) return;
+    if ((e.target as HTMLElement).closest("[data-trim-handle]")) return;
+    const initialLane = (e.currentTarget as HTMLElement).closest<HTMLElement>("[data-video-track]");
+    const initialTrack = (initialLane?.dataset.videoTrack || clip.trackId) as "V1" | "V2" | "V3";
+    const initiallyLocked = initialTrack === "V1" ? trackState.v1Locked : initialTrack === "V2" ? trackState.v2Locked : trackState.v3Locked;
+    if (initiallyLocked) return;
     e.preventDefault();
-    const startX = e.clientX;
-    const originalStart = clip.startTime;
     const originalClips = clips;
-    const secPerPx = Math.max(0.005, sequenceDuration / Math.max(320, 680 * timelineZoom));
     let changed = false;
+    let finalTrack = initialTrack;
     const onMove = (moveEvt: MouseEvent) => {
-      const raw = Math.max(0, originalStart + (moveEvt.clientX - startX) * secPerPx);
+      const target = document.elementFromPoint(moveEvt.clientX, moveEvt.clientY);
+      const lane = target?.closest<HTMLElement>("[data-video-track]");
+      const track = (lane?.dataset.videoTrack || initialTrack) as "V1" | "V2" | "V3";
+      const locked = track === "V1" ? trackState.v1Locked : track === "V2" ? trackState.v2Locked : trackState.v3Locked;
+      if (locked) return;
+      const rect = (lane || initialLane)?.getBoundingClientRect();
+      if (!rect) return;
+      const raw = Math.max(0, Math.min(sequenceDuration, ((moveEvt.clientX - rect.left) / Math.max(1, rect.width)) * sequenceDuration));
       const candidates = snapEnabled
-        ? originalClips.filter(c => c.id !== clip.id && c.trackId === clip.trackId)
+        ? originalClips.filter(c => c.id !== clip.id && c.trackId === track)
             .flatMap(c => [c.startTime, c.startTime + Math.max(0, (c.trimEnd - c.trimStart) / (c.speed || 1))])
         : [];
       const nearest = candidates.reduce<number | null>((best, point) =>
         best === null || Math.abs(point - raw) < Math.abs(best - raw) ? point : best, null);
       const nextStart = nearest !== null && Math.abs(nearest - raw) < 0.18 ? nearest : raw;
+      finalTrack = track;
       changed = true;
-      setClips(current => current.map(c => c.id === clip.id ? { ...c, startTime: nextStart } : c));
+      setClips(current => current.map(c => c.id === clip.id ? { ...c, trackId: track, startTime: nextStart } : c));
     };
     const onUp = () => {
       window.removeEventListener("mousemove", onMove);
@@ -681,7 +691,7 @@ export function VideoEditor({
         setPast(prev => [...prev.slice(-49), originalClips]);
         setFuture([]);
         setDirty(true);
-        setStatus(`Moved ${clip.name} on ${clip.trackId}`);
+        setStatus(`Moved ${clip.name} to ${finalTrack}`);
       }
     };
     window.addEventListener("mousemove", onMove);
@@ -3503,6 +3513,7 @@ export function VideoEditor({
 
             {/* V3: top compositing layer */}
             <div
+              data-video-track="V3"
               className="relative h-10 border-b border-[#252b37] px-1.5"
               onDragOver={e => { if (!trackState.v3Locked) e.preventDefault(); }}
               onDrop={e => dropClipOnTrack(e, "V3")}
@@ -3526,6 +3537,7 @@ export function VideoEditor({
 
             {/* V2: secondary video layer and graphics overlays */}
             <div
+              data-video-track="V2"
               className="relative h-10 border-b border-[#252b37] px-1.5"
               onDragOver={e => { if (!trackState.v2Locked) e.preventDefault(); }}
               onDrop={e => dropClipOnTrack(e, "V2")}
@@ -3556,6 +3568,7 @@ export function VideoEditor({
 
             {/* V1: primary video layer */}
             <div
+              data-video-track="V1"
               className="relative h-12 border-b border-[#252b37] px-1.5"
               onDragOver={e => { if (!trackState.v1Locked) e.preventDefault(); }}
               onDrop={e => dropClipOnTrack(e, "V1")}
