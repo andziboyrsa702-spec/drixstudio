@@ -366,7 +366,8 @@ export function VideoEditor({
     for (const clip of activeLayerClips) {
       const layerVideo = layerVideoRefs.current[clip.id];
       if (!layerVideo) continue;
-      layerVideo.muted = true;
+      layerVideo.muted = masterMuted || trackState.a1Muted || clip.audio.muted;
+      layerVideo.volume = Math.min(1, Math.max(0, clip.audio.volume));
       layerVideo.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)));
       const syncLayer = () => {
         const localTime = Math.min(clip.trimEnd, clip.trimStart + Math.max(0, sequenceTime - clip.startTime) * (clip.speed || 1));
@@ -377,7 +378,7 @@ export function VideoEditor({
       if (layerVideo.readyState >= 1) syncLayer();
       else layerVideo.addEventListener("loadedmetadata", syncLayer, { once: true });
     }
-  }, [activeLayerClips, sequenceTime, playing, playbackRate]);
+  }, [activeLayerClips, sequenceTime, playing, playbackRate, masterMuted, trackState.a1Muted]);
 
   const activeCaption = useMemo(() => {
     if (!trackState.ccVisible) return null;
