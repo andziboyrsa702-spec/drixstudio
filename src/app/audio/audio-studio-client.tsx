@@ -310,6 +310,8 @@ export function AudioStudioClient({
         rackTab?: RackTab;
         eqBands?: EqBandConfig[];
         activeEqPreset?: string;
+        eqBypass?: boolean;
+        soloEqBandId?: string | null;
         dynamics?: DynamicsSettings;
         fxRack?: FxSlot[];
         mastering?: MasteringSettings;
@@ -336,6 +338,8 @@ export function AudioStudioClient({
       if (saved.rackTab) setRackTab(saved.rackTab);
       if (saved.eqBands?.length) setEqBands(saved.eqBands);
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
+      if (typeof saved.eqBypass === "boolean") setEqBypass(saved.eqBypass);
+      if (saved.soloEqBandId) setSoloEqBandId(saved.soloEqBandId);
       if (saved.dynamics) setDynamics({ ...DEFAULT_DYNAMICS, ...saved.dynamics });
       if (saved.fxRack?.length) setFxRack(saved.fxRack);
       if (saved.mastering) setMastering({ ...DEFAULT_MASTERING, ...saved.mastering });
@@ -403,6 +407,8 @@ export function AudioStudioClient({
         rackTab,
         eqBands,
         activeEqPreset,
+        eqBypass,
+        soloEqBandId,
         dynamics,
         fxRack,
         mastering,
@@ -436,6 +442,8 @@ export function AudioStudioClient({
     rackTab,
     eqBands,
     activeEqPreset,
+    eqBypass,
+    soloEqBandId,
     dynamics,
     fxRack,
     mastering,
