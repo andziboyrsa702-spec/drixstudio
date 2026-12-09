@@ -162,6 +162,7 @@ export function VideoEditor({
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const layerVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const musicAudioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
   const musicAudioRef = useRef<HTMLAudioElement>(null);
   const monitorBoxRef = useRef<HTMLDivElement>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -539,6 +540,25 @@ export function VideoEditor({
     };
   }, [clips, selected, playing]);
 
+  useEffect(() => {
+    for (const track of musicTracks) {
+      const asset = assets.find(item => item.id === track.assetId);
+      const audio = track.id === primaryMusic?.id ? musicAudioRef.current : musicAudioRefs.current[track.id];
+      if (!audio || !asset?.url) continue;
+      audio.muted = masterMuted || track.muted ||
+        ((track.trackId ?? "A2") === "A2" ? trackState.a2Muted : trackState.a3Muted);
+      audio.volume = Math.min(1, Math.max(0, track.duckOnSpeech ? track.volume * 0.35 : track.volume));
+      const endTime = track.startTime + track.duration;
+      if (sequenceTime < track.startTime || sequenceTime >= endTime || !playing) {
+        audio.pause();
+        continue;
+      }
+      const localTime = sequenceTime - track.startTime;
+      if (Math.abs(audio.currentTime - localTime) > 0.35) audio.currentTime = localTime;
+      if (audio.paused) void audio.play().catch(() => undefined);
+    }
+  }, [musicTracks, assets, sequenceTime, playing, masterMuted, trackState.a2Muted, trackState.a3Muted]);
+
   const primaryMusic = musicTracks[0] ?? null;
   const primaryMusicAsset = primaryMusic
     ? assets.find(a => a.id === primaryMusic.assetId) ?? null
@@ -618,6 +638,7 @@ export function VideoEditor({
       id: crypto.randomUUID(),
       assetId: asset.id,
       name: asset.name,
+      trackId: musicTracks.some(track => (track.trackId ?? "A2") === "A2") ? "A3" : "A2",
       startTime: 0,
       duration: Math.max(15, sequenceDuration || 30),
       volume: 0.45,
@@ -1638,6 +1659,12 @@ export function VideoEditor({
       {primaryMusicAsset?.url && (
         <audio ref={musicAudioRef} src={primaryMusicAsset.url} preload="auto" />
       )}
+      {musicTracks.filter(track => track.id !== primaryMusic?.id).map(track => {
+        const asset = assets.find(item => item.id === track.assetId);
+        return asset?.url ? (
+          <audio key={track.id} ref={element => { musicAudioRefs.current[track.id] = element; }} src={asset.url} preload="auto" />
+        ) : null;
+      })}
 
       {/* Top Neutral NLE Bar */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#2a313f] bg-[#181c24] px-3.5">
@@ -3731,24 +3758,29 @@ export function VideoEditor({
             </div>
 
             {/* A2 */}
-            <div className="flex h-9 items-center border-b border-[#252b37] px-1.5">
-              {primaryMusic ? (
-                <button
-                  type="button"
-                  onClick={() => setInspectorTab("audio")}
-                  className="flex h-6 w-full items-center justify-between rounded border border-[#274a3e] bg-[#152922] px-2.5 font-mono text-[10.5px] text-[#9ecab9] cursor-pointer"
-                >
-                  <span className="truncate">{primaryMusic.name}</span>
-                  <span>{Math.round(primaryMusic.volume * 100)}%</span>
+            <div className="relative h-9 border-b border-[#252b37] px-1.5">
+              {musicTracks.filter(track => (track.trackId ?? "A2") === "A2").map(track => (
+                <button key={track.id} type="button" onClick={() => setInspectorTab("audio")}
+                  title={track.name}
+                  style={{ left: `${sequenceDuration > 0 ? track.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(3, track.duration / sequenceDuration * 100) : 25}%` }}
+                  className={`absolute top-[5px] flex h-7 items-center justify-between overflow-hidden rounded border border-[#274a3e] bg-[#152922] px-2.5 font-mono text-[10px] text-[#9ecab9] ${track.muted || trackState.a2Muted ? "opacity-40" : ""}`}>
+                  <span className="truncate">{track.name}</span><span className="ml-2 shrink-0">{Math.round(track.volume * 100)}%</span>
                 </button>
-              ) : (
-                <span className="px-2 text-[10.5px] text-[#4f4f4f]">Music / SFX</span>
-              )}
+              ))}
+              {!musicTracks.some(track => (track.trackId ?? "A2") === "A2") && <span className="px-2 text-[10px] leading-9 text-[#4f4f4f]">Music / sound effects</span>}
             </div>
 
             {/* A3 */}
-            <div className="relative flex h-9 items-center border-b border-[#252b37] px-1.5">
-              <span className="px-2 text-[10px] text-[#4f4f4f]">Additional music / effects stems</span>
+            <div className="relative h-9 border-b border-[#252b37] px-1.5">
+              {musicTracks.filter(track => track.trackId === "A3").map(track => (
+                <button key={track.id} type="button" onClick={() => setInspectorTab("audio")}
+                  title={track.name}
+                  style={{ left: `${sequenceDuration > 0 ? track.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(3, track.duration / sequenceDuration * 100) : 25}%` }}
+                  className={`absolute top-[5px] flex h-7 items-center justify-between overflow-hidden rounded border border-[#274a3e] bg-[#152922] px-2.5 font-mono text-[10px] text-[#9ecab9] ${track.muted || trackState.a3Muted ? "opacity-40" : ""}`}>
+                  <span className="truncate">{track.name}</span><span className="ml-2 shrink-0">{Math.round(track.volume * 100)}%</span>
+                </button>
+              ))}
+              {!musicTracks.some(track => track.trackId === "A3") && <span className="px-2 text-[10px] leading-9 text-[#4f4f4f]">Additional music / effects stems</span>}
             </div>
 
             {/* CC */}
