@@ -80,7 +80,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement } from "@/lib/timeline-engine";
+import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -199,12 +199,15 @@ export function VideoEditor({
   const [autosaveEnabled, setAutosaveEnabled] = useState(true);
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [trackState, setTrackState] = useState({
+    v3Visible: true,
+    v3Locked: false,
     v2Visible: true,
     v2Locked: false,
     v1Visible: true,
     v1Locked: false,
     a1Muted: false,
     a2Muted: false,
+    a3Muted: false,
     ccVisible: true
   });
 
@@ -736,6 +739,27 @@ export function VideoEditor({
     const next = [...clips];
     [next[idx], next[dest]] = [next[dest], next[idx]];
     commit(next, selected.id, "Reordered clips");
+  }
+
+  function dropClipOnTrack(e: React.DragEvent<HTMLDivElement>, trackId: "V1" | "V2" | "V3") {
+    e.preventDefault();
+    const clipId = e.dataTransfer.getData("text/plain");
+    if (!clipId) return;
+    const locked = trackId === "V1" ? trackState.v1Locked : trackId === "V2" ? trackState.v2Locked : trackState.v3Locked;
+    if (locked) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    const proposedStart = ratio * sequenceDuration;
+    const placements = clips.map(clip => ({
+      ...clip,
+      duration: Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1))
+    }));
+    const moved = moveTimelinePlacement(placements, clipId, { trackId, startTime: proposedStart }, snapEnabled ? 0.18 : 0);
+    if (moved === placements) return;
+    setClips(moved.map(({ duration: _duration, ...clip }) => clip));
+    setSelectedId(clipId);
+    setDirty(true);
+    setStatus(`Moved clip to ${trackId}`);
   }
 
   function reorderClip(sourceId: string, targetId: string) {
@@ -3306,7 +3330,14 @@ export function VideoEditor({
             <div className="flex h-7 items-center border-b border-[#272e3b] px-3 font-mono text-[10px] text-[#666666]">
               TC
             </div>
-            <div className="flex h-9 items-center justify-between border-b border-[#252b37] px-3">
+            <div className="flex h-10 items-center justify-between border-b border-[#252b37] px-3">
+              <span className="font-mono text-[11px] font-medium text-[#b5b5b5]">V3</span>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => setTrackState(s => ({ ...s, v3Visible: !s.v3Visible }))} className="text-[#757575] hover:text-white cursor-pointer">{trackState.v3Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#e56b6f]" />}</button>
+                <button type="button" onClick={() => setTrackState(s => ({ ...s, v3Locked: !s.v3Locked }))} className="text-[#757575] hover:text-white cursor-pointer">{trackState.v3Locked ? <Lock className="h-3 w-3 text-white" /> : <Unlock className="h-3 w-3" />}</button>
+              </div>
+            </div>
+            <div className="flex h-10 items-center justify-between border-b border-[#252b37] px-3">
               <span className="font-mono text-[11px] font-medium text-[#b5b5b5]">V2</span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -3367,6 +3398,10 @@ export function VideoEditor({
               >
                 M
               </button>
+            </div>
+            <div className="flex h-9 items-center justify-between border-b border-[#252b37] px-3">
+              <span className="font-mono text-[11px] font-medium text-[#8a8a8a]">A3</span>
+              <button type="button" onClick={() => setTrackState(s => ({ ...s, a3Muted: !s.a3Muted }))} className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] cursor-pointer ${trackState.a3Muted ? "bg-[#452222] text-[#f0a5a5]" : "bg-[#202020] text-[#8a8a8a]"}`}>M</button>
             </div>
             <div className="flex h-8 items-center justify-between px-3">
               <span className="font-mono text-[11px] font-medium text-[#8a8a8a]">CC</span>
@@ -3466,86 +3501,85 @@ export function VideoEditor({
               ))}
             </div>
 
-            {/* V2 */}
-            <div className="flex h-9 items-center border-b border-[#252b37] px-1.5">
-              {activeOverlay ? (
-                <button
-                  type="button"
-                  onClick={() => setInspectorTab("overlay")}
-                  className="flex h-6 w-full items-center gap-2 rounded border border-[#4a3f32] bg-[#2a241d] px-2.5 text-left font-mono text-[10.5px] text-[#e0d5c8] cursor-pointer"
-                >
-                  <ImageIcon className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{activeOverlay.name}</span>
-                </button>
-              ) : (
-                <span className="px-2 text-[10.5px] text-[#4f4f4f]">Graphics / Logo overlay</span>
-              )}
+            {/* V3: top compositing layer */}
+            <div
+              className="relative h-10 border-b border-[#252b37] px-1.5"
+              onDragOver={e => { if (!trackState.v3Locked) e.preventDefault(); }}
+              onDrop={e => dropClipOnTrack(e, "V3")}
+              aria-label="Video track 3"
+            >
+              {clips.filter(clip => clip.trackId === "V3").map(clip => {
+                const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+                const isSel = clip.id === selectedId;
+                return (
+                  <div key={clip.id} draggable={!trackState.v3Locked} onClick={() => setSelectedId(clip.id)}
+                    onMouseDown={e => startClipMove(e, clip)}
+                    onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
+                    style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "6px", position: "absolute" }}
+                    className={`flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
+                    <span className="truncate">{clip.name}</span>
+                  </div>
+                );
+              })}
+              {!clips.some(clip => clip.trackId === "V3") && <span className="px-2 text-[10px] leading-10 text-[#4f4f4f]">V3 · Foreground / titles / picture-in-picture — drop a video clip here</span>}
             </div>
 
-            {/* V1 with Draggable Left & Right Trim Handles */}
-            <div className="flex h-12 items-center gap-1 border-b border-[#252b37] px-1.5">
-              {clips.length > 0 ? (
-                clips.map((clip, idx) => {
-                  const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-                  const pct = sequenceDuration > 0 ? (len / sequenceDuration) * 100 : 20;
-                  const isSel = clip.id === selectedId;
-                  return (
-                    <div
-                      key={clip.id}
-                      draggable={!trackState.v1Locked}
-                      onClick={() => setSelectedId(clip.id)}
-                      onDragStart={e => {
-                        if (trackState.v1Locked) {
-                          e.preventDefault();
-                          return;
-                        }
-                        e.dataTransfer.effectAllowed = "move";
-                        e.dataTransfer.setData("text/plain", clip.id);
-                        setSelectedId(clip.id);
-                      }}
-                      onDragOver={e => {
-                        if (trackState.v1Locked) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = "move";
-                      }}
-                      onDrop={e => {
-                        e.preventDefault();
-                        reorderClip(e.dataTransfer.getData("text/plain"), clip.id);
-                      }}
-                      style={{ left: `${sequenceDuration > 0 ? (clip.startTime / sequenceDuration) * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "6px", position: "absolute" }}
-                      aria-label={`Timeline clip ${clip.name}. Drag to reposition, or use the trim handles to adjust its in and out points.`}
-                      className={`group relative flex h-9 cursor-grab active:cursor-grabbing flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left transition-colors select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
-                        isSel
-                          ? "border-[#d8d8d8] bg-[#252e39] text-white"
-                          : "border-[#323d4d] bg-[#1b222c] text-[#d6e2ef] hover:border-[#65748a]"
-                      }`}
-                    >
-                      {/* Left Trim Handle */}
-                      <div
-                        onMouseDown={e => startEdgeDrag(e, clip, "trimStart")}
-                        title="Drag to trim In point"
-                        data-trim-handle="true"                        className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
-                      />
-                      <div className="truncate text-[11px] font-medium tracking-tight">
-                        {String(idx + 1).padStart(2, "0")} · {clip.name}
-                      </div>
-                      <div className="font-mono text-[9.5px] text-[#9eb4ca]">
-                        {formatDuration(len)} {clip.speed !== 1 ? `· ${clip.speed}×` : ""}
-                      </div>
-                      {/* Right Trim Handle */}
-                      <div
-                        onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")}
-                        title="Drag to trim Out point"
-                        data-trim-handle="true"                        className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 transition-colors hover:bg-white/75"
-                      />
-                    </div>
-                  );
-                })
-              ) : (
-                <span className="px-2 text-[11px] text-[#5c5c5c]">
-                  Add video clips from Media Pool · drag a clip to reposition · drag its edges to trim
-                </span>
+            {/* V2: secondary video layer and graphics overlays */}
+            <div
+              className="relative h-10 border-b border-[#252b37] px-1.5"
+              onDragOver={e => { if (!trackState.v2Locked) e.preventDefault(); }}
+              onDrop={e => dropClipOnTrack(e, "V2")}
+              aria-label="Video track 2"
+            >
+              {clips.filter(clip => clip.trackId === "V2").map(clip => {
+                const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+                const isSel = clip.id === selectedId;
+                return (
+                  <div key={clip.id} draggable={!trackState.v2Locked} onClick={() => setSelectedId(clip.id)}
+                    onMouseDown={e => startClipMove(e, clip)}
+                    onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
+                    style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "5px", position: "absolute" }}
+                    className={`flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
+                    <span className="truncate">{clip.name}</span>
+                  </div>
+                );
+              })}
+              {activeOverlay && (
+                <button type="button" onClick={() => setInspectorTab("overlay")}
+                  style={{ left: `${sequenceDuration > 0 ? activeOverlay.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(3, (activeOverlay.endTime - activeOverlay.startTime) / sequenceDuration * 100) : 20}%` }}
+                  className="absolute top-[5px] flex h-7 items-center gap-1 overflow-hidden rounded border border-[#4a3f32] bg-[#2a241d] px-2 text-left font-mono text-[10px] text-[#e0d5c8]">
+                  <ImageIcon className="h-3 w-3 shrink-0" /><span className="truncate">{activeOverlay.name}</span>
+                </button>
               )}
+              {!clips.some(clip => clip.trackId === "V2") && !activeOverlay && <span className="px-2 text-[10px] leading-10 text-[#4f4f4f]">V2 · Secondary video / graphics — drop a video clip here</span>}
+            </div>
+
+            {/* V1: primary video layer */}
+            <div
+              className="relative h-12 border-b border-[#252b37] px-1.5"
+              onDragOver={e => { if (!trackState.v1Locked) e.preventDefault(); }}
+              onDrop={e => dropClipOnTrack(e, "V1")}
+              aria-label="Video track 1"
+            >
+              {clips.filter(clip => clip.trackId === "V1").map((clip, idx) => {
+                const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+                const pct = sequenceDuration > 0 ? (len / sequenceDuration) * 100 : 20;
+                const isSel = clip.id === selectedId;
+                return (
+                  <div key={clip.id} draggable={!trackState.v1Locked} onClick={() => setSelectedId(clip.id)}
+                    onMouseDown={e => startClipMove(e, clip)}
+                    onDragStart={e => { if (trackState.v1Locked) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
+                    style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "6px", position: "absolute" }}
+                    aria-label={`Timeline clip ${clip.name}. Drag to another video track to change its layer.`}
+                    className={`group flex h-9 cursor-grab flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${isSel ? "border-[#d8d8d8] bg-[#252e39] text-white" : "border-[#323d4d] bg-[#1b222c] text-[#d6e2ef] hover:border-[#65748a]"}`}>
+                    <div className="truncate text-[11px] font-medium tracking-tight">{String(idx + 1).padStart(2, "0")} · {clip.name}</div>
+                    <div className="font-mono text-[9.5px] text-[#9eb4ca]">{formatDuration(len)} {clip.speed !== 1 ? `· ${clip.speed}×` : ""}</div>
+                    <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} title="Drag to trim In point" data-trim-handle="true" className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 hover:bg-white/75" />
+                    <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} title="Drag to trim Out point" data-trim-handle="true" className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 hover:bg-white/75" />
+                  </div>
+                );
+              })}
+              {!clips.some(clip => clip.trackId === "V1") && <span className="px-2 text-[11px] leading-[48px] text-[#5c5c5c]">Primary picture · drag clips here from V2 / V3</span>}
             </div>
 
             {/* A1 with High-Resolution Continuous Antialiased SVG Waveform */}
