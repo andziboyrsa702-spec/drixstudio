@@ -86,6 +86,7 @@ export function LiveStudioClient({
   const [clipping, setClipping] = useState(false);
   const [masterGain, setMasterGain] = useState(1);
   const [masterMuted, setMasterMuted] = useState(false);
+  const [monitorEnabled, setMonitorEnabled] = useState(false);
   const [auxChannels, setAuxChannels] = useState<AuxMixerChannel[]>([
     { id: 2, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
     { id: 3, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
@@ -126,6 +127,7 @@ export function LiveStudioClient({
   const micGainNodeRef = useRef<GainNode | null>(null);
   const micPanNodeRef = useRef<StereoPannerNode | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
+  const monitorGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const masterCompressorRef = useRef<DynamicsCompressorNode | null>(null);
@@ -367,9 +369,14 @@ export function LiveStudioClient({
       const masterGainNode = ctx.createGain();
       masterGainNode.gain.value = masterMuted ? 0 : masterGain;
       masterGainNode.connect(compressor);
+      const monitorGainNode = ctx.createGain();
+      monitorGainNode.gain.value = monitorEnabled ? 0.65 : 0;
+      compressor.connect(monitorGainNode);
+      monitorGainNode.connect(ctx.destination);
       const destination = ctx.createMediaStreamDestination();
       compressor.connect(destination);
       masterGainRef.current = masterGainNode;
+      monitorGainRef.current = monitorGainNode;
       masterCompressorRef.current = compressor;
       mixDestRef.current = destination;
     }
@@ -425,7 +432,8 @@ export function LiveStudioClient({
 
   useEffect(() => {
     if (masterGainRef.current) masterGainRef.current.gain.value = masterMuted ? 0 : masterGain;
-  }, [masterGain, masterMuted]);
+    if (monitorGainRef.current) monitorGainRef.current.gain.value = monitorEnabled ? 0.65 : 0;
+  }, [masterGain, masterMuted, monitorEnabled]);
 
   useEffect(() => {
     auxChannels.forEach((channel, index) => {
@@ -467,7 +475,7 @@ export function LiveStudioClient({
       src.connect(gain);
       gain.connect(pan);
       pan.connect(analyser);
-      pan.connect(masterCompressorRef.current!);
+      pan.connect(masterGainRef.current!);
 
       micGainNodeRef.current = gain;
       micPanNodeRef.current = pan;
@@ -1217,6 +1225,10 @@ export function LiveStudioClient({
                 <input type="range" min={0} max={150} value={Math.round(masterGain * 100)} onChange={e => setMasterGain(Number(e.target.value) / 100)} className="studio-slider min-w-0 flex-1" />
                 <span className="w-10 text-right font-mono text-[10px] text-white">{masterGain.toFixed(2)}×</span>
               </label>
+              <div className="mt-2 flex items-center justify-between border-t border-[#303949] pt-2">
+                <div><div className="text-[9px] font-semibold text-[#c4ccd8]">HEADPHONE MONITOR</div><div className="text-[8px] text-[#778397]">Local live audio · headphones recommended</div></div>
+                <button type="button" onClick={() => setMonitorEnabled(value => !value)} className="h-6 rounded border border-[#394457] px-2 text-[9px] font-semibold text-[#c5cedb]">{monitorEnabled ? "ON" : "OFF"}</button>
+              </div>
               <div className="mt-2 flex items-center justify-between text-[9px] text-[#8994a5]"><span>MASTER DYNAMICS</span><span className="font-mono text-[#83b99d]">SOFT LIMIT · -3 dB</span></div>
             </div>
 
