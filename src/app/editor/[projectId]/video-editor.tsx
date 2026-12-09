@@ -3514,6 +3514,7 @@ export function VideoEditor({
             {/* V3: top compositing layer */}
             <div
               data-video-track="V3"
+              style={{ opacity: trackState.v3Visible ? 1 : 0.42 }}
               className="relative h-10 border-b border-[#252b37] px-1.5"
               onDragOver={e => { if (!trackState.v3Locked) e.preventDefault(); }}
               onDrop={e => dropClipOnTrack(e, "V3")}
@@ -3538,6 +3539,7 @@ export function VideoEditor({
             {/* V2: secondary video layer and graphics overlays */}
             <div
               data-video-track="V2"
+              style={{ opacity: trackState.v2Visible ? 1 : 0.42 }}
               className="relative h-10 border-b border-[#252b37] px-1.5"
               onDragOver={e => { if (!trackState.v2Locked) e.preventDefault(); }}
               onDrop={e => dropClipOnTrack(e, "V2")}
@@ -3569,6 +3571,7 @@ export function VideoEditor({
             {/* V1: primary video layer */}
             <div
               data-video-track="V1"
+              style={{ opacity: trackState.v1Visible ? 1 : 0.42 }}
               className="relative h-12 border-b border-[#252b37] px-1.5"
               onDragOver={e => { if (!trackState.v1Locked) e.preventDefault(); }}
               onDrop={e => dropClipOnTrack(e, "V1")}
@@ -3596,7 +3599,7 @@ export function VideoEditor({
             </div>
 
             {/* A1 with High-Resolution Continuous Antialiased SVG Waveform */}
-            <div className="flex h-10 items-center gap-1 border-b border-[#252b37] px-1.5">
+            <div className="relative h-10 border-b border-[#252b37] px-1.5">
               {clips.length > 0 ? (
                 clips.map(clip => {
                   const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
@@ -3615,12 +3618,12 @@ export function VideoEditor({
                   return (
                     <div
                       key={`a1-${clip.id}`}
-                      style={{ width: `${Math.max(8, pct)}%` }}
+                      style={{ left: `${sequenceDuration > 0 ? (clip.startTime / sequenceDuration) * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "6px", position: "absolute" }}
                       onClick={() => {
                         setSelectedId(clip.id);
                         setInspectorTab("audio");
                       }}
-                      className="relative flex h-7 cursor-pointer items-center overflow-hidden rounded-[3px] border border-[#2a3833] bg-gradient-to-b from-[#16211d] to-[#101815]"
+                      className="flex h-7 cursor-pointer items-center overflow-hidden rounded-[3px] border border-[#2a3833] bg-gradient-to-b from-[#16211d] to-[#101815]"
                     >
                       <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-white/10" />
                       <svg
