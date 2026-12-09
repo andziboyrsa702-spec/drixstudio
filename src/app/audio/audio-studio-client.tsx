@@ -1377,7 +1377,7 @@ export function AudioStudioClient({
   return (
     <div className="space-y-4">
       {/* TOP HARDWARE TRANSPORT & INGEST CONSOLE */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2f3747] px-4 py-2.5">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2f3747] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -1551,7 +1551,7 @@ export function AudioStudioClient({
       </div>
 
       {/* MULTITRACK ARRANGE WORKSTATION */}
-      <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
+      <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="flex items-center justify-between border-b border-[#2a313f] bg-[#1c212a] px-3.5 py-2">
           <div className="flex items-center gap-2 text-[12px] font-medium text-[#cbd5e1]">
             <Layers className="h-3.5 w-3.5 text-[#d46a70]" />
@@ -1578,7 +1578,7 @@ export function AudioStudioClient({
                   key={track.id}
                   onClick={() => setActiveTrackId(track.id)}
                   className={`grid grid-cols-1 gap-3 p-3 transition-colors lg:grid-cols-[310px_1fr] ${
-                    isSelected ? "bg-[#222834]" : "bg-[#181c24] hover:bg-[#1d222b]"
+                    isSelected ? "border-l-2 border-[#c4474f] bg-[#292329]" : "border-l-2 border-transparent bg-[#181c24] hover:bg-[#1d222b]"
                   }`}
                 >
                   {/* Channel Strip Header */}
@@ -1829,7 +1829,7 @@ export function AudioStudioClient({
       </div>
 
       {/* PRO DSP CONSOLE RACK TABS */}
-      <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
+      <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
           <div className="flex flex-wrap items-center gap-1">
             {(
