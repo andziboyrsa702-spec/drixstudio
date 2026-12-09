@@ -757,7 +757,7 @@ export function LiveStudioClient({
     persistScenePresets([...scenePresets, preset]);
     setSelectedScenePresetId(preset.id);
     setScenePresetName("");
-    setStatus(`Scene preset “${name}” saved in this browser.`);
+    setStatus(`Scene preset “${name}” saved locally and syncing to your DRIX account.`);
   }
 
   function loadScenePreset() {
@@ -1370,13 +1370,13 @@ export function LiveStudioClient({
             aria-label="RTMP ingest URL and stream key"
             className="h-9 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-3 text-[11px] text-white"
           />
-          {rtmpOutputLive ? (
+          {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
             <button type="button" onClick={stopRtmpOutput} className="h-9 rounded bg-[#8f343a] px-4 text-[11px] font-semibold text-white">Stop Output</button>
           ) : (
             <button type="button" onClick={() => void startRtmpOutput()} disabled={rtmpOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{rtmpOutputStarting ? "Starting…" : "Start RTMP Output"}</button>
           )}
         </div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Publishes the Program canvas and shared audio mix. The ingest URL stays in memory and is not saved to scene presets. Use a private stream key and stop output before leaving the studio.</p>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Publishes the Program canvas and shared audio mix. Automatic recovery retries up to six times with exponential backoff and creates a fresh WebM/FFmpeg session each time. Live telemetry reports FFmpeg egress bitrate, encoded frames, estimated frame shortfall and dropped input chunks. The ingest URL stays in memory and is not saved to scene presets.</p>
       </div>
 
       {/* MAIN BROADCAST SWITCHER LAYOUT */}
