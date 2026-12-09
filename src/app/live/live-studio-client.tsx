@@ -653,7 +653,88 @@ export function LiveStudioClient({
     } catch {
       setStatus("Unable to save scenes in this browser. Check available local storage.");
     }
-  }, []);
+
+    void (async () => {
+      try {
+        const supabase = createClient();
+        const rows = next.map(preset => ({
+          id: preset.id,
+          owner_id: userId,
+          project_id: targetProjectId || null,
+          name: preset.name,
+          preset
+        }));
+        if (rows.length) {
+          const { error } = await supabase.from("live_scene_presets").upsert(rows, { onConflict: "id" });
+          if (error) throw error;
+        }
+      } catch (error) {
+        setStatus(`Scene saved locally; cloud sync unavailable: ${error instanceof Error ? error.message : "Supabase error"}`);
+      }
+    })();
+  }, [targetProjectId, userId]);
+
+  useEffect(() => {
+    let active = true;
+    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
+    void (async () => {
+      let localPresets: ScenePreset[] = [];
+      try {
+        const cached = window.localStorage.getItem("drix-live-scene-presets");
+        if (cached) localPresets = JSON.parse(cached) as ScenePreset[];
+      } catch {}
+
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("live_scene_presets")
+          .select("id,preset")
+          .eq("owner_id", userId)
+          .order("updated_at", { ascending: true });
+        if (error) throw error;
+        if (!active) return;
+        const cloudPresets = (data ?? []).map(row => row.preset as ScenePreset);
+        if (cloudPresets.length) {
+          setScenePresets(cloudPresets);
+          window.localStorage.setItem("drix-live-scene-presets", JSON.stringify(cloudPresets));
+        } else if (localPresets.length) {
+          persistScenePresets(localPresets);
+        }
+        channel = supabase
+          .channel(`live-scenes-${userId}`)
+          .on("postgres_changes", {
+            event: "*",
+            schema: "public",
+            table: "live_scene_presets",
+            filter: `owner_id=eq.${userId}`
+          }, payload => {
+            if (!active) return;
+            if (payload.eventType === "DELETE") {
+              const deletedId = (payload.old as { id?: string }).id;
+              if (deletedId) setScenePresets(current => current.filter(item => item.id !== deletedId));
+              return;
+            }
+            const row = payload.new as { preset?: ScenePreset };
+            if (row.preset) {
+              setScenePresets(current => {
+                const without = current.filter(item => item.id !== row.preset?.id);
+                const next = [...without, row.preset as ScenePreset];
+                try { window.localStorage.setItem("drix-live-scene-presets", JSON.stringify(next)); } catch {}
+                return next;
+              });
+            }
+          })
+          .subscribe();
+      } catch (error) {
+        if (active && localPresets.length) setScenePresets(localPresets);
+        if (active) setStatus(`Using local scene presets; cloud sync unavailable: ${error instanceof Error ? error.message : "Supabase error"}`);
+      }
+    })();
+    return () => {
+      active = false;
+      if (channel) void createClient().removeChannel(channel);
+    };
+  }, [persistScenePresets, userId]);
 
   function saveCurrentScenePreset() {
     const name = scenePresetName.trim();
@@ -689,12 +770,20 @@ export function LiveStudioClient({
     setStatus(`Loaded scene preset “${preset.name}”.`);
   }
 
-  function deleteScenePreset() {
+  async function deleteScenePreset() {
     if (!selectedScenePresetId) return;
-    const next = scenePresets.filter(item => item.id !== selectedScenePresetId);
+    const deletedId = selectedScenePresetId;
+    const next = scenePresets.filter(item => item.id !== deletedId);
     persistScenePresets(next);
     setSelectedScenePresetId("");
-    setStatus("Scene preset deleted.");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("live_scene_presets").delete().eq("id", deletedId).eq("owner_id", userId);
+      if (error) throw error;
+      setStatus("Scene preset deleted and synchronized.");
+    } catch {
+      setStatus("Scene preset removed locally; cloud deletion could not be confirmed.");
+    }
   }
 
   // DRIX Switcher Hotkeys: 1-8 switch scenes, Shift+1-8 queue Preview, Space = Take Preview -> Program
