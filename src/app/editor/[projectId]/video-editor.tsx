@@ -359,7 +359,7 @@ export function VideoEditor({
           .sort((left, right) => left.startTime - right.startTime);
         return activeOnTrack[activeOnTrack.length - 1];
       })
-      .filter((clip): clip is TimelineClip => Boolean(clip) && clip.id !== selectedId);
+      .filter((clip): clip is TimelineClip => clip !== undefined && clip.id !== selectedId);
   }, [clips, sequenceTime, selectedId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
   useEffect(() => {
