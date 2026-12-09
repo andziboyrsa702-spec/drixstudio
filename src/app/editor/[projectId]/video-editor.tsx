@@ -1333,6 +1333,43 @@ export function VideoEditor({
       } else if (e.key.toLowerCase() === "s" && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         splitAtPlayhead();
+      } else if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        splitAtPlayhead();
+      } else if (e.key.toLowerCase() === "i" && !e.ctrlKey && !e.metaKey && selected) {
+        e.preventDefault();
+        if (clipTime < selected.trimEnd - 0.1) {
+          updateSelectedClip({ trimStart: Number(clipTime.toFixed(2)) });
+          setStatus(`Marked In point at ${formatTimecode(clipTime, fps)}`);
+        }
+      } else if (e.key.toLowerCase() === "o" && !e.ctrlKey && !e.metaKey && selected) {
+        e.preventDefault();
+        if (clipTime > selected.trimStart + 0.1) {
+          updateSelectedClip({ trimEnd: Number(clipTime.toFixed(2)) });
+          setStatus(`Marked Out point at ${formatTimecode(clipTime, fps)}`);
+        }
+      } else if (e.key.toLowerCase() === "k" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        videoRef.current?.pause();
+        musicAudioRef.current?.pause();
+        setPlaying(false);
+        setPlaybackRate(1);
+      } else if (e.key.toLowerCase() === "l" && !e.ctrlKey && !e.metaKey && selected) {
+        e.preventDefault();
+        const nextRate = playing ? (playbackRate === 1 ? 2 : playbackRate === 2 ? 4 : 1) : 1;
+        setPlaybackRate(nextRate);
+        if (!playing) {
+          void videoRef.current?.play().then(() => setPlaying(true)).catch(() => {});
+        }
+        setStatus(`Shuttle forward ${nextRate}× (J/K/L)`);
+      } else if (e.key.toLowerCase() === "j" && !e.ctrlKey && !e.metaKey && selected) {
+        e.preventDefault();
+        if (videoRef.current) {
+          const prevT = Math.max(selected.trimStart, videoRef.current.currentTime - 2);
+          videoRef.current.currentTime = prevT;
+          setClipTime(prevT);
+        }
+        setStatus("Shuttle back 2s (J/K/L)");
       } else if (e.key.toLowerCase() === "m") {
         e.preventDefault();
         addMarkerAtPlayhead();
@@ -2063,6 +2100,29 @@ export function VideoEditor({
                         className="accent-white"
                       />
                     </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { label: "Smooth Zoom In", startScale: 100, endScale: 118, endX: 0, endY: 0 },
+                        { label: "Ken Burns Drift", startScale: 108, endScale: 122, endX: 6, endY: -3 },
+                        { label: "Punch-In Hook", startScale: 100, endScale: 132, endX: 0, endY: -4 },
+                        { label: "Slow Pull Out", startScale: 120, endScale: 100, endX: 0, endY: 0 }
+                      ].map(p => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => {
+                            updateSelectedClip({
+                              transform: { ...selected.transform, scale: p.startScale, x: 0, y: 0 },
+                              keyframes: { enabled: true, endScale: p.endScale, endX: p.endX, endY: p.endY }
+                            });
+                            setStatus(`Applied motion preset: ${p.label}`);
+                          }}
+                          className="studio-keycap rounded px-2 py-1 text-left text-[10.5px] text-[#d6d6d6] hover:text-white cursor-pointer"
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
                     {selected.keyframes.enabled && (
                       <div className="space-y-2 rounded-md border border-[#242424] bg-[#161616] p-2.5">
                         <label className="block space-y-1">

@@ -17,6 +17,7 @@ import {
   Play,
   Plus,
   Power,
+  Repeat,
   RotateCcw,
   Save,
   Scissors,
@@ -204,6 +205,9 @@ export function AudioStudioClient({
 
   // Transport & Live Mic Recording
   const [playing, setPlaying] = useState(false);
+  const [loopEnabled, setLoopEnabled] = useState(false);
+  const [metronomeOn, setMetronomeOn] = useState(false);
+  const [bpm, setBpm] = useState(120);
   const [playhead, setPlayhead] = useState(0);
   const [loadingAsset, setLoadingAsset] = useState(false);
   const [recordingMic, setRecordingMic] = useState(false);
@@ -793,12 +797,13 @@ export function AudioStudioClient({
       let lastUiUpdate = 0;
 
       const tick = (nowMs: number) => {
-        const elapsed = startOffsetRef.current + (ctx.currentTime - startWallRef.current);
-        if (elapsed >= duration) {
+        const rawElapsed = startOffsetRef.current + (ctx.currentTime - startWallRef.current);
+        if (!loopEnabled && rawElapsed >= duration) {
           setPlayhead(0);
           stopPlayback();
           return;
         }
+        const elapsed = loopEnabled && duration > 0 ? rawElapsed % duration : rawElapsed;
 
         const anL = analyserLRef.current;
         const anR = analyserRRef.current;
@@ -929,7 +934,7 @@ export function AudioStudioClient({
 
       rafRef.current = requestAnimationFrame(tick);
     },
-    [eqBands, stopPlayback]
+    [eqBands, loopEnabled, stopPlayback]
   );
 
   const handleTogglePlay = useCallback(async () => {
@@ -1002,7 +1007,14 @@ export function AudioStudioClient({
         gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + delay + playLen);
       }
 
-      src.start(ctx.currentTime + delay, startInClip, playLen);
+      if (loopEnabled) {
+        src.loop = true;
+        src.loopStart = track.trimStart;
+        src.loopEnd = Math.max(track.trimStart + 0.1, track.trimEnd);
+        src.start(ctx.currentTime + delay, startInClip);
+      } else {
+        src.start(ctx.currentTime + delay, startInClip, playLen);
+      }
       sources.push(src);
     }
 
@@ -1015,6 +1027,7 @@ export function AudioStudioClient({
   }, [
     buildProcessingGraph,
     getAudioContext,
+    loopEnabled,
     playhead,
     playing,
     startTelemetryLoop,
@@ -1063,6 +1076,60 @@ export function AudioStudioClient({
   }, [playing, tracks]);
 
   useEffect(() => () => stopPlayback(), [stopPlayback]);
+
+  // Synthesized Web Audio BPM Metronome Click Track (Accented Beat 1 + Beats 2-4)
+  useEffect(() => {
+    if (!metronomeOn || (!playing && !recordingMic)) return;
+    const ctx = getAudioContext();
+    let beat = 0;
+    const triggerClick = () => {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = beat % 4 === 0 ? 1320 : 880;
+      gain.gain.setValueAtTime(beat % 4 === 0 ? 0.22 : 0.13, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+      beat += 1;
+    };
+    triggerClick();
+    const intervalMs = Math.max(220, Math.round(60000 / Math.max(40, Math.min(220, bpm))));
+    const id = setInterval(triggerClick, intervalMs);
+    return () => clearInterval(id);
+  }, [metronomeOn, playing, recordingMic, bpm, getAudioContext]);
+
+  // Pro DAW Keyboard Shortcuts (Space = Play/Pause, L = Loop, B = A/B Bypass)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        void handleTogglePlay();
+      } else if (e.key.toLowerCase() === "l" && !e.ctrlKey && !e.metaKey) {
+        setLoopEnabled(v => !v);
+      } else if (e.key.toLowerCase() === "b" && !e.ctrlKey && !e.metaKey) {
+        setBypassAll(v => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleTogglePlay]);
+
+  function handleResetAllEffects() {
+    setEqBands(EQ_PRESETS.flat.bands.map(b => ({ ...b })));
+    setActiveEqPreset("flat");
+    setDynamics({ ...DEFAULT_DYNAMICS });
+    setFxRack(DEFAULT_FX_RACK.map(s => ({ ...s, enabled: false })));
+    setMastering({ ...DEFAULT_MASTERING });
+    setFormantShift(0);
+    setBypassAll(false);
+    setStatus("All EQ, Dynamics, FX, and Master processors reset to pure dry passthrough.");
+  }
 
   // Apply real non-blocking chunked pitch correction to active track (never freezes UI)
   async function handleApplyPitchCorrection() {
@@ -1362,6 +1429,48 @@ export function AudioStudioClient({
             }`}
           >
             <Wand2 className="h-3.5 w-3.5" /> Auto-Tune
+          </button>
+          <button
+            type="button"
+            onClick={() => setLoopEnabled(v => !v)}
+            className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
+              loopEnabled
+                ? "border-[#f2f2f2] bg-[#f2f2f2] text-[#0a0a0a]"
+                : "studio-keycap text-[#d8d8d8]"
+            }`}
+            title="Loop Playback (Hotkey: L)"
+          >
+            <Repeat className="h-3.5 w-3.5" /> Loop
+          </button>
+          <div className="flex items-center gap-1 rounded border border-[#2a2a2a] bg-[#0e0e0e] px-2 h-8">
+            <button
+              type="button"
+              onClick={() => setMetronomeOn(v => !v)}
+              className={`font-mono text-[10.5px] font-medium cursor-pointer ${
+                metronomeOn ? "text-[#e5484d]" : "text-[#8e8e8e] hover:text-white"
+              }`}
+              title="Toggle BPM Click Metronome"
+            >
+              {metronomeOn ? "CLICK ON" : "CLICK"}
+            </button>
+            <input
+              type="number"
+              min={40}
+              max={220}
+              value={bpm}
+              onChange={e => setBpm(Math.max(40, Math.min(220, Number(e.target.value) || 120)))}
+              aria-label="BPM"
+              className="w-11 bg-transparent text-right font-mono text-[11px] text-white focus:outline-none"
+            />
+            <span className="font-mono text-[9.5px] text-[#666]">BPM</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleResetAllEffects}
+            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#cfcfcf] cursor-pointer"
+            title="Reset all EQ, Dynamics, FX & Master to pure dry"
+          >
+            <RotateCcw className="h-3 w-3" /> Reset FX
           </button>
           <button
             type="button"

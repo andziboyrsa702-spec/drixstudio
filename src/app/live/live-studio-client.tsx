@@ -81,9 +81,12 @@ export function LiveStudioClient({
   const [peakLevel, setPeakLevel] = useState(0);
   const [clipping, setClipping] = useState(false);
 
-  // Switcher & Graphics
+  // Switcher & Graphics (OBS Studio Mode PVW -> PGM + Broadcast Bitrate/FPS)
   const [scene, setScene] = useState<SceneMode>("cam1");
+  const [previewScene, setPreviewScene] = useState<SceneMode>("cam2");
   const [transition, setTransition] = useState<TransitionType>("cut");
+  const [recFps, setRecFps] = useState<30 | 60>(30);
+  const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
   const [showLowerThird, setShowLowerThird] = useState(false);
   const [lowerThirdTitle, setLowerThirdTitle] = useState("DRIX STUDIO LIVE");
   const [lowerThirdSub, setLowerThirdSub] = useState("Multi-Camera Broadcast Feed");
@@ -375,10 +378,43 @@ export function LiveStudioClient({
     }
   }, [micGain, micMuted]);
 
-  function switchScene(next: SceneMode) {
-    if (transition === "fade") fadeAlphaRef.current = 0;
-    setScene(next);
-  }
+  const switchScene = useCallback(
+    (next: SceneMode, overrideTransition?: TransitionType) => {
+      const mode = overrideTransition ?? transition;
+      if (mode === "fade") fadeAlphaRef.current = 0;
+      setScene(next);
+    },
+    [transition]
+  );
+
+  const takePreviewToProgram = useCallback(
+    (overrideTransition?: TransitionType) => {
+      const prevPgm = scene;
+      switchScene(previewScene, overrideTransition);
+      setPreviewScene(prevPgm);
+    },
+    [previewScene, scene, switchScene]
+  );
+
+  // OBS / ATEM Hardware Hotkeys: 1-8 queue or switch scenes, Space = TAKE Preview -> Program
+  useEffect(() => {
+    const order: SceneMode[] = ["cam1", "cam2", "cam3", "cam4", "net", "split2", "quad4", "screen_pip"];
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const num = Number(e.key);
+      if (num >= 1 && num <= 8) {
+        const target = order[num - 1];
+        if (e.shiftKey) setPreviewScene(target);
+        else switchScene(target);
+      } else if (e.code === "Space") {
+        e.preventDefault();
+        takePreviewToProgram();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [switchScene, takePreviewToProgram]);
 
   // 1280×720 30fps Program Compositor + Live Audio Waveform Monitor
   useEffect(() => {
@@ -529,7 +565,7 @@ export function LiveStudioClient({
     const canvas = programCanvasRef.current;
     if (!canvas) return;
 
-    const stream = canvas.captureStream(30);
+    const stream = canvas.captureStream(recFps);
     if (micDestRef.current) {
       for (const track of micDestRef.current.stream.getAudioTracks()) {
         stream.addTrack(track);
@@ -539,7 +575,10 @@ export function LiveStudioClient({
     const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
       ? "video/webm;codecs=vp9,opus"
       : "video/webm";
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    const rec = new MediaRecorder(stream, {
+      mimeType: mime,
+      videoBitsPerSecond: recBitrateMbps * 1_000_000
+    });
     recorderRef.current = rec;
     rec.ondataavailable = e => {
       if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -554,7 +593,7 @@ export function LiveStudioClient({
     rec.start(500);
     setRecSeconds(0);
     setRecording(true);
-    setStatus("Recording live multi-camera program feed (1280×720 @ 30fps)…");
+    setStatus(`Recording live multi-camera program feed (1280×720 @ ${recFps}fps · ${recBitrateMbps} Mbps)…`);
     recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
   }
 
@@ -644,6 +683,27 @@ export function LiveStudioClient({
           >
             <RefreshCw className="h-3.5 w-3.5" /> Scan Cameras & Mics
           </button>
+          <select
+            value={recFps}
+            onChange={e => setRecFps(Number(e.target.value) as 30 | 60)}
+            disabled={recording}
+            aria-label="Recording FPS"
+            className="h-8 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 font-mono text-[11px] text-[#e0e0e0]"
+          >
+            <option value={30}>30 FPS</option>
+            <option value={60}>60 FPS</option>
+          </select>
+          <select
+            value={recBitrateMbps}
+            onChange={e => setRecBitrateMbps(Number(e.target.value) as 4 | 8 | 14)}
+            disabled={recording}
+            aria-label="Recording Bitrate"
+            className="h-8 rounded border border-[#2a2a2a] bg-[#0b0b0b] px-2 font-mono text-[11px] text-[#e0e0e0]"
+          >
+            <option value={4}>4 Mbps</option>
+            <option value={8}>8 Mbps HD</option>
+            <option value={14}>14 Mbps Studio</option>
+          </select>
         </div>
 
         <span className="truncate text-[11.5px] text-[#8a8a8a]">{status}</span>
@@ -687,33 +747,59 @@ export function LiveStudioClient({
               />
             </div>
 
-            {/* Hardware Switcher Scene Bus */}
-            <div className="border-t border-[#222222] bg-[#121212] p-3">
-              <div className="mb-2 flex items-center justify-between text-[10.5px] font-mono uppercase tracking-wider text-[#7f7f7f]">
-                <span>Program Switcher Bus (Live Tally)</span>
-                <span>Active: {scene.toUpperCase()}</span>
+            {/* Hardware Switcher PVW / PGM Bus + TAKE Bar */}
+            <div className="space-y-2.5 border-t border-[#222222] bg-[#121212] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono uppercase tracking-wider">
+                <span className="text-[#8a8a8a]">
+                  ATEM / OBS Bus · Hotkeys 1–8 · Space = TAKE
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[#30a46c]">PVW: {previewScene.toUpperCase()}</span>
+                  <span className="text-[#e5484d]">PGM: {scene.toUpperCase()}</span>
+                  <button
+                    type="button"
+                    onClick={() => takePreviewToProgram("cut")}
+                    className="h-7 rounded bg-[#f2f2f2] px-3 font-mono text-[10.5px] font-semibold text-[#0a0a0a] hover:bg-white cursor-pointer"
+                  >
+                    CUT TAKE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => takePreviewToProgram("fade")}
+                    className="studio-keycap h-7 rounded px-3 font-mono text-[10.5px] font-semibold text-white cursor-pointer"
+                  >
+                    AUTO FADE
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
                 {(
                   [
-                    ["cam1", "CAM 1"],
-                    ["cam2", "CAM 2"],
-                    ["cam3", "CAM 3"],
-                    ["cam4", "CAM 4"],
-                    ["net", "IP / NET"],
-                    ["split2", "2-UP"],
-                    ["quad4", "4-QUAD"],
-                    ["screen_pip", "SCR+PIP"]
+                    ["cam1", "1 · CAM 1"],
+                    ["cam2", "2 · CAM 2"],
+                    ["cam3", "3 · CAM 3"],
+                    ["cam4", "4 · CAM 4"],
+                    ["net", "5 · IP/NET"],
+                    ["split2", "6 · 2-UP"],
+                    ["quad4", "7 · 4-QUAD"],
+                    ["screen_pip", "8 · SCR+PIP"]
                   ] as const
                 ).map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => switchScene(id)}
-                    className={`h-9 rounded font-mono text-[11px] font-medium transition-colors cursor-pointer ${
+                    onContextMenu={e => {
+                      e.preventDefault();
+                      setPreviewScene(id);
+                    }}
+                    title="Click to cut live (PGM) · Right-click or Shift+1–8 to queue Preview (PVW)"
+                    className={`h-9 rounded font-mono text-[10.5px] font-medium transition-colors cursor-pointer ${
                       scene === id
                         ? "border border-[#e5484d] bg-[#e5484d] text-white"
-                        : "studio-keycap text-[#d0d0d0]"
+                        : previewScene === id
+                          ? "border border-[#30a46c] bg-[#12261c] text-[#8fd9b2]"
+                          : "studio-keycap text-[#d0d0d0]"
                     }`}
                   >
                     {label}

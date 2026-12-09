@@ -111,7 +111,30 @@ export function PodcastStudioClient({
   const [playhead, setPlayhead] = useState(0);
   const [cuts, setCuts] = useState<SwitchCut[]>([]);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("Assign camera feeds or run Voice-Activity Auto-Switch.");
+  const [status, setStatus] = useState("Assign camera feeds or run Voice-Activity Auto-Switch. Press 1/2/3 to cut angles live.");
+
+  // Persist podcast cut list per project so navigating to Audio Studio never erases cuts
+  useEffect(() => {
+    if (!projectId) return;
+    try {
+      const raw = localStorage.getItem(`drix_podcast_cuts_${projectId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SwitchCut[];
+        if (Array.isArray(parsed)) setCuts(parsed);
+      }
+    } catch {
+      // ignore
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId || cuts.length === 0) return;
+    try {
+      localStorage.setItem(`drix_podcast_cuts_${projectId}`, JSON.stringify(cuts));
+    } catch {
+      // ignore
+    }
+  }, [projectId, cuts]);
 
   useEffect(() => {
     setCameras(prev =>
@@ -327,7 +350,7 @@ export function PodcastStudioClient({
   return (
     <div className="mx-auto max-w-[1380px] space-y-5">
       {/* Top Switcher Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#222222] bg-[#121212] px-4 py-3">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#242424] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={projectId}

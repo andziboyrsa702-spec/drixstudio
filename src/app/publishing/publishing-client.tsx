@@ -101,7 +101,7 @@ export function PublishingClient({
   return (
     <div className="mx-auto max-w-[1380px] space-y-5">
       {/* Platform API Connection Matrix */}
-      <section className="rounded-xl border border-[#222222] bg-[#121212] p-4">
+      <section className="studio-panel rounded-xl border border-[#242424] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[13.5px] font-medium text-white">Distribution channels</h2>
@@ -163,7 +163,7 @@ export function PublishingClient({
       <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
         {/* Left: Validated Exports + Thumbnail Frame Capture */}
         <div className="space-y-5">
-          <section className="rounded-xl border border-[#222222] bg-[#121212]">
+          <section className="studio-panel rounded-xl border border-[#242424]">
             <div className="border-b border-[#1f1f1f] px-4 py-3">
               <h2 className="text-[13.5px] font-medium text-white">
                 Validated master exports ({exportsList.length})
@@ -219,7 +219,7 @@ export function PublishingClient({
           </section>
 
           {selectedExport?.downloadUrl && (
-            <section className="rounded-xl border border-[#222222] bg-[#121212] p-4 space-y-3">
+            <section className="studio-panel rounded-xl border border-[#242424] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[13px] font-medium text-white">Thumbnail frame selector</span>
                 <button
@@ -259,7 +259,7 @@ export function PublishingClient({
         </div>
 
         {/* Right: Metadata & Release Package Composer */}
-        <section className="rounded-xl border border-[#222222] bg-[#121212] p-5 space-y-4">
+        <section className="studio-panel rounded-xl border border-[#242424] p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[#1f1f1f] pb-3">
             <div className="flex items-center gap-2">
               <Send className="h-4 w-4 text-[#a1a1a1]" />

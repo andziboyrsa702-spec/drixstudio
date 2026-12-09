@@ -448,7 +448,7 @@ export function MediaLibraryClient({
   return (
     <div className="mx-auto max-w-[1380px] space-y-6">
       {/* Resumable Ingest Dropzone */}
-      <section className="rounded-xl border border-[#222222] bg-[#121212] p-5">
+      <section className="studio-panel rounded-xl border border-[#242424] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[14px] font-medium text-white">Upload media</h2>
