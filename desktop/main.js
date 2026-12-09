@@ -338,7 +338,7 @@ let rtmpStopping = false;
 let rtmpWriteBlocked = false;
 let rtmpLastError = "";
 let rtmpStatsTimer = null;
-let rtmpStats = { bytesSent: 0, droppedChunks: 0, lastBytes: 0, lastAt: 0 };
+let rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: 0, lastAt: 0 };
 
 function sendRtmpStatus(state, detail = "") {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -358,7 +358,8 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
   rtmpLastError = "";
   return await new Promise(resolve => {
     const child = spawn("ffmpeg", [
-      "-hide_banner", "-loglevel", "info",
+      "-hide_banner", "-loglevel", "warning",
+      "-progress", "pipe:2", "-stats_period", "2",
       "-fflags", "+genpts",
       "-f", "webm", "-i", "pipe:0",
       "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
@@ -391,6 +392,16 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
       for (const raw of chunks) {
         const message = raw.trim();
         if (!message) continue;
+        if (message.startsWith("total_size=")) {
+          const size = Number(message.slice("total_size=".length));
+          if (Number.isFinite(size) && size >= 0) rtmpStats.outputBytes = size;
+          continue;
+        }
+        if (message.startsWith("frame=")) {
+          const frames = Number(message.slice("frame=".length));
+          if (Number.isFinite(frames) && frames >= 0) rtmpStats.outputFrames = frames;
+          continue;
+        }
         const lower = message.toLowerCase();
         if (/connection refused|connection reset|broken pipe|timed out|failed to|error opening|server error|403 forbidden|401 unauthorized/.test(lower)) {
           rtmpLastError = message.slice(-500);
@@ -412,10 +423,12 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
         if (rtmpProcess !== child) return;
         const now = Date.now();
         const elapsed = Math.max(1, now - rtmpStats.lastAt);
-        const delta = Math.max(0, rtmpStats.bytesSent - rtmpStats.lastBytes);
-        const kbps = Math.round((delta * 8) / elapsed);
-        sendRtmpStatus("stats", `Throughput ${kbps} kbps · ${rtmpStats.droppedChunks} dropped chunks · ${(rtmpStats.bytesSent / (1024 * 1024)).toFixed(1)} MB sent`);
-        rtmpStats.lastBytes = rtmpStats.bytesSent;
+        const delta = Math.max(0, rtmpStats.outputBytes - rtmpStats.lastOutputBytes);
+        const egressKbps = Math.round((delta * 8) / elapsed);
+        const expectedFrames = Math.floor(((now - rtmpStats.startedAt) / 1000) * 30);
+        const estimatedFrameShortfall = Math.max(0, expectedFrames - rtmpStats.outputFrames);
+        sendRtmpStatus("stats", `FFmpeg egress ~${egressKbps} kbps · encoded ${rtmpStats.outputFrames} frames · estimated frame shortfall ${estimatedFrameShortfall} · dropped input chunks ${rtmpStats.droppedChunks}`);
+        rtmpStats.lastOutputBytes = rtmpStats.outputBytes;
         rtmpStats.lastAt = now;
       }, 2000);
       if (!startupSettled) {
