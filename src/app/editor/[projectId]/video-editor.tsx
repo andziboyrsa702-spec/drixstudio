@@ -1085,7 +1085,7 @@ export function VideoEditor({
     const targetClip = clips.find(c => c.id === match.id);
     if (!targetClip) return;
     const localOffset = (safeTarget - match.start) * (targetClip.speed || 1);
-    const localTime = Math.min(targetClip.trimEnd, targetClip.trimStart + localOffset);
+    const localTime = Math.max(targetClip.trimStart, Math.min(targetClip.trimEnd, targetClip.trimStart + localOffset));
     if (targetClip.id !== selectedId) setSelectedId(targetClip.id);
     if (videoRef.current && targetClip.id === selectedId) {
       videoRef.current.currentTime = localTime;
@@ -1236,7 +1236,7 @@ export function VideoEditor({
     const localAudioIsLinear = !trackState.a1Muted && !trackState.a2Muted && musicTracks.length <= 1 && musicTracks.every(track =>
       (track.trackId ?? "A2") === "A2" && track.startTime <= 0.04 && track.duration >= expectedStart
     );
-    const localOverlayIsLinear = overlays.every(layer => layer.startTime <= 0.04 && layer.endTime >= expectedStart);
+    const localOverlayIsLinear = (trackState.v2Visible || overlays.length === 0) && overlays.every(layer => layer.startTime <= 0.04 && layer.endTime >= expectedStart);
     if (!localVideoIsLinear || !localAudioIsLinear || !localOverlayIsLinear) {
       setStatus("This timeline uses layered tracks or non-linear placement. Use Cloud FFmpeg Export to preserve the full arrangement.");
       setInspectorTab("deliver");
