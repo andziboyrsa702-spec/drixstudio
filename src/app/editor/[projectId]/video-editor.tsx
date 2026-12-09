@@ -1484,7 +1484,7 @@ export function VideoEditor({
             <ArrowLeft className="h-3 w-3" />
             <span className="hidden sm:inline">Projects</span>
           </Link>
-          <div className="h-4 w-px bg-[#2e3647]" />
+          <div className="h-4 w-px bg-[#33272c]" />
           <select
             value={projectId}
             onChange={e => router.push(`/editor/${e.target.value}`)}
@@ -1521,7 +1521,7 @@ export function VideoEditor({
               onClick={() => setInspectorTab(tab.id)}
               className={`rounded px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
                 inspectorTab === tab.id
-                  ? "bg-[#2e3647] text-white"
+                  ? "bg-[#33272c] text-white"
                   : "text-[#7a7a7a] hover:text-[#cccccc]"
               }`}
             >
@@ -1579,7 +1579,7 @@ export function VideoEditor({
             type="button"
             onClick={() => setInspectorTab("deliver")}
             disabled={clips.length === 0}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#2563eb] px-3 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-35 cursor-pointer"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#b83b44] px-3 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-35 cursor-pointer"
           >
             <Video className="h-3.5 w-3.5" />
             Export
@@ -1717,7 +1717,7 @@ export function VideoEditor({
                   }}
                   className={`rounded px-1.5 py-0.5 font-mono text-[10.5px] cursor-pointer ${
                     aspectRatio === ratio
-                      ? "bg-[#2563eb] font-semibold text-white hover:bg-[#3b82f6]"
+                      ? "bg-[#b83b44] font-semibold text-white hover:bg-[#ca4a53]"
                       : "text-[#787878] hover:text-[#dcdcdc]"
                   }`}
                 >
@@ -1729,7 +1729,7 @@ export function VideoEditor({
                 onClick={() => setCompareGrade(v => !v)}
                 className={`ml-1 rounded border px-1.5 py-0.5 font-mono text-[10px] cursor-pointer ${
                   compareGrade
-                    ? "border-[#3b82f6] bg-[#2e3647] text-white"
+                    ? "border-[#ca4a53] bg-[#33272c] text-white"
                     : "border-[#323a4b] text-[#787878] hover:text-white"
                 }`}
                 title="Split-screen Raw vs. Graded comparison"
@@ -1926,7 +1926,7 @@ export function VideoEditor({
                 onClick={togglePlay}
                 disabled={!selected}
                 aria-label={playing ? "Pause" : "Play"}
-                className="flex h-7 w-8 items-center justify-center rounded-md bg-[#2563eb] text-white hover:bg-[#3b82f6] disabled:opacity-30 cursor-pointer"
+                className="flex h-7 w-8 items-center justify-center rounded-md bg-[#b83b44] text-white hover:bg-[#ca4a53] disabled:opacity-30 cursor-pointer"
               >
                 {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
               </button>
@@ -2136,7 +2136,7 @@ export function VideoEditor({
                           transform: { ...selected.transform, flipH: e.target.checked }
                         })
                       }
-                      className="accent-[#3b82f6]"
+                      className="accent-[#ca4a53]"
                     />
                   </label>
 
@@ -2152,7 +2152,7 @@ export function VideoEditor({
                             keyframes: { ...selected.keyframes, enabled: e.target.checked }
                           })
                         }
-                        className="accent-[#3b82f6]"
+                        className="accent-[#ca4a53]"
                       />
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -2246,7 +2246,7 @@ export function VideoEditor({
                             chromaKey: { ...selected.chromaKey, enabled: e.target.checked }
                           })
                         }
-                        className="accent-[#3b82f6]"
+                        className="accent-[#ca4a53]"
                       />
                     </label>
                     {selected.chromaKey.enabled && (
@@ -2354,7 +2354,7 @@ export function VideoEditor({
                         }
                         className={`rounded-md border px-2.5 py-1.5 text-left text-[11px] cursor-pointer ${
                           selected.color.preset === presetName
-                            ? "border-[#3b82f6] bg-[#2e3647] text-white"
+                            ? "border-[#ca4a53] bg-[#33272c] text-white"
                             : "border-[#2c3442] bg-[#202530] text-[#8a8a8a] hover:text-white"
                         }`}
                       >
@@ -2489,7 +2489,7 @@ export function VideoEditor({
                           type="checkbox"
                           checked={muteVideoOnDetach}
                           onChange={e => setMuteVideoOnDetach(e.target.checked)}
-                          className="accent-[#3b82f6]"
+                          className="accent-[#ca4a53]"
                         />
                       </label>
                       <div className="grid grid-cols-2 gap-1.5">
@@ -2497,7 +2497,7 @@ export function VideoEditor({
                           type="button"
                           disabled={extractingAudio}
                           onClick={() => void handleExtractAudioFromClip(true)}
-                          className="h-8 rounded-md bg-[#2563eb] px-2 text-[11px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-50 cursor-pointer"
+                          className="h-8 rounded-md bg-[#b83b44] px-2 text-[11px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-50 cursor-pointer"
                         >
                           {extractingAudio ? "Extracting…" : "Detach to A2 & Library"}
                         </button>
@@ -2589,7 +2589,7 @@ export function VideoEditor({
                             );
                             setDirty(true);
                           }}
-                          className="accent-[#3b82f6]"
+                          className="accent-[#ca4a53]"
                         />
                       </label>
                     </div>
@@ -2679,7 +2679,7 @@ export function VideoEditor({
                   <button
                     type="button"
                     onClick={addCaptionAtPlayhead}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#2563eb] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md bg-[#b83b44] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
                   >
                     <Plus className="h-3 w-3" /> Add cue
                   </button>
@@ -2741,7 +2741,7 @@ export function VideoEditor({
                       onClick={() => setCaptionStyle(s => ({ ...s, position: pos }))}
                       className={`rounded-md border py-1 text-[11px] capitalize cursor-pointer ${
                         captionStyle.position === pos
-                          ? "border-[#3b82f6] bg-[#2e3647] text-white"
+                          ? "border-[#ca4a53] bg-[#33272c] text-white"
                           : "border-[#2c3442] bg-[#202530] text-[#808080]"
                       }`}
                     >
@@ -2905,7 +2905,7 @@ export function VideoEditor({
                           <button
                             type="button"
                             onClick={applyAutoCut}
-                            className="flex h-8 w-full items-center justify-center rounded-md bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                            className="flex h-8 w-full items-center justify-center rounded-md bg-[#b83b44] text-[12px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
                           >
                             Apply auto-cut (reversible)
                           </button>
@@ -3030,7 +3030,7 @@ export function VideoEditor({
                     type="button"
                     onClick={() => void runLocalBakedExport()}
                     disabled={localRendering || clips.length === 0}
-                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-35 cursor-pointer"
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#b83b44] text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-35 cursor-pointer"
                   >
                     <Video className="h-3.5 w-3.5" />
                     {localRendering ? `Rendering (${localProgress}%)…` : "Render edited video now"}
@@ -3197,7 +3197,7 @@ export function VideoEditor({
               onClick={() => setSnapEnabled(s => !s)}
               className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[11.5px] cursor-pointer ${
                 snapEnabled
-                  ? "border-[#555555] bg-[#2e3647] text-white"
+                  ? "border-[#555555] bg-[#33272c] text-white"
                   : "border-[#343d4f] bg-[#262d3a] text-[#757575]"
               }`}
             >
