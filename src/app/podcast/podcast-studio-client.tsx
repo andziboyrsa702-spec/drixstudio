@@ -425,7 +425,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={saving || !projectVideos.length}
             onClick={() => void sendToVideoEditor()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
             {saving ? "Saving…" : "Send to Video Editor"}
@@ -447,7 +447,7 @@ export function PodcastStudioClient({
                   onClick={() => setShowLowerThird(v => !v)}
                   className={`rounded border px-2 py-0.5 cursor-pointer ${
                     showLowerThird
-                      ? "border-[#3b82f6] text-white"
+                      ? "border-[#ca4a53] text-white"
                       : "border-[#374053] text-[#707070]"
                   }`}
                 >
@@ -525,7 +525,7 @@ export function PodcastStudioClient({
                   type="button"
                   disabled={!activeVideoAsset}
                   onClick={togglePlay}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#2563eb] px-3.5 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-35 cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#b83b44] px-3.5 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-35 cursor-pointer"
                 >
                   {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                   {playing ? "Pause" : "Play"}
