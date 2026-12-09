@@ -237,6 +237,18 @@ export function LiveStudioClient({
   );
 
   useEffect(() => {
+    const desktop = (window as Window & {
+      drixDesktop?: { onRtmpStatus?: (callback: (message: string) => void) => () => void };
+    }).drixDesktop;
+    const unsubscribe = desktop?.onRtmpStatus?.(message => {
+      if (message.toLowerCase().includes("error") || message.toLowerCase().includes("failed")) {
+        setStatus(`RTMP: ${message}`);
+      }
+    });
+    return () => unsubscribe?.();
+  }, []);
+
+  useEffect(() => {
     void scanDevices(false);
     const onChange = () => void scanDevices(false);
     navigator.mediaDevices?.addEventListener?.("devicechange", onChange);
@@ -861,6 +873,7 @@ export function LiveStudioClient({
         startRtmpOutput: (url: string) => Promise<{ ok: boolean; error?: string }>;
         writeRtmpChunk: (chunk: ArrayBuffer) => void;
         stopRtmpOutput: () => Promise<{ ok: boolean }>;
+        onRtmpStatus?: (callback: (message: string) => void) => () => void;
       };
     }).drixDesktop;
     if (!desktop?.startRtmpOutput) {
@@ -893,6 +906,7 @@ export function LiveStudioClient({
       };
       recorder.onstop = () => {
         void rtmpWriteQueueRef.current.finally(async () => {
+          rtmpRecorderRef.current?.stream.getTracks().forEach(track => track.stop());
           await desktop.stopRtmpOutput();
           setRtmpOutputLive(false);
           setStatus("RTMP output stopped.");
@@ -913,7 +927,6 @@ export function LiveStudioClient({
   function stopRtmpOutput() {
     if (rtmpRecorderRef.current?.state === "recording") {
       rtmpRecorderRef.current.stop();
-      rtmpRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       rtmpRecorderRef.current = null;
     }
   }
