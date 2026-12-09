@@ -1739,7 +1739,7 @@ export function AudioStudioClient({
                               <span>POST-FADER STEREO PEAK</span>
                               <span className={`tabular-nums ${peak >= 0.98 ? "text-[#ef6b70]" : "text-[#d4dbe5]"}`}>{peakDb} dBFS</span>
                             </div>
-                            {(["L", "R"] as const).map((channel, channelIndex) => {
+                            {(["L", "R"] as const).map(channel => {
                               const value = channel === "L" ? levels.left : levels.right;
                               return (
                                 <div key={channel} className="flex items-center gap-2">
