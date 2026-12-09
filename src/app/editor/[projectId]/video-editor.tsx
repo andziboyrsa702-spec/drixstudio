@@ -80,7 +80,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements } from "@/lib/timeline-engine";
+import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -721,8 +721,11 @@ export function VideoEditor({
   function removeSelected() {
     if (!selected || trackState.v1Locked) return;
     const idx = clips.findIndex(c => c.id === selected.id);
-    const next = clips.filter(c => c.id !== selected.id);
-    commit(next, next[Math.min(idx, next.length - 1)]?.id ?? "", "Removed clip");
+    const next = rippleDeletePlacement(clips.map(c => ({
+      ...c,
+      duration: Math.max(0.1, (c.trimEnd - c.trimStart) / (c.speed || 1))
+    })), selected.id).map(({ duration: _duration, ...clip }) => clip);
+    commit(next, next[Math.min(idx, next.length - 1)]?.id ?? "", "Ripple deleted clip");
   }
 
   function moveSelected(dir: -1 | 1) {
