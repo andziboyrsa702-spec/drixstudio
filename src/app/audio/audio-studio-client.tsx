@@ -467,6 +467,7 @@ export function AudioStudioClient({
     dspTailRef.current = null;
     meterTapRef.current = null;
     trackNodesRef.current.clear();
+    setTrackLevels({});
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     setPlaying(false);
   }, []);
