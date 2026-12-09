@@ -1234,7 +1234,8 @@ export function VideoEditor({
     const localAudioIsLinear = musicTracks.length <= 1 && musicTracks.every(track =>
       (track.trackId ?? "A2") === "A2" && track.startTime <= 0.04 && track.duration >= expectedStart
     );
-    if (!localVideoIsLinear || !localAudioIsLinear) {
+    const localOverlayIsLinear = overlays.every(layer => layer.startTime <= 0.04 && layer.endTime >= expectedStart);
+    if (!localVideoIsLinear || !localAudioIsLinear || !localOverlayIsLinear) {
       setStatus("This timeline uses layered tracks or non-linear placement. Use Cloud FFmpeg Export to preserve the full arrangement.");
       setInspectorTab("deliver");
       return;
