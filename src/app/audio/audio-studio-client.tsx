@@ -180,6 +180,7 @@ export function AudioStudioClient({
     () => assets.find(a => a.project_id === initialProjectId)?.id ?? assets[0]?.id ?? ""
   );
   const [tracks, setTracks] = useState<DawTrack[]>([]);
+  const [trackLevels, setTrackLevels] = useState<Record<string, number>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
   const [bypassAll, setBypassAll] = useState(false);
@@ -258,7 +259,7 @@ export function AudioStudioClient({
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
-  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode }>>(new Map());
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode; analyser: AnalyserNode }>>(new Map());
 
   const activeTrack = useMemo(
     () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -820,6 +821,17 @@ export function AudioStudioClient({
             const m = measureAudioMetrics(timeL, timeR);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
+            const channelLevels: Record<string, number> = {};
+            for (const [trackId, nodes] of trackNodesRef.current) {
+              const samples = new Float32Array(nodes.analyser.fftSize);
+              nodes.analyser.getFloatTimeDomainData(samples);
+              let peak = 0;
+              for (let sample = 0; sample < samples.length; sample++) {
+                peak = Math.max(peak, Math.abs(samples[sample]));
+              }
+              channelLevels[trackId] = Math.min(1, peak);
+            }
+            setTrackLevels(channelLevels);
 
             setLiveMetrics({
               lufs: m.lufs,
@@ -989,11 +1001,14 @@ export function AudioStudioClient({
 
       const panner = ctx.createStereoPanner();
       panner.pan.value = track.mono ? 0 : track.pan;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
 
       src.connect(gain);
       gain.connect(panner);
-      panner.connect(mixBus);
-      trackNodesRef.current.set(track.id, { gain, panner });
+      panner.connect(analyser);
+      analyser.connect(mixBus);
+      trackNodesRef.current.set(track.id, { gain, panner, analyser });
 
       const delay = Math.max(0, track.offset - offset);
       const startInClip = track.trimStart + Math.max(0, offset - track.offset);
@@ -1692,6 +1707,21 @@ export function AudioStudioClient({
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
+                    </div>
+
+                    <div className="space-y-1.5 rounded border border-[#2c3442] bg-[#11151b] px-2.5 py-2">
+                      <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8791a1]">
+                        <span>POST-FADER PEAK</span>
+                        <span className={`tabular-nums ${(trackLevels[track.id] ?? 0) >= 0.98 ? "text-[#ef6b70]" : "text-[#d4dbe5]"}`}>
+                          {(trackLevels[track.id] ?? 0) > 0 ? `${(20 * Math.log10(trackLevels[track.id] ?? 0)).toFixed(1)} dBFS` : "-∞ dBFS"}
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-sm bg-[#080b0f]">
+                        <div
+                          className={`h-full transition-[width] duration-100 ${(trackLevels[track.id] ?? 0) >= 0.98 ? "bg-[#e5484d]" : (trackLevels[track.id] ?? 0) >= 0.72 ? "bg-[#d4a44c]" : "bg-[#7eaa98]"}`}
+                          style={{ width: `${Math.min(100, (trackLevels[track.id] ?? 0) * 100)}%` }}
+                        />
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5 pt-0.5">
