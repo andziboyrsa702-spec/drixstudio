@@ -36,6 +36,7 @@ type SceneMode =
 type TransitionType = "cut" | "fade";
 
 type CamSlotIndex = 0 | 1 | 2 | 3;
+type AuxMixerChannel = { id: number; deviceId: string; live: boolean; muted: boolean; gain: number; pan: number; peak: number };
 
 function classifyCameraDevice(label: string): string {
   const l = label.toLowerCase();
@@ -83,6 +84,11 @@ export function LiveStudioClient({
   const [peakLevel, setPeakLevel] = useState(0);
   const [micPeakDb, setMicPeakDb] = useState(-60);
   const [clipping, setClipping] = useState(false);
+  const [auxChannels, setAuxChannels] = useState<AuxMixerChannel[]>([
+    { id: 2, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
+    { id: 3, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
+    { id: 4, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 }
+  ]);
 
   // Switcher & Graphics (DRIX Dual-Bus PVW -> PGM + Broadcast Bitrate/FPS)
   const [scene, setScene] = useState<SceneMode>("cam1");
@@ -119,6 +125,12 @@ export function LiveStudioClient({
   const micPanNodeRef = useRef<StereoPannerNode | null>(null);
   const micDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const masterCompressorRef = useRef<DynamicsCompressorNode | null>(null);
+  const auxStreamRefs = useRef<(MediaStream | null)[]>([null, null, null]);
+  const auxGainRefs = useRef<(GainNode | null)[]>([null, null, null]);
+  const auxPanRefs = useRef<(StereoPannerNode | null)[]>([null, null, null]);
+  const auxAnalyserRefs = useRef<(AnalyserNode | null)[]>([null, null, null]);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -211,6 +223,7 @@ export function LiveStudioClient({
       streams.forEach(s => s?.getTracks().forEach(t => t.stop()));
       screenStreamRef.current?.getTracks().forEach(t => t.stop());
       micStreamRef.current?.getTracks().forEach(t => t.stop());
+      auxStreamRefs.current.forEach(stream => stream?.getTracks().forEach(track => track.stop()));
     };
   }, [scanDevices]);
 
@@ -341,6 +354,77 @@ export function LiveStudioClient({
     }
   }
 
+  function ensureBroadcastBus(ctx: AudioContext) {
+    if (!mixDestRef.current) {
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -3;
+      compressor.knee.value = 4;
+      compressor.ratio.value = 3;
+      compressor.attack.value = 0.004;
+      compressor.release.value = 0.22;
+      const destination = ctx.createMediaStreamDestination();
+      compressor.connect(destination);
+      masterCompressorRef.current = compressor;
+      mixDestRef.current = destination;
+      micDestRef.current = destination;
+    }
+    return mixDestRef.current;
+  }
+
+  async function toggleAuxMic(index: number) {
+    const channel = auxChannels[index];
+    if (!channel) return;
+    if (channel.live) {
+      auxStreamRefs.current[index]?.getTracks().forEach(track => track.stop());
+      auxStreamRefs.current[index] = null;
+      auxGainRefs.current[index]?.disconnect();
+      auxPanRefs.current[index]?.disconnect();
+      auxAnalyserRefs.current[index]?.disconnect();
+      auxGainRefs.current[index] = null;
+      auxPanRefs.current[index] = null;
+      auxAnalyserRefs.current[index] = null;
+      setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, live: false, peak: 0 } : item));
+      setStatus(`MIC ${channel.id} disconnected from broadcast bus.`);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: channel.deviceId ? { deviceId: { exact: channel.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = audioCtxRef.current ?? new AC();
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume();
+      ensureBroadcastBus(ctx);
+      const source = ctx.createMediaStreamSource(stream);
+      const gain = ctx.createGain();
+      gain.gain.value = channel.muted ? 0 : channel.gain;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = channel.pan;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(gain);
+      gain.connect(pan);
+      pan.connect(analyser);
+      pan.connect(masterCompressorRef.current!);
+      auxStreamRefs.current[index] = stream;
+      auxGainRefs.current[index] = gain;
+      auxPanRefs.current[index] = pan;
+      auxAnalyserRefs.current[index] = analyser;
+      setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, live: true } : item));
+      setStatus(`MIC ${channel.id} live on broadcast audio bus.`);
+    } catch (err) {
+      setStatus(`MIC ${channel.id} error: ${err instanceof Error ? err.message : "Permission denied"}`);
+    }
+  }
+
+  useEffect(() => {
+    auxChannels.forEach((channel, index) => {
+      if (auxGainRefs.current[index]) auxGainRefs.current[index]!.gain.value = channel.muted ? 0 : channel.gain;
+      if (auxPanRefs.current[index]) auxPanRefs.current[index]!.pan.value = channel.pan;
+    });
+  }, [auxChannels]);
+
   async function toggleMic() {
     if (micLive) {
       micStreamRef.current?.getTracks().forEach(t => t.stop());
@@ -369,12 +453,12 @@ export function LiveStudioClient({
       pan.pan.value = micPan;
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
-      const dest = ctx.createMediaStreamDestination();
+      const dest = ensureBroadcastBus(ctx);
 
       src.connect(gain);
       gain.connect(pan);
       pan.connect(analyser);
-      pan.connect(dest);
+      pan.connect(masterCompressorRef.current!);
 
       micGainNodeRef.current = gain;
       micPanNodeRef.current = pan;
@@ -439,6 +523,8 @@ export function LiveStudioClient({
   useEffect(() => {
     let raf = 0;
     const waveData = new Uint8Array(256);
+    const auxWaveData = [new Uint8Array(256), new Uint8Array(256), new Uint8Array(256)];
+    let meterFrame = 0;
 
     const drawFit = (
       g: CanvasRenderingContext2D,
@@ -568,6 +654,18 @@ export function LiveStudioClient({
         }
       }
 
+      meterFrame++;
+      if (meterFrame % 6 === 0) {
+        setAuxChannels(prev => prev.map((channel, index) => {
+          const analyser = auxAnalyserRefs.current[index];
+          if (!analyser) return channel.peak === 0 ? channel : { ...channel, peak: 0 };
+          const data = auxWaveData[index];
+          analyser.getByteTimeDomainData(data);
+          let peak = 0;
+          for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128) / 128);
+          return { ...channel, peak: Math.min(100, Math.round(peak * 140)) };
+        }));
+      }
       raf = requestAnimationFrame(loop);
     };
 
@@ -586,8 +684,8 @@ export function LiveStudioClient({
     if (!canvas) return;
 
     const stream = canvas.captureStream(recFps);
-    if (micDestRef.current) {
-      for (const track of micDestRef.current.stream.getAudioTracks()) {
+    if (mixDestRef.current) {
+      for (const track of mixDestRef.current.stream.getAudioTracks()) {
         stream.addTrack(track);
       }
     }
@@ -1100,6 +1198,41 @@ export function LiveStudioClient({
                 className="studio-slider w-full"
               />
             </label>
+
+            <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8994a5]">Additional input channels</span>
+                <span className="font-mono text-[9px] text-[#687386]">CH 02–04</span>
+              </div>
+              {auxChannels.map((channel, index) => (
+                <div key={channel.id} className="rounded border border-[#303949] bg-[#11151b] p-2.5">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold text-[#d9dee7]">MIC {String(channel.id).padStart(2, "0")}</span>
+                    <span className={`h-1.5 w-1.5 rounded-full ${channel.live ? "bg-[#48b887]" : "bg-[#4c5666]"}`} />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <select value={channel.deviceId} onChange={e => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, deviceId: e.target.value } : item))} disabled={channel.live} className="h-7 min-w-0 flex-1 rounded border border-[#323a4b] bg-[#171c24] px-1.5 text-[10px] text-[#dcdcdc]">
+                      <option value="">Default input</option>
+                      {audioDevices.map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label || `Input ${i + 1}`}</option>)}
+                    </select>
+                    <button type="button" onClick={() => void toggleAuxMic(index)} className={`h-7 rounded px-2.5 text-[10px] font-semibold ${channel.live ? "bg-[#8f343a] text-white" : "bg-[#285f4c] text-white"}`}>{channel.live ? "DISARM" : "ARM"}</button>
+                    <button type="button" onClick={() => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, muted: !item.muted } : item))} disabled={!channel.live} className={`h-7 w-8 rounded border border-[#343d4f] text-[10px] ${channel.muted ? "text-[#e66a70]" : "text-[#b7c1ce]"} disabled:opacity-30`}>{channel.muted ? "M" : "U"}</button>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-3">
+                    <label className="space-y-1">
+                      <span className="flex justify-between text-[9px] text-[#8994a5]"><span>GAIN</span><span className="font-mono text-[#dce2eb]">{channel.gain.toFixed(2)}×</span></span>
+                      <input type="range" min={0} max={200} value={Math.round(channel.gain * 100)} onChange={e => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, gain: Number(e.target.value) / 100 } : item))} className="studio-slider w-full" />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="flex justify-between text-[9px] text-[#8994a5]"><span>PAN</span><span className="font-mono text-[#dce2eb]">{channel.pan === 0 ? "C" : channel.pan < 0 ? `L${Math.round(-channel.pan * 100)}` : `R${Math.round(channel.pan * 100)}`}</span></span>
+                      <input type="range" min={-100} max={100} value={Math.round(channel.pan * 100)} onChange={e => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, pan: Number(e.target.value) / 100 } : item))} className="studio-slider w-full" />
+                    </label>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded bg-[#080b0f]"><div className="h-full bg-[#78b59a] transition-[width] duration-75" style={{ width: `${channel.peak}%` }} /></div>
+                </div>
+              ))}
+              <div className="rounded border border-[#303949] bg-[#171c24] px-2.5 py-2 text-[9px] leading-relaxed text-[#8994a5]">All armed microphones feed the shared broadcast bus through a master dynamics stage before recording.</div>
+            </div>
 
             <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
               <label className="flex items-center justify-between text-[11.5px] text-[#d4d4d4]">
