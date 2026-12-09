@@ -244,7 +244,7 @@ export function LiveStudioClient({
   useEffect(() => {
     const desktop = (window as Window & {
       drixDesktop?: {
-        onRtmpStatus?: (callback: (message: string) => void) => () => void;
+        onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
         onNdiStatus?: (callback: (message: string) => void) => () => void;
       };
     }).drixDesktop;
@@ -968,7 +968,7 @@ export function LiveStudioClient({
         startRtmpOutput: (url: string) => Promise<{ ok: boolean; error?: string }>;
         writeRtmpChunk: (chunk: ArrayBuffer) => void;
         stopRtmpOutput: () => Promise<{ ok: boolean }>;
-        onRtmpStatus?: (callback: (message: string) => void) => () => void;
+        onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
       };
     }).drixDesktop;
     if (!desktop?.startRtmpOutput) {
