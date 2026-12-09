@@ -180,7 +180,7 @@ export function AudioStudioClient({
     () => assets.find(a => a.project_id === initialProjectId)?.id ?? assets[0]?.id ?? ""
   );
   const [tracks, setTracks] = useState<DawTrack[]>([]);
-  const [trackLevels, setTrackLevels] = useState<Record<string, number>>({});
+  const [trackLevels, setTrackLevels] = useState<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
   const [bypassAll, setBypassAll] = useState(false);
@@ -259,7 +259,7 @@ export function AudioStudioClient({
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
-  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode; analyser: AnalyserNode }>>(new Map());
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode }>>(new Map());
 
   const activeTrack = useMemo(
     () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -822,15 +822,22 @@ export function AudioStudioClient({
             const m = measureAudioMetrics(timeL, timeR);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
-            const channelLevels: Record<string, number> = {};
+            const channelLevels: Record<string, { left: number; right: number }> = {};
             for (const [trackId, nodes] of trackNodesRef.current) {
-              const samples = new Float32Array(nodes.analyser.fftSize);
-              nodes.analyser.getFloatTimeDomainData(samples);
-              let peak = 0;
-              for (let sample = 0; sample < samples.length; sample++) {
-                peak = Math.max(peak, Math.abs(samples[sample]));
+              const leftSamples = new Float32Array(nodes.analyserL.fftSize);
+              const rightSamples = new Float32Array(nodes.analyserR.fftSize);
+              nodes.analyserL.getFloatTimeDomainData(leftSamples);
+              nodes.analyserR.getFloatTimeDomainData(rightSamples);
+              let leftPeak = 0;
+              let rightPeak = 0;
+              for (let sample = 0; sample < leftSamples.length; sample++) {
+                leftPeak = Math.max(leftPeak, Math.abs(leftSamples[sample]));
+                rightPeak = Math.max(rightPeak, Math.abs(rightSamples[sample]));
               }
-              channelLevels[trackId] = Math.min(1, peak);
+              channelLevels[trackId] = {
+                left: Math.min(1, leftPeak),
+                right: Math.min(1, rightPeak)
+              };
             }
             setTrackLevels(channelLevels);
 
@@ -1002,14 +1009,24 @@ export function AudioStudioClient({
 
       const panner = ctx.createStereoPanner();
       panner.pan.value = track.mono ? 0 : track.pan;
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
+      const splitter = ctx.createChannelSplitter(2);
+      const analyserL = ctx.createAnalyser();
+      const analyserR = ctx.createAnalyser();
+      const meterSilence = ctx.createGain();
+      analyserL.fftSize = 256;
+      analyserR.fftSize = 256;
+      meterSilence.gain.value = 0;
 
       src.connect(gain);
       gain.connect(panner);
-      panner.connect(analyser);
-      analyser.connect(mixBus);
-      trackNodesRef.current.set(track.id, { gain, panner, analyser });
+      panner.connect(mixBus);
+      panner.connect(splitter);
+      splitter.connect(analyserL, 0);
+      splitter.connect(analyserR, 1);
+      analyserL.connect(meterSilence);
+      analyserR.connect(meterSilence);
+      meterSilence.connect(mixBus);
+      trackNodesRef.current.set(track.id, { gain, panner, analyserL, analyserR });
 
       const delay = Math.max(0, track.offset - offset);
       const startInClip = track.trimStart + Math.max(0, offset - track.offset);
@@ -1710,19 +1727,33 @@ export function AudioStudioClient({
                       </button>
                     </div>
 
-                    <div className="space-y-1.5 rounded border border-[#2c3442] bg-[#11151b] px-2.5 py-2">
-                      <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8791a1]">
-                        <span>POST-FADER PEAK</span>
-                        <span className={`tabular-nums ${(trackLevels[track.id] ?? 0) >= 0.98 ? "text-[#ef6b70]" : "text-[#d4dbe5]"}`}>
-                          {(trackLevels[track.id] ?? 0) > 0 ? `${(20 * Math.log10(trackLevels[track.id] ?? 0)).toFixed(1)} dBFS` : "-∞ dBFS"}
-                        </span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-sm bg-[#080b0f]">
-                        <div
-                          className={`h-full transition-[width] duration-100 ${(trackLevels[track.id] ?? 0) >= 0.98 ? "bg-[#e5484d]" : (trackLevels[track.id] ?? 0) >= 0.72 ? "bg-[#d4a44c]" : "bg-[#7eaa98]"}`}
-                          style={{ width: `${Math.min(100, (trackLevels[track.id] ?? 0) * 100)}%` }}
-                        />
-                      </div>
+                    <div className="space-y-2 rounded border border-[#2c3442] bg-[#11151b] px-2.5 py-2">
+                      {(() => {
+                        const levels = trackLevels[track.id] ?? { left: 0, right: 0 };
+                        const peak = Math.max(levels.left, levels.right);
+                        const peakDb = peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : "-∞";
+                        const meterColor = (value: number) => value >= 0.98 ? "bg-[#e5484d]" : value >= 0.72 ? "bg-[#d4a44c]" : "bg-[#7eaa98]";
+                        return (
+                          <>
+                            <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8791a1]">
+                              <span>POST-FADER STEREO PEAK</span>
+                              <span className={`tabular-nums ${peak >= 0.98 ? "text-[#ef6b70]" : "text-[#d4dbe5]"}`}>{peakDb} dBFS</span>
+                            </div>
+                            {(["L", "R"] as const).map((channel, channelIndex) => {
+                              const value = channel === "L" ? levels.left : levels.right;
+                              return (
+                                <div key={channel} className="flex items-center gap-2">
+                                  <span className="w-3 font-mono text-[9px] text-[#8791a1]">{channel}</span>
+                                  <div className="h-2 flex-1 overflow-hidden rounded-sm bg-[#080b0f]">
+                                    <div className={`h-full transition-[width] duration-100 ${meterColor(value)}`} style={{ width: `${Math.min(100, value * 100)}%` }} />
+                                  </div>
+                                  <span className="w-12 text-right font-mono text-[9px] tabular-nums text-[#aeb7c5]">{value > 0 ? (20 * Math.log10(value)).toFixed(1) : "-∞"}</span>
+                                </div>
+                              );
+                            })}
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5 pt-0.5">
