@@ -183,6 +183,14 @@ export type SequenceMeta = {
   markers?: TimelineMarker[];
   overlays?: OverlayLayer[];
   musicTracks?: AudioTrackClip[];
+  trackStates?: {
+    v1Visible?: boolean;
+    v2Visible?: boolean;
+    v3Visible?: boolean;
+    a1Muted?: boolean;
+    a2Muted?: boolean;
+    a3Muted?: boolean;
+  };
   versions?: TimelineVersionSnapshot[];
 };
 
