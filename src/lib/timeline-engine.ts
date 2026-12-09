@@ -1,0 +1,100 @@
+export type VideoTrackId = "V1" | "V2" | "V3";
+export type TimelineTrackId = VideoTrackId | "A1" | "A2" | "A3";
+
+export type TimelinePlacement = {
+  id: string;
+  trackId: VideoTrackId;
+  startTime: number;
+  duration: number;
+};
+
+export type TimelineTrackLayout<T extends TimelinePlacement> = {
+  trackId: VideoTrackId;
+  clips: Array<T & { endTime: number }>;
+};
+
+export const VIDEO_TRACKS: readonly VideoTrackId[] = ["V1", "V2", "V3"];
+export const AUDIO_TRACKS = ["A1", "A2", "A3"] as const;
+
+export function normalizeTimelinePlacements<T extends Partial<TimelinePlacement> & { id: string; duration: number }>(
+  items: T[]
+): Array<T & TimelinePlacement> {
+  let cursor = 0;
+  return items.map(item => {
+    const startTime = Number.isFinite(item.startTime) ? Math.max(0, Number(item.startTime)) : cursor;
+    const duration = Math.max(0, Number(item.duration) || 0);
+    cursor = Math.max(cursor, startTime + duration);
+    return {
+      ...item,
+      trackId: VIDEO_TRACKS.includes(item.trackId as VideoTrackId) ? item.trackId as VideoTrackId : "V1",
+      startTime,
+      duration
+    };
+  });
+}
+
+export function getTimelineTrackLayout<T extends TimelinePlacement>(
+  items: T[]
+): TimelineTrackLayout<T>[] {
+  return VIDEO_TRACKS.map(trackId => ({
+    trackId,
+    clips: items
+      .filter(item => item.trackId === trackId)
+      .slice()
+      .sort((a, b) => a.startTime - b.startTime)
+      .map(item => ({ ...item, endTime: item.startTime + item.duration }))
+  }));
+}
+
+export function getTimelineDuration(items: TimelinePlacement[]): number {
+  return items.reduce((end, item) => Math.max(end, item.startTime + item.duration), 0);
+}
+
+export function snapTimelineTime(
+  value: number,
+  candidates: number[],
+  threshold: number
+): number {
+  const nearest = candidates.reduce<number | null>((best, point) => {
+    if (best === null || Math.abs(point - value) < Math.abs(best - value)) return point;
+    return best;
+  }, null);
+  return nearest !== null && Math.abs(nearest - value) <= threshold ? nearest : value;
+}
+
+export function moveTimelinePlacement<T extends TimelinePlacement>(
+  items: T[],
+  id: string,
+  patch: Partial<Pick<TimelinePlacement, "trackId" | "startTime">>,
+  snapThreshold = 0
+): T[] {
+  const moving = items.find(item => item.id === id);
+  if (!moving) return items;
+  const candidates = items
+    .filter(item => item.id !== id && item.trackId === (patch.trackId ?? moving.trackId))
+    .flatMap(item => [item.startTime, item.startTime + item.duration]);
+  const proposed = Math.max(0, patch.startTime ?? moving.startTime);
+  const startTime = snapThreshold > 0
+    ? snapTimelineTime(proposed, candidates, snapThreshold)
+    : proposed;
+  return items.map(item => item.id === id
+    ? { ...item, ...patch, startTime }
+    : item
+  );
+}
+
+export function rippleDeletePlacement<T extends TimelinePlacement>(
+  items: T[],
+  id: string
+): T[] {
+  const removed = items.find(item => item.id === id);
+  if (!removed) return items;
+  const cutAt = removed.startTime;
+  const shiftBy = removed.duration;
+  return items
+    .filter(item => item.id !== id)
+    .map(item => item.trackId === removed.trackId && item.startTime >= cutAt + shiftBy
+      ? { ...item, startTime: item.startTime - shiftBy }
+      : item
+    );
+}
