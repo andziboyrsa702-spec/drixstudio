@@ -58,6 +58,9 @@ type OverlayLayer = {
 
 type AudioTrackClip = {
   assetId: string;
+  startTime?: number;
+  duration?: number;
+  trackId?: "A1" | "A2" | "A3";
   volume?: number;
   duckOnSpeech?: boolean;
   muted?: boolean;
@@ -87,6 +90,8 @@ type ClipChromaKey = {
 
 type TimelineClip = {
   assetId: string;
+  trackId: "V1" | "V2" | "V3";
+  startTime: number;
   trimStart: number;
   trimEnd: number;
   speed: number;
@@ -236,6 +241,7 @@ function parseTimeline(value: unknown): TimelineClip[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 100) {
     throw new Error("The saved timeline must contain between 1 and 100 clips.");
   }
+  let legacyCursor = 0;
   return value.map((item, index) => {
     if (!item || typeof item !== "object") throw new Error(`Clip ${index + 1} is invalid.`);
     const clip = item as Record<string, unknown>;
@@ -253,15 +259,23 @@ function parseTimeline(value: unknown): TimelineClip[] {
     const duration = clip.trimEnd - clip.trimStart;
     if (duration > maxClipSeconds) throw new Error(`Clip ${index + 1} exceeds the maximum clip duration.`);
     const speedRaw = typeof clip.speed === "number" && Number.isFinite(clip.speed) ? clip.speed : 1;
+    const speed = clamp(speedRaw, 0.25, 4);
+    const startTime = typeof clip.startTime === "number" && Number.isFinite(clip.startTime)
+      ? Math.max(0, clip.startTime)
+      : legacyCursor;
+    legacyCursor = Math.max(legacyCursor, startTime + duration / speed);
+    const trackId = clip.trackId === "V2" || clip.trackId === "V3" ? clip.trackId : "V1";
     const transitionRaw =
       clip.transitionIn === "cross-dissolve" || clip.transitionIn === "dip-to-black"
         ? clip.transitionIn
         : "none";
     return {
       assetId: clip.assetId,
+      trackId,
+      startTime,
       trimStart: clip.trimStart,
       trimEnd: clip.trimEnd,
-      speed: clamp(speedRaw, 0.25, 4),
+      speed,
       transitionIn: transitionRaw,
       transform: (clip.transform && typeof clip.transform === "object" ? clip.transform : {}) as ClipTransform,
       chromaKey: (clip.chromaKey && typeof clip.chromaKey === "object" ? clip.chromaKey : {}) as ClipChromaKey,
@@ -488,16 +502,19 @@ async function renderJob(job: RenderJob) {
     const { width, height } = resolveDimensions(meta?.resolution, meta?.aspectRatio);
     const fps = [24, 25, 30, 50, 60].includes(meta?.fps ?? 30) ? (meta?.fps as number) : 30;
 
-    const totalDuration = clips.reduce((sum, clip) => sum + (clip.trimEnd - clip.trimStart) / clip.speed, 0);
+    const totalDuration = clips.reduce(
+      (end, clip) => Math.max(end, clip.startTime + (clip.trimEnd - clip.trimStart) / clip.speed),
+      0
+    );
     if (totalDuration > maxTotalSeconds) throw new Error("The sequence exceeds the maximum export duration.");
 
     const overlayLayer = meta?.overlays?.[0];
-    const musicTrack = meta?.musicTracks?.[0];
+    const musicTracks = (meta?.musicTracks ?? []).filter(track => track.assetId && !track.muted);
     const assetIds = [
       ...new Set([
         ...clips.map(clip => clip.assetId),
         ...(overlayLayer?.assetId ? [overlayLayer.assetId] : []),
-        ...(musicTrack?.assetId && !musicTrack.muted ? [musicTrack.assetId] : [])
+        ...musicTracks.map(track => track.assetId)
       ])
     ];
 
@@ -560,21 +577,85 @@ async function renderJob(job: RenderJob) {
       await updateJob(job.id, { progress: Math.min(72, 5 + Math.round(((i + 1) / clips.length) * 65)) });
     }
 
-    // Pass 2: Concatenate clips
-    const concatFile = join(workDir, "concat.txt");
-    const concatLines = intermediateFiles.map(file => `file '${file.replace(/'/g, "'\\''")}'`);
-    await writeFile(concatFile, concatLines.join("\n"), "utf8");
-    const baseMaster = join(workDir, "base-master.mp4");
-    await run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", concatFile, "-c", "copy", baseMaster]);
+    // Pass 2: Compose clips at absolute timeline positions across V1/V2/V3 and mix their audio.
+    const orderedClips = clips.slice().sort((left, right) => {
+      const trackOrder = { V1: 0, V2: 1, V3: 2 };
+      return trackOrder[left.trackId] - trackOrder[right.trackId] || left.startTime - right.startTime;
+    });
+    const compositionArgs = [
+      "-y",
+      "-f", "lavfi", "-i", `color=c=black:s=${width}x${height}:r=${fps}:d=${totalDuration}`,
+      "-f", "lavfi", "-t", String(totalDuration), "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"
+    ];
+    for (const file of intermediateFiles) compositionArgs.push("-i", file);
+    const filterParts: string[] = ["[0:v]format=yuv420p[base0]", `[1:a]atrim=duration=${totalDuration},asetpts=PTS-STARTPTS[base_audio]`];
+    let videoChain = "[base0]";
+    const audioLabels = ["[base_audio]"];
 
-    // Pass 3: Apply sequence-level V2 transparent logo overlay, burned-in captions and A2 music mix
+    for (let i = 0; i < orderedClips.length; i++) {
+      const clip = orderedClips[i];
+      const inputIndex = i + 2;
+      const clipDuration = (clip.trimEnd - clip.trimStart) / clip.speed;
+      const start = Math.max(0, clip.startTime);
+      const end = Math.min(totalDuration, start + clipDuration);
+      const videoLabel = `clip_video_${i}`;
+      const nextVideoLabel = `composite_${i + 1}`;
+      const audioLabel = `clip_audio_${i}`;
+      const delayMs = Math.round(start * 1000);
+      filterParts.push(
+        `[${inputIndex}:v]setpts=PTS-STARTPTS+${start.toFixed(4)}/TB[${videoLabel}]`,
+        `${videoChain}[${videoLabel}]overlay=eof_action=pass:shortest=0:enable='between(t,${start.toFixed(4)},${end.toFixed(4)})'[${nextVideoLabel}]`,
+        `[${inputIndex}:a]asetpts=PTS-STARTPTS,adelay=${delayMs}|${delayMs}[${audioLabel}]`
+      );
+      videoChain = `[${nextVideoLabel}]`;
+      audioLabels.push(`[${audioLabel}]`);
+    }
+
+    const musicInputIndexes: Array<{ track: AudioTrackClip; inputIndex: number }> = [];
+    for (const track of musicTracks) {
+      const asset = byId.get(track.assetId);
+      if (!asset || asset.media_type !== "audio") continue;
+      const musicPath = await downloadAsset(asset, workDir, `music-${musicInputIndexes.length}`, ["audio"]);
+      compositionArgs.push("-stream_loop", "-1", "-i", musicPath);
+      musicInputIndexes.push({ track, inputIndex: 2 + orderedClips.length + musicInputIndexes.length });
+    }
+
+    for (let i = 0; i < musicInputIndexes.length; i++) {
+      const { track, inputIndex } = musicInputIndexes[i];
+      const start = clamp(track.startTime ?? 0, 0, totalDuration);
+      const duration = clamp(track.duration ?? (totalDuration - start), 0, totalDuration - start);
+      if (duration <= 0) continue;
+      const volume = clamp(track.volume ?? 0.4, 0, 1) * (track.duckOnSpeech ? 0.35 : 1);
+      const delayMs = Math.round(start * 1000);
+      const label = `music_audio_${i}`;
+      filterParts.push(
+        `[${inputIndex}:a]atrim=duration=${duration.toFixed(4)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(3)},adelay=${delayMs}|${delayMs}[${label}]`
+      );
+      audioLabels.push(`[${label}]`);
+    }
+
+    filterParts.push(`${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=first:dropout_transition=0:normalize=0[aout]`);
+    const baseMaster = join(workDir, "base-master.mp4");
+    compositionArgs.push(
+      "-filter_complex", filterParts.join(";"),
+      "-map", videoChain,
+      "-map", "[aout]",
+      "-t", String(totalDuration),
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+      "-movflags", "+faststart",
+      baseMaster
+    );
+    await run("ffmpeg", compositionArgs);
+    await updateJob(job.id, { progress: 78 });
+
+    // Pass 3: Apply sequence-level graphics overlay and burned-in captions.
     const hasOverlay = Boolean(overlayLayer?.assetId && byId.get(overlayLayer.assetId)?.media_type === "image");
-    const hasMusic = Boolean(musicTrack?.assetId && !musicTrack.muted && byId.get(musicTrack.assetId)?.media_type === "audio");
     const validCaptions = (meta?.captions ?? []).filter(c => c.text?.trim() && c.end > c.start);
     const hasCaptions = validCaptions.length > 0;
 
     let outputFile = baseMaster;
-    if (hasOverlay || hasMusic || hasCaptions) {
+    if (hasOverlay || hasCaptions) {
       outputFile = join(workDir, "export.mp4");
       const finalArgs = ["-y", "-i", baseMaster];
       const filterParts: string[] = [];
@@ -606,26 +687,12 @@ async function renderJob(job: RenderJob) {
         vChain = "[v_cc]";
       }
 
-      if (hasMusic && musicTrack) {
-        const musicAsset = byId.get(musicTrack.assetId)!;
-        const musicPath = await downloadAsset(musicAsset, workDir, "music", ["audio"]);
-        finalArgs.push("-stream_loop", "-1", "-i", musicPath);
-        const musicIdx = nextInput++;
-        const rawVol = clamp(musicTrack.volume ?? 0.4, 0, 1);
-        const effectiveVol = musicTrack.duckOnSpeech ? rawVol * 0.35 : rawVol;
-        filterParts.push(
-          `[${musicIdx}:a]aresample=48000,volume=${effectiveVol.toFixed(3)}[bg_music]`,
-          `${aChain}[bg_music]amix=inputs=2:duration=first:dropout_transition=2[a_mix]`
-        );
-        aChain = "[a_mix]";
-      }
-
       finalArgs.push(
         "-filter_complex", filterParts.join(";"),
         "-map", vChain,
         "-map", aChain,
-        "-c:v", hasOverlay || hasCaptions ? "libx264" : "copy",
-        ...(hasOverlay || hasCaptions ? ["-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p"] : []),
+        "-c:v", "libx264",
+        "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
         "-movflags", "+faststart",
         outputFile
