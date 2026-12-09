@@ -275,15 +275,38 @@ ipcMain.on("drix:ndi-frame", (_evt, frameData, width, height) => {
   const pixels = Buffer.from(frameData);
   if (pixels.length !== width * height * 4 || ndiProcess.stdin.writableLength > 16 * 1024 * 1024) return;
 
-  const header = Buffer.allocUnsafe(20);
+  const header = Buffer.allocUnsafe(24);
   header.writeUInt32LE(0x44524958, 0);
-  header.writeUInt32LE(width, 4);
-  header.writeUInt32LE(height, 8);
-  header.writeUInt32LE(width * 4, 12);
-  header.writeUInt32LE(pixels.length, 16);
+  header.writeUInt32LE(1, 4);
+  header.writeUInt32LE(width, 8);
+  header.writeUInt32LE(height, 12);
+  header.writeUInt32LE(width * 4, 16);
+  header.writeUInt32LE(pixels.length, 20);
   try {
     ndiProcess.stdin.write(header);
     ndiProcess.stdin.write(pixels);
+  } catch {}
+});
+
+ipcMain.on("drix:ndi-audio", (_evt, frameData, sampleRate, channels, samples) => {
+  if (!ndiProcess?.stdin?.writable || !(frameData instanceof ArrayBuffer)) return;
+  if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 192000 ||
+      !Number.isInteger(channels) || channels < 1 || channels > 2 ||
+      !Number.isInteger(samples) || samples < 1 || samples > 8192) return;
+  const pcm = Buffer.from(frameData);
+  if (pcm.length !== samples * channels * 4 ||
+      ndiProcess.stdin.writableLength > 16 * 1024 * 1024) return;
+
+  const header = Buffer.allocUnsafe(24);
+  header.writeUInt32LE(0x44524958, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(sampleRate, 8);
+  header.writeUInt32LE(channels, 12);
+  header.writeUInt32LE(samples, 16);
+  header.writeUInt32LE(pcm.length, 20);
+  try {
+    ndiProcess.stdin.write(header);
+    ndiProcess.stdin.write(pcm);
   } catch {}
 });
 
