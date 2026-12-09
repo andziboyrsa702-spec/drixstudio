@@ -9,7 +9,9 @@
     "dist:win": "electron-builder --win portable --x64",
     "dist:win-installer": "electron-builder --win nsis --x64",
     "dist:mac": "electron-builder --mac dmg",
-    "dist:linux": "electron-builder --linux AppImage"
+    "dist:linux": "electron-builder --linux AppImage",
+    "build:ndi:win": "cmake -S native/ndi -B native/ndi/build -DNDI_SDK_DIR=\"%NDI_SDK_DIR%\" -A x64 && cmake --build native/ndi/build --config Release",
+    "dist:win:ndi": "npm run build:ndi:win && electron-builder --win portable --x64"
   },
   "devDependencies": {
     "electron": "^35.1.5",
@@ -31,7 +33,9 @@
       "target": [
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "DRIX-STUDIO-${version}-win-x64.${ext}"
@@ -40,6 +44,12 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "DRIX STUDIO"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "native/bin",
+        "to": "ndi"
+      }
+    ]
   }
 }
