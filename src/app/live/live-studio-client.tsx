@@ -84,6 +84,8 @@ export function LiveStudioClient({
   const [peakLevel, setPeakLevel] = useState(0);
   const [micPeakDb, setMicPeakDb] = useState(-60);
   const [clipping, setClipping] = useState(false);
+  const [masterGain, setMasterGain] = useState(1);
+  const [masterMuted, setMasterMuted] = useState(false);
   const [auxChannels, setAuxChannels] = useState<AuxMixerChannel[]>([
     { id: 2, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
     { id: 3, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
@@ -123,7 +125,7 @@ export function LiveStudioClient({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micGainNodeRef = useRef<GainNode | null>(null);
   const micPanNodeRef = useRef<StereoPannerNode | null>(null);
-  const micDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const masterCompressorRef = useRef<DynamicsCompressorNode | null>(null);
@@ -362,11 +364,14 @@ export function LiveStudioClient({
       compressor.ratio.value = 3;
       compressor.attack.value = 0.004;
       compressor.release.value = 0.22;
+      const masterGainNode = ctx.createGain();
+      masterGainNode.gain.value = masterMuted ? 0 : masterGain;
+      masterGainNode.connect(compressor);
       const destination = ctx.createMediaStreamDestination();
       compressor.connect(destination);
+      masterGainRef.current = masterGainNode;
       masterCompressorRef.current = compressor;
       mixDestRef.current = destination;
-      micDestRef.current = destination;
     }
     return mixDestRef.current;
   }
@@ -406,7 +411,7 @@ export function LiveStudioClient({
       source.connect(gain);
       gain.connect(pan);
       pan.connect(analyser);
-      pan.connect(masterCompressorRef.current!);
+      pan.connect(masterGainRef.current!);
       auxStreamRefs.current[index] = stream;
       auxGainRefs.current[index] = gain;
       auxPanRefs.current[index] = pan;
@@ -417,6 +422,10 @@ export function LiveStudioClient({
       setStatus(`MIC ${channel.id} error: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
   }
+
+  useEffect(() => {
+    if (masterGainRef.current) masterGainRef.current.gain.value = masterMuted ? 0 : masterGain;
+  }, [masterGain, masterMuted]);
 
   useEffect(() => {
     auxChannels.forEach((channel, index) => {
@@ -453,7 +462,7 @@ export function LiveStudioClient({
       pan.pan.value = micPan;
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
-      const dest = ensureBroadcastBus(ctx);
+      ensureBroadcastBus(ctx);
 
       src.connect(gain);
       gain.connect(pan);
@@ -463,7 +472,6 @@ export function LiveStudioClient({
       micGainNodeRef.current = gain;
       micPanNodeRef.current = pan;
       analyserRef.current = analyser;
-      micDestRef.current = dest;
       setMicLive(true);
       setStatus("Live microphone connected to broadcast audio bus.");
     } catch (err) {
@@ -1198,6 +1206,19 @@ export function LiveStudioClient({
                 className="studio-slider w-full"
               />
             </label>
+
+            <div className="rounded border border-[#303949] bg-[#171c24] p-2.5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#aeb8c8]">Master broadcast output</span>
+                <button type="button" onClick={() => setMasterMuted(value => !value)} className={`h-6 rounded border px-2 text-[9px] font-bold ${masterMuted ? "border-[#b83b44] bg-[#8f343a] text-white" : "border-[#394457] text-[#c5cedb]"}`}>{masterMuted ? "MUTED" : "MUTE"}</button>
+              </div>
+              <label className="flex items-center gap-3">
+                <span className="text-[9px] text-[#8994a5]">MASTER</span>
+                <input type="range" min={0} max={150} value={Math.round(masterGain * 100)} onChange={e => setMasterGain(Number(e.target.value) / 100)} className="studio-slider min-w-0 flex-1" />
+                <span className="w-10 text-right font-mono text-[10px] text-white">{masterGain.toFixed(2)}×</span>
+              </label>
+              <div className="mt-2 flex items-center justify-between text-[9px] text-[#8994a5]"><span>MASTER DYNAMICS</span><span className="font-mono text-[#83b99d]">SOFT LIMIT · -3 dB</span></div>
+            </div>
 
             <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
               <div className="flex items-center justify-between">
