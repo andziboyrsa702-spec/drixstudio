@@ -1,0 +1,62 @@
+name: NDI Native Hardware Smoke
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Self-hosted runner target with the official NDI SDK installed
+        required: true
+        type: choice
+        options: [windows, macos, linux]
+jobs:
+  windows:
+    if: inputs.target == 'windows'
+    runs-on: [self-hosted, ndi-windows]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native NDI sender
+        shell: pwsh
+        run: |
+          if (-not $env:NDI_SDK_DIR) { throw "NDI_SDK_DIR is not configured on this runner." }
+          cmake -S desktop/native/ndi -B build/ndi -DNDI_SDK_DIR="$env:NDI_SDK_DIR" -A x64
+          cmake --build build/ndi --config Release
+      - name: Verify NDI runtime initializes
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "desktop/native/bin/Release/DRIX-NDI-Sender.exe" -ErrorAction SilentlyContinue
+          if (-not $exe) { $exe = Resolve-Path "desktop/native/bin/DRIX-NDI-Sender.exe" }
+          $proc = Start-Process -FilePath $exe -ArgumentList "DRIX CI NDI Smoke" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 3
+          if ($proc.HasExited) { throw "NDI sender exited before runtime smoke window." }
+          Stop-Process -Id $proc.Id -Force
+  macos:
+    if: inputs.target == 'macos'
+    runs-on: [self-hosted, ndi-macos]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native NDI sender
+        run: |
+          test -n "$NDI_SDK_DIR"
+          cmake -S desktop/native/ndi -B build/ndi -DNDI_SDK_DIR="$NDI_SDK_DIR" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ndi --config Release
+      - name: Verify NDI runtime initializes
+        run: |
+          set -o pipefail
+          output=$(sleep 3 | desktop/native/bin/DRIX-NDI-Sender "DRIX CI NDI Smoke" 2>&1)
+          echo "$output"
+          echo "$output" | grep -q READY
+  linux:
+    if: inputs.target == 'linux'
+    runs-on: [self-hosted, ndi-linux]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native NDI sender
+        run: |
+          test -n "$NDI_SDK_DIR"
+          cmake -S desktop/native/ndi -B build/ndi -DNDI_SDK_DIR="$NDI_SDK_DIR" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ndi --config Release
+      - name: Verify NDI runtime initializes
+        run: |
+          set -o pipefail
+          output=$(sleep 3 | desktop/native/bin/DRIX-NDI-Sender "DRIX CI NDI Smoke" 2>&1)
+          echo "$output"
+          echo "$output" | grep -q READY
