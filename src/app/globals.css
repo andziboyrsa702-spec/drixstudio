@@ -462,3 +462,20 @@ input[type="range"].studio-slider:disabled {
 @media (max-width: 900px) {
   .audio-workstation .studio-mixer-bank { min-width: max-content; }
 }
+
+
+.video-workstation .video-timeline {
+  min-height: 220px;
+  max-height: min(68vh, 620px);
+  transition: height 120ms ease;
+}
+.video-workstation .video-timeline [data-video-track],
+.video-workstation .video-timeline [data-audio-track] {
+  contain: layout paint;
+}
+.video-workstation .video-timeline [data-video-track] > div[draggable="true"] {
+  isolation: isolate;
+}
+.audio-workstation .studio-channel-strip .studio-meter-peak-hold {
+  box-shadow: 0 0 4px rgba(255,255,255,.55);
+}
