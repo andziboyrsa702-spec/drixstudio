@@ -26,7 +26,7 @@ import {
   midiToNoteName,
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
-import { encodeWavWithFormat, measureAudioMetrics } from "../audio-dsp-engine.ts";
+import { encodeWavWithFormat, measureAudioMetrics, measureStereoMeter } from "../audio-dsp-engine.ts";
 import { getActiveTimelineItems, resolveTimelineSchedule } from "../timeline-engine.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
@@ -173,6 +173,20 @@ test("audio DSP engine encodes 24-bit PCM and 32-bit Float WAV at 96 kHz", () =>
   const v32 = new DataView(wav32);
   assert.equal(v32.getUint16(20, true), 3); // IEEE Float
   assert.equal(v32.getUint16(34, true), 32);
+});
+
+test("stereo console meter reports independent peak and RMS envelopes", () => {
+  const left = new Float32Array([0.5, -0.5, 0.25, -0.25]);
+  const right = new Float32Array([0.25, -0.25, 0.125, -0.125]);
+  const reading = measureStereoMeter(left, right);
+  assert.equal(reading.leftPeak, 0.5);
+  assert.equal(reading.rightPeak, 0.25);
+  assert.ok(Math.abs(reading.leftRms - Math.sqrt(0.15625)) < 1e-6);
+  assert.ok(Math.abs(reading.rightRms - Math.sqrt(0.0390625)) < 1e-6);
+  assert.deepEqual(
+    measureStereoMeter(new Float32Array(0), new Float32Array(0)),
+    { leftPeak: 0, rightPeak: 0, leftRms: 0, rightRms: 0 }
+  );
 });
 
 test("measureAudioMetrics accurately computes LUFS, peak dB, and phase correlation", () => {
