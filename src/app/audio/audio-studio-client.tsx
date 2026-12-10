@@ -350,6 +350,7 @@ export function AudioStudioClient({
   const skipNextHotSwapRef = useRef(false);
   const trackNodesRef = useRef<Map<string, { gain: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
   const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
+  const auxReturnNodesRef = useRef<{ delay: DelayNode; feedback: GainNode; delayReturn: GainNode; reverbReturn: GainNode } | null>(null);
 
   useEffect(() => {
     const previous = eqPreviousRef.current;
@@ -357,6 +358,17 @@ export function AudioStudioClient({
     if (previous && JSON.stringify(previous) !== JSON.stringify(eqBands)) { setEqHistory(history => [...history.slice(-49), previous]); setEqFuture([]); }
     eqPreviousRef.current = eqBands.map(b => ({ ...b }));
   }, [eqBands]);
+
+  useEffect(() => {
+    const ctx = audioCtxRef.current;
+    const nodes = auxReturnNodesRef.current;
+    if (!ctx || !nodes) return;
+    const now = ctx.currentTime;
+    nodes.delay.delayTime.setTargetAtTime(auxReturnSettings.delayTimeSec, now, 0.02);
+    nodes.feedback.gain.setTargetAtTime(auxReturnSettings.delayFeedback, now, 0.02);
+    nodes.delayReturn.gain.setTargetAtTime(auxReturnSettings.delayLevel, now, 0.02);
+    nodes.reverbReturn.gain.setTargetAtTime(auxReturnSettings.reverbLevel, now, 0.02);
+  }, [auxReturnSettings]);
 
   useEffect(() => {
     const ctx = audioCtxRef.current;
@@ -641,6 +653,7 @@ export function AudioStudioClient({
     meterTapRef.current = null;
     trackNodesRef.current.clear();
     groupBusNodesRef.current.clear();
+    auxReturnNodesRef.current = null;
     meterHoldRef.current = {};
     setTrackLevels({});
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -1214,6 +1227,7 @@ export function AudioStudioClient({
     const reverb = ctx.createConvolver(); reverb.buffer = buildImpulseResponse(ctx, 2.2, 2.8, 0.55);
     const reverbReturn = ctx.createGain(); reverbReturn.gain.value = auxReturnSettings.reverbLevel;
     reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
+    auxReturnNodesRef.current = { delay: delayNode, feedback: delayFeedback, delayReturn, reverbReturn };
 
     const sources: AudioBufferSourceNode[] = [];
     const offset = playhead >= totalDuration - 0.05 ? 0 : playhead;
@@ -2632,8 +2646,17 @@ export function AudioStudioClient({
           })}
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5"><div className="text-[10px] font-semibold text-[#dce3ed]">AUX 1 · DELAY RETURN</div><div className="mt-1 text-[9px] text-[#7f8b9d]">280 ms stereo delay · filtered feedback</div><div className="mt-1 text-[9px] text-[#718096]">Per-channel send level controls the amount.</div></div>
-          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5"><div className="text-[10px] font-semibold text-[#dce3ed]">AUX 2 · REVERB RETURN</div><div className="mt-1 text-[9px] text-[#7f8b9d]">Convolution room tail · shared return</div><div className="mt-1 text-[9px] text-[#718096]">Per-channel send level controls the amount.</div></div>
+          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5">
+            <div className="mb-2 text-[10px] font-semibold text-[#dce3ed]">AUX 1 · DELAY RETURN</div>
+            <label className="mb-2 block text-[9px] text-[#8791a1]">Time · {Math.round(auxReturnSettings.delayTimeSec * 1000)} ms<input aria-label="Aux delay time" type="range" min={50} max={900} step={10} value={Math.round(auxReturnSettings.delayTimeSec * 1000)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayTimeSec: Number(event.target.value) / 1000 }))} className="studio-slider mt-1 w-full"/></label>
+            <label className="mb-2 block text-[9px] text-[#8791a1]">Feedback · {Math.round(auxReturnSettings.delayFeedback * 100)}%<input aria-label="Aux delay feedback" type="range" min={0} max={80} value={Math.round(auxReturnSettings.delayFeedback * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayFeedback: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
+            <label className="block text-[9px] text-[#8791a1]">Return · {Math.round(auxReturnSettings.delayLevel * 100)}%<input aria-label="Aux delay return level" type="range" min={0} max={100} value={Math.round(auxReturnSettings.delayLevel * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayLevel: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
+          </div>
+          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5">
+            <div className="mb-2 text-[10px] font-semibold text-[#dce3ed]">AUX 2 · REVERB RETURN</div>
+            <div className="mb-2 text-[9px] text-[#7f8b9d]">Convolution room tail · shared stereo return</div>
+            <label className="block text-[9px] text-[#8791a1]">Return · {Math.round(auxReturnSettings.reverbLevel * 100)}%<input aria-label="Aux reverb return level" type="range" min={0} max={100} value={Math.round(auxReturnSettings.reverbLevel * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, reverbLevel: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
+          </div>
         </div>
       </section>
 
@@ -2674,7 +2697,8 @@ export function AudioStudioClient({
                   {(channelFxRacks[activeTrack.id] ?? DEFAULT_FX_RACK).map(slot => <div key={slot.id} className="flex items-center gap-2 rounded border border-[#293341] bg-[#0c1118] px-2 py-1.5">
                     <button type="button" aria-pressed={slot.enabled} onClick={() => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, enabled: !item.enabled } : item); return { ...previous, [activeTrack.id]: rack }; })} className={`w-7 shrink-0 rounded border py-1 font-mono text-[9px] ${slot.enabled ? "border-[#47785f] bg-[#183326] text-[#9de0bd]" : "border-[#39424f] text-[#8791a1]"}`}>{slot.enabled ? "ON" : "OFF"}</button>
                     <span className="min-w-0 flex-1 truncate text-[9px] text-[#cbd5e1]">{slot.label}</span>
-                    <input aria-label={`${slot.label} wet mix`} type="range" min={0} max={100} value={Math.round(slot.mix * 100)} onChange={event => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, mix: Number(event.target.value) / 100 } : item); return { ...previous, [activeTrack.id]: rack }; })} className="studio-slider w-16"/>
+                    <input aria-label={`${slot.label} amount`} type="range" min={0} max={100} value={Math.round(slot.param1 * 100)} onChange={event => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, param1: Number(event.target.value) / 100 } : item); return { ...previous, [activeTrack.id]: rack }; })} className="studio-slider w-12"/>
+                    <input aria-label={`${slot.label} wet mix`} type="range" min={0} max={100} value={Math.round(slot.mix * 100)} onChange={event => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, mix: Number(event.target.value) / 100 } : item); return { ...previous, [activeTrack.id]: rack }; })} className="studio-slider w-12"/>
                     <span className="w-7 text-right font-mono text-[8px] text-[#8791a1]">{Math.round(slot.mix * 100)}%</span>
                   </div>)}
                 </div>
