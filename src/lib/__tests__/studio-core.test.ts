@@ -31,6 +31,8 @@ import {
 } from "../pitch-dsp.ts";
 import { encodeWavWithFormat, measureAudioMetrics, measureStereoMeter } from "../audio-dsp-engine.ts";
 import { getActiveTimelineItems, getTransitionProgress, resolveTimelineSchedule } from "../timeline-engine.ts";
+import { quantizeTimelineTime } from "../timeline-engine.ts";
+import { APPROVED_FONT_FAMILIES, resolveApprovedFontFamily } from "../font-policy.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
   const encoded = encodeProjectDescription("Season 2 Premiere", {
@@ -259,4 +261,24 @@ test("speed curves, blur effects, and synthesized WAV SFX produce valid values",
   assert.ok(blob.size > 44);
   const head = new TextDecoder().decode(new Uint8Array(await blob.slice(0, 4).arrayBuffer()));
   assert.equal(head, "RIFF");
+});
+
+
+test("timeline clock quantizes sequence time to the project frame grid", () => {
+  assert.equal(quantizeTimelineTime(1.001, 30), 1);
+  assert.equal(quantizeTimelineTime(1.02, 30), 1);
+  assert.equal(quantizeTimelineTime(1.02, 25), 1.04);
+  assert.equal(quantizeTimelineTime(0.5 / 24, 24), 1 / 24);
+  assert.equal(quantizeTimelineTime(-1, 30), 0);
+  assert.equal(quantizeTimelineTime(Number.NaN, 30), 0);
+  assert.equal(quantizeTimelineTime(1, 0), 1);
+});
+
+test("canvas typography accepts only the four approved font families", () => {
+  assert.deepEqual(APPROVED_FONT_FAMILIES, ["SF Pro", "Clash Grotesk", "Poppins", "DM Sans"]);
+  assert.equal(resolveApprovedFontFamily("Poppins"), "Poppins");
+  assert.equal(resolveApprovedFontFamily("  clash grotesk "), "Clash Grotesk");
+  assert.equal(resolveApprovedFontFamily("SF Pro Text"), "SF Pro");
+  assert.equal(resolveApprovedFontFamily("Manrope"), "DM Sans");
+  assert.equal(resolveApprovedFontFamily(undefined), "DM Sans");
 });
