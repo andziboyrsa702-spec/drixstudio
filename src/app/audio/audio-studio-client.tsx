@@ -83,6 +83,32 @@ type DawTrack = {
   peaks: number[];
 };
 
+type ChannelProcessingSettings = {
+  eqEnabled: boolean; lowGainDb: number; midGainDb: number; midFreq: number; highGainDb: number;
+  compEnabled: boolean; thresholdDb: number; ratio: number; attack: number; release: number; bypass: boolean;
+};
+const DEFAULT_CHANNEL_PROCESSING: ChannelProcessingSettings = {
+  eqEnabled: false, lowGainDb: 0, midGainDb: 0, midFreq: 1000, highGainDb: 0,
+  compEnabled: false, thresholdDb: -18, ratio: 3, attack: 0.01, release: 0.15, bypass: false
+};
+function connectChannelProcessing(ctx: BaseAudioContext, input: AudioNode, settings?: ChannelProcessingSettings): AudioNode {
+  if (!settings || settings.bypass) return input;
+  let node = input;
+  if (settings.eqEnabled) {
+    const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 120; low.gain.value = settings.lowGainDb; node.connect(low); node = low;
+    const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = Math.max(120, Math.min(10000, settings.midFreq)); mid.Q.value = 0.9; mid.gain.value = settings.midGainDb; node.connect(mid); node = mid;
+    const high = ctx.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 8000; high.gain.value = settings.highGainDb; node.connect(high); node = high;
+  }
+  if (settings.compEnabled) {
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = settings.thresholdDb;
+    compressor.ratio.value = Math.max(1, Math.min(20, settings.ratio));
+    compressor.attack.value = Math.max(0.001, settings.attack);
+    compressor.release.value = Math.max(0.01, settings.release);
+    compressor.knee.value = 6; node.connect(compressor); node = compressor;
+  }
+  return node;
+}
 type DynamicsSettings = {
   compEnabled: boolean;
   multiband: boolean;
@@ -182,6 +208,7 @@ export function AudioStudioClient({
   );
   const [tracks, setTracks] = useState<DawTrack[]>([]);
   const [trackLevels, setTrackLevels] = useState<Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }>>({});
+  const [channelProcessing, setChannelProcessing] = useState<Record<string, ChannelProcessingSettings>>({});
   const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
@@ -310,6 +337,7 @@ export function AudioStudioClient({
       if (!raw) return;
       const saved = JSON.parse(raw) as {
         rackTab?: RackTab;
+        channelProcessing?: Record<string, ChannelProcessingSettings>;
         eqBands?: EqBandConfig[];
         activeEqPreset?: string;
         eqBypass?: boolean;
@@ -338,6 +366,7 @@ export function AudioStudioClient({
         }[];
       };
       if (saved.rackTab) setRackTab(saved.rackTab);
+      if (saved.channelProcessing) setChannelProcessing(saved.channelProcessing);
       if (saved.eqBands?.length) setEqBands(saved.eqBands);
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
       if (typeof saved.eqBypass === "boolean") setEqBypass(saved.eqBypass);
@@ -407,6 +436,7 @@ export function AudioStudioClient({
     try {
       const payload = {
         rackTab,
+        channelProcessing,
         eqBands,
         activeEqPreset,
         eqBypass,
@@ -442,6 +472,7 @@ export function AudioStudioClient({
     }
   }, [
     rackTab,
+    channelProcessing,
     eqBands,
     activeEqPreset,
     eqBypass,
@@ -455,7 +486,8 @@ export function AudioStudioClient({
     pitchSpeed,
     pitchMode,
     formantShift,
-    tracks
+    tracks,
+    channelProcessing
   ]);
 
   const getAudioContext = useCallback(() => {
@@ -1070,7 +1102,8 @@ export function AudioStudioClient({
       analyserR.fftSize = 256;
       meterSilence.gain.value = 0;
 
-      src.connect(gain);
+      const channelInput = connectChannelProcessing(ctx, src, channelProcessing[track.id]);
+      channelInput.connect(gain);
       gain.connect(panner);
       panner.connect(mixBus);
       panner.connect(splitter);
@@ -1320,7 +1353,8 @@ export function AudioStudioClient({
       g.gain.value = track.volume;
       const pan = offline.createStereoPanner();
       pan.pan.value = track.mono ? 0 : track.pan;
-      src.connect(g);
+      const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
+      channelInput.connect(g);
       g.connect(pan);
       pan.connect(mixBus);
 
@@ -2365,6 +2399,47 @@ export function AudioStudioClient({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* PER-CHANNEL INSERT PROCESSING */}
+      <section className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Selected channel processing">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div><div className="text-[12px] font-semibold text-[#e6eaf0]">Channel Inserts</div><div className="text-[10px] text-[#8791a1]">Independent 3-band EQ and compressor for the selected channel</div></div>
+          {activeTrack ? <span className="rounded border border-[#39424f] bg-[#111720] px-2 py-1 font-mono text-[10px] text-[#d7dfe9]">{activeTrack.name}</span> : <span className="text-[10px] text-[#8791a1]">Select a mixer channel</span>}
+        </div>
+        {activeTrack && (() => {
+          const settings = channelProcessing[activeTrack.id] ?? DEFAULT_CHANNEL_PROCESSING;
+          const patch = (value: Partial<ChannelProcessingSettings>) => setChannelProcessing(previous => ({ ...previous, [activeTrack.id]: { ...DEFAULT_CHANNEL_PROCESSING, ...previous[activeTrack.id], ...value } }));
+          const rangeClass = "studio-slider w-full";
+          const valueClass = "font-mono text-[10px] tabular-nums text-[#dce3ed]";
+          return (
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="rounded border border-[#303a48] bg-[#10151c] p-3">
+                <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#cbd5e1]">3-BAND CHANNEL EQ</span><button type="button" aria-pressed={settings.eqEnabled} onClick={() => patch({ eqEnabled: !settings.eqEnabled })} className={\`rounded border px-2 py-1 text-[10px] font-semibold \${settings.eqEnabled ? "border-[#47785f] bg-[#183326] text-[#9de0bd]" : "border-[#39424f] bg-[#1b222c] text-[#9aa6b8]"}\`}>{settings.eqEnabled ? "INSERT ON" : "BYPASSED"}</button></div>
+                <div className="grid grid-cols-3 gap-3">
+                  {([["Low · 120 Hz", "lowGainDb"], ["Mid · bell", "midGainDb"], ["High · 8 kHz", "highGainDb"]] as const).map(([label, key]) => (
+                    <label key={key} className="min-w-0 space-y-1"><div className="flex justify-between gap-1 text-[9px] text-[#8791a1]"><span>{label}</span><span className={valueClass}>{settings[key].toFixed(1)} dB</span></div><input aria-label={label} type="range" min={-12} max={12} step={0.5} value={settings[key]} disabled={!settings.eqEnabled || settings.bypass} onChange={event => patch({ [key]: Number(event.target.value) })} className={rangeClass}/></label>
+                  ))}
+                </div>
+                <label className="mt-3 block space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Mid frequency</span><span className={valueClass}>{Math.round(settings.midFreq)} Hz</span></div><input aria-label="Channel EQ mid frequency" type="range" min={200} max={8000} step={50} value={settings.midFreq} disabled={!settings.eqEnabled || settings.bypass} onChange={event => patch({ midFreq: Number(event.target.value) })} className={rangeClass}/></label>
+              </div>
+              <div className="rounded border border-[#303a48] bg-[#10151c] p-3">
+                <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#cbd5e1]">CHANNEL COMPRESSOR</span><button type="button" aria-pressed={settings.compEnabled} onClick={() => patch({ compEnabled: !settings.compEnabled })} className={\`rounded border px-2 py-1 text-[10px] font-semibold \${settings.compEnabled ? "border-[#47785f] bg-[#183326] text-[#9de0bd]" : "border-[#39424f] bg-[#1b222c] text-[#9aa6b8]"}\`}>{settings.compEnabled ? "INSERT ON" : "BYPASSED"}</button></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Threshold</span><span className={valueClass}>{settings.thresholdDb} dB</span></div><input aria-label="Channel compressor threshold" type="range" min={-48} max={0} step={1} value={settings.thresholdDb} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ thresholdDb: Number(event.target.value) })} className={rangeClass}/></label>
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Ratio</span><span className={valueClass}>{settings.ratio.toFixed(1)}:1</span></div><input aria-label="Channel compressor ratio" type="range" min={1} max={20} step={0.5} value={settings.ratio} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ ratio: Number(event.target.value) })} className={rangeClass}/></label>
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Attack</span><span className={valueClass}>{(settings.attack * 1000).toFixed(0)} ms</span></div><input aria-label="Channel compressor attack" type="range" min={1} max={100} step={1} value={settings.attack * 1000} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ attack: Number(event.target.value) / 1000 })} className={rangeClass}/></label>
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Release</span><span className={valueClass}>{(settings.release * 1000).toFixed(0)} ms</span></div><input aria-label="Channel compressor release" type="range" min={10} max={1000} step={10} value={settings.release * 1000} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ release: Number(event.target.value) / 1000 })} className={rangeClass}/></label>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
+                <label className="flex items-center gap-2 text-[10px] text-[#aab4c2]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass all inserts on this channel</label>
+                <button type="button" onClick={() => setChannelProcessing(previous => { const next = { ...previous }; delete next[activeTrack.id]; return next; })} className="rounded border border-[#39424f] bg-[#1a2029] px-2.5 py-1.5 text-[10px] text-[#aab4c2] hover:text-white">Reset channel inserts</button>
+                <span className="text-[9px] text-[#718096]">Applied in playback and offline WAV rendering.</span>
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* PRO DSP CONSOLE RACK TABS */}
