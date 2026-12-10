@@ -243,7 +243,7 @@ export async function renderSequenceLocally(
       const drawW = vw * baseScale * userScale;
       const drawH = vh * baseScale * userScale;
 
-      let fadeAlpha = (activeClip.transform.opacity ?? 100) / 100;
+      let fadeAlpha = motion.opacity / 100;
       if (activeClip.transitionIn === "dip-to-black") {
         fadeAlpha *= transitionProgress;
       } else if (activeClip.transitionIn === "cross-dissolve" && transitionCanvas) {
