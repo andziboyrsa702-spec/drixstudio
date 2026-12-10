@@ -890,9 +890,10 @@ async function poll() {
   }
 
   if (data) {
-    activeJobId = data.id;
+    const claimed = data as RenderJob;
+    activeJobId = claimed.id;
     try {
-      await renderJob(data as RenderJob);
+      await renderJob(claimed);
     } finally {
       activeJobId = null;
     }
