@@ -63,3 +63,53 @@ export function isVideoClipAudioMuted(
   if (trackId === "V2") return trackStates.a2Muted === true;
   return trackStates.a3Muted === true;
 }
+
+
+export type AnimatedTransformSettings = {
+  transform?: { scale?: number; x?: number; y?: number };
+  keyframes?: { enabled?: boolean; endScale?: number; endX?: number; endY?: number };
+};
+
+/**
+ * Build a frame-evaluated FFmpeg motion chain matching the editor's existing
+ * linear start-to-end scale and position keyframes. The zoompan input is
+ * pre-sized so its zoom factor never needs to drop below 1.
+ */
+export function buildAnimatedTransformFilters(
+  clip: AnimatedTransformSettings,
+  width: number,
+  height: number,
+  fps: number,
+  duration: number
+): string[] | null {
+  if (!clip.keyframes?.enabled) return null;
+  const safeWidth = Math.max(2, Math.floor(width / 2) * 2);
+  const safeHeight = Math.max(2, Math.floor(height / 2) * 2);
+  const safeFps = clamp(fps, 1, 120);
+  const safeDuration = Math.max(1 / safeFps, Number.isFinite(duration) ? duration : 1 / safeFps);
+  const startScale = clamp(clip.transform?.scale ?? 100, 25, 250);
+  const endScale = clamp(clip.keyframes.endScale ?? startScale, 25, 250);
+  const startX = clamp(clip.transform?.x ?? 0, -50, 50);
+  const endX = clamp(clip.keyframes.endX ?? startX, -50, 50);
+  const startY = clamp(clip.transform?.y ?? 0, -50, 50);
+  const endY = clamp(clip.keyframes.endY ?? startY, -50, 50);
+  const minimumScale = Math.min(startScale, endScale);
+  const inputWidth = Math.max(2, Math.round((safeWidth * 100) / minimumScale / 2) * 2);
+  const inputHeight = Math.max(2, Math.round((safeHeight * 100) / minimumScale / 2) * 2);
+  const progress = `min(1\\,on/(${safeFps.toFixed(4)}*${safeDuration.toFixed(4)}))`;
+  const scale = `(${startScale.toFixed(4)}+(${(endScale - startScale).toFixed(4)})*${progress})`;
+  const x = `(${startX.toFixed(4)}+(${(endX - startX).toFixed(4)})*${progress})`;
+  const y = `(${startY.toFixed(4)}+(${(endY - startY).toFixed(4)})*${progress})`;
+  const zoom = `max(1\\,${scale}/${minimumScale.toFixed(4)})`;
+  const cropX = `max(0\\,min(iw-iw/zoom\\,(iw-iw/zoom)/2-(${x}/100)*(iw/zoom)))`;
+  const cropY = `max(0\\,min(ih-ih/zoom\\,(ih-ih/zoom)/2-(${y}/100)*(ih/zoom)))`;
+  const aspectMode = minimumScale > 100 ? "increase" : "decrease";
+  const sizing = minimumScale > 100
+    ? `scale=${inputWidth}:${inputHeight}:force_original_aspect_ratio=${aspectMode},crop=${inputWidth}:${inputHeight}`
+    : `scale=${inputWidth}:${inputHeight}:force_original_aspect_ratio=${aspectMode},pad=${inputWidth}:${inputHeight}:(ow-iw)/2:(oh-ih)/2`;
+  return [
+    `fps=${safeFps.toFixed(4)}`,
+    sizing,
+    `zoompan=z='${zoom}':x='${cropX}':y='${cropY}':d=1:s=${safeWidth}x${safeHeight}:fps=${safeFps.toFixed(4)}`
+  ];
+}
