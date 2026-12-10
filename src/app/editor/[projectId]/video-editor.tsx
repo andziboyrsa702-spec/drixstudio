@@ -3054,7 +3054,7 @@ export function VideoEditor({
                       opacity: (sequenceTime >= selected.startTime &&
                         sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) &&
                         (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible))
-                        ? selected.transform.opacity / 100 : 0,
+                        ? motion.opacity / 100 : 0,
                       transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
                     };
                   })()}
@@ -3612,7 +3612,7 @@ export function VideoEditor({
                           onClick={() => {
                             updateSelectedClip({
                               transform: { ...selected.transform, scale: p.startScale, x: 0, y: 0 },
-                              keyframes: { enabled: true, endScale: p.endScale, endX: p.endX, endY: p.endY }
+                              keyframes: { ...selected.keyframes, enabled: true, endScale: p.endScale, endX: p.endX, endY: p.endY }
                             });
                             setStatus(`Applied motion preset: ${p.label}`);
                           }}
@@ -3641,6 +3641,15 @@ export function VideoEditor({
                             }
                             className="studio-slider w-full"
                           />
+                        </label>
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-[#8a8a8a]">End opacity</span>
+                            <span className="font-mono">{selected.keyframes.endOpacity}%</span>
+                          </div>
+                          <input type="range" min={0} max={100} value={selected.keyframes.endOpacity}
+                            onChange={e => updateSelectedClip({ keyframes: { ...selected.keyframes, endOpacity: Number(e.target.value) } })}
+                            className="studio-slider w-full" />
                         </label>
                         <div className="grid grid-cols-2 gap-2">
                           <label className="space-y-1">
