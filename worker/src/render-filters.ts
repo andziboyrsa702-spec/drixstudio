@@ -71,8 +71,9 @@ export type AnimatedTransformSettings = {
 };
 
 /**
- * Build frame-evaluated scale and position filters matching the editor's
- * linear start-to-end motion. Dynamic pad/crop handles zoom-in and zoom-out.
+ * Build frame-evaluated scale and crop filters for animated transforms.
+ * The intermediate pad is centered (pad does not expose a frame counter in
+ * its expression evaluator); animated x/y are applied by crop when zoomed in.
  */
 export function buildAnimatedTransformFilters(
   clip: AnimatedTransformSettings,
@@ -98,16 +99,14 @@ export function buildAnimatedTransformFilters(
   const y = `(${startY.toFixed(4)}+(${(endY - startY).toFixed(4)})*${progress})`;
   const scaledWidth = `max(2\\,trunc(${safeWidth}*${scale}/100/2)*2)`;
   const scaledHeight = `max(2\\,trunc(${safeHeight}*${scale}/100/2)*2)`;
-  const padX = `if(iw<${safeWidth}\\,max(0\\,min(ow-iw\\,(ow-iw)/2+(${x}/100)*${safeWidth}))\\,0)`;
-  const padY = `if(ih<${safeHeight}\\,max(0\\,min(oh-ih\\,(oh-ih)/2+(${y}/100)*${safeHeight}))\\,0)`;
-  const cropX = `if(iw>${safeWidth}\\,max(0\\,min(iw-${safeWidth}\\,(iw-${safeWidth})/2-(${x}/100)*${safeWidth}))\\,0)`;
-  const cropY = `if(ih>${safeHeight}\\,max(0\\,min(ih-${safeHeight}\\,(ih-${safeHeight})/2-(${y}/100)*${safeHeight}))\\,0)`;
+  const cropX = `max(0\\,min(iw-${safeWidth}\\,(iw-${safeWidth})/2-(${x}/100)*${safeWidth}))`;
+  const cropY = `max(0\\,min(ih-${safeHeight}\\,(ih-${safeHeight})/2-(${y}/100)*${safeHeight}))`;
   return [
     `fps=${safeFps.toFixed(4)}`,
     `scale=${safeWidth}:${safeHeight}:force_original_aspect_ratio=decrease`,
     `pad=${safeWidth}:${safeHeight}:(ow-iw)/2:(oh-ih)/2`,
     `scale=w='${scaledWidth}':h='${scaledHeight}':eval=frame`,
-    `pad=w='max(iw\\,${safeWidth})':h='max(ih\\,${safeHeight})':x='${padX}':y='${padY}':eval=frame`,
+    `pad=w='max(iw\\,${safeWidth})':h='max(ih\\,${safeHeight})':x='(ow-iw)/2':y='(oh-ih)/2':eval=frame`,
     `crop=${safeWidth}:${safeHeight}:x='${cropX}':y='${cropY}'`
   ];
 }
