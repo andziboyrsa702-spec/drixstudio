@@ -27,6 +27,7 @@ import {
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
 import { encodeWavWithFormat, measureAudioMetrics } from "../audio-dsp-engine.ts";
+import { getActiveTimelineItems, resolveTimelineSchedule } from "../timeline-engine.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
   const encoded = encodeProjectDescription("Season 2 Premiere", {
@@ -188,4 +189,28 @@ test("measureAudioMetrics accurately computes LUFS, peak dB, and phase correlati
 
   const outOfPhase = measureAudioMetrics(sig, inv);
   assert.ok(outOfPhase.phaseCorrelation < -0.99);
+});
+
+
+test("timeline schedule preserves gaps and resolves overlapping video layers", () => {
+  const schedule = resolveTimelineSchedule([
+    { id: "base-a", trackId: "V1" as const, startTime: 0, duration: 4 },
+    { id: "overlay-a", trackId: "V2" as const, startTime: 1, duration: 2 },
+    { id: "base-b", trackId: "V1" as const, startTime: 5, duration: 3 },
+    { id: "top-b", trackId: "V3" as const, startTime: 5.5, duration: 1 }
+  ]);
+
+  assert.equal(schedule.find(item => item.id === "base-b")?.startTime, 5);
+  assert.deepEqual(
+    getActiveTimelineItems(schedule, 2).map(item => item.id).sort(),
+    ["base-a", "overlay-a"]
+  );
+  assert.deepEqual(
+    getActiveTimelineItems(schedule, 4.5).map(item => item.id),
+    []
+  );
+  assert.deepEqual(
+    getActiveTimelineItems(schedule, 5.75).map(item => item.id).sort(),
+    ["base-b", "top-b"]
+  );
 });
