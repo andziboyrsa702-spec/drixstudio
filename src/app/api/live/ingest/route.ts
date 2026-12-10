@@ -32,7 +32,11 @@ export async function POST(request: Request) {
       protocol: "rtsp",
       browserDirect: false,
       bridgeRequired: true,
-      ffmpegCommand: `ffmpeg -rtsp_transport tcp -i "${rawUrl}" -f mjpeg -q:v 5 -r 30 -listen 1 http://127.0.0.1:8090/stream.mjpg`,
+      ffmpegArgs: [
+        "-rtsp_transport", "tcp", "-i", rawUrl,
+        "-f", "mjpeg", "-q:v", "5", "-r", "30", "-listen", "1",
+        "http://127.0.0.1:8090/stream.mjpg"
+      ],
       message:
         "RTSP camera detected. Run the local FFmpeg bridge command below (or use DRIX Desktop's built-in RTSP bridge) and connect http://127.0.0.1:8090/stream.mjpg."
     });
