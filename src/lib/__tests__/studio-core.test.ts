@@ -32,6 +32,7 @@ import {
 import { encodeWavWithFormat, measureAudioMetrics, measureStereoMeter } from "../audio-dsp-engine.ts";
 import { getActiveTimelineItems, getTransitionProgress, resolveTimelineSchedule } from "../timeline-engine.ts";
 import { quantizeTimelineTime } from "../timeline-engine.ts";
+import { framesToSeconds, normalizeFrameRate, quantizeSecondsToFrame, secondsToFrames } from "../frame-clock.ts";
 import { APPROVED_FONT_FAMILIES, resolveApprovedFontFamily } from "../font-policy.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
@@ -281,4 +282,14 @@ test("canvas typography accepts only the four approved font families", () => {
   assert.equal(resolveApprovedFontFamily("SF Pro Text"), "SF Pro");
   assert.equal(resolveApprovedFontFamily("Manrope"), "DM Sans");
   assert.equal(resolveApprovedFontFamily(undefined), "DM Sans");
+});
+
+
+test("frame-clock conversions handle common and fractional project rates", () => {
+  assert.equal(normalizeFrameRate(0), 30);
+  assert.equal(normalizeFrameRate(Number.NaN), 30);
+  assert.equal(normalizeFrameRate(300), 240);
+  assert.equal(secondsToFrames(1.5, 24), 36);
+  assert.equal(framesToSeconds(36, 24), 1.5);
+  assert.equal(quantizeSecondsToFrame(1.001, 23.976), 1 / 23.976);
 });
