@@ -394,11 +394,24 @@ export function VideoEditor({
                 video.removeEventListener("seeked", onSeeked);
                 video.removeEventListener("error", onError);
               };
-              video.addEventListener("seeked", onSeeked, { once: true });
-              video.addEventListener("error", onError, { once: true });
+              const timeout = window.setTimeout(() => {
+                cleanup();
+                reject(new Error("Frame seek timed out"));
+              }, 2500);
+              const originalCleanup = cleanup;
+              const cleanupWithTimeout = () => {
+                window.clearTimeout(timeout);
+                originalCleanup();
+              };
+              video.removeEventListener("seeked", onSeeked);
+              video.removeEventListener("error", onError);
+              const onSeekedSafe = () => { cleanupWithTimeout(); resolve(); };
+              const onErrorSafe = () => { cleanupWithTimeout(); reject(new Error("Frame seek failed")); };
+              video.addEventListener("seeked", onSeekedSafe, { once: true });
+              video.addEventListener("error", onErrorSafe, { once: true });
               video.currentTime = time;
               if (Math.abs(video.currentTime - time) < 0.015 && video.readyState >= 2) {
-                cleanup();
+                cleanupWithTimeout();
                 resolve();
               }
             });
@@ -452,6 +465,7 @@ export function VideoEditor({
   }, [clips, sequenceTime, selectedId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
   useEffect(() => {
+    const cleanups: Array<() => void> = [];
     for (const clip of activeLayerClips) {
       const layerVideo = layerVideoRefs.current[clip.id];
       if (!layerVideo) continue;
@@ -459,14 +473,21 @@ export function VideoEditor({
       layerVideo.volume = Math.min(1, Math.max(0, clip.audio.volume));
       layerVideo.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)));
       const syncLayer = () => {
+        if (!layerVideo.isConnected) return;
         const localTime = Math.min(clip.trimEnd, clip.trimStart + Math.max(0, sequenceTime - clip.startTime) * (clip.speed || 1));
-        if (Math.abs(layerVideo.currentTime - localTime) > 0.2) layerVideo.currentTime = localTime;
+        if (Math.abs(layerVideo.currentTime - localTime) > 0.12) {
+          try { layerVideo.currentTime = localTime; } catch { /* Wait for metadata or seek readiness. */ }
+        }
         if (playing) void layerVideo.play().catch(() => undefined);
         else layerVideo.pause();
       };
       if (layerVideo.readyState >= 1) syncLayer();
-      else layerVideo.addEventListener("loadedmetadata", syncLayer, { once: true });
+      else {
+        layerVideo.addEventListener("loadedmetadata", syncLayer, { once: true });
+        cleanups.push(() => layerVideo.removeEventListener("loadedmetadata", syncLayer));
+      }
     }
+    return () => cleanups.forEach(cleanup => cleanup());
   }, [activeLayerClips, sequenceTime, playing, playbackRate, masterMuted, trackState.a1Muted]);
 
   const activeCaption = useMemo(() => {
@@ -2126,7 +2147,10 @@ export function VideoEditor({
             <div
               className={`relative flex items-center justify-center overflow-hidden border border-[#2f3747] bg-black shadow-[0_12px_40px_rgba(0,0,0,0.85)] ${ASPECT_CLASS[aspectRatio]} w-full`}
             >
-              {selected && (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible) ? (
+              {selected &&
+              (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible) &&
+              sequenceTime >= selected.startTime &&
+              sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) ? (
                 <video
                   ref={videoRef}
                   crossOrigin="anonymous"
@@ -2157,7 +2181,7 @@ export function VideoEditor({
                 <div className="flex flex-col items-center gap-2 text-center text-[#666666]">
                   <Video className="h-7 w-7 text-[#333333]" />
                   <div className="text-[13px] font-medium text-[#8a8a8a]">
-                    {clips.length === 0 ? "No clips on timeline" : "V1 track hidden"}
+                    {clips.length === 0 ? "No clips on timeline" : "No active video at playhead"}
                   </div>
                   <div className="text-[11.5px]">
                     Add a video source from the Media Pool to start editing.
