@@ -71,9 +71,8 @@ export type AnimatedTransformSettings = {
 };
 
 /**
- * Build a frame-evaluated FFmpeg motion chain matching the editor's existing
- * linear start-to-end scale and position keyframes. The zoompan input is
- * pre-sized so its zoom factor never needs to drop below 1.
+ * Build frame-evaluated scale and position filters matching the editor's
+ * linear start-to-end motion. Dynamic pad/crop handles zoom-in and zoom-out.
  */
 export function buildAnimatedTransformFilters(
   clip: AnimatedTransformSettings,
@@ -93,23 +92,21 @@ export function buildAnimatedTransformFilters(
   const endX = clamp(clip.keyframes.endX ?? startX, -50, 50);
   const startY = clamp(clip.transform?.y ?? 0, -50, 50);
   const endY = clamp(clip.keyframes.endY ?? startY, -50, 50);
-  const minimumScale = Math.min(startScale, endScale);
-  const inputWidth = Math.max(2, Math.round((safeWidth * 100) / minimumScale / 2) * 2);
-  const inputHeight = Math.max(2, Math.round((safeHeight * 100) / minimumScale / 2) * 2);
-  const progress = `min(1\\,on/(${safeFps.toFixed(4)}*${safeDuration.toFixed(4)}))`;
+  const progress = `min(1\\,max(0\\,n/(${safeFps.toFixed(4)}*${safeDuration.toFixed(4)})))`;
   const scale = `(${startScale.toFixed(4)}+(${(endScale - startScale).toFixed(4)})*${progress})`;
   const x = `(${startX.toFixed(4)}+(${(endX - startX).toFixed(4)})*${progress})`;
   const y = `(${startY.toFixed(4)}+(${(endY - startY).toFixed(4)})*${progress})`;
-  const zoom = `max(1\\,${scale}/${minimumScale.toFixed(4)})`;
-  const cropX = `max(0\\,min(iw-iw/zoom\\,(iw-iw/zoom)/2-(${x}/100)*(iw/zoom)))`;
-  const cropY = `max(0\\,min(ih-ih/zoom\\,(ih-ih/zoom)/2-(${y}/100)*(ih/zoom)))`;
-  const aspectMode = minimumScale > 100 ? "increase" : "decrease";
-  const sizing = minimumScale > 100
-    ? `scale=${inputWidth}:${inputHeight}:force_original_aspect_ratio=${aspectMode},crop=${inputWidth}:${inputHeight}`
-    : `scale=${inputWidth}:${inputHeight}:force_original_aspect_ratio=${aspectMode},pad=${inputWidth}:${inputHeight}:(ow-iw)/2:(oh-ih)/2`;
+  const scaledWidth = `max(2\\,trunc(${safeWidth}*${scale}/100/2)*2)`;
+  const scaledHeight = `max(2\\,trunc(${safeHeight}*${scale}/100/2)*2)`;
+  const padX = `if(iw<${safeWidth}\\,max(0\\,min(ow-iw\\,(ow-iw)/2+(${x}/100)*${safeWidth}))\\,0)`;
+  const padY = `if(ih<${safeHeight}\\,max(0\\,min(oh-ih\\,(oh-ih)/2+(${y}/100)*${safeHeight}))\\,0)`;
+  const cropX = `if(iw>${safeWidth}\\,max(0\\,min(iw-${safeWidth}\\,(iw-${safeWidth})/2-(${x}/100)*${safeWidth}))\\,0)`;
+  const cropY = `if(ih>${safeHeight}\\,max(0\\,min(ih-${safeHeight}\\,(ih-${safeHeight})/2-(${y}/100)*${safeHeight}))\\,0)`;
   return [
-    `fps=${safeFps.toFixed(4)}`,
-    sizing,
-    `zoompan=z='${zoom}':x='${cropX}':y='${cropY}':d=1:s=${safeWidth}x${safeHeight}:fps=${safeFps.toFixed(4)}`
+    `scale=${safeWidth}:${safeHeight}:force_original_aspect_ratio=decrease`,
+    `pad=${safeWidth}:${safeHeight}:(ow-iw)/2:(oh-ih)/2`,
+    `scale=w='${scaledWidth}':h='${scaledHeight}':eval=frame`,
+    `pad=w='max(iw\\,${safeWidth})':h='max(ih\\,${safeHeight})':x='${padX}':y='${padY}':eval=frame`,
+    `crop=${safeWidth}:${safeHeight}:x='${cropX}':y='${cropY}'`
   ];
 }
