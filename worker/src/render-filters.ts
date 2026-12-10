@@ -46,3 +46,20 @@ export function buildClipCompositeVideoFilters(
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
 }
+
+export type VideoTrackId = "V1" | "V2" | "V3";
+export type AudioTrackMuteState = {
+  a1Muted?: boolean;
+  a2Muted?: boolean;
+  a3Muted?: boolean;
+};
+
+/** Video clip source audio follows the matching A1/A2/A3 track mute control. */
+export function isVideoClipAudioMuted(
+  trackId: VideoTrackId,
+  trackStates: AudioTrackMuteState
+): boolean {
+  if (trackId === "V1") return trackStates.a1Muted === true;
+  if (trackId === "V2") return trackStates.a2Muted === true;
+  return trackStates.a3Muted === true;
+}
