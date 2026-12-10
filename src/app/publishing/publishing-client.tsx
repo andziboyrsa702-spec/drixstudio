@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   CheckCircle2,
@@ -48,6 +48,26 @@ export function PublishingClient({
   const [scheduleAt, setScheduleAt] = useState("");
   const [copied, setCopied] = useState(false);
   const [capturedThumbUrl, setCapturedThumbUrl] = useState<string | null>(null);
+  const [connectedAccounts, setConnectedAccounts] = useState<Record<string, { accountName: string }>>({});
+  const [publishingYoutube, setPublishingYoutube] = useState(false);
+  const [publishMessage, setPublishMessage] = useState("");
+  const [publishedUrl, setPublishedUrl] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/publishing/connections", { cache: "no-store" })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error("Could not load connected accounts.")))
+      .then(data => {
+        if (!active || !Array.isArray(data.connections)) return;
+        const next: Record<string, { accountName: string }> = {};
+        for (const connection of data.connections as { platform: string; accountName: string }[]) {
+          next[connection.platform] = { accountName: connection.accountName };
+        }
+        setConnectedAccounts(next);
+      })
+      .catch(() => { if (active) setConnectedAccounts({}); });
+    return () => { active = false; };
+  }, []);
 
   const selectedExport =
     exportsList.find(e => e.id === selectedExportId) ?? exportsList[0] ?? null;
@@ -79,6 +99,33 @@ export function PublishingClient({
     await navigator.clipboard.writeText(buildMetadataKit());
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
+  }
+
+  async function publishSelectedToYoutube() {
+    if (!selectedExport || !connectedAccounts.youtube || publishingYoutube) return;
+    setPublishingYoutube(true);
+    setPublishMessage("Uploading the selected MP4 to YouTube…");
+    setPublishedUrl("");
+    try {
+      const response = await fetch("/api/publishing/youtube", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exportId: selectedExport.id,
+          title: title || selectedExport.projectName,
+          description,
+          visibility
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "YouTube upload failed.");
+      setPublishedUrl(typeof data.url === "string" ? data.url : "");
+      setPublishMessage("YouTube upload completed successfully.");
+    } catch (error) {
+      setPublishMessage(error instanceof Error ? error.message : "YouTube upload failed.");
+    } finally {
+      setPublishingYoutube(false);
+    }
   }
 
   function captureThumbnailFrame() {
@@ -127,10 +174,11 @@ export function PublishingClient({
                     {p.name}
                   </span>
                   <span className="rounded border border-[#333333] bg-[#272e3c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
-                    {p.configured ? "OAUTH READY" : "MANUAL"}
+                    {connectedAccounts[p.id] ? "CONNECTED" : p.configured ? "OAUTH READY" : "MANUAL"}
                   </span>
                 </div>
                 <p className="mt-2 text-[11.5px] text-[#8a8a8a]">{p.formatNotes}</p>
+                {connectedAccounts[p.id] && <p className="mt-2 text-[10px] text-[#8fd9b2]">Connected: {connectedAccounts[p.id].accountName}</p>}
                 {!p.configured && (
                   <p className="mt-2 font-mono text-[10px] text-[#707070]">
                     Env: {p.requiredEnv}
@@ -138,7 +186,7 @@ export function PublishingClient({
                 )}
               </div>
               <div className="mt-3 flex gap-1.5">
-                {p.configured && (
+                {p.configured && !connectedAccounts[p.id] && (
                   <a
                     href={`/api/publishing/oauth?platform=${p.id}`}
                     className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#b83b44] text-[11px] font-medium text-white hover:bg-[#ca4a53]"
@@ -337,6 +385,16 @@ export function PublishingClient({
                 className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
               />
             </label>
+
+            <div className="space-y-2 rounded-md border border-[#374053] bg-[#171d27] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><strong className="text-[12px] text-white">Direct YouTube publishing</strong><p className="text-[10px] text-[#8a96a8]">Uploads the selected completed MP4 using your connected channel.</p></div>
+                <button type="button" onClick={() => void publishSelectedToYoutube()} disabled={!selectedExport || !connectedAccounts.youtube || publishingYoutube} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] font-semibold text-white disabled:opacity-40">{publishingYoutube ? "Uploading…" : "Publish to YouTube"}</button>
+              </div>
+              {publishMessage && <p className="text-[10px] text-[#cbd5e1]">{publishMessage}</p>}
+              {publishedUrl && <a href={publishedUrl} target="_blank" rel="noreferrer" className="text-[11px] text-[#8fd9b2] underline">Open published YouTube video</a>}
+              {!connectedAccounts.youtube && <p className="text-[10px] text-[#8a96a8]">Connect a YouTube channel above to enable direct publishing.</p>}
+            </div>
           </div>
         </section>
       </div>
