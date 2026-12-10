@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit false --module NodeNext --moduleResolution NodeNext --target ES2022 --outDir .test-build --allowImportingTsExtensions --rewriteRelativeImportExtensions --esModuleInterop --skipLibCheck src/lib/__tests__/studio-core.test.ts src/lib/__tests__/audio-engine-pro.test.ts src/lib/__tests__/live-proxy-security.test.ts src/lib/__tests__/timeline-audio-regression.test.ts src/lib/__tests__/live-reconnect.test.ts && node --test .test-build/__tests__/studio-core.test.js .test-build/__tests__/audio-engine-pro.test.js .test-build/__tests__/live-proxy-security.test.js .test-build/__tests__/timeline-audio-regression.test.js .test-build/__tests__/live-reconnect.test.js",
     "desktop:dev": "npm --prefix desktop run start",
-    "desktop:build:win": "npm --prefix desktop run dist:win"
+    "desktop:build:win": "npm --prefix desktop run dist:win",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -28,6 +29,7 @@
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.5.0",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "@playwright/test": "^1.56.1"
   }
 }
