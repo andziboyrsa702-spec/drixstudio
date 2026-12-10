@@ -3,11 +3,14 @@ import test from "node:test";
 import {
   buildVideoFilterCss,
   DEFAULT_CHROMA_KEY,
+  DEFAULT_CLIP_EFFECTS,
   DEFAULT_COLOR_GRADE,
   DEFAULT_KEYFRAMES,
   encodeProjectDescription,
+  evaluateSpeedCurve,
   parseProjectDescription
 } from "../types.ts";
+import { synthesizeSfxWav } from "../sfx-generator.ts";
 import {
   exportToSRT,
   exportToVTT,
@@ -237,4 +240,23 @@ test("transition progress is clamped and handles invalid timing", () => {
   assert.equal(getTransitionProgress(0.9), 1);
   assert.equal(getTransitionProgress(Number.NaN), 0);
   assert.equal(getTransitionProgress(0.2, 0), 1);
+});
+
+test("speed curves, blur effects, and synthesized WAV SFX produce valid values", async () => {
+  assert.equal(evaluateSpeedCurve("normal", 0.5), 1);
+  assert.ok(evaluateSpeedCurve("montage", 0.1) > evaluateSpeedCurve("montage", 0.5));
+  assert.ok(evaluateSpeedCurve("bullet", 0.5) < 0.5);
+
+  const fxFilter = buildVideoFilterCss(DEFAULT_COLOR_GRADE, {
+    ...DEFAULT_CLIP_EFFECTS,
+    blur: 2.5,
+    glow: 40
+  });
+  assert.ok(fxFilter.includes("blur(2.5px)"));
+
+  const { blob, duration } = synthesizeSfxWav("whoosh");
+  assert.ok(duration > 0.5);
+  assert.ok(blob.size > 44);
+  const head = new TextDecoder().decode(new Uint8Array(await blob.slice(0, 4).arrayBuffer()));
+  assert.equal(head, "RIFF");
 });

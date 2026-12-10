@@ -168,6 +168,92 @@ export type AudioTrackClip = {
   muted: boolean;
 };
 
+export type TransitionKind =
+  | "none"
+  | "cross-dissolve"
+  | "dip-to-black"
+  | "dip-to-white"
+  | "slide-left"
+  | "zoom-in";
+
+export type SpeedCurvePreset =
+  | "normal"
+  | "montage"
+  | "hero"
+  | "bullet"
+  | "jump-cut"
+  | "flash-in";
+
+export type ClipEffects = {
+  vignette: number;   // 0..100
+  blur: number;       // 0..16 px
+  grain: number;      // 0..100
+  glow: number;       // 0..100
+  chromatic: number;  // 0..100
+  preset: string;
+};
+
+export const DEFAULT_CLIP_EFFECTS: ClipEffects = {
+  vignette: 0,
+  blur: 0,
+  grain: 0,
+  glow: 0,
+  chromatic: 0,
+  preset: "None"
+};
+
+export type CanvasBackdrop = {
+  mode: "black" | "blur" | "color" | "gradient";
+  color: string;
+  gradientEnd: string;
+  blurAmount: number; // 8..32 px
+};
+
+export const DEFAULT_CANVAS_BACKDROP: CanvasBackdrop = {
+  mode: "black",
+  color: "#111318",
+  gradientEnd: "#1e293b",
+  blurAmount: 18
+};
+
+export type TextLayer = {
+  id: string;
+  text: string;
+  subtitle?: string;
+  style: "title" | "lower-third" | "pill" | "outline" | "minimal" | "callout";
+  x: number;          // percent 0..100
+  y: number;          // percent 0..100
+  scale: number;      // percent 50..220
+  fontSize: number;   // px (preview scale)
+  fontFamily: string;
+  color: string;
+  bgColor: string;
+  bgOpacity: number;  // 0..100
+  strokeColor: string;
+  strokeWidth: number; // 0..6
+  animation: "none" | "fade" | "pop" | "slide-up";
+  startTime: number;
+  endTime: number;
+  opacity: number;    // 0..100
+};
+
+export type CanvasShape = {
+  id: string;
+  kind: "badge-live" | "badge-sub" | "lower-bar" | "frame" | "divider" | "pill";
+  label: string;
+  x: number;          // percent 0..100
+  y: number;          // percent 0..100
+  width: number;      // percent 8..96
+  height: number;     // percent 4..90
+  fill: string;
+  accent: string;
+  textColor: string;
+  opacity: number;    // 0..100
+  borderRadius: number;
+  startTime: number;
+  endTime: number;
+};
+
 export type SequenceMeta = {
   aspectRatio?: AspectRatio;
   fps?: FrameRate;
@@ -182,6 +268,9 @@ export type SequenceMeta = {
   };
   markers?: TimelineMarker[];
   overlays?: OverlayLayer[];
+  textLayers?: TextLayer[];
+  canvasShapes?: CanvasShape[];
+  canvasBackdrop?: CanvasBackdrop;
   musicTracks?: AudioTrackClip[];
   trackStates?: {
     v1Visible?: boolean;
@@ -202,11 +291,13 @@ export type SavedTimelineItem = {
   trimEnd: number;
   label?: string;
   speed?: number;
-  transitionIn?: "none" | "cross-dissolve" | "dip-to-black";
+  speedCurve?: SpeedCurvePreset;
+  transitionIn?: TransitionKind;
   transform?: Partial<ClipTransform>;
   chromaKey?: Partial<ClipChromaKey>;
   keyframes?: Partial<ClipKeyframes>;
   color?: Partial<ClipColorGrade>;
+  effects?: Partial<ClipEffects>;
   audio?: Partial<ClipAudioSettings>;
   sequenceMeta?: SequenceMeta;
 };
@@ -261,13 +352,40 @@ export const COLOR_PRESETS: Record<string, Omit<ClipColorGrade, "preset">> = {
   "Studio Monochrome": { exposure: 2, contrast: 22, saturation: -100, temperature: 0, tint: 0, highlights: 6, shadows: -6 }
 };
 
-export function buildVideoFilterCss(grade: ClipColorGrade): string {
-  const brightness = Math.max(0.2, 1 + grade.exposure / 100 + grade.highlights * 0.0015 + grade.shadows * 0.0015);
-  const contrast = Math.max(0.2, 1 + grade.contrast / 100);
-  const saturate = Math.max(0, 1 + grade.saturation / 100);
+export function evaluateSpeedCurve(preset: SpeedCurvePreset | undefined, progress: number): number {
+  const p = Math.max(0, Math.min(1, progress));
+  switch (preset) {
+    case "montage":
+      // Fast intro -> slow middle -> fast outro
+      return p < 0.25 ? 2.0 : p < 0.72 ? 0.55 : 2.2;
+    case "hero":
+      // Normal -> dramatic slow-mo drop -> quick recovery
+      return p < 0.2 ? 1.4 : p < 0.75 ? 0.45 : 1.8;
+    case "bullet":
+      // Fast ramp up -> ultra slow freeze peak -> fast exit
+      return p < 0.3 ? 2.4 : p < 0.65 ? 0.35 : 2.0;
+    case "jump-cut":
+      return p < 0.35 ? 1.6 : p < 0.5 ? 0.6 : p < 0.8 ? 1.8 : 0.75;
+    case "flash-in":
+      return p < 0.18 ? 2.8 : 1.0;
+    default:
+      return 1.0;
+  }
+}
+
+export function buildVideoFilterCss(grade: ClipColorGrade, effects?: ClipEffects): string {
+  const glowBoost = effects?.glow ? effects.glow * 0.0025 : 0;
+  const brightness = Math.max(
+    0.2,
+    1 + grade.exposure / 100 + grade.highlights * 0.0015 + grade.shadows * 0.0015 + glowBoost
+  );
+  const contrast = Math.max(0.2, 1 + grade.contrast / 100 + (effects?.glow ? effects.glow * 0.0015 : 0));
+  const saturate = Math.max(0, 1 + grade.saturation / 100 + (effects?.chromatic ? effects.chromatic * 0.004 : 0));
   const sepia = grade.temperature > 0 ? Math.min(0.45, (grade.temperature / 100) * 0.4) : 0;
   const hueRotate = (grade.temperature < 0 ? grade.temperature * 0.25 : 0) + grade.tint * 0.35;
-  return `brightness(${brightness.toFixed(3)}) contrast(${contrast.toFixed(3)}) saturate(${saturate.toFixed(3)}) sepia(${sepia.toFixed(3)}) hue-rotate(${hueRotate.toFixed(1)}deg)`;
+  const blurPx = effects?.blur ? Math.max(0, effects.blur) : 0;
+  const blurPart = blurPx > 0 ? ` blur(${blurPx.toFixed(1)}px)` : "";
+  return `brightness(${brightness.toFixed(3)}) contrast(${contrast.toFixed(3)}) saturate(${saturate.toFixed(3)}) sepia(${sepia.toFixed(3)}) hue-rotate(${hueRotate.toFixed(1)}deg)${blurPart}`;
 }
 
 export type MediaAssetRow = {

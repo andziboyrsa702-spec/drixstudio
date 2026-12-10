@@ -1,13 +1,20 @@
 import {
   buildVideoFilterCss,
+  evaluateSpeedCurve,
   type AspectRatio,
+  type CanvasBackdrop,
+  type CanvasShape,
   type CaptionCue,
   type ClipAudioSettings,
   type ClipChromaKey,
   type ClipColorGrade,
+  type ClipEffects,
   type ClipKeyframes,
   type ClipTransform,
-  type OverlayLayer
+  type OverlayLayer,
+  type SpeedCurvePreset,
+  type TextLayer,
+  type TransitionKind
 } from "./types";
 import { getTransitionProgress } from "./timeline-engine";
 
@@ -16,11 +23,13 @@ export type RenderableClip = {
   trimStart: number;
   trimEnd: number;
   speed: number;
-  transitionIn: "none" | "cross-dissolve" | "dip-to-black";
+  speedCurve?: SpeedCurvePreset;
+  transitionIn: TransitionKind;
   transform: ClipTransform;
   chromaKey?: ClipChromaKey;
   keyframes?: ClipKeyframes;
   color: ClipColorGrade;
+  effects?: ClipEffects;
   audio: ClipAudioSettings;
 };
 
@@ -29,6 +38,9 @@ export type LocalRenderOptions = {
   aspectRatio: AspectRatio;
   fps: number;
   overlay?: { url: string; layer: OverlayLayer } | null;
+  textLayers?: TextLayer[];
+  canvasShapes?: CanvasShape[];
+  canvasBackdrop?: CanvasBackdrop;
   music?: { url: string; volume: number; duckOnSpeech: boolean; muted: boolean } | null;
   captions: CaptionCue[];
   captionStyle: {
@@ -36,6 +48,7 @@ export type LocalRenderOptions = {
     position: "bottom" | "center" | "top";
     background: boolean;
     uppercase: boolean;
+    accentColor?: string;
   };
   onProgress: (pct: number, label: string) => void;
 };
@@ -76,7 +89,19 @@ function pickSupportedMime(): { mimeType: string; ext: string } {
 export async function renderSequenceLocally(
   options: LocalRenderOptions
 ): Promise<{ blob: Blob; url: string; ext: string; mimeType: string }> {
-  const { clips, aspectRatio, fps, overlay, music, captions, captionStyle, onProgress } = options;
+  const {
+    clips,
+    aspectRatio,
+    fps,
+    overlay,
+    textLayers = [],
+    canvasShapes = [],
+    canvasBackdrop,
+    music,
+    captions,
+    captionStyle,
+    onProgress
+  } = options;
   if (!clips.length) throw new Error("Add at least one clip before rendering.");
   if (typeof MediaRecorder === "undefined") {
     throw new Error("MediaRecorder is not supported in this browser.");
@@ -147,20 +172,50 @@ export async function renderSequenceLocally(
 
   const drawFrame = () => {
     ctx.save();
-    ctx.fillStyle = "#000000";
-    ctx.fillRect(0, 0, width, height);
+    // 1. Canvas Backdrop (Black / Solid Color / Gradient / CapCut Blur Fill)
+    if (canvasBackdrop?.mode === "color") {
+      ctx.fillStyle = canvasBackdrop.color || "#111318";
+      ctx.fillRect(0, 0, width, height);
+    } else if (canvasBackdrop?.mode === "gradient") {
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, canvasBackdrop.color || "#111318");
+      grad.addColorStop(1, canvasBackdrop.gradientEnd || "#1e293b");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, width, height);
+    }
 
     if (videoEl.readyState >= 2) {
       const vw = videoEl.videoWidth || width;
       const vh = videoEl.videoHeight || height;
+
+      // CapCut Blur Fill Background Layer
+      if (canvasBackdrop?.mode === "blur") {
+        ctx.save();
+        const coverScale = Math.max(width / vw, height / vh) * 1.08;
+        const bw = vw * coverScale;
+        const bh = vh * coverScale;
+        ctx.filter = `blur(${Math.max(8, canvasBackdrop.blurAmount || 18)}px) brightness(0.68)`;
+        ctx.drawImage(videoEl, (width - bw) / 2, (height - bh) / 2, bw, bh);
+        ctx.restore();
+      }
+
       const baseScale = Math.min(width / vw, height / vh);
       const clipOutLen = Math.max(0.1, (activeClip.trimEnd - activeClip.trimStart) / (activeClip.speed || 1));
       const elapsedInClip = Math.max(0, (videoEl.currentTime - activeClip.trimStart) / (activeClip.speed || 1));
       const progress = Math.max(0, Math.min(1, elapsedInClip / clipOutLen));
       const transitionProgress = getTransitionProgress(elapsedInClip);
 
-      // A cross-dissolve blends the incoming moving picture over the outgoing clip's final frame.
-      // Dip-to-black remains a distinct fade from black.
+      // Dynamic Speed Curve modulation during playback/render
+      if (activeClip.speedCurve && activeClip.speedCurve !== "normal") {
+        const curveRate = Math.max(0.25, Math.min(4, (activeClip.speed || 1) * evaluateSpeedCurve(activeClip.speedCurve, progress)));
+        if (Math.abs(videoEl.playbackRate - curveRate) > 0.08) {
+          videoEl.playbackRate = curveRate;
+        }
+      }
+
       if (activeClip.transitionIn === "cross-dissolve" && transitionCanvas && transitionProgress < 1) {
         ctx.save();
         ctx.globalAlpha = 1 - transitionProgress;
@@ -179,7 +234,16 @@ export async function renderSequenceLocally(
         ? activeClip.transform.y + (kf.endY - activeClip.transform.y) * progress
         : activeClip.transform.y || 0;
 
-      const userScale = effScale / 100;
+      const transScale =
+        activeClip.transitionIn === "zoom-in" && transitionProgress < 1
+          ? 0.82 + 0.18 * transitionProgress
+          : 1;
+      const transOffsetX =
+        activeClip.transitionIn === "slide-left" && transitionProgress < 1
+          ? (1 - transitionProgress) * width
+          : 0;
+
+      const userScale = (effScale / 100) * transScale;
       const drawW = vw * baseScale * userScale;
       const drawH = vh * baseScale * userScale;
 
@@ -191,13 +255,40 @@ export async function renderSequenceLocally(
       }
 
       ctx.globalAlpha = fadeAlpha;
-      ctx.filter = buildVideoFilterCss(activeClip.color);
-      ctx.translate(width / 2 + (effX / 100) * width, height / 2 + (effY / 100) * height);
+      ctx.filter = buildVideoFilterCss(activeClip.color, activeClip.effects);
+      ctx.translate(width / 2 + (effX / 100) * width + transOffsetX, height / 2 + (effY / 100) * height);
       ctx.rotate(((activeClip.transform.rotation || 0) * Math.PI) / 180);
       if (activeClip.transform.flipH) ctx.scale(-1, 1);
       ctx.drawImage(videoEl, -drawW / 2, -drawH / 2, drawW, drawH);
+
+      // Dip-to-White flash overlay
+      if (activeClip.transitionIn === "dip-to-white" && transitionProgress < 1) {
+        ctx.restore();
+        ctx.save();
+        ctx.fillStyle = `rgba(255,255,255,${(1 - transitionProgress).toFixed(3)})`;
+        ctx.fillRect(0, 0, width, height);
+      }
     }
     ctx.restore();
+
+    // Cinematic Vignette Effect
+    if (activeClip.effects?.vignette && activeClip.effects.vignette > 0) {
+      ctx.save();
+      const vig = Math.min(0.88, (activeClip.effects.vignette / 100) * 0.85);
+      const rad = ctx.createRadialGradient(
+        width / 2,
+        height / 2,
+        Math.min(width, height) * 0.28,
+        width / 2,
+        height / 2,
+        Math.max(width, height) * 0.74
+      );
+      rad.addColorStop(0, "rgba(0,0,0,0)");
+      rad.addColorStop(1, `rgba(0,0,0,${vig.toFixed(3)})`);
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
 
     // Real pixel-level Chroma Key removal (green/blue screen)
     if (activeClip.chromaKey?.enabled) {
@@ -234,14 +325,100 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Burned-in Synchronized Captions
+    // Burned-in Synchronized Captions, Canva Shapes & Rich Text Layers
     const currentSeqSec =
       seqElapsedBase + Math.max(0, (videoEl.currentTime - activeClip.trimStart) / (activeClip.speed || 1));
+
+    // Canva-style Graphic Elements (Badges, Lower-Third Bars, Frames, Dividers)
+    for (const shape of canvasShapes) {
+      if (currentSeqSec < shape.startTime || currentSeqSec > shape.endTime) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, (shape.opacity ?? 100) / 100));
+      const sw = (width * shape.width) / 100;
+      const sh = (height * shape.height) / 100;
+      const sx = (width * shape.x) / 100 - sw / 2;
+      const sy = (height * shape.y) / 100 - sh / 2;
+      if (shape.kind === "frame") {
+        ctx.strokeStyle = shape.accent || "#ffffff";
+        ctx.lineWidth = Math.max(4, width * 0.004);
+        ctx.strokeRect(sx, sy, sw, sh);
+      } else {
+        ctx.fillStyle = shape.fill || "#181c24";
+        ctx.fillRect(sx, sy, sw, sh);
+        if (shape.kind === "lower-bar") {
+          ctx.fillStyle = shape.accent || "#2d8cff";
+          ctx.fillRect(sx, sy, Math.max(6, width * 0.006), sh);
+        }
+        if (shape.label) {
+          ctx.fillStyle = shape.textColor || "#ffffff";
+          ctx.font = `700 ${Math.round(Math.max(16, sh * 0.44))}px Manrope, Inter, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(shape.label, sx + sw / 2, sy + sh / 2, sw - 16);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Rich Animated Text Layers (Titles, Lower Thirds, Highlight Pills, Callouts)
+    for (const layer of textLayers) {
+      if (currentSeqSec < layer.startTime || currentSeqSec > layer.endTime) continue;
+      ctx.save();
+      const elapsed = Math.max(0, currentSeqSec - layer.startTime);
+      const animP = Math.min(1, elapsed / 0.35);
+      let alpha = (layer.opacity ?? 100) / 100;
+      let yShift = 0;
+      let animScale = 1;
+      if (layer.animation === "fade") alpha *= animP;
+      if (layer.animation === "slide-up") {
+        alpha *= animP;
+        yShift = (1 - animP) * 28;
+      }
+      if (layer.animation === "pop") {
+        animScale = 0.72 + 0.28 * Math.min(1, animP * 1.15);
+      }
+
+      const cx = (width * layer.x) / 100;
+      const cy = (height * layer.y) / 100 + yShift;
+      const pxSize = Math.round(((layer.fontSize || 28) * (layer.scale || 100)) / 100 * (width / 720));
+
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.translate(cx, cy);
+      ctx.scale(animScale, animScale);
+      ctx.font = `700 ${pxSize}px ${layer.fontFamily || "Manrope, sans-serif"}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const metrics = ctx.measureText(layer.text);
+      const padX = Math.round(pxSize * 0.55);
+      const padY = Math.round(pxSize * 0.32);
+
+      if (layer.bgOpacity > 0) {
+        ctx.save();
+        ctx.globalAlpha *= layer.bgOpacity / 100;
+        ctx.fillStyle = layer.bgColor || "#000000";
+        ctx.fillRect(-metrics.width / 2 - padX, -pxSize / 2 - padY, metrics.width + padX * 2, pxSize + padY * 2);
+        ctx.restore();
+      }
+      if (layer.strokeWidth > 0) {
+        ctx.strokeStyle = layer.strokeColor || "#000000";
+        ctx.lineWidth = layer.strokeWidth * 1.8;
+        ctx.strokeText(layer.text, 0, 0);
+      }
+      ctx.fillStyle = layer.color || "#ffffff";
+      ctx.fillText(layer.text, 0, 0);
+      if (layer.subtitle) {
+        ctx.font = `500 ${Math.round(pxSize * 0.55)}px ${layer.fontFamily || "Manrope, sans-serif"}`;
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.fillText(layer.subtitle, 0, pxSize * 0.85);
+      }
+      ctx.restore();
+    }
+
     const cue = captions.find(c => currentSeqSec >= c.start && currentSeqSec <= c.end);
     if (cue && cue.text.trim()) {
       ctx.save();
       const pxSize = Math.round(((captionStyle.fontSize || 18) / 18) * Math.max(24, height * 0.038));
-      ctx.font = `600 ${pxSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.font = `700 ${pxSize}px Manrope, Inter, -apple-system, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const label = (cue.speaker ? `${cue.speaker}: ` : "") + cue.text;
@@ -262,7 +439,7 @@ export async function renderSequenceLocally(
         ctx.fillStyle = "rgba(0,0,0,0.78)";
         ctx.fillRect(width / 2 - boxW / 2, yPos - boxH / 2, boxW, boxH);
       }
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = captionStyle.accentColor || "#ffffff";
       ctx.fillText(text, width / 2, yPos, width - 64);
       ctx.restore();
     }

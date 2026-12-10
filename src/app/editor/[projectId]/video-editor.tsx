@@ -39,6 +39,7 @@ import {
   SkipForward,
   Sliders,
   Sparkles,
+  Square,
   Trash2,
   Type,
   Undo2,
@@ -48,33 +49,45 @@ import {
   Volume2,
   VolumeX,
   Wand2,
+  Zap,
   ZoomIn,
   ZoomOut
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { DrixWordmark } from "@/components/studio-shell";
 import { ColorWheel } from "@/components/color-wheel";
+import { CanvasStageOverlay, type SelectedCanvasItem } from "@/components/canvas-stage-overlay";
+import { BUILTIN_SFX_PRESETS, synthesizeSfxWav, type BuiltinSfxKind } from "@/lib/sfx-generator";
 import {
   buildVideoFilterCss,
   COLOR_PRESETS,
+  DEFAULT_CANVAS_BACKDROP,
   DEFAULT_CHROMA_KEY,
   DEFAULT_CLIP_AUDIO,
+  DEFAULT_CLIP_EFFECTS,
   DEFAULT_COLOR_GRADE,
   DEFAULT_KEYFRAMES,
   DEFAULT_TRANSFORM,
+  evaluateSpeedCurve,
   type AspectRatio,
   type AudioTrackClip,
+  type CanvasBackdrop,
+  type CanvasShape,
   type CaptionCue,
   type ClipAudioSettings,
   type ClipChromaKey,
   type ClipColorGrade,
+  type ClipEffects,
   type ClipKeyframes,
   type ClipTransform,
   type OverlayLayer,
   type ProjectSpecs,
   type SavedTimelineItem,
+  type SpeedCurvePreset,
+  type TextLayer,
   type TimelineMarker,
-  type TimelineVersionSnapshot
+  type TimelineVersionSnapshot,
+  type TransitionKind
 } from "@/lib/types";
 import {
   exportToSRT,
@@ -109,11 +122,13 @@ type TimelineClip = {
   trimEnd: number;
   duration: number;
   speed: number;
-  transitionIn: "none" | "cross-dissolve" | "dip-to-black";
+  speedCurve: SpeedCurvePreset;
+  transitionIn: TransitionKind;
   transform: ClipTransform;
   chromaKey: ClipChromaKey;
   keyframes: ClipKeyframes;
   color: ClipColorGrade;
+  effects: ClipEffects;
   audio: ClipAudioSettings;
 };
 
@@ -127,6 +142,38 @@ type ExportJobState = {
 
 type InspectorTab = "video" | "color" | "audio" | "overlay" | "captions" | "autocut" | "deliver";
 type MediaTab = "video" | "audio" | "image";
+type BinSection = "media" | "text" | "effects" | "transitions" | "canvas";
+
+const CAPCUT_EFFECT_PRESETS: Array<{
+  name: string;
+  tag: string;
+  effects: ClipEffects;
+}> = [
+  { name: "Clear / None", tag: "Reset", effects: { ...DEFAULT_CLIP_EFFECTS, preset: "None" } },
+  { name: "Dreamy Glow", tag: "CapCut", effects: { vignette: 18, blur: 0.4, grain: 8, glow: 55, chromatic: 12, preset: "Dreamy Glow" } },
+  { name: "Cinema Vignette", tag: "Film", effects: { vignette: 58, blur: 0, grain: 22, glow: 10, chromatic: 0, preset: "Cinema Vignette" } },
+  { name: "Retro DV Film", tag: "Retro", effects: { vignette: 42, blur: 0.3, grain: 65, glow: 20, chromatic: 36, preset: "Retro DV Film" } },
+  { name: "Prism Vivid", tag: "Color", effects: { vignette: 12, blur: 0, grain: 0, glow: 30, chromatic: 75, preset: "Prism Vivid" } },
+  { name: "Soft Lens Blur", tag: "Depth", effects: { vignette: 24, blur: 2.8, grain: 10, glow: 40, chromatic: 0, preset: "Soft Lens Blur" } }
+];
+
+const CAPCUT_TRANSITIONS: Array<{ id: TransitionKind; label: string; desc: string }> = [
+  { id: "none", label: "Cut", desc: "Instant hard edit" },
+  { id: "cross-dissolve", label: "Cross Dissolve", desc: "Smooth frame blend" },
+  { id: "dip-to-black", label: "Dip to Black", desc: "Editorial fade out/in" },
+  { id: "dip-to-white", label: "Flash White", desc: "CapCut white flash" },
+  { id: "slide-left", label: "Slide In", desc: "Horizontal wipe entry" },
+  { id: "zoom-in", label: "Pull Zoom", desc: "Dynamic punch-in ramp" }
+];
+
+const SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }> = [
+  { id: "normal", label: "Constant", badge: "1.0×" },
+  { id: "montage", label: "Montage", badge: "Fast-Slow-Fast" },
+  { id: "hero", label: "Hero Moment", badge: "Slow Drop" },
+  { id: "bullet", label: "Bullet Time", badge: "Ramp" },
+  { id: "jump-cut", label: "Jump Beat", badge: "Pulse" },
+  { id: "flash-in", label: "Flash In", badge: "Snap" }
+];
 
 const ASPECT_CLASS: Record<AspectRatio, string> = {
   "16:9": "aspect-video max-w-full",
@@ -186,6 +233,11 @@ export function VideoEditor({
   const thumbnailRequestsRef = useRef<Set<string>>(new Set());
 
   const [overlays, setOverlays] = useState<OverlayLayer[]>([]);
+  const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
+  const [canvasShapes, setCanvasShapes] = useState<CanvasShape[]>([]);
+  const [canvasBackdrop, setCanvasBackdrop] = useState<CanvasBackdrop>(DEFAULT_CANVAS_BACKDROP);
+  const [selectedCanvasItem, setSelectedCanvasItem] = useState<SelectedCanvasItem>(null);
+  const [binSection, setBinSection] = useState<BinSection>("media");
   const [musicTracks, setMusicTracks] = useState<AudioTrackClip[]>([]);
   const [captions, setCaptions] = useState<CaptionCue[]>([]);
   const [markers, setMarkers] = useState<TimelineMarker[]>([]);
@@ -291,11 +343,13 @@ export function VideoEditor({
           trimEnd: Number.isFinite(item.trimEnd) ? item.trimEnd : 0,
           duration: Math.max(item.trimEnd || 0, 0),
           speed: item.speed ?? 1,
+          speedCurve: item.speedCurve ?? "normal",
           transitionIn: item.transitionIn ?? "none",
           transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
           chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
           keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
           color: { ...DEFAULT_COLOR_GRADE, ...(item.color ?? {}) },
+          effects: { ...DEFAULT_CLIP_EFFECTS, ...(item.effects ?? {}) },
           audio: { ...DEFAULT_CLIP_AUDIO, ...(item.audio ?? {}) }
         }
       ];
@@ -316,6 +370,9 @@ export function VideoEditor({
       if (meta.captionStyle) setCaptionStyle(meta.captionStyle);
       if (Array.isArray(meta.markers)) setMarkers(meta.markers);
       if (Array.isArray(meta.overlays)) setOverlays(meta.overlays);
+      if (Array.isArray(meta.textLayers)) setTextLayers(meta.textLayers);
+      if (Array.isArray(meta.canvasShapes)) setCanvasShapes(meta.canvasShapes);
+      if (meta.canvasBackdrop) setCanvasBackdrop({ ...DEFAULT_CANVAS_BACKDROP, ...meta.canvasBackdrop });
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
       if (meta.trackStates) setTrackState(current => ({ ...current, ...meta.trackStates }));
       if (Array.isArray(meta.versions)) setVersions(meta.versions);
@@ -649,8 +706,11 @@ export function VideoEditor({
     if (!video || !selected) return;
     video.muted = masterMuted || trackState.a1Muted || selected.audio.muted;
     video.volume = Math.min(1, Math.max(0, selected.audio.volume));
-    video.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1)));
-  }, [masterMuted, trackState.a1Muted, selected, playbackRate]);
+    const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+    const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
+    const curveMult = evaluateSpeedCurve(selected.speedCurve, p);
+    video.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult));
+  }, [masterMuted, trackState.a1Muted, selected, playbackRate, clipTime]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -766,14 +826,116 @@ export function VideoEditor({
       trimEnd: probedDuration > 0 ? Number(probedDuration.toFixed(2)) : 0,
       duration: probedDuration,
       speed: 1,
+      speedCurve: "normal",
       transitionIn: "none",
       transform: { ...DEFAULT_TRANSFORM },
       chromaKey: { ...DEFAULT_CHROMA_KEY },
       keyframes: { ...DEFAULT_KEYFRAMES },
       color: { ...DEFAULT_COLOR_GRADE },
+      effects: { ...DEFAULT_CLIP_EFFECTS },
       audio: { ...DEFAULT_CLIP_AUDIO }
     };
     commit([...clips, clip], clip.id, `Added ${asset.name} to ${targetTrack}`);
+  }
+
+  function addBuiltInSfx(kind: BuiltinSfxKind) {
+    const preset = BUILTIN_SFX_PRESETS.find(p => p.id === kind) ?? BUILTIN_SFX_PRESETS[0];
+    const { blob, duration } = synthesizeSfxWav(kind);
+    const url = URL.createObjectURL(blob);
+    const sfxAssetId = `sfx-${kind}-${crypto.randomUUID().slice(0, 8)}`;
+    const asset: EditorAsset = {
+      id: sfxAssetId,
+      name: `${preset.name}.wav`,
+      type: "audio",
+      mimeType: "audio/wav",
+      sizeBytes: blob.size,
+      url
+    };
+    setAssets(prev => [asset, ...prev]);
+    const track: AudioTrackClip = {
+      id: crypto.randomUUID(),
+      assetId: sfxAssetId,
+      name: preset.name,
+      trackId: musicTracks.some(t => (t.trackId ?? "A2") === "A2") ? "A3" : "A2",
+      startTime: Number(sequenceTime.toFixed(2)),
+      duration,
+      volume: 0.72,
+      duckOnSpeech: false,
+      muted: false
+    };
+    setMusicTracks(prev => [...prev, track]);
+    setDirty(true);
+    setStatus(`Generated SFX "${preset.name}" at ${formatTimecode(sequenceTime, fps)}`);
+  }
+
+  function addPresetTextLayer(preset: {
+    text: string;
+    subtitle?: string;
+    style: TextLayer["style"];
+    y: number;
+    fontSize: number;
+    color: string;
+    bgColor: string;
+    bgOpacity: number;
+    strokeColor: string;
+    strokeWidth: number;
+    animation: TextLayer["animation"];
+  }) {
+    const startTime = Number(Math.max(0, sequenceTime).toFixed(2));
+    const endTime = Number(Math.max(startTime + 4, sequenceDuration || 6).toFixed(2));
+    const next: TextLayer = {
+      id: crypto.randomUUID(),
+      text: preset.text,
+      subtitle: preset.subtitle,
+      style: preset.style,
+      x: 50,
+      y: preset.y,
+      scale: 100,
+      fontSize: preset.fontSize,
+      fontFamily: "var(--font-sans), Manrope, sans-serif",
+      color: preset.color,
+      bgColor: preset.bgColor,
+      bgOpacity: preset.bgOpacity,
+      strokeColor: preset.strokeColor,
+      strokeWidth: preset.strokeWidth,
+      animation: preset.animation,
+      startTime,
+      endTime,
+      opacity: 100
+    };
+    setTextLayers(prev => [...prev, next]);
+    setSelectedCanvasItem({ kind: "text", id: next.id });
+    setInspectorTab("overlay");
+    setDirty(true);
+    setStatus(`Added "${preset.text}" onto canvas`);
+  }
+
+  function addCanvasShapeElement(preset: {
+    kind: CanvasShape["kind"];
+    label: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    fill: string;
+    accent: string;
+    textColor: string;
+    borderRadius: number;
+  }) {
+    const startTime = Number(Math.max(0, sequenceTime).toFixed(2));
+    const endTime = Number(Math.max(startTime + 5, sequenceDuration || 8).toFixed(2));
+    const shape: CanvasShape = {
+      id: crypto.randomUUID(),
+      ...preset,
+      opacity: 96,
+      startTime,
+      endTime
+    };
+    setCanvasShapes(prev => [...prev, shape]);
+    setSelectedCanvasItem({ kind: "shape", id: shape.id });
+    setInspectorTab("overlay");
+    setDirty(true);
+    setStatus(`Added canvas element "${preset.label || preset.kind}"`);
   }
 
   function addMusicClip(asset: EditorAsset) {
@@ -1085,11 +1247,13 @@ export function VideoEditor({
           trimEnd: c.trimEnd,
           duration: Math.max(c.trimEnd, 0),
           speed: 1,
+          speedCurve: "normal" as const,
           transitionIn: "none" as const,
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
           color: { ...DEFAULT_COLOR_GRADE },
+          effects: { ...DEFAULT_CLIP_EFFECTS },
           audio: { ...DEFAULT_CLIP_AUDIO }
         }
       ].map(clip => {
@@ -1280,11 +1444,13 @@ export function VideoEditor({
         trimEnd: Number(Math.max(clip.trimEnd, clip.trimStart + 0.1).toFixed(3)),
         label: clip.name,
         speed: clip.speed,
+        speedCurve: clip.speedCurve,
         transitionIn: clip.transitionIn,
         transform: clip.transform,
         chromaKey: clip.chromaKey,
         keyframes: clip.keyframes,
         color: clip.color,
+        effects: clip.effects,
         audio: clip.audio,
         ...(idx === 0
           ? {
@@ -1296,6 +1462,9 @@ export function VideoEditor({
                 captionStyle,
                 markers,
                 overlays,
+                textLayers,
+                canvasShapes,
+                canvasBackdrop,
                 musicTracks,
                 trackStates: {
                   v1Visible: trackState.v1Visible,
@@ -1338,6 +1507,9 @@ export function VideoEditor({
     captionStyle,
     markers,
     overlays,
+    textLayers,
+    canvasShapes,
+    canvasBackdrop,
     musicTracks,
     trackState,
     versions,
@@ -1393,11 +1565,13 @@ export function VideoEditor({
           trimStart: c.trimStart,
           trimEnd: c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 10,
           speed: c.speed,
+          speedCurve: c.speedCurve,
           transitionIn: c.transitionIn,
           transform: c.transform,
           chromaKey: c.chromaKey,
           keyframes: c.keyframes,
           color: c.color,
+          effects: c.effects,
           audio: c.audio
         })),
         aspectRatio,
@@ -1406,6 +1580,9 @@ export function VideoEditor({
           activeOverlayItem && overlayAsset?.url
             ? { url: overlayAsset.url, layer: activeOverlayItem }
             : null,
+        textLayers,
+        canvasShapes,
+        canvasBackdrop,
         music:
           primaryMusic && primaryMusicAsset?.url
             ? {
@@ -1518,11 +1695,13 @@ export function VideoEditor({
           trimEnd: 0,
           duration: 0,
           speed: 1,
+          speedCurve: "normal" as const,
           transitionIn: "none" as const,
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
           color: { ...DEFAULT_COLOR_GRADE },
+          effects: { ...DEFAULT_CLIP_EFFECTS },
           audio: { ...DEFAULT_CLIP_AUDIO }
         };
         setClips([newClip]);
@@ -2083,28 +2262,30 @@ export function VideoEditor({
 
       {/* Upper 3-Column Docking Workspace */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-[3px] bg-[#111111] p-[3px] lg:grid-cols-[276px_minmax(0,1fr)_316px]">
-        {/* Left: Project Bin */}
+        {/* Left: Adobe Bin + CapCut & Canva Creative Drawer */}
         <aside className="flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d]">
-          <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2.5">
-            <div className="flex items-center gap-3 text-[11px]">
+          <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2">
+            <div className="flex items-center gap-2 overflow-x-auto text-[10.5px]">
               {(
                 [
-                  { id: "video", label: "Project Bin" },
-                  { id: "audio", label: "Audio" },
-                  { id: "image", label: "Logos" }
+                  { id: "media", label: "Media" },
+                  { id: "text", label: "Text" },
+                  { id: "effects", label: "Effects" },
+                  { id: "transitions", label: "Trans" },
+                  { id: "canvas", label: "Canvas" }
                 ] as const
-              ).map(t => (
+              ).map(sec => (
                 <button
-                  key={t.id}
+                  key={sec.id}
                   type="button"
-                  onClick={() => setMediaTab(t.id)}
-                  className={`h-7 cursor-pointer font-medium ${
-                    mediaTab === t.id
+                  onClick={() => setBinSection(sec.id)}
+                  className={`h-7 shrink-0 cursor-pointer px-1 font-medium ${
+                    binSection === sec.id
                       ? "border-b-2 border-[#2d8cff] text-[#efefef]"
                       : "text-[#808080] hover:text-[#cfcfcf]"
                   }`}
                 >
-                  {t.label}
+                  {sec.label}
                 </button>
               ))}
             </div>
@@ -2113,7 +2294,7 @@ export function VideoEditor({
               disabled={uploadingInline}
               onClick={() => uploadInputRef.current?.click()}
               title="Import Media"
-              className="inline-flex h-5 items-center gap-1 rounded-[2px] px-1.5 text-[10.5px] text-[#9c9c9c] hover:bg-[#2d2d2d] hover:text-white cursor-pointer"
+              className="inline-flex h-5 shrink-0 items-center gap-1 rounded-[2px] px-1.5 text-[10.5px] text-[#9c9c9c] hover:bg-[#2d2d2d] hover:text-white cursor-pointer"
             >
               <UploadCloud className="h-3 w-3" />
               {uploadingInline ? "…" : "Add"}
@@ -2131,163 +2312,606 @@ export function VideoEditor({
             />
           </div>
 
-          {/* Search Bar */}
-          <div className="flex items-center gap-1.5 border-b border-[#262626] bg-[#1a1a1a] px-2 py-1.5">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6e6e6e]" />
-              <input
-                type="text"
-                value={mediaSearch}
-                onChange={e => setMediaSearch(e.target.value)}
-                placeholder="Search bin…"
-                aria-label="Search media bin"
-                className="h-6 w-full rounded-[2px] border border-[#2f2f2f] bg-[#131313] pl-6 pr-2 text-[11px] text-[#e0e0e0] placeholder:text-[#606060] focus:border-[#2d8cff] focus:outline-none"
-              />
-            </div>
-            <span className="shrink-0 font-mono text-[9.5px] text-[#6d6d6d]">
-              {filteredAssets.length} items
-            </span>
-          </div>
+          {binSection === "media" && (
+            <>
+              {/* Media Type Sub-tabs + Search */}
+              <div className="flex items-center justify-between border-b border-[#262626] bg-[#1a1a1a] px-2 py-1 text-[10.5px]">
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { id: "video", label: "Video" },
+                      { id: "audio", label: "Audio" },
+                      { id: "image", label: "Logos" }
+                    ] as const
+                  ).map(t => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setMediaTab(t.id)}
+                      className={`rounded-[2px] px-2 py-0.5 font-medium cursor-pointer ${
+                        mediaTab === t.id
+                          ? "bg-[#2b2b2b] text-[#3b9bff]"
+                          : "text-[#7c7c7c] hover:text-[#d0d0d0]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="font-mono text-[9.5px] text-[#6d6d6d]">
+                  {filteredAssets.length} items
+                </span>
+              </div>
 
-          <div className="flex-1 overflow-y-auto bg-[#181818] p-2">
-            {filteredAssets.length > 0 ? (
-              mediaViewMode === "grid" ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {filteredAssets.map(asset => (
-                    <div
-                      key={asset.id}
-                      onDoubleClick={() => {
-                        if (!asset.url) return;
-                        if (asset.type === "video") void addVideoClip(asset);
-                        else if (asset.type === "audio") addMusicClip(asset);
-                        else attachLogoOverlay(asset);
-                      }}
-                      className="group relative flex flex-col overflow-hidden rounded-[2px] border border-[#2c2c2c] bg-[#222222] transition-colors hover:border-[#2d8cff]"
-                    >
-                      <div
-                        className={`relative aspect-video w-full overflow-hidden ${
-                          asset.type === "image" ? "checkerboard" : "bg-[#0d0d0d]"
-                        }`}
-                      >
-                        {asset.type === "video" && asset.url ? (
-                          <video
-                            src={`${asset.url}#t=0.4`}
-                            muted
-                            playsInline
-                            preload="metadata"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : asset.type === "image" && asset.url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={asset.url} alt="" className="h-full w-full object-contain p-1.5" />
-                        ) : asset.type === "audio" ? (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#14231d]">
-                            <AudioLines className="h-5 w-5 text-[#2ec28b]" />
-                          </div>
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center">
-                            <Film className="h-5 w-5 text-[#5a5a5a]" />
-                          </div>
-                        )}
+              <div className="border-b border-[#262626] bg-[#1a1a1a] px-2 py-1.5">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6e6e6e]" />
+                  <input
+                    type="text"
+                    value={mediaSearch}
+                    onChange={e => setMediaSearch(e.target.value)}
+                    placeholder="Search bin…"
+                    aria-label="Search media bin"
+                    className="h-6 w-full rounded-[2px] border border-[#2f2f2f] bg-[#131313] pl-6 pr-2 text-[11px] text-[#e0e0e0] placeholder:text-[#606060] focus:border-[#2d8cff] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto bg-[#181818] p-2">
+                {mediaTab === "audio" && (
+                  <div className="mb-3 space-y-1.5 border-b border-[#262626] pb-2.5">
+                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                      <span>Built-in Sound FX</span>
+                      <span className="font-mono text-[9px] text-[#2ec28b]">48kHz WAV</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {BUILTIN_SFX_PRESETS.map(sfx => (
                         <button
+                          key={sfx.id}
                           type="button"
-                          disabled={!asset.url}
-                          onClick={() =>
-                            asset.type === "video"
-                              ? void addVideoClip(asset)
-                              : asset.type === "audio"
-                                ? addMusicClip(asset)
-                                : attachLogoOverlay(asset)
-                          }
-                          title="Add to timeline"
-                          className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-[2px] bg-[#2d8cff] text-white opacity-0 transition-opacity group-hover:opacity-100 disabled:opacity-30 cursor-pointer"
+                          onClick={() => addBuiltInSfx(sfx.id)}
+                          className="flex items-center justify-between rounded-[2px] border border-[#2a2a2a] bg-[#202020] px-1.5 py-1 text-left text-[10px] text-[#d6d6d6] hover:border-[#2ec28b] hover:text-white cursor-pointer"
                         >
-                          <Plus className="h-3 w-3" />
+                          <span className="truncate">{sfx.name}</span>
+                          <Plus className="h-3 w-3 shrink-0 text-[#2ec28b]" />
                         </button>
-                      </div>
-                      <div className="flex items-center justify-between gap-1 bg-[#252525] px-1.5 py-1">
-                        <span className="truncate text-[10px] text-[#d6d6d6]" title={asset.name}>
-                          {asset.name}
-                        </span>
-                        <span className="shrink-0 font-mono text-[9px] text-[#888888]">
-                          {formatBytes(asset.sizeBytes)}
-                        </span>
-                      </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {filteredAssets.map(asset => (
-                    <div
-                      key={asset.id}
-                      className="flex items-center gap-2 rounded-[2px] border border-[#292929] bg-[#202020] p-1 hover:border-[#2d8cff]"
-                    >
-                      <div
-                        className={`flex h-7 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[1px] ${
-                          asset.type === "image" ? "checkerboard" : "bg-[#0d0d0d]"
-                        }`}
-                      >
-                        {asset.type === "video" && asset.url ? (
-                          <video
-                            src={`${asset.url}#t=0.4`}
-                            muted
-                            playsInline
-                            preload="metadata"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : asset.type === "image" && asset.url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={asset.url} alt="" className="h-full w-full object-contain p-0.5" />
-                        ) : asset.type === "audio" ? (
-                          <AudioLines className="h-3.5 w-3.5 text-[#2ec28b]" />
-                        ) : (
-                          <Film className="h-3.5 w-3.5 text-[#666666]" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[11px] text-[#dedede]" title={asset.name}>
-                          {asset.name}
+                  </div>
+                )}
+
+                {filteredAssets.length > 0 ? (
+                  mediaViewMode === "grid" ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {filteredAssets.map(asset => (
+                        <div
+                          key={asset.id}
+                          onDoubleClick={() => {
+                            if (!asset.url) return;
+                            if (asset.type === "video") void addVideoClip(asset);
+                            else if (asset.type === "audio") addMusicClip(asset);
+                            else attachLogoOverlay(asset);
+                          }}
+                          className="group relative flex flex-col overflow-hidden rounded-[2px] border border-[#2c2c2c] bg-[#222222] transition-colors hover:border-[#2d8cff]"
+                        >
+                          <div
+                            className={`relative aspect-video w-full overflow-hidden ${
+                              asset.type === "image" ? "checkerboard" : "bg-[#0d0d0d]"
+                            }`}
+                          >
+                            {asset.type === "video" && asset.url ? (
+                              <video
+                                src={`${asset.url}#t=0.4`}
+                                muted
+                                playsInline
+                                preload="metadata"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : asset.type === "image" && asset.url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={asset.url} alt="" className="h-full w-full object-contain p-1.5" />
+                            ) : asset.type === "audio" ? (
+                              <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#14231d]">
+                                <AudioLines className="h-5 w-5 text-[#2ec28b]" />
+                              </div>
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center">
+                                <Film className="h-5 w-5 text-[#5a5a5a]" />
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              disabled={!asset.url}
+                              onClick={() =>
+                                asset.type === "video"
+                                  ? void addVideoClip(asset)
+                                  : asset.type === "audio"
+                                    ? addMusicClip(asset)
+                                    : attachLogoOverlay(asset)
+                              }
+                              title="Add to timeline"
+                              className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-[2px] bg-[#2d8cff] text-white opacity-0 transition-opacity group-hover:opacity-100 disabled:opacity-30 cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <div className="flex items-center justify-between gap-1 bg-[#252525] px-1.5 py-1">
+                            <span className="truncate text-[10px] text-[#d6d6d6]" title={asset.name}>
+                              {asset.name}
+                            </span>
+                            <span className="shrink-0 font-mono text-[9px] text-[#888888]">
+                              {formatBytes(asset.sizeBytes)}
+                            </span>
+                          </div>
                         </div>
-                        <div className="font-mono text-[9px] text-[#7a7a7a]">
-                          {formatBytes(asset.sizeBytes)}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!asset.url}
-                        onClick={() =>
-                          asset.type === "video"
-                            ? void addVideoClip(asset)
-                            : asset.type === "audio"
-                              ? addMusicClip(asset)
-                              : attachLogoOverlay(asset)
-                        }
-                        title="Add to timeline"
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a0a0a0] hover:bg-[#2d8cff] hover:text-white cursor-pointer"
-                      >
-                        <Plus className="h-3 w-3" />
-                      </button>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )
-            ) : (
-              <div className="rounded-[2px] border border-dashed border-[#303030] bg-[#151515] p-4 text-center text-[11px] text-[#7a7a7a]">
-                {mediaSearch.trim() ? (
-                  <>No {mediaTab} matches &ldquo;{mediaSearch}&rdquo;.</>
+                  ) : (
+                    <div className="space-y-1">
+                      {filteredAssets.map(asset => (
+                        <div
+                          key={asset.id}
+                          className="flex items-center gap-2 rounded-[2px] border border-[#292929] bg-[#202020] p-1 hover:border-[#2d8cff]"
+                        >
+                          <div
+                            className={`flex h-7 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[1px] ${
+                              asset.type === "image" ? "checkerboard" : "bg-[#0d0d0d]"
+                            }`}
+                          >
+                            {asset.type === "video" && asset.url ? (
+                              <video
+                                src={`${asset.url}#t=0.4`}
+                                muted
+                                playsInline
+                                preload="metadata"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : asset.type === "image" && asset.url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={asset.url} alt="" className="h-full w-full object-contain p-0.5" />
+                            ) : asset.type === "audio" ? (
+                              <AudioLines className="h-3.5 w-3.5 text-[#2ec28b]" />
+                            ) : (
+                              <Film className="h-3.5 w-3.5 text-[#666666]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[11px] text-[#dedede]" title={asset.name}>
+                              {asset.name}
+                            </div>
+                            <div className="font-mono text-[9px] text-[#7a7a7a]">
+                              {formatBytes(asset.sizeBytes)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!asset.url}
+                            onClick={() =>
+                              asset.type === "video"
+                                ? void addVideoClip(asset)
+                                : asset.type === "audio"
+                                  ? addMusicClip(asset)
+                                  : attachLogoOverlay(asset)
+                            }
+                            title="Add to timeline"
+                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a0a0a0] hover:bg-[#2d8cff] hover:text-white cursor-pointer"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )
                 ) : (
-                  <>
-                    No {mediaTab} files yet. Click <strong>Add</strong> or visit{" "}
-                    <Link href="/media" className="text-[#3b9bff] underline">
-                      Media Library
-                    </Link>
-                    .
-                  </>
+                  <div className="rounded-[2px] border border-dashed border-[#303030] bg-[#151515] p-4 text-center text-[11px] text-[#7a7a7a]">
+                    {mediaSearch.trim() ? (
+                      <>No {mediaTab} matches &ldquo;{mediaSearch}&rdquo;.</>
+                    ) : (
+                      <>
+                        No {mediaTab} files yet. Click <strong>Add</strong> or visit{" "}
+                        <Link href="/media" className="text-[#3b9bff] underline">
+                          Media Library
+                        </Link>
+                        .
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
+            </>
+          )}
+
+          {/* CAPCUT TEXT & TITLE PRESETS */}
+          {binSection === "text" && (
+            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                <span>Text &amp; Title Templates</span>
+                <span className="text-[#3b9bff]">Click to place</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {[
+                  {
+                    label: "Bold Social Hook",
+                    sub: "Upper-third attention headline",
+                    preset: {
+                      text: "WATCH THIS FIRST",
+                      style: "title" as const,
+                      y: 22,
+                      fontSize: 28,
+                      color: "#FFFFFF",
+                      bgColor: "#000000",
+                      bgOpacity: 0,
+                      strokeColor: "#000000",
+                      strokeWidth: 4,
+                      animation: "pop" as const
+                    }
+                  },
+                  {
+                    label: "Highlight Pill Badge",
+                    sub: "High-contrast CapCut yellow/black pill",
+                    preset: {
+                      text: "KEY TAKEAWAY",
+                      style: "pill" as const,
+                      y: 78,
+                      fontSize: 20,
+                      color: "#111111",
+                      bgColor: "#F5C438",
+                      bgOpacity: 96,
+                      strokeColor: "#000000",
+                      strokeWidth: 0,
+                      animation: "pop" as const
+                    }
+                  },
+                  {
+                    label: "Broadcast Lower Third",
+                    sub: "Name + title role card",
+                    preset: {
+                      text: "Host Name",
+                      subtitle: "Creative Director · DRIX Studio",
+                      style: "lower-third" as const,
+                      y: 82,
+                      fontSize: 19,
+                      color: "#FFFFFF",
+                      bgColor: "#141820",
+                      bgOpacity: 88,
+                      strokeColor: "#000000",
+                      strokeWidth: 0,
+                      animation: "slide-up" as const
+                    }
+                  },
+                  {
+                    label: "Clean Minimalist Title",
+                    sub: "Editorial fade centered title",
+                    preset: {
+                      text: "CHAPTER ONE",
+                      style: "minimal" as const,
+                      y: 50,
+                      fontSize: 26,
+                      color: "#F3F4F6",
+                      bgColor: "#000000",
+                      bgOpacity: 0,
+                      strokeColor: "#000000",
+                      strokeWidth: 1,
+                      animation: "fade" as const
+                    }
+                  },
+                  {
+                    label: "Callout Punch Label",
+                    sub: "Accent blue editorial callout",
+                    preset: {
+                      text: "BREAKDOWN →",
+                      style: "callout" as const,
+                      y: 26,
+                      fontSize: 18,
+                      color: "#FFFFFF",
+                      bgColor: "#2D8CFF",
+                      bgOpacity: 95,
+                      strokeColor: "#000000",
+                      strokeWidth: 0,
+                      animation: "slide-up" as const
+                    }
+                  }
+                ].map(item => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => addPresetTextLayer(item.preset)}
+                    className="flex items-center justify-between gap-2 rounded-[2px] border border-[#2a2a2a] bg-[#212121] px-2.5 py-2 text-left hover:border-[#2d8cff] cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] font-medium text-[#efefef]">{item.label}</div>
+                      <div className="text-[10px] text-[#7a7a7a]">{item.sub}</div>
+                    </div>
+                    <Plus className="h-3.5 w-3.5 shrink-0 text-[#3b9bff]" />
+                  </button>
+                ))}
+              </div>
+              <div className="border-t border-[#262626] pt-2 text-[10px] text-[#757575]">
+                Tip: Drag any text directly inside the video monitor to position and scale it.
+              </div>
+            </div>
+          )}
+
+          {/* CAPCUT VIDEO EFFECTS */}
+          {binSection === "effects" && (
+            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                <span>Visual Video Effects</span>
+                <span className="font-mono text-[9px] text-[#3b9bff]">
+                  {selected ? selected.effects.preset : "No clip"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {CAPCUT_EFFECT_PRESETS.map(fx => {
+                  const active = selected?.effects.preset === fx.effects.preset;
+                  return (
+                    <button
+                      key={fx.name}
+                      type="button"
+                      disabled={!selected}
+                      onClick={() => {
+                        updateSelectedClip({ effects: { ...fx.effects } });
+                        setStatus(`Applied visual effect "${fx.name}"`);
+                      }}
+                      className={`flex flex-col justify-between rounded-[2px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
+                        active
+                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                          : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
+                      }`}
+                    >
+                      <span className="font-mono text-[8.5px] uppercase text-[#3b9bff]">{fx.tag}</span>
+                      <span className="mt-1 text-[11px] font-medium">{fx.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {selected && (
+                <div className="space-y-2 border-t border-[#262626] pt-2.5">
+                  {(
+                    [
+                      { key: "vignette", label: "Vignette", min: 0, max: 100, step: 1 },
+                      { key: "glow", label: "Dream Glow", min: 0, max: 100, step: 1 },
+                      { key: "blur", label: "Lens Blur", min: 0, max: 12, step: 0.2 },
+                      { key: "grain", label: "Film Grain", min: 0, max: 100, step: 1 }
+                    ] as const
+                  ).map(ctrl => (
+                    <label key={ctrl.key} className="block space-y-1">
+                      <div className="flex justify-between text-[10.5px]">
+                        <span className="text-[#969696]">{ctrl.label}</span>
+                        <span className="font-mono text-[#dcdcdc]">{selected.effects[ctrl.key]}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={ctrl.min}
+                        max={ctrl.max}
+                        step={ctrl.step}
+                        value={selected.effects[ctrl.key]}
+                        onChange={e =>
+                          updateSelectedClip({
+                            effects: {
+                              ...selected.effects,
+                              preset: "Custom",
+                              [ctrl.key]: Number(e.target.value)
+                            }
+                          })
+                        }
+                        className="studio-slider w-full"
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* CAPCUT & NLE TRANSITIONS */}
+          {binSection === "transitions" && (
+            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                <span>Clip Entry Transitions</span>
+                <span className="font-mono text-[9px] text-[#3b9bff]">
+                  {selected ? selected.transitionIn : "No clip"}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {CAPCUT_TRANSITIONS.map(tr => {
+                  const active = selected?.transitionIn === tr.id;
+                  return (
+                    <button
+                      key={tr.id}
+                      type="button"
+                      disabled={!selected}
+                      onClick={() => {
+                        updateSelectedClip({ transitionIn: tr.id });
+                        setStatus(`Applied transition "${tr.label}" to ${selected?.name}`);
+                      }}
+                      className={`flex items-center justify-between rounded-[2px] border px-2.5 py-2 text-left disabled:opacity-35 cursor-pointer ${
+                        active
+                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                          : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
+                      }`}
+                    >
+                      <div>
+                        <div className="text-[11.5px] font-medium">{tr.label}</div>
+                        <div className="text-[10px] text-[#7a7a7a]">{tr.desc}</div>
+                      </div>
+                      <Zap className={`h-3.5 w-3.5 ${active ? "text-[#3b9bff]" : "text-[#5a5a5a]"}`} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* CANVA ELEMENTS + CAPCUT CANVAS BACKDROP */}
+          {binSection === "canvas" && (
+            <div className="flex-1 space-y-3 overflow-y-auto bg-[#181818] p-2.5">
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                  Canvas Backdrop Fill
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: "black", label: "Studio Black" },
+                      { id: "blur", label: "Blur Fill (CapCut)" },
+                      { id: "color", label: "Solid Color" },
+                      { id: "gradient", label: "Gradient" }
+                    ] as const
+                  ).map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setCanvasBackdrop(prev => ({ ...prev, mode: m.id }));
+                        setDirty(true);
+                        setStatus(`Canvas backdrop set to ${m.label}`);
+                      }}
+                      className={`rounded-[2px] border px-2 py-1.5 text-left text-[10.5px] cursor-pointer ${
+                        canvasBackdrop.mode === m.id
+                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                          : "border-[#2a2a2a] bg-[#212121] text-[#c4c4c4] hover:border-[#444444]"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                {canvasBackdrop.mode === "blur" && (
+                  <label className="block space-y-1 pt-1">
+                    <div className="flex justify-between text-[10.5px]">
+                      <span className="text-[#8e8e8e]">Blur Radius</span>
+                      <span className="font-mono text-[#d6d6d6]">{canvasBackdrop.blurAmount}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={6}
+                      max={34}
+                      value={canvasBackdrop.blurAmount}
+                      onChange={e => {
+                        setCanvasBackdrop(prev => ({ ...prev, blurAmount: Number(e.target.value) }));
+                        setDirty(true);
+                      }}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                )}
+                {(canvasBackdrop.mode === "color" || canvasBackdrop.mode === "gradient") && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <label className="flex items-center gap-1.5 text-[10.5px] text-[#9c9c9c]">
+                      <span>Primary</span>
+                      <input
+                        type="color"
+                        value={canvasBackdrop.color}
+                        onChange={e => {
+                          setCanvasBackdrop(prev => ({ ...prev, color: e.target.value }));
+                          setDirty(true);
+                        }}
+                        className="h-6 w-8 cursor-pointer border-0 bg-transparent"
+                      />
+                    </label>
+                    {canvasBackdrop.mode === "gradient" && (
+                      <label className="flex items-center gap-1.5 text-[10.5px] text-[#9c9c9c]">
+                        <span>End</span>
+                        <input
+                          type="color"
+                          value={canvasBackdrop.gradientEnd}
+                          onChange={e => {
+                            setCanvasBackdrop(prev => ({ ...prev, gradientEnd: e.target.value }));
+                            setDirty(true);
+                          }}
+                          className="h-6 w-8 cursor-pointer border-0 bg-transparent"
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5 border-t border-[#262626] pt-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                  Canva Graphic Elements
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {[
+                    {
+                      title: "LIVE Broadcast Badge",
+                      preset: {
+                        kind: "badge-live" as const,
+                        label: "LIVE",
+                        x: 16,
+                        y: 12,
+                        width: 15,
+                        height: 8,
+                        fill: "#DC2626",
+                        accent: "#FFFFFF",
+                        textColor: "#FFFFFF",
+                        borderRadius: 3
+                      }
+                    },
+                    {
+                      title: "Subscribe Callout Pill",
+                      preset: {
+                        kind: "badge-sub" as const,
+                        label: "SUBSCRIBE",
+                        x: 82,
+                        y: 86,
+                        width: 24,
+                        height: 8,
+                        fill: "#E11D48",
+                        accent: "#FFFFFF",
+                        textColor: "#FFFFFF",
+                        borderRadius: 999
+                      }
+                    },
+                    {
+                      title: "Editorial Lower-Third Bar",
+                      preset: {
+                        kind: "lower-bar" as const,
+                        label: "FEATURED STORY",
+                        x: 34,
+                        y: 85,
+                        width: 52,
+                        height: 11,
+                        fill: "#141820",
+                        accent: "#2D8CFF",
+                        textColor: "#F3F4F6",
+                        borderRadius: 2
+                      }
+                    },
+                    {
+                      title: "Safe Frame Border",
+                      preset: {
+                        kind: "frame" as const,
+                        label: "",
+                        x: 50,
+                        y: 50,
+                        width: 90,
+                        height: 86,
+                        fill: "transparent",
+                        accent: "#FFFFFF",
+                        textColor: "#FFFFFF",
+                        borderRadius: 0
+                      }
+                    }
+                  ].map(el => (
+                    <button
+                      key={el.title}
+                      type="button"
+                      onClick={() => addCanvasShapeElement(el.preset)}
+                      className="flex items-center justify-between rounded-[2px] border border-[#2a2a2a] bg-[#212121] px-2.5 py-2 text-left text-[11px] text-[#e0e0e0] hover:border-[#2d8cff] cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Square className="h-3 w-3 text-[#3b9bff]" />
+                        {el.title}
+                      </span>
+                      <Plus className="h-3.5 w-3.5 text-[#3b9bff]" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Bottom Bin Footer Bar (View Toggles) */}
           <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#282828] bg-[#1e1e1e] px-2 text-[#808080]">
@@ -2389,10 +3013,28 @@ export function VideoEditor({
                 transform:
                   monitorZoom === "fit"
                     ? undefined
-                    : `scale(${Number(monitorZoom) / 100})`
+                    : `scale(${Number(monitorZoom) / 100})`,
+                background:
+                  canvasBackdrop.mode === "color"
+                    ? canvasBackdrop.color
+                    : canvasBackdrop.mode === "gradient"
+                      ? `linear-gradient(135deg, ${canvasBackdrop.color}, ${canvasBackdrop.gradientEnd})`
+                      : "#000000"
               }}
-              className={`relative flex items-center justify-center overflow-hidden bg-black transition-transform duration-150 ${ASPECT_CLASS[aspectRatio]} w-full`}
+              className={`relative flex items-center justify-center overflow-hidden transition-transform duration-150 ${ASPECT_CLASS[aspectRatio]} w-full`}
             >
+              {/* CapCut Blur Fill Backdrop Video */}
+              {selected?.url && canvasBackdrop.mode === "blur" && (
+                <video
+                  src={selected.url}
+                  muted
+                  playsInline
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-70"
+                  style={{ filter: `blur(${canvasBackdrop.blurAmount}px) brightness(0.68)` }}
+                />
+              )}
+
               {selected ? (
                 <video
                   ref={videoRef}
@@ -2414,7 +3056,7 @@ export function VideoEditor({
                       : selected.transform.y;
                     return {
                       zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
-                      filter: compareGrade ? "none" : buildVideoFilterCss(selected.color),
+                      filter: compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects),
                       opacity: (sequenceTime >= selected.startTime &&
                         sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) &&
                         (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible))
@@ -2448,14 +3090,24 @@ export function VideoEditor({
                   style={{
                     zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
                     opacity: clip.transform.opacity / 100,
-                    filter: buildVideoFilterCss(clip.color),
+                    filter: buildVideoFilterCss(clip.color, clip.effects),
                     transform: `translate(${clip.transform.x}%, ${clip.transform.y}%) scale(${clip.transform.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1})`
                   }}
                 />
               ))}
 
+              {/* Live CapCut Vignette Effect Preview */}
+              {selected && selected.effects.vignette > 0 && !compareGrade && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-10"
+                  style={{
+                    background: `radial-gradient(circle, transparent 42%, rgba(0,0,0,${Math.min(0.86, (selected.effects.vignette / 100) * 0.84).toFixed(2)}) 100%)`
+                  }}
+                />
+              )}
+
               {compareGrade && selected && (
-                <div className="pointer-events-none absolute inset-0">
+                <div className="pointer-events-none absolute inset-0 z-30">
                   <div className="absolute inset-y-0 left-1/2 w-px bg-white/80" />
                   <span className="absolute left-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-white">
                     RAW SOURCE (BYPASSED)
@@ -2466,20 +3118,64 @@ export function VideoEditor({
                 </div>
               )}
 
-              {trackState.v2Visible && activeOverlay && activeOverlayAsset?.url && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={activeOverlayAsset.url}
-                  alt={activeOverlay.name}
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 object-contain"
-                  style={{
-                    left: `${activeOverlay.x}%`,
-                    top: `${activeOverlay.y}%`,
-                    width: `${activeOverlay.scale}%`,
-                    opacity: activeOverlay.opacity / 100
-                  }}
-                />
-              )}
+              {/* Interactive Canva / CapCut Direct-Manipulation Canvas (Text, Shapes & V2 Logo) */}
+              <CanvasStageOverlay
+                sequenceTime={sequenceTime}
+                textLayers={textLayers}
+                canvasShapes={canvasShapes}
+                activeOverlay={activeOverlay}
+                activeOverlayUrl={activeOverlayAsset?.url ?? null}
+                showV2={trackState.v2Visible}
+                selectedItem={selectedCanvasItem}
+                onSelectItem={item => {
+                  setSelectedCanvasItem(item);
+                  if (item) setInspectorTab("overlay");
+                }}
+                onUpdateText={(id, patch) => {
+                  setTextLayers(prev => prev.map(t => (t.id === id ? { ...t, ...patch } : t)));
+                  setDirty(true);
+                }}
+                onDuplicateText={id => {
+                  const found = textLayers.find(t => t.id === id);
+                  if (!found) return;
+                  const copy: TextLayer = { ...found, id: crypto.randomUUID(), y: Math.min(90, found.y + 8) };
+                  setTextLayers(prev => [...prev, copy]);
+                  setSelectedCanvasItem({ kind: "text", id: copy.id });
+                  setDirty(true);
+                }}
+                onDeleteText={id => {
+                  setTextLayers(prev => prev.filter(t => t.id !== id));
+                  setSelectedCanvasItem(null);
+                  setDirty(true);
+                }}
+                onUpdateShape={(id, patch) => {
+                  setCanvasShapes(prev => prev.map(s => (s.id === id ? { ...s, ...patch } : s)));
+                  setDirty(true);
+                }}
+                onDuplicateShape={id => {
+                  const found = canvasShapes.find(s => s.id === id);
+                  if (!found) return;
+                  const copy: CanvasShape = { ...found, id: crypto.randomUUID(), y: Math.min(90, found.y + 6) };
+                  setCanvasShapes(prev => [...prev, copy]);
+                  setSelectedCanvasItem({ kind: "shape", id: copy.id });
+                  setDirty(true);
+                }}
+                onDeleteShape={id => {
+                  setCanvasShapes(prev => prev.filter(s => s.id !== id));
+                  setSelectedCanvasItem(null);
+                  setDirty(true);
+                }}
+                onUpdateOverlay={patch => {
+                  if (!activeOverlay) return;
+                  setOverlays([{ ...activeOverlay, ...patch }]);
+                  setDirty(true);
+                }}
+                onDeleteOverlay={() => {
+                  setOverlays([]);
+                  setSelectedCanvasItem(null);
+                  setDirty(true);
+                }}
+              />
 
               {activeCaption && (
                 <div
@@ -2816,13 +3512,13 @@ export function VideoEditor({
                     </label>
                   ))}
 
-                  <div className="grid grid-cols-2 gap-2.5 border-t border-[#272e3b] pt-3.5">
+                  <div className="grid grid-cols-2 gap-2.5 border-t border-[#262626] pt-3">
                     <label className="space-y-1">
-                      <span className="text-[11px] text-[#808080]">Speed</span>
+                      <span className="text-[11px] text-[#8a8a8a]">Speed</span>
                       <select
                         value={selected.speed}
                         onChange={e => updateSelectedClip({ speed: Number(e.target.value) })}
-                        className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2 font-mono text-[11.5px]"
+                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#141414] px-2 font-mono text-[11px]"
                       >
                         <option value={0.5}>0.5×</option>
                         <option value={0.75}>0.75×</option>
@@ -2833,21 +3529,51 @@ export function VideoEditor({
                       </select>
                     </label>
                     <label className="space-y-1">
-                      <span className="text-[11px] text-[#808080]">Transition in</span>
+                      <span className="text-[11px] text-[#8a8a8a]">Transition in</span>
                       <select
                         value={selected.transitionIn}
                         onChange={e =>
                           updateSelectedClip({
-                            transitionIn: e.target.value as TimelineClip["transitionIn"]
+                            transitionIn: e.target.value as TransitionKind
                           })
                         }
-                        className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2 text-[11.5px]"
+                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#141414] px-2 text-[11px]"
                       >
-                        <option value="none">Cut</option>
-                        <option value="cross-dissolve">Cross dissolve</option>
-                        <option value="dip-to-black">Dip to black</option>
+                        {CAPCUT_TRANSITIONS.map(t => (
+                          <option key={t.id} value={t.id}>{t.label}</option>
+                        ))}
                       </select>
                     </label>
+                  </div>
+
+                  {/* CapCut-Style Speed Ramps / Curves */}
+                  <div className="space-y-1.5 border-t border-[#262626] pt-3">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-white">Speed Curve Ramp</span>
+                      <span className="font-mono text-[10px] text-[#3b9bff]">
+                        {SPEED_CURVES.find(s => s.id === selected.speedCurve)?.label ?? "Constant"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {SPEED_CURVES.map(sc => (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => {
+                            updateSelectedClip({ speedCurve: sc.id });
+                            setStatus(`Applied speed curve: ${sc.label}`);
+                          }}
+                          className={`rounded-[2px] border px-1.5 py-1 text-left cursor-pointer ${
+                            selected.speedCurve === sc.id
+                              ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                              : "border-[#2a2a2a] bg-[#212121] text-[#b4b4b4] hover:border-[#444444]"
+                          }`}
+                        >
+                          <div className="truncate text-[10px] font-medium">{sc.label}</div>
+                          <div className="font-mono text-[8.5px] text-[#7a7a7a]">{sc.badge}</div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <label className="flex items-center justify-between rounded-md border border-[#2a313f] bg-[#202530] px-3 py-2 text-[12px]">
@@ -3446,23 +4172,284 @@ export function VideoEditor({
               </div>
             )}
 
-            {/* OVERLAY TAB */}
+            {/* GRAPHICS & CANVA STAGE INSPECTOR TAB */}
             {inspectorTab === "overlay" && (
               <div className="space-y-4">
-                <div className="border-b border-[#272e3b] pb-2.5 text-[12.5px] font-medium text-white">
-                  V2 Logo overlay
+                <div className="flex items-center justify-between border-b border-[#262626] pb-2">
+                  <span className="text-[12px] font-medium text-white">Canvas &amp; Graphics</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addPresetTextLayer({
+                          text: "NEW TITLE",
+                          style: "title",
+                          y: 50,
+                          fontSize: 24,
+                          color: "#FFFFFF",
+                          bgColor: "#000000",
+                          bgOpacity: 0,
+                          strokeColor: "#000000",
+                          strokeWidth: 2,
+                          animation: "pop"
+                        });
+                      }}
+                      className="rounded-[2px] border border-[#323232] bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#e0e0e0] hover:border-[#2d8cff] cursor-pointer"
+                    >
+                      + Text
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBinSection("canvas")}
+                      className="rounded-[2px] border border-[#323232] bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#3b9bff] hover:border-[#2d8cff] cursor-pointer"
+                    >
+                      Elements
+                    </button>
+                  </div>
                 </div>
+
+                {/* Active Selected Text Layer Editor */}
+                {(() => {
+                  const selText =
+                    selectedCanvasItem?.kind === "text"
+                      ? textLayers.find(t => t.id === selectedCanvasItem.id) ?? null
+                      : textLayers[textLayers.length - 1] ?? null;
+                  if (!selText) return null;
+                  return (
+                    <div className="space-y-2.5 rounded-[2px] border border-[#2c2c2c] bg-[#161616] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-[#3b9bff]">
+                          Text Layer ({textLayers.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTextLayers(prev => prev.filter(t => t.id !== selText.id));
+                            setSelectedCanvasItem(null);
+                            setDirty(true);
+                          }}
+                          className="text-[#787878] hover:text-[#ef4444] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {textLayers.length > 1 && (
+                        <select
+                          value={selText.id}
+                          onChange={e => setSelectedCanvasItem({ kind: "text", id: e.target.value })}
+                          className="h-6 w-full rounded-[2px] border border-[#2f2f2f] bg-[#121212] px-2 text-[10.5px]"
+                        >
+                          {textLayers.map(t => (
+                            <option key={t.id} value={t.id}>{t.text}</option>
+                          ))}
+                        </select>
+                      )}
+                      <input
+                        value={selText.text}
+                        onChange={e => {
+                          setTextLayers(prev =>
+                            prev.map(t => (t.id === selText.id ? { ...t, text: e.target.value } : t))
+                          );
+                          setDirty(true);
+                        }}
+                        placeholder="Heading text"
+                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-2 text-[11.5px] text-white focus:border-[#2d8cff] focus:outline-none"
+                      />
+                      <input
+                        value={selText.subtitle ?? ""}
+                        onChange={e => {
+                          setTextLayers(prev =>
+                            prev.map(t => (t.id === selText.id ? { ...t, subtitle: e.target.value } : t))
+                          );
+                          setDirty(true);
+                        }}
+                        placeholder="Optional subtitle line"
+                        className="h-6 w-full rounded-[2px] border border-[#2c2c2c] bg-[#111111] px-2 text-[10.5px] text-[#cfcfcf] focus:border-[#2d8cff] focus:outline-none"
+                      />
+                      <div className="grid grid-cols-3 gap-2">
+                        <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
+                          <span>Text</span>
+                          <input
+                            type="color"
+                            value={selText.color}
+                            onChange={e => {
+                              setTextLayers(prev =>
+                                prev.map(t => (t.id === selText.id ? { ...t, color: e.target.value } : t))
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-6 w-full cursor-pointer border border-[#323232] bg-transparent"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
+                          <span>Pill Fill</span>
+                          <input
+                            type="color"
+                            value={selText.bgColor}
+                            onChange={e => {
+                              setTextLayers(prev =>
+                                prev.map(t => (t.id === selText.id ? { ...t, bgColor: e.target.value } : t))
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-6 w-full cursor-pointer border border-[#323232] bg-transparent"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
+                          <span>Animate</span>
+                          <select
+                            value={selText.animation}
+                            onChange={e => {
+                              setTextLayers(prev =>
+                                prev.map(t =>
+                                  t.id === selText.id
+                                    ? { ...t, animation: e.target.value as TextLayer["animation"] }
+                                    : t
+                                )
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-6 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-1 text-[10px]"
+                          >
+                            <option value="none">None</option>
+                            <option value="pop">Pop</option>
+                            <option value="fade">Fade</option>
+                            <option value="slide-up">Slide Up</option>
+                          </select>
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-[10px] text-[#8e8e8e]">
+                            <span>Size</span>
+                            <span className="font-mono">{selText.fontSize}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={12}
+                            max={48}
+                            value={selText.fontSize}
+                            onChange={e => {
+                              setTextLayers(prev =>
+                                prev.map(t =>
+                                  t.id === selText.id ? { ...t, fontSize: Number(e.target.value) } : t
+                                )
+                              );
+                              setDirty(true);
+                            }}
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-[10px] text-[#8e8e8e]">
+                            <span>Box Fill</span>
+                            <span className="font-mono">{selText.bgOpacity}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={selText.bgOpacity}
+                            onChange={e => {
+                              setTextLayers(prev =>
+                                prev.map(t =>
+                                  t.id === selText.id ? { ...t, bgOpacity: Number(e.target.value) } : t
+                                )
+                              );
+                              setDirty(true);
+                            }}
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Active Graphic Element / Shape Editor */}
+                {(() => {
+                  const selShape =
+                    selectedCanvasItem?.kind === "shape"
+                      ? canvasShapes.find(s => s.id === selectedCanvasItem.id) ?? null
+                      : canvasShapes[canvasShapes.length - 1] ?? null;
+                  if (!selShape) return null;
+                  return (
+                    <div className="space-y-2 rounded-[2px] border border-[#2c2c2c] bg-[#161616] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-[#e2aa3b]">
+                          Graphic Element ({canvasShapes.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCanvasShapes(prev => prev.filter(s => s.id !== selShape.id));
+                            setSelectedCanvasItem(null);
+                            setDirty(true);
+                          }}
+                          className="text-[#787878] hover:text-[#ef4444] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        value={selShape.label}
+                        onChange={e => {
+                          setCanvasShapes(prev =>
+                            prev.map(s => (s.id === selShape.id ? { ...s, label: e.target.value } : s))
+                          );
+                          setDirty(true);
+                        }}
+                        placeholder="Badge / Bar Label"
+                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-2 text-[11px] text-white"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="flex items-center justify-between text-[10px] text-[#8e8e8e]">
+                          <span>Fill</span>
+                          <input
+                            type="color"
+                            value={selShape.fill === "transparent" ? "#141820" : selShape.fill}
+                            onChange={e => {
+                              setCanvasShapes(prev =>
+                                prev.map(s => (s.id === selShape.id ? { ...s, fill: e.target.value } : s))
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-5 w-8 cursor-pointer border-0 bg-transparent"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between text-[10px] text-[#8e8e8e]">
+                          <span>Accent</span>
+                          <input
+                            type="color"
+                            value={selShape.accent}
+                            onChange={e => {
+                              setCanvasShapes(prev =>
+                                prev.map(s => (s.id === selShape.id ? { ...s, accent: e.target.value } : s))
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-5 w-8 cursor-pointer border-0 bg-transparent"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* V2 Logo Overlay */}
                 {activeOverlay ? (
-                  <div className="space-y-3.5">
-                    <div className="flex items-center justify-between rounded-md border border-[#2c3442] bg-[#202530] px-3 py-2">
-                      <span className="truncate text-[12px] font-medium">{activeOverlay.name}</span>
+                  <div className="space-y-3 rounded-[2px] border border-[#2c2c2c] bg-[#161616] p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="truncate text-[11px] font-medium text-white">
+                        V2 Logo: {activeOverlay.name}
+                      </span>
                       <button
                         type="button"
                         onClick={() => {
                           setOverlays([]);
                           setDirty(true);
                         }}
-                        className="text-[#757575] hover:text-[#e56b6f] cursor-pointer"
+                        className="text-[#757575] hover:text-[#ef4444] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -3475,8 +4462,8 @@ export function VideoEditor({
                         { key: "opacity", label: "Opacity", min: 10, max: 100, unit: "%" }
                       ] as const
                     ).map(ctrl => (
-                      <label key={ctrl.key} className="block space-y-1.5">
-                        <div className="flex justify-between text-[11.5px]">
+                      <label key={ctrl.key} className="block space-y-1">
+                        <div className="flex justify-between text-[10.5px]">
                           <span className="text-[#8a8a8a]">{ctrl.label}</span>
                           <span className="font-mono">
                             {activeOverlay[ctrl.key]}
@@ -3498,10 +4485,14 @@ export function VideoEditor({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[12px] text-[#757575]">
-                    Switch Media Pool to <strong>Logos</strong> and add a transparent PNG to overlay
-                    it on V2.
-                  </p>
+                  textLayers.length === 0 &&
+                  canvasShapes.length === 0 && (
+                    <p className="text-[11.5px] text-[#757575]">
+                      Add <strong>Text</strong>, <strong>Elements</strong> from the left Canvas tab, or
+                      drop a transparent PNG logo from <strong>Media → Logos</strong> — then drag and resize
+                      everything live inside the video monitor.
+                    </p>
+                  )
                 )}
               </div>
             )}
