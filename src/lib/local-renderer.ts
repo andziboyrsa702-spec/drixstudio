@@ -16,7 +16,7 @@ import {
   type TextLayer,
   type TransitionKind
 } from "./types";
-import { getTransitionProgress } from "./timeline-engine";
+import { evaluateClipMotion, getTransitionProgress } from "./timeline-engine";
 import { resolveApprovedFontFamily } from "./font-policy";
 import { applyChromaKeyToRgba } from "./chroma-key";
 
@@ -225,16 +225,10 @@ export async function renderSequenceLocally(
         ctx.restore();
       }
 
-      const kf = activeClip.keyframes;
-      const effScale = kf?.enabled
-        ? activeClip.transform.scale + (kf.endScale - activeClip.transform.scale) * progress
-        : activeClip.transform.scale || 100;
-      const effX = kf?.enabled
-        ? activeClip.transform.x + (kf.endX - activeClip.transform.x) * progress
-        : activeClip.transform.x || 0;
-      const effY = kf?.enabled
-        ? activeClip.transform.y + (kf.endY - activeClip.transform.y) * progress
-        : activeClip.transform.y || 0;
+      const motion = evaluateClipMotion(activeClip.transform, activeClip.keyframes, progress);
+      const effScale = motion.scale;
+      const effX = motion.x;
+      const effY = motion.y;
 
       const transScale =
         activeClip.transitionIn === "zoom-in" && transitionProgress < 1
