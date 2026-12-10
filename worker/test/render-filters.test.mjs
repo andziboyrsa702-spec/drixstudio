@@ -110,3 +110,31 @@ test("animated transform filters render through FFmpeg for zoom-in and zoom-out 
     assert.equal(result.status, 0, result.stderr || `FFmpeg failed for ${scenario.startScale}% -> ${scenario.endScale}%`);
   }
 });
+
+
+test("animated opacity is evaluated per frame in the final composition stage", () => {
+  const filters = buildClipCompositeVideoFilters({
+    transform: { opacity: 80 },
+    keyframes: { enabled: true, endOpacity: 20 },
+    fps: 30
+  }, 0, 1);
+  assert.match(filters, /lut=a='val\*\(0\.8000\+\(-0\.6000\)\*min\(1\\,max\(0\\,n\/30\)\)\)':eval=frame/);
+  assert.ok(filters.indexOf("lut=") < filters.indexOf("setpts="));
+});
+
+test("animated opacity composition filter renders through FFmpeg", () => {
+  const filters = buildClipCompositeVideoFilters({
+    transform: { opacity: 100 },
+    keyframes: { enabled: true, endOpacity: 0 },
+    fps: 30
+  }, 0, 1);
+  const result = spawnSync("ffmpeg", [
+    "-hide_banner", "-loglevel", "error",
+    "-f", "lavfi", "-i", "color=c=red:s=64x64:r=30:d=1",
+    "-vf", filters,
+    "-frames:v", "30",
+    "-f", "null", "-"
+  ], { encoding: "utf8" });
+  assert.equal(result.error, undefined, result.error?.message);
+  assert.equal(result.status, 0, result.stderr || "FFmpeg failed to render animated opacity");
+});
