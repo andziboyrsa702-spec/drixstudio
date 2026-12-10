@@ -13,7 +13,7 @@ export async function GET() {
     .eq("user_id", user.id);
   if (error) return NextResponse.json({ error: "Could not load connected accounts." }, { status: 500 });
   return NextResponse.json({
-    connections: (data ?? []).map(row => ({
+    connections: (data ?? []).map((row: { platform: string; provider_account_id: string; account_name: string; expires_at: string | null }) => ({
       platform: row.platform,
       accountId: row.provider_account_id,
       accountName: row.account_name,
