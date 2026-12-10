@@ -18,6 +18,7 @@ import {
 } from "./types";
 import { getTransitionProgress } from "./timeline-engine";
 import { resolveApprovedFontFamily } from "./font-policy";
+import { applyChromaKeyToRgba } from "./chroma-key";
 
 export type RenderableClip = {
   url: string;
@@ -291,26 +292,15 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Real pixel-level Chroma Key removal (green/blue screen)
+    // Soft alpha-matte Chroma Key removal (green/blue screen).
     if (activeClip.chromaKey?.enabled) {
-      const hex = activeClip.chromaKey.color.replace("#", "");
-      const kr = parseInt(hex.slice(0, 2) || "00", 16);
-      const kg = parseInt(hex.slice(2, 4) || "b1", 16);
-      const kb = parseInt(hex.slice(4, 6) || "40", 16);
-      const maxDist = Math.max(15, (activeClip.chromaKey.similarity ?? 0.22) * 255);
       const imgData = ctx.getImageData(0, 0, width, height);
-      const px = imgData.data;
-      for (let i = 0; i < px.length; i += 4) {
-        const dr = px[i] - kr;
-        const dg = px[i + 1] - kg;
-        const db = px[i + 2] - kb;
-        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-        if (dist < maxDist) {
-          px[i] = 16;
-          px[i + 1] = 16;
-          px[i + 2] = 18;
-        }
-      }
+      applyChromaKeyToRgba(
+        imgData.data,
+        activeClip.chromaKey.color,
+        activeClip.chromaKey.similarity ?? 0.22,
+        activeClip.chromaKey.blend ?? 0.08
+      );
       ctx.putImageData(imgData, 0, 0);
     }
 
