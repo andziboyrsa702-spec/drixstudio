@@ -161,10 +161,10 @@ export async function applyPitchCorrectionAsync(
       totalVoicedFrames += 1;
       const midi = hzToMidi(f0);
       const snappedMidi = quantizeMidiToScale(midi, options.rootKey, options.scale);
-      const deltaSemis = Math.max(-1.5, Math.min(1.5, snappedMidi - midi));
+      const deltaSemis = snappedMidi - midi;
       const targetMidi = midi + deltaSemis * Math.max(0, Math.min(1, options.strength));
       const desiredRatio = midiToHz(targetMidi) / f0;
-      targetRatio = Math.max(0.91, Math.min(1.09, desiredRatio));
+      targetRatio = Math.max(0.7, Math.min(1.4, desiredRatio));
       if (Math.abs(targetRatio - 1) > 0.004) correctedFrames += 1;
     }
 

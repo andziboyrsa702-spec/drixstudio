@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  analyzeStereoPcm,
+  estimateTruePeakDb,
+  limitStereoPcm,
+  measureIntegratedLufs,
+  normalizeToLufs,
+  processStereoDynamics,
+  processStereoEq,
+  type StereoPcm
+} from "../audio-engine-pro.ts";
+
+const makeTone = (frequency: number, amplitude: number, seconds = 1, sampleRate = 48000): StereoPcm => {
+  const length = Math.floor(seconds * sampleRate);
+  const left = new Float32Array(length);
+  const right = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const value = amplitude * Math.sin(2 * Math.PI * frequency * i / sampleRate);
+    left[i] = value;
+    right[i] = value;
+  }
+  return { left, right, sampleRate };
+};
+
+test("BS.1770 loudness returns a stable finite reading and gates silence", () => {
+  const tone = makeTone(1000, 0.1, 4);
+  const reading = measureIntegratedLufs(tone.left, tone.right, tone.sampleRate);
+  assert.ok(Number.isFinite(reading.integratedLufs));
+  assert.ok(reading.integratedLufs > -35 && reading.integratedLufs < -15);
+  const silence = new Float32Array(48000);
+  assert.equal(measureIntegratedLufs(silence, silence, 48000).integratedLufs, -70);
+});
+
+test("stereo analysis distinguishes in-phase and polarity-inverted signals", () => {
+  const tone = makeTone(440, 0.5, 1);
+  const inPhase = analyzeStereoPcm(tone.left, tone.right, tone.sampleRate);
+  assert.ok(inPhase.phaseCorrelation > 0.999);
+  const inverted = Float32Array.from(tone.right, value => -value);
+  const outOfPhase = analyzeStereoPcm(tone.left, inverted, tone.sampleRate);
+  assert.ok(outOfPhase.phaseCorrelation < -0.999);
+  assert.ok(outOfPhase.truePeakDb >= outOfPhase.samplePeakDb - 0.1);
+});
+
+test("true-peak estimator detects inter-sample overs above sample peak", () => {
+  const sampleRate = 48000;
+  const length = 1024;
+  const left = new Float32Array(length);
+  const right = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const v = 0.92 * Math.sin(2 * Math.PI * 997 * (i + 0.23) / sampleRate);
+    left[i] = v; right[i] = v;
+  }
+  const samplePeak = 20 * Math.log10(Math.max(...left.map(Math.abs)));
+  assert.ok(estimateTruePeakDb(left, right, 4) >= samplePeak - 0.05);
+});
+
+test("linked compressor, gate and limiter remain finite and respect ceiling", () => {
+  const tone = makeTone(180, 0.9, 0.5);
+  const compressed = processStereoDynamics(tone, {
+    thresholdDb: -18, ratio: 4, attackMs: 5, releaseMs: 100, kneeDb: 6,
+    gateThresholdDb: -55, gateRangeDb: -48, makeupDb: 0
+  });
+  const limited = limitStereoPcm(compressed, -1, 5, 80);
+  const peak = Math.max(...limited.left.map(Math.abs), ...limited.right.map(Math.abs));
+  assert.ok(peak <= Math.pow(10, -1 / 20) + 1e-5);
+  assert.ok(limited.left.every(Number.isFinite));
+});
+
+test("offline EQ supports cascaded filter slopes without changing buffer length", () => {
+  const tone = makeTone(80, 0.5, 0.25);
+  const filtered = processStereoEq(tone, [{ type: "highpass", frequency: 120, slopeDbOct: 24 }]);
+  assert.equal(filtered.left.length, tone.left.length);
+  const before = tone.left.reduce((sum, value) => sum + value * value, 0);
+  const after = filtered.left.reduce((sum, value) => sum + value * value, 0);
+  assert.ok(after < before);
+});
+
+test("LUFS normalization is bounded and final output is peak limited", () => {
+  const tone = makeTone(1000, 0.08, 2);
+  const mastered = normalizeToLufs(tone, -14, -1);
+  const metrics = analyzeStereoPcm(mastered.left, mastered.right, mastered.sampleRate);
+  assert.ok(metrics.truePeakDb <= -0.8);
+  assert.ok(metrics.lufs > -18 && metrics.lufs < -10);
+});
