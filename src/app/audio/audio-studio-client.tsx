@@ -455,6 +455,7 @@ export function AudioStudioClient({
       if (!raw) return;
       const saved = JSON.parse(raw) as {
         rackTab?: RackTab;
+        arrangementMarkers?: { id: string; name: string; time: number }[];
         channelProcessing?: Record<string, ChannelProcessingSettings>;
         channelFxRacks?: Record<string, FxSlot[]>;
         channelSends?: Record<string, ChannelSendSettings>;
@@ -492,6 +493,7 @@ export function AudioStudioClient({
         }[];
       };
       if (saved.rackTab) setRackTab(saved.rackTab);
+      if (saved.arrangementMarkers) setArrangementMarkers(saved.arrangementMarkers);
       if (saved.channelProcessing) setChannelProcessing(saved.channelProcessing);
       if (saved.channelFxRacks) setChannelFxRacks(saved.channelFxRacks);
       if (saved.channelSends) setChannelSends(saved.channelSends);
