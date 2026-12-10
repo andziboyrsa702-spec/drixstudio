@@ -1,0 +1,40 @@
+export type CompositeClipSettings = {
+  transform?: { opacity?: number };
+  chromaKey?: {
+    enabled?: boolean;
+    color?: string;
+    similarity?: number;
+    blend?: number;
+  };
+};
+
+/** Build filters at composition time so chroma-key alpha survives the H.264 intermediates. */
+export function buildClipCompositeVideoFilters(
+  clip: CompositeClipSettings,
+  timelineStart: number
+): string {
+  const safeStart = Number.isFinite(timelineStart) ? Math.max(0, timelineStart) : 0;
+  const filters = [
+    `setpts=PTS-STARTPTS+${safeStart.toFixed(4)}/TB`,
+    "format=yuva420p"
+  ];
+
+  if (clip.chromaKey?.enabled) {
+    const rawColor = String(clip.chromaKey.color ?? "#00b140").trim().replace(/^#/, "");
+    const color = /^[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : "00b140";
+    const similarity = clamp(clip.chromaKey.similarity ?? 0.22, 0.05, 0.55);
+    const blend = clamp(clip.chromaKey.blend ?? 0.08, 0, 0.3);
+    filters.push(`chromakey=0x${color}:${similarity.toFixed(2)}:${blend.toFixed(2)}`);
+  }
+
+  const opacity = clamp(clip.transform?.opacity ?? 100, 0, 100) / 100;
+  if (opacity < 0.999) {
+    filters.push(`lut=a='val*${opacity.toFixed(3)}'`);
+  }
+
+  return filters.join(",");
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
+}
