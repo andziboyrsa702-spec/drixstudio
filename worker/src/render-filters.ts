@@ -1,5 +1,7 @@
 export type CompositeClipSettings = {
   transform?: { opacity?: number };
+  keyframes?: { enabled?: boolean; endOpacity?: number };
+  fps?: number;
   chromaKey?: {
     enabled?: boolean;
     color?: string;
@@ -35,7 +37,14 @@ export function buildClipCompositeVideoFilters(
   }
 
   const opacity = clamp(clip.transform?.opacity ?? 100, 0, 100) / 100;
-  if (opacity < 0.999) {
+  if (clip.keyframes?.enabled && Number.isFinite(clip.keyframes.endOpacity)) {
+    const endOpacity = clamp(clip.keyframes.endOpacity ?? opacity * 100, 0, 100) / 100;
+    const fps = clamp(clip.fps ?? 30, 1, 120);
+    const safeFrames = Math.max(1, Math.round(fps * Math.max(safeDuration, 1 / fps)));
+    const progress = `min(1\\,max(0\\,n/${safeFrames}))`;
+    const expression = `(${opacity.toFixed(4)}+(${(endOpacity - opacity).toFixed(4)})*${progress})`;
+    filters.push(`lut=a='val*${expression}':eval=frame`);
+  } else if (opacity < 0.999) {
     filters.push(`lut=a='val*${opacity.toFixed(3)}'`);
   }
 
@@ -67,7 +76,7 @@ export function isVideoClipAudioMuted(
 
 export type AnimatedTransformSettings = {
   transform?: { scale?: number; x?: number; y?: number };
-  keyframes?: { enabled?: boolean; endScale?: number; endX?: number; endY?: number };
+  keyframes?: { enabled?: boolean; endScale?: number; endX?: number; endY?: number; endOpacity?: number };
 };
 
 /**
