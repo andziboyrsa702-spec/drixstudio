@@ -283,6 +283,21 @@ function parseTimeline(value: unknown): TimelineClip[] {
       clip.transitionIn === "cross-dissolve" || clip.transitionIn === "dip-to-black"
         ? clip.transitionIn
         : "none";
+    const rawKeyframes =
+      clip.keyframes && typeof clip.keyframes === "object"
+        ? clip.keyframes as Record<string, unknown>
+        : undefined;
+    const keyframes: ClipKeyframes | undefined = rawKeyframes
+      ? {
+          enabled: rawKeyframes.enabled === true,
+          endScale: typeof rawKeyframes.endScale === "number" && Number.isFinite(rawKeyframes.endScale)
+            ? rawKeyframes.endScale : undefined,
+          endX: typeof rawKeyframes.endX === "number" && Number.isFinite(rawKeyframes.endX)
+            ? rawKeyframes.endX : undefined,
+          endY: typeof rawKeyframes.endY === "number" && Number.isFinite(rawKeyframes.endY)
+            ? rawKeyframes.endY : undefined
+        }
+      : undefined;
     return {
       assetId: clip.assetId,
       trackId,
@@ -292,6 +307,7 @@ function parseTimeline(value: unknown): TimelineClip[] {
       speed,
       transitionIn: transitionRaw,
       transform: (clip.transform && typeof clip.transform === "object" ? clip.transform : {}) as ClipTransform,
+      keyframes,
       chromaKey: (clip.chromaKey && typeof clip.chromaKey === "object" ? clip.chromaKey : {}) as ClipChromaKey,
       color: (clip.color && typeof clip.color === "object" ? clip.color : {}) as ClipColorGrade,
       audio: (clip.audio && typeof clip.audio === "object" ? clip.audio : {}) as ClipAudioSettings,
