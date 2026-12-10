@@ -100,7 +100,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement, quantizeTimelineTime } from "@/lib/timeline-engine";
+import { getTimelineDuration, getTopmostActiveTimelineItems, normalizeTimelinePlacements, resolveTimelineSchedule, rippleDeletePlacement, moveTimelinePlacement, quantizeTimelineTime } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -543,17 +543,16 @@ export function VideoEditor({
   }, [playing, playbackRate, sequenceDuration]);
 
   const activeLayerClips = useMemo(() => {
-    const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
-    return (["V1", "V2", "V3"] as const)
-      .filter(trackId => trackVisibility[trackId])
-      .map(trackId => {
-        const activeOnTrack = clips
-          .filter(clip => clip.trackId === trackId && sequenceTime >= clip.startTime &&
-            sequenceTime < clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)))
-          .sort((left, right) => left.startTime - right.startTime);
-        return activeOnTrack[activeOnTrack.length - 1];
-      })
-      .filter((clip): clip is TimelineClip => clip !== undefined && clip.id !== selectedId);
+    const visibleTracks = (["V1", "V2", "V3"] as const).filter(trackId =>
+      trackId === "V1" ? trackState.v1Visible :
+      trackId === "V2" ? trackState.v2Visible : trackState.v3Visible
+    );
+    const schedule = resolveTimelineSchedule(clips.map(clip => ({
+      ...clip,
+      duration: Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1))
+    })));
+    return getTopmostActiveTimelineItems(schedule, sequenceTime, [...visibleTracks])
+      .filter(clip => clip.id !== selectedId);
   }, [clips, sequenceTime, selectedId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
   useEffect(() => {
