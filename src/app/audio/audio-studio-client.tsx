@@ -875,7 +875,7 @@ export function AudioStudioClient({
           if (nowMs - lastUiUpdate >= 120) {
             lastUiUpdate = nowMs;
             setPlayhead(elapsed);
-            const m = measureAudioMetrics(timeL, timeR);
+            const m = measureAudioMetrics(timeL, timeR, ctx.sampleRate);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
             const channelLevels: Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }> = {};
