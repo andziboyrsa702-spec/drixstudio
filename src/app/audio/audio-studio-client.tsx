@@ -386,7 +386,7 @@ export function AudioStudioClient({
       const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
       if (node) node.gain.setTargetAtTime(setting.muted ? 0 : setting.gain, now, 0.015);
     }
-  }, [channelSends, groupBusSettings, playhead, trackAutomation, trackRouting, tracks]);
+  }, [channelSends, groupBusSettings, trackAutomation, trackRouting, tracks]);
 
   const activeTrack = useMemo(
     () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -2266,7 +2266,7 @@ export function AudioStudioClient({
                           : "#b85d66";
                 const eqActive = !eqBypass && eqBands.some(b => b.enabled && (b.type === "highpass" || b.type === "lowpass" || Math.abs(b.gain) > 0.05));
                 const dynActive = dynamics.compEnabled || dynamics.deEsserEnabled || dynamics.roomDenoise > 0;
-                const fxActive = fxRack.some(s => s.enabled);
+                const fxActive = (channelFxRacks[track.id] ?? []).some(s => s.enabled);
                 return (
                   <div
                     key={track.id}
@@ -2294,9 +2294,10 @@ export function AudioStudioClient({
                       </span>
                       <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#8390a3]">
                         <span>{track.group}</span>
-                        <span className="font-mono text-[9.5px] text-[#6f7c8f]">→ Master</span>
+                        <span className="font-mono text-[9.5px] text-[#6f7c8f]">→ {trackRouting[track.id] ?? (track.group === "Master" ? "Master" : track.group)}</span>
                       </div>
                     </button>
+                    <label className="space-y-1 px-0.5"><span className="text-[9px] uppercase tracking-wide text-[#738094]">Output Bus</span><select aria-label={`${track.name} output bus`} value={trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group)} onChange={event => setTrackRouting(previous => ({ ...previous, [track.id]: event.target.value as "master" | TrackGroup }))} className="h-6 w-full rounded border border-[#303a48] bg-[#111720] px-1 text-[10px] text-[#cbd5e1]"><option value="master">Master</option>{AUDIO_GROUPS.map(group => <option key={group} value={group}>{group} Bus</option>)}</select></label>
 
                     {/* Inserts Bay — live signal chain visibility & 1-click access */}
                     <div className="grid grid-cols-3 gap-1" aria-label="Channel inserts">
@@ -2588,6 +2589,24 @@ export function AudioStudioClient({
         </div>
       </section>
 
+      {/* GROUP BUS CONSOLE */}
+      <section className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Group buses and auxiliary sends">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="text-[12px] font-semibold text-[#e6eaf0]">Group Buses & Auxiliary Returns</div><div className="text-[10px] text-[#8791a1]">Dedicated group summing, shared delay and convolution reverb returns</div></div><span className="font-mono text-[9px] text-[#718096]">PRE / POST FADER SENDS</span></div>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {AUDIO_GROUPS.map(group => {
+            const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
+            return <div key={group} className="rounded border border-[#303a48] bg-[#10151c] p-2.5">
+              <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold text-[#dce3ed]">{group.toUpperCase()} BUS</span><button type="button" aria-pressed={setting.muted} onClick={() => setGroupBusSettings(previous => ({ ...previous, [group]: { ...setting, muted: !setting.muted } }))} className={`rounded border px-2 py-0.5 text-[9px] ${setting.muted ? "border-[#9b3942] bg-[#4a2028] text-white" : "border-[#39424f] text-[#9aa6b8]"}`}>{setting.muted ? "MUTED" : "ACTIVE"}</button></div>
+              <div className="flex items-center gap-2"><input aria-label={`${group} bus level`} type="range" min={0} max={150} value={Math.round(setting.gain * 100)} onChange={event => setGroupBusSettings(previous => ({ ...previous, [group]: { ...setting, gain: Number(event.target.value) / 100 } }))} className="studio-slider w-full"/><span className="w-10 text-right font-mono text-[9px] text-[#aab4c2]">{(20 * Math.log10(Math.max(0.0001, setting.gain))).toFixed(1)} dB</span></div>
+            </div>;
+          })}
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5"><div className="text-[10px] font-semibold text-[#dce3ed]">AUX 1 · DELAY RETURN</div><div className="mt-1 text-[9px] text-[#7f8b9d]">280 ms stereo delay · filtered feedback</div><div className="mt-1 text-[9px] text-[#718096]">Per-channel send level controls the amount.</div></div>
+          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5"><div className="text-[10px] font-semibold text-[#dce3ed]">AUX 2 · REVERB RETURN</div><div className="mt-1 text-[9px] text-[#7f8b9d]">Convolution room tail · shared return</div><div className="mt-1 text-[9px] text-[#718096]">Per-channel send level controls the amount.</div></div>
+        </div>
+      </section>
+
       {/* PER-CHANNEL INSERT PROCESSING */}
       <section className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Selected channel processing">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -2619,10 +2638,37 @@ export function AudioStudioClient({
                   <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Release</span><span className={valueClass}>{(settings.release * 1000).toFixed(0)} ms</span></div><input aria-label="Channel compressor release" type="range" min={10} max={1000} step={10} value={settings.release * 1000} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ release: Number(event.target.value) / 1000 })} className={rangeClass}/></label>
                 </div>
               </div>
+              <div className="rounded border border-[#303a48] bg-[#10151c] p-3 md:col-span-2">
+                <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#cbd5e1]">INDEPENDENT CHANNEL FX RACK</span><span className="font-mono text-[9px] text-[#718096]">{(channelFxRacks[activeTrack.id] ?? DEFAULT_FX_RACK).filter(slot => slot.enabled).length} ACTIVE</span></div>
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {(channelFxRacks[activeTrack.id] ?? DEFAULT_FX_RACK).map(slot => <div key={slot.id} className="flex items-center gap-2 rounded border border-[#293341] bg-[#0c1118] px-2 py-1.5">
+                    <button type="button" aria-pressed={slot.enabled} onClick={() => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, enabled: !item.enabled } : item); return { ...previous, [activeTrack.id]: rack }; })} className={`w-7 shrink-0 rounded border py-1 font-mono text-[9px] ${slot.enabled ? "border-[#47785f] bg-[#183326] text-[#9de0bd]" : "border-[#39424f] text-[#8791a1]"}`}>{slot.enabled ? "ON" : "OFF"}</button>
+                    <span className="min-w-0 flex-1 truncate text-[9px] text-[#cbd5e1]">{slot.label}</span>
+                    <input aria-label={`${slot.label} wet mix`} type="range" min={0} max={100} value={Math.round(slot.mix * 100)} onChange={event => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, mix: Number(event.target.value) / 100 } : item); return { ...previous, [activeTrack.id]: rack }; })} className="studio-slider w-16"/>
+                    <span className="w-7 text-right font-mono text-[8px] text-[#8791a1]">{Math.round(slot.mix * 100)}%</span>
+                  </div>)}
+                </div>
+                <div className="mt-2 text-[9px] text-[#718096]">FX are channel-specific and are included in live playback and offline WAV export. Changes to this rack take effect on the next playback start.</div>
+              </div>
+              <div className="rounded border border-[#303a48] bg-[#10151c] p-3 md:col-span-2">
+                <div className="mb-2 text-[11px] font-semibold text-[#cbd5e1]">AUX SENDS · {activeTrack.name}</div>
+                {(() => { const send = { ...DEFAULT_SEND, ...channelSends[activeTrack.id] }; const patchSend = (value: Partial<ChannelSendSettings>) => setChannelSends(previous => ({ ...previous, [activeTrack.id]: { ...DEFAULT_SEND, ...previous[activeTrack.id], ...value } })); return <div className="grid gap-3 sm:grid-cols-2">
+                  {([["Delay", "delay"], ["Reverb", "reverb"]] as const).map(([label, key]) => <label key={key} className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>{label} send</span><span className="font-mono text-[#dce3ed]">{Math.round(send[key] * 100)}%</span></div><input aria-label={`${label} send level`} type="range" min={0} max={100} value={Math.round(send[key] * 100)} onChange={event => patchSend({ [key]: Number(event.target.value) / 100 })} className={rangeClass}/></label>)}
+                  <label className="flex items-center gap-2 text-[10px] text-[#aab4c2] sm:col-span-2"><input type="checkbox" checked={send.preFader} onChange={event => patchSend({ preFader: event.target.checked })}/> Pre-fader sends <span className="text-[#718096]">— off = post-fader</span></label>
+                </div>; })()}
+              </div>
+              <div className="rounded border border-[#303a48] bg-[#10151c] p-3 md:col-span-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] font-semibold text-[#cbd5e1]">AUTOMATION LANES</span><span className="font-mono text-[9px] text-[#718096]">PROJECT TIME · {formatDuration(playhead)}</span></div>
+                {(() => { const automation = trackAutomation[activeTrack.id] ?? { volume: [], pan: [] }; const addPoint = (lane: "volume" | "pan", value: number) => setTrackAutomation(previous => { const current = previous[activeTrack.id] ?? { volume: [], pan: [] }; const points = [...current[lane].filter(point => Math.abs(point.time - playhead) > 0.01), { time: playhead, value }].sort((a,b) => a.time-b.time); return { ...previous, [activeTrack.id]: { ...current, [lane]: points } }; }); return <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded border border-[#293341] bg-[#0c1118] p-2"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] text-[#cbd5e1]">Volume · {automation.volume.length} points</span><button type="button" onClick={() => addPoint("volume", activeTrack.volume)} className="rounded border border-[#465366] px-2 py-1 text-[9px] text-[#cbd5e1]">+ Add at playhead</button></div><div className="flex flex-wrap gap-1">{automation.volume.map((point,index) => <span key={`v-${point.time}-${index}`} className="rounded bg-[#1b2733] px-1.5 py-1 font-mono text-[8px] text-[#9db5ca]">{formatDuration(point.time)} · {point.value.toFixed(2)}</span>)}</div><button type="button" onClick={() => setTrackAutomation(previous => ({ ...previous, [activeTrack.id]: { ...automation, volume: [] } }))} className="mt-2 text-[9px] text-[#aab4c2] underline">Clear volume lane</button></div>
+                  <div className="rounded border border-[#293341] bg-[#0c1118] p-2"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] text-[#cbd5e1]">Pan · {automation.pan.length} points</span><button type="button" onClick={() => addPoint("pan", activeTrack.pan)} className="rounded border border-[#465366] px-2 py-1 text-[9px] text-[#cbd5e1]">+ Add at playhead</button></div><div className="flex flex-wrap gap-1">{automation.pan.map((point,index) => <span key={`p-${point.time}-${index}`} className="rounded bg-[#1b2733] px-1.5 py-1 font-mono text-[8px] text-[#9db5ca]">{formatDuration(point.time)} · {point.value.toFixed(2)}</span>)}</div><button type="button" onClick={() => setTrackAutomation(previous => ({ ...previous, [activeTrack.id]: { ...automation, pan: [] } }))} className="mt-2 text-[9px] text-[#aab4c2] underline">Clear pan lane</button></div>
+                </div>; })()}
+                <div className="mt-2 text-[9px] text-[#718096]">Volume and pan points are scheduled in playback and rendered into offline WAV exports.</div>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
-                <label className="flex items-center gap-2 text-[10px] text-[#aab4c2]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass all inserts on this channel</label>
+                <label className="flex items-center gap-2 text-[10px] text-[#aab4c2]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass EQ and compressor inserts on this channel</label>
                 <button type="button" onClick={() => setChannelProcessing(previous => { const next = { ...previous }; delete next[activeTrack.id]; return next; })} className="rounded border border-[#39424f] bg-[#1a2029] px-2.5 py-1.5 text-[10px] text-[#aab4c2] hover:text-white">Reset channel inserts</button>
-                <span className="text-[9px] text-[#718096]">Applied when playback starts and in offline WAV rendering.</span>
+                <span className="text-[9px] text-[#718096]">Channel FX, sends, routing and automation are saved with this workspace.</span>
               </div>
             </div>
           );
