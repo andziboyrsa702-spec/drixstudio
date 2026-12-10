@@ -19,8 +19,8 @@ jobs:
       - name: Install render worker dependencies
         run: npm install
         working-directory: worker
-      - name: Typecheck render worker
-        run: npm run build
+      - name: Test and typecheck render worker
+        run: npm test
         working-directory: worker
       - name: Build FFmpeg worker container
         run: docker build -f worker/Dockerfile -t drix-studio-render-worker:ci .
