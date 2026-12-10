@@ -17,7 +17,7 @@ const db = (v: number) => 20 * Math.log10(Math.max(EPS, v));
 const amp = (v: number) => Math.pow(10, v / 20);
 
 type BiquadCoefficients = { b0: number; b1: number; b2: number; a1: number; a2: number };
-function biquadCoefficients(type: "highpass" | "highshelf" | "peaking", sampleRate: number, frequency: number, q: number, gainDb = 0): BiquadCoefficients {
+function biquadCoefficients(type: "highpass" | "lowpass" | "highshelf" | "peaking", sampleRate: number, frequency: number, q: number, gainDb = 0): BiquadCoefficients {
   const f = clamp(frequency, 10, sampleRate * 0.475);
   const w = 2 * Math.PI * f / sampleRate;
   const c = Math.cos(w), s = Math.sin(w), alpha = s / (2 * Math.max(0.05, q));
@@ -202,12 +202,12 @@ export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSetti
   return { left: outL, right: outR, sampleRate };
 }
 
-export type ProEqBand = { type: "highpass" | "peaking" | "highshelf"; frequency: number; gainDb?: number; q?: number; slopeDbOct?: 12 | 24 | 36; enabled?: boolean };
+export type ProEqBand = { type: "highpass" | "lowpass" | "peaking" | "highshelf"; frequency: number; gainDb?: number; q?: number; slopeDbOct?: 12 | 24 | 36; enabled?: boolean };
 export function processStereoEq(pcm: StereoPcm, bands: ProEqBand[]): StereoPcm {
   let left = pcm.left.slice(), right = pcm.right.slice();
   for (const band of bands) {
     if (band.enabled === false) continue;
-    const stages = band.type === "highpass" ? Math.max(1, Math.min(3, Math.round((band.slopeDbOct ?? 12) / 12))) : 1;
+    const stages = band.type === "highpass" || band.type === "lowpass" ? Math.max(1, Math.min(3, Math.round((band.slopeDbOct ?? 12) / 12))) : 1;
     for (let stage = 0; stage < stages; stage++) {
       const c = biquadCoefficients(band.type, pcm.sampleRate, band.frequency, band.q ?? 0.707, band.gainDb ?? 0);
       left = runBiquad(left, c); right = runBiquad(right, c);
