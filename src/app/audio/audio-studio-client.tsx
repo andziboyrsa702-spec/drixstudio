@@ -1608,7 +1608,7 @@ export function AudioStudioClient({
     }
 
     const rendered = await offline.startRendering();
-    let channels = [rendered.getChannelData(0), rendered.getChannelData(1)];
+    let channels: Float32Array<ArrayBufferLike>[] = [rendered.getChannelData(0), rendered.getChannelData(1)];
     // Gate and de-esser are evaluated on the rendered stereo program, using linked detection.
     if (dynamics.gateEnabled || dynamics.deEsserEnabled) {
       const cleaned = processStereoDynamics(
