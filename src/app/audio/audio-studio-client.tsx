@@ -371,14 +371,15 @@ export function AudioStudioClient({
       const nodes = trackNodesRef.current.get(track.id);
       if (!nodes) continue;
       const audible = !track.muted && (!anySolo || track.solo);
-      nodes.gain.gain.setTargetAtTime(audible ? track.volume : 0, now, 0.015);
+      nodes.gain.gain.setTargetAtTime(audible ? 1 : 0, now, 0.015);
       const automation = trackAutomation[track.id];
-      if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, playhead, now, 1, 0, 2);
+      if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, playhead, now, track.volume, 0, 2);
+      else nodes.automationGain.gain.setTargetAtTime(track.volume, now, 0.015);
       if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, playhead, now, track.pan, -1, 1);
       else nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
-      nodes.delaySend.gain.setTargetAtTime(send.delay * (send.preFader ? 1 : track.volume), now, 0.015);
-      nodes.reverbSend.gain.setTargetAtTime(send.reverb * (send.preFader ? 1 : track.volume), now, 0.015);
+      nodes.delaySend.gain.setTargetAtTime(send.delay, now, 0.015);
+      nodes.reverbSend.gain.setTargetAtTime(send.reverb, now, 0.015);
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
       for (const [key, routeGain] of nodes.routeGains) routeGain.gain.setTargetAtTime(audible && key === route ? 1 : 0, now, 0.015);
     }
@@ -1218,7 +1219,7 @@ export function AudioStudioClient({
 
       const isAudible = !track.muted && (!anySolo || track.solo);
       const gain = ctx.createGain();
-      gain.gain.value = isAudible ? track.volume : 0;
+      gain.gain.value = isAudible ? 1 : 0;
 
       const panner = ctx.createStereoPanner();
       panner.pan.value = track.mono ? 0 : track.pan;
@@ -1240,12 +1241,12 @@ export function AudioStudioClient({
       const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime);
       channelFxOutput.connect(gain);
       const automationGain = ctx.createGain();
-      automationGain.gain.value = 1;
+      automationGain.gain.value = track.volume;
       gain.connect(automationGain);
       automationGain.connect(panner);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
-      const delaySend = ctx.createGain(); delaySend.gain.value = send.delay * (send.preFader ? 1 : track.volume);
-      const reverbSend = ctx.createGain(); reverbSend.gain.value = send.reverb * (send.preFader ? 1 : track.volume);
+      const delaySend = ctx.createGain(); delaySend.gain.value = send.delay;
+      const reverbSend = ctx.createGain(); reverbSend.gain.value = send.reverb;
       (send.preFader ? channelFxOutput : automationGain).connect(delaySend);
       (send.preFader ? channelFxOutput : automationGain).connect(reverbSend);
       delaySend.connect(delayNode); reverbSend.connect(reverbInput);
@@ -1265,7 +1266,7 @@ export function AudioStudioClient({
       meterSilence.connect(mixBus);
       const automation = trackAutomation[track.id];
       const automationStart = ctx.currentTime + delay;
-      scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, 1, 0, 2);
+      scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, track.volume, 0, 2);
       scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.mono ? 0 : track.pan, -1, 1);
       trackNodesRef.current.set(track.id, { gain, automationGain, panner, analyserL, analyserR, inserts, delaySend, reverbSend, routeGains });
 
@@ -1273,8 +1274,8 @@ export function AudioStudioClient({
       const fade = Math.min(track.crossfadeSec, playLen / 3);
       if (isAudible && fade > 0.005) {
         gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
-        gain.gain.linearRampToValueAtTime(track.volume, ctx.currentTime + delay + fade);
-        gain.gain.setValueAtTime(track.volume, ctx.currentTime + delay + playLen - fade);
+        gain.gain.linearRampToValueAtTime(1, ctx.currentTime + delay + fade);
+        gain.gain.setValueAtTime(1, ctx.currentTime + delay + playLen - fade);
         gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + delay + playLen);
       }
 
@@ -1305,6 +1306,7 @@ export function AudioStudioClient({
     stopPlayback,
     totalDuration,
     tracks,
+    channelProcessing,
     channelFxRacks,
     channelSends,
     trackRouting,
@@ -1346,7 +1348,8 @@ export function AudioStudioClient({
       if (!nodes) continue;
       const isAudible = !track.muted && (!anySolo || track.solo);
       nodes.gain.gain.cancelScheduledValues(now);
-      nodes.gain.gain.setTargetAtTime(isAudible ? track.volume : 0, now, 0.015);
+      nodes.gain.gain.setTargetAtTime(isAudible ? 1 : 0, now, 0.015);
+      if (!trackAutomation[track.id]?.volume?.length) nodes.automationGain.gain.setTargetAtTime(track.volume, now, 0.015);
       if (!trackAutomation[track.id]?.pan?.length) nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
     }
   }, [playing, tracks, trackAutomation]);
@@ -1523,24 +1526,24 @@ export function AudioStudioClient({
       const src = offline.createBufferSource();
       src.buffer = track.buffer;
       const g = offline.createGain();
-      g.gain.value = track.volume;
+      g.gain.value = 1;
       const pan = offline.createStereoPanner();
       pan.pan.value = track.mono ? 0 : track.pan;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
       const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
       const automationGain = offline.createGain();
-      automationGain.gain.value = 1;
+      automationGain.gain.value = track.volume;
       fxOutput.connect(g); g.connect(automationGain); automationGain.connect(pan);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
-      const delaySend = offline.createGain(); delaySend.gain.value = send.delay * (send.preFader ? 1 : track.volume);
-      const reverbSend = offline.createGain(); reverbSend.gain.value = send.reverb * (send.preFader ? 1 : track.volume);
+      const delaySend = offline.createGain(); delaySend.gain.value = send.delay;
+      const reverbSend = offline.createGain(); reverbSend.gain.value = send.reverb;
       (send.preFader ? fxOutput : automationGain).connect(delaySend);
       (send.preFader ? fxOutput : automationGain).connect(reverbSend);
       delaySend.connect(delayNode); reverbSend.connect(reverbInput);
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
       pan.connect(route === "master" ? mixBus : (groupBuses.get(route) ?? mixBus));
       const timelineOffset = singleTrack ? singleTrack.offset : 0;
-      scheduleTrackAutomation(automationGain.gain, trackAutomation[track.id]?.volume ?? [], timelineOffset, 0, 1, 0, 2);
+      scheduleTrackAutomation(automationGain.gain, trackAutomation[track.id]?.volume ?? [], timelineOffset, 0, track.volume, 0, 2);
       scheduleTrackAutomation(pan.pan, trackAutomation[track.id]?.pan ?? [], timelineOffset, 0, track.mono ? 0 : track.pan, -1, 1);
 
       const startAt = singleTrack ? 0 : track.offset;
