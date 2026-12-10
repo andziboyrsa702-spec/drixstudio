@@ -4,6 +4,7 @@ import { processSidechainCompression } from "../sidechain-dsp.js";
 import {
   getActiveTimelineItems,
   getTimelineDuration,
+  interpolateKeyframeTransform,
   moveTimelinePlacement,
   normalizeTimelinePlacements,
   resolveTimelineSchedule,
@@ -81,4 +82,13 @@ testCase("sidechain processing remains finite for malformed samples and bounded 
     thresholdDb: Number.NaN, ratio: 100, attackMs: -1, releaseMs: 0
   });
   assert.ok([...output.left, ...output.right].every(Number.isFinite));
+});
+
+testCase("keyframe transform interpolation clamps progress and matches preview/export math", () => {
+  const start = { x: 0, y: -10, scale: 100 };
+  const end = { x: 40, y: 30, scale: 150 };
+  assert.deepEqual(interpolateKeyframeTransform(start, end, 0), start);
+  assert.deepEqual(interpolateKeyframeTransform(start, end, 0.5), { x: 20, y: 10, scale: 125 });
+  assert.deepEqual(interpolateKeyframeTransform(start, end, 2), end);
+  assert.deepEqual(interpolateKeyframeTransform(start, end, Number.NaN), start);
 });
