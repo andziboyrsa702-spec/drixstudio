@@ -451,7 +451,7 @@ export function LiveStudioClient({
         protocol?: string;
         embedUrl?: string;
         browserDirect?: boolean;
-        ffmpegCommand?: string;
+        ffmpegArgs?: string[];
         message?: string;
         error?: string;
       };
@@ -461,7 +461,10 @@ export function LiveStudioClient({
         return;
       }
       setNetInfo(json.message ?? "Connected.");
-      if (json.ffmpegCommand) setBridgeCmd(json.ffmpegCommand);
+      if (Array.isArray(json.ffmpegArgs)) {
+        const quotePowerShell = (value: string) => "'" + value.replace(/'/g, "''") + "'";
+        setBridgeCmd("& ffmpeg " + json.ffmpegArgs.map(quotePowerShell).join(" "));
+      }
 
       if (json.browserDirect) {
         if (json.protocol === "webrtc-iframe") {
@@ -1673,7 +1676,7 @@ export function LiveStudioClient({
             {bridgeCmd && (
               <div className="space-y-1 rounded border border-[#374053] bg-[#090909] p-2">
                 <div className="flex items-center justify-between font-mono text-[10px] text-[#888]">
-                  <span>LOCAL FFmpeg RTSP → LIVE BRIDGE</span>
+                  <span>LOCAL FFMPEG RTSP → LIVE BRIDGE (POWERSHELL)</span>
                   <button
                     type="button"
                     onClick={() => {

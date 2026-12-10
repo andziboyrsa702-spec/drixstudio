@@ -12,5 +12,7 @@ COPY worker/src ./src
 RUN npm run build && npm prune --omit=dev
 
 ENV NODE_ENV=production
+ENV PORT=8080 WORKER_HEALTH_PORT=8080
+EXPOSE 8080
 USER node
 CMD ["npm", "start"]

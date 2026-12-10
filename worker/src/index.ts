@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -135,6 +137,8 @@ if (!supabaseUrl || !serviceKey || !workerId) {
   throw new Error("SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and WORKER_ID are required.");
 }
 
+const workerAttemptId = randomUUID();
+const workerLeaseId = workerId.slice(0, 150) + ":" + workerAttemptId;
 const db = createClient(supabaseUrl, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
   realtime: { transport: WebSocket as never }
@@ -145,7 +149,14 @@ const maxTotalSeconds = numberEnv("MAX_TOTAL_SECONDS", 7200);
 const maxSourceBytes = numberEnv("MAX_SOURCE_BYTES", 2 * 1024 * 1024 * 1024);
 const maxOutputBytes = numberEnv("MAX_OUTPUT_BYTES", 2 * 1024 * 1024 * 1024);
 const timeoutMs = numberEnv("FFMPEG_TIMEOUT_MS", 2 * 60 * 60 * 1000);
+const healthPort = numberEnv("WORKER_HEALTH_PORT", numberEnv("PORT", 8080));
+const maxPollBackoffMs = numberEnv("MAX_POLL_BACKOFF_MS", 30_000);
 let stopping = false;
+let activeJobId: string | null = null;
+let lastSuccessfulPollAt = 0;
+let lastSuccessfulDbActivityAt = 0;
+let lastQueueError: string | null = null;
+let lastRecoverySweepAt = 0;
 
 function numberEnv(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -240,11 +251,17 @@ async function downloadAsset(
 }
 
 async function updateJob(jobId: string, values: Record<string, unknown>) {
-  const { error } = await db
+  const { data, error } = await db
     .from("render_jobs")
     .update({ ...values, updated_at: new Date().toISOString() })
-    .eq("id", jobId);
+    .eq("id", jobId)
+    .eq("worker_job_id", workerLeaseId)
+    .eq("status", "running")
+    .select("id")
+    .maybeSingle();
   if (error) throw new Error(`Could not update render job: ${error.message}`);
+  if (!data) throw new Error("Render job lease was lost before the worker update.");
+  lastSuccessfulDbActivityAt = Date.now();
 }
 
 function parseTimeline(value: unknown): TimelineClip[] {
@@ -506,6 +523,15 @@ function buildAssSubtitles(
 async function renderJob(job: RenderJob) {
   const workDir = await mkdtemp(join(process.env.TEMP_DIR || tmpdir(), "drix-render-"));
   let uploadedPath: string | undefined;
+  let heartbeatRunning = false;
+  const heartbeat = setInterval(() => {
+    if (heartbeatRunning) return;
+    heartbeatRunning = true;
+    void updateJob(job.id, {})
+      .catch(error => console.error(JSON.stringify({ event: "render_heartbeat_failed", jobId: job.id, message: error instanceof Error ? error.message : "Unknown error" })))
+      .finally(() => { heartbeatRunning = false; });
+  }, 60_000);
+  heartbeat.unref();
   try {
     const clips = parseTimeline(job.input_timeline);
     const meta = clips[0]?.sequenceMeta;
@@ -737,7 +763,7 @@ async function renderJob(job: RenderJob) {
       throw new Error("The rendered export exceeds the output size limit.");
     }
 
-    const objectPath = `${job.project_id}/${job.id}.mp4`;
+    const objectPath = `${job.project_id}/${job.id}-${workerAttemptId}.mp4`;
     const uploadUrl = new URL(
       `/storage/v1/object/${job.output_bucket}/${objectPath.split("/").map(encodeURIComponent).join("/")}`,
       supabaseUrl
@@ -782,31 +808,151 @@ async function renderJob(job: RenderJob) {
     });
     console.error(JSON.stringify({ event: "render_failed", jobId: job.id, error: safeMessage }));
   } finally {
+    clearInterval(heartbeat);
     await rm(workDir, { recursive: true, force: true });
   }
 }
 
-async function poll() {
-  const { data, error } = await db.rpc("claim_render_job", { p_worker_id: workerId }).maybeSingle();
-  if (error) throw new Error(`Queue claim failed: ${error.message}`);
-  if (data) await renderJob(data as RenderJob);
+async function recoverExpiredJobs() {
+  if (Date.now() - lastRecoverySweepAt < 60_000) return;
+  lastRecoverySweepAt = Date.now();
+
+  const staleBefore = new Date(Date.now() - 15 * 60_000).toISOString();
+  const { data: staleJobs, error } = await db
+    .from("render_jobs")
+    .select("id, attempt_count, progress, updated_at")
+    .eq("status", "running")
+    .lt("updated_at", staleBefore)
+    .order("updated_at", { ascending: true })
+    .limit(25);
+  if (error) throw new Error(`Could not inspect expired render leases: ${error.message}`);
+
+  const expiredJobs = (staleJobs ?? []) as Array<{
+    id: string;
+    attempt_count: number;
+    progress: number;
+    updated_at: string;
+  }>;
+  for (const staleJob of expiredJobs) {
+    const now = new Date().toISOString();
+    const exhausted = staleJob.attempt_count >= 3;
+    const { data: recovered, error: recoveryError } = await db
+      .from("render_jobs")
+      .update({
+        status: exhausted ? "failed" : "queued",
+        progress: exhausted ? staleJob.progress : 0,
+        worker_job_id: null,
+        started_at: null,
+        finished_at: exhausted ? now : null,
+        error_message: exhausted
+          ? "The render worker stopped responding after the retry limit."
+          : "The previous render worker stopped responding. The job was returned to the queue.",
+        updated_at: now
+      })
+      .eq("id", staleJob.id)
+      .eq("status", "running")
+      .eq("updated_at", staleJob.updated_at)
+      .select("id")
+      .maybeSingle();
+
+    if (recoveryError) throw new Error(`Could not recover an expired render job: ${recoveryError.message}`);
+    if (recovered) {
+      console.warn(JSON.stringify({
+        event: exhausted ? "render_job_retry_limit_reached" : "render_job_requeued_after_lease_expiry",
+        jobId: staleJob.id,
+        attemptCount: staleJob.attempt_count
+      }));
+    }
+  }
 }
 
-process.on("SIGINT", () => {
-  stopping = true;
-});
-process.on("SIGTERM", () => {
-  stopping = true;
+async function poll() {
+  await recoverExpiredJobs();
+  if (stopping) return;
+
+  const { data, error } = await db.rpc("claim_render_job", { p_worker_id: workerLeaseId }).maybeSingle();
+  if (error) throw new Error(`Queue claim failed: ${error.message}`);
+  lastSuccessfulPollAt = Date.now();
+  lastSuccessfulDbActivityAt = lastSuccessfulPollAt;
+  lastQueueError = null;
+
+  if (data && stopping) {
+    const claimed = data as RenderJob & { attempt_count?: number };
+    await updateJob(claimed.id, {
+      status: "queued",
+      progress: 0,
+      attempt_count: Math.max(0, (claimed.attempt_count ?? 1) - 1),
+      worker_job_id: null,
+      started_at: null,
+      error_message: "Worker shutdown was requested before rendering began."
+    });
+    return;
+  }
+
+  if (data) {
+    const claimed = data as RenderJob;
+    activeJobId = claimed.id;
+    try {
+      await renderJob(claimed);
+    } finally {
+      activeJobId = null;
+    }
+  }
+}
+
+const healthServer = createServer((request, response) => {
+  if (request.method !== "GET" || request.url !== "/healthz") {
+    response.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Not found" }));
+    return;
+  }
+  const recentPoll = Date.now() - lastSuccessfulPollAt < 120_000;
+  const recentWorkerActivity = Date.now() - lastSuccessfulDbActivityAt < 120_000;
+  const healthy = !stopping && (activeJobId !== null ? recentWorkerActivity : recentPoll);
+  response.writeHead(healthy ? 200 : 503, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store"
+  }).end(JSON.stringify({
+    status: healthy ? "ok" : "degraded",
+    workerId,
+    activeJob: activeJobId !== null,
+    lastSuccessfulPollAt: new Date(lastSuccessfulPollAt).toISOString(),
+    lastSuccessfulDbActivityAt: new Date(lastSuccessfulDbActivityAt).toISOString(),
+    lastQueueError
+  }));
 });
 
+healthServer.listen(healthPort, "0.0.0.0", () => {
+  console.log(JSON.stringify({ event: "worker_health_listening", port: healthPort }));
+});
+
+function stopWorker(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  console.log(JSON.stringify({ event: "worker_shutdown_requested", signal, activeJobId }));
+  healthServer.close();
+}
+
+process.on("SIGINT", () => stopWorker("SIGINT"));
+process.on("SIGTERM", () => stopWorker("SIGTERM"));
+
 console.log(JSON.stringify({ event: "worker_started", workerId }));
+let pollFailures = 0;
 while (!stopping) {
+  let delay = pollMs;
   try {
     await poll();
+    pollFailures = 0;
   } catch (error) {
-    console.error(
-      JSON.stringify({ event: "worker_error", message: error instanceof Error ? error.message : "Unknown error" })
-    );
+    pollFailures += 1;
+    const message = error instanceof Error ? error.message : "Unknown error";
+    lastQueueError = message;
+    delay = Math.min(maxPollBackoffMs, pollMs * (2 ** Math.min(pollFailures, 8)));
+    console.error(JSON.stringify({
+      event: "worker_error",
+      message,
+      retryInMs: delay,
+      consecutiveFailures: pollFailures
+    }));
   }
-  if (!stopping) await new Promise(resolve => setTimeout(resolve, pollMs));
+  if (!stopping) await new Promise(resolve => setTimeout(resolve, delay));
 }
