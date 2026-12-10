@@ -11,6 +11,7 @@ test("composition keeps chroma-key alpha through the multi-track overlay graph",
   assert.match(filters, /setpts=PTS-STARTPTS\+2\.5000\/TB/);
   assert.match(filters, /format=yuva420p/);
   assert.match(filters, /chromakey=0x00ff00:0\.30:0\.10/);
+  assert.match(filters, /fade=t=in:st=0:d=0\.600:alpha=1/);
   assert.match(filters, /lut=a='val\*0\.700'/);
 });
 
@@ -22,6 +23,7 @@ test("composition validates key colour and clamps opacity and key controls", () 
   }, Number.NaN, 0.3);
   assert.match(filters, /setpts=PTS-STARTPTS\+0\.0000\/TB/);
   assert.match(filters, /chromakey=0x00b140:0\.55:0\.00/);
+  assert.match(filters, /fade=t=in:st=0:d=0\.100:alpha=1/);
   assert.match(filters, /lut=a='val\*0\.000'/);
 });
 
