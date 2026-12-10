@@ -652,7 +652,12 @@ export function AudioStudioClient({
     dspTailRef.current = null;
     meterTapRef.current = null;
     trackNodesRef.current.clear();
+    for (const node of groupBusNodesRef.current.values()) { try { node.disconnect(); } catch { /* already disconnected */ } }
     groupBusNodesRef.current.clear();
+    const auxNodes = auxReturnNodesRef.current;
+    if (auxNodes) {
+      try { auxNodes.delay.disconnect(); auxNodes.feedback.disconnect(); auxNodes.delayReturn.disconnect(); auxNodes.reverbReturn.disconnect(); } catch { /* already disconnected */ }
+    }
     auxReturnNodesRef.current = null;
     meterHoldRef.current = {};
     setTrackLevels({});
@@ -1535,9 +1540,14 @@ export function AudioStudioClient({
   async function renderOfflineWav(singleTrack?: DawTrack): Promise<{ blob: Blob; filename: string }> {
     const targetTracks = singleTrack ? [singleTrack] : tracks;
     const anySolo = !singleTrack && targetTracks.some(t => t.solo);
-    const dur = singleTrack
+    const baseDuration = singleTrack
       ? Math.max(0.1, singleTrack.trimEnd - singleTrack.trimStart)
       : Math.max(0.1, totalDuration);
+    const hasAuxReturns = targetTracks.some(track => {
+      const send = channelSends[track.id];
+      return (send?.delay ?? 0) > 0 || (send?.reverb ?? 0) > 0;
+    });
+    const dur = baseDuration + (hasAuxReturns ? 3 : 0);
 
     const frameCount = Math.ceil(dur * exportSampleRate);
     const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
@@ -2663,7 +2673,7 @@ export function AudioStudioClient({
       {/* PER-CHANNEL INSERT PROCESSING */}
       <section className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Selected channel processing">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div><div className="text-[12px] font-semibold text-[#e6eaf0]">Channel Inserts</div><div className="text-[10px] text-[#8791a1]">Independent 3-band EQ and compressor for the selected channel</div></div>
+          <div><div className="text-[12px] font-semibold text-[#e6eaf0]">Channel Processing & Automation</div><div className="text-[10px] text-[#8791a1]">Independent EQ, dynamics, FX, sends and playback automation for the selected channel</div></div>
           {activeTrack ? <span className="rounded border border-[#39424f] bg-[#111720] px-2 py-1 font-mono text-[10px] text-[#d7dfe9]">{activeTrack.name}</span> : <span className="text-[10px] text-[#8791a1]">Select a mixer channel</span>}
         </div>
         {activeTrack && (() => {
