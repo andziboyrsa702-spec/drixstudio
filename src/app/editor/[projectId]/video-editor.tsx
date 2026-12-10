@@ -388,31 +388,30 @@ export function VideoEditor({
         try {
           for (const time of samples) {
             await new Promise<void>((resolve, reject) => {
-              const onSeeked = () => { cleanup(); resolve(); };
-              const onError = () => { cleanup(); reject(new Error("Frame seek failed")); };
+              let settledSeek = false;
               const cleanup = () => {
+                window.clearTimeout(timeout);
                 video.removeEventListener("seeked", onSeeked);
                 video.removeEventListener("error", onError);
               };
-              const timeout = window.setTimeout(() => {
+              const finishSeek = (error?: Error) => {
+                if (settledSeek) return;
+                settledSeek = true;
                 cleanup();
-                reject(new Error("Frame seek timed out"));
-              }, 2500);
-              const originalCleanup = cleanup;
-              const cleanupWithTimeout = () => {
-                window.clearTimeout(timeout);
-                originalCleanup();
+                if (error) reject(error);
+                else resolve();
               };
-              video.removeEventListener("seeked", onSeeked);
-              video.removeEventListener("error", onError);
-              const onSeekedSafe = () => { cleanupWithTimeout(); resolve(); };
-              const onErrorSafe = () => { cleanupWithTimeout(); reject(new Error("Frame seek failed")); };
-              video.addEventListener("seeked", onSeekedSafe, { once: true });
-              video.addEventListener("error", onErrorSafe, { once: true });
+              const onSeeked = () => finishSeek();
+              const onError = () => finishSeek(new Error("Frame seek failed"));
+              const timeout = window.setTimeout(
+                () => finishSeek(new Error("Frame seek timed out")),
+                2500
+              );
+              video.addEventListener("seeked", onSeeked, { once: true });
+              video.addEventListener("error", onError, { once: true });
               video.currentTime = time;
               if (Math.abs(video.currentTime - time) < 0.015 && video.readyState >= 2) {
-                cleanupWithTimeout();
-                resolve();
+                finishSeek();
               }
             });
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
