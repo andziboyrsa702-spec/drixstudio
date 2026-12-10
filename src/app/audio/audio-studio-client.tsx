@@ -91,27 +91,30 @@ const DEFAULT_CHANNEL_PROCESSING: ChannelProcessingSettings = {
   eqEnabled: false, lowGainDb: 0, midGainDb: 0, midFreq: 1000, highGainDb: 0,
   compEnabled: false, thresholdDb: -18, ratio: 3, attack: 0.01, release: 0.15, bypass: false
 };
+type ChannelInsertNodes = { low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode; compressor: DynamicsCompressorNode };
+function configureChannelInsertNodes(nodes: ChannelInsertNodes, settings: ChannelProcessingSettings | undefined, now: number) {
+  const active = !!settings && !settings.bypass;
+  const eqActive = active && !!settings?.eqEnabled;
+  const compActive = active && !!settings?.compEnabled;
+  const smooth = (param: AudioParam, value: number) => param.setTargetAtTime(value, now, 0.015);
+  smooth(nodes.low.gain, eqActive ? settings!.lowGainDb : 0);
+  smooth(nodes.mid.gain, eqActive ? settings!.midGainDb : 0);
+  smooth(nodes.mid.frequency, eqActive ? Math.max(120, Math.min(10000, settings!.midFreq)) : 1000);
+  smooth(nodes.high.gain, eqActive ? settings!.highGainDb : 0);
+  smooth(nodes.compressor.threshold, compActive ? settings!.thresholdDb : 0);
+  smooth(nodes.compressor.ratio, compActive ? Math.max(1, Math.min(20, settings!.ratio)) : 1);
+  smooth(nodes.compressor.attack, compActive ? Math.max(0.001, settings!.attack) : 0.01);
+  smooth(nodes.compressor.release, compActive ? Math.max(0.01, settings!.release) : 0.15);
+}
 function connectChannelProcessing(ctx: BaseAudioContext, input: AudioNode, settings?: ChannelProcessingSettings): AudioNode {
-  if (!settings || settings.bypass || (!settings.eqEnabled && !settings.compEnabled)) {
-    const passthrough = ctx.createGain();
-    input.connect(passthrough);
-    return passthrough;
-  }
-  let node = input;
-  if (settings.eqEnabled) {
-    const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 120; low.gain.value = settings.lowGainDb; node.connect(low); node = low;
-    const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = Math.max(120, Math.min(10000, settings.midFreq)); mid.Q.value = 0.9; mid.gain.value = settings.midGainDb; node.connect(mid); node = mid;
-    const high = ctx.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 8000; high.gain.value = settings.highGainDb; node.connect(high); node = high;
-  }
-  if (settings.compEnabled) {
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = settings.thresholdDb;
-    compressor.ratio.value = Math.max(1, Math.min(20, settings.ratio));
-    compressor.attack.value = Math.max(0.001, settings.attack);
-    compressor.release.value = Math.max(0.01, settings.release);
-    compressor.knee.value = 6; node.connect(compressor); node = compressor;
-  }
-  return node;
+  const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 120;
+  const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.Q.value = 0.9;
+  const high = ctx.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 8000;
+  const compressor = ctx.createDynamicsCompressor(); compressor.knee.value = 6;
+  const nodes = { low, mid, high, compressor };
+  input.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
+  configureChannelInsertNodes(nodes, settings, ctx.currentTime);
+  return compressor;
 }
 type DynamicsSettings = {
   compEnabled: boolean;
@@ -300,7 +303,7 @@ export function AudioStudioClient({
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
-  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode }>>(new Map());
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes }>>(new Map());
 
   useEffect(() => {
     const previous = eqPreviousRef.current;
@@ -308,6 +311,14 @@ export function AudioStudioClient({
     if (previous && JSON.stringify(previous) !== JSON.stringify(eqBands)) { setEqHistory(history => [...history.slice(-49), previous]); setEqFuture([]); }
     eqPreviousRef.current = eqBands.map(b => ({ ...b }));
   }, [eqBands]);
+
+  useEffect(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx || trackNodesRef.current.size === 0) return;
+    for (const [trackId, nodes] of trackNodesRef.current) {
+      configureChannelInsertNodes(nodes.inserts, channelProcessing[trackId], ctx.currentTime);
+    }
+  }, [channelProcessing]);
 
   const activeTrack = useMemo(
     () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -1106,8 +1117,14 @@ export function AudioStudioClient({
       analyserR.fftSize = 256;
       meterSilence.gain.value = 0;
 
-      const channelInput = connectChannelProcessing(ctx, src, channelProcessing[track.id]);
-      channelInput.connect(gain);
+      const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 120;
+      const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1000; mid.Q.value = 0.9;
+      const high = ctx.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 8000;
+      const compressor = ctx.createDynamicsCompressor(); compressor.knee.value = 6;
+      const inserts = { low, mid, high, compressor };
+      configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime);
+      src.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
+      compressor.connect(gain);
       gain.connect(panner);
       panner.connect(mixBus);
       panner.connect(splitter);
@@ -1116,7 +1133,7 @@ export function AudioStudioClient({
       analyserL.connect(meterSilence);
       analyserR.connect(meterSilence);
       meterSilence.connect(mixBus);
-      trackNodesRef.current.set(track.id, { gain, panner, analyserL, analyserR });
+      trackNodesRef.current.set(track.id, { gain, panner, analyserL, analyserR, inserts });
 
       const delay = Math.max(0, track.offset - offset);
       const startInClip = track.trimStart + Math.max(0, offset - track.offset);
