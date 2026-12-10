@@ -291,6 +291,9 @@ export function VideoEditor({
   // Save / Auto-cut / Render states
   const [status, setStatus] = useState("Ready");
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const [collaboratorCount, setCollaboratorCount] = useState(0);
+  const [remoteChangesPending, setRemoteChangesPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingInline, setUploadingInline] = useState(false);
   const [extractingAudio, setExtractingAudio] = useState(false);
@@ -1517,6 +1520,72 @@ export function VideoEditor({
     userId
   ]);
 
+  useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
+
+  // Shared editing presence + remote timeline updates. Local unsaved work is never overwritten.
+  useEffect(() => {
+    const db = createClient();
+    const channel = db.channel(`project-editor:${projectId}`, { config: { presence: { key: userId } } });
+    channel.on("presence", { event: "sync" }, () => {
+      const state = channel.presenceState();
+      const ids = Object.values(state).flat().map(entry => String(entry.user_id ?? "")).filter(Boolean);
+      setCollaboratorCount(new Set(ids).size);
+    });
+    channel.on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "edit_sessions",
+      filter: `project_id=eq.${projectId}`
+    }, payload => {
+      const row = payload.new as { timeline?: unknown; updated_by?: string | null };
+      if (row.updated_by === userId || !Array.isArray(row.timeline)) return;
+      if (dirtyRef.current) {
+        setRemoteChangesPending(true);
+        setStatus("A teammate saved newer edits. Your unsaved changes are protected; save or reload to reconcile.");
+        return;
+      }
+      const assetMap = new Map(assets.map(asset => [asset.id, asset]));
+      const remoteClips: TimelineClip[] = (row.timeline as SavedTimelineItem[]).flatMap((item, index) => {
+        const asset = assetMap.get(item.assetId);
+        if (!asset?.url || asset.type !== "video") return [];
+        const duration = Math.max(0, ((item.trimEnd || 0) - (item.trimStart || 0)) / (item.speed || 1));
+        return [{
+          id: `${asset.id}-remote-${index}`,
+          assetId: asset.id,
+          trackId: item.trackId ?? "V1",
+          startTime: Number.isFinite(item.startTime) ? Math.max(0, item.startTime as number) : 0,
+          name: item.label || asset.name,
+          url: asset.url,
+          trimStart: Number.isFinite(item.trimStart) ? item.trimStart : 0,
+          trimEnd: Number.isFinite(item.trimEnd) ? item.trimEnd : 0,
+          duration,
+          speed: item.speed ?? 1,
+          speedCurve: item.speedCurve ?? "normal",
+          transitionIn: item.transitionIn ?? "none",
+          transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
+          chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
+          keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
+          color: { ...DEFAULT_COLOR_GRADE, ...(item.color ?? {}) },
+          effects: { ...DEFAULT_CLIP_EFFECTS, ...(item.effects ?? {}) },
+          audio: { ...DEFAULT_CLIP_AUDIO, ...(item.audio ?? {}) }
+        }];
+      });
+      setClips(normalizeTimelinePlacements(remoteClips));
+      setSelectedId(remoteClips[0]?.id ?? "");
+      setPast([]);
+      setFuture([]);
+      setRemoteChangesPending(false);
+      setDirty(false);
+      setStatus("Shared timeline updated from a teammate.");
+    });
+    channel.subscribe(async status => {
+      if (status === "SUBSCRIBED") {
+        await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+      }
+    });
+    return () => { void db.removeChannel(channel); };
+  }, [projectId, userId, assets]);
+
   // Debounced autosave (2.5s after edit)
   useEffect(() => {
     if (!autosaveEnabled || !dirty || saving || clips.length === 0) return;
@@ -2210,6 +2279,10 @@ export function VideoEditor({
           <span className="text-[11px] text-[#6d6d6d]">
             — {saving ? "Saving…" : dirty ? "Edited" : "Saved"}
           </span>
+          <span className="font-mono text-[9px] text-[#6f8ea9]" title="Live project collaborators">
+            {collaboratorCount} {collaboratorCount === 1 ? "editor" : "editors"} online
+          </span>
+          {remoteChangesPending && <span className="rounded border border-[#8b6a36] px-2 py-0.5 text-[9px] text-[#e7c17d]">REMOTE SAVE PENDING</span>}
           <span className="hidden font-mono text-[10px] text-[#5e5e5e] xl:inline">
             ({exportRes.toUpperCase()} · {exportFps}fps)
           </span>
