@@ -17,6 +17,7 @@ import {
   type TransitionKind
 } from "./types";
 import { getTransitionProgress } from "./timeline-engine";
+import { resolveApprovedFontFamily } from "./font-policy";
 
 export type RenderableClip = {
   url: string;
@@ -351,7 +352,7 @@ export async function renderSequenceLocally(
         }
         if (shape.label) {
           ctx.fillStyle = shape.textColor || "#ffffff";
-          ctx.font = `700 ${Math.round(Math.max(16, sh * 0.44))}px Manrope, Inter, sans-serif`;
+          ctx.font = `700 ${Math.round(Math.max(16, sh * 0.44))}px "DM Sans"`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(shape.label, sx + sw / 2, sy + sh / 2, sw - 16);
@@ -385,7 +386,7 @@ export async function renderSequenceLocally(
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
       ctx.translate(cx, cy);
       ctx.scale(animScale, animScale);
-      ctx.font = `700 ${pxSize}px ${layer.fontFamily || "Manrope, sans-serif"}`;
+      ctx.font = `700 ${pxSize}px "${resolveApprovedFontFamily(layer.fontFamily)}"`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const metrics = ctx.measureText(layer.text);
@@ -407,7 +408,7 @@ export async function renderSequenceLocally(
       ctx.fillStyle = layer.color || "#ffffff";
       ctx.fillText(layer.text, 0, 0);
       if (layer.subtitle) {
-        ctx.font = `500 ${Math.round(pxSize * 0.55)}px ${layer.fontFamily || "Manrope, sans-serif"}`;
+        ctx.font = `500 ${Math.round(pxSize * 0.55)}px "${resolveApprovedFontFamily(layer.fontFamily)}"`;
         ctx.fillStyle = "rgba(255,255,255,0.85)";
         ctx.fillText(layer.subtitle, 0, pxSize * 0.85);
       }
@@ -418,7 +419,7 @@ export async function renderSequenceLocally(
     if (cue && cue.text.trim()) {
       ctx.save();
       const pxSize = Math.round(((captionStyle.fontSize || 18) / 18) * Math.max(24, height * 0.038));
-      ctx.font = `700 ${pxSize}px Manrope, Inter, -apple-system, sans-serif`;
+      ctx.font = `700 ${pxSize}px "DM Sans"`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const label = (cue.speaker ? `${cue.speaker}: ` : "") + cue.text;
