@@ -239,6 +239,7 @@ export function AudioStudioClient({
   const [liveMetrics, setLiveMetrics] = useState({
     lufs: -70,
     peakDb: -70,
+    truePeakDb: -70,
     phase: 1,
     grDb: 0,
     clipping: false,
@@ -903,6 +904,7 @@ export function AudioStudioClient({
             setLiveMetrics({
               lufs: m.lufs,
               peakDb: m.peakDb,
+              truePeakDb: m.truePeakDb,
               phase: m.phaseCorrelation,
               grDb: gr,
               clipping: m.clipping,
@@ -1582,8 +1584,11 @@ export function AudioStudioClient({
             LUFS <strong className="text-[#f2f2f2]">{liveMetrics.lufs.toFixed(1)}</strong>
           </span>
           <span className="text-[#999]">
-            TP <strong className={liveMetrics.clipping ? "text-[#e5484d]" : "text-[#f2f2f2]"}>
-              {liveMetrics.peakDb.toFixed(1)} dB
+            PK <strong className="text-[#f2f2f2]">{liveMetrics.peakDb.toFixed(1)} dBFS</strong>
+          </span>
+          <span className="text-[#999]">
+            TP <strong className={liveMetrics.clipping || liveMetrics.truePeakDb > -1 ? "text-[#e5484d]" : "text-[#f2f2f2]"}>
+              {liveMetrics.truePeakDb.toFixed(1)} dBTP
             </strong>
           </span>
           <span className="text-[#999]">
