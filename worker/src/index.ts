@@ -16,7 +16,7 @@ type RenderJob = {
   output_bucket: "project-exports";
 };
 
-type ClipKeyframes = { enabled?: boolean; endScale?: number; endX?: number; endY?: number };
+type ClipKeyframes = { enabled?: boolean; endScale?: number; endX?: number; endY?: number; endOpacity?: number };
 
 type ClipTransform = {
   scale?: number;
@@ -295,7 +295,9 @@ function parseTimeline(value: unknown): TimelineClip[] {
           endX: typeof rawKeyframes.endX === "number" && Number.isFinite(rawKeyframes.endX)
             ? rawKeyframes.endX : undefined,
           endY: typeof rawKeyframes.endY === "number" && Number.isFinite(rawKeyframes.endY)
-            ? rawKeyframes.endY : undefined
+            ? rawKeyframes.endY : undefined,
+          endOpacity: typeof rawKeyframes.endOpacity === "number" && Number.isFinite(rawKeyframes.endOpacity)
+            ? clamp(rawKeyframes.endOpacity, 0, 100) : undefined
         }
       : undefined;
     return {
@@ -641,7 +643,7 @@ async function renderJob(job: RenderJob) {
         ? trackStates.v1Visible !== false
         : clip.trackId === "V2" ? trackStates.v2Visible !== false : trackStates.v3Visible !== false;
       if (trackVisible) {
-        const clipCompositeFilters = buildClipCompositeVideoFilters(clip, start, clipDuration);
+        const clipCompositeFilters = buildClipCompositeVideoFilters({ ...clip, fps }, start, clipDuration);
         filterParts.push(
           `[${inputIndex}:v]${clipCompositeFilters}[${videoLabel}]`,
           `${videoChain}[${videoLabel}]overlay=eof_action=pass:shortest=0:enable='between(t,${start.toFixed(4)},${end.toFixed(4)})'[${nextVideoLabel}]`
