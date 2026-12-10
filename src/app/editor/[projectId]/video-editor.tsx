@@ -1222,8 +1222,20 @@ export function VideoEditor({
       return;
     }
     if (sequenceTime >= sequenceDuration - 0.01) setSequencePlayhead(0);
+    const selectedEnd = selected
+      ? selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1))
+      : 0;
+    const selectedIsActive = Boolean(selected && sequenceTime >= selected.startTime && sequenceTime < selectedEnd);
+    if (selectedIsActive) void videoRef.current?.play().catch(() => undefined);
+    Object.values(layerVideoRefs.current).forEach(video => {
+      if (video) void video.play().catch(() => undefined);
+    });
+    Object.values(musicAudioRefs.current).forEach(audio => {
+      if (audio) void audio.play().catch(() => undefined);
+    });
+    if (musicAudioRef.current) void musicAudioRef.current.play().catch(() => undefined);
     setPlaying(true);
-  }, [clips.length, playing, sequenceTime, sequenceDuration]);
+  }, [clips.length, playing, sequenceTime, sequenceDuration, selected]);
 
   function stepFrame(direction: -1 | 1) {
     const video = videoRef.current;
