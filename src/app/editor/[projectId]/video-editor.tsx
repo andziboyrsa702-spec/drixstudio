@@ -3801,7 +3801,12 @@ export function VideoEditor({
                     onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
                     style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "6px", position: "absolute" }}
                     className={`relative flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
-                    <span className="truncate">{clip.name}</span>
+                    <div className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
+                      {(videoThumbnailCache[clip.assetId] ?? []).map((src, frameIndex) => (
+                        <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
+                      ))}
+                    </div>
+                    <span className="relative z-10 truncate rounded-sm bg-black/55 px-1">{clip.name}</span>
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} data-trim-handle="true" title="Trim In" className="absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} data-trim-handle="true" title="Trim Out" className="absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                   </div>
@@ -3828,7 +3833,12 @@ export function VideoEditor({
                     onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
                     style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "5px", position: "absolute" }}
                     className={`relative flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
-                    <span className="truncate">{clip.name}</span>
+                    <div className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
+                      {(videoThumbnailCache[clip.assetId] ?? []).map((src, frameIndex) => (
+                        <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
+                      ))}
+                    </div>
+                    <span className="relative z-10 truncate rounded-sm bg-black/55 px-1">{clip.name}</span>
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} data-trim-handle="true" title="Trim In" className="absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} data-trim-handle="true" title="Trim Out" className="absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                   </div>
@@ -3864,7 +3874,12 @@ export function VideoEditor({
                     style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "6px", position: "absolute" }}
                     aria-label={`Timeline clip ${clip.name}. Drag to another video track to change its layer.`}
                     className={`group flex h-9 cursor-grab flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${isSel ? "border-[#d8d8d8] bg-[#252e39] text-white" : "border-[#323d4d] bg-[#1b222c] text-[#d6e2ef] hover:border-[#65748a]"}`}>
-                    <div className="truncate text-[11px] font-medium tracking-tight">{String(idx + 1).padStart(2, "0")} · {clip.name}</div>
+                    <div className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
+                      {(videoThumbnailCache[clip.assetId] ?? []).map((src, frameIndex) => (
+                        <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
+                      ))}
+                    </div>
+                    <div className="relative z-10 truncate bg-gradient-to-r from-black/80 via-black/55 to-transparent text-[11px] font-medium tracking-tight">{String(idx + 1).padStart(2, "0")} · {clip.name}</div>
                     <div className="font-mono text-[9.5px] text-[#9eb4ca]">{formatDuration(len)} {clip.speed !== 1 ? `· ${clip.speed}×` : ""}</div>
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} title="Drag to trim In point" data-trim-handle="true" className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} title="Drag to trim Out point" data-trim-handle="true" className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 hover:bg-white/75" />
