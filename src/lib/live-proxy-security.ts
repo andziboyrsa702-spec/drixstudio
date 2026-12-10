@@ -68,7 +68,7 @@ export function parseCameraProxyUrl(input: string): URL {
     throw new Error("Camera URLs containing embedded credentials are not supported.");
   }
 
-  const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (
     !hostname ||
     hostname === "localhost" ||
@@ -97,7 +97,7 @@ export function parseCameraProxyUrl(input: string): URL {
 }
 
 async function resolvePinnedPublicIpv4(url: URL): Promise<string> {
-  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (isIP(host) === 4) return host;
 
   let records: Array<{ address: string; family: number }>;
