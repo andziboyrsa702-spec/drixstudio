@@ -151,6 +151,22 @@ export function getActiveTimelineItems<T extends ScheduledTimelineItem>(
   );
 }
 
+/**
+ * Selects the highest-order active item on each requested track.
+ * Items are expected to be in resolveTimelineSchedule order, so overlaps
+ * resolve deterministically to the latest-starting item on that track.
+ */
+export function getTopmostActiveTimelineItems<T extends ScheduledTimelineItem>(
+  items: T[],
+  time: number,
+  trackIds: AnyTimelineTrackId[] = [...VIDEO_TRACKS]
+): T[] {
+  return trackIds.flatMap(trackId => {
+    const active = getActiveTimelineItems(items, time, [trackId]);
+    return active.length > 0 ? [active[active.length - 1]] : [];
+  });
+}
+
 export function getTrackEndTime(items: Array<Pick<ScheduledTimelineItem, "trackId" | "endTime">>, trackId: AnyTimelineTrackId): number {
   return items.reduce((end, item) => item.trackId === trackId ? Math.max(end, item.endTime) : end, 0);
 }
