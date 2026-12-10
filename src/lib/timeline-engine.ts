@@ -1,3 +1,5 @@
+import { quantizeSecondsToFrame } from "./frame-clock";
+
 export type VideoTrackId = "V1" | "V2" | "V3";
 export type TimelineTrackId = VideoTrackId | "A1" | "A2" | "A3";
 
@@ -159,7 +161,5 @@ export function getTrackEndTime(items: Array<Pick<ScheduledTimelineItem, "trackI
  * This is the shared quantization point for preview and timeline scheduling.
  */
 export function quantizeTimelineTime(seconds: number, frameRate = 30): number {
-  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-  const safeRate = Number.isFinite(frameRate) && frameRate > 0 ? Math.min(240, Math.max(1, frameRate)) : 30;
-  return Math.round(seconds * safeRate) / safeRate;
+  return quantizeSecondsToFrame(seconds, frameRate);
 }
