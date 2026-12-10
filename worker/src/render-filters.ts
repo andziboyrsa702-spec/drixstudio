@@ -17,10 +17,9 @@ export function buildClipCompositeVideoFilters(
 ): string {
   const safeStart = Number.isFinite(timelineStart) ? Math.max(0, timelineStart) : 0;
   const safeDuration = Number.isFinite(clipDuration) ? Math.max(0, clipDuration) : 0;
-  const filters = [
-    `setpts=PTS-STARTPTS+${safeStart.toFixed(4)}/TB`,
-    "format=yuva420p"
-  ];
+  // Keep clip-local PTS while evaluating fades; shift to absolute timeline
+  // time only after all time-relative alpha operations have completed.
+  const filters = ["format=yuva420p"];
 
   if (clip.chromaKey?.enabled) {
     const rawColor = String(clip.chromaKey.color ?? "#00b140").trim().replace(/^#/, "");
@@ -40,6 +39,7 @@ export function buildClipCompositeVideoFilters(
     filters.push(`lut=a='val*${opacity.toFixed(3)}'`);
   }
 
+  filters.push(`setpts=PTS-STARTPTS+${safeStart.toFixed(4)}/TB`);
   return filters.join(",");
 }
 
