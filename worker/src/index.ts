@@ -152,8 +152,8 @@ const healthPort = numberEnv("WORKER_HEALTH_PORT", numberEnv("PORT", 8080));
 const maxPollBackoffMs = numberEnv("MAX_POLL_BACKOFF_MS", 30_000);
 let stopping = false;
 let activeJobId: string | null = null;
-let lastSuccessfulPollAt = Date.now();
-let lastSuccessfulDbActivityAt = Date.now();
+let lastSuccessfulPollAt = 0;
+let lastSuccessfulDbActivityAt = 0;
 let lastQueueError: string | null = null;
 
 function numberEnv(name: string, fallback: number): number {
