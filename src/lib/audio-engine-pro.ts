@@ -222,11 +222,11 @@ export function limitStereoPcm(pcm: StereoPcm, ceilingDb = -1, lookAheadMs = 5, 
   const look = Math.max(1, Math.round(pcm.sampleRate * clamp(lookAheadMs, 1, 20) / 1000));
   const release = Math.exp(-1 / (pcm.sampleRate * Math.max(0.005, releaseMs / 1000)));
   const ceiling = amp(clamp(ceilingDb, -12, 0));
-  // Monotonic deque computes the maximum linked-stereo peak in each look-ahead window in O(n).
+  // Monotonic deque computes each forward look-ahead maximum in O(n).
   const peakAhead = new Float32Array(n);
   const deque = new Int32Array(n);
   let head = 0, tail = 0;
-  for (let i = 0; i < n; i++) {
+  for (let i = n - 1; i >= 0; i--) {
     const current = Math.max(Math.abs(pcm.left[i]), Math.abs(pcm.right[i]));
     while (tail > head) {
       const last = deque[tail - 1];
@@ -235,20 +235,9 @@ export function limitStereoPcm(pcm: StereoPcm, ceilingDb = -1, lookAheadMs = 5, 
       tail--;
     }
     deque[tail++] = i;
-    const firstAllowed = i - look + 1;
-    while (tail > head && deque[head] < firstAllowed) head++;
-    const first = deque[head];
-    peakAhead[firstAllowed < 0 ? 0 : firstAllowed] = Math.max(
-      peakAhead[firstAllowed < 0 ? 0 : firstAllowed],
-      Math.max(Math.abs(pcm.left[first]), Math.abs(pcm.right[first]))
-    );
-  }
-  // Fill each sample from its corresponding forward-window maximum (bounded scan is avoided above).
-  for (let i = 0; i < n; i++) {
-    const end = Math.min(n, i + look);
-    let peak = 0;
-    for (let j = i; j < end; j++) peak = Math.max(peak, Math.abs(pcm.left[j]), Math.abs(pcm.right[j]));
-    peakAhead[i] = peak;
+    while (tail > head && deque[head] >= i + look) head++;
+    const peakIndex = deque[head];
+    peakAhead[i] = Math.max(Math.abs(pcm.left[peakIndex]), Math.abs(pcm.right[peakIndex]));
   }
   const l = new Float32Array(n), r = new Float32Array(n);
   let gain = 1;
