@@ -32,6 +32,7 @@ import {
 import { encodeWavWithFormat, measureAudioMetrics, measureIntegratedLoudness, measureStereoMeter, measureTruePeak } from "../audio-dsp-engine.ts";
 import { getActiveTimelineItems, getTransitionProgress, quantizeTimelineTime, resolveTimelineSchedule } from "../timeline-engine.ts";
 import { framesToSeconds, normalizeFrameRate, quantizeSecondsToFrame, secondsToFrames } from "../frame-clock.ts";
+import { applyChromaKeyToRgba } from "../chroma-key.ts";
 import { APPROVED_FONT_FAMILIES, resolveApprovedFontFamily } from "../font-policy.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
@@ -311,4 +312,27 @@ test("K-weighted loudness gate and oversampled true-peak meter handle silence an
   assert.ok(metrics.truePeakDb >= metrics.peakDb - 0.05);
   assert.ok(metrics.truePeakDb < 0);
   assert.equal(metrics.clipping, false);
+});
+
+
+test("chroma key creates a soft alpha matte without replacing keyed RGB values", () => {
+  const pixels = new Uint8ClampedArray([
+    0, 255, 0, 255,
+    0, 245, 0, 255,
+    255, 0, 0, 255
+  ]);
+  applyChromaKeyToRgba(pixels, "#00ff00", 0.22, 0.08);
+  assert.equal(pixels[3], 0, "Exact key colour should become transparent");
+  assert.ok(pixels[7] < 255, "Near-key colour should receive a softened alpha");
+  assert.equal(pixels[11], 255, "Unrelated foreground colour should remain opaque");
+  assert.equal(pixels[0], 0, "Keying must preserve source RGB values");
+});
+
+test("chroma key safely ignores invalid colours and malformed buffers", () => {
+  const invalidColour = new Uint8ClampedArray([1, 2, 3, 255]);
+  applyChromaKeyToRgba(invalidColour, "green", 0.2, 0.1);
+  assert.deepEqual([...invalidColour], [1, 2, 3, 255]);
+  const malformed = new Uint8ClampedArray([1, 2, 3]);
+  applyChromaKeyToRgba(malformed, "#00ff00", 0.2, 0.1);
+  assert.deepEqual([...malformed], [1, 2, 3]);
 });
