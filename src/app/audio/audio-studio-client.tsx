@@ -45,6 +45,7 @@ import {
   encodeWavWithFormat,
   EQ_PRESETS,
   measureAudioMetrics,
+  measureStereoMeter,
   type EqBandConfig,
   type ExportSampleRate,
   type FxSlot,
@@ -180,7 +181,8 @@ export function AudioStudioClient({
     () => assets.find(a => a.project_id === initialProjectId)?.id ?? assets[0]?.id ?? ""
   );
   const [tracks, setTracks] = useState<DawTrack[]>([]);
-  const [trackLevels, setTrackLevels] = useState<Record<string, { left: number; right: number }>>({});
+  const [trackLevels, setTrackLevels] = useState<Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }>>({});
+  const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
   const [bypassAll, setBypassAll] = useState(false);
@@ -875,21 +877,24 @@ export function AudioStudioClient({
             const m = measureAudioMetrics(timeL, timeR);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
-            const channelLevels: Record<string, { left: number; right: number }> = {};
+            const channelLevels: Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }> = {};
             for (const [trackId, nodes] of trackNodesRef.current) {
               const leftSamples = new Float32Array(nodes.analyserL.fftSize);
               const rightSamples = new Float32Array(nodes.analyserR.fftSize);
               nodes.analyserL.getFloatTimeDomainData(leftSamples);
               nodes.analyserR.getFloatTimeDomainData(rightSamples);
-              let leftPeak = 0;
-              let rightPeak = 0;
-              for (let sample = 0; sample < leftSamples.length; sample++) {
-                leftPeak = Math.max(leftPeak, Math.abs(leftSamples[sample]));
-                rightPeak = Math.max(rightPeak, Math.abs(rightSamples[sample]));
-              }
+              const reading = measureStereoMeter(leftSamples, rightSamples);
+              const previousHold = meterHoldRef.current[trackId] ?? { left: 0, right: 0 };
+              const leftHold = Math.max(reading.leftPeak, previousHold.left * 0.94);
+              const rightHold = Math.max(reading.rightPeak, previousHold.right * 0.94);
+              meterHoldRef.current[trackId] = { left: leftHold, right: rightHold };
               channelLevels[trackId] = {
-                left: Math.min(1, leftPeak),
-                right: Math.min(1, rightPeak)
+                left: reading.leftPeak,
+                right: reading.rightPeak,
+                leftRms: reading.leftRms,
+                rightRms: reading.rightRms,
+                leftHold,
+                rightHold
               };
             }
             setTrackLevels(channelLevels);
@@ -1776,7 +1781,7 @@ export function AudioStudioClient({
 
                     <div className="space-y-2 rounded border border-[#2c3442] bg-[#11151b] px-2.5 py-2">
                       {(() => {
-                        const levels = trackLevels[track.id] ?? { left: 0, right: 0 };
+                        const levels = trackLevels[track.id] ?? { left: 0, right: 0, leftRms: 0, rightRms: 0, leftHold: 0, rightHold: 0 };
                         const peak = Math.max(levels.left, levels.right);
                         const peakDb = peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : "-∞";
                         const meterColor = (value: number) => value >= 0.98 ? "bg-[#e5484d]" : value >= 0.72 ? "bg-[#d4a44c]" : "bg-[#7eaa98]";
@@ -1788,11 +1793,15 @@ export function AudioStudioClient({
                             </div>
                             {(["L", "R"] as const).map(channel => {
                               const value = channel === "L" ? levels.left : levels.right;
+                              const rms = channel === "L" ? levels.leftRms : levels.rightRms;
+                              const hold = channel === "L" ? levels.leftHold : levels.rightHold;
                               return (
                                 <div key={channel} className="flex items-center gap-2">
                                   <span className="w-3 font-mono text-[9px] text-[#8791a1]">{channel}</span>
-                                  <div className="h-2 flex-1 overflow-hidden rounded-sm bg-[#080b0f]">
-                                    <div className={`h-full transition-[width] duration-100 ${meterColor(value)}`} style={{ width: `${Math.min(100, value * 100)}%` }} />
+                                  <div className="relative h-2 flex-1 overflow-hidden rounded-sm bg-[#080b0f]">
+                                    <div className="absolute inset-y-0 left-0 bg-[#6f9e85]/45" style={{ width: `${Math.min(100, rms * 100)}%` }} />
+                                    <div className={`absolute inset-y-0 left-0 ${meterColor(value)} opacity-75`} style={{ width: `${Math.min(100, value * 100)}%` }} />
+                                    <div className="absolute inset-y-0 w-px bg-[#f0e4bb]" style={{ left: `${Math.min(100, hold * 100)}%` }} />
                                   </div>
                                   <span className="w-12 text-right font-mono text-[9px] tabular-nums text-[#aeb7c5]">{value > 0 ? (20 * Math.log10(value)).toFixed(1) : "-∞"}</span>
                                 </div>
@@ -1999,7 +2008,7 @@ export function AudioStudioClient({
         <div className="studio-mixer-scroll overflow-x-auto">
           <div className="studio-mixer-bank flex min-w-max items-stretch gap-px bg-[#0b0e12] p-px">
             {tracks.map((track, index) => {
-              const levels = trackLevels[track.id] ?? { left: 0, right: 0 };
+              const levels = trackLevels[track.id] ?? { left: 0, right: 0, leftRms: 0, rightRms: 0, leftHold: 0, rightHold: 0 };
               const peak = Math.max(levels.left, levels.right);
               const db = peak > 0 ? 20 * Math.log10(peak) : -70;
               return (
@@ -2010,13 +2019,20 @@ export function AudioStudioClient({
                     <span className="block text-[9px] text-[#8995a5]">{track.group}</span>
                   </button>
                   <div className="flex h-[138px] items-stretch justify-center gap-1.5 rounded-sm border border-[#303945] bg-[#0a0d11] px-2 py-2">
-                    {(["left", "right"] as const).map(side => (
-                      <div key={side} className="relative flex w-3 flex-col justify-end overflow-hidden rounded-[2px] bg-[#171d23]">
-                        <div className="absolute inset-x-0 top-[12%] h-px bg-[#d7a34e]" />
-                        <div className="absolute inset-x-0 top-[4%] h-px bg-[#c85b60]" />
-                        <div className="w-full rounded-[1px] transition-[height] duration-75" style={{height:`${Math.min(100, (levels[side] ?? 0) * 100)}%`,background:db>-3?"#d45b60":db>-12?"#d0a14e":"#69a98c"}} />
-                      </div>
-                    ))}
+                    {(["left", "right"] as const).map(side => {
+                      const peakLevel = levels[side] ?? 0;
+                      const rmsLevel = levels[side === "left" ? "leftRms" : "rightRms"] ?? 0;
+                      const holdLevel = levels[side === "left" ? "leftHold" : "rightHold"] ?? peakLevel;
+                      return (
+                        <div key={side} className="relative flex w-4 flex-col justify-end overflow-hidden rounded-[2px] bg-[#171d23]">
+                          <div className="absolute inset-x-0 top-[12%] h-px bg-[#d7a34e]" />
+                          <div className="absolute inset-x-0 top-[4%] h-px bg-[#c85b60]" />
+                          <div className="absolute bottom-0 left-0 w-full rounded-[1px] opacity-35" style={{height:`${rmsLevel*100}%`,background:"#8bc5a5"}} />
+                          <div className="absolute bottom-0 left-0 w-full rounded-[1px]" style={{height:`${peakLevel*100}%`,background:db>-3?"#d45b60":db>-12?"#d0a14e":"#69a98c",opacity:0.72}} />
+                          <div className="absolute left-0 right-0 h-[2px] bg-[#f2e6bd] shadow-[0_0_3px_rgba(255,255,255,.65)]" style={{bottom:`${Math.min(100,holdLevel*100)}%`}} />
+                        </div>
+                      );
+                    })}
                   </div>
                   <div className="text-center font-mono text-[10px] tabular-nums text-[#c6ced8]">{db <= -69 ? "−∞" : db.toFixed(1)} dB</div>
                   <label className="flex flex-col gap-1 text-[9px] text-[#8f9aaa]">
