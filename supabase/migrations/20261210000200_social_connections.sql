@@ -20,3 +20,6 @@ create index social_connections_user_platform_idx
 alter table public.social_connections enable row level security;
 -- Intentionally no authenticated policies: token material is only accessible
 -- through trusted server routes using the service-role client.
+
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.social_connections to service_role;
