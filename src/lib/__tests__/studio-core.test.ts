@@ -30,7 +30,7 @@ import {
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
 import { encodeWavWithFormat, measureAudioMetrics, measureIntegratedLoudness, measureStereoMeter, measureTruePeak } from "../audio-dsp-engine.ts";
-import { getActiveTimelineItems, getTransitionProgress, quantizeTimelineTime, resolveTimelineSchedule } from "../timeline-engine.ts";
+import { getActiveTimelineItems, getTopmostActiveTimelineItems, getTransitionProgress, quantizeTimelineTime, resolveTimelineSchedule } from "../timeline-engine.ts";
 import { framesToSeconds, normalizeFrameRate, quantizeSecondsToFrame, secondsToFrames } from "../frame-clock.ts";
 import { applyChromaKeyToRgba } from "../chroma-key.ts";
 import { APPROVED_FONT_FAMILIES, resolveApprovedFontFamily } from "../font-policy.ts";
@@ -335,4 +335,28 @@ test("chroma key safely ignores invalid colours and malformed buffers", () => {
   const malformed = new Uint8ClampedArray([1, 2, 3]);
   applyChromaKeyToRgba(malformed, "#00ff00", 0.2, 0.1);
   assert.deepEqual([...malformed], [1, 2, 3]);
+});
+
+
+test("topmost timeline selection resolves one visible clip per video track", () => {
+  const schedule = resolveTimelineSchedule([
+    { id: "v1-base", trackId: "V1" as const, startTime: 0, duration: 5 },
+    { id: "v1-later", trackId: "V1" as const, startTime: 2, duration: 2 },
+    { id: "v2-overlay", trackId: "V2" as const, startTime: 1, duration: 4 },
+    { id: "v3-top", trackId: "V3" as const, startTime: 3, duration: 2 }
+  ]);
+
+  assert.deepEqual(
+    getTopmostActiveTimelineItems(schedule, 3.5).map(item => item.id),
+    ["v1-later", "v2-overlay", "v3-top"]
+  );
+  assert.deepEqual(
+    getTopmostActiveTimelineItems(schedule, 3.5, ["V1", "V3"]).map(item => item.id),
+    ["v1-later", "v3-top"]
+  );
+  assert.deepEqual(
+    getTopmostActiveTimelineItems(schedule, 4.5).map(item => item.id),
+    ["v1-base", "v2-overlay", "v3-top"]
+  );
+  assert.deepEqual(getTopmostActiveTimelineItems(schedule, 8), []);
 });
