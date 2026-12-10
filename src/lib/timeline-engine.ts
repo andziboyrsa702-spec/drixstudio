@@ -46,6 +46,13 @@ export function getTimelineTrackLayout<T extends TimelinePlacement>(
   }));
 }
 
+/** Returns a clamped transition envelope for a transition of the requested duration. */
+export function getTransitionProgress(elapsedSec: number, durationSec = 0.6): number {
+  if (!Number.isFinite(elapsedSec) || elapsedSec <= 0) return 0;
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return 1;
+  return Math.max(0, Math.min(1, elapsedSec / durationSec));
+}
+
 export function getTimelineDuration(items: TimelinePlacement[]): number {
   return items.reduce((end, item) => Math.max(end, item.startTime + item.duration), 0);
 }
