@@ -43,7 +43,7 @@ export function buildClipCompositeVideoFilters(
     const safeFrames = Math.max(1, Math.round(fps * Math.max(safeDuration, 1 / fps)));
     const progress = `min(1\\,max(0\\,n/${safeFrames}))`;
     const expression = `(${opacity.toFixed(4)}+(${(endOpacity - opacity).toFixed(4)})*${progress})`;
-    filters.push(`lut=a='val*${expression}':eval=frame`);
+    filters.push(`geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='alpha(X,Y)*${expression.replace(/n\//g, "N/")}'`);
   } else if (opacity < 0.999) {
     filters.push(`lut=a='val*${opacity.toFixed(3)}'`);
   }
