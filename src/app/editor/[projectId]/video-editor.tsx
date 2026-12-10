@@ -3081,12 +3081,17 @@ export function VideoEditor({
                   muted
                   preload="auto"
                   className="absolute inset-0 h-full w-full object-contain pointer-events-none"
-                  style={{
-                    zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
-                    opacity: clip.transform.opacity / 100,
-                    filter: buildVideoFilterCss(clip.color, clip.effects),
-                    transform: `translate(${clip.transform.x}%, ${clip.transform.y}%) scale(${clip.transform.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1})`
-                  }}
+                  style={(() => {
+                    const clipLen = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+                    const progress = Math.max(0, Math.min(1, (sequenceTime - clip.startTime) / clipLen));
+                    const motion = evaluateClipMotion(clip.transform, clip.keyframes, progress);
+                    return {
+                      zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
+                      opacity: motion.opacity / 100,
+                      filter: buildVideoFilterCss(clip.color, clip.effects),
+                      transform: `translate(${motion.x}%, ${motion.y}%) scale(${motion.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1})`
+                    };
+                  })()}
                 />
               ))}
 
