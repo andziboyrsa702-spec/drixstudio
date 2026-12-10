@@ -30,7 +30,7 @@ import {
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
 import { encodeWavWithFormat, measureAudioMetrics, measureIntegratedLoudness, measureStereoMeter, measureTruePeak } from "../audio-dsp-engine.ts";
-import { getActiveTimelineItems, getTopmostActiveTimelineItems, getTransitionProgress, quantizeTimelineTime, resolveTimelineSchedule } from "../timeline-engine.ts";
+import { evaluateClipMotion, getActiveTimelineItems, getTopmostActiveTimelineItems, getTransitionProgress, quantizeTimelineTime, resolveTimelineSchedule } from "../timeline-engine.ts";
 import { framesToSeconds, normalizeFrameRate, quantizeSecondsToFrame, secondsToFrames } from "../frame-clock.ts";
 import { applyChromaKeyToRgba } from "../chroma-key.ts";
 import { APPROVED_FONT_FAMILIES, resolveApprovedFontFamily } from "../font-policy.ts";
@@ -359,4 +359,16 @@ test("topmost timeline selection resolves one visible clip per video track", () 
     ["v1-base", "v2-overlay", "v3-top"]
   );
   assert.deepEqual(getTopmostActiveTimelineItems(schedule, 8), []);
+});
+
+
+test("shared clip motion interpolation clamps progress and preserves static transforms", () => {
+  const transform = { scale: 100, x: -10, y: 4 };
+  const keyframes = { enabled: true, endScale: 150, endX: 30, endY: -6 };
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 0), { scale: 100, x: -10, y: 4 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 0.5), { scale: 125, x: 10, y: -1 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 1), { scale: 150, x: 30, y: -6 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 2), { scale: 150, x: 30, y: -6 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, Number.NaN), { scale: 100, x: -10, y: 4 });
+  assert.deepEqual(evaluateClipMotion(transform, { ...keyframes, enabled: false }, 0.5), transform);
 });
