@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
+import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -145,7 +146,12 @@ const maxTotalSeconds = numberEnv("MAX_TOTAL_SECONDS", 7200);
 const maxSourceBytes = numberEnv("MAX_SOURCE_BYTES", 2 * 1024 * 1024 * 1024);
 const maxOutputBytes = numberEnv("MAX_OUTPUT_BYTES", 2 * 1024 * 1024 * 1024);
 const timeoutMs = numberEnv("FFMPEG_TIMEOUT_MS", 2 * 60 * 60 * 1000);
+const healthPort = numberEnv("WORKER_HEALTH_PORT", numberEnv("PORT", 8080));
+const maxPollBackoffMs = numberEnv("MAX_POLL_BACKOFF_MS", 30_000);
 let stopping = false;
+let activeJobId: string | null = null;
+let lastSuccessfulPollAt = Date.now();
+let lastQueueError: string | null = null;
 
 function numberEnv(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -240,11 +246,16 @@ async function downloadAsset(
 }
 
 async function updateJob(jobId: string, values: Record<string, unknown>) {
-  const { error } = await db
+  const { data, error } = await db
     .from("render_jobs")
     .update({ ...values, updated_at: new Date().toISOString() })
-    .eq("id", jobId);
+    .eq("id", jobId)
+    .eq("worker_job_id", workerId)
+    .eq("status", "running")
+    .select("id")
+    .maybeSingle();
   if (error) throw new Error(`Could not update render job: ${error.message}`);
+  if (!data) throw new Error("Render job lease was lost before the worker update.");
 }
 
 function parseTimeline(value: unknown): TimelineClip[] {
@@ -506,6 +517,15 @@ function buildAssSubtitles(
 async function renderJob(job: RenderJob) {
   const workDir = await mkdtemp(join(process.env.TEMP_DIR || tmpdir(), "drix-render-"));
   let uploadedPath: string | undefined;
+  let heartbeatRunning = false;
+  const heartbeat = setInterval(() => {
+    if (heartbeatRunning) return;
+    heartbeatRunning = true;
+    void updateJob(job.id, {})
+      .catch(error => console.error(JSON.stringify({ event: "render_heartbeat_failed", jobId: job.id, message: error instanceof Error ? error.message : "Unknown error" })))
+      .finally(() => { heartbeatRunning = false; });
+  }, 60_000);
+  heartbeat.unref();
   try {
     const clips = parseTimeline(job.input_timeline);
     const meta = clips[0]?.sequenceMeta;
@@ -782,6 +802,7 @@ async function renderJob(job: RenderJob) {
     });
     console.error(JSON.stringify({ event: "render_failed", jobId: job.id, error: safeMessage }));
   } finally {
+    clearInterval(heartbeat);
     await rm(workDir, { recursive: true, force: true });
   }
 }
@@ -789,24 +810,69 @@ async function renderJob(job: RenderJob) {
 async function poll() {
   const { data, error } = await db.rpc("claim_render_job", { p_worker_id: workerId }).maybeSingle();
   if (error) throw new Error(`Queue claim failed: ${error.message}`);
-  if (data) await renderJob(data as RenderJob);
+  lastSuccessfulPollAt = Date.now();
+  lastQueueError = null;
+  if (data) {
+    activeJobId = data.id;
+    try {
+      await renderJob(data as RenderJob);
+    } finally {
+      activeJobId = null;
+    }
+  }
 }
 
-process.on("SIGINT", () => {
-  stopping = true;
-});
-process.on("SIGTERM", () => {
-  stopping = true;
+const healthServer = createServer((request, response) => {
+  if (request.method !== "GET" || request.url !== "/healthz") {
+    response.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Not found" }));
+    return;
+  }
+  const recentPoll = Date.now() - lastSuccessfulPollAt < 120_000;
+  const healthy = !stopping && (recentPoll || activeJobId !== null);
+  response.writeHead(healthy ? 200 : 503, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store"
+  }).end(JSON.stringify({
+    status: healthy ? "ok" : "degraded",
+    workerId,
+    activeJob: activeJobId !== null,
+    lastSuccessfulPollAt: new Date(lastSuccessfulPollAt).toISOString(),
+    lastQueueError
+  }));
 });
 
+healthServer.listen(healthPort, "0.0.0.0", () => {
+  console.log(JSON.stringify({ event: "worker_health_listening", port: healthPort }));
+});
+
+function stopWorker(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  console.log(JSON.stringify({ event: "worker_shutdown_requested", signal, activeJobId }));
+  healthServer.close();
+}
+
+process.on("SIGINT", () => stopWorker("SIGINT"));
+process.on("SIGTERM", () => stopWorker("SIGTERM"));
+
 console.log(JSON.stringify({ event: "worker_started", workerId }));
+let pollFailures = 0;
 while (!stopping) {
+  let delay = pollMs;
   try {
     await poll();
+    pollFailures = 0;
   } catch (error) {
-    console.error(
-      JSON.stringify({ event: "worker_error", message: error instanceof Error ? error.message : "Unknown error" })
-    );
+    pollFailures += 1;
+    const message = error instanceof Error ? error.message : "Unknown error";
+    lastQueueError = message;
+    delay = Math.min(maxPollBackoffMs, pollMs * (2 ** Math.min(pollFailures, 8)));
+    console.error(JSON.stringify({
+      event: "worker_error",
+      message,
+      retryInMs: delay,
+      consecutiveFailures: pollFailures
+    }));
   }
-  if (!stopping) await new Promise(resolve => setTimeout(resolve, pollMs));
+  if (!stopping) await new Promise(resolve => setTimeout(resolve, delay));
 }
