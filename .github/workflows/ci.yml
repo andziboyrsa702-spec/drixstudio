@@ -29,3 +29,16 @@ jobs:
       - name: Build FFmpeg worker container
         if: runner.os == 'Linux'
         run: docker build -f worker/Dockerfile -t drix-studio-render-worker:ci .
+
+  browser-render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser render regression
+        run: npm run test:e2e
