@@ -102,7 +102,7 @@ async function resolvePinnedPublicIpv4(url: URL): Promise<string> {
 
   let records: Array<{ address: string; family: number }>;
   try {
-    records = await new Promise((resolve, reject) => {
+    records = await new Promise<Array<{ address: string; family: number }>>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("DNS lookup timed out.")), 5_000);
       lookup(host, { all: true, family: 4, verbatim: true })
         .then(value => { clearTimeout(timer); resolve(value); })
