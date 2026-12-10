@@ -367,6 +367,8 @@ export function AudioStudioClient({
   const skipNextHotSwapRef = useRef(false);
   const trackNodesRef = useRef<Map<string, { gain: GainNode; clipEnvelope: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
   const sidechainNodesRef = useRef<Map<string, AudioWorkletNode>>(new Map());
+  const trackFxOutputsRef = useRef<Map<string, AudioNode>>(new Map());
+  const sidechainKeyBindingsRef = useRef<Map<string, { node: AudioWorkletNode; keyTrackId: string }>>(new Map());
   const sidechainWorkletContextsRef = useRef<WeakSet<BaseAudioContext>>(new WeakSet());
   const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
   const auxReturnNodesRef = useRef<{ delay: DelayNode; feedback: GainNode; delayReturn: GainNode; reverbReturn: GainNode } | null>(null);
@@ -1249,6 +1251,8 @@ export function AudioStudioClient({
     meterTapRef.current = meterTap;
     trackNodesRef.current.clear();
     sidechainNodesRef.current.clear();
+    trackFxOutputsRef.current.clear();
+    sidechainKeyBindingsRef.current.clear();
 
     buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
 
@@ -1392,10 +1396,12 @@ export function AudioStudioClient({
       sources.push(src);
     }
 
+    trackFxOutputsRef.current = channelFxOutputs;
     for (const [trackId, pending] of pendingSidechains) {
       const keyOutput = channelFxOutputs.get(pending.keyTrackId);
       if (keyOutput) keyOutput.connect(pending.node, 0, 1);
       else pending.node.port.postMessage({ enabled: false });
+      sidechainKeyBindingsRef.current.set(trackId, pending);
     }
 
     activeSourcesRef.current = sources;
@@ -1453,7 +1459,23 @@ export function AudioStudioClient({
   useEffect(() => {
     for (const [trackId, node] of sidechainNodesRef.current) {
       const setting = sidechainSettings[trackId];
-      node.port.postMessage(setting ?? { enabled: false });
+      const binding = sidechainKeyBindingsRef.current.get(trackId);
+      if (!setting?.enabled || !setting.keyTrackId) {
+        node.port.postMessage({ enabled: false });
+        continue;
+      }
+      if (binding && binding.keyTrackId !== setting.keyTrackId) {
+        try { trackFxOutputsRef.current.get(binding.keyTrackId)?.disconnect(node, 0, 1); } catch { /* already disconnected */ }
+        const nextKey = trackFxOutputsRef.current.get(setting.keyTrackId);
+        if (nextKey) {
+          nextKey.connect(node, 0, 1);
+          sidechainKeyBindingsRef.current.set(trackId, { node, keyTrackId: setting.keyTrackId });
+        } else {
+          node.port.postMessage({ enabled: false });
+          continue;
+        }
+      }
+      node.port.postMessage(setting);
     }
   }, [sidechainSettings]);
 
