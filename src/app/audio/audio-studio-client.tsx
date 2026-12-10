@@ -375,6 +375,7 @@ export function AudioStudioClient({
       const automation = trackAutomation[track.id];
       if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, playhead, now, 1, 0, 2);
       if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, playhead, now, track.pan, -1, 1);
+      else nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       nodes.delaySend.gain.setTargetAtTime(send.delay * (send.preFader ? 1 : track.volume), now, 0.015);
       nodes.reverbSend.gain.setTargetAtTime(send.reverb * (send.preFader ? 1 : track.volume), now, 0.015);
@@ -590,7 +591,6 @@ export function AudioStudioClient({
     pitchMode,
     formantShift,
     tracks,
-    channelProcessing
   ]);
 
   const getAudioContext = useCallback(() => {
@@ -1212,6 +1212,9 @@ export function AudioStudioClient({
 
       const src = ctx.createBufferSource();
       src.buffer = track.buffer;
+      const delay = Math.max(0, track.offset - offset);
+      const startInClip = track.trimStart + Math.max(0, offset - track.offset);
+      const playLen = Math.max(0.01, track.trimEnd - startInClip);
 
       const isAudible = !track.muted && (!anySolo || track.solo);
       const gain = ctx.createGain();
@@ -1255,7 +1258,6 @@ export function AudioStudioClient({
         routeGain.connect(destination); panner.connect(routeGain); routeGains.set(key, routeGain);
       }
       panner.connect(splitter);
-      panner.connect(splitter);
       splitter.connect(analyserL, 0);
       splitter.connect(analyserR, 1);
       analyserL.connect(meterSilence);
@@ -1266,10 +1268,6 @@ export function AudioStudioClient({
       scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, 1, 0, 2);
       scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.mono ? 0 : track.pan, -1, 1);
       trackNodesRef.current.set(track.id, { gain, automationGain, panner, analyserL, analyserR, inserts, delaySend, reverbSend, routeGains });
-
-      const delay = Math.max(0, track.offset - offset);
-      const startInClip = track.trimStart + Math.max(0, offset - track.offset);
-      const playLen = Math.max(0.01, track.trimEnd - startInClip);
 
       // Apply smooth crossfade envelope when audible
       const fade = Math.min(track.crossfadeSec, playLen / 3);
@@ -1349,9 +1347,9 @@ export function AudioStudioClient({
       const isAudible = !track.muted && (!anySolo || track.solo);
       nodes.gain.gain.cancelScheduledValues(now);
       nodes.gain.gain.setTargetAtTime(isAudible ? track.volume : 0, now, 0.015);
-      nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
+      if (!trackAutomation[track.id]?.pan?.length) nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
     }
-  }, [playing, tracks]);
+  }, [playing, tracks, trackAutomation]);
 
   useEffect(() => () => stopPlayback(), [stopPlayback]);
 
