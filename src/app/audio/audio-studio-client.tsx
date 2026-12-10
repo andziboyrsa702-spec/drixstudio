@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
+import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
 import {
   applyPitchCorrectionAsync,
   detectPitchAutocorrelation,
@@ -318,6 +319,7 @@ export function AudioStudioClient({
   const [liveMetrics, setLiveMetrics] = useState({
     lufs: -70,
     peakDb: -70,
+    truePeakDb: -70,
     phase: 1,
     grDb: 0,
     clipping: false,
@@ -1042,7 +1044,7 @@ export function AudioStudioClient({
           if (nowMs - lastUiUpdate >= 120) {
             lastUiUpdate = nowMs;
             setPlayhead(elapsed);
-            const m = measureAudioMetrics(timeL, timeR);
+            const m = measureAudioMetrics(timeL, timeR, ctx.sampleRate);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
             const channelLevels: Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }> = {};
@@ -1070,6 +1072,7 @@ export function AudioStudioClient({
             setLiveMetrics({
               lufs: m.lufs,
               peakDb: m.peakDb,
+              truePeakDb: m.truePeakDb,
               phase: m.phaseCorrelation,
               grDb: gr,
               clipping: m.clipping,
@@ -1605,7 +1608,30 @@ export function AudioStudioClient({
     }
 
     const rendered = await offline.startRendering();
-    const channels = [rendered.getChannelData(0), rendered.getChannelData(1)];
+    let channels = [rendered.getChannelData(0), rendered.getChannelData(1)];
+    // Gate and de-esser are evaluated on the rendered stereo program, using linked detection.
+    if (dynamics.gateEnabled || dynamics.deEsserEnabled) {
+      const cleaned = processStereoDynamics(
+        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+        {
+          thresholdDb: 0, ratio: 1, attackMs: 5, releaseMs: 100, kneeDb: 0,
+          gateThresholdDb: dynamics.gateEnabled ? dynamics.gateThreshold : undefined,
+          gateRangeDb: -48,
+          deEsserFrequency: dynamics.deEsserFreq,
+          deEsserReductionDb: dynamics.deEsserEnabled ? dynamics.deEsserAmount : 0
+        }
+      );
+      channels = [cleaned.left, cleaned.right];
+    }
+    // Target loudness is applied only when the Master Limiter is enabled; no hidden auto-normalization.
+    if (mastering.masterLimiter) {
+      const mastered = normalizeToLufs(
+        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+        mastering.targetLufs,
+        mastering.limiterCeilingDb
+      );
+      channels = [mastered.left, mastered.right];
+    }
     const wavBuf = encodeWavWithFormat(channels, exportSampleRate, exportBitDepth);
     const blob = new Blob([wavBuf], { type: "audio/wav" });
     const base = (singleTrack ? singleTrack.name : "drix-master-mix")
@@ -1857,9 +1883,10 @@ export function AudioStudioClient({
             LUFS <strong className="text-[#f2f2f2]">{liveMetrics.lufs.toFixed(1)}</strong>
           </span>
           <span className="text-[#999]">
-            TP <strong className={liveMetrics.clipping ? "text-[#e5484d]" : "text-[#f2f2f2]"}>
-              {liveMetrics.peakDb.toFixed(1)} dB
-            </strong>
+            SP <strong className={liveMetrics.clipping ? "text-[#e5484d]" : "text-[#f2f2f2]"}>{liveMetrics.peakDb.toFixed(1)} dB</strong>
+          </span>
+          <span className="text-[#999]">
+            TP <strong className={liveMetrics.truePeakDb >= -1 ? "text-[#e5484d]" : "text-[#f2f2f2]"}>{liveMetrics.truePeakDb.toFixed(1)} dBTP</strong>
           </span>
           <span className="text-[#999]">
             GR <strong className="text-[#d4d4d4]">-{liveMetrics.grDb.toFixed(1)} dB</strong>
