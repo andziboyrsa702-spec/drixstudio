@@ -29,7 +29,7 @@ import {
   midiToNoteName,
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
-import { encodeWavWithFormat, measureAudioMetrics, measureStereoMeter } from "../audio-dsp-engine.ts";
+import { encodeWavWithFormat, measureAudioMetrics, measureIntegratedLoudness, measureStereoMeter, measureTruePeak } from "../audio-dsp-engine.ts";
 import { getActiveTimelineItems, getTransitionProgress, resolveTimelineSchedule } from "../timeline-engine.ts";
 import { quantizeTimelineTime } from "../timeline-engine.ts";
 import { framesToSeconds, normalizeFrameRate, quantizeSecondsToFrame, secondsToFrames } from "../frame-clock.ts";
@@ -292,4 +292,24 @@ test("frame-clock conversions handle common and fractional project rates", () =>
   assert.equal(secondsToFrames(1.5, 24), 36);
   assert.equal(framesToSeconds(36, 24), 1.5);
   assert.equal(quantizeSecondsToFrame(1.001, 23.976), 1 / 23.976);
+});
+
+
+test("K-weighted loudness gate and oversampled true-peak meter handle silence and tone", () => {
+  const silence = new Float32Array(48000);
+  assert.equal(measureIntegratedLoudness([silence], 48000), -70);
+  assert.equal(measureTruePeak([silence]), 0);
+
+  const left = new Float32Array(48000);
+  const right = new Float32Array(48000);
+  for (let i = 0; i < left.length; i++) {
+    const sample = 0.5 * Math.sin((2 * Math.PI * 1000 * i) / 48000);
+    left[i] = sample;
+    right[i] = sample;
+  }
+  const metrics = measureAudioMetrics(left, right, 48000);
+  assert.ok(metrics.lufs > -10 && metrics.lufs < -5, "Expected gated K-weighted loudness for a 1 kHz tone");
+  assert.ok(metrics.truePeakDb >= metrics.peakDb - 0.05);
+  assert.ok(metrics.truePeakDb < 0);
+  assert.equal(metrics.clipping, false);
 });
