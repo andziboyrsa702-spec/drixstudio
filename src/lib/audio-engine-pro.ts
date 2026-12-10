@@ -67,7 +67,7 @@ function kWeight(channel: Float32Array, sampleRate: number): Float32Array {
 function blockEnergy(left: Float32Array, right: Float32Array, start: number, size: number): number {
   let sum = 0;
   const end = Math.min(left.length, start + size);
-  for (let i = start; i < end; i++) sum += 0.5 * (left[i] * left[i] + right[i] * right[i]);
+  for (let i = start; i < end; i++) sum += left[i] * left[i] + right[i] * right[i];
   return sum / Math.max(1, end - start);
 }
 function energyToLufs(energy: number): number { return energy > EPS ? -0.691 + 10 * Math.log10(energy) : -Infinity; }
@@ -242,6 +242,12 @@ export function limitStereoPcm(pcm: StereoPcm, ceilingDb = -1, lookAheadMs = 5, 
     const target = peakAhead[i] > ceiling ? ceiling / peakAhead[i] : 1;
     gain = target < gain ? target : release * gain + (1 - release) * target;
     l[i] = pcm.left[i] * gain; r[i] = pcm.right[i] * gain;
+  }
+  // Inter-sample overs are corrected after the look-ahead sample limiter.
+  const measuredTruePeak = estimateTruePeakDb(l, r, 4);
+  const truePeakTrim = measuredTruePeak > ceilingDb ? amp(ceilingDb - measuredTruePeak) : 1;
+  if (truePeakTrim < 1) {
+    for (let i = 0; i < n; i++) { l[i] *= truePeakTrim; r[i] *= truePeakTrim; }
   }
   return { left: l, right: r, sampleRate: pcm.sampleRate };
 }
