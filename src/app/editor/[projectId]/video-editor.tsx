@@ -100,7 +100,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
+import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement, interpolateKeyframeTransform } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -3118,15 +3118,16 @@ export function VideoEditor({
                   style={(() => {
                     const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
                     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
-                    const sc = selected.keyframes.enabled
-                      ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
-                      : selected.transform.scale;
-                    const tx = selected.keyframes.enabled
-                      ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
-                      : selected.transform.x;
-                    const ty = selected.keyframes.enabled
-                      ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
-                      : selected.transform.y;
+                    const keyframed = selected.keyframes.enabled
+                      ? interpolateKeyframeTransform(
+                          { x: selected.transform.x, y: selected.transform.y, scale: selected.transform.scale },
+                          { x: selected.keyframes.endX, y: selected.keyframes.endY, scale: selected.keyframes.endScale },
+                          p
+                        )
+                      : { x: selected.transform.x, y: selected.transform.y, scale: selected.transform.scale };
+                    const sc = keyframed.scale;
+                    const tx = keyframed.x;
+                    const ty = keyframed.y;
                     return {
                       zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
                       filter: compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects),
