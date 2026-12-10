@@ -1526,7 +1526,7 @@ export function VideoEditor({
   // Shared editing presence + remote timeline updates. Local unsaved work is never overwritten.
   useEffect(() => {
     const db = createClient();
-    const channel = db.channel(`project-editor:${projectId}`, { config: { presence: { key: userId } } });
+    const channel = db.channel(`project-editor:${projectId}`, { config: { private: true, presence: { key: userId } } });
     channel.on("presence", { event: "sync" }, () => {
       const state = channel.presenceState();
       const ids = Object.values(state).flat().map(entry => String((entry as { user_id?: string }).user_id ?? "")).filter(Boolean);
