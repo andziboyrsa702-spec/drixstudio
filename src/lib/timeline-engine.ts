@@ -182,7 +182,7 @@ export function quantizeTimelineTime(seconds: number, frameRate = 30): number {
 }
 
 
-export type EvaluatedClipMotion = Pick<ClipTransform, "scale" | "x" | "y">;
+export type EvaluatedClipMotion = Pick<ClipTransform, "scale" | "x" | "y" | "opacity">;
 
 /**
  * Evaluate the existing start-to-end motion controls from a normalized clip
@@ -190,7 +190,7 @@ export type EvaluatedClipMotion = Pick<ClipTransform, "scale" | "x" | "y">;
  * transform values cannot drift apart.
  */
 export function evaluateClipMotion(
-  transform: Pick<ClipTransform, "scale" | "x" | "y">,
+  transform: Pick<ClipTransform, "scale" | "x" | "y"> & Partial<Pick<ClipTransform, "opacity">>,
   keyframes: ClipKeyframes | undefined,
   progress: number
 ): EvaluatedClipMotion {
@@ -198,14 +198,17 @@ export function evaluateClipMotion(
   const startScale = Number.isFinite(transform.scale) ? transform.scale : 100;
   const startX = Number.isFinite(transform.x) ? transform.x : 0;
   const startY = Number.isFinite(transform.y) ? transform.y : 0;
-  if (!keyframes?.enabled) return { scale: startScale, x: startX, y: startY };
+  const startOpacity = Number.isFinite(transform.opacity) ? transform.opacity as number : 100;
+  if (!keyframes?.enabled) return { scale: startScale, x: startX, y: startY, opacity: startOpacity };
 
   const endScale = Number.isFinite(keyframes.endScale) ? keyframes.endScale : startScale;
   const endX = Number.isFinite(keyframes.endX) ? keyframes.endX : startX;
   const endY = Number.isFinite(keyframes.endY) ? keyframes.endY : startY;
+  const endOpacity = Number.isFinite(keyframes.endOpacity) ? keyframes.endOpacity : startOpacity;
   return {
     scale: startScale + (endScale - startScale) * p,
     x: startX + (endX - startX) * p,
-    y: startY + (endY - startY) * p
+    y: startY + (endY - startY) * p,
+    opacity: startOpacity + (endOpacity - startOpacity) * p
   };
 }
