@@ -30,8 +30,7 @@ import {
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
 import { encodeWavWithFormat, measureAudioMetrics, measureIntegratedLoudness, measureStereoMeter, measureTruePeak } from "../audio-dsp-engine.ts";
-import { getActiveTimelineItems, getTransitionProgress, resolveTimelineSchedule } from "../timeline-engine.ts";
-import { quantizeTimelineTime } from "../timeline-engine.ts";
+import { getActiveTimelineItems, getTransitionProgress, quantizeTimelineTime, resolveTimelineSchedule } from "../timeline-engine.ts";
 import { framesToSeconds, normalizeFrameRate, quantizeSecondsToFrame, secondsToFrames } from "../frame-clock.ts";
 import { APPROVED_FONT_FAMILIES, resolveApprovedFontFamily } from "../font-policy.ts";
 
