@@ -88,6 +88,8 @@ type AutomationPoint = { time: number; value: number };
 type TrackAutomation = { volume: AutomationPoint[]; pan: AutomationPoint[] };
 type ChannelSendSettings = { delay: number; reverb: number; preFader: boolean };
 type GroupBusSettings = { gain: number; muted: boolean };
+type AuxReturnSettings = { delayTimeSec: number; delayFeedback: number; delayLevel: number; reverbLevel: number };
+const DEFAULT_AUX_RETURNS: AuxReturnSettings = { delayTimeSec: 0.28, delayFeedback: 0.24, delayLevel: 0.65, reverbLevel: 0.55 };
 const AUDIO_GROUPS: TrackGroup[] = ["Vocals", "Dialogue", "Music", "SFX"];
 const DEFAULT_SEND: ChannelSendSettings = { delay: 0, reverb: 0, preFader: false };
 function valueAtAutomation(points: AutomationPoint[], time: number, fallback: number) {
@@ -258,6 +260,7 @@ export function AudioStudioClient({
     Music: { gain: 1, muted: false }, SFX: { gain: 1, muted: false }
   });
   const [trackAutomation, setTrackAutomation] = useState<Record<string, TrackAutomation>>({});
+  const [auxReturnSettings, setAuxReturnSettings] = useState<AuxReturnSettings>(DEFAULT_AUX_RETURNS);
   const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
@@ -345,7 +348,7 @@ export function AudioStudioClient({
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
-  const trackNodesRef = useRef<Map<string, { gain: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySend: GainNode; reverbSend: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
   const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
 
   useEffect(() => {
@@ -379,8 +382,10 @@ export function AudioStudioClient({
       if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, playhead, now, track.pan, -1, 1);
       else nodes.panner.pan.setTargetAtTime(track.mono ? 0 : track.pan, now, 0.015);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
-      nodes.delaySend.gain.setTargetAtTime(send.delay, now, 0.015);
-      nodes.reverbSend.gain.setTargetAtTime(send.reverb, now, 0.015);
+      nodes.delaySendPre.gain.setTargetAtTime(send.preFader ? send.delay : 0, now, 0.015);
+      nodes.delaySendPost.gain.setTargetAtTime(send.preFader ? 0 : send.delay, now, 0.015);
+      nodes.reverbSendPre.gain.setTargetAtTime(send.preFader ? send.reverb : 0, now, 0.015);
+      nodes.reverbSendPost.gain.setTargetAtTime(send.preFader ? 0 : send.reverb, now, 0.015);
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
       for (const [key, routeGain] of nodes.routeGains) routeGain.gain.setTargetAtTime(audible && key === route ? 1 : 0, now, 0.015);
     }
@@ -429,6 +434,7 @@ export function AudioStudioClient({
         trackRouting?: Record<string, "master" | TrackGroup>;
         groupBusSettings?: Record<string, GroupBusSettings>;
         trackAutomation?: Record<string, TrackAutomation>;
+        auxReturnSettings?: AuxReturnSettings;
         eqBands?: EqBandConfig[];
         activeEqPreset?: string;
         eqBypass?: boolean;
@@ -464,6 +470,7 @@ export function AudioStudioClient({
       if (saved.trackRouting) setTrackRouting(saved.trackRouting);
       if (saved.groupBusSettings) setGroupBusSettings(saved.groupBusSettings);
       if (saved.trackAutomation) setTrackAutomation(saved.trackAutomation);
+      if (saved.auxReturnSettings) setAuxReturnSettings({ ...DEFAULT_AUX_RETURNS, ...saved.auxReturnSettings });
       if (saved.eqBands?.length) setEqBands(saved.eqBands);
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
       if (typeof saved.eqBypass === "boolean") setEqBypass(saved.eqBypass);
@@ -539,6 +546,7 @@ export function AudioStudioClient({
         trackRouting,
         groupBusSettings,
         trackAutomation,
+        auxReturnSettings,
         eqBands,
         activeEqPreset,
         eqBypass,
@@ -581,6 +589,7 @@ export function AudioStudioClient({
     trackRouting,
     groupBusSettings,
     trackAutomation,
+    auxReturnSettings,
     eqBands,
     activeEqPreset,
     eqBypass,
@@ -1195,15 +1204,15 @@ export function AudioStudioClient({
     }
     groupBusNodesRef.current = groupBuses;
     const delayNode = ctx.createDelay(2);
-    delayNode.delayTime.value = 0.28;
+    delayNode.delayTime.value = auxReturnSettings.delayTimeSec;
     const delayTone = ctx.createBiquadFilter(); delayTone.type = "lowpass"; delayTone.frequency.value = 5200;
-    const delayFeedback = ctx.createGain(); delayFeedback.gain.value = 0.24;
-    const delayReturn = ctx.createGain(); delayReturn.gain.value = 0.65;
+    const delayFeedback = ctx.createGain(); delayFeedback.gain.value = auxReturnSettings.delayFeedback;
+    const delayReturn = ctx.createGain(); delayReturn.gain.value = auxReturnSettings.delayLevel;
     delayNode.connect(delayTone); delayTone.connect(delayReturn); delayReturn.connect(mixBus);
     delayTone.connect(delayFeedback); delayFeedback.connect(delayNode);
     const reverbInput = ctx.createGain();
     const reverb = ctx.createConvolver(); reverb.buffer = buildImpulseResponse(ctx, 2.2, 2.8, 0.55);
-    const reverbReturn = ctx.createGain(); reverbReturn.gain.value = 0.55;
+    const reverbReturn = ctx.createGain(); reverbReturn.gain.value = auxReturnSettings.reverbLevel;
     reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
 
     const sources: AudioBufferSourceNode[] = [];
@@ -1248,11 +1257,14 @@ export function AudioStudioClient({
       gain.connect(automationGain);
       automationGain.connect(panner);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
-      const delaySend = ctx.createGain(); delaySend.gain.value = send.delay;
-      const reverbSend = ctx.createGain(); reverbSend.gain.value = send.reverb;
-      (send.preFader ? channelFxOutput : automationGain).connect(delaySend);
-      (send.preFader ? channelFxOutput : automationGain).connect(reverbSend);
-      delaySend.connect(delayNode); reverbSend.connect(reverbInput);
+      const delaySendPre = ctx.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
+      const delaySendPost = ctx.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
+      const reverbSendPre = ctx.createGain(); reverbSendPre.gain.value = send.preFader ? send.reverb : 0;
+      const reverbSendPost = ctx.createGain(); reverbSendPost.gain.value = send.preFader ? 0 : send.reverb;
+      channelFxOutput.connect(delaySendPre); automationGain.connect(delaySendPost);
+      channelFxOutput.connect(reverbSendPre); automationGain.connect(reverbSendPost);
+      delaySendPre.connect(delayNode); delaySendPost.connect(delayNode);
+      reverbSendPre.connect(reverbInput); reverbSendPost.connect(reverbInput);
       const routeGains = new Map<string, GainNode>();
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
       const destinations = new Map<string, AudioNode>([["master", mixBus]]);
@@ -1271,7 +1283,7 @@ export function AudioStudioClient({
       const automationStart = ctx.currentTime + delay;
       scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, track.volume, 0, 2);
       scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.mono ? 0 : track.pan, -1, 1);
-      trackNodesRef.current.set(track.id, { gain, automationGain, panner, analyserL, analyserR, inserts, delaySend, reverbSend, routeGains });
+      trackNodesRef.current.set(track.id, { gain, automationGain, panner, analyserL, analyserR, inserts, delaySendPre, delaySendPost, reverbSendPre, reverbSendPost, routeGains });
 
       // Apply smooth crossfade envelope when audible
       const fade = Math.min(track.crossfadeSec, playLen / 3);
@@ -1314,7 +1326,8 @@ export function AudioStudioClient({
     channelSends,
     trackRouting,
     groupBusSettings,
-    trackAutomation
+    trackAutomation,
+    auxReturnSettings
   ]);
 
   // REAL-TIME LIVE DSP HOT-SWAP: only runs when the user changes an EQ/Dynamics/FX/Master control while playing
@@ -1523,15 +1536,15 @@ export function AudioStudioClient({
       bus.gain.value = setting.muted ? 0 : setting.gain;
       bus.connect(mixBus); groupBuses.set(group, bus);
     }
-    const delayNode = offline.createDelay(2); delayNode.delayTime.value = 0.28;
+    const delayNode = offline.createDelay(2); delayNode.delayTime.value = auxReturnSettings.delayTimeSec;
     const delayTone = offline.createBiquadFilter(); delayTone.type = "lowpass"; delayTone.frequency.value = 5200;
-    const delayFeedback = offline.createGain(); delayFeedback.gain.value = 0.24;
-    const delayReturn = offline.createGain(); delayReturn.gain.value = 0.65;
+    const delayFeedback = offline.createGain(); delayFeedback.gain.value = auxReturnSettings.delayFeedback;
+    const delayReturn = offline.createGain(); delayReturn.gain.value = auxReturnSettings.delayLevel;
     delayNode.connect(delayTone); delayTone.connect(delayReturn); delayReturn.connect(mixBus);
     delayTone.connect(delayFeedback); delayFeedback.connect(delayNode);
     const reverbInput = offline.createGain();
     const reverb = offline.createConvolver(); reverb.buffer = buildImpulseResponse(offline, 2.2, 2.8, 0.55);
-    const reverbReturn = offline.createGain(); reverbReturn.gain.value = 0.55;
+    const reverbReturn = offline.createGain(); reverbReturn.gain.value = auxReturnSettings.reverbLevel;
     reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
 
     for (const track of targetTracks) {
@@ -1548,11 +1561,14 @@ export function AudioStudioClient({
       automationGain.gain.value = track.volume;
       fxOutput.connect(g); g.connect(automationGain); automationGain.connect(pan);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
-      const delaySend = offline.createGain(); delaySend.gain.value = send.delay;
-      const reverbSend = offline.createGain(); reverbSend.gain.value = send.reverb;
-      (send.preFader ? fxOutput : automationGain).connect(delaySend);
-      (send.preFader ? fxOutput : automationGain).connect(reverbSend);
-      delaySend.connect(delayNode); reverbSend.connect(reverbInput);
+      const delaySendPre = offline.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
+      const delaySendPost = offline.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
+      const reverbSendPre = offline.createGain(); reverbSendPre.gain.value = send.preFader ? send.reverb : 0;
+      const reverbSendPost = offline.createGain(); reverbSendPost.gain.value = send.preFader ? 0 : send.reverb;
+      fxOutput.connect(delaySendPre); automationGain.connect(delaySendPost);
+      fxOutput.connect(reverbSendPre); automationGain.connect(reverbSendPost);
+      delaySendPre.connect(delayNode); delaySendPost.connect(delayNode);
+      reverbSendPre.connect(reverbInput); reverbSendPost.connect(reverbInput);
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
       pan.connect(route === "master" ? mixBus : (groupBuses.get(route) ?? mixBus));
       const timelineOffset = singleTrack ? singleTrack.offset : 0;
