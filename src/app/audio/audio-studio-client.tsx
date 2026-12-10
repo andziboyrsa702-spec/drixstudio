@@ -1456,7 +1456,7 @@ export function AudioStudioClient({
   const spatialSlot = fxRack.find(f => f.type === "spatial_3d");
 
   return (
-    <div className="space-y-4">
+    <div className="audio-workstation space-y-4">
       {/* TOP HARDWARE TRANSPORT & INGEST CONSOLE */}
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2f3747] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
