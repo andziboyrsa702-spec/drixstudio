@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
+import { buildClipCompositeVideoFilters } from "./render-filters.js";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -419,13 +420,6 @@ function buildClipVideoFilters(
     );
   }
 
-  // Chroma key / green screen removal
-  if (clip.chromaKey?.enabled) {
-    const cleanHex = String(clip.chromaKey.color || "#00b140").replace(/[^0-9a-fA-F]/g, "").slice(0, 6) || "00b140";
-    const sim = clamp(clip.chromaKey.similarity ?? 0.22, 0.05, 0.55).toFixed(2);
-    const blend = clamp(clip.chromaKey.blend ?? 0.08, 0.0, 0.3).toFixed(2);
-    filters.push(`chromakey=0x${cleanHex}:${sim}:${blend}`);
-  }
 
   // Opacity fade / Dip-to-black / Cross-dissolve transition in
   if (clip.transitionIn === "dip-to-black" || clip.transitionIn === "cross-dissolve") {
@@ -623,8 +617,9 @@ async function renderJob(job: RenderJob) {
         ? trackStates.v1Visible !== false
         : clip.trackId === "V2" ? trackStates.v2Visible !== false : trackStates.v3Visible !== false;
       if (trackVisible) {
+        const clipCompositeFilters = buildClipCompositeVideoFilters(clip, start);
         filterParts.push(
-          `[${inputIndex}:v]setpts=PTS-STARTPTS+${start.toFixed(4)}/TB[${videoLabel}]`,
+          `[${inputIndex}:v]${clipCompositeFilters}[${videoLabel}]`,
           `${videoChain}[${videoLabel}]overlay=eof_action=pass:shortest=0:enable='between(t,${start.toFixed(4)},${end.toFixed(4)})'[${nextVideoLabel}]`
         );
         videoChain = `[${nextVideoLabel}]`;
