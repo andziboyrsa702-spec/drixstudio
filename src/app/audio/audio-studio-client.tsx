@@ -93,7 +93,8 @@ const DEFAULT_SEND: ChannelSendSettings = { delay: 0, reverb: 0, preFader: false
 function valueAtAutomation(points: AutomationPoint[], time: number, fallback: number) {
   const sorted = [...points].sort((a, b) => a.time - b.time);
   if (!sorted.length) return fallback;
-  if (time <= sorted[0].time) return sorted[0].value;
+  if (time < sorted[0].time) return fallback;
+  if (time === sorted[0].time) return sorted[0].value;
   for (let i = 1; i < sorted.length; i++) {
     if (time <= sorted[i].time) {
       const a = sorted[i - 1], b = sorted[i];
@@ -442,6 +443,7 @@ export function AudioStudioClient({
         pitchMode?: "natural" | "robotic";
         formantShift?: number;
         savedTracks?: {
+          trackId?: string;
           assetId: string;
           group: TrackGroup;
           volume: number;
@@ -492,7 +494,7 @@ export function AudioStudioClient({
               if (!res.ok) continue;
               const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
               restored.push({
-                id: crypto.randomUUID(),
+                id: st.trackId ?? crypto.randomUUID(),
                 assetId: match.id,
                 name: match.name,
                 group: st.group,
@@ -553,6 +555,7 @@ export function AudioStudioClient({
         savedTracks: tracks
           .filter(t => t.assetId)
           .map(t => ({
+            trackId: t.id,
             assetId: t.assetId!,
             group: t.group,
             volume: t.volume,
@@ -1464,6 +1467,11 @@ export function AudioStudioClient({
       id: crypto.randomUUID(),
       name: `${track.name} (Copy)`
     };
+    if (channelProcessing[track.id]) setChannelProcessing(previous => ({ ...previous, [copy.id]: { ...previous[track.id] } }));
+    if (channelFxRacks[track.id]) setChannelFxRacks(previous => ({ ...previous, [copy.id]: previous[track.id].map(slot => ({ ...slot })) }));
+    if (channelSends[track.id]) setChannelSends(previous => ({ ...previous, [copy.id]: { ...previous[track.id] } }));
+    if (trackRouting[track.id]) setTrackRouting(previous => ({ ...previous, [copy.id]: previous[track.id] }));
+    if (trackAutomation[track.id]) setTrackAutomation(previous => ({ ...previous, [copy.id]: { volume: [...previous[track.id].volume], pan: [...previous[track.id].pan] } }));
     setTracks(prev => [...prev, copy]);
     setActiveTrackId(copy.id);
     setStatus(`Duplicated track "${track.name}"`);
@@ -1483,6 +1491,11 @@ export function AudioStudioClient({
       trimStart: localSplit,
       offset: playhead
     };
+    if (channelProcessing[activeTrack.id]) setChannelProcessing(previous => ({ ...previous, [rightRegion.id]: { ...previous[activeTrack.id] } }));
+    if (channelFxRacks[activeTrack.id]) setChannelFxRacks(previous => ({ ...previous, [rightRegion.id]: previous[activeTrack.id].map(slot => ({ ...slot })) }));
+    if (channelSends[activeTrack.id]) setChannelSends(previous => ({ ...previous, [rightRegion.id]: { ...previous[activeTrack.id] } }));
+    if (trackRouting[activeTrack.id]) setTrackRouting(previous => ({ ...previous, [rightRegion.id]: previous[activeTrack.id] }));
+    if (trackAutomation[activeTrack.id]) setTrackAutomation(previous => ({ ...previous, [rightRegion.id]: { volume: [...previous[activeTrack.id].volume], pan: [...previous[activeTrack.id].pan] } }));
     setTracks(prev =>
       prev.flatMap(t =>
         t.id === activeTrack.id ? [{ ...t, trimEnd: localSplit }, rightRegion] : [t]
