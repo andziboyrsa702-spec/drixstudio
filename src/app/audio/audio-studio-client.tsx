@@ -2036,9 +2036,9 @@ export function AudioStudioClient({
                     })}
                   </div>
                   <div className="text-center font-mono text-[10px] tabular-nums text-[#c6ced8]">{db <= -69 ? "−∞" : db.toFixed(1)} dB</div>
-                  <label className="flex flex-col gap-1 text-[9px] text-[#8f9aaa]">
-                    <span className="flex justify-between"><span>GAIN</span><span className="font-mono text-[#dce2ea]">{track.volume > 0 ? (20*Math.log10(track.volume)).toFixed(1) : "−∞"} dB</span></span>
-                    <input aria-label={`${track.name} gain`} type="range" min={0} max={200} value={Math.round(track.volume*100)} onChange={e=>updateTrack(track.id,{volume:Number(e.target.value)/100})} className="studio-slider w-full" />
+                  <label className="flex flex-col items-center gap-1 text-[9px] text-[#aab4c2]">
+                    <span className="flex w-full justify-between"><span>GAIN</span><span className="font-mono text-[#e4e9f0]">{track.volume > 0 ? (20*Math.log10(track.volume)).toFixed(1) : "−∞"} dB</span></span>
+                    <input aria-label={`${track.name} gain`} type="range" min={0} max={200} value={Math.round(track.volume*100)} onChange={e=>updateTrack(track.id,{volume:Number(e.target.value)/100})} className="studio-mixer-fader" />
                   </label>
                   <label className="flex flex-col gap-1 text-[9px] text-[#8f9aaa]">
                     <span className="flex justify-between"><span>PAN</span><span className="font-mono text-[#dce2ea]">{track.pan===0?"C":track.pan<0?`L${Math.round(-track.pan*100)}`:`R${Math.round(track.pan*100)}`}</span></span>
