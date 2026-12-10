@@ -40,6 +40,7 @@ import {
 } from "@/lib/pitch-dsp";
 import {
   buildFxChain,
+  buildImpulseResponse,
   DEFAULT_EQ_BANDS,
   DEFAULT_FX_RACK,
   encodeWavWithFormat,
@@ -83,6 +84,38 @@ type DawTrack = {
   peaks: number[];
 };
 
+type AutomationPoint = { time: number; value: number };
+type TrackAutomation = { volume: AutomationPoint[]; pan: AutomationPoint[] };
+type ChannelSendSettings = { delay: number; reverb: number; preFader: boolean };
+type GroupBusSettings = { gain: number; muted: boolean };
+const AUDIO_GROUPS: TrackGroup[] = ["Vocals", "Dialogue", "Music", "SFX"];
+const DEFAULT_SEND: ChannelSendSettings = { delay: 0, reverb: 0, preFader: false };
+function valueAtAutomation(points: AutomationPoint[], time: number, fallback: number) {
+  const sorted = [...points].sort((a, b) => a.time - b.time);
+  if (!sorted.length) return fallback;
+  if (time <= sorted[0].time) return sorted[0].value;
+  for (let i = 1; i < sorted.length; i++) {
+    if (time <= sorted[i].time) {
+      const a = sorted[i - 1], b = sorted[i];
+      const span = Math.max(0.0001, b.time - a.time);
+      const t = Math.max(0, Math.min(1, (time - a.time) / span));
+      return a.value + (b.value - a.value) * t;
+    }
+  }
+  return sorted[sorted.length - 1].value;
+}
+function scheduleTrackAutomation(param: AudioParam, points: AutomationPoint[], timelineOffset: number, contextStart: number, fallback: number, min: number, max: number) {
+  const now = contextStart;
+  const sorted = [...points].filter(p => Number.isFinite(p.time) && Number.isFinite(p.value)).sort((a, b) => a.time - b.time);
+  const initial = Math.max(min, Math.min(max, valueAtAutomation(sorted, timelineOffset, fallback)));
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(initial, now);
+  for (const point of sorted) {
+    if (point.time <= timelineOffset) continue;
+    const at = contextStart + (point.time - timelineOffset);
+    param.linearRampToValueAtTime(Math.max(min, Math.min(max, point.value)), at);
+  }
+}
 type ChannelProcessingSettings = {
   eqEnabled: boolean; lowGainDb: number; midGainDb: number; midFreq: number; highGainDb: number;
   compEnabled: boolean; thresholdDb: number; ratio: number; attack: number; release: number; bypass: boolean;
@@ -216,6 +249,14 @@ export function AudioStudioClient({
   const [tracks, setTracks] = useState<DawTrack[]>([]);
   const [trackLevels, setTrackLevels] = useState<Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }>>({});
   const [channelProcessing, setChannelProcessing] = useState<Record<string, ChannelProcessingSettings>>({});
+  const [channelFxRacks, setChannelFxRacks] = useState<Record<string, FxSlot[]>>({});
+  const [channelSends, setChannelSends] = useState<Record<string, ChannelSendSettings>>({});
+  const [trackRouting, setTrackRouting] = useState<Record<string, "master" | TrackGroup>>({});
+  const [groupBusSettings, setGroupBusSettings] = useState<Record<string, GroupBusSettings>>({
+    Vocals: { gain: 1, muted: false }, Dialogue: { gain: 1, muted: false },
+    Music: { gain: 1, muted: false }, SFX: { gain: 1, muted: false }
+  });
+  const [trackAutomation, setTrackAutomation] = useState<Record<string, TrackAutomation>>({});
   const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
@@ -303,7 +344,8 @@ export function AudioStudioClient({
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
-  const trackNodesRef = useRef<Map<string, { gain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes }>>(new Map());
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySend: GainNode; reverbSend: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
+  const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
 
   useEffect(() => {
     const previous = eqPreviousRef.current;
@@ -319,6 +361,32 @@ export function AudioStudioClient({
       configureChannelInsertNodes(nodes.inserts, channelProcessing[trackId], ctx.currentTime);
     }
   }, [channelProcessing]);
+
+  useEffect(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx || trackNodesRef.current.size === 0) return;
+    const now = ctx.currentTime;
+    const anySolo = tracks.some(t => t.solo);
+    for (const track of tracks) {
+      const nodes = trackNodesRef.current.get(track.id);
+      if (!nodes) continue;
+      const audible = !track.muted && (!anySolo || track.solo);
+      nodes.gain.gain.setTargetAtTime(audible ? track.volume : 0, now, 0.015);
+      const automation = trackAutomation[track.id];
+      if (automation?.volume?.length) scheduleTrackAutomation(nodes.automationGain.gain, automation.volume, playhead, now, 1, 0, 2);
+      if (automation?.pan?.length) scheduleTrackAutomation(nodes.panner.pan, automation.pan, playhead, now, track.pan, -1, 1);
+      const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
+      nodes.delaySend.gain.setTargetAtTime(send.delay * (send.preFader ? 1 : track.volume), now, 0.015);
+      nodes.reverbSend.gain.setTargetAtTime(send.reverb * (send.preFader ? 1 : track.volume), now, 0.015);
+      const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
+      for (const [key, routeGain] of nodes.routeGains) routeGain.gain.setTargetAtTime(audible && key === route ? 1 : 0, now, 0.015);
+    }
+    for (const group of AUDIO_GROUPS) {
+      const node = groupBusNodesRef.current.get(group);
+      const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
+      if (node) node.gain.setTargetAtTime(setting.muted ? 0 : setting.gain, now, 0.015);
+    }
+  }, [channelSends, groupBusSettings, playhead, trackAutomation, trackRouting, tracks]);
 
   const activeTrack = useMemo(
     () => tracks.find(t => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -353,6 +421,11 @@ export function AudioStudioClient({
       const saved = JSON.parse(raw) as {
         rackTab?: RackTab;
         channelProcessing?: Record<string, ChannelProcessingSettings>;
+        channelFxRacks?: Record<string, FxSlot[]>;
+        channelSends?: Record<string, ChannelSendSettings>;
+        trackRouting?: Record<string, "master" | TrackGroup>;
+        groupBusSettings?: Record<string, GroupBusSettings>;
+        trackAutomation?: Record<string, TrackAutomation>;
         eqBands?: EqBandConfig[];
         activeEqPreset?: string;
         eqBypass?: boolean;
@@ -382,6 +455,11 @@ export function AudioStudioClient({
       };
       if (saved.rackTab) setRackTab(saved.rackTab);
       if (saved.channelProcessing) setChannelProcessing(saved.channelProcessing);
+      if (saved.channelFxRacks) setChannelFxRacks(saved.channelFxRacks);
+      if (saved.channelSends) setChannelSends(saved.channelSends);
+      if (saved.trackRouting) setTrackRouting(saved.trackRouting);
+      if (saved.groupBusSettings) setGroupBusSettings(saved.groupBusSettings);
+      if (saved.trackAutomation) setTrackAutomation(saved.trackAutomation);
       if (saved.eqBands?.length) setEqBands(saved.eqBands);
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
       if (typeof saved.eqBypass === "boolean") setEqBypass(saved.eqBypass);
@@ -452,6 +530,11 @@ export function AudioStudioClient({
       const payload = {
         rackTab,
         channelProcessing,
+        channelFxRacks,
+        channelSends,
+        trackRouting,
+        groupBusSettings,
+        trackAutomation,
         eqBands,
         activeEqPreset,
         eqBypass,
@@ -488,6 +571,11 @@ export function AudioStudioClient({
   }, [
     rackTab,
     channelProcessing,
+    channelFxRacks,
+    channelSends,
+    trackRouting,
+    groupBusSettings,
+    trackAutomation,
     eqBands,
     activeEqPreset,
     eqBypass,
