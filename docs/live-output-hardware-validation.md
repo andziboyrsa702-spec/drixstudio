@@ -29,6 +29,12 @@ For each supported operating system:
 
 Acceptance: source discovery, stable video, correct stereo mix, no persistent audio/video drift, clean stop/restart, and no unbounded memory or pipe growth.
 
+## Automated RTMP ingest smoke
+
+The CI workflow runs `scripts/ci/rtmp-ingest-smoke.sh` against a temporary local RTMP ingest container. It sends two fresh synthetic A/V publishing sessions, restarting the ingest container between them, and verifies the server accepts a publish after restart. The pure retry/backoff policy is also covered by unit tests.
+
+This validates FFmpeg-to-ingest connectivity and server restart acceptance; it does **not** simulate the DRIX Desktop bridge's reconnect callback or prove recovery on an external network. Complete the device/network test below for that release claim.
+
 ## RTMP validation
 
 1. Publish to a controlled RTMP/RTMPS ingest endpoint.
