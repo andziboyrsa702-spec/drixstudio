@@ -17,7 +17,7 @@ publish_fixture() {
     -f lavfi -i "testsrc2=size=320x180:rate=24" \
     -f lavfi -i "sine=frequency=440:sample_rate=48000" \
     -t 3 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 48 \
-    -c:a aac -b:a 96k -f flv "rtmp://127.0.0.1/live/drix-ci"
+    -c:a aac -b:a 96k -f flv "rtmp://127.0.0.1/stream/drix-ci"
 }
 
 publish_fixture
