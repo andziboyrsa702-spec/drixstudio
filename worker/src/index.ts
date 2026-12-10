@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
 import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -136,6 +137,7 @@ if (!supabaseUrl || !serviceKey || !workerId) {
   throw new Error("SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and WORKER_ID are required.");
 }
 
+const workerLeaseId = workerId.slice(0, 150) + ":" + randomUUID();
 const db = createClient(supabaseUrl, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
   realtime: { transport: WebSocket as never }
@@ -151,7 +153,9 @@ const maxPollBackoffMs = numberEnv("MAX_POLL_BACKOFF_MS", 30_000);
 let stopping = false;
 let activeJobId: string | null = null;
 let lastSuccessfulPollAt = Date.now();
+let lastSuccessfulDbActivityAt = Date.now();
 let lastQueueError: string | null = null;
+let activeChild: ReturnType<typeof spawn> | null = null;
 
 function numberEnv(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -165,6 +169,7 @@ function clamp(n: number, min: number, max: number): number {
 function run(command: string, args: string[], timeout = timeoutMs): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+    activeChild = child;
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), timeout);
@@ -176,10 +181,12 @@ function run(command: string, args: string[], timeout = timeoutMs): Promise<stri
     });
     child.on("error", error => {
       clearTimeout(timer);
+      if (activeChild === child) activeChild = null;
       reject(error);
     });
     child.on("close", code => {
       clearTimeout(timer);
+      if (activeChild === child) activeChild = null;
       if (code === 0) resolve(stdout);
       else reject(new Error(`${command} exited with code ${code}: ${stderr.slice(-3000)}`));
     });
@@ -250,12 +257,13 @@ async function updateJob(jobId: string, values: Record<string, unknown>) {
     .from("render_jobs")
     .update({ ...values, updated_at: new Date().toISOString() })
     .eq("id", jobId)
-    .eq("worker_job_id", workerId)
+    .eq("worker_job_id", workerLeaseId)
     .eq("status", "running")
     .select("id")
     .maybeSingle();
   if (error) throw new Error(`Could not update render job: ${error.message}`);
   if (!data) throw new Error("Render job lease was lost before the worker update.");
+  lastSuccessfulDbActivityAt = Date.now();
 }
 
 function parseTimeline(value: unknown): TimelineClip[] {
@@ -808,9 +816,10 @@ async function renderJob(job: RenderJob) {
 }
 
 async function poll() {
-  const { data, error } = await db.rpc("claim_render_job", { p_worker_id: workerId }).maybeSingle();
+  const { data, error } = await db.rpc("claim_render_job", { p_worker_id: workerLeaseId }).maybeSingle();
   if (error) throw new Error(`Queue claim failed: ${error.message}`);
   lastSuccessfulPollAt = Date.now();
+  lastSuccessfulDbActivityAt = lastSuccessfulPollAt;
   lastQueueError = null;
   if (data) {
     activeJobId = data.id;
@@ -828,7 +837,8 @@ const healthServer = createServer((request, response) => {
     return;
   }
   const recentPoll = Date.now() - lastSuccessfulPollAt < 120_000;
-  const healthy = !stopping && (recentPoll || activeJobId !== null);
+  const recentWorkerActivity = Date.now() - lastSuccessfulDbActivityAt < 120_000;
+  const healthy = !stopping && (activeJobId !== null ? recentWorkerActivity : recentPoll);
   response.writeHead(healthy ? 200 : 503, {
     "Content-Type": "application/json",
     "Cache-Control": "no-store"
@@ -837,6 +847,7 @@ const healthServer = createServer((request, response) => {
     workerId,
     activeJob: activeJobId !== null,
     lastSuccessfulPollAt: new Date(lastSuccessfulPollAt).toISOString(),
+    lastSuccessfulDbActivityAt: new Date(lastSuccessfulDbActivityAt).toISOString(),
     lastQueueError
   }));
 });
@@ -850,6 +861,7 @@ function stopWorker(signal: string) {
   stopping = true;
   console.log(JSON.stringify({ event: "worker_shutdown_requested", signal, activeJobId }));
   healthServer.close();
+  if (activeChild) activeChild.kill("SIGTERM");
 }
 
 process.on("SIGINT", () => stopWorker("SIGINT"));
