@@ -149,7 +149,7 @@ export function analyzeStereoPcm(left: Float32Array, right: Float32Array, sample
 export type ProDynamicsSettings = {
   thresholdDb: number; ratio: number; attackMs: number; releaseMs: number; kneeDb: number; makeupDb?: number;
   gateThresholdDb?: number; gateRangeDb?: number; deEsserFrequency?: number; deEsserReductionDb?: number; deEsserThresholdDb?: number;
-  multiband?: boolean; limiterCeilingDb?: number;
+  limiterCeilingDb?: number;
 };
 function compressorGainDb(levelDb: number, threshold: number, ratio: number, knee: number): number {
   const over = levelDb - threshold;
@@ -160,7 +160,7 @@ function compressorGainDb(levelDb: number, threshold: number, ratio: number, kne
   return over > 0 ? (1 / ratio - 1) * over : 0;
 }
 
-/** Offline, linked-stereo dynamics: soft-knee compressor, expander gate, dynamic sibilance control and optional 3-band split. */
+/** Offline, linked-stereo dynamics: soft-knee compressor, expander gate, dynamic sibilance control with linked detection. */
 export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSettings): StereoPcm {
   const { left, right, sampleRate } = pcm;
   const n = Math.min(left.length, right.length);
@@ -195,17 +195,6 @@ export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSetti
     const essGain = amp(-essMix);
     outL[i] = (l - essBandL[i] + essBandL[i] * essGain) * gain;
     outR[i] = (r - essBandR[i] + essBandR[i] * essGain) * gain;
-  }
-  if (settings.multiband) {
-    const lowL = runBiquad(outL, biquadCoefficients("highpass", sampleRate, 180, 0.707));
-    const lowR = runBiquad(outR, biquadCoefficients("highpass", sampleRate, 180, 0.707));
-    const highL = runBiquad(outL, biquadCoefficients("highpass", sampleRate, 4200, 0.707));
-    const highR = runBiquad(outR, biquadCoefficients("highpass", sampleRate, 4200, 0.707));
-    for (let i = 0; i < n; i++) {
-      // Subtle band-dependent control, preserving the linked broadband envelope.
-      outL[i] = outL[i] * 0.72 + lowL[i] * 0.18 + highL[i] * 0.10;
-      outR[i] = outR[i] * 0.72 + lowR[i] * 0.18 + highR[i] * 0.10;
-    }
   }
   return { left: outL, right: outR, sampleRate };
 }
