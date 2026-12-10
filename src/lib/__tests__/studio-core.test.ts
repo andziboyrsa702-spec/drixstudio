@@ -27,7 +27,7 @@ import {
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
 import { encodeWavWithFormat, measureAudioMetrics, measureStereoMeter } from "../audio-dsp-engine.ts";
-import { getActiveTimelineItems, resolveTimelineSchedule } from "../timeline-engine.ts";
+import { getActiveTimelineItems, getTransitionProgress, resolveTimelineSchedule } from "../timeline-engine.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
   const encoded = encodeProjectDescription("Season 2 Premiere", {
@@ -227,4 +227,14 @@ test("timeline schedule preserves gaps and resolves overlapping video layers", (
     getActiveTimelineItems(schedule, 5.75).map(item => item.id).sort(),
     ["base-b", "top-b"]
   );
+});
+
+
+test("transition progress is clamped and handles invalid timing", () => {
+  assert.equal(getTransitionProgress(-0.1), 0);
+  assert.equal(getTransitionProgress(0), 0);
+  assert.equal(getTransitionProgress(0.3), 0.5);
+  assert.equal(getTransitionProgress(0.9), 1);
+  assert.equal(getTransitionProgress(Number.NaN), 0);
+  assert.equal(getTransitionProgress(0.2, 0), 1);
 });
