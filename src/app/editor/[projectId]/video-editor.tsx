@@ -336,14 +336,18 @@ export function VideoEditor({
   // Extract a small filmstrip from real source frames for each unique video asset.
   // Canvas security/codec failures are intentionally non-fatal: the clip remains usable.
   useEffect(() => {
-    const sources = new Map<string, string>();
+    const sources = new Map<string, { url: string; trimStart: number; trimEnd: number }>();
     for (const clip of clips) {
-      if (clip.url && !videoThumbnailCache[clip.assetId]) sources.set(clip.assetId, clip.url);
+      const thumbnailKey = `${clip.id}:${clip.trimStart.toFixed(3)}:${clip.trimEnd.toFixed(3)}`;
+      if (clip.url && !videoThumbnailCache[thumbnailKey]) {
+        sources.set(thumbnailKey, { url: clip.url, trimStart: clip.trimStart, trimEnd: clip.trimEnd });
+      }
     }
 
-    for (const [assetId, url] of sources) {
-      if (thumbnailRequestsRef.current.has(assetId)) continue;
-      thumbnailRequestsRef.current.add(assetId);
+    for (const [thumbnailKey, source] of sources) {
+      if (thumbnailRequestsRef.current.has(thumbnailKey)) continue;
+      thumbnailRequestsRef.current.add(thumbnailKey);
+      const { url, trimStart, trimEnd } = source;
       const video = document.createElement("video");
       video.crossOrigin = "anonymous";
       video.muted = true;
@@ -354,7 +358,7 @@ export function VideoEditor({
       const finish = (frames: string[]) => {
         if (settled) return;
         settled = true;
-        setVideoThumbnailCache(prev => prev[assetId] ? prev : { ...prev, [assetId]: frames });
+        setVideoThumbnailCache(prev => prev[thumbnailKey] ? prev : { ...prev, [thumbnailKey]: frames });
         video.removeAttribute("src");
         video.load();
       };
@@ -374,8 +378,11 @@ export function VideoEditor({
           finish([]);
           return;
         }
+        const inPoint = Math.max(0, Math.min(duration, trimStart));
+        const outPoint = Math.max(inPoint, Math.min(duration, trimEnd > inPoint ? trimEnd : duration));
+        const span = Math.max(0, outPoint - inPoint);
         const samples = Array.from({ length: 5 }, (_, index) =>
-          Math.min(Math.max(0, duration - 0.05), duration * ((index + 0.5) / 5))
+          Math.min(Math.max(0, duration - 0.05), inPoint + span * ((index + 0.5) / 5))
         );
         const frames: string[] = [];
         try {
@@ -3802,7 +3809,7 @@ export function VideoEditor({
                     style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "6px", position: "absolute" }}
                     className={`relative flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
                     <div className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
-                      {(videoThumbnailCache[clip.assetId] ?? []).map((src, frameIndex) => (
+                      {(videoThumbnailCache[`${clip.id}:${clip.trimStart.toFixed(3)}:${clip.trimEnd.toFixed(3)}`] ?? []).map((src, frameIndex) => (
                         <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
                       ))}
                     </div>
@@ -3834,7 +3841,7 @@ export function VideoEditor({
                     style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "5px", position: "absolute" }}
                     className={`relative flex h-7 cursor-grab items-center overflow-hidden rounded border px-2 text-left font-mono text-[10px] ${isSel ? "border-white bg-[#344255] text-white" : "border-[#42536b] bg-[#253448] text-[#c9d8ed]"}`}>
                     <div className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
-                      {(videoThumbnailCache[clip.assetId] ?? []).map((src, frameIndex) => (
+                      {(videoThumbnailCache[`${clip.id}:${clip.trimStart.toFixed(3)}:${clip.trimEnd.toFixed(3)}`] ?? []).map((src, frameIndex) => (
                         <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
                       ))}
                     </div>
@@ -3875,7 +3882,7 @@ export function VideoEditor({
                     aria-label={`Timeline clip ${clip.name}. Drag to another video track to change its layer.`}
                     className={`group flex h-9 cursor-grab flex-col justify-center overflow-hidden rounded-[3px] border px-3 text-left select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${isSel ? "border-[#d8d8d8] bg-[#252e39] text-white" : "border-[#323d4d] bg-[#1b222c] text-[#d6e2ef] hover:border-[#65748a]"}`}>
                     <div className="pointer-events-none absolute inset-0 flex overflow-hidden opacity-75">
-                      {(videoThumbnailCache[clip.assetId] ?? []).map((src, frameIndex) => (
+                      {(videoThumbnailCache[`${clip.id}:${clip.trimStart.toFixed(3)}:${clip.trimEnd.toFixed(3)}`] ?? []).map((src, frameIndex) => (
                         <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
                       ))}
                     </div>
