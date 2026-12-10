@@ -359,7 +359,7 @@ function buildClipVideoFilters(
     filters.push(`setpts=PTS/${clip.speed.toFixed(4)}`);
   }
 
-  // Animated scale/position uses frame-evaluated zoompan; static clips retain
+  // Animated scale/position uses frame-evaluated transforms; static clips retain
   // the established scale/crop/pad path for pixel-identical legacy behavior.
   const animatedMotion = buildAnimatedTransformFilters(clip, width, height, fps, clipOutDuration);
   const scalePct = clamp(clip.transform.scale ?? 100, 25, 250);
