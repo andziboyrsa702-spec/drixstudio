@@ -26,6 +26,9 @@ function biquadCoefficients(type: "highpass" | "lowpass" | "highshelf" | "peakin
   if (type === "highpass") {
     b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0;
     a0 = 1 + alpha; a1 = -2 * c; a2 = 1 - alpha;
+  } else if (type === "lowpass") {
+    b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0;
+    a0 = 1 + alpha; a1 = -2 * c; a2 = 1 - alpha;
   } else if (type === "highshelf") {
     const beta = 2 * Math.sqrt(A) * alpha;
     b0 = A * ((A + 1) + (A - 1) * c + beta);
