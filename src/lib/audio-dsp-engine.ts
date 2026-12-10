@@ -230,6 +230,36 @@ export function measureAudioMetrics(
 }
 
 /**
+ * Measures independent stereo peak and RMS envelopes for responsive console metering.
+ * Values are linear amplitudes clamped to the normalized audio range [0, 1].
+ */
+export function measureStereoMeter(
+  left: Float32Array,
+  right: Float32Array
+): { leftPeak: number; rightPeak: number; leftRms: number; rightRms: number } {
+  const length = Math.min(left.length, right.length);
+  if (length === 0) return { leftPeak: 0, rightPeak: 0, leftRms: 0, rightRms: 0 };
+  let leftPeak = 0;
+  let rightPeak = 0;
+  let leftSum = 0;
+  let rightSum = 0;
+  for (let i = 0; i < length; i++) {
+    const l = Number.isFinite(left[i]) ? left[i] : 0;
+    const r = Number.isFinite(right[i]) ? right[i] : 0;
+    leftPeak = Math.max(leftPeak, Math.abs(l));
+    rightPeak = Math.max(rightPeak, Math.abs(r));
+    leftSum += l * l;
+    rightSum += r * r;
+  }
+  return {
+    leftPeak: Math.min(1, leftPeak),
+    rightPeak: Math.min(1, rightPeak),
+    leftRms: Math.min(1, Math.sqrt(leftSum / length)),
+    rightRms: Math.min(1, Math.sqrt(rightSum / length))
+  };
+}
+
+/**
  * Encodes planar float PCM channels into 16-bit PCM, 24-bit PCM, or 32-bit IEEE Float WAV.
  */
 export function encodeWavWithFormat(
