@@ -1,10 +1,20 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap");
+@import url("https://api.fontshare.com/v2/css?f[]=clash-grotesk@400,500,600,700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @theme inline {
-  /* Familiar workstation typography: neutral UI text, precise numeric readouts. */
-  --font-sans: "Manrope", "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  /* Approved DRIX STUDIO type system: SF Pro, Clash Grotesk, Poppins and DM Sans only. */
+  --font-sans: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans", sans-serif;
+  --font-mono: "DM Sans", "SF Pro Text", sans-serif;
+  --font-clash: "Clash Grotesk", "DM Sans", sans-serif;
+  --font-poppins: "Poppins", "DM Sans", sans-serif;
+}
+
+:root {
+  --font-drix-interface: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans", sans-serif;
+  --font-drix-display: "Clash Grotesk", "DM Sans", sans-serif;
+  --font-drix-label: "Poppins", "DM Sans", sans-serif;
+  --font-drix-data: "DM Sans", "SF Pro Text", sans-serif;
 }
 
 :root {
@@ -40,7 +50,7 @@ body {
   padding: 0;
   background-color: var(--canvas);
   color: var(--ink-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-drix-interface);
   font-size: 14px;
   line-height: 1.45;
   letter-spacing: 0;
@@ -50,12 +60,22 @@ body {
 }
 
 h1, h2, h3, h4 {
+  font-family: var(--font-drix-display);
   letter-spacing: -0.012em;
   font-weight: 600;
 }
 
+label, [data-font-role="label"] {
+  font-family: var(--font-drix-label);
+}
+
+code, kbd, .studio-readout, [data-font-role="numeric"] {
+  font-family: var(--font-drix-data);
+  font-variant-numeric: tabular-nums;
+}
+
 .font-mono-tc {
-  font-family: var(--font-mono);
+  font-family: var(--font-drix-data);
   font-variant-numeric: tabular-nums;
 }
 
