@@ -2124,10 +2124,7 @@ export function VideoEditor({
             <div
               className={`relative flex items-center justify-center overflow-hidden border border-[#2f3747] bg-black shadow-[0_12px_40px_rgba(0,0,0,0.85)] ${ASPECT_CLASS[aspectRatio]} w-full`}
             >
-              {selected &&
-              (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible) &&
-              sequenceTime >= selected.startTime &&
-              sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) ? (
+              {selected ? (
                 <video
                   ref={videoRef}
                   crossOrigin="anonymous"
@@ -2149,7 +2146,10 @@ export function VideoEditor({
                     return {
                       zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
                       filter: compareGrade ? "none" : buildVideoFilterCss(selected.color),
-                      opacity: selected.transform.opacity / 100,
+                      opacity: (sequenceTime >= selected.startTime &&
+                        sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) &&
+                        (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible))
+                        ? selected.transform.opacity / 100 : 0,
                       transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
                     };
                   })()}
