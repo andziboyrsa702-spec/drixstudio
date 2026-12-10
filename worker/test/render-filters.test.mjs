@@ -5,8 +5,9 @@ import { buildClipCompositeVideoFilters } from "../dist/render-filters.js";
 test("composition keeps chroma-key alpha through the multi-track overlay graph", () => {
   const filters = buildClipCompositeVideoFilters({
     chromaKey: { enabled: true, color: "#00ff00", similarity: 0.3, blend: 0.1 },
-    transform: { opacity: 70 }
-  }, 2.5);
+    transform: { opacity: 70 },
+    transitionIn: "cross-dissolve"
+  }, 2.5, 1.2);
   assert.match(filters, /setpts=PTS-STARTPTS\+2\.5000\/TB/);
   assert.match(filters, /format=yuva420p/);
   assert.match(filters, /chromakey=0x00ff00:0\.30:0\.10/);
@@ -16,9 +17,17 @@ test("composition keeps chroma-key alpha through the multi-track overlay graph",
 test("composition validates key colour and clamps opacity and key controls", () => {
   const filters = buildClipCompositeVideoFilters({
     chromaKey: { enabled: true, color: "not-a-hex", similarity: 8, blend: -2 },
-    transform: { opacity: -20 }
-  }, Number.NaN);
+    transform: { opacity: -20 },
+    transitionIn: "cross-dissolve"
+  }, Number.NaN, 0.3);
   assert.match(filters, /setpts=PTS-STARTPTS\+0\.0000\/TB/);
   assert.match(filters, /chromakey=0x00b140:0\.55:0\.00/);
   assert.match(filters, /lut=a='val\*0\.000'/);
+});
+
+test("dip-to-black and no-transition clips do not receive cross-dissolve alpha fades", () => {
+  const dip = buildClipCompositeVideoFilters({ transitionIn: "dip-to-black" }, 0, 1.5);
+  const none = buildClipCompositeVideoFilters({ transitionIn: "none" }, 0, 1.5);
+  assert.doesNotMatch(dip, /fade=/);
+  assert.doesNotMatch(none, /fade=/);
 });
