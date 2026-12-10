@@ -152,3 +152,14 @@ export function getActiveTimelineItems<T extends ScheduledTimelineItem>(
 export function getTrackEndTime(items: Array<Pick<ScheduledTimelineItem, "trackId" | "endTime">>, trackId: AnyTimelineTrackId): number {
   return items.reduce((end, item) => item.trackId === trackId ? Math.max(end, item.endTime) : end, 0);
 }
+
+
+/**
+ * Convert sequence time to the nearest project frame boundary.
+ * This is the shared quantization point for preview and timeline scheduling.
+ */
+export function quantizeTimelineTime(seconds: number, frameRate = 30): number {
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  const safeRate = Number.isFinite(frameRate) && frameRate > 0 ? Math.min(240, Math.max(1, frameRate)) : 30;
+  return Math.round(seconds * safeRate) / safeRate;
+}
