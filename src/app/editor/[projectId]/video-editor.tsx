@@ -1493,6 +1493,7 @@ export function VideoEditor({
       );
       if (error) throw error;
       setDirty(false);
+      setRemoteChangesPending(false);
       setStatus("Saved");
       return true;
     } catch (err) {
@@ -1528,7 +1529,7 @@ export function VideoEditor({
     const channel = db.channel(`project-editor:${projectId}`, { config: { presence: { key: userId } } });
     channel.on("presence", { event: "sync" }, () => {
       const state = channel.presenceState();
-      const ids = Object.values(state).flat().map(entry => String(entry.user_id ?? "")).filter(Boolean);
+      const ids = Object.values(state).flat().map(entry => String((entry as { user_id?: string }).user_id ?? "")).filter(Boolean);
       setCollaboratorCount(new Set(ids).size);
     });
     channel.on("postgres_changes", {
