@@ -100,7 +100,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
+import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement, interpolateKeyframeTransform } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -291,6 +291,9 @@ export function VideoEditor({
   // Save / Auto-cut / Render states
   const [status, setStatus] = useState("Ready");
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  const [collaboratorCount, setCollaboratorCount] = useState(0);
+  const [remoteChangesPending, setRemoteChangesPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingInline, setUploadingInline] = useState(false);
   const [extractingAudio, setExtractingAudio] = useState(false);
@@ -1490,6 +1493,7 @@ export function VideoEditor({
       );
       if (error) throw error;
       setDirty(false);
+      setRemoteChangesPending(false);
       setStatus("Saved");
       return true;
     } catch (err) {
@@ -1516,6 +1520,72 @@ export function VideoEditor({
     projectId,
     userId
   ]);
+
+  useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
+
+  // Shared editing presence + remote timeline updates. Local unsaved work is never overwritten.
+  useEffect(() => {
+    const db = createClient();
+    const channel = db.channel(`project-editor:${projectId}`, { config: { private: true, presence: { key: userId } } });
+    channel.on("presence", { event: "sync" }, () => {
+      const state = channel.presenceState();
+      const ids = Object.values(state).flat().map(entry => String((entry as { user_id?: string }).user_id ?? "")).filter(Boolean);
+      setCollaboratorCount(new Set(ids).size);
+    });
+    channel.on("postgres_changes", {
+      event: "UPDATE",
+      schema: "public",
+      table: "edit_sessions",
+      filter: `project_id=eq.${projectId}`
+    }, payload => {
+      const row = payload.new as { timeline?: unknown; updated_by?: string | null };
+      if (row.updated_by === userId || !Array.isArray(row.timeline)) return;
+      if (dirtyRef.current) {
+        setRemoteChangesPending(true);
+        setStatus("A teammate saved newer edits. Your unsaved changes are protected; save or reload to reconcile.");
+        return;
+      }
+      const assetMap = new Map(assets.map(asset => [asset.id, asset]));
+      const remoteClips: TimelineClip[] = (row.timeline as SavedTimelineItem[]).flatMap((item, index) => {
+        const asset = assetMap.get(item.assetId);
+        if (!asset?.url || asset.type !== "video") return [];
+        const duration = Math.max(0, ((item.trimEnd || 0) - (item.trimStart || 0)) / (item.speed || 1));
+        return [{
+          id: `${asset.id}-remote-${index}`,
+          assetId: asset.id,
+          trackId: item.trackId ?? "V1",
+          startTime: Number.isFinite(item.startTime) ? Math.max(0, item.startTime as number) : 0,
+          name: item.label || asset.name,
+          url: asset.url,
+          trimStart: Number.isFinite(item.trimStart) ? item.trimStart : 0,
+          trimEnd: Number.isFinite(item.trimEnd) ? item.trimEnd : 0,
+          duration,
+          speed: item.speed ?? 1,
+          speedCurve: item.speedCurve ?? "normal",
+          transitionIn: item.transitionIn ?? "none",
+          transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
+          chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
+          keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
+          color: { ...DEFAULT_COLOR_GRADE, ...(item.color ?? {}) },
+          effects: { ...DEFAULT_CLIP_EFFECTS, ...(item.effects ?? {}) },
+          audio: { ...DEFAULT_CLIP_AUDIO, ...(item.audio ?? {}) }
+        }];
+      });
+      setClips(normalizeTimelinePlacements(remoteClips));
+      setSelectedId(remoteClips[0]?.id ?? "");
+      setPast([]);
+      setFuture([]);
+      setRemoteChangesPending(false);
+      setDirty(false);
+      setStatus("Shared timeline updated from a teammate.");
+    });
+    channel.subscribe(async status => {
+      if (status === "SUBSCRIBED") {
+        await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+      }
+    });
+    return () => { void db.removeChannel(channel); };
+  }, [projectId, userId, assets]);
 
   // Debounced autosave (2.5s after edit)
   useEffect(() => {
@@ -2210,6 +2280,10 @@ export function VideoEditor({
           <span className="text-[11px] text-[#6d6d6d]">
             — {saving ? "Saving…" : dirty ? "Edited" : "Saved"}
           </span>
+          <span className="font-mono text-[9px] text-[#6f8ea9]" title="Live project collaborators">
+            {collaboratorCount} {collaboratorCount === 1 ? "editor" : "editors"} online
+          </span>
+          {remoteChangesPending && <span className="rounded border border-[#8b6a36] px-2 py-0.5 text-[9px] text-[#e7c17d]">REMOTE SAVE PENDING</span>}
           <span className="hidden font-mono text-[10px] text-[#5e5e5e] xl:inline">
             ({exportRes.toUpperCase()} · {exportFps}fps)
           </span>
@@ -3045,15 +3119,16 @@ export function VideoEditor({
                   style={(() => {
                     const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
                     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
-                    const sc = selected.keyframes.enabled
-                      ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
-                      : selected.transform.scale;
-                    const tx = selected.keyframes.enabled
-                      ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
-                      : selected.transform.x;
-                    const ty = selected.keyframes.enabled
-                      ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
-                      : selected.transform.y;
+                    const keyframed = selected.keyframes.enabled
+                      ? interpolateKeyframeTransform(
+                          { x: selected.transform.x, y: selected.transform.y, scale: selected.transform.scale },
+                          { x: selected.keyframes.endX, y: selected.keyframes.endY, scale: selected.keyframes.endScale },
+                          p
+                        )
+                      : { x: selected.transform.x, y: selected.transform.y, scale: selected.transform.scale };
+                    const sc = keyframed.scale;
+                    const tx = keyframed.x;
+                    const ty = keyframed.y;
                     return {
                       zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
                       filter: compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects),
