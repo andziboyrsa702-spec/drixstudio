@@ -677,16 +677,17 @@ export function VideoEditor({
       audio.muted = masterMuted || track.muted ||
         ((track.trackId ?? "A2") === "A2" ? trackState.a2Muted : trackState.a3Muted);
       audio.volume = Math.min(1, Math.max(0, track.duckOnSpeech ? track.volume * 0.35 : track.volume));
+      audio.playbackRate = Math.min(4, Math.max(0.25, playbackRate));
       const endTime = track.startTime + track.duration;
       if (sequenceTime < track.startTime || sequenceTime >= endTime || !playing) {
         audio.pause();
         continue;
       }
       const localTime = sequenceTime - track.startTime;
-      if (Math.abs(audio.currentTime - localTime) > 0.35) audio.currentTime = localTime;
+      if (Math.abs(audio.currentTime - localTime) > 0.12) audio.currentTime = localTime;
       if (audio.paused) void audio.play().catch(() => undefined);
     }
-  }, [musicTracks, assets, sequenceTime, playing, masterMuted, trackState.a2Muted, trackState.a3Muted, primaryMusic?.id]);
+  }, [musicTracks, assets, sequenceTime, playing, playbackRate, masterMuted, trackState.a2Muted, trackState.a3Muted, primaryMusic?.id]);
 
   const primaryMusicAsset = primaryMusic
     ? assets.find(a => a.id === primaryMusic.assetId) ?? null
