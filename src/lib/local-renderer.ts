@@ -9,6 +9,7 @@ import {
   type ClipTransform,
   type OverlayLayer
 } from "./types";
+import { getTransitionProgress } from "./timeline-engine";
 
 export type RenderableClip = {
   url: string;
@@ -141,6 +142,7 @@ export async function renderSequenceLocally(
   let seqElapsedBase = 0;
   let rafId = 0;
   let activeClip: RenderableClip = clips[0];
+  let transitionCanvas: HTMLCanvasElement | null = null;
   let clipStartWall = 0;
 
   const drawFrame = () => {
@@ -155,6 +157,16 @@ export async function renderSequenceLocally(
       const clipOutLen = Math.max(0.1, (activeClip.trimEnd - activeClip.trimStart) / (activeClip.speed || 1));
       const elapsedInClip = Math.max(0, (videoEl.currentTime - activeClip.trimStart) / (activeClip.speed || 1));
       const progress = Math.max(0, Math.min(1, elapsedInClip / clipOutLen));
+      const transitionProgress = getTransitionProgress(elapsedInClip);
+
+      // A cross-dissolve blends the incoming moving picture over the outgoing clip's final frame.
+      // Dip-to-black remains a distinct fade from black.
+      if (activeClip.transitionIn === "cross-dissolve" && transitionCanvas && transitionProgress < 1) {
+        ctx.save();
+        ctx.globalAlpha = 1 - transitionProgress;
+        ctx.drawImage(transitionCanvas, 0, 0, width, height);
+        ctx.restore();
+      }
 
       const kf = activeClip.keyframes;
       const effScale = kf?.enabled
@@ -172,11 +184,10 @@ export async function renderSequenceLocally(
       const drawH = vh * baseScale * userScale;
 
       let fadeAlpha = (activeClip.transform.opacity ?? 100) / 100;
-      if (
-        (activeClip.transitionIn === "dip-to-black" || activeClip.transitionIn === "cross-dissolve") &&
-        elapsedInClip < 0.6
-      ) {
-        fadeAlpha *= Math.max(0, Math.min(1, elapsedInClip / 0.6));
+      if (activeClip.transitionIn === "dip-to-black") {
+        fadeAlpha *= transitionProgress;
+      } else if (activeClip.transitionIn === "cross-dissolve" && transitionCanvas) {
+        fadeAlpha *= transitionProgress;
       }
 
       ctx.globalAlpha = fadeAlpha;
@@ -322,6 +333,19 @@ export async function renderSequenceLocally(
         videoEl.addEventListener("loadedmetadata", onLoaded);
         videoEl.addEventListener("error", onErr, { once: true });
       });
+
+      if (i < clips.length - 1 && clips[i + 1].transitionIn === "cross-dissolve") {
+        if (!transitionCanvas) {
+          transitionCanvas = document.createElement("canvas");
+          transitionCanvas.width = width;
+          transitionCanvas.height = height;
+        }
+        const transitionContext = transitionCanvas.getContext("2d");
+        transitionContext?.clearRect(0, 0, width, height);
+        transitionContext?.drawImage(canvas, 0, 0, width, height);
+      } else {
+        transitionCanvas = null;
+      }
 
       seqElapsedBase += Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
     }
