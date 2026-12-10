@@ -152,3 +152,19 @@ export function getActiveTimelineItems<T extends ScheduledTimelineItem>(
 export function getTrackEndTime(items: Array<Pick<ScheduledTimelineItem, "trackId" | "endTime">>, trackId: AnyTimelineTrackId): number {
   return items.reduce((end, item) => item.trackId === trackId ? Math.max(end, item.endTime) : end, 0);
 }
+
+export type KeyframeTransform = { x: number; y: number; scale: number };
+
+/** Shared transform interpolation used by preview and export render paths. */
+export function interpolateKeyframeTransform(
+  start: KeyframeTransform,
+  end: KeyframeTransform,
+  progress: number
+): KeyframeTransform {
+  const p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+  return {
+    x: start.x + (end.x - start.x) * p,
+    y: start.y + (end.y - start.y) * p,
+    scale: start.scale + (end.scale - start.scale) * p
+  };
+}
