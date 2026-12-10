@@ -449,6 +449,29 @@ export function VideoEditor({
     [sequenceDuration, sequencePlayhead]
   );
 
+  // The sequence clock, not an individual clip element, owns transport time.
+  // This keeps overlaps, empty gaps and music tracks on one shared timeline.
+  useEffect(() => {
+    if (!playing || sequenceDuration <= 0) return;
+    let frame = 0;
+    let previous = performance.now();
+    const tick = (now: number) => {
+      const elapsed = Math.max(0, Math.min(0.1, (now - previous) / 1000));
+      previous = now;
+      setSequencePlayhead(current => {
+        const next = current + elapsed * playbackRate;
+        if (next >= sequenceDuration) {
+          setPlaying(false);
+          return sequenceDuration;
+        }
+        return next;
+      });
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [playing, playbackRate, sequenceDuration]);
+
   const activeLayerClips = useMemo(() => {
     const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
     return (["V1", "V2", "V3"] as const)
@@ -619,66 +642,30 @@ export function VideoEditor({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-
-    const onTimeUpdate = () => {
-      setClipTime(video.currentTime);
-      if (selected) {
-        setSequencePlayhead(selected.startTime + Math.max(0, video.currentTime - selected.trimStart) / (selected.speed || 1));
-      }
-      if (selected && selected.trimEnd > selected.trimStart && video.currentTime >= selected.trimEnd) {
-        const selectedEnd = selected.startTime + (selected.trimEnd - selected.trimStart) / (selected.speed || 1);
-        const isVisible = (clip: TimelineClip) => clip.trackId === "V1"
-          ? trackState.v1Visible : clip.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible;
-        const trackRank = (clip: TimelineClip) => clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3;
-        const continuing = clips
-          .filter(clip => clip.id !== selected.id && isVisible(clip) &&
-            clip.startTime < selectedEnd - 0.01 &&
-            clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)) > selectedEnd + 0.01)
-          .sort((left, right) => trackRank(right) - trackRank(left) || right.startTime - left.startTime)[0];
-        const nextClip = continuing ?? clips
-          .filter(clip => clip.id !== selected.id && isVisible(clip) && clip.startTime >= selectedEnd - 0.04)
-          .sort((left, right) => left.startTime - right.startTime || trackRank(right) - trackRank(left))[0] ?? null;
-        if (nextClip && playing) {
-          setSelectedId(nextClip.id);
-        } else {
-          video.pause();
-          musicAudioRef.current?.pause();
-          video.currentTime = selected.trimEnd;
-          setPlaying(false);
-        }
-      }
-    };
-
-    const onEnded = () => {
-      const selectedEnd = selected
-        ? selected.startTime + (selected.trimEnd - selected.trimStart) / (selected.speed || 1)
-        : 0;
-      const isVisible = (clip: TimelineClip) => clip.trackId === "V1"
-        ? trackState.v1Visible : clip.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible;
-      const trackRank = (clip: TimelineClip) => clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3;
-      const continuing = clips
-        .filter(clip => clip.id !== selected?.id && isVisible(clip) &&
-          clip.startTime < selectedEnd - 0.01 &&
-          clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)) > selectedEnd + 0.01)
-        .sort((left, right) => trackRank(right) - trackRank(left) || right.startTime - left.startTime)[0];
-      const nextClip = continuing ?? clips
-        .filter(clip => clip.id !== selected?.id && isVisible(clip) && clip.startTime >= selectedEnd - 0.04)
-        .sort((left, right) => left.startTime - right.startTime || trackRank(right) - trackRank(left))[0] ?? null;
-      if (nextClip && playing) {
-        setSelectedId(nextClip.id);
-      } else {
-        musicAudioRef.current?.pause();
-        setPlaying(false);
-      }
-    };
-
+    const onTimeUpdate = () => setClipTime(video.currentTime);
     video.addEventListener("timeupdate", onTimeUpdate);
-    video.addEventListener("ended", onEnded);
-    return () => {
-      video.removeEventListener("timeupdate", onTimeUpdate);
-      video.removeEventListener("ended", onEnded);
-    };
-  }, [clips, selected, playing, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
+    return () => video.removeEventListener("timeupdate", onTimeUpdate);
+  }, [selectedId, selected?.url]);
+
+  // Keep the inspector's selected source aligned to the shared sequence clock.
+  // It is paused whenever it is outside its timeline placement; active overlays
+  // are synchronized independently by the layer-video effect above.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !selected) return;
+    const end = selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+    const active = sequenceTime >= selected.startTime && sequenceTime < end;
+    if (!active) {
+      video.pause();
+      return;
+    }
+    const localTime = Math.min(selected.trimEnd, selected.trimStart + Math.max(0, sequenceTime - selected.startTime) * (selected.speed || 1));
+    if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.12) {
+      try { video.currentTime = localTime; } catch { /* The media element will resync when seekable. */ }
+    }
+    if (playing && video.paused) void video.play().catch(() => undefined);
+    if (!playing) video.pause();
+  }, [selected, selectedId, sequenceTime, playing]);
 
   const primaryMusic = musicTracks[0] ?? null;
 
@@ -1224,28 +1211,18 @@ export function VideoEditor({
   }
 
   const togglePlay = useCallback(() => {
-    const video = videoRef.current;
-    if (!video || !selected) return;
-    if (video.paused) {
-      if (video.currentTime < selected.trimStart || video.currentTime >= selected.trimEnd) {
-        video.currentTime = selected.trimStart;
-      }
-      void video
-        .play()
-        .then(() => {
-          setPlaying(true);
-          if (musicAudioRef.current && primaryMusicAsset?.url) {
-            musicAudioRef.current.currentTime = sequenceTime;
-            void musicAudioRef.current.play().catch(() => {});
-          }
-        })
-        .catch(() => setStatus("Format cannot be decoded by this browser."));
-    } else {
-      video.pause();
+    if (!clips.length) return;
+    if (playing) {
+      videoRef.current?.pause();
+      Object.values(layerVideoRefs.current).forEach(video => video?.pause());
+      Object.values(musicAudioRefs.current).forEach(audio => audio?.pause());
       musicAudioRef.current?.pause();
       setPlaying(false);
+      return;
     }
-  }, [selected, primaryMusicAsset?.url, sequenceTime]);
+    if (sequenceTime >= sequenceDuration - 0.01) setSequencePlayhead(0);
+    setPlaying(true);
+  }, [clips.length, playing, sequenceTime, sequenceDuration]);
 
   function stepFrame(direction: -1 | 1) {
     const video = videoRef.current;
