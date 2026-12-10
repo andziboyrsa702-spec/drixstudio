@@ -5,12 +5,17 @@ on:
     branches: [main]
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
       - run: npm install
       - run: npm run typecheck
       - run: npm run lint
@@ -23,4 +28,5 @@ jobs:
         run: npm run build
         working-directory: worker
       - name: Build FFmpeg worker container
+        if: runner.os == 'Linux'
         run: docker build -f worker/Dockerfile -t drix-studio-render-worker:ci .
