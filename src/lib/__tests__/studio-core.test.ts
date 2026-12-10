@@ -266,7 +266,7 @@ test("speed curves, blur effects, and synthesized WAV SFX produce valid values",
 
 test("timeline clock quantizes sequence time to the project frame grid", () => {
   assert.equal(quantizeTimelineTime(1.001, 30), 1);
-  assert.equal(quantizeTimelineTime(1.02, 30), 1);
+  assert.equal(quantizeTimelineTime(1.01, 30), 1);
   assert.equal(quantizeTimelineTime(1.02, 25), 1.04);
   assert.equal(quantizeTimelineTime(0.5 / 24, 24), 1 / 24);
   assert.equal(quantizeTimelineTime(-1, 30), 0);
@@ -290,7 +290,7 @@ test("frame-clock conversions handle common and fractional project rates", () =>
   assert.equal(normalizeFrameRate(300), 240);
   assert.equal(secondsToFrames(1.5, 24), 36);
   assert.equal(framesToSeconds(36, 24), 1.5);
-  assert.equal(quantizeSecondsToFrame(1.001, 23.976), 1 / 23.976);
+  assert.equal(quantizeSecondsToFrame(1.001, 23.976), 24 / 23.976);
 });
 
 
