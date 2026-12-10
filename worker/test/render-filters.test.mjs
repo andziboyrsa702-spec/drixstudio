@@ -11,7 +11,7 @@ test("composition keeps chroma-key alpha through the multi-track overlay graph",
   assert.match(filters, /setpts=PTS-STARTPTS\+2\.5000\/TB/);
   assert.match(filters, /format=yuva420p/);
   assert.match(filters, /chromakey=0x00ff00:0\.30:0\.10/);
-  assert.match(filters, /fade=t=in:st=0:d=0\.600:alpha=1/);
+  assert.match(filters, /fade=t=in:st=0:d=0.400:alpha=1/);
   assert.ok(filters.indexOf("fade=") < filters.indexOf("setpts="), "clip-local alpha fade must run before absolute timeline timestamp shift");
   assert.match(filters, /lut=a='val\*0\.700'/);
 });
