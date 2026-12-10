@@ -421,8 +421,9 @@ function buildClipVideoFilters(
   }
 
 
-  // Opacity fade / Dip-to-black / Cross-dissolve transition in
-  if (clip.transitionIn === "dip-to-black" || clip.transitionIn === "cross-dissolve") {
+  // Dip-to-black fades the image itself; cross-dissolve is an alpha fade
+  // applied later in the multi-track composition graph.
+  if (clip.transitionIn === "dip-to-black") {
     const fadeDur = Math.min(0.6, clipOutDuration / 3);
     filters.push(`fade=t=in:st=0:d=${fadeDur.toFixed(2)}`);
   }
@@ -617,7 +618,7 @@ async function renderJob(job: RenderJob) {
         ? trackStates.v1Visible !== false
         : clip.trackId === "V2" ? trackStates.v2Visible !== false : trackStates.v3Visible !== false;
       if (trackVisible) {
-        const clipCompositeFilters = buildClipCompositeVideoFilters(clip, start);
+        const clipCompositeFilters = buildClipCompositeVideoFilters(clip, start, clipDuration);
         filterParts.push(
           `[${inputIndex}:v]${clipCompositeFilters}[${videoLabel}]`,
           `${videoChain}[${videoLabel}]overlay=eof_action=pass:shortest=0:enable='between(t,${start.toFixed(4)},${end.toFixed(4)})'[${nextVideoLabel}]`
