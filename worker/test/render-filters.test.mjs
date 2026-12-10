@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "../dist/render-filters.js";
+import { buildAnimatedTransformFilters, buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "../dist/render-filters.js";
 
 test("composition keeps chroma-key alpha through the multi-track overlay graph", () => {
   const filters = buildClipCompositeVideoFilters({
@@ -41,4 +41,37 @@ test("video clip audio follows its matching A1, A2 or A3 mute control", () => {
   assert.equal(isVideoClipAudioMuted("V2", states), false);
   assert.equal(isVideoClipAudioMuted("V3", states), true);
   assert.equal(isVideoClipAudioMuted("V3", {}), false);
+});
+
+
+test("animated transform builds frame-evaluated scale and position expressions", () => {
+  const filters = buildAnimatedTransformFilters({
+    transform: { scale: 100, x: -10, y: 5 },
+    keyframes: { enabled: true, endScale: 150, endX: 20, endY: -5 }
+  }, 1920, 1080, 30, 4);
+  assert.ok(filters);
+  assert.equal(filters[0], "fps=30.0000");
+  assert.match(filters[1], /scale=1920:1080:force_original_aspect_ratio=decrease/);
+  assert.match(filters[2], /zoompan=/);
+  assert.match(filters[2], /on\//);
+  assert.match(filters[2], /s=1920x1080/);
+  assert.match(filters[2], /fps=30\.0000/);
+});
+
+test("disabled or missing keyframes preserve the static transform path", () => {
+  assert.equal(buildAnimatedTransformFilters({ transform: { scale: 100 } }, 1920, 1080, 30, 4), null);
+  assert.equal(buildAnimatedTransformFilters({
+    transform: { scale: 100 },
+    keyframes: { enabled: false, endScale: 160 }
+  }, 1920, 1080, 30, 4), null);
+});
+
+test("animated transform clamps unsafe values and protects duration/fps bounds", () => {
+  const filters = buildAnimatedTransformFilters({
+    transform: { scale: 0, x: 100, y: -100 },
+    keyframes: { enabled: true, endScale: 999, endX: -999, endY: 999 }
+  }, 1, 1, 0, 0);
+  assert.ok(filters);
+  assert.match(filters[1], /scale=2:2/);
+  assert.match(filters[2], /fps=1\.0000/);
 });
