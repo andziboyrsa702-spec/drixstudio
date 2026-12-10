@@ -155,7 +155,6 @@ let activeJobId: string | null = null;
 let lastSuccessfulPollAt = Date.now();
 let lastSuccessfulDbActivityAt = Date.now();
 let lastQueueError: string | null = null;
-let activeChild: ReturnType<typeof spawn> | null = null;
 
 function numberEnv(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -169,7 +168,6 @@ function clamp(n: number, min: number, max: number): number {
 function run(command: string, args: string[], timeout = timeoutMs): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
-    activeChild = child;
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), timeout);
@@ -181,7 +179,6 @@ function run(command: string, args: string[], timeout = timeoutMs): Promise<stri
     });
     child.on("error", error => {
       clearTimeout(timer);
-      if (activeChild === child) activeChild = null;
       reject(error);
     });
     child.on("close", code => {
@@ -861,7 +858,6 @@ function stopWorker(signal: string) {
   stopping = true;
   console.log(JSON.stringify({ event: "worker_shutdown_requested", signal, activeJobId }));
   healthServer.close();
-  if (activeChild) activeChild.kill("SIGTERM");
 }
 
 process.on("SIGINT", () => stopWorker("SIGINT"));
