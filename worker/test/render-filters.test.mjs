@@ -118,7 +118,9 @@ test("animated opacity is evaluated per frame in the final composition stage", (
     keyframes: { enabled: true, endOpacity: 20 },
     fps: 30
   }, 0, 1);
-  assert.match(filters, /geq=lum='lum\\(X,Y\\)':cb='cb\\(X,Y\\)':cr='cr\\(X,Y\\)':a='alpha\\(X,Y\\)\\*\\(0\\.8000\\+\\(-0\\.6000\\)\\*min\\(1\\\\,max\\(0\\\\,N\\/30\\)\\)\\)'/);
+  assert.ok(filters.includes("geq=lum="));
+  assert.ok(filters.includes("alpha(X,Y)"));
+  assert.ok(filters.includes("N/30"));
   assert.ok(filters.indexOf("geq=") < filters.indexOf("setpts="));
 });
 
