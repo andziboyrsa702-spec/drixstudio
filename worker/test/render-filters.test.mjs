@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildClipCompositeVideoFilters } from "../dist/render-filters.js";
+import { buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "../dist/render-filters.js";
 
 test("composition keeps chroma-key alpha through the multi-track overlay graph", () => {
   const filters = buildClipCompositeVideoFilters({
@@ -32,4 +32,12 @@ test("dip-to-black and no-transition clips do not receive cross-dissolve alpha f
   const none = buildClipCompositeVideoFilters({ transitionIn: "none" }, 0, 1.5);
   assert.doesNotMatch(dip, /fade=/);
   assert.doesNotMatch(none, /fade=/);
+});
+
+test("video clip audio follows its matching A1, A2 or A3 mute control", () => {
+  const states = { a1Muted: true, a2Muted: false, a3Muted: true };
+  assert.equal(isVideoClipAudioMuted("V1", states), true);
+  assert.equal(isVideoClipAudioMuted("V2", states), false);
+  assert.equal(isVideoClipAudioMuted("V3", states), true);
+  assert.equal(isVideoClipAudioMuted("V3", {}), false);
 });
