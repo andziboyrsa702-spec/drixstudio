@@ -6,14 +6,17 @@ export type CompositeClipSettings = {
     similarity?: number;
     blend?: number;
   };
+  transitionIn?: "none" | "cross-dissolve" | "dip-to-black";
 };
 
 /** Build filters at composition time so chroma-key alpha survives the H.264 intermediates. */
 export function buildClipCompositeVideoFilters(
   clip: CompositeClipSettings,
-  timelineStart: number
+  timelineStart: number,
+  clipDuration: number
 ): string {
   const safeStart = Number.isFinite(timelineStart) ? Math.max(0, timelineStart) : 0;
+  const safeDuration = Number.isFinite(clipDuration) ? Math.max(0, clipDuration) : 0;
   const filters = [
     `setpts=PTS-STARTPTS+${safeStart.toFixed(4)}/TB`,
     "format=yuva420p"
@@ -25,6 +28,11 @@ export function buildClipCompositeVideoFilters(
     const similarity = clamp(clip.chromaKey.similarity ?? 0.22, 0.05, 0.55);
     const blend = clamp(clip.chromaKey.blend ?? 0.08, 0, 0.3);
     filters.push(`chromakey=0x${color}:${similarity.toFixed(2)}:${blend.toFixed(2)}`);
+  }
+
+  if (clip.transitionIn === "cross-dissolve" && safeDuration > 0) {
+    const transitionDuration = Math.min(0.6, safeDuration / 3);
+    filters.push(`fade=t=in:st=0:d=${transitionDuration.toFixed(3)}:alpha=1`);
   }
 
   const opacity = clamp(clip.transform?.opacity ?? 100, 0, 100) / 100;
