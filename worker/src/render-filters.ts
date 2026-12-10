@@ -103,6 +103,7 @@ export function buildAnimatedTransformFilters(
   const cropX = `if(iw>${safeWidth}\\,max(0\\,min(iw-${safeWidth}\\,(iw-${safeWidth})/2-(${x}/100)*${safeWidth}))\\,0)`;
   const cropY = `if(ih>${safeHeight}\\,max(0\\,min(ih-${safeHeight}\\,(ih-${safeHeight})/2-(${y}/100)*${safeHeight}))\\,0)`;
   return [
+    `fps=${safeFps.toFixed(4)}`,
     `scale=${safeWidth}:${safeHeight}:force_original_aspect_ratio=decrease`,
     `pad=${safeWidth}:${safeHeight}:(ow-iw)/2:(oh-ih)/2`,
     `scale=w='${scaledWidth}':h='${scaledHeight}':eval=frame`,
