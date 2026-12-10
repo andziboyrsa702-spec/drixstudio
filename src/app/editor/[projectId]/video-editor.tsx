@@ -202,6 +202,7 @@ export function VideoEditor({
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [autosaveEnabled, setAutosaveEnabled] = useState(true);
   const [timelineZoom, setTimelineZoom] = useState(1);
+  const [timelineHeight, setTimelineHeight] = useState(300);
   const [trackState, setTrackState] = useState({
     v3Visible: true,
     v3Locked: false,
@@ -3533,7 +3534,7 @@ export function VideoEditor({
       </div>
 
       {/* Multi-Track Timeline */}
-      <section className="flex h-[264px] shrink-0 flex-col border-t border-[#2a313f] bg-[#181c24]">
+      <section className="video-timeline flex shrink-0 flex-col border-t border-[#2a313f] bg-[#181c24]" style={{ height: `${timelineHeight}px` }}>
         <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#272e3b] bg-[#1d222b] px-3.5">
           <div className="flex flex-wrap items-center gap-1">
             <button
@@ -3623,6 +3624,11 @@ export function VideoEditor({
                 <ZoomIn className="h-3 w-3" />
               </button>
             </div>
+            <label className="hidden items-center gap-2 border-l border-[#343d4f] pl-3 lg:flex">
+              <span className="font-mono text-[9px] text-[#8793a1]">LANE HEIGHT</span>
+              <input aria-label="Timeline panel height" type="range" min={240} max={520} step={20} value={timelineHeight} onChange={e => setTimelineHeight(Number(e.target.value))} className="w-20 accent-[#bd555d]" />
+              <span className="w-8 text-right font-mono text-[9px] text-[#b8c1cd]">{timelineHeight}</span>
+            </label>
           </div>
         </div>
 
