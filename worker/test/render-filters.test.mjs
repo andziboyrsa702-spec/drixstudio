@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import { buildAnimatedTransformFilters, buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "../dist/render-filters.js";
 
 test("composition keeps chroma-key alpha through the multi-track overlay graph", () => {
@@ -76,4 +77,36 @@ test("animated transform clamps unsafe values and protects duration/fps bounds",
   assert.equal(filters[0], "fps=1.0000");
   assert.match(filters[1], /scale=2:2/);
   assert.match(filters[3], /eval=frame/);
+});
+
+
+test("animated transform filters render through FFmpeg for zoom-in and zoom-out ranges", () => {
+  const scenarios = [
+    { startScale: 100, endScale: 150, startX: -10, endX: 20, startY: 5, endY: -5 },
+    { startScale: 150, endScale: 50, startX: 20, endX: -20, startY: -5, endY: 5 },
+    { startScale: 50, endScale: 150, startX: -20, endX: 20, startY: 5, endY: -5 }
+  ];
+
+  for (const scenario of scenarios) {
+    const filters = buildAnimatedTransformFilters({
+      transform: { scale: scenario.startScale, x: scenario.startX, y: scenario.startY },
+      keyframes: {
+        enabled: true,
+        endScale: scenario.endScale,
+        endX: scenario.endX,
+        endY: scenario.endY
+      }
+    }, 320, 180, 30, 1);
+    assert.ok(filters);
+    const result = spawnSync("ffmpeg", [
+      "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=1",
+      "-vf", filters.join(","),
+      "-frames:v", "30",
+      "-f", "null", "-"
+    ], { encoding: "utf8" });
+
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr || `FFmpeg failed for ${scenario.startScale}% -> ${scenario.endScale}%`);
+  }
 });
