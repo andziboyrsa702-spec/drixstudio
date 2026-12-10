@@ -627,6 +627,7 @@ export function AudioStudioClient({
     dspTailRef.current = null;
     meterTapRef.current = null;
     trackNodesRef.current.clear();
+    groupBusNodesRef.current.clear();
     meterHoldRef.current = {};
     setTrackLevels({});
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -1180,6 +1181,27 @@ export function AudioStudioClient({
 
     buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
 
+    const groupBuses = new Map<string, GainNode>();
+    for (const group of AUDIO_GROUPS) {
+      const bus = ctx.createGain();
+      const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
+      bus.gain.value = setting.muted ? 0 : setting.gain;
+      bus.connect(mixBus);
+      groupBuses.set(group, bus);
+    }
+    groupBusNodesRef.current = groupBuses;
+    const delayNode = ctx.createDelay(2);
+    delayNode.delayTime.value = 0.28;
+    const delayTone = ctx.createBiquadFilter(); delayTone.type = "lowpass"; delayTone.frequency.value = 5200;
+    const delayFeedback = ctx.createGain(); delayFeedback.gain.value = 0.24;
+    const delayReturn = ctx.createGain(); delayReturn.gain.value = 0.65;
+    delayNode.connect(delayTone); delayTone.connect(delayReturn); delayReturn.connect(mixBus);
+    delayTone.connect(delayFeedback); delayFeedback.connect(delayNode);
+    const reverbInput = ctx.createGain();
+    const reverb = ctx.createConvolver(); reverb.buffer = buildImpulseResponse(ctx, 2.2, 2.8, 0.55);
+    const reverbReturn = ctx.createGain(); reverbReturn.gain.value = 0.55;
+    reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
+
     const sources: AudioBufferSourceNode[] = [];
     const offset = playhead >= totalDuration - 0.05 ? 0 : playhead;
 
@@ -1212,16 +1234,38 @@ export function AudioStudioClient({
       const inserts = { low, mid, high, compressor };
       configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime);
       src.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
-      compressor.connect(gain);
-      gain.connect(panner);
-      panner.connect(mixBus);
+      const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime);
+      channelFxOutput.connect(gain);
+      const automationGain = ctx.createGain();
+      automationGain.gain.value = 1;
+      gain.connect(automationGain);
+      automationGain.connect(panner);
+      const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
+      const delaySend = ctx.createGain(); delaySend.gain.value = send.delay * (send.preFader ? 1 : track.volume);
+      const reverbSend = ctx.createGain(); reverbSend.gain.value = send.reverb * (send.preFader ? 1 : track.volume);
+      (send.preFader ? channelFxOutput : automationGain).connect(delaySend);
+      (send.preFader ? channelFxOutput : automationGain).connect(reverbSend);
+      delaySend.connect(delayNode); reverbSend.connect(reverbInput);
+      const routeGains = new Map<string, GainNode>();
+      const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
+      const destinations = new Map<string, AudioNode>([["master", mixBus]]);
+      for (const group of AUDIO_GROUPS) destinations.set(group, groupBuses.get(group)!);
+      for (const [key, destination] of destinations) {
+        const routeGain = ctx.createGain(); routeGain.gain.value = key === route && !track.muted && (!anySolo || track.solo) ? 1 : 0;
+        routeGain.connect(destination); panner.connect(routeGain); routeGains.set(key, routeGain);
+      }
+      panner.connect(splitter);
       panner.connect(splitter);
       splitter.connect(analyserL, 0);
       splitter.connect(analyserR, 1);
       analyserL.connect(meterSilence);
       analyserR.connect(meterSilence);
       meterSilence.connect(mixBus);
-      trackNodesRef.current.set(track.id, { gain, panner, analyserL, analyserR, inserts });
+      const automation = trackAutomation[track.id];
+      const automationStart = ctx.currentTime + delay;
+      scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, 1, 0, 2);
+      scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.mono ? 0 : track.pan, -1, 1);
+      trackNodesRef.current.set(track.id, { gain, automationGain, panner, analyserL, analyserR, inserts, delaySend, reverbSend, routeGains });
 
       const delay = Math.max(0, track.offset - offset);
       const startInClip = track.trimStart + Math.max(0, offset - track.offset);
@@ -1262,7 +1306,12 @@ export function AudioStudioClient({
     startTelemetryLoop,
     stopPlayback,
     totalDuration,
-    tracks
+    tracks,
+    channelFxRacks,
+    channelSends,
+    trackRouting,
+    groupBusSettings,
+    trackAutomation
   ]);
 
   // REAL-TIME LIVE DSP HOT-SWAP: only runs when the user changes an EQ/Dynamics/FX/Master control while playing
@@ -1453,6 +1502,23 @@ export function AudioStudioClient({
     const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
     const mixBus = offline.createGain();
     buildProcessingGraph(offline, mixBus, offline.destination, 0, false);
+    const groupBuses = new Map<string, GainNode>();
+    for (const group of AUDIO_GROUPS) {
+      const bus = offline.createGain();
+      const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
+      bus.gain.value = setting.muted ? 0 : setting.gain;
+      bus.connect(mixBus); groupBuses.set(group, bus);
+    }
+    const delayNode = offline.createDelay(2); delayNode.delayTime.value = 0.28;
+    const delayTone = offline.createBiquadFilter(); delayTone.type = "lowpass"; delayTone.frequency.value = 5200;
+    const delayFeedback = offline.createGain(); delayFeedback.gain.value = 0.24;
+    const delayReturn = offline.createGain(); delayReturn.gain.value = 0.65;
+    delayNode.connect(delayTone); delayTone.connect(delayReturn); delayReturn.connect(mixBus);
+    delayTone.connect(delayFeedback); delayFeedback.connect(delayNode);
+    const reverbInput = offline.createGain();
+    const reverb = offline.createConvolver(); reverb.buffer = buildImpulseResponse(offline, 2.2, 2.8, 0.55);
+    const reverbReturn = offline.createGain(); reverbReturn.gain.value = 0.55;
+    reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
 
     for (const track of targetTracks) {
       if (!singleTrack && (track.muted || (anySolo && !track.solo))) continue;
@@ -1463,9 +1529,21 @@ export function AudioStudioClient({
       const pan = offline.createStereoPanner();
       pan.pan.value = track.mono ? 0 : track.pan;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
-      channelInput.connect(g);
-      g.connect(pan);
-      pan.connect(mixBus);
+      const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
+      const automationGain = offline.createGain();
+      automationGain.gain.value = 1;
+      fxOutput.connect(g); g.connect(automationGain); automationGain.connect(pan);
+      const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
+      const delaySend = offline.createGain(); delaySend.gain.value = send.delay * (send.preFader ? 1 : track.volume);
+      const reverbSend = offline.createGain(); reverbSend.gain.value = send.reverb * (send.preFader ? 1 : track.volume);
+      (send.preFader ? fxOutput : automationGain).connect(delaySend);
+      (send.preFader ? fxOutput : automationGain).connect(reverbSend);
+      delaySend.connect(delayNode); reverbSend.connect(reverbInput);
+      const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
+      pan.connect(route === "master" ? mixBus : (groupBuses.get(route) ?? mixBus));
+      const timelineOffset = singleTrack ? singleTrack.offset : 0;
+      scheduleTrackAutomation(automationGain.gain, trackAutomation[track.id]?.volume ?? [], timelineOffset, 0, 1, 0, 2);
+      scheduleTrackAutomation(pan.pan, trackAutomation[track.id]?.pan ?? [], timelineOffset, 0, track.mono ? 0 : track.pan, -1, 1);
 
       const startAt = singleTrack ? 0 : track.offset;
       const len = Math.max(0.05, track.trimEnd - track.trimStart);
