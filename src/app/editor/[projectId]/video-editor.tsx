@@ -1831,7 +1831,7 @@ export function VideoEditor({
     sequenceDuration > 0 ? Math.min(100, Math.max(0, (sequenceTime / sequenceDuration) * 100)) : 0;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#13161b] text-[#f2f2f2]">
+    <div className="video-workstation flex h-screen flex-col overflow-hidden bg-[#13161b] text-[#f2f2f2]">
       {primaryMusicAsset?.url && (
         <audio ref={musicAudioRef} src={primaryMusicAsset.url} preload="auto" />
       )}
