@@ -90,6 +90,7 @@ type DawTrack = {
 
 type AutomationPoint = { time: number; value: number };
 type TrackAutomation = { volume: AutomationPoint[]; pan: AutomationPoint[] };
+type TrackSidechainSettings = { enabled: boolean; keyTrackId: string; thresholdDb: number; ratio: number; attackMs: number; releaseMs: number };
 type ChannelSendSettings = { delay: number; reverb: number; preFader: boolean };
 type GroupBusSettings = { gain: number; muted: boolean };
 type AuxReturnSettings = { delayTimeSec: number; delayFeedback: number; delayLevel: number; reverbLevel: number };
@@ -264,6 +265,7 @@ export function AudioStudioClient({
     Music: { gain: 1, muted: false }, SFX: { gain: 1, muted: false }
   });
   const [trackAutomation, setTrackAutomation] = useState<Record<string, TrackAutomation>>({});
+  const [sidechainSettings, setSidechainSettings] = useState<Record<string, TrackSidechainSettings>>({});
   const [auxReturnSettings, setAuxReturnSettings] = useState<AuxReturnSettings>(DEFAULT_AUX_RETURNS);
   const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
@@ -364,6 +366,8 @@ export function AudioStudioClient({
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
   const trackNodesRef = useRef<Map<string, { gain: GainNode; clipEnvelope: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
+  const sidechainNodesRef = useRef<Map<string, AudioWorkletNode>>(new Map());
+  const sidechainWorkletContextsRef = useRef<WeakSet<BaseAudioContext>>(new WeakSet());
   const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
   const auxReturnNodesRef = useRef<{ delay: DelayNode; feedback: GainNode; delayReturn: GainNode; reverbReturn: GainNode } | null>(null);
 
@@ -462,6 +466,7 @@ export function AudioStudioClient({
         trackRouting?: Record<string, "master" | TrackGroup>;
         groupBusSettings?: Record<string, GroupBusSettings>;
         trackAutomation?: Record<string, TrackAutomation>;
+        sidechainSettings?: Record<string, TrackSidechainSettings>;
         auxReturnSettings?: AuxReturnSettings;
         eqBands?: EqBandConfig[];
         activeEqPreset?: string;
@@ -500,6 +505,7 @@ export function AudioStudioClient({
       if (saved.trackRouting) setTrackRouting(saved.trackRouting);
       if (saved.groupBusSettings) setGroupBusSettings(saved.groupBusSettings);
       if (saved.trackAutomation) setTrackAutomation(saved.trackAutomation);
+      if (saved.sidechainSettings) setSidechainSettings(saved.sidechainSettings);
       if (saved.auxReturnSettings) setAuxReturnSettings({ ...DEFAULT_AUX_RETURNS, ...saved.auxReturnSettings });
       if (saved.eqBands?.length) setEqBands(saved.eqBands);
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
@@ -577,6 +583,7 @@ export function AudioStudioClient({
         trackRouting,
         groupBusSettings,
         trackAutomation,
+        sidechainSettings,
         auxReturnSettings,
         eqBands,
         activeEqPreset,
@@ -621,6 +628,7 @@ export function AudioStudioClient({
     trackRouting,
     groupBusSettings,
     trackAutomation,
+    sidechainSettings,
     auxReturnSettings,
     eqBands,
     activeEqPreset,
@@ -638,6 +646,14 @@ export function AudioStudioClient({
     arrangementMarkers,
     tracks,
   ]);
+
+  const ensureSidechainWorklet = useCallback(async (ctx: BaseAudioContext) => {
+    if (!Object.values(sidechainSettings).some(setting => setting.enabled && setting.keyTrackId)) return;
+    if (!ctx.audioWorklet) throw new Error("External sidechain requires AudioWorklet support in this browser.");
+    if (sidechainWorkletContextsRef.current.has(ctx)) return;
+    await ctx.audioWorklet.addModule("/worklets/sidechain-compressor.js");
+    sidechainWorkletContextsRef.current.add(ctx);
+  }, [sidechainSettings]);
 
   const getAudioContext = useCallback(() => {
     if (!audioCtxRef.current) {
@@ -1208,6 +1224,7 @@ export function AudioStudioClient({
     if (tracks.length === 0) return;
 
     const ctx = getAudioContext();
+    await ensureSidechainWorklet(ctx);
     if (ctx.state === "suspended") {
       await ctx.resume();
     }
@@ -1231,6 +1248,7 @@ export function AudioStudioClient({
     mixBusRef.current = mixBus;
     meterTapRef.current = meterTap;
     trackNodesRef.current.clear();
+    sidechainNodesRef.current.clear();
 
     buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
 
@@ -1257,6 +1275,8 @@ export function AudioStudioClient({
     auxReturnNodesRef.current = { delay: delayNode, feedback: delayFeedback, delayReturn, reverbReturn };
 
     const sources: AudioBufferSourceNode[] = [];
+    const channelFxOutputs = new Map<string, AudioNode>();
+    const pendingSidechains = new Map<string, { node: AudioWorkletNode; keyTrackId: string }>();
     const offset = playhead >= totalDuration - 0.05 ? 0 : playhead;
 
     for (const track of tracks) {
@@ -1292,7 +1312,21 @@ export function AudioStudioClient({
       configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime);
       src.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
       const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime);
-      channelFxOutput.connect(gain);
+      channelFxOutputs.set(track.id, channelFxOutput);
+      const sidechain = sidechainSettings[track.id];
+      if (sidechain?.enabled && sidechain.keyTrackId && sidechain.keyTrackId !== track.id) {
+        const node = new AudioWorkletNode(ctx, "drix-sidechain-compressor", {
+          numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit",
+          processorOptions: sidechain
+        });
+        node.port.postMessage(sidechain);
+        channelFxOutput.connect(node, 0, 0);
+        node.connect(gain);
+        pendingSidechains.set(track.id, { node, keyTrackId: sidechain.keyTrackId });
+        sidechainNodesRef.current.set(track.id, node);
+      } else {
+        channelFxOutput.connect(gain);
+      }
       const clipEnvelope = ctx.createGain();
       clipEnvelope.gain.value = Math.pow(10, track.clipGainDb / 20);
       gain.connect(clipEnvelope);
@@ -1358,6 +1392,12 @@ export function AudioStudioClient({
       sources.push(src);
     }
 
+    for (const [trackId, pending] of pendingSidechains) {
+      const keyOutput = channelFxOutputs.get(pending.keyTrackId);
+      if (keyOutput) keyOutput.connect(pending.node, 0, 1);
+      else pending.node.port.postMessage({ enabled: false });
+    }
+
     activeSourcesRef.current = sources;
     startWallRef.current = ctx.currentTime;
     startOffsetRef.current = offset;
@@ -1366,6 +1406,7 @@ export function AudioStudioClient({
     startTelemetryLoop(ctx, totalDuration);
   }, [
     buildProcessingGraph,
+    ensureSidechainWorklet,
     getAudioContext,
     loopEnabled,
     playhead,
@@ -1380,6 +1421,7 @@ export function AudioStudioClient({
     trackRouting,
     groupBusSettings,
     trackAutomation,
+    sidechainSettings,
     auxReturnSettings
   ]);
 
@@ -1408,6 +1450,13 @@ export function AudioStudioClient({
   }, [playing, buildProcessingGraph]);
 
   // REAL-TIME TRACK GAIN / PAN / MUTE / SOLO LIVE UPDATES
+  useEffect(() => {
+    for (const [trackId, node] of sidechainNodesRef.current) {
+      const setting = sidechainSettings[trackId];
+      node.port.postMessage(setting ?? { enabled: false });
+    }
+  }, [sidechainSettings]);
+
   useEffect(() => {
     if (!playing || !audioCtxRef.current) return;
     const now = audioCtxRef.current.currentTime;
@@ -1585,6 +1634,7 @@ export function AudioStudioClient({
 
     const frameCount = Math.ceil(dur * exportSampleRate);
     const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
+    if (!singleTrack) await ensureSidechainWorklet(offline);
     const mixBus = offline.createGain();
     buildProcessingGraph(offline, mixBus, offline.destination, 0, false);
     const groupBuses = new Map<string, GainNode>();
@@ -1605,6 +1655,8 @@ export function AudioStudioClient({
     const reverbReturn = offline.createGain(); reverbReturn.gain.value = auxReturnSettings.reverbLevel;
     reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
 
+    const offlineFxOutputs = new Map<string, AudioNode>();
+    const offlineSidechains = new Map<string, { node: AudioWorkletNode; keyTrackId: string }>();
     for (const track of targetTracks) {
       if (!singleTrack && (track.muted || (anySolo && !track.solo))) continue;
       const src = offline.createBufferSource();
@@ -1615,6 +1667,7 @@ export function AudioStudioClient({
       pan.pan.value = track.mono ? 0 : track.pan;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
       const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
+      offlineFxOutputs.set(track.id, fxOutput);
       const clipEnvelope = offline.createGain();
       const clipGain = Math.pow(10, track.clipGainDb / 20);
       const fadeIn = Math.min(track.fadeInSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
@@ -1624,7 +1677,20 @@ export function AudioStudioClient({
       if (fadeOut > 0) { const start=(singleTrack ? 0 : track.offset)+Math.max(0.05,track.trimEnd-track.trimStart); clipEnvelope.gain.setValueAtTime(clipGain,start-fadeOut); clipEnvelope.gain.linearRampToValueAtTime(0.0001,start); }
       const automationGain = offline.createGain();
       automationGain.gain.value = track.volume;
-      fxOutput.connect(g); g.connect(clipEnvelope); clipEnvelope.connect(automationGain); automationGain.connect(pan);
+      const sidechain = !singleTrack ? sidechainSettings[track.id] : undefined;
+      if (sidechain?.enabled && sidechain.keyTrackId && sidechain.keyTrackId !== track.id) {
+        const node = new AudioWorkletNode(offline, "drix-sidechain-compressor", {
+          numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit",
+          processorOptions: sidechain
+        });
+        node.port.postMessage(sidechain);
+        fxOutput.connect(node, 0, 0);
+        node.connect(g);
+        offlineSidechains.set(track.id, { node, keyTrackId: sidechain.keyTrackId });
+      } else {
+        fxOutput.connect(g);
+      }
+      g.connect(clipEnvelope); clipEnvelope.connect(automationGain); automationGain.connect(pan);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       const delaySendPre = offline.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
       const delaySendPost = offline.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
@@ -1643,6 +1709,11 @@ export function AudioStudioClient({
       const startAt = singleTrack ? 0 : track.offset;
       const len = Math.max(0.05, track.trimEnd - track.trimStart);
       src.start(startAt, track.trimStart, len);
+    }
+    for (const pending of offlineSidechains.values()) {
+      const keyOutput = offlineFxOutputs.get(pending.keyTrackId);
+      if (keyOutput) keyOutput.connect(pending.node, 0, 1);
+      else pending.node.port.postMessage({ enabled: false });
     }
 
     const rendered = await offline.startRendering();
