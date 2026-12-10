@@ -50,12 +50,13 @@ test("animated transform builds frame-evaluated scale and position expressions",
     keyframes: { enabled: true, endScale: 150, endX: 20, endY: -5 }
   }, 1920, 1080, 30, 4);
   assert.ok(filters);
-  assert.match(filters[0], /scale=1920:1080:force_original_aspect_ratio=decrease/);
-  assert.match(filters[2], /scale=w='/);
-  assert.match(filters[2], /eval=frame/);
-  assert.match(filters[3], /pad=w='max\(iw/);
-  assert.match(filters[4], /crop=1920:1080/);
-  assert.match(filters[2], /n\//);
+  assert.equal(filters[0], "fps=30.0000");
+  assert.match(filters[1], /scale=1920:1080:force_original_aspect_ratio=decrease/);
+  assert.match(filters[3], /scale=w='/);
+  assert.match(filters[3], /eval=frame/);
+  assert.match(filters[4], /pad=w='max\(iw/);
+  assert.match(filters[5], /crop=1920:1080/);
+  assert.match(filters[3], /n\//);
 });
 
 test("disabled or missing keyframes preserve the static transform path", () => {
@@ -72,6 +73,7 @@ test("animated transform clamps unsafe values and protects duration/fps bounds",
     keyframes: { enabled: true, endScale: 999, endX: -999, endY: 999 }
   }, 1, 1, 0, 0);
   assert.ok(filters);
-  assert.match(filters[0], /scale=2:2/);
-  assert.match(filters[2], /eval=frame/);
+  assert.equal(filters[0], "fps=1.0000");
+  assert.match(filters[1], /scale=2:2/);
+  assert.match(filters[3], /eval=frame/);
 });
