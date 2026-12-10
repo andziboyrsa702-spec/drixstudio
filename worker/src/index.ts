@@ -868,11 +868,27 @@ async function recoverExpiredJobs() {
 
 async function poll() {
   await recoverExpiredJobs();
+  if (stopping) return;
+
   const { data, error } = await db.rpc("claim_render_job", { p_worker_id: workerLeaseId }).maybeSingle();
   if (error) throw new Error(`Queue claim failed: ${error.message}`);
   lastSuccessfulPollAt = Date.now();
   lastSuccessfulDbActivityAt = lastSuccessfulPollAt;
   lastQueueError = null;
+
+  if (data && stopping) {
+    const claimed = data as RenderJob & { attempt_count?: number };
+    await updateJob(claimed.id, {
+      status: "queued",
+      progress: 0,
+      attempt_count: Math.max(0, (claimed.attempt_count ?? 1) - 1),
+      worker_job_id: null,
+      started_at: null,
+      error_message: "Worker shutdown was requested before rendering began."
+    });
+    return;
+  }
+
   if (data) {
     activeJobId = data.id;
     try {
