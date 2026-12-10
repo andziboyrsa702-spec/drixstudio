@@ -4,16 +4,16 @@
 
 @theme inline {
   /* Approved DRIX STUDIO type system: SF Pro, Clash Grotesk, Poppins and DM Sans only. */
-  --font-sans: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans", sans-serif;
+  --font-sans: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans";
   --font-mono: "DM Sans", "SF Pro Text", sans-serif;
-  --font-clash: "Clash Grotesk", "DM Sans", sans-serif;
-  --font-poppins: "Poppins", "DM Sans", sans-serif;
+  --font-clash: "Clash Grotesk", "DM Sans";
+  --font-poppins: "Poppins", "DM Sans";
 }
 
 :root {
-  --font-drix-interface: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans", sans-serif;
-  --font-drix-display: "Clash Grotesk", "DM Sans", sans-serif;
-  --font-drix-label: "Poppins", "DM Sans", sans-serif;
+  --font-drix-interface: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans";
+  --font-drix-display: "Clash Grotesk", "DM Sans";
+  --font-drix-label: "Poppins", "DM Sans";
   --font-drix-data: "DM Sans", "SF Pro Text", sans-serif;
 }
 
