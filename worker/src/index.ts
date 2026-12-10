@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
-import { buildClipCompositeVideoFilters } from "./render-filters.js";
+import { buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "./render-filters.js";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -625,7 +625,7 @@ async function renderJob(job: RenderJob) {
         );
         videoChain = `[${nextVideoLabel}]`;
       }
-      const clipAudioVolume = trackStates.a1Muted ? 0 : 1;
+      const clipAudioVolume = isVideoClipAudioMuted(clip.trackId, trackStates) ? 0 : 1;
       filterParts.push(
         `[${inputIndex}:a]asetpts=PTS-STARTPTS,volume=${clipAudioVolume.toFixed(3)},adelay=${delayMs}|${delayMs}[${audioLabel}]`
       );
