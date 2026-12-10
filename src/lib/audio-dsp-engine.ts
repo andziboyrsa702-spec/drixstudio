@@ -3,6 +3,8 @@
  * Pure TypeScript Web Audio + offline PCM signal processing utilities.
  */
 
+import { analyzeStereoPcm } from "./audio-engine-pro";
+
 export type WavBitDepth = 16 | 24 | 32;
 export type ExportSampleRate = 44100 | 48000 | 96000;
 
@@ -178,61 +180,21 @@ export function buildSaturationCurve(drive: number, hardClip = false): Float32Ar
  */
 export function measureAudioMetrics(
   left: Float32Array,
-  right?: Float32Array
+  right?: Float32Array,
+  sampleRate = 48000
 ): {
-  lufs: number;
-  peakDb: number;
-  rmsDb: number;
-  phaseCorrelation: number;
-  clipping: boolean;
+  lufs: number; peakDb: number; truePeakDb: number; momentaryLufs: number;
+  shortTermLufs: number; rmsDb: number; phaseCorrelation: number; clipping: boolean;
 } {
-  const n = left.length;
-  if (n === 0) {
-    return { lufs: -70, peakDb: -70, rmsDb: -70, phaseCorrelation: 1, clipping: false };
-  }
-  const r = right && right.length === n ? right : left;
-  let sumSq = 0;
-  let peak = 0;
-  let dot = 0;
-  let magL = 0;
-  let magR = 0;
-  let clipping = false;
-
-  for (let i = 0; i < n; i++) {
-    const lv = left[i];
-    const rv = r[i];
-    const absL = Math.abs(lv);
-    const absR = Math.abs(rv);
-    if (absL > peak) peak = absL;
-    if (absR > peak) peak = absR;
-    if (absL >= 0.99 || absR >= 0.99) clipping = true;
-    sumSq += 0.5 * (lv * lv + rv * rv);
-    dot += lv * rv;
-    magL += lv * lv;
-    magR += rv * rv;
-  }
-
-  const rms = Math.sqrt(sumSq / n);
-  const rmsDb = rms > 1e-6 ? 20 * Math.log10(rms) : -70;
-  const peakDb = peak > 1e-6 ? 20 * Math.log10(peak) : -70;
-  // ITU-R BS.1770 approximate K-weighted offset (-0.691 dB)
-  const lufs = rms > 1e-6 ? -0.691 + 10 * Math.log10(sumSq / n) : -70;
-  const denom = Math.sqrt(magL * magR);
-  const phaseCorrelation = denom > 1e-9 ? Math.max(-1, Math.min(1, dot / denom)) : 1;
-
+  const r = right && right.length === left.length ? right : left;
+  const result = analyzeStereoPcm(left, r, sampleRate);
   return {
-    lufs: Math.max(-70, Math.min(0, lufs)),
-    peakDb: Math.max(-70, Math.min(0, peakDb)),
-    rmsDb: Math.max(-70, Math.min(0, rmsDb)),
-    phaseCorrelation,
-    clipping
+    lufs: result.lufs, peakDb: result.samplePeakDb, truePeakDb: result.truePeakDb,
+    momentaryLufs: result.momentaryLufs, shortTermLufs: result.shortTermLufs,
+    rmsDb: result.rmsDb, phaseCorrelation: result.phaseCorrelation, clipping: result.clipping
   };
 }
 
-/**
- * Measures independent stereo peak and RMS envelopes for responsive console metering.
- * Values are linear amplitudes clamped to the normalized audio range [0, 1].
- */
 export function measureStereoMeter(
   left: Float32Array,
   right: Float32Array
