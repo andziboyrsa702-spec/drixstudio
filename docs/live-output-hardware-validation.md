@@ -1,6 +1,6 @@
 # DRIX STUDIO Live Output — Hardware Validation Plan
 
-Status: implementation checklist only. No hardware or live-ingest validation has been performed from the code-editing session.
+Status: implementation checklist plus opt-in native SDK smoke workflow. No physical receiver/ingest hardware validation is claimed.
 
 ## Required test equipment
 
@@ -12,6 +12,9 @@ Status: implementation checklist only. No hardware or live-ingest validation has
 - A stable wired network plus a separate constrained-network scenario.
 
 ## NDI validation
+
+The repository now includes an opt-in GitHub Actions workflow at `.github/workflows/ndi-hardware.yml`. It requires self-hosted runners labelled `ndi-windows`, `ndi-macos`, or `ndi-linux`, with the official SDK/runtime installed and `NDI_SDK_DIR` configured. Dispatch the workflow for one target to compile the native sender and verify that the NDI runtime initializes. This smoke test does **not** prove that a second physical receiver sees video/audio; complete the receiver checklist below before calling the feature hardware-validated.
+
 
 For each supported operating system:
 
