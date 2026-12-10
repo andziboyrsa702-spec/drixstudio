@@ -827,7 +827,13 @@ async function recoverExpiredJobs() {
     .limit(25);
   if (error) throw new Error(`Could not inspect expired render leases: ${error.message}`);
 
-  for (const staleJob of staleJobs ?? []) {
+  const expiredJobs = (staleJobs ?? []) as Array<{
+    id: string;
+    attempt_count: number;
+    progress: number;
+    updated_at: string;
+  }>;
+  for (const staleJob of expiredJobs) {
     const now = new Date().toISOString();
     const exhausted = staleJob.attempt_count >= 3;
     const { data: recovered, error: recoveryError } = await db
