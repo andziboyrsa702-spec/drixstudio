@@ -13,6 +13,7 @@ const BLOCKED_IPV4_CIDRS: Array<[string, number]> = [
   ["10.0.0.0", 8],
   ["100.64.0.0", 10],
   ["127.0.0.0", 8],
+  ["168.63.129.16", 32],
   ["169.254.0.0", 16],
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
@@ -101,7 +102,12 @@ async function resolvePinnedPublicIpv4(url: URL): Promise<string> {
 
   let records: Array<{ address: string; family: number }>;
   try {
-    records = await lookup(host, { all: true, family: 4, verbatim: true });
+    records = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("DNS lookup timed out.")), 5_000);
+      lookup(host, { all: true, family: 4, verbatim: true })
+        .then(value => { clearTimeout(timer); resolve(value); })
+        .catch(error => { clearTimeout(timer); reject(error); });
+    });
   } catch {
     throw new Error("The camera hostname could not be resolved.");
   }
@@ -186,7 +192,7 @@ async function openCameraStream(
     throw new Error("The camera returned an unsuccessful response.");
   }
 
-  const contentType = (response.headers["content-type"] ?? "multipart/x-mixed-replace; boundary=frame")
+  const contentType = (response.headers["content-type"] ?? "")
     .split(";")[0]
     .trim()
     .toLowerCase();
