@@ -175,6 +175,8 @@ export function VideoEditor({
   const [future, setFuture] = useState<TimelineClip[][]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [waveformCache, setWaveformCache] = useState<Record<string, number[]>>({});
+  const [videoThumbnailCache, setVideoThumbnailCache] = useState<Record<string, string[]>>({});
+  const thumbnailRequestsRef = useRef<Set<string>>(new Set());
 
   const [overlays, setOverlays] = useState<OverlayLayer[]>([]);
   const [musicTracks, setMusicTracks] = useState<AudioTrackClip[]>([]);
@@ -330,6 +332,82 @@ export function VideoEditor({
         });
     }
   }, [clips, waveformCache]);
+
+  // Extract a small filmstrip from real source frames for each unique video asset.
+  // Canvas security/codec failures are intentionally non-fatal: the clip remains usable.
+  useEffect(() => {
+    const sources = new Map<string, string>();
+    for (const clip of clips) {
+      if (clip.url && !videoThumbnailCache[clip.assetId]) sources.set(clip.assetId, clip.url);
+    }
+
+    for (const [assetId, url] of sources) {
+      if (thumbnailRequestsRef.current.has(assetId)) continue;
+      thumbnailRequestsRef.current.add(assetId);
+      const video = document.createElement("video");
+      video.crossOrigin = "anonymous";
+      video.muted = true;
+      video.preload = "auto";
+      video.playsInline = true;
+      let settled = false;
+
+      const finish = (frames: string[]) => {
+        if (settled) return;
+        settled = true;
+        setVideoThumbnailCache(prev => prev[assetId] ? prev : { ...prev, [assetId]: frames });
+        video.removeAttribute("src");
+        video.load();
+      };
+
+      video.onerror = () => finish([]);
+      video.onloadedmetadata = async () => {
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        if (!duration || video.videoWidth < 2 || video.videoHeight < 2) {
+          finish([]);
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = 112;
+        canvas.height = 63;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          finish([]);
+          return;
+        }
+        const samples = Array.from({ length: 5 }, (_, index) =>
+          Math.min(Math.max(0, duration - 0.05), duration * ((index + 0.5) / 5))
+        );
+        const frames: string[] = [];
+        try {
+          for (const time of samples) {
+            await new Promise<void>((resolve, reject) => {
+              const onSeeked = () => { cleanup(); resolve(); };
+              const onError = () => { cleanup(); reject(new Error("Frame seek failed")); };
+              const cleanup = () => {
+                video.removeEventListener("seeked", onSeeked);
+                video.removeEventListener("error", onError);
+              };
+              video.addEventListener("seeked", onSeeked, { once: true });
+              video.addEventListener("error", onError, { once: true });
+              video.currentTime = time;
+              if (Math.abs(video.currentTime - time) < 0.015 && video.readyState >= 2) {
+                cleanup();
+                resolve();
+              }
+            });
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            frames.push(canvas.toDataURL("image/jpeg", 0.58));
+          }
+          finish(frames);
+        } catch {
+          finish([]);
+        }
+      };
+
+      video.src = url;
+      video.load();
+    }
+  }, [clips, videoThumbnailCache]);
 
   const clipOffsets = useMemo(() => clips.map(clip => {
     const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
