@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit false --module NodeNext --moduleResolution NodeNext --target ES2022 --outDir .test-build --allowImportingTsExtensions --rewriteRelativeImportExtensions --esModuleInterop --skipLibCheck src/lib/__tests__/studio-core.test.ts src/lib/__tests__/audio-engine-pro.test.ts src/lib/__tests__/live-proxy-security.test.ts && node --test .test-build/__tests__/studio-core.test.js .test-build/__tests__/audio-engine-pro.test.js .test-build/__tests__/live-proxy-security.test.js",
+    "test": "tsc --noEmit false --module NodeNext --moduleResolution NodeNext --target ES2022 --outDir .test-build --allowImportingTsExtensions --rewriteRelativeImportExtensions --esModuleInterop --skipLibCheck src/lib/__tests__/studio-core.test.ts src/lib/__tests__/audio-engine-pro.test.ts src/lib/__tests__/live-proxy-security.test.ts src/lib/__tests__/timeline-audio-regression.test.ts && node --test .test-build/__tests__/studio-core.test.js .test-build/__tests__/audio-engine-pro.test.js .test-build/__tests__/live-proxy-security.test.js .test-build/__tests__/timeline-audio-regression.test.js",
     "desktop:dev": "npm --prefix desktop run start",
     "desktop:build:win": "npm --prefix desktop run dist:win"
   },
