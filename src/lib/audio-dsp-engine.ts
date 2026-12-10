@@ -217,7 +217,7 @@ function designRlbHighPass(sampleRate: number): BiquadCoefficients {
   };
 }
 
-function applyBiquad(samples: Float32Array, coefficients: BiquadCoefficients): Float64Array {
+function applyBiquad(samples: ArrayLike<number>, coefficients: BiquadCoefficients): Float64Array {
   const output = new Float64Array(samples.length);
   let z1 = 0;
   let z2 = 0;
@@ -233,7 +233,7 @@ function applyBiquad(samples: Float32Array, coefficients: BiquadCoefficients): F
 
 function kWeightChannel(samples: Float32Array, sampleRate: number): Float64Array {
   const shelf = applyBiquad(samples, designHighShelf(sampleRate));
-  return applyBiquad(shelf as unknown as Float32Array, designRlbHighPass(sampleRate));
+  return applyBiquad(shelf, designRlbHighPass(sampleRate));
 }
 
 function blockLoudness(energy: number): number {
