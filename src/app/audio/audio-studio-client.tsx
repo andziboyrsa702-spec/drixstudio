@@ -92,7 +92,11 @@ const DEFAULT_CHANNEL_PROCESSING: ChannelProcessingSettings = {
   compEnabled: false, thresholdDb: -18, ratio: 3, attack: 0.01, release: 0.15, bypass: false
 };
 function connectChannelProcessing(ctx: BaseAudioContext, input: AudioNode, settings?: ChannelProcessingSettings): AudioNode {
-  if (!settings || settings.bypass) return input;
+  if (!settings || settings.bypass || (!settings.eqEnabled && !settings.compEnabled)) {
+    const passthrough = ctx.createGain();
+    input.connect(passthrough);
+    return passthrough;
+  }
   let node = input;
   if (settings.eqEnabled) {
     const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 120; low.gain.value = settings.lowGainDb; node.connect(low); node = low;
@@ -2435,7 +2439,7 @@ export function AudioStudioClient({
               <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
                 <label className="flex items-center gap-2 text-[10px] text-[#aab4c2]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass all inserts on this channel</label>
                 <button type="button" onClick={() => setChannelProcessing(previous => { const next = { ...previous }; delete next[activeTrack.id]; return next; })} className="rounded border border-[#39424f] bg-[#1a2029] px-2.5 py-1.5 text-[10px] text-[#aab4c2] hover:text-white">Reset channel inserts</button>
-                <span className="text-[9px] text-[#718096]">Applied in playback and offline WAV rendering.</span>
+                <span className="text-[9px] text-[#718096]">Applied when playback starts and in offline WAV rendering.</span>
               </div>
             </div>
           );
