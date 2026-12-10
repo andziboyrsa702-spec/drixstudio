@@ -83,6 +83,9 @@ type DawTrack = {
   offset: number;         // timeline start offset (seconds)
   crossfadeSec: number;   // 0..3
   peaks: number[];
+  clipGainDb: number;
+  fadeInSec: number;
+  fadeOutSec: number;
 };
 
 type AutomationPoint = { time: number; value: number };
@@ -300,6 +303,16 @@ export function AudioStudioClient({
   const [metronomeOn, setMetronomeOn] = useState(false);
   const [bpm, setBpm] = useState(120);
   const [playhead, setPlayhead] = useState(0);
+  const [arrangementMarkers, setArrangementMarkers] = useState<{id:string;name:string;time:number}[]>([]);
+  const [markerName,setMarkerName]=useState("Verse");
+  const [compIn,setCompIn]=useState(0);
+  const [compOut,setCompOut]=useState(0);
+  const [compTrackId,setCompTrackId]=useState<string|null>(null);
+  const [referenceTrackId,setReferenceTrackId]=useState<string|null>(null);
+  const [referenceCompare,setReferenceCompare]=useState(false);
+  const referenceSoloSnapshotRef=useRef<Record<string,boolean>|null>(null);
+  const [batchExportIds,setBatchExportIds]=useState<string[]>([]);
+  const [batchExporting,setBatchExporting]=useState(false);
   const [loadingAsset, setLoadingAsset] = useState(false);
   const [recordingMic, setRecordingMic] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
@@ -350,7 +363,7 @@ export function AudioStudioClient({
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
-  const trackNodesRef = useRef<Map<string, { gain: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; clipEnvelope: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
   const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
   const auxReturnNodesRef = useRef<{ delay: DelayNode; feedback: GainNode; delayReturn: GainNode; reverbReturn: GainNode } | null>(null);
 
@@ -475,6 +488,7 @@ export function AudioStudioClient({
           trimEnd: number;
           offset: number;
           crossfadeSec: number;
+          clipGainDb?: number; fadeInSec?: number; fadeOutSec?: number;
         }[];
       };
       if (saved.rackTab) setRackTab(saved.rackTab);
@@ -531,7 +545,8 @@ export function AudioStudioClient({
                 trimEnd: Math.min(st.trimEnd || decoded.duration, decoded.duration),
                 offset: st.offset,
                 crossfadeSec: st.crossfadeSec,
-                peaks: computePeaks(decoded)
+                peaks: computePeaks(decoded),
+                clipGainDb: st.clipGainDb ?? 0, fadeInSec: st.fadeInSec ?? 0, fadeOutSec: st.fadeOutSec ?? 0
               });
             } catch {
               // skip unreadable track
@@ -574,6 +589,7 @@ export function AudioStudioClient({
         pitchSpeed,
         pitchMode,
         formantShift,
+        arrangementMarkers,
         savedTracks: tracks
           .filter(t => t.assetId)
           .map(t => ({
@@ -588,7 +604,7 @@ export function AudioStudioClient({
             trimStart: t.trimStart,
             trimEnd: t.trimEnd,
             offset: t.offset,
-            crossfadeSec: t.crossfadeSec
+            crossfadeSec: t.crossfadeSec, clipGainDb: t.clipGainDb, fadeInSec: t.fadeInSec, fadeOutSec: t.fadeOutSec
           }))
       };
       localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(payload));
@@ -617,6 +633,7 @@ export function AudioStudioClient({
     pitchSpeed,
     pitchMode,
     formantShift,
+    arrangementMarkers,
     tracks,
   ]);
 
@@ -687,7 +704,7 @@ export function AudioStudioClient({
         trimEnd: buffer.duration,
         offset: 0,
         crossfadeSec: 0,
-        peaks: computePeaks(buffer)
+        peaks: computePeaks(buffer), clipGainDb: 0, fadeInSec: 0, fadeOutSec: 0
       };
       setTracks(prev => [...prev, newTrack]);
       setActiveTrackId(id);
@@ -1274,9 +1291,12 @@ export function AudioStudioClient({
       src.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
       const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime);
       channelFxOutput.connect(gain);
+      const clipEnvelope = ctx.createGain();
+      clipEnvelope.gain.value = Math.pow(10, track.clipGainDb / 20);
+      gain.connect(clipEnvelope);
       const automationGain = ctx.createGain();
       automationGain.gain.value = track.volume;
-      gain.connect(automationGain);
+      clipEnvelope.connect(automationGain);
       automationGain.connect(panner);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       const delaySendPre = ctx.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
@@ -1305,9 +1325,18 @@ export function AudioStudioClient({
       const automationStart = ctx.currentTime + delay;
       scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, track.volume, 0, 2);
       scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.mono ? 0 : track.pan, -1, 1);
-      trackNodesRef.current.set(track.id, { gain, automationGain, panner, analyserL, analyserR, inserts, delaySendPre, delaySendPost, reverbSendPre, reverbSendPost, routeGains });
+      trackNodesRef.current.set(track.id, { gain, clipEnvelope, automationGain, panner, analyserL, analyserR, inserts, delaySendPre, delaySendPost, reverbSendPre, reverbSendPost, routeGains });
 
       // Apply smooth crossfade envelope when audible
+      const clipStartAt = ctx.currentTime + delay;
+      const clipGain = Math.pow(10, track.clipGainDb / 20);
+      const fadeIn = Math.min(track.fadeInSec, playLen / 2);
+      const fadeOut = Math.min(track.fadeOutSec, playLen / 2);
+      const elapsedInClip = Math.max(0, offset - track.offset);
+      const remainingClip = Math.max(0, trackEnd - offset);
+      clipEnvelope.gain.setValueAtTime(clipGain * (fadeIn > elapsedInClip && fadeIn > 0 ? elapsedInClip / fadeIn : 1), clipStartAt);
+      if (fadeIn > elapsedInClip + 0.005) clipEnvelope.gain.linearRampToValueAtTime(clipGain, clipStartAt + fadeIn - elapsedInClip);
+      if (fadeOut > 0.005 && remainingClip > fadeOut) { clipEnvelope.gain.setValueAtTime(clipGain, clipStartAt + remainingClip - fadeOut); clipEnvelope.gain.linearRampToValueAtTime(0.0001, clipStartAt + remainingClip); }
       const fade = Math.min(track.crossfadeSec, playLen / 3);
       if (isAudible && fade > 0.005) {
         gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
@@ -1584,9 +1613,16 @@ export function AudioStudioClient({
       pan.pan.value = track.mono ? 0 : track.pan;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
       const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
+      const clipEnvelope = offline.createGain();
+      const clipGain = Math.pow(10, track.clipGainDb / 20);
+      const fadeIn = Math.min(track.fadeInSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
+      const fadeOut = Math.min(track.fadeOutSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
+      clipEnvelope.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : clipGain, singleTrack ? 0 : track.offset);
+      if (fadeIn > 0) clipEnvelope.gain.linearRampToValueAtTime(clipGain, (singleTrack ? 0 : track.offset)+fadeIn);
+      if (fadeOut > 0) { const start=(singleTrack ? 0 : track.offset)+Math.max(0.05,track.trimEnd-track.trimStart); clipEnvelope.gain.setValueAtTime(clipGain,start-fadeOut); clipEnvelope.gain.linearRampToValueAtTime(0.0001,start); }
       const automationGain = offline.createGain();
       automationGain.gain.value = track.volume;
-      fxOutput.connect(g); g.connect(automationGain); automationGain.connect(pan);
+      fxOutput.connect(g); g.connect(clipEnvelope); clipEnvelope.connect(automationGain); automationGain.connect(pan);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       const delaySendPre = offline.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
       const delaySendPost = offline.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
@@ -2294,6 +2330,32 @@ export function AudioStudioClient({
         )}
       </div>
 
+
+      <section className="studio-panel overflow-hidden rounded-md border border-[#39424f]">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-3">
+          <div><div className="text-[13px] font-semibold text-white">Production Workstation</div><div className="text-[10px] text-[#8490a2]">Arrangement · Vocal Comping · Clip Envelopes · Reference · Inserts · Stem Delivery</div></div>
+          <div className="flex flex-wrap items-center gap-2"><input aria-label="Marker name" value={markerName} onChange={e=>setMarkerName(e.target.value)} className="h-8 w-28 rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white"/><button type="button" onClick={()=>setArrangementMarkers(v=>[...v,{id:crypto.randomUUID(),name:markerName.trim()||"Marker",time:playhead}].sort((a,b)=>a.time-b.time))} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">+ Add Marker</button></div>
+        </div>
+        <div className="grid gap-3 p-3 xl:grid-cols-2">
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Arrangement Markers</strong><span className="text-[10px] text-[#8794a7]">{arrangementMarkers.length} MARKERS</span></div>
+            {arrangementMarkers.length===0?<p className="text-[11px] text-[#7f8998]">Add named Intro, Verse, Chorus, Bridge and Outro locations.</p>:<div className="flex flex-wrap gap-1.5">{arrangementMarkers.map(m=><div key={m.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#151b24] px-2 py-1"><button type="button" onClick={()=>{stopPlayback();setPlayhead(m.time);}} className="text-[10px] text-[#dce4ef]">{m.name} · {formatDuration(m.time)}</button><button type="button" onClick={()=>setArrangementMarkers(v=>v.filter(x=>x.id!==m.id))} className="text-[#8b95a5]">×</button></div>)}</div>}
+          </div>
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Vocal Take Comping</strong><span className="text-[10px] text-[#8794a7]">REGION ASSEMBLY</span></div>
+            <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#8e99aa]">In · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compIn} onChange={e=>setCompIn(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-white"/></label><label className="text-[10px] text-[#8e99aa]">Out · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compOut} onChange={e=>setCompOut(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-white"/></label></div>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack||compOut<=compIn||compOut>(activeTrack?.buffer.duration??0)} onClick={()=>{if(!activeTrack)return;const ctx=getAudioContext();const target=tracks.find(t=>t.id===compTrackId);const duration=Math.max(activeTrack.buffer.duration,target?.buffer.duration??0);const merged=ctx.createBuffer(Math.max(activeTrack.buffer.numberOfChannels,target?.buffer.numberOfChannels??1),Math.ceil(duration*activeTrack.buffer.sampleRate),activeTrack.buffer.sampleRate);for(let ch=0;ch<merged.numberOfChannels;ch++){const out=merged.getChannelData(ch);if(target){const old=target.buffer.getChannelData(Math.min(ch,target.buffer.numberOfChannels-1));out.set(old.subarray(0,Math.min(old.length,out.length)));}const input=activeTrack.buffer.getChannelData(Math.min(ch,activeTrack.buffer.numberOfChannels-1));const from=Math.floor(compIn*activeTrack.buffer.sampleRate);const to=Math.min(input.length,Math.floor(compOut*activeTrack.buffer.sampleRate));out.set(input.subarray(from,to),from);}if(target){updateTrack(target.id,{buffer:merged,originalBuffer:merged,trimStart:0,trimEnd:merged.duration,peaks:computePeaks(merged)});}else{const id=crypto.randomUUID();const comp:DawTrack={...activeTrack,id,name:"Vocal Comp",assetId:undefined,buffer:merged,originalBuffer:merged,group:"Vocals",volume:1,pan:0,mono:merged.numberOfChannels===1,muted:false,solo:false,frozen:false,trimStart:0,trimEnd:merged.duration,offset:activeTrack.offset,crossfadeSec:0,clipGainDb:0,fadeInSec:0,fadeOutSec:0,peaks:computePeaks(merged)};setTracks(v=>[...v,comp]);setCompTrackId(id);setActiveTrackId(id);}setStatus("Captured selected take region into Vocal Comp.");}} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] text-white disabled:opacity-40">Capture Region to Comp</button><button type="button" disabled={!activeTrack} onClick={()=>{setCompIn(activeTrack?.trimStart??0);setCompOut(activeTrack?.trimEnd??0);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Use Clip Range</button></div><p className="text-[10px] text-[#7e8999]">Choose a take and region, then capture. Further captures replace only that time range in the same comp.</p>
+          </div>
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Clip Gain & Fade Editor</strong><span className="text-[10px] text-[#8794a7]">{activeTrack?.name??"NO CLIP"}</span></div>
+            {activeTrack?<><label className="block text-[10px] text-[#8e99aa]">Clip Gain · {activeTrack.clipGainDb.toFixed(1)} dB<input type="range" min={-24} max={12} step={0.1} value={activeTrack.clipGainDb} onChange={e=>updateTrack(activeTrack.id,{clipGainDb:Number(e.target.value)})} className="studio-slider w-full"/></label><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#8e99aa]">Fade In · {activeTrack.fadeInSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeInSec} onChange={e=>updateTrack(activeTrack.id,{fadeInSec:Number(e.target.value)})} className="studio-slider w-full"/></label><label className="text-[10px] text-[#8e99aa]">Fade Out · {activeTrack.fadeOutSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeOutSec} onChange={e=>updateTrack(activeTrack.id,{fadeOutSec:Number(e.target.value)})} className="studio-slider w-full"/></label></div></>:<p className="text-[11px] text-[#7f8998]">Select a track to edit clip envelope.</p>}
+          </div>
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Reference Mix A/B</strong><span className="text-[10px] text-[#8794a7]">SOLO / RESTORE</span></div>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack} onClick={()=>{setReferenceTrackId(activeTrack?.id??null);setReferenceCompare(false);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Set Active as Reference</button><button type="button" disabled={!referenceTrackId||!tracks.some(t=>t.id===referenceTrackId)} onClick={()=>{if(!referenceCompare){referenceSoloSnapshotRef.current=Object.fromEntries(tracks.map(t=>[t.id,t.solo]));setTracks(v=>v.map(t=>({...t,solo:t.id===referenceTrackId})));setReferenceCompare(true);}else{const saved=referenceSoloSnapshotRef.current??{};setTracks(v=>v.map(t=>({...t,solo:!!saved[t.id]})));referenceSoloSnapshotRef.current=null;setReferenceCompare(false);}}} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] text-white">{referenceCompare?"Restore Mix":"A/B Reference"}</button></div><p className="text-[10px] text-[#7e8999]">Reference: {tracks.find(t=>t.id===referenceTrackId)?.name??"Not assigned"}. A/B solo restores your previous solo states.</p>
+          </div>
+          <div className="studio-card space-y-2 rounded-md p-3 xl:col-span-2"><div className="flex flex-wrap justify-between"><strong className="text-[12px] text-white">Per-Track Insert Chain & Batch Stem Export</strong><span className="text-[10px] text-[#8794a7]">ORDERED FX · WAV STEMS</span></div>
+            {activeTrack&&<div className="space-y-2 rounded border border-[#303a49] bg-[#111720] p-2"><div className="text-[10px] text-[#cbd5e1]">{activeTrack.name} · INSERTS</div><div className="flex flex-wrap gap-1.5">{(channelFxRacks[activeTrack.id]??DEFAULT_FX_RACK.map(x=>({...x}))).map((slot,idx,slots)=><div key={slot.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#1a222e] px-2 py-1"><label className="flex items-center gap-1 text-[10px] text-white"><input type="checkbox" checked={slot.enabled} onChange={e=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?{...x,enabled:e.target.checked}:x)}))} className="accent-[#ca4a53]"/>{slot.label}</label><button type="button" disabled={idx===0} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx-1]:i===idx-1?slots[idx]:x)}))} className="text-[#9aa6b8] disabled:opacity-30">↑</button><button type="button" disabled={idx===slots.length-1} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx+1]:i===idx+1?slots[idx]:x)}))} className="text-[#9aa6b8] disabled:opacity-30">↓</button></div>)}</div></div>}
+            <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] text-[#8995a6]">Stems:</span>{tracks.map(t=><label key={t.id} className="flex items-center gap-1 rounded border border-[#303a49] px-2 py-1 text-[10px] text-[#cbd5e1]"><input type="checkbox" checked={batchExportIds.includes(t.id)} onChange={e=>setBatchExportIds(v=>e.target.checked?[...v,t.id]:v.filter(id=>id!==t.id))} className="accent-[#ca4a53]"/>{t.name}</label>)}<button type="button" onClick={()=>setBatchExportIds(tracks.map(t=>t.id))} className="text-[10px] text-[#cbd5e1] underline">Select all</button><button type="button" onClick={()=>setBatchExportIds([])} className="text-[10px] text-[#cbd5e1] underline">Clear</button><button type="button" disabled={!batchExportIds.length||batchExporting} onClick={async()=>{setBatchExporting(true);let count=0;try{for(const id of batchExportIds){const track=tracks.find(t=>t.id===id);if(!track)continue;const result=await renderOfflineWav(track);const url=URL.createObjectURL(result.blob);const a=document.createElement("a");a.href=url;a.download=result.filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),15000);count++;await new Promise(resolve=>window.setTimeout(resolve,350));}setStatus("Batch export complete: "+count+" stem files.");}catch(err){setStatus("Batch export stopped after "+count+" files: "+(err instanceof Error?err.message:"Render error"));}finally{setBatchExporting(false);}}} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] text-white disabled:opacity-40">{batchExporting?"Rendering…":"Export "+batchExportIds.length+" Selected Stems"}</button></div>
+          </div>
+        </div>
+      </section>
       {/* PRO DSP CONSOLE RACK TABS */}
       <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
