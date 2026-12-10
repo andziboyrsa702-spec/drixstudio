@@ -372,12 +372,12 @@ export function buildFxChain(
 
       let stage: AudioNode = current;
       const freqs = [380, 760, 1400, 2600];
+      lfo.connect(lfoGain);
       for (const f of freqs) {
         const ap = ctx.createBiquadFilter();
         ap.type = "allpass";
         ap.frequency.value = f;
         ap.Q.value = 1.6;
-        lfo.connect(lfoGain);
         lfoGain.connect(ap.frequency);
         stage.connect(ap);
         stage = ap;
