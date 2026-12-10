@@ -145,7 +145,7 @@ export function analyzeStereoPcm(left: Float32Array, right: Float32Array, sample
 
 export type ProDynamicsSettings = {
   thresholdDb: number; ratio: number; attackMs: number; releaseMs: number; kneeDb: number; makeupDb?: number;
-  gateThresholdDb?: number; gateRangeDb?: number; deEsserFrequency?: number; deEsserReductionDb?: number;
+  gateThresholdDb?: number; gateRangeDb?: number; deEsserFrequency?: number; deEsserReductionDb?: number; deEsserThresholdDb?: number;
   multiband?: boolean; limiterCeilingDb?: number;
 };
 function compressorGainDb(levelDb: number, threshold: number, ratio: number, knee: number): number {
@@ -171,9 +171,12 @@ export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSetti
   const essFreq = clamp(settings.deEsserFrequency ?? 6500, 2000, sampleRate * 0.45);
   const essL = runBiquad(left.subarray(0, n), biquadCoefficients("peaking", sampleRate, essFreq, 1.2, 0));
   const essR = runBiquad(right.subarray(0, n), biquadCoefficients("peaking", sampleRate, essFreq, 1.2, 0));
-  const hpL = runBiquad(left.subarray(0, n), biquadCoefficients("highpass", sampleRate, essFreq * 0.72, 0.8));
-  const hpR = runBiquad(right.subarray(0, n), biquadCoefficients("highpass", sampleRate, essFreq * 0.72, 0.8));
+  const essHigh = biquadCoefficients("highpass", sampleRate, essFreq * 0.72, 0.8);
+  const essLow = biquadCoefficients("lowpass", sampleRate, Math.min(sampleRate * 0.45, essFreq * 1.45), 0.8);
+  const essBandL = runBiquad(runBiquad(left.subarray(0, n), essHigh), essLow);
+  const essBandR = runBiquad(runBiquad(right.subarray(0, n), essHigh), essLow);
   const makeup = amp(settings.makeupDb ?? 0);
+  const essThreshold = settings.deEsserThresholdDb ?? -28;
   let envelope = 0;
   for (let i = 0; i < n; i++) {
     const l = left[i], r = right[i];
@@ -183,10 +186,12 @@ export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSetti
     const level = envelope > EPS ? db(envelope) : -120;
     let gainDb = compressorGainDb(level, threshold, ratio, clamp(settings.kneeDb, 0, 30));
     if (gate !== undefined && level < gate) gainDb += Math.max(gateFloor, (gateFloor * (gate - level) / 18));
-    const essLevel = Math.max(Math.abs(hpL[i]), Math.abs(hpR[i]));
-    const essMix = ess > 0 ? clamp((db(essLevel) - (threshold - 6)) / 18, 0, 1) * ess : 0;
-    const gain = amp(clamp(gainDb - essMix, -96, 18)) * makeup;
-    outL[i] = l * gain; outR[i] = r * gain;
+    const essLevel = Math.max(Math.abs(essBandL[i]), Math.abs(essBandR[i]));
+    const essMix = ess > 0 ? clamp((db(essLevel) - essThreshold) / 18, 0, 1) * ess : 0;
+    const gain = amp(clamp(gainDb, -96, 18)) * makeup;
+    const essGain = amp(-essMix);
+    outL[i] = (l - essBandL[i] + essBandL[i] * essGain) * gain;
+    outR[i] = (r - essBandR[i] + essBandR[i] * essGain) * gain;
   }
   if (settings.multiband) {
     const lowL = runBiquad(outL, biquadCoefficients("highpass", sampleRate, 180, 0.707));
