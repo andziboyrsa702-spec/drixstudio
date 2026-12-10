@@ -3900,7 +3900,7 @@ export function VideoEditor({
                       ))}
                     </div>
                     <div className="relative z-10 truncate bg-gradient-to-r from-black/80 via-black/55 to-transparent text-[11px] font-medium tracking-tight">{String(idx + 1).padStart(2, "0")} · {clip.name}</div>
-                    <div className="font-mono text-[9.5px] text-[#9eb4ca]">{formatDuration(len)} {clip.speed !== 1 ? `· ${clip.speed}×` : ""}</div>
+                    <div className="flex items-center gap-2 font-mono text-[9.5px] text-[#b2c3d5]"><span>{formatDuration(len)} {clip.speed !== 1 ? `· ${clip.speed}×` : ""}</span>{clip.transitionIn !== "none" && <span className="rounded-sm border border-[#d5ad72]/50 bg-[#59452b]/85 px-1 text-[8px] uppercase tracking-wide text-[#f0d5ad]">{clip.transitionIn === "cross-dissolve" ? "DISSOLVE" : "DIP"}</span>}</div>
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} title="Drag to trim In point" data-trim-handle="true" className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                     <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} title="Drag to trim Out point" data-trim-handle="true" className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-white/15 hover:bg-white/75" />
                   </div>
