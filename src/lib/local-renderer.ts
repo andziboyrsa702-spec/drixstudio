@@ -16,7 +16,7 @@ import {
   type TextLayer,
   type TransitionKind
 } from "./types";
-import { getTransitionProgress } from "./timeline-engine";
+import { getTransitionProgress, interpolateKeyframeTransform } from "./timeline-engine";
 
 export type RenderableClip = {
   url: string;
@@ -224,15 +224,16 @@ export async function renderSequenceLocally(
       }
 
       const kf = activeClip.keyframes;
-      const effScale = kf?.enabled
-        ? activeClip.transform.scale + (kf.endScale - activeClip.transform.scale) * progress
-        : activeClip.transform.scale || 100;
-      const effX = kf?.enabled
-        ? activeClip.transform.x + (kf.endX - activeClip.transform.x) * progress
-        : activeClip.transform.x || 0;
-      const effY = kf?.enabled
-        ? activeClip.transform.y + (kf.endY - activeClip.transform.y) * progress
-        : activeClip.transform.y || 0;
+      const keyframed = kf?.enabled
+        ? interpolateKeyframeTransform(
+            { x: activeClip.transform.x, y: activeClip.transform.y, scale: activeClip.transform.scale },
+            { x: kf.endX, y: kf.endY, scale: kf.endScale },
+            progress
+          )
+        : { x: activeClip.transform.x || 0, y: activeClip.transform.y || 0, scale: activeClip.transform.scale || 100 };
+      const effScale = keyframed.scale;
+      const effX = keyframed.x;
+      const effY = keyframed.y;
 
       const transScale =
         activeClip.transitionIn === "zoom-in" && transitionProgress < 1

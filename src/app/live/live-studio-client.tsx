@@ -19,6 +19,7 @@ import {
   Type
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getRtmpReconnectDelayMs } from "@/lib/live-reconnect";
 import { formatDuration } from "@/lib/timecode";
 
 type ProjectOption = { id: string; name: string };
@@ -1133,7 +1134,8 @@ export function LiveStudioClient({
   function scheduleRtmpReconnect(reason: string) {
     if (!rtmpAutoReconnectEnabledRef.current || rtmpReconnectTimerRef.current) return;
     const attempt = rtmpReconnectAttemptsRef.current + 1;
-    if (attempt > 6) {
+    const delayMs = getRtmpReconnectDelayMs(attempt);
+    if (delayMs === null) {
       rtmpAutoReconnectEnabledRef.current = false;
       setRtmpConnectionState("disconnected");
       setRtmpConnectionDetail("Automatic recovery stopped after six attempts. Check the ingest URL and network, then restart manually.");
@@ -1141,7 +1143,6 @@ export function LiveStudioClient({
       return;
     }
     rtmpReconnectAttemptsRef.current = attempt;
-    const delayMs = Math.min(30000, 1000 * (2 ** (attempt - 1)));
     setRtmpConnectionState("reconnecting");
     setRtmpConnectionDetail(`Retry ${attempt}/6 in ${Math.ceil(delayMs / 1000)}s · ${reason}`);
     setStatus(`RTMP reconnecting in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/6)…`);
