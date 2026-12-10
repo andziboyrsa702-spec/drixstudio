@@ -1982,6 +1982,73 @@ export function AudioStudioClient({
         )}
       </div>
 
+      {/* PROFESSIONAL MIXER — dedicated channel-strip view */}
+      <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-[#39424f]" aria-label="Professional audio mixer">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <Sliders className="h-4 w-4 text-[#d66a70]" />
+            <span className="text-[12px] font-semibold tracking-wide text-[#e6eaf0]">MIX CONSOLE</span>
+            <span className="font-mono text-[10px] text-[#8793a3]">{tracks.length} CHANNELS</span>
+          </div>
+          <div className="flex items-center gap-3 font-mono text-[10px] text-[#a5afbd]">
+            <span>PEAK {liveMetrics.peakDb.toFixed(1)} dBFS</span>
+            <span>LOUDNESS {liveMetrics.lufs.toFixed(1)} LUFS</span>
+            <span className={liveMetrics.clipping ? "text-[#f06b70]" : "text-[#76b89a]"}>{liveMetrics.clipping ? "CLIP" : "NO CLIP"}</span>
+          </div>
+        </div>
+        <div className="studio-mixer-scroll overflow-x-auto">
+          <div className="studio-mixer-bank flex min-w-max items-stretch gap-px bg-[#0b0e12] p-px">
+            {tracks.map((track, index) => {
+              const levels = trackLevels[track.id] ?? { left: 0, right: 0 };
+              const peak = Math.max(levels.left, levels.right);
+              const db = peak > 0 ? 20 * Math.log10(peak) : -70;
+              return (
+                <div key={track.id} className={`studio-channel-strip flex w-[116px] shrink-0 flex-col gap-2 border px-2 py-2.5 ${track.id === activeTrack?.id ? "border-[#8d4b52] bg-[#25272d]" : "border-[#303945] bg-[#1b2027]"}`}>
+                  <button type="button" onClick={() => setActiveTrackId(track.id)} className="truncate border-b border-[#39424f] pb-2 text-left">
+                    <span className="block font-mono text-[9px] text-[#8995a5]">CH {String(index + 1).padStart(2, "0")}</span>
+                    <span className="block truncate text-[11px] font-semibold text-[#e6eaf0]" title={track.name}>{track.name}</span>
+                    <span className="block text-[9px] text-[#8995a5]">{track.group}</span>
+                  </button>
+                  <div className="flex h-[138px] items-stretch justify-center gap-1.5 rounded-sm border border-[#303945] bg-[#0a0d11] px-2 py-2">
+                    {(["left", "right"] as const).map(side => (
+                      <div key={side} className="relative flex w-3 flex-col justify-end overflow-hidden rounded-[2px] bg-[#171d23]">
+                        <div className="absolute inset-x-0 top-[12%] h-px bg-[#d7a34e]" />
+                        <div className="absolute inset-x-0 top-[4%] h-px bg-[#c85b60]" />
+                        <div className="w-full rounded-[1px] transition-[height] duration-75" style={{height:`${Math.min(100, (levels[side] ?? 0) * 100)}%`,background:db>-3?"#d45b60":db>-12?"#d0a14e":"#69a98c"}} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-center font-mono text-[10px] tabular-nums text-[#c6ced8]">{db <= -69 ? "−∞" : db.toFixed(1)} dB</div>
+                  <label className="flex flex-col gap-1 text-[9px] text-[#8f9aaa]">
+                    <span className="flex justify-between"><span>GAIN</span><span className="font-mono text-[#dce2ea]">{track.volume > 0 ? (20*Math.log10(track.volume)).toFixed(1) : "−∞"} dB</span></span>
+                    <input aria-label={`${track.name} gain`} type="range" min={0} max={200} value={Math.round(track.volume*100)} onChange={e=>updateTrack(track.id,{volume:Number(e.target.value)/100})} className="studio-slider w-full" />
+                  </label>
+                  <label className="flex flex-col gap-1 text-[9px] text-[#8f9aaa]">
+                    <span className="flex justify-between"><span>PAN</span><span className="font-mono text-[#dce2ea]">{track.pan===0?"C":track.pan<0?`L${Math.round(-track.pan*100)}`:`R${Math.round(track.pan*100)}`}</span></span>
+                    <input aria-label={`${track.name} pan`} type="range" min={-100} max={100} value={Math.round(track.pan*100)} onChange={e=>updateTrack(track.id,{pan:Number(e.target.value)/100})} className="studio-slider w-full" />
+                  </label>
+                  <div className="grid grid-cols-3 gap-1">
+                    <button type="button" aria-pressed={track.muted} onClick={()=>updateTrack(track.id,{muted:!track.muted})} className={`h-6 rounded-sm border font-mono text-[9px] ${track.muted?"border-[#a4434a] bg-[#8e3038] text-white":"border-[#424c59] bg-[#252d37] text-[#b8c1cd]"}`}>M</button>
+                    <button type="button" aria-pressed={track.solo} onClick={()=>updateTrack(track.id,{solo:!track.solo})} className={`h-6 rounded-sm border font-mono text-[9px] ${track.solo?"border-[#b58a43] bg-[#70552b] text-white":"border-[#424c59] bg-[#252d37] text-[#b8c1cd]"}`}>S</button>
+                    <button type="button" onClick={()=>setActiveTrackId(track.id)} className="h-6 rounded-sm border border-[#424c59] bg-[#252d37] font-mono text-[9px] text-[#b8c1cd]">SEL</button>
+                  </div>
+                  <div className="mt-auto border-t border-[#39424f] pt-1 text-center font-mono text-[9px] tracking-wider text-[#8995a5]">STEREO</div>
+                </div>
+              );
+            })}
+            <div className="studio-master-strip flex w-[132px] shrink-0 flex-col gap-2 border border-[#75434a] bg-[#242126] px-2.5 py-2.5">
+              <div className="border-b border-[#594047] pb-2"><span className="block font-mono text-[9px] text-[#d28b91]">OUTPUT</span><span className="block text-[12px] font-bold text-white">MASTER</span><span className="text-[9px] text-[#a58d91]">Stereo bus</span></div>
+              <div className="flex h-[138px] items-stretch justify-center gap-1.5 rounded-sm border border-[#4a3a40] bg-[#090b0e] px-3 py-2">
+                {[0,1].map(side=><div key={side} className="relative flex w-4 flex-col justify-end overflow-hidden rounded-[2px] bg-[#171d23]"><div className="absolute inset-x-0 top-[12%] h-px bg-[#d7a34e]"/><div className="absolute inset-x-0 top-[4%] h-px bg-[#c85b60]"/><div className="w-full" style={{height:`${Math.min(100,Math.max(0,(liveMetrics.peakDb+60)/60*100))}%`,background:liveMetrics.clipping?"#d34c55":"#70ad8d"}}/></div>)}
+              </div>
+              <div className={`text-center font-mono text-[10px] ${liveMetrics.clipping?"text-[#ef7378]":"text-[#dce2ea]"}`}>{liveMetrics.peakDb.toFixed(1)} dBFS</div>
+              <div className="mt-1 space-y-2 border-t border-[#594047] pt-2 font-mono text-[9px] text-[#a99da2]"><div className="flex justify-between"><span>LUFS-I</span><span className="text-white">{liveMetrics.lufs.toFixed(1)}</span></div><div className="flex justify-between"><span>GR</span><span className="text-white">{liveMetrics.grDb.toFixed(1)} dB</span></div><div className="flex justify-between"><span>PHASE</span><span className="text-white">{liveMetrics.phase.toFixed(2)}</span></div></div>
+              <button type="button" onClick={()=>setMastering(s=>({...s,masterLimiter:!s.masterLimiter}))} aria-pressed={mastering.masterLimiter} className={`mt-auto h-6 rounded-sm border font-mono text-[9px] ${mastering.masterLimiter?"border-[#a4434a] bg-[#8e3038] text-white":"border-[#55505a] bg-[#302b32] text-[#c6bbc1]"}`}>LIMITER {mastering.masterLimiter?"ON":"OFF"}</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* PRO DSP CONSOLE RACK TABS */}
       <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
@@ -2112,13 +2179,13 @@ export function AudioStudioClient({
                   if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
                 }}
               >
-                <canvas ref={rtaCanvasRef} width={960} height={165} className="h-[165px] w-full" />
+                <canvas ref={rtaCanvasRef} width={960} height={250} className="h-[250px] w-full" />
                 <div className="absolute bottom-2 right-3 flex items-center gap-3 rounded bg-[#080808]/80 px-2 py-1 text-[9px] uppercase tracking-wider">
                   <span className="flex items-center gap-1 text-[#7dbbd7]"><i className="h-2 w-2 border border-[#7dbbd7]" /> Input</span>
                   <span className="flex items-center gap-1 text-[#d7dbe1]"><i className="h-2 w-2 bg-[#d7dbe1]" /> Output</span>
                 </div>
                 <svg
-                  viewBox="0 0 960 165"
+                  viewBox="0 0 960 250"
                   preserveAspectRatio="none"
                   className="absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)] touch-none overflow-visible"
                   role="group"
@@ -2128,13 +2195,13 @@ export function AudioStudioClient({
                     const x = (Math.log10(freq / 20) / 3) * 960;
                     return (
                       <g key={freq}>
-                        <line x1={x} x2={x} y1="0" y2="165" stroke="#667085" strokeOpacity="0.24" strokeWidth="1" />
+                        <line x1={x} x2={x} y1="0" y2="250" stroke="#667085" strokeOpacity="0.24" strokeWidth="1" />
                         <text x={x + 3} y="12" fill="#8b95a5" fontSize="9">{freq >= 1000 ? `${freq / 1000}k` : freq}</text>
                       </g>
                     );
                   })}
                   {[-15, -10, -5, 0, 5, 10, 15].map(db => {
-                    const y = ((15 - db) / 30) * 165;
+                    const y = ((15 - db) / 30) * 250;
                     return (
                       <g key={db}>
                         <line x1="0" x2="960" y1={y} y2={y} stroke="#667085" strokeOpacity={db === 0 ? 0.5 : 0.2} strokeWidth="1" />
