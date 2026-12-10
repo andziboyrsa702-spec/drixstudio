@@ -183,7 +183,6 @@ function run(command: string, args: string[], timeout = timeoutMs): Promise<stri
     });
     child.on("close", code => {
       clearTimeout(timer);
-      if (activeChild === child) activeChild = null;
       if (code === 0) resolve(stdout);
       else reject(new Error(`${command} exited with code ${code}: ${stderr.slice(-3000)}`));
     });
