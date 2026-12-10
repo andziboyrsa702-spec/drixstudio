@@ -482,69 +482,76 @@ input[type="range"].studio-slider:disabled {
 }
 
 
-/* Hardware-style mixer refinement: retain every control while giving gain its own vertical fader lane. */
+/* Studio One / Cubase Pro hardware mixing console strips */
 .audio-workstation .studio-channel-strip {
-  width: 136px;
-  min-height: 378px;
-  padding: 11px 10px;
-  background: linear-gradient(180deg, #222a34 0%, #1a2028 100%);
-  border-color: #3a4654;
+  width: 158px;
+  min-height: 416px;
+  padding: 10px 10px 11px;
+  background: linear-gradient(180deg, #212731 0%, #181d25 100%);
+  border-color: #36404e;
 }
 .audio-workstation .studio-channel-strip:has(button[aria-pressed="true"]) {
   border-color: #8b5960;
 }
 .audio-workstation .studio-channel-strip > button:first-child {
-  min-height: 44px;
-  border-bottom-color: #46515f;
+  min-height: 46px;
+  border-bottom-color: #3a4453;
 }
-.audio-workstation .studio-channel-strip .studio-mixer-fader {
+.audio-workstation .studio-mixer-fader {
   -webkit-appearance: none;
   appearance: none;
   writing-mode: vertical-lr;
   direction: rtl;
-  width: 22px;
-  height: 116px;
-  margin: 3px auto 5px;
+  width: 24px;
+  height: 152px;
+  margin: 0 auto;
   padding: 0;
-  border: 1px solid #36414e;
+  border: 1px solid #303a47;
   border-radius: 3px;
-  background: linear-gradient(90deg, #0b1016, #202833 48%, #0b1016);
+  background: linear-gradient(90deg, #0b0f14 0%, #1c242e 45%, #070a0e 50%, #1c242e 55%, #0b0f14 100%);
   accent-color: #c65a63;
   cursor: ns-resize;
   touch-action: pan-x;
 }
-.audio-workstation .studio-channel-strip .studio-mixer-fader::-webkit-slider-thumb {
+.audio-workstation .studio-mixer-fader::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 28px;
-  height: 13px;
-  border: 1px solid #d4d9df;
+  height: 14px;
+  border: 1px solid #cfd6df;
   border-radius: 2px;
-  background: linear-gradient(180deg, #f1f3f5 0%, #9da6b1 48%, #e0e4e8 100%);
-  box-shadow: 0 1px 3px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.75);
+  background: linear-gradient(180deg, #f3f5f8 0%, #96a0ac 46%, #454d58 50%, #dce1e8 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   cursor: ns-resize;
 }
-.audio-workstation .studio-channel-strip .studio-mixer-fader::-moz-range-thumb {
+.audio-workstation .studio-mixer-fader::-moz-range-thumb {
   width: 28px;
-  height: 13px;
-  border: 1px solid #d4d9df;
+  height: 14px;
+  border: 1px solid #cfd6df;
   border-radius: 2px;
-  background: linear-gradient(180deg, #f1f3f5 0%, #9da6b1 48%, #e0e4e8 100%);
-  box-shadow: 0 1px 3px rgba(0,0,0,.75);
+  background: linear-gradient(180deg, #f3f5f8 0%, #96a0ac 46%, #454d58 50%, #dce1e8 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
   cursor: ns-resize;
 }
-.audio-workstation .studio-channel-strip .studio-mixer-fader:focus-visible {
+.audio-workstation .studio-mixer-fader:focus-visible {
   outline: 2px solid #df858b;
   outline-offset: 3px;
 }
-.audio-workstation .studio-channel-strip .studio-mixer-fader:disabled { opacity: .4; }
+.audio-workstation .studio-mixer-fader:disabled { opacity: 0.4; }
 .audio-workstation .studio-master-strip {
-  width: 154px;
-  min-height: 378px;
-  background: linear-gradient(180deg, #2b252b 0%, #211d23 100%);
+  width: 186px;
+  min-height: 416px;
+  padding: 10px 11px 11px;
+  background: linear-gradient(180deg, #2b232a 0%, #1e191f 100%);
+  border-color: #70434b;
 }
-.audio-workstation .studio-channel-strip label { font-size: 10px; }
+.audio-workstation .studio-master-strip .studio-mixer-fader::-webkit-slider-thumb {
+  border-color: #f0b9be;
+  background: linear-gradient(180deg, #f39ca3 0%, #b8424c 48%, #6d1f26 52%, #df7a82 100%);
+}
+.audio-workstation .studio-channel-strip label { font-size: 10.5px; }
 .audio-workstation .studio-channel-strip input[aria-label$=" pan"] { accent-color: #8da9c5; }
 @media (max-width: 900px) {
-  .audio-workstation .studio-channel-strip { width: 132px; }
+  .audio-workstation .studio-channel-strip { width: 148px; }
+  .audio-workstation .studio-master-strip { width: 172px; }
 }
