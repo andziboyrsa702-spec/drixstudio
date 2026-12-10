@@ -137,7 +137,8 @@ if (!supabaseUrl || !serviceKey || !workerId) {
   throw new Error("SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and WORKER_ID are required.");
 }
 
-const workerLeaseId = workerId.slice(0, 150) + ":" + randomUUID();
+const workerAttemptId = randomUUID();
+const workerLeaseId = workerId.slice(0, 150) + ":" + workerAttemptId;
 const db = createClient(supabaseUrl, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
   realtime: { transport: WebSocket as never }
@@ -155,6 +156,7 @@ let activeJobId: string | null = null;
 let lastSuccessfulPollAt = 0;
 let lastSuccessfulDbActivityAt = 0;
 let lastQueueError: string | null = null;
+let lastRecoverySweepAt = 0;
 
 function numberEnv(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -761,7 +763,7 @@ async function renderJob(job: RenderJob) {
       throw new Error("The rendered export exceeds the output size limit.");
     }
 
-    const objectPath = `${job.project_id}/${job.id}.mp4`;
+    const objectPath = `${job.project_id}/${job.id}-${workerAttemptId}.mp4`;
     const uploadUrl = new URL(
       `/storage/v1/object/${job.output_bucket}/${objectPath.split("/").map(encodeURIComponent).join("/")}`,
       supabaseUrl
@@ -811,7 +813,55 @@ async function renderJob(job: RenderJob) {
   }
 }
 
+async function recoverExpiredJobs() {
+  if (Date.now() - lastRecoverySweepAt < 60_000) return;
+  lastRecoverySweepAt = Date.now();
+
+  const staleBefore = new Date(Date.now() - 15 * 60_000).toISOString();
+  const { data: staleJobs, error } = await db
+    .from("render_jobs")
+    .select("id, attempt_count, progress, updated_at")
+    .eq("status", "running")
+    .lt("updated_at", staleBefore)
+    .order("updated_at", { ascending: true })
+    .limit(25);
+  if (error) throw new Error(`Could not inspect expired render leases: ${error.message}`);
+
+  for (const staleJob of staleJobs ?? []) {
+    const now = new Date().toISOString();
+    const exhausted = staleJob.attempt_count >= 3;
+    const { data: recovered, error: recoveryError } = await db
+      .from("render_jobs")
+      .update({
+        status: exhausted ? "failed" : "queued",
+        progress: exhausted ? staleJob.progress : 0,
+        worker_job_id: null,
+        started_at: null,
+        finished_at: exhausted ? now : null,
+        error_message: exhausted
+          ? "The render worker stopped responding after the retry limit."
+          : "The previous render worker stopped responding. The job was returned to the queue.",
+        updated_at: now
+      })
+      .eq("id", staleJob.id)
+      .eq("status", "running")
+      .eq("updated_at", staleJob.updated_at)
+      .select("id")
+      .maybeSingle();
+
+    if (recoveryError) throw new Error(`Could not recover an expired render job: ${recoveryError.message}`);
+    if (recovered) {
+      console.warn(JSON.stringify({
+        event: exhausted ? "render_job_retry_limit_reached" : "render_job_requeued_after_lease_expiry",
+        jobId: staleJob.id,
+        attemptCount: staleJob.attempt_count
+      }));
+    }
+  }
+}
+
 async function poll() {
+  await recoverExpiredJobs();
   const { data, error } = await db.rpc("claim_render_job", { p_worker_id: workerLeaseId }).maybeSingle();
   if (error) throw new Error(`Queue claim failed: ${error.message}`);
   lastSuccessfulPollAt = Date.now();
