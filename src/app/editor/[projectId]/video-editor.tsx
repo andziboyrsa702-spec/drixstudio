@@ -100,7 +100,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
+import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement, quantizeTimelineTime } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -515,8 +515,8 @@ export function VideoEditor({
   // The sequence playhead is independent of clip selection so scrubbing across
   // clips and gaps never derives its position from stale media-element state.
   const sequenceTime = useMemo(
-    () => Math.min(sequenceDuration, Math.max(0, sequencePlayhead)),
-    [sequenceDuration, sequencePlayhead]
+    () => Math.min(sequenceDuration, quantizeTimelineTime(Math.max(0, sequencePlayhead), fps)),
+    [fps, sequenceDuration, sequencePlayhead]
   );
 
   // The sequence clock, not an individual clip element, owns transport time.
