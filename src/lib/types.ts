@@ -101,6 +101,7 @@ export type ClipKeyframes = {
   endScale: number;
   endX: number;
   endY: number;
+  endOpacity: number;
 };
 
 export type TimelineVersionSnapshot = {
@@ -313,7 +314,8 @@ export const DEFAULT_KEYFRAMES: ClipKeyframes = {
   enabled: false,
   endScale: 115,
   endX: 0,
-  endY: 0
+  endY: 0,
+  endOpacity: 100
 };
 
 export const DEFAULT_TRANSFORM: ClipTransform = {

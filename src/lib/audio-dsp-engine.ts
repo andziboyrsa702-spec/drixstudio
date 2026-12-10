@@ -173,24 +173,181 @@ export function buildSaturationCurve(drive: number, hardClip = false): Float32Ar
   return curve;
 }
 
+type BiquadCoefficients = {
+  b0: number;
+  b1: number;
+  b2: number;
+  a1: number;
+  a2: number;
+};
+
+function designHighShelf(sampleRate: number): BiquadCoefficients {
+  const frequency = 1681.974450955533;
+  const gainDb = 3.999843853973347;
+  const q = 0.7071752369554196;
+  const a = Math.pow(10, gainDb / 40);
+  const w0 = (2 * Math.PI * frequency) / sampleRate;
+  const cos = Math.cos(w0);
+  const sin = Math.sin(w0);
+  const alpha = sin / (2 * q);
+  const beta = 2 * Math.sqrt(a) * alpha;
+  const a0 = (a + 1) - (a - 1) * cos + beta;
+  return {
+    b0: (a * ((a + 1) + (a - 1) * cos + beta)) / a0,
+    b1: (-2 * a * ((a - 1) + (a + 1) * cos)) / a0,
+    b2: (a * ((a + 1) + (a - 1) * cos - beta)) / a0,
+    a1: (2 * ((a - 1) - (a + 1) * cos)) / a0,
+    a2: ((a + 1) - (a - 1) * cos - beta) / a0
+  };
+}
+
+function designRlbHighPass(sampleRate: number): BiquadCoefficients {
+  const frequency = 38.13547087602444;
+  const q = 0.5003270373238773;
+  const w0 = (2 * Math.PI * frequency) / sampleRate;
+  const cos = Math.cos(w0);
+  const alpha = Math.sin(w0) / (2 * q);
+  const a0 = 1 + alpha;
+  return {
+    b0: ((1 + cos) / 2) / a0,
+    b1: (-(1 + cos)) / a0,
+    b2: ((1 + cos) / 2) / a0,
+    a1: (-2 * cos) / a0,
+    a2: (1 - alpha) / a0
+  };
+}
+
+function applyBiquad(samples: ArrayLike<number>, coefficients: BiquadCoefficients): Float64Array {
+  const output = new Float64Array(samples.length);
+  let z1 = 0;
+  let z2 = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const input = Number.isFinite(samples[i]) ? samples[i] : 0;
+    const value = coefficients.b0 * input + z1;
+    z1 = coefficients.b1 * input - coefficients.a1 * value + z2;
+    z2 = coefficients.b2 * input - coefficients.a2 * value;
+    output[i] = Number.isFinite(value) ? value : 0;
+  }
+  return output;
+}
+
+function kWeightChannel(samples: Float32Array, sampleRate: number): Float64Array {
+  const shelf = applyBiquad(samples, designHighShelf(sampleRate));
+  return applyBiquad(shelf, designRlbHighPass(sampleRate));
+}
+
+function blockLoudness(energy: number): number {
+  return energy > 0 ? -0.691 + 10 * Math.log10(energy) : -70;
+}
+
 /**
- * Computes approximate K-weighted LUFS, True-Peak dBFS, and Stereo Phase Correlation (-1..+1).
+ * Measures K-weighted integrated loudness using 400 ms blocks, 75% overlap,
+ * the -70 LUFS absolute gate, and the -10 LU relative gate.
+ * Short buffers are measured as a single momentary block for live metering.
+ */
+export function measureIntegratedLoudness(
+  channels: Float32Array[],
+  sampleRate = 48000
+): number {
+  const validChannels = channels.filter(channel => channel.length > 0);
+  if (validChannels.length === 0) return -70;
+  const length = Math.min(...validChannels.map(channel => channel.length));
+  if (length === 0) return -70;
+  const safeSampleRate = Number.isFinite(sampleRate) && sampleRate >= 8000 ? sampleRate : 48000;
+  const weighted = validChannels.map(channel =>
+    kWeightChannel(channel.subarray(0, length), safeSampleRate)
+  );
+  const blockLength = Math.max(1, Math.round(safeSampleRate * 0.4));
+  const hopLength = Math.max(1, Math.round(blockLength * 0.25));
+  const starts: number[] = [];
+  if (length <= blockLength) {
+    starts.push(0);
+  } else {
+    for (let start = 0; start + blockLength <= length; start += hopLength) starts.push(start);
+    const finalStart = length - blockLength;
+    if (starts[starts.length - 1] !== finalStart) starts.push(finalStart);
+  }
+
+  const blockSize = length <= blockLength ? length : blockLength;
+  const energies = starts.map(start => {
+    let energy = 0;
+    for (const channel of weighted) {
+      for (let i = start; i < start + blockSize; i++) energy += channel[i] * channel[i];
+    }
+    return energy / blockSize;
+  });
+  const absoluteGated = energies.filter(energy => blockLoudness(energy) >= -70);
+  if (absoluteGated.length === 0) return -70;
+  const preliminaryEnergy = absoluteGated.reduce((sum, energy) => sum + energy, 0) / absoluteGated.length;
+  const relativeGate = Math.max(-70, blockLoudness(preliminaryEnergy) - 10);
+  const relativeGated = absoluteGated.filter(energy => blockLoudness(energy) >= relativeGate);
+  if (relativeGated.length === 0) return -70;
+  const integratedEnergy = relativeGated.reduce((sum, energy) => sum + energy, 0) / relativeGated.length;
+  return Math.max(-70, Math.min(0, blockLoudness(integratedEnergy)));
+}
+
+function sinc(value: number): number {
+  if (Math.abs(value) < 1e-8) return 1;
+  const angle = Math.PI * value;
+  return Math.sin(angle) / angle;
+}
+
+/**
+ * Estimates inter-sample peak with 4x windowed-sinc oversampling.
+ * This is a practical browser-side estimate, not a broadcast compliance certificate.
+ */
+export function measureTruePeak(channels: Float32Array[], oversample = 4): number {
+  const factor = Number.isFinite(oversample) ? Math.max(2, Math.min(8, Math.round(oversample))) : 4;
+  const halfWidth = 12;
+  let peak = 0;
+  for (const channel of channels) {
+    for (let sample = 0; sample < channel.length; sample++) {
+      const center = Number.isFinite(channel[sample]) ? channel[sample] : 0;
+      peak = Math.max(peak, Math.abs(center));
+      for (let phase = 1; phase < factor; phase++) {
+        const time = sample + phase / factor;
+        const base = Math.floor(time);
+        let weighted = 0;
+        let weightSum = 0;
+        for (let tap = base - halfWidth + 1; tap <= base + halfWidth; tap++) {
+          if (tap < 0 || tap >= channel.length) continue;
+          const distance = time - tap;
+          const normalized = distance / halfWidth;
+          if (Math.abs(normalized) >= 1) continue;
+          const window = 0.42 + 0.5 * Math.cos(Math.PI * normalized) + 0.08 * Math.cos(2 * Math.PI * normalized);
+          const weight = sinc(distance) * window;
+          weighted += (Number.isFinite(channel[tap]) ? channel[tap] : 0) * weight;
+          weightSum += weight;
+        }
+        if (Math.abs(weightSum) > 1e-9) peak = Math.max(peak, Math.abs(weighted / weightSum));
+      }
+    }
+  }
+  return peak;
+}
+
+/**
+ * Computes K-weighted gated loudness, sample peak, estimated true peak,
+ * RMS, and stereo phase correlation.
  */
 export function measureAudioMetrics(
   left: Float32Array,
-  right?: Float32Array
+  right?: Float32Array,
+  sampleRate = 48000
 ): {
   lufs: number;
   peakDb: number;
+  truePeakDb: number;
   rmsDb: number;
   phaseCorrelation: number;
   clipping: boolean;
 } {
   const n = left.length;
   if (n === 0) {
-    return { lufs: -70, peakDb: -70, rmsDb: -70, phaseCorrelation: 1, clipping: false };
+    return { lufs: -70, peakDb: -70, truePeakDb: -70, rmsDb: -70, phaseCorrelation: 1, clipping: false };
   }
-  const r = right && right.length === n ? right : left;
+  const hasRight = Boolean(right && right.length === n);
+  const r = hasRight ? right as Float32Array : left;
   let sumSq = 0;
   let peak = 0;
   let dot = 0;
@@ -199,14 +356,13 @@ export function measureAudioMetrics(
   let clipping = false;
 
   for (let i = 0; i < n; i++) {
-    const lv = left[i];
-    const rv = r[i];
+    const lv = Number.isFinite(left[i]) ? left[i] : 0;
+    const rv = Number.isFinite(r[i]) ? r[i] : 0;
     const absL = Math.abs(lv);
     const absR = Math.abs(rv);
-    if (absL > peak) peak = absL;
-    if (absR > peak) peak = absR;
+    peak = Math.max(peak, absL, absR);
     if (absL >= 0.99 || absR >= 0.99) clipping = true;
-    sumSq += 0.5 * (lv * lv + rv * rv);
+    sumSq += hasRight ? 0.5 * (lv * lv + rv * rv) : lv * lv;
     dot += lv * rv;
     magL += lv * lv;
     magR += rv * rv;
@@ -215,14 +371,16 @@ export function measureAudioMetrics(
   const rms = Math.sqrt(sumSq / n);
   const rmsDb = rms > 1e-6 ? 20 * Math.log10(rms) : -70;
   const peakDb = peak > 1e-6 ? 20 * Math.log10(peak) : -70;
-  // ITU-R BS.1770 approximate K-weighted offset (-0.691 dB)
-  const lufs = rms > 1e-6 ? -0.691 + 10 * Math.log10(sumSq / n) : -70;
+  const truePeak = measureTruePeak(hasRight ? [left, r] : [left], 4);
+  const truePeakDb = truePeak > 1e-6 ? 20 * Math.log10(truePeak) : -70;
+  const lufs = measureIntegratedLoudness(hasRight ? [left, r] : [left], sampleRate);
   const denom = Math.sqrt(magL * magR);
   const phaseCorrelation = denom > 1e-9 ? Math.max(-1, Math.min(1, dot / denom)) : 1;
 
   return {
-    lufs: Math.max(-70, Math.min(0, lufs)),
+    lufs,
     peakDb: Math.max(-70, Math.min(0, peakDb)),
+    truePeakDb: Math.max(-70, Math.min(6, truePeakDb)),
     rmsDb: Math.max(-70, Math.min(0, rmsDb)),
     phaseCorrelation,
     clipping

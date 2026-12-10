@@ -16,7 +16,9 @@ import {
   type TextLayer,
   type TransitionKind
 } from "./types";
-import { getTransitionProgress } from "./timeline-engine";
+import { evaluateClipMotion, getTransitionProgress } from "./timeline-engine";
+import { resolveApprovedFontFamily } from "./font-policy";
+import { applyChromaKeyToRgba } from "./chroma-key";
 
 export type RenderableClip = {
   url: string;
@@ -223,16 +225,10 @@ export async function renderSequenceLocally(
         ctx.restore();
       }
 
-      const kf = activeClip.keyframes;
-      const effScale = kf?.enabled
-        ? activeClip.transform.scale + (kf.endScale - activeClip.transform.scale) * progress
-        : activeClip.transform.scale || 100;
-      const effX = kf?.enabled
-        ? activeClip.transform.x + (kf.endX - activeClip.transform.x) * progress
-        : activeClip.transform.x || 0;
-      const effY = kf?.enabled
-        ? activeClip.transform.y + (kf.endY - activeClip.transform.y) * progress
-        : activeClip.transform.y || 0;
+      const motion = evaluateClipMotion(activeClip.transform, activeClip.keyframes, progress);
+      const effScale = motion.scale;
+      const effX = motion.x;
+      const effY = motion.y;
 
       const transScale =
         activeClip.transitionIn === "zoom-in" && transitionProgress < 1
@@ -247,7 +243,7 @@ export async function renderSequenceLocally(
       const drawW = vw * baseScale * userScale;
       const drawH = vh * baseScale * userScale;
 
-      let fadeAlpha = (activeClip.transform.opacity ?? 100) / 100;
+      let fadeAlpha = motion.opacity / 100;
       if (activeClip.transitionIn === "dip-to-black") {
         fadeAlpha *= transitionProgress;
       } else if (activeClip.transitionIn === "cross-dissolve" && transitionCanvas) {
@@ -290,26 +286,15 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Real pixel-level Chroma Key removal (green/blue screen)
+    // Soft alpha-matte Chroma Key removal (green/blue screen).
     if (activeClip.chromaKey?.enabled) {
-      const hex = activeClip.chromaKey.color.replace("#", "");
-      const kr = parseInt(hex.slice(0, 2) || "00", 16);
-      const kg = parseInt(hex.slice(2, 4) || "b1", 16);
-      const kb = parseInt(hex.slice(4, 6) || "40", 16);
-      const maxDist = Math.max(15, (activeClip.chromaKey.similarity ?? 0.22) * 255);
       const imgData = ctx.getImageData(0, 0, width, height);
-      const px = imgData.data;
-      for (let i = 0; i < px.length; i += 4) {
-        const dr = px[i] - kr;
-        const dg = px[i + 1] - kg;
-        const db = px[i + 2] - kb;
-        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-        if (dist < maxDist) {
-          px[i] = 16;
-          px[i + 1] = 16;
-          px[i + 2] = 18;
-        }
-      }
+      applyChromaKeyToRgba(
+        imgData.data,
+        activeClip.chromaKey.color,
+        activeClip.chromaKey.similarity ?? 0.22,
+        activeClip.chromaKey.blend ?? 0.08
+      );
       ctx.putImageData(imgData, 0, 0);
     }
 
@@ -351,7 +336,7 @@ export async function renderSequenceLocally(
         }
         if (shape.label) {
           ctx.fillStyle = shape.textColor || "#ffffff";
-          ctx.font = `700 ${Math.round(Math.max(16, sh * 0.44))}px Manrope, Inter, sans-serif`;
+          ctx.font = `700 ${Math.round(Math.max(16, sh * 0.44))}px "DM Sans"`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(shape.label, sx + sw / 2, sy + sh / 2, sw - 16);
@@ -385,7 +370,7 @@ export async function renderSequenceLocally(
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
       ctx.translate(cx, cy);
       ctx.scale(animScale, animScale);
-      ctx.font = `700 ${pxSize}px ${layer.fontFamily || "Manrope, sans-serif"}`;
+      ctx.font = `700 ${pxSize}px "${resolveApprovedFontFamily(layer.fontFamily)}"`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const metrics = ctx.measureText(layer.text);
@@ -407,7 +392,7 @@ export async function renderSequenceLocally(
       ctx.fillStyle = layer.color || "#ffffff";
       ctx.fillText(layer.text, 0, 0);
       if (layer.subtitle) {
-        ctx.font = `500 ${Math.round(pxSize * 0.55)}px ${layer.fontFamily || "Manrope, sans-serif"}`;
+        ctx.font = `500 ${Math.round(pxSize * 0.55)}px "${resolveApprovedFontFamily(layer.fontFamily)}"`;
         ctx.fillStyle = "rgba(255,255,255,0.85)";
         ctx.fillText(layer.subtitle, 0, pxSize * 0.85);
       }
@@ -418,7 +403,7 @@ export async function renderSequenceLocally(
     if (cue && cue.text.trim()) {
       ctx.save();
       const pxSize = Math.round(((captionStyle.fontSize || 18) / 18) * Math.max(24, height * 0.038));
-      ctx.font = `700 ${pxSize}px Manrope, Inter, -apple-system, sans-serif`;
+      ctx.font = `700 ${pxSize}px "DM Sans"`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const label = (cue.speaker ? `${cue.speaker}: ` : "") + cue.text;

@@ -29,8 +29,11 @@ import {
   midiToNoteName,
   quantizeMidiToScale
 } from "../pitch-dsp.ts";
-import { encodeWavWithFormat, measureAudioMetrics, measureStereoMeter } from "../audio-dsp-engine.ts";
-import { getActiveTimelineItems, getTransitionProgress, resolveTimelineSchedule } from "../timeline-engine.ts";
+import { encodeWavWithFormat, measureAudioMetrics, measureIntegratedLoudness, measureStereoMeter, measureTruePeak } from "../audio-dsp-engine.ts";
+import { evaluateClipMotion, getActiveTimelineItems, getTopmostActiveTimelineItems, getTransitionProgress, quantizeTimelineTime, resolveTimelineSchedule } from "../timeline-engine.ts";
+import { framesToSeconds, normalizeFrameRate, quantizeSecondsToFrame, secondsToFrames } from "../frame-clock.ts";
+import { applyChromaKeyToRgba } from "../chroma-key.ts";
+import { APPROVED_FONT_FAMILIES, resolveApprovedFontFamily } from "../font-policy.ts";
 
 test("encodeProjectDescription and parseProjectDescription round-trip cleanly", () => {
   const encoded = encodeProjectDescription("Season 2 Premiere", {
@@ -259,4 +262,113 @@ test("speed curves, blur effects, and synthesized WAV SFX produce valid values",
   assert.ok(blob.size > 44);
   const head = new TextDecoder().decode(new Uint8Array(await blob.slice(0, 4).arrayBuffer()));
   assert.equal(head, "RIFF");
+});
+
+
+test("timeline clock quantizes sequence time to the project frame grid", () => {
+  assert.equal(quantizeTimelineTime(1.001, 30), 1);
+  assert.equal(quantizeTimelineTime(1.01, 30), 1);
+  assert.equal(quantizeTimelineTime(1.02, 25), 1.04);
+  assert.equal(quantizeTimelineTime(0.5 / 24, 24), 1 / 24);
+  assert.equal(quantizeTimelineTime(-1, 30), 0);
+  assert.equal(quantizeTimelineTime(Number.NaN, 30), 0);
+  assert.equal(quantizeTimelineTime(1, 0), 1);
+});
+
+test("canvas typography accepts only the four approved font families", () => {
+  assert.deepEqual(APPROVED_FONT_FAMILIES, ["SF Pro", "Clash Grotesk", "Poppins", "DM Sans"]);
+  assert.equal(resolveApprovedFontFamily("Poppins"), "Poppins");
+  assert.equal(resolveApprovedFontFamily("  clash grotesk "), "Clash Grotesk");
+  assert.equal(resolveApprovedFontFamily("SF Pro Text"), "SF Pro");
+  assert.equal(resolveApprovedFontFamily("Manrope"), "DM Sans");
+  assert.equal(resolveApprovedFontFamily(undefined), "DM Sans");
+});
+
+
+test("frame-clock conversions handle common and fractional project rates", () => {
+  assert.equal(normalizeFrameRate(0), 30);
+  assert.equal(normalizeFrameRate(Number.NaN), 30);
+  assert.equal(normalizeFrameRate(300), 240);
+  assert.equal(secondsToFrames(1.5, 24), 36);
+  assert.equal(framesToSeconds(36, 24), 1.5);
+  assert.equal(quantizeSecondsToFrame(1.001, 23.976), 24 / 23.976);
+});
+
+
+test("K-weighted loudness gate and oversampled true-peak meter handle silence and tone", () => {
+  const silence = new Float32Array(48000);
+  assert.equal(measureIntegratedLoudness([silence], 48000), -70);
+  assert.equal(measureTruePeak([silence]), 0);
+
+  const left = new Float32Array(48000);
+  const right = new Float32Array(48000);
+  for (let i = 0; i < left.length; i++) {
+    const sample = 0.5 * Math.sin((2 * Math.PI * 1000 * i) / 48000);
+    left[i] = sample;
+    right[i] = sample;
+  }
+  const metrics = measureAudioMetrics(left, right, 48000);
+  assert.ok(metrics.lufs > -10 && metrics.lufs < -5, "Expected gated K-weighted loudness for a 1 kHz tone");
+  assert.ok(metrics.truePeakDb >= metrics.peakDb - 0.05);
+  assert.ok(metrics.truePeakDb < 0);
+  assert.equal(metrics.clipping, false);
+});
+
+
+test("chroma key creates a soft alpha matte without replacing keyed RGB values", () => {
+  const pixels = new Uint8ClampedArray([
+    0, 255, 0, 255,
+    0, 245, 0, 255,
+    255, 0, 0, 255
+  ]);
+  applyChromaKeyToRgba(pixels, "#00ff00", 0.22, 0.08);
+  assert.equal(pixels[3], 0, "Exact key colour should become transparent");
+  assert.ok(pixels[7] < 255, "Near-key colour should receive a softened alpha");
+  assert.equal(pixels[11], 255, "Unrelated foreground colour should remain opaque");
+  assert.equal(pixels[0], 0, "Keying must preserve source RGB values");
+});
+
+test("chroma key safely ignores invalid colours and malformed buffers", () => {
+  const invalidColour = new Uint8ClampedArray([1, 2, 3, 255]);
+  applyChromaKeyToRgba(invalidColour, "green", 0.2, 0.1);
+  assert.deepEqual([...invalidColour], [1, 2, 3, 255]);
+  const malformed = new Uint8ClampedArray([1, 2, 3]);
+  applyChromaKeyToRgba(malformed, "#00ff00", 0.2, 0.1);
+  assert.deepEqual([...malformed], [1, 2, 3]);
+});
+
+
+test("topmost timeline selection resolves one visible clip per video track", () => {
+  const schedule = resolveTimelineSchedule([
+    { id: "v1-base", trackId: "V1" as const, startTime: 0, duration: 5 },
+    { id: "v1-later", trackId: "V1" as const, startTime: 2, duration: 2 },
+    { id: "v2-overlay", trackId: "V2" as const, startTime: 1, duration: 4 },
+    { id: "v3-top", trackId: "V3" as const, startTime: 3, duration: 2 }
+  ]);
+
+  assert.deepEqual(
+    getTopmostActiveTimelineItems(schedule, 3.5).map(item => item.id),
+    ["v1-later", "v2-overlay", "v3-top"]
+  );
+  assert.deepEqual(
+    getTopmostActiveTimelineItems(schedule, 3.5, ["V1", "V3"]).map(item => item.id),
+    ["v1-later", "v3-top"]
+  );
+  assert.deepEqual(
+    getTopmostActiveTimelineItems(schedule, 4.5).map(item => item.id),
+    ["v1-base", "v2-overlay", "v3-top"]
+  );
+  assert.deepEqual(getTopmostActiveTimelineItems(schedule, 8), []);
+});
+
+
+test("shared clip motion interpolation clamps progress and preserves static transforms", () => {
+  const transform = { scale: 100, x: -10, y: 4, opacity: 80 };
+  const keyframes = { enabled: true, endScale: 150, endX: 30, endY: -6, endOpacity: 20 };
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 0), { scale: 100, x: -10, y: 4, opacity: 80 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 0.5), { scale: 125, x: 10, y: -1, opacity: 50 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 1), { scale: 150, x: 30, y: -6, opacity: 20 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, 2), { scale: 150, x: 30, y: -6, opacity: 20 });
+  assert.deepEqual(evaluateClipMotion(transform, keyframes, Number.NaN), { scale: 100, x: -10, y: 4, opacity: 80 });
+  assert.deepEqual(evaluateClipMotion(transform, { ...keyframes, enabled: false }, 0.5), transform);
 });

@@ -100,7 +100,7 @@ import {
 import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
-import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
+import { evaluateClipMotion, getTimelineDuration, getTopmostActiveTimelineItems, normalizeTimelinePlacements, resolveTimelineSchedule, rippleDeletePlacement, moveTimelinePlacement, quantizeTimelineTime } from "@/lib/timeline-engine";
 
 type EditorAsset = {
   id: string;
@@ -515,8 +515,8 @@ export function VideoEditor({
   // The sequence playhead is independent of clip selection so scrubbing across
   // clips and gaps never derives its position from stale media-element state.
   const sequenceTime = useMemo(
-    () => Math.min(sequenceDuration, Math.max(0, sequencePlayhead)),
-    [sequenceDuration, sequencePlayhead]
+    () => Math.min(sequenceDuration, quantizeTimelineTime(Math.max(0, sequencePlayhead), fps)),
+    [fps, sequenceDuration, sequencePlayhead]
   );
 
   // The sequence clock, not an individual clip element, owns transport time.
@@ -543,17 +543,16 @@ export function VideoEditor({
   }, [playing, playbackRate, sequenceDuration]);
 
   const activeLayerClips = useMemo(() => {
-    const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
-    return (["V1", "V2", "V3"] as const)
-      .filter(trackId => trackVisibility[trackId])
-      .map(trackId => {
-        const activeOnTrack = clips
-          .filter(clip => clip.trackId === trackId && sequenceTime >= clip.startTime &&
-            sequenceTime < clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)))
-          .sort((left, right) => left.startTime - right.startTime);
-        return activeOnTrack[activeOnTrack.length - 1];
-      })
-      .filter((clip): clip is TimelineClip => clip !== undefined && clip.id !== selectedId);
+    const visibleTracks = (["V1", "V2", "V3"] as const).filter(trackId =>
+      trackId === "V1" ? trackState.v1Visible :
+      trackId === "V2" ? trackState.v2Visible : trackState.v3Visible
+    );
+    const schedule = resolveTimelineSchedule(clips.map(clip => ({
+      ...clip,
+      duration: Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1))
+    })));
+    return getTopmostActiveTimelineItems(schedule, sequenceTime, [...visibleTracks])
+      .filter(clip => clip.id !== selectedId);
   }, [clips, sequenceTime, selectedId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
   useEffect(() => {
@@ -892,7 +891,7 @@ export function VideoEditor({
       y: preset.y,
       scale: 100,
       fontSize: preset.fontSize,
-      fontFamily: "var(--font-sans), Manrope, sans-serif",
+      fontFamily: "DM Sans",
       color: preset.color,
       bgColor: preset.bgColor,
       bgOpacity: preset.bgOpacity,
@@ -3045,22 +3044,17 @@ export function VideoEditor({
                   style={(() => {
                     const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
                     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
-                    const sc = selected.keyframes.enabled
-                      ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
-                      : selected.transform.scale;
-                    const tx = selected.keyframes.enabled
-                      ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
-                      : selected.transform.x;
-                    const ty = selected.keyframes.enabled
-                      ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
-                      : selected.transform.y;
+                    const motion = evaluateClipMotion(selected.transform, selected.keyframes, p);
+                    const sc = motion.scale;
+                    const tx = motion.x;
+                    const ty = motion.y;
                     return {
                       zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
                       filter: compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects),
                       opacity: (sequenceTime >= selected.startTime &&
                         sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) &&
                         (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible))
-                        ? selected.transform.opacity / 100 : 0,
+                        ? motion.opacity / 100 : 0,
                       transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
                     };
                   })()}
@@ -3087,12 +3081,17 @@ export function VideoEditor({
                   muted
                   preload="auto"
                   className="absolute inset-0 h-full w-full object-contain pointer-events-none"
-                  style={{
-                    zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
-                    opacity: clip.transform.opacity / 100,
-                    filter: buildVideoFilterCss(clip.color, clip.effects),
-                    transform: `translate(${clip.transform.x}%, ${clip.transform.y}%) scale(${clip.transform.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1})`
-                  }}
+                  style={(() => {
+                    const clipLen = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+                    const progress = Math.max(0, Math.min(1, (sequenceTime - clip.startTime) / clipLen));
+                    const motion = evaluateClipMotion(clip.transform, clip.keyframes, progress);
+                    return {
+                      zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
+                      opacity: motion.opacity / 100,
+                      filter: buildVideoFilterCss(clip.color, clip.effects),
+                      transform: `translate(${motion.x}%, ${motion.y}%) scale(${motion.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1})`
+                    };
+                  })()}
                 />
               ))}
 
@@ -3618,7 +3617,7 @@ export function VideoEditor({
                           onClick={() => {
                             updateSelectedClip({
                               transform: { ...selected.transform, scale: p.startScale, x: 0, y: 0 },
-                              keyframes: { enabled: true, endScale: p.endScale, endX: p.endX, endY: p.endY }
+                              keyframes: { ...selected.keyframes, enabled: true, endScale: p.endScale, endX: p.endX, endY: p.endY }
                             });
                             setStatus(`Applied motion preset: ${p.label}`);
                           }}
@@ -3647,6 +3646,15 @@ export function VideoEditor({
                             }
                             className="studio-slider w-full"
                           />
+                        </label>
+                        <label className="block space-y-1">
+                          <div className="flex justify-between text-[11px]">
+                            <span className="text-[#8a8a8a]">End opacity</span>
+                            <span className="font-mono">{selected.keyframes.endOpacity}%</span>
+                          </div>
+                          <input type="range" min={0} max={100} value={selected.keyframes.endOpacity}
+                            onChange={e => updateSelectedClip({ keyframes: { ...selected.keyframes, endOpacity: Number(e.target.value) } })}
+                            className="studio-slider w-full" />
                         </label>
                         <div className="grid grid-cols-2 gap-2">
                           <label className="space-y-1">

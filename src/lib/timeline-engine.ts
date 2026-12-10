@@ -1,3 +1,6 @@
+import { quantizeSecondsToFrame } from "./frame-clock";
+import type { ClipKeyframes, ClipTransform } from "./types";
+
 export type VideoTrackId = "V1" | "V2" | "V3";
 export type TimelineTrackId = VideoTrackId | "A1" | "A2" | "A3";
 
@@ -149,6 +152,63 @@ export function getActiveTimelineItems<T extends ScheduledTimelineItem>(
   );
 }
 
+/**
+ * Selects the highest-order active item on each requested track.
+ * Items are expected to be in resolveTimelineSchedule order, so overlaps
+ * resolve deterministically to the latest-starting item on that track.
+ */
+export function getTopmostActiveTimelineItems<T extends ScheduledTimelineItem>(
+  items: T[],
+  time: number,
+  trackIds: AnyTimelineTrackId[] = [...VIDEO_TRACKS]
+): T[] {
+  return trackIds.flatMap(trackId => {
+    const active = getActiveTimelineItems(items, time, [trackId]);
+    return active.length > 0 ? [active[active.length - 1]] : [];
+  });
+}
+
 export function getTrackEndTime(items: Array<Pick<ScheduledTimelineItem, "trackId" | "endTime">>, trackId: AnyTimelineTrackId): number {
   return items.reduce((end, item) => item.trackId === trackId ? Math.max(end, item.endTime) : end, 0);
+}
+
+
+/**
+ * Convert sequence time to the nearest project frame boundary.
+ * This is the shared quantization point for preview and timeline scheduling.
+ */
+export function quantizeTimelineTime(seconds: number, frameRate = 30): number {
+  return quantizeSecondsToFrame(seconds, frameRate);
+}
+
+
+export type EvaluatedClipMotion = Pick<ClipTransform, "scale" | "x" | "y" | "opacity">;
+
+/**
+ * Evaluate the existing start-to-end motion controls from a normalized clip
+ * progress value. Shared by the editor preview and local renderer so their
+ * transform values cannot drift apart.
+ */
+export function evaluateClipMotion(
+  transform: Pick<ClipTransform, "scale" | "x" | "y"> & Partial<Pick<ClipTransform, "opacity">>,
+  keyframes: ClipKeyframes | undefined,
+  progress: number
+): EvaluatedClipMotion {
+  const p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+  const startScale = Number.isFinite(transform.scale) ? transform.scale : 100;
+  const startX = Number.isFinite(transform.x) ? transform.x : 0;
+  const startY = Number.isFinite(transform.y) ? transform.y : 0;
+  const startOpacity = Number.isFinite(transform.opacity) ? transform.opacity as number : 100;
+  if (!keyframes?.enabled) return { scale: startScale, x: startX, y: startY, opacity: startOpacity };
+
+  const endScale = Number.isFinite(keyframes.endScale) ? keyframes.endScale : startScale;
+  const endX = Number.isFinite(keyframes.endX) ? keyframes.endX : startX;
+  const endY = Number.isFinite(keyframes.endY) ? keyframes.endY : startY;
+  const endOpacity = Number.isFinite(keyframes.endOpacity) ? keyframes.endOpacity : startOpacity;
+  return {
+    scale: startScale + (endScale - startScale) * p,
+    x: startX + (endX - startX) * p,
+    y: startY + (endY - startY) * p,
+    opacity: startOpacity + (endOpacity - startOpacity) * p
+  };
 }

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
+import { buildAnimatedTransformFilters, buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "./render-filters.js";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -14,6 +15,8 @@ type RenderJob = {
   input_timeline: unknown;
   output_bucket: "project-exports";
 };
+
+type ClipKeyframes = { enabled?: boolean; endScale?: number; endX?: number; endY?: number; endOpacity?: number };
 
 type ClipTransform = {
   scale?: number;
@@ -107,6 +110,7 @@ type TimelineClip = {
   speed: number;
   transitionIn: "none" | "cross-dissolve" | "dip-to-black";
   transform: ClipTransform;
+  keyframes?: ClipKeyframes;
   chromaKey: ClipChromaKey;
   color: ClipColorGrade;
   audio: ClipAudioSettings;
@@ -279,6 +283,23 @@ function parseTimeline(value: unknown): TimelineClip[] {
       clip.transitionIn === "cross-dissolve" || clip.transitionIn === "dip-to-black"
         ? clip.transitionIn
         : "none";
+    const rawKeyframes =
+      clip.keyframes && typeof clip.keyframes === "object"
+        ? clip.keyframes as Record<string, unknown>
+        : undefined;
+    const keyframes: ClipKeyframes | undefined = rawKeyframes
+      ? {
+          enabled: rawKeyframes.enabled === true,
+          endScale: typeof rawKeyframes.endScale === "number" && Number.isFinite(rawKeyframes.endScale)
+            ? rawKeyframes.endScale : undefined,
+          endX: typeof rawKeyframes.endX === "number" && Number.isFinite(rawKeyframes.endX)
+            ? rawKeyframes.endX : undefined,
+          endY: typeof rawKeyframes.endY === "number" && Number.isFinite(rawKeyframes.endY)
+            ? rawKeyframes.endY : undefined,
+          endOpacity: typeof rawKeyframes.endOpacity === "number" && Number.isFinite(rawKeyframes.endOpacity)
+            ? clamp(rawKeyframes.endOpacity, 0, 100) : undefined
+        }
+      : undefined;
     return {
       assetId: clip.assetId,
       trackId,
@@ -288,6 +309,7 @@ function parseTimeline(value: unknown): TimelineClip[] {
       speed,
       transitionIn: transitionRaw,
       transform: (clip.transform && typeof clip.transform === "object" ? clip.transform : {}) as ClipTransform,
+      keyframes,
       chromaKey: (clip.chromaKey && typeof clip.chromaKey === "object" ? clip.chromaKey : {}) as ClipChromaKey,
       color: (clip.color && typeof clip.color === "object" ? clip.color : {}) as ClipColorGrade,
       audio: (clip.audio && typeof clip.audio === "object" ? clip.audio : {}) as ClipAudioSettings,
@@ -355,13 +377,17 @@ function buildClipVideoFilters(
     filters.push(`setpts=PTS/${clip.speed.toFixed(4)}`);
   }
 
-  // Fit source to target frame first, then apply zoom/pan transform
+  // Animated scale/position uses frame-evaluated transforms; static clips retain
+  // the established scale/crop/pad path for pixel-identical legacy behavior.
+  const animatedMotion = buildAnimatedTransformFilters(clip, width, height, fps, clipOutDuration);
   const scalePct = clamp(clip.transform.scale ?? 100, 25, 250);
   const posX = clamp(clip.transform.x ?? 0, -50, 50);
   const posY = clamp(clip.transform.y ?? 0, -50, 50);
   const rotation = clamp(clip.transform.rotation ?? 0, -180, 180);
 
-  if (scalePct > 100) {
+  if (animatedMotion) {
+    filters.push(...animatedMotion);
+  } else if (scalePct > 100) {
     const sw = Math.round((width * scalePct) / 100);
     const sh = Math.round((height * scalePct) / 100);
     const maxOffsetX = Math.max(0, sw - width);
@@ -419,16 +445,10 @@ function buildClipVideoFilters(
     );
   }
 
-  // Chroma key / green screen removal
-  if (clip.chromaKey?.enabled) {
-    const cleanHex = String(clip.chromaKey.color || "#00b140").replace(/[^0-9a-fA-F]/g, "").slice(0, 6) || "00b140";
-    const sim = clamp(clip.chromaKey.similarity ?? 0.22, 0.05, 0.55).toFixed(2);
-    const blend = clamp(clip.chromaKey.blend ?? 0.08, 0.0, 0.3).toFixed(2);
-    filters.push(`chromakey=0x${cleanHex}:${sim}:${blend}`);
-  }
 
-  // Opacity fade / Dip-to-black / Cross-dissolve transition in
-  if (clip.transitionIn === "dip-to-black" || clip.transitionIn === "cross-dissolve") {
+  // Dip-to-black fades the image itself; cross-dissolve is an alpha fade
+  // applied later in the multi-track composition graph.
+  if (clip.transitionIn === "dip-to-black") {
     const fadeDur = Math.min(0.6, clipOutDuration / 3);
     filters.push(`fade=t=in:st=0:d=${fadeDur.toFixed(2)}`);
   }
@@ -623,13 +643,14 @@ async function renderJob(job: RenderJob) {
         ? trackStates.v1Visible !== false
         : clip.trackId === "V2" ? trackStates.v2Visible !== false : trackStates.v3Visible !== false;
       if (trackVisible) {
+        const clipCompositeFilters = buildClipCompositeVideoFilters({ ...clip, fps }, start, clipDuration);
         filterParts.push(
-          `[${inputIndex}:v]setpts=PTS-STARTPTS+${start.toFixed(4)}/TB[${videoLabel}]`,
+          `[${inputIndex}:v]${clipCompositeFilters}[${videoLabel}]`,
           `${videoChain}[${videoLabel}]overlay=eof_action=pass:shortest=0:enable='between(t,${start.toFixed(4)},${end.toFixed(4)})'[${nextVideoLabel}]`
         );
         videoChain = `[${nextVideoLabel}]`;
       }
-      const clipAudioVolume = trackStates.a1Muted ? 0 : 1;
+      const clipAudioVolume = isVideoClipAudioMuted(clip.trackId, trackStates) ? 0 : 1;
       filterParts.push(
         `[${inputIndex}:a]asetpts=PTS-STARTPTS,volume=${clipAudioVolume.toFixed(3)},adelay=${delayMs}|${delayMs}[${audioLabel}]`
       );
