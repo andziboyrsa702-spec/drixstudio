@@ -436,3 +436,29 @@ input[type="range"].studio-slider:disabled {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* DRIX Studio — precision console and editorial timeline finish */
+.audio-workstation .studio-mixer { border-radius: 3px; }
+.audio-workstation .studio-mixer-bank { align-items: stretch; }
+.audio-workstation .studio-channel-strip,
+.audio-workstation .studio-master-strip { min-height: 286px; border-radius: 2px; }
+.audio-workstation .studio-channel-strip input[type="range"] { accent-color: #bd555d; }
+.audio-workstation .studio-mixer-scroll { scrollbar-color: #465160 #11161d; scrollbar-width: thin; }
+.audio-workstation .studio-channel-strip button { transition: background-color 100ms ease, border-color 100ms ease; }
+.audio-workstation .studio-channel-strip button:focus-visible { outline: 2px solid #d66a70; outline-offset: 1px; }
+.audio-workstation .studio-instrument { border-radius: 2px; }
+.audio-workstation canvas { image-rendering: auto; }
+.video-workstation { --video-lane-height: 46px; }
+.video-workstation [data-video-track] { min-height: var(--video-lane-height); }
+.video-workstation [data-video-track="V1"] { min-height: 54px; }
+.video-workstation [data-audio-track] { min-height: 42px; }
+.video-workstation [data-video-track] > div[draggable="true"] { border-radius: 3px; }
+.video-workstation [data-video-track] > div[draggable="true"]:focus-visible { outline: 2px solid #e5c38e; outline-offset: 1px; }
+.video-workstation .timeline-grid-bg { background-size: 100px 100%, 20px 100%; }
+.video-workstation input[type="range"] { accent-color: #c45a62; }
+.video-workstation button { border-radius: 3px; }
+.video-workstation aside { border-radius: 0; }
+@media (max-width: 900px) {
+  .audio-workstation .studio-mixer-bank { min-width: max-content; }
+}
