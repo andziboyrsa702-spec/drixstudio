@@ -13,6 +13,7 @@ test("blocks private, loopback, link-local and reserved IPv4 ranges", () => {
     "10.0.0.1",
     "100.64.0.1",
     "127.0.0.1",
+    "168.63.129.16",
     "169.254.169.254",
     "172.16.0.1",
     "192.0.2.1",
