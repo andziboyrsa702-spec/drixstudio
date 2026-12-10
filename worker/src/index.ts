@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import WebSocket from "ws";
-import { buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "./render-filters.js";
+import { buildAnimatedTransformFilters, buildClipCompositeVideoFilters, isVideoClipAudioMuted } from "./render-filters.js";
 import { spawn } from "node:child_process";
 import { createWriteStream, createReadStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -15,6 +15,8 @@ type RenderJob = {
   input_timeline: unknown;
   output_bucket: "project-exports";
 };
+
+type ClipKeyframes = { enabled?: boolean; endScale?: number; endX?: number; endY?: number };
 
 type ClipTransform = {
   scale?: number;
@@ -108,6 +110,7 @@ type TimelineClip = {
   speed: number;
   transitionIn: "none" | "cross-dissolve" | "dip-to-black";
   transform: ClipTransform;
+  keyframes?: ClipKeyframes;
   chromaKey: ClipChromaKey;
   color: ClipColorGrade;
   audio: ClipAudioSettings;
@@ -356,13 +359,17 @@ function buildClipVideoFilters(
     filters.push(`setpts=PTS/${clip.speed.toFixed(4)}`);
   }
 
-  // Fit source to target frame first, then apply zoom/pan transform
+  // Animated scale/position uses frame-evaluated zoompan; static clips retain
+  // the established scale/crop/pad path for pixel-identical legacy behavior.
+  const animatedMotion = buildAnimatedTransformFilters(clip, width, height, fps, clipOutDuration);
   const scalePct = clamp(clip.transform.scale ?? 100, 25, 250);
   const posX = clamp(clip.transform.x ?? 0, -50, 50);
   const posY = clamp(clip.transform.y ?? 0, -50, 50);
   const rotation = clamp(clip.transform.rotation ?? 0, -180, 180);
 
-  if (scalePct > 100) {
+  if (animatedMotion) {
+    filters.push(...animatedMotion);
+  } else if (scalePct > 100) {
     const sw = Math.round((width * scalePct) / 100);
     const sh = Math.round((height * scalePct) / 100);
     const maxOffsetX = Math.max(0, sw - width);
