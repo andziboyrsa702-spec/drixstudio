@@ -201,7 +201,8 @@ export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSetti
 
 export type ProEqBand = { type: "highpass" | "lowpass" | "peaking" | "highshelf"; frequency: number; gainDb?: number; q?: number; slopeDbOct?: 12 | 24 | 36; enabled?: boolean };
 export function processStereoEq(pcm: StereoPcm, bands: ProEqBand[]): StereoPcm {
-  let left = pcm.left.slice(), right = pcm.right.slice();
+  let left: Float32Array<ArrayBufferLike> = pcm.left.slice();
+  let right: Float32Array<ArrayBufferLike> = pcm.right.slice();
   for (const band of bands) {
     if (band.enabled === false) continue;
     const stages = band.type === "highpass" || band.type === "lowpass" ? Math.max(1, Math.min(3, Math.round((band.slopeDbOct ?? 12) / 12))) : 1;
