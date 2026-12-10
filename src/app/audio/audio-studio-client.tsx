@@ -90,6 +90,7 @@ type DawTrack = {
 
 type AutomationPoint = { time: number; value: number };
 type TrackAutomation = { volume: AutomationPoint[]; pan: AutomationPoint[] };
+type TrackSidechainSettings = { enabled: boolean; keyTrackId: string; thresholdDb: number; ratio: number; attackMs: number; releaseMs: number };
 type ChannelSendSettings = { delay: number; reverb: number; preFader: boolean };
 type GroupBusSettings = { gain: number; muted: boolean };
 type AuxReturnSettings = { delayTimeSec: number; delayFeedback: number; delayLevel: number; reverbLevel: number };
@@ -264,6 +265,7 @@ export function AudioStudioClient({
     Music: { gain: 1, muted: false }, SFX: { gain: 1, muted: false }
   });
   const [trackAutomation, setTrackAutomation] = useState<Record<string, TrackAutomation>>({});
+  const [sidechainSettings, setSidechainSettings] = useState<Record<string, TrackSidechainSettings>>({});
   const [auxReturnSettings, setAuxReturnSettings] = useState<AuxReturnSettings>(DEFAULT_AUX_RETURNS);
   const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
@@ -364,6 +366,10 @@ export function AudioStudioClient({
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
   const trackNodesRef = useRef<Map<string, { gain: GainNode; clipEnvelope: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
+  const sidechainNodesRef = useRef<Map<string, AudioWorkletNode>>(new Map());
+  const trackFxOutputsRef = useRef<Map<string, AudioNode>>(new Map());
+  const sidechainKeyBindingsRef = useRef<Map<string, { node: AudioWorkletNode; keyTrackId: string }>>(new Map());
+  const sidechainWorkletContextsRef = useRef<WeakSet<BaseAudioContext>>(new WeakSet());
   const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
   const auxReturnNodesRef = useRef<{ delay: DelayNode; feedback: GainNode; delayReturn: GainNode; reverbReturn: GainNode } | null>(null);
 
@@ -462,6 +468,7 @@ export function AudioStudioClient({
         trackRouting?: Record<string, "master" | TrackGroup>;
         groupBusSettings?: Record<string, GroupBusSettings>;
         trackAutomation?: Record<string, TrackAutomation>;
+        sidechainSettings?: Record<string, TrackSidechainSettings>;
         auxReturnSettings?: AuxReturnSettings;
         eqBands?: EqBandConfig[];
         activeEqPreset?: string;
@@ -500,6 +507,7 @@ export function AudioStudioClient({
       if (saved.trackRouting) setTrackRouting(saved.trackRouting);
       if (saved.groupBusSettings) setGroupBusSettings(saved.groupBusSettings);
       if (saved.trackAutomation) setTrackAutomation(saved.trackAutomation);
+      if (saved.sidechainSettings) setSidechainSettings(saved.sidechainSettings);
       if (saved.auxReturnSettings) setAuxReturnSettings({ ...DEFAULT_AUX_RETURNS, ...saved.auxReturnSettings });
       if (saved.eqBands?.length) setEqBands(saved.eqBands);
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
@@ -577,6 +585,7 @@ export function AudioStudioClient({
         trackRouting,
         groupBusSettings,
         trackAutomation,
+        sidechainSettings,
         auxReturnSettings,
         eqBands,
         activeEqPreset,
@@ -621,6 +630,7 @@ export function AudioStudioClient({
     trackRouting,
     groupBusSettings,
     trackAutomation,
+    sidechainSettings,
     auxReturnSettings,
     eqBands,
     activeEqPreset,
@@ -638,6 +648,14 @@ export function AudioStudioClient({
     arrangementMarkers,
     tracks,
   ]);
+
+  const ensureSidechainWorklet = useCallback(async (ctx: BaseAudioContext) => {
+    if (!Object.values(sidechainSettings).some(setting => setting.enabled && setting.keyTrackId)) return;
+    if (!ctx.audioWorklet) throw new Error("External sidechain requires AudioWorklet support in this browser.");
+    if (sidechainWorkletContextsRef.current.has(ctx)) return;
+    await ctx.audioWorklet.addModule("/worklets/sidechain-compressor.js");
+    sidechainWorkletContextsRef.current.add(ctx);
+  }, [sidechainSettings]);
 
   const getAudioContext = useCallback(() => {
     if (!audioCtxRef.current) {
@@ -1208,6 +1226,7 @@ export function AudioStudioClient({
     if (tracks.length === 0) return;
 
     const ctx = getAudioContext();
+    await ensureSidechainWorklet(ctx);
     if (ctx.state === "suspended") {
       await ctx.resume();
     }
@@ -1231,6 +1250,9 @@ export function AudioStudioClient({
     mixBusRef.current = mixBus;
     meterTapRef.current = meterTap;
     trackNodesRef.current.clear();
+    sidechainNodesRef.current.clear();
+    trackFxOutputsRef.current.clear();
+    sidechainKeyBindingsRef.current.clear();
 
     buildProcessingGraph(ctx, mixBus, meterTap, ctx.currentTime, true);
 
@@ -1257,6 +1279,8 @@ export function AudioStudioClient({
     auxReturnNodesRef.current = { delay: delayNode, feedback: delayFeedback, delayReturn, reverbReturn };
 
     const sources: AudioBufferSourceNode[] = [];
+    const channelFxOutputs = new Map<string, AudioNode>();
+    const pendingSidechains = new Map<string, { node: AudioWorkletNode; keyTrackId: string }>();
     const offset = playhead >= totalDuration - 0.05 ? 0 : playhead;
 
     for (const track of tracks) {
@@ -1292,7 +1316,21 @@ export function AudioStudioClient({
       configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime);
       src.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
       const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime);
-      channelFxOutput.connect(gain);
+      channelFxOutputs.set(track.id, channelFxOutput);
+      const sidechain = sidechainSettings[track.id];
+      if (sidechain?.enabled && sidechain.keyTrackId && sidechain.keyTrackId !== track.id) {
+        const node = new AudioWorkletNode(ctx, "drix-sidechain-compressor", {
+          numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit",
+          processorOptions: sidechain
+        });
+        node.port.postMessage(sidechain);
+        channelFxOutput.connect(node, 0, 0);
+        node.connect(gain);
+        pendingSidechains.set(track.id, { node, keyTrackId: sidechain.keyTrackId });
+        sidechainNodesRef.current.set(track.id, node);
+      } else {
+        channelFxOutput.connect(gain);
+      }
       const clipEnvelope = ctx.createGain();
       clipEnvelope.gain.value = Math.pow(10, track.clipGainDb / 20);
       gain.connect(clipEnvelope);
@@ -1358,6 +1396,14 @@ export function AudioStudioClient({
       sources.push(src);
     }
 
+    trackFxOutputsRef.current = channelFxOutputs;
+    for (const [trackId, pending] of pendingSidechains) {
+      const keyOutput = channelFxOutputs.get(pending.keyTrackId);
+      if (keyOutput) keyOutput.connect(pending.node, 0, 1);
+      else pending.node.port.postMessage({ enabled: false });
+      sidechainKeyBindingsRef.current.set(trackId, pending);
+    }
+
     activeSourcesRef.current = sources;
     startWallRef.current = ctx.currentTime;
     startOffsetRef.current = offset;
@@ -1366,6 +1412,7 @@ export function AudioStudioClient({
     startTelemetryLoop(ctx, totalDuration);
   }, [
     buildProcessingGraph,
+    ensureSidechainWorklet,
     getAudioContext,
     loopEnabled,
     playhead,
@@ -1380,6 +1427,7 @@ export function AudioStudioClient({
     trackRouting,
     groupBusSettings,
     trackAutomation,
+    sidechainSettings,
     auxReturnSettings
   ]);
 
@@ -1408,6 +1456,29 @@ export function AudioStudioClient({
   }, [playing, buildProcessingGraph]);
 
   // REAL-TIME TRACK GAIN / PAN / MUTE / SOLO LIVE UPDATES
+  useEffect(() => {
+    for (const [trackId, node] of sidechainNodesRef.current) {
+      const setting = sidechainSettings[trackId];
+      const binding = sidechainKeyBindingsRef.current.get(trackId);
+      if (!setting?.enabled || !setting.keyTrackId) {
+        node.port.postMessage({ enabled: false });
+        continue;
+      }
+      if (binding && binding.keyTrackId !== setting.keyTrackId) {
+        try { trackFxOutputsRef.current.get(binding.keyTrackId)?.disconnect(node, 0, 1); } catch { /* already disconnected */ }
+        const nextKey = trackFxOutputsRef.current.get(setting.keyTrackId);
+        if (nextKey) {
+          nextKey.connect(node, 0, 1);
+          sidechainKeyBindingsRef.current.set(trackId, { node, keyTrackId: setting.keyTrackId });
+        } else {
+          node.port.postMessage({ enabled: false });
+          continue;
+        }
+      }
+      node.port.postMessage(setting);
+    }
+  }, [sidechainSettings]);
+
   useEffect(() => {
     if (!playing || !audioCtxRef.current) return;
     const now = audioCtxRef.current.currentTime;
@@ -1585,6 +1656,7 @@ export function AudioStudioClient({
 
     const frameCount = Math.ceil(dur * exportSampleRate);
     const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
+    if (!singleTrack) await ensureSidechainWorklet(offline);
     const mixBus = offline.createGain();
     buildProcessingGraph(offline, mixBus, offline.destination, 0, false);
     const groupBuses = new Map<string, GainNode>();
@@ -1605,6 +1677,8 @@ export function AudioStudioClient({
     const reverbReturn = offline.createGain(); reverbReturn.gain.value = auxReturnSettings.reverbLevel;
     reverbInput.connect(reverb); reverb.connect(reverbReturn); reverbReturn.connect(mixBus);
 
+    const offlineFxOutputs = new Map<string, AudioNode>();
+    const offlineSidechains = new Map<string, { node: AudioWorkletNode; keyTrackId: string }>();
     for (const track of targetTracks) {
       if (!singleTrack && (track.muted || (anySolo && !track.solo))) continue;
       const src = offline.createBufferSource();
@@ -1615,6 +1689,7 @@ export function AudioStudioClient({
       pan.pan.value = track.mono ? 0 : track.pan;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
       const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
+      offlineFxOutputs.set(track.id, fxOutput);
       const clipEnvelope = offline.createGain();
       const clipGain = Math.pow(10, track.clipGainDb / 20);
       const fadeIn = Math.min(track.fadeInSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
@@ -1624,7 +1699,20 @@ export function AudioStudioClient({
       if (fadeOut > 0) { const start=(singleTrack ? 0 : track.offset)+Math.max(0.05,track.trimEnd-track.trimStart); clipEnvelope.gain.setValueAtTime(clipGain,start-fadeOut); clipEnvelope.gain.linearRampToValueAtTime(0.0001,start); }
       const automationGain = offline.createGain();
       automationGain.gain.value = track.volume;
-      fxOutput.connect(g); g.connect(clipEnvelope); clipEnvelope.connect(automationGain); automationGain.connect(pan);
+      const sidechain = !singleTrack ? sidechainSettings[track.id] : undefined;
+      if (sidechain?.enabled && sidechain.keyTrackId && sidechain.keyTrackId !== track.id) {
+        const node = new AudioWorkletNode(offline, "drix-sidechain-compressor", {
+          numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit",
+          processorOptions: sidechain
+        });
+        node.port.postMessage(sidechain);
+        fxOutput.connect(node, 0, 0);
+        node.connect(g);
+        offlineSidechains.set(track.id, { node, keyTrackId: sidechain.keyTrackId });
+      } else {
+        fxOutput.connect(g);
+      }
+      g.connect(clipEnvelope); clipEnvelope.connect(automationGain); automationGain.connect(pan);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       const delaySendPre = offline.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
       const delaySendPost = offline.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
@@ -1643,6 +1731,11 @@ export function AudioStudioClient({
       const startAt = singleTrack ? 0 : track.offset;
       const len = Math.max(0.05, track.trimEnd - track.trimStart);
       src.start(startAt, track.trimStart, len);
+    }
+    for (const pending of offlineSidechains.values()) {
+      const keyOutput = offlineFxOutputs.get(pending.keyTrackId);
+      if (keyOutput) keyOutput.connect(pending.node, 0, 1);
+      else pending.node.port.postMessage({ enabled: false });
     }
 
     const rendered = await offline.startRendering();
@@ -2348,6 +2441,40 @@ export function AudioStudioClient({
           </div>
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Clip Gain & Fade Editor</strong><span className="text-[10px] text-[#8794a7]">{activeTrack?.name??"NO CLIP"}</span></div>
             {activeTrack?<><label className="block text-[10px] text-[#8e99aa]">Clip Gain · {activeTrack.clipGainDb.toFixed(1)} dB<input type="range" min={-24} max={12} step={0.1} value={activeTrack.clipGainDb} onChange={e=>updateTrack(activeTrack.id,{clipGainDb:Number(e.target.value)})} className="studio-slider w-full"/></label><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#8e99aa]">Fade In · {activeTrack.fadeInSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeInSec} onChange={e=>updateTrack(activeTrack.id,{fadeInSec:Number(e.target.value)})} className="studio-slider w-full"/></label><label className="text-[10px] text-[#8e99aa]">Fade Out · {activeTrack.fadeOutSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeOutSec} onChange={e=>updateTrack(activeTrack.id,{fadeOutSec:Number(e.target.value)})} className="studio-slider w-full"/></label></div></>:<p className="text-[11px] text-[#7f8998]">Select a track to edit clip envelope.</p>}
+          </div>
+          <div className="studio-card space-y-3 rounded-md p-3 xl:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><strong className="text-[12px] text-white">Track Automation & Sidechain</strong><p className="text-[10px] text-[#8490a2]">Editable volume/pan envelopes · external key input · live playback and master WAV render</p></div>
+              <span className="text-[10px] text-[#8794a7]">{activeTrack?.name ?? "SELECT A TRACK"}</span>
+            </div>
+            {activeTrack ? <>
+              <div className="grid gap-3 md:grid-cols-2">
+                {(["volume", "pan"] as const).map(parameter => {
+                  const points = trackAutomation[activeTrack.id]?.[parameter] ?? [];
+                  const fallback = parameter === "volume" ? activeTrack.volume : activeTrack.pan;
+                  return <div key={parameter} className="rounded border border-[#303a49] bg-[#111720] p-2">
+                    <div className="mb-2 flex items-center justify-between"><strong className="text-[10px] uppercase tracking-wider text-[#cbd5e1]">{parameter} envelope</strong><button type="button" onClick={() => setTrackAutomation(previous => {
+                      const current = previous[activeTrack.id] ?? { volume: [], pan: [] };
+                      const nextPoints = [...current[parameter], { time: Number(playhead.toFixed(3)), value: fallback }].sort((a,b) => a.time-b.time);
+                      return { ...previous, [activeTrack.id]: { ...current, [parameter]: nextPoints } };
+                    })} className="rounded border border-[#39485c] px-2 py-1 text-[10px] text-white">+ Add at playhead</button></div>
+                    {points.length ? <div className="space-y-1.5">{points.map((point,index) => <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                      <label className="text-[9px] text-[#8490a2]">Time (s)<input type="number" min={0} step={0.01} value={point.time} onChange={e => setTrackAutomation(previous => { const current=previous[activeTrack.id]??{volume:[],pan:[]}; const next=[...current[parameter]]; next[index]={...next[index],time:Math.max(0,Number(e.target.value)||0)}; next.sort((a,b)=>a.time-b.time); return {...previous,[activeTrack.id]:{...current,[parameter]:next}}; })} className="mt-1 h-7 w-full rounded border border-[#343d4f] bg-[#0b1017] px-2 font-mono text-white"/></label>
+                      <label className="text-[9px] text-[#8490a2]">{parameter==="volume"?"Linear gain (0–2)":"Pan (-1–1)"}<input type="number" min={parameter==="volume"?0:-1} max={parameter==="volume"?2:1} step={0.01} value={point.value} onChange={e => setTrackAutomation(previous => { const current=previous[activeTrack.id]??{volume:[],pan:[]}; const next=[...current[parameter]]; next[index]={...next[index],value:Math.max(parameter==="volume"?0:-1,Math.min(parameter==="volume"?2:1,Number(e.target.value)||0))}; return {...previous,[activeTrack.id]:{...current,[parameter]:next}}; })} className="mt-1 h-7 w-full rounded border border-[#343d4f] bg-[#0b1017] px-2 font-mono text-white"/></label>
+                      <button type="button" aria-label={"Remove "+parameter+" automation point "+(index+1)} onClick={() => setTrackAutomation(previous => { const current=previous[activeTrack.id]??{volume:[],pan:[]}; return {...previous,[activeTrack.id]:{...current,[parameter]:current[parameter].filter((_,i)=>i!==index)}}; })} className="mt-4 h-7 rounded border border-[#51343b] px-2 text-[10px] text-[#e59aa1]">×</button>
+                    </div>)}</div> : <p className="text-[10px] text-[#7f8998]">No points yet. Add one at the current playhead to begin automation.</p>}
+                  </div>;
+                })}
+              </div>
+              <div className="rounded border border-[#303a49] bg-[#111720] p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><strong className="text-[11px] text-white">External Sidechain Compressor</strong><label className="flex items-center gap-2 text-[10px] text-[#cbd5e1]"><input type="checkbox" checked={!!sidechainSettings[activeTrack.id]?.enabled} disabled={tracks.length<2} onChange={e => setSidechainSettings(previous => { const current=previous[activeTrack.id]??{enabled:false,keyTrackId:tracks.find(t=>t.id!==activeTrack.id)?.id??"",thresholdDb:-24,ratio:4,attackMs:5,releaseMs:120}; return {...previous,[activeTrack.id]:{...current,enabled:e.target.checked}}; })} className="accent-[#ca4a53]"/> Enable ducking</label></div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                  <label className="text-[9px] text-[#8490a2]">Key input<select value={sidechainSettings[activeTrack.id]?.keyTrackId??tracks.find(t=>t.id!==activeTrack.id)?.id??""} onChange={e=>setSidechainSettings(previous=>{const current=previous[activeTrack.id]??{enabled:false,keyTrackId:"",thresholdDb:-24,ratio:4,attackMs:5,releaseMs:120};return {...previous,[activeTrack.id]:{...current,keyTrackId:e.target.value}};})} className="mt-1 h-8 w-full rounded border border-[#343d4f] bg-[#0b1017] px-2 text-[10px] text-white"><option value="">Choose key track</option>{tracks.filter(t=>t.id!==activeTrack.id).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+                  {([["thresholdDb","Threshold",-60,0,1,"dB"],["ratio","Ratio",1,20,0.5,":1"],["attackMs","Attack",0.1,200,0.1,"ms"],["releaseMs","Release",5,2000,1,"ms"]] as const).map(([key,label,min,max,step,unit])=><label key={key} className="text-[9px] text-[#8490a2]">{label}<input type="number" min={min} max={max} step={step} value={sidechainSettings[activeTrack.id]?.[key]??({thresholdDb:-24,ratio:4,attackMs:5,releaseMs:120}[key])} onChange={e=>setSidechainSettings(previous=>{const current=previous[activeTrack.id]??{enabled:false,keyTrackId:tracks.find(t=>t.id!==activeTrack.id)?.id??"",thresholdDb:-24,ratio:4,attackMs:5,releaseMs:120};return {...previous,[activeTrack.id]:{...current,[key]:Math.max(min,Math.min(max,Number(e.target.value)||0))}};})} className="mt-1 h-8 w-full rounded border border-[#343d4f] bg-[#0b1017] px-2 font-mono text-white"/><span className="text-[8px]">{unit}</span></label>)}
+                </div>
+                <p className="mt-2 text-[9px] text-[#7f8998]">The selected key track controls gain reduction on this track. Sidechain is applied during live playback and full-mix WAV export; single-track stems remain dry from external ducking.</p>
+              </div>
+            </> : <p className="text-[11px] text-[#7f8998]">Select a mixer track to edit its automation and sidechain routing.</p>}
           </div>
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Reference Mix A/B</strong><span className="text-[10px] text-[#8794a7]">SOLO / RESTORE</span></div>
             <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack} onClick={()=>{setReferenceTrackId(activeTrack?.id??null);setReferenceCompare(false);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Set Active as Reference</button><button type="button" disabled={!referenceTrackId||!tracks.some(t=>t.id===referenceTrackId)} onClick={()=>{if(!referenceCompare){referenceSoloSnapshotRef.current=Object.fromEntries(tracks.map(t=>[t.id,t.solo]));setTracks(v=>v.map(t=>({...t,solo:t.id===referenceTrackId})));setReferenceCompare(true);}else{const saved=referenceSoloSnapshotRef.current??{};setTracks(v=>v.map(t=>({...t,solo:!!saved[t.id]})));referenceSoloSnapshotRef.current=null;setReferenceCompare(false);}}} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] text-white">{referenceCompare?"Restore Mix":"A/B Reference"}</button></div><p className="text-[10px] text-[#7e8999]">Reference: {tracks.find(t=>t.id===referenceTrackId)?.name??"Not assigned"}. A/B solo restores your previous solo states.</p>
