@@ -1,4 +1,5 @@
 import { quantizeSecondsToFrame } from "./frame-clock";
+import type { ClipKeyframes, ClipTransform } from "./types";
 
 export type VideoTrackId = "V1" | "V2" | "V3";
 export type TimelineTrackId = VideoTrackId | "A1" | "A2" | "A3";
@@ -178,4 +179,33 @@ export function getTrackEndTime(items: Array<Pick<ScheduledTimelineItem, "trackI
  */
 export function quantizeTimelineTime(seconds: number, frameRate = 30): number {
   return quantizeSecondsToFrame(seconds, frameRate);
+}
+
+
+export type EvaluatedClipMotion = Pick<ClipTransform, "scale" | "x" | "y">;
+
+/**
+ * Evaluate the existing start-to-end motion controls from a normalized clip
+ * progress value. Shared by the editor preview and local renderer so their
+ * transform values cannot drift apart.
+ */
+export function evaluateClipMotion(
+  transform: Pick<ClipTransform, "scale" | "x" | "y">,
+  keyframes: ClipKeyframes | undefined,
+  progress: number
+): EvaluatedClipMotion {
+  const p = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+  const startScale = Number.isFinite(transform.scale) ? transform.scale : 100;
+  const startX = Number.isFinite(transform.x) ? transform.x : 0;
+  const startY = Number.isFinite(transform.y) ? transform.y : 0;
+  if (!keyframes?.enabled) return { scale: startScale, x: startX, y: startY };
+
+  const endScale = Number.isFinite(keyframes.endScale) ? keyframes.endScale : startScale;
+  const endX = Number.isFinite(keyframes.endX) ? keyframes.endX : startX;
+  const endY = Number.isFinite(keyframes.endY) ? keyframes.endY : startY;
+  return {
+    scale: startScale + (endScale - startScale) * p,
+    x: startX + (endX - startX) * p,
+    y: startY + (endY - startY) * p
+  };
 }
