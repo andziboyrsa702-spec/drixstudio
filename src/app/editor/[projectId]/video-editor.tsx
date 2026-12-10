@@ -892,7 +892,7 @@ export function VideoEditor({
       y: preset.y,
       scale: 100,
       fontSize: preset.fontSize,
-      fontFamily: "var(--font-sans), Manrope, sans-serif",
+      fontFamily: "DM Sans",
       color: preset.color,
       bgColor: preset.bgColor,
       bgOpacity: preset.bgOpacity,
