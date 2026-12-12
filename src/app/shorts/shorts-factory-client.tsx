@@ -143,6 +143,19 @@ export function ShortsFactoryClient({
         const payload = await response.json() as { clips?: Array<Record<string, unknown>>; error?: string };
         if (!response.ok) throw new Error(payload.error ?? "Could not load saved candidates.");
         if (cancelled) return;
+        const firstRow = payload.clips?.[0];
+        if (firstRow && ["9:16", "4:5", "1:1", "16:9"].includes(String(firstRow.aspect_ratio))) {
+          setAspect(firstRow.aspect_ratio as AspectRatio);
+        }
+        if (firstRow?.reframe_config && typeof firstRow.reframe_config === "object") {
+          const firstSettings = firstRow.reframe_config as Record<string, unknown>;
+          const style = firstSettings.captionStyle && typeof firstSettings.captionStyle === "object"
+            ? firstSettings.captionStyle as Record<string, unknown> : {};
+          if (style.position === "top" || style.position === "center" || style.position === "bottom") setCaptionPos(style.position);
+          if (typeof style.background === "boolean") setCaptionBg(style.background);
+          if (typeof style.uppercase === "boolean") setCaptionUpper(style.uppercase);
+          if (typeof style.fontSize === "number") setCaptionFontSize(Math.max(14, Math.min(48, style.fontSize)));
+        }
         const restored: CandidateShort[] = (payload.clips ?? []).map(row => {
           const settings = row.reframe_config && typeof row.reframe_config === "object"
             ? row.reframe_config as Record<string, unknown> : {};
