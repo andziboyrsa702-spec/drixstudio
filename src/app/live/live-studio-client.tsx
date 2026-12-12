@@ -45,6 +45,7 @@ type ScenePreset = {
   showLowerThird: boolean;
   lowerThirdTitle: string;
   lowerThirdSub: string;
+  graphics?: BroadcastGraphicsConfig;
 };
 
 type CamSlotIndex = 0 | 1 | 2 | 3;
@@ -140,6 +141,7 @@ export function LiveStudioClient({
   // Refs
   const programCanvasRef = useRef<HTMLCanvasElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const multiviewCanvasRefs = useRef<(HTMLCanvasElement | null)[]>([null, null, null, null]);
   const waveCanvasRef = useRef<HTMLCanvasElement>(null);
   const camVideoRefs = useRef<(HTMLVideoElement | null)[]>([null, null, null, null]);
   const camStreamRefs = useRef<(MediaStream | null)[]>([null, null, null, null]);
@@ -781,7 +783,8 @@ export function LiveStudioClient({
       transition,
       showLowerThird,
       lowerThirdTitle,
-      lowerThirdSub
+      lowerThirdSub,
+      graphics
     };
     persistScenePresets([...scenePresets, preset]);
     setSelectedScenePresetId(preset.id);
@@ -798,6 +801,7 @@ export function LiveStudioClient({
     setShowLowerThird(preset.showLowerThird);
     setLowerThirdTitle(preset.lowerThirdTitle);
     setLowerThirdSub(preset.lowerThirdSub);
+    if (preset.graphics) setGraphics(preset.graphics);
     setStatus(`Loaded scene preset “${preset.name}”.`);
   }
 
@@ -1009,6 +1013,13 @@ export function LiveStudioClient({
           }
         }
       }
+
+      // Four-source multiview monitors use the same decoded camera feeds as the switcher.
+      multiviewCanvasRefs.current.forEach((monitor, index) => {
+        if (!monitor) return;
+        const monitorContext = monitor.getContext("2d");
+        if (monitorContext) drawFit(monitorContext, camVideoRefs.current[index], 0, 0, monitor.width, monitor.height, `CAM ${index + 1}`);
+      });
 
       // Live audio waveform & peak monitor
       if (analyserRef.current && waveCanvasRef.current) {
@@ -1585,6 +1596,33 @@ export function LiveStudioClient({
               </div>
             </div>
           </div>
+
+          <section className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
+              <div><h3 className="text-[12px] font-semibold text-white">Camera Multiview</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">Four live source monitors · green preview tally · red program tally</p></div>
+              <span className="font-mono text-[9px] text-[#8b96a8]">{camLive.filter(Boolean).length}/4 SOURCES LIVE</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {([0, 1, 2, 3] as CamSlotIndex[]).map(index => {
+                const source = (["cam1", "cam2", "cam3", "cam4"] as SceneMode[])[index];
+                const onProgram = scene === source;
+                const onPreview = previewScene === source;
+                return (
+                  <div key={index} className={"overflow-hidden rounded border " + (onProgram ? "border-[#e5484d]" : onPreview ? "border-[#30a46c]" : "border-[#303949]") + " bg-[#0b0f14]"}>
+                    <div className="flex items-center justify-between px-2 py-1.5">
+                      <span className="font-mono text-[9px] font-bold text-[#dce2eb]">CAM {index + 1}</span>
+                      <span className={"font-mono text-[8px] font-bold " + (onProgram ? "text-[#ef777c]" : onPreview ? "text-[#8fd9b2]" : camLive[index] ? "text-[#9aa6b8]" : "text-[#596273]")}>{onProgram ? "PROGRAM" : onPreview ? "PREVIEW" : camLive[index] ? "READY" : "NO SIGNAL"}</span>
+                    </div>
+                    <canvas ref={element => { multiviewCanvasRefs.current[index] = element; }} width={320} height={180} className="block aspect-video w-full bg-black" />
+                    <div className="flex gap-1 p-1.5">
+                      <button type="button" onClick={() => switchScene(source)} className="h-6 flex-1 rounded bg-[#8f343a] text-[9px] font-semibold text-white">CUT TO PGM</button>
+                      <button type="button" onClick={() => setPreviewScene(source)} className="h-6 flex-1 rounded border border-[#344457] text-[9px] font-semibold text-[#cbd5e1]">QUEUE PVW</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
           {/* Recorded Master Actions */}
           {recordedUrl && (
