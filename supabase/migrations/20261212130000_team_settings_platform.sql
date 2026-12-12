@@ -254,8 +254,8 @@ begin
     select p.owner_id from public.projects p where p.id = target_project
   ) recipients
   where recipient_id is not null and recipient_id <> target_actor
-    and case when event_name like 'review.%' then coalesce((select up.preferences ->> 'emailTeamComments' from public.user_preferences up where up.user_id = recipient_id), 'true') <> 'false'
-             when event_name like 'render.%' then coalesce((select up.preferences ->> 'emailRenderDone' from public.user_preferences up where up.user_id = recipient_id), 'true') <> 'false'
+    and case when event_name like 'review.%' then coalesce((select up.preferences ->> 'notifyTeamComments' from public.user_preferences up where up.user_id = recipient_id), 'true') <> 'false'
+             when event_name like 'render.%' then coalesce((select up.preferences ->> 'notifyRenderDone' from public.user_preferences up where up.user_id = recipient_id), 'true') <> 'false'
              else true end;
 
   if tg_op = 'DELETE' then return old; else return new; end if;
