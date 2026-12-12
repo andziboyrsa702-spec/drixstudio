@@ -64,7 +64,9 @@ function writeDesktopState(next) {
 function addRecentProject(route, name) {
   const state = readDesktopState();
   const recent = [{ route, name: String(name || "Recent project").slice(0, 100), lastOpenedAt: new Date().toISOString() }, ...state.recentProjects.filter(item => item.route !== route)].slice(0, 12);
-  return writeDesktopState({ recentProjects: recent });
+  const saved = writeDesktopState({ recentProjects: recent });
+  if (mainWindow && !mainWindow.isDestroyed()) buildStudioMenu(mainWindow);
+  return saved;
 }
 
 function trackRecentProject(url) {
@@ -78,7 +80,9 @@ function trackRecentProject(url) {
 function addRecentWorkspace(folder) {
   const state = readDesktopState();
   const recent = [folder, ...state.recentWorkspaces.filter(item => item !== folder)].slice(0, 12);
-  return writeDesktopState({ recentWorkspaces: recent });
+  const saved = writeDesktopState({ recentWorkspaces: recent });
+  if (mainWindow && !mainWindow.isDestroyed()) buildStudioMenu(mainWindow);
+  return saved;
 }
 
 async function chooseWorkspaceFolder() {
