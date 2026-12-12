@@ -1011,14 +1011,24 @@ handleTrustedIpc("drix:stop-rtsp-bridge", async () => {
   return { ok: true };
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  app.setAppUserModelId("com.drixstudio.desktop");
+  await runFirstLaunchSetup();
   void createMainWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) void createMainWindow();
   });
 });
 
-app.on("render-process-gone", (_event, _webContents, details) => {\n  const logFile = path.join(app.getPath("userData"), "crash-recovery.log");\n  try { fs.appendFileSync(logFile, `${new Date().toISOString()} renderer-gone ${JSON.stringify(details)}\n`); } catch {}\n  if (mainWindow && !mainWindow.isDestroyed()) {\n    void dialog.showMessageBox(mainWindow, { type: "warning", title: "Workspace recovered", message: "The workspace renderer stopped unexpectedly.", detail: "Your local desktop preferences and recent workspace list are preserved. Reload the workspace after checking for unsaved work." });\n  }\n});\n\napp.on("before-quit", () => {
+app.on("render-process-gone", (_event, _webContents, details) => {
+  const logFile = path.join(app.getPath("userData"), "crash-recovery.log");
+  try { fs.appendFileSync(logFile, `${new Date().toISOString()} renderer-gone ${JSON.stringify(details)}\\n`); } catch {}
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    void dialog.showMessageBox(mainWindow, { type: "warning", title: "Workspace recovered", message: "The workspace renderer stopped unexpectedly.", detail: "Your local desktop preferences and recent workspace list are preserved. Reload the workspace after checking for unsaved work." });
+  }
+});
+
+app.on("before-quit", () => {
   if (ndiProcess) {
     try { ndiProcess.kill("SIGTERM"); } catch {}
     ndiProcess = null;
