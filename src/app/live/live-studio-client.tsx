@@ -397,7 +397,7 @@ export function LiveStudioClient({
         stream = await navigator.mediaDevices.getUserMedia({
           video: devId
             ? { deviceId: { ideal: devId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-            : { width: { ideal: 1280 }, height: { ideal: 720 } },
+            : { width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false
         });
       } catch {
