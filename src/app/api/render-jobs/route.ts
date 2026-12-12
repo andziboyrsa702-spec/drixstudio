@@ -10,16 +10,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in to queue an export." }, { status: 401 });
   }
 
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 4096) {
-    return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
-  }
-
   let body: { projectId?: unknown };
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 4096) {
+      return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+    }
+    body = JSON.parse(rawBody);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
+    }
+    return NextResponse.json({ error: "Could not read request body." }, { status: 400 });
   }
 
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
