@@ -53,7 +53,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
 };
 
 export function resolveBroadcastEncoderProfile(value: unknown): BroadcastEncoderProfile {
-  if (typeof value === "string" && value in BROADCAST_ENCODER_PROFILES) {
+  if (typeof value === "string" && Object.prototype.hasOwnProperty.call(BROADCAST_ENCODER_PROFILES, value)) {
     return BROADCAST_ENCODER_PROFILES[value as BroadcastEncoderPreset];
   }
   return BROADCAST_ENCODER_PROFILES["hd-720p30"];
