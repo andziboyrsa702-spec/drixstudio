@@ -277,8 +277,22 @@ export function LiveStudioClient({
       };
     }).drixDesktop;
     const unsubscribeDestinations = desktop?.onRtmpDestinationStatus?.(event => {
-      setRtmpDestinationStatuses(current => ({ ...current, [event.id]: { state: event.state, detail: event.detail } }));
-      if (["disconnected", "error", "backpressure", "transport-error"].includes(event.state)) setStatus("RTMP " + event.id + ": " + event.detail);
+      setRtmpDestinationStatuses(current => {
+        const next = { ...current, [event.id]: { state: event.state, detail: event.detail } };
+        if (event.state === "publishing") setRtmpConnectionState("publishing");
+        if (["disconnected", "error", "backpressure", "transport-error"].includes(event.state)) {
+          setStatus("RTMP " + event.id + ": " + event.detail);
+          const expected = [rtmpOutputUrl, rtmpOutputUrl2, rtmpOutputUrl3].filter(value => value.trim()).length;
+          const terminal = Object.values(next).filter(item => ["disconnected", "error", "stopped"].includes(item.state)).length;
+          if (expected > 0 && terminal >= expected) {
+            setRtmpOutputLive(false);
+            if (rtmpRecorderRef.current?.state === "recording") rtmpRecorderRef.current.stop();
+          } else {
+            setRtmpConnectionState("degraded");
+          }
+        }
+        return next;
+      });
     });
     const unsubscribeNdi = desktop?.onNdiStatus?.(message => {
       if (message.toLowerCase().includes("error") || message.toLowerCase().includes("failed") || message.toLowerCase().includes("exited")) {
@@ -1179,6 +1193,7 @@ export function LiveStudioClient({
     const canvas = programCanvasRef.current;
     if (!canvas) return;
     setRtmpOutputStarting(true);
+    setRtmpDestinationStatuses({});
     try {
       const result = desktop.startRtmpDestinations
         ? await desktop.startRtmpDestinations(targets, { preset: encoderPreset })
