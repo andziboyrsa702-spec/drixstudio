@@ -20,7 +20,7 @@ import { changeAccountPassword, signOutAllSessions, updateProfile } from "@/app/
 
 type SettingsTab = "profile" | "security" | "preferences" | "notifications" | "legal";
 
-type StudioPrefs = {
+export type StudioPrefs = {
   defaultResolution: "1080p" | "1440p" | "4k";
   defaultFps: 24 | 30 | 60;
   defaultAspect: "16:9" | "9:16" | "4:5" | "1:1";
@@ -32,20 +32,7 @@ type StudioPrefs = {
   emailProductUpdates: boolean;
 };
 
-const DEFAULT_PREFS: StudioPrefs = {
-  defaultResolution: "1080p",
-  defaultFps: 30,
-  defaultAspect: "16:9",
-  defaultSampleRate: 48000,
-  autosaveSeconds: 15,
-  hardwareAccel: true,
-  emailRenderDone: true,
-  emailTeamComments: true,
-  emailProductUpdates: false
-};
-
 export function SettingsClient({
-  userId,
   email,
   providers,
   initialProfile,
@@ -53,7 +40,6 @@ export function SettingsClient({
   saved,
   error
 }: {
-  userId: string;
   email: string;
   providers: string[];
   initialProfile: {
@@ -83,6 +69,7 @@ export function SettingsClient({
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaMessage, setMfaMessage] = useState("");
   const [mfaError, setMfaError] = useState("");
+  const [avatarError, setAvatarError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -166,7 +153,7 @@ export function SettingsClient({
       setAvatarPath(result.path);
       setAvatarUrl(result.signedUrl || "");
     } catch (cause) {
-      setMfaError(cause instanceof Error ? cause.message : "Avatar upload failed.");
+      setAvatarError(cause instanceof Error ? cause.message : "Avatar upload failed.");
     } finally {
       setUploadingAvatar(false);
     }
@@ -247,6 +234,7 @@ export function SettingsClient({
               <form action={updateProfile} className="mt-5 space-y-5">
                 <input type="hidden" name="avatar_url" value={avatarPath} />
 
+                {avatarError && <p role="alert" className="text-xs text-[#f0a5a5]">{avatarError}</p>}
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#323232] bg-[#252b38] text-[18px] font-semibold text-white">
                     {avatarUrl ? (
