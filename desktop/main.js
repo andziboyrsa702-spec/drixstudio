@@ -296,6 +296,19 @@ async function createMainWindow() {
 
   buildStudioMenu(mainWindow);
 
+  mainWindow.webContents.on("render-process-gone", (_event, details) => {
+    const logFile = path.join(app.getPath("userData"), "crash-recovery.log");
+    try { fs.appendFileSync(logFile, `${new Date().toISOString()} renderer-gone ${JSON.stringify(details)}\\n`); } catch {}
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      void dialog.showMessageBox(mainWindow, { type: "warning", title: "Workspace renderer stopped", message: "The workspace renderer stopped unexpectedly.", detail: "Your local desktop preferences and recent workspace list are preserved. Restart the workspace after checking for unsaved work." }).then(result => {
+        if (result.response === 0 && mainWindow && !mainWindow.isDestroyed()) void mainWindow.webContents.reload();
+      });
+    }
+  });
+  mainWindow.on("unresponsive", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) void dialog.showMessageBox(mainWindow, { type: "warning", title: "DRIX STUDIO is not responding", message: "The workspace is taking longer than expected to respond.", detail: "Wait briefly before force-quitting so any active render or upload can finish." });
+  });
+
   // Grant camera, microphone, and screen capture permissions automatically for desktop studio
   const allowedPermissions = [
     "media",
@@ -1018,14 +1031,6 @@ app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) void createMainWindow();
   });
-});
-
-app.on("render-process-gone", (_event, _webContents, details) => {
-  const logFile = path.join(app.getPath("userData"), "crash-recovery.log");
-  try { fs.appendFileSync(logFile, `${new Date().toISOString()} renderer-gone ${JSON.stringify(details)}\\n`); } catch {}
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    void dialog.showMessageBox(mainWindow, { type: "warning", title: "Workspace recovered", message: "The workspace renderer stopped unexpectedly.", detail: "Your local desktop preferences and recent workspace list are preserved. Reload the workspace after checking for unsaved work." });
-  }
 });
 
 app.on("before-quit", () => {
