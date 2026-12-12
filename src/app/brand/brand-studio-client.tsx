@@ -272,7 +272,8 @@ export function BrandStudioClient({ projects, initialLogos, initialKits, initial
   }
   function exportGuidelines() { window.print(); }
   const i=active?.identity ?? DEFAULT_IDENTITY;
-  const contrastRatio=contrast(i.textColor,i.surfaceColor);\n  const activeLogo=logos.find(l=>l.id===i.logoVariants[0]?.assetId)??selected;
+  const contrastRatio=contrast(i.textColor,i.surfaceColor);
+  const activeLogo=logos.find(l=>l.id===i.logoVariants[0]?.assetId)??selected;
   const wmClass=i.watermarkPosition==="top-left"?"top-5 left-5":i.watermarkPosition==="top-right"?"top-5 right-5":i.watermarkPosition==="bottom-left"?"bottom-5 left-5":"bottom-5 right-5";
 
   return <div className="mx-auto max-w-[1600px] space-y-4">
