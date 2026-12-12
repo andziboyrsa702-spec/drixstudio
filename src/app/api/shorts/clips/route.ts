@@ -97,6 +97,13 @@ export async function POST(request: Request) {
     const speed = typeof settings.speed === "number" ? Math.max(0.5, Math.min(2, settings.speed)) : 1;
     const colorPreset = typeof settings.colorPreset === "string" && settings.colorPreset.length <= 60 ? settings.colorPreset : "Rec.709 Neutral";
     const captionStyle = settings.captionStyle && typeof settings.captionStyle === "object" ? settings.captionStyle : {};
+    const logoAssetId = typeof settings.logoAssetId === "string" && UUID.test(settings.logoAssetId) ? settings.logoAssetId : "";
+    const musicAssetId = typeof settings.musicAssetId === "string" && UUID.test(settings.musicAssetId) ? settings.musicAssetId : "";
+    const musicVolume = typeof settings.musicVolume === "number" ? Math.max(0, Math.min(1, settings.musicVolume)) : 0.24;
+    const logoScale = typeof settings.logoScale === "number" ? Math.max(5, Math.min(40, settings.logoScale)) : 16;
+    const logoX = typeof settings.logoX === "number" ? Math.max(0, Math.min(100, settings.logoX)) : 84;
+    const logoY = typeof settings.logoY === "number" ? Math.max(0, Math.min(100, settings.logoY)) : 12;
+    const logoOpacity = typeof settings.logoOpacity === "number" ? Math.max(5, Math.min(100, settings.logoOpacity)) : 88;
 
     rows.push({
       id,
@@ -111,7 +118,7 @@ export async function POST(request: Request) {
       analysis_score: score,
       analysis_signals: signals,
       caption_segments: captions,
-      reframe_config: { panX, zoom, speed, colorPreset, captionStyle },
+      reframe_config: { panX, zoom, speed, colorPreset, captionStyle, logoAssetId, musicAssetId, musicVolume, logoScale, logoX, logoY, logoOpacity },
       updated_at: new Date().toISOString()
     });
   }
@@ -126,6 +133,28 @@ export async function POST(request: Request) {
   if (rows.length) {
     const { error } = await supabase.from("short_clips").upsert(rows, { onConflict: "id" });
     if (error) return NextResponse.json({ error: "Could not save Shorts candidates." }, { status: 400 });
+  }
+
+  const linkedIds = [...new Set(rows.flatMap(row => [row.reframe_config.logoAssetId, row.reframe_config.musicAssetId]).filter(Boolean))];
+  if (linkedIds.length) {
+    const { data: linkedAssets, error: linkedError } = await supabase
+      .from("media_assets")
+      .select("id, media_type, project_id")
+      .in("id", linkedIds)
+      .eq("project_id", projectId);
+    if (linkedError || (linkedAssets ?? []).length !== linkedIds.length) {
+      return NextResponse.json({ error: "A selected logo or music asset is not available in this project." }, { status: 400 });
+    }
+    for (const row of rows) {
+      const logoId = row.reframe_config.logoAssetId;
+      const musicId = row.reframe_config.musicAssetId;
+      if (logoId && !linkedAssets?.some(asset => asset.id === logoId && asset.media_type === "image")) {
+        return NextResponse.json({ error: "The selected brand logo must be an image in this project." }, { status: 400 });
+      }
+      if (musicId && !linkedAssets?.some(asset => asset.id === musicId && asset.media_type === "audio")) {
+        return NextResponse.json({ error: "The selected soundtrack must be audio in this project." }, { status: 400 });
+      }
+    }
   }
 
   const keepIds = new Set(rows.map(row => row.id));
