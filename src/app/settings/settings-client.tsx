@@ -160,6 +160,7 @@ export function SettingsClient({
 
   function handleClearLocalCache() {
     try {
+      localStorage.removeItem("drix_daw_workspace_v2");
       localStorage.removeItem("drix_daw_workspace_v1");
       localStorage.removeItem("drix_daw_custom_presets_v1");
       setPrefsSavedMsg("Local studio caches cleared. Account preferences were preserved.");
