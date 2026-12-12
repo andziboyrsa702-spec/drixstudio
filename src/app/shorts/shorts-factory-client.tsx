@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Check,
@@ -19,12 +19,11 @@ import {
   X
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatBytes, formatDuration } from "@/lib/timecode";
-import { renderSequenceLocally } from "@/lib/local-renderer";
+import { formatDuration } from "@/lib/timecode";
+import { buildTranscriptHighlights, type TranscriptSegment } from "@/lib/shorts-engine";
 import {
   buildVideoFilterCss,
   COLOR_PRESETS,
-  DEFAULT_CLIP_AUDIO,
   DEFAULT_COLOR_GRADE,
   type AspectRatio,
   type SavedTimelineItem
@@ -49,6 +48,8 @@ type CandidateShort = {
   zoom: number;
   speed: number;
   colorPreset: string;
+  captions: TranscriptSegment[];
+  signals: string[];
 };
 
 export function ShortsFactoryClient({
@@ -75,6 +76,7 @@ export function ShortsFactoryClient({
   const [aspect, setAspect] = useState<AspectRatio>("9:16");
   const [targetLengthSec, setTargetLengthSec] = useState(30);
   const [candidates, setCandidates] = useState<CandidateShort[]>([]);
+  const [candidatesHydrated, setCandidatesHydrated] = useState(false);
   const [activeCandId, setActiveCandId] = useState<string>("");
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -92,13 +94,13 @@ export function ShortsFactoryClient({
   const [rendering, setRendering] = useState(false);
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderLabel, setRenderLabel] = useState("");
-  const [renderedShort, setRenderedShort] = useState<{
-    url: string;
-    blob: Blob;
-    ext: string;
-    filename: string;
+  const [renderJob, setRenderJob] = useState<{
+    id: string;
+    status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+    progress: number;
+    downloadUrl: string | null;
+    errorMessage: string | null;
   } | null>(null);
-  const [uploadingShort, setUploadingShort] = useState(false);
 
   const [statusMsg, setStatusMsg] = useState(
     "Scan source audio energy peaks or mark custom highlights to generate and export vertical shorts."
@@ -106,20 +108,180 @@ export function ShortsFactoryClient({
 
   const activeCandidate = candidates.find(c => c.id === activeCandId) ?? candidates[0] ?? null;
 
+  const activeCaptionCue = activeCandidate?.captions.find(cue =>
+    currentTime - activeCandidate.start >= cue.start && currentTime - activeCandidate.start < cue.end
+  ) ?? null;
+
+  // Load the saved candidate set whenever the selected project/source changes.
+  useEffect(() => {
+    if (!projectId || !activeVideo?.id) {
+      setCandidates([]);
+      setCandidatesHydrated(true);
+      return;
+    }
+    let cancelled = false;
+    setCandidatesHydrated(false);
+    void fetch(`/api/shorts/clips?projectId=${encodeURIComponent(projectId)}&sourceAssetId=${encodeURIComponent(activeVideo.id)}`)
+      .then(async response => {
+        const payload = await response.json() as { clips?: Array<Record<string, unknown>>; error?: string };
+        if (!response.ok) throw new Error(payload.error ?? "Could not load saved candidates.");
+        if (cancelled) return;
+        const restored: CandidateShort[] = (payload.clips ?? []).map(row => {
+          const settings = row.reframe_config && typeof row.reframe_config === "object"
+            ? row.reframe_config as Record<string, unknown> : {};
+          return {
+            id: String(row.id),
+            title: String(row.title ?? "Untitled Short"),
+            hook: String(row.hook_text ?? ""),
+            start: Number(row.start_seconds ?? 0),
+            end: Number(row.end_seconds ?? 0),
+            energyScore: Number(row.analysis_score ?? 0),
+            status: row.approval_status === "approved" || row.approval_status === "rejected" ? row.approval_status : "pending",
+            panX: Number(settings.panX ?? 0),
+            zoom: Number(settings.zoom ?? 120),
+            speed: Number(settings.speed ?? 1),
+            colorPreset: String(settings.colorPreset ?? "Rec.709 Neutral"),
+            captions: Array.isArray(row.caption_segments) ? row.caption_segments as TranscriptSegment[] : [],
+            signals: Array.isArray(row.analysis_signals) ? row.analysis_signals.map(String) : []
+          };
+        });
+        setCandidates(restored);
+        setActiveCandId(restored[0]?.id ?? "");
+      })
+      .catch(error => {
+        if (!cancelled) setStatusMsg(error instanceof Error ? error.message : "Could not load saved candidates.");
+      })
+      .finally(() => { if (!cancelled) setCandidatesHydrated(true); });
+    return () => { cancelled = true; };
+  }, [projectId, activeVideo?.id]);
+
+  // Debounced autosave: candidate timing, approval, transcript captions and reframe settings.
+  useEffect(() => {
+    if (!candidatesHydrated || !projectId || !activeVideo?.id) return;
+    const timer = window.setTimeout(() => {
+      void fetch("/api/shorts/clips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          sourceAssetId: activeVideo.id,
+          clips: candidates.map(candidate => ({
+            id: candidate.id,
+            title: candidate.title,
+            hook: candidate.hook,
+            start: candidate.start,
+            end: candidate.end,
+            score: candidate.energyScore,
+            status: candidate.status,
+            aspect,
+            signals: candidate.signals,
+            captions: candidate.captions,
+            settings: {
+              panX: candidate.panX,
+              zoom: candidate.zoom,
+              speed: candidate.speed,
+              colorPreset: candidate.colorPreset,
+              captionStyle: {
+                fontSize: captionFontSize,
+                position: captionPos,
+                background: captionBg,
+                uppercase: captionUpper
+              }
+            }
+          }))
+        })
+      }).then(async response => {
+        if (!response.ok) {
+          const payload = await response.json().catch(() => ({})) as { error?: string };
+          throw new Error(payload.error ?? "Autosave failed.");
+        }
+      }).catch(error => setStatusMsg(error instanceof Error ? error.message : "Shorts autosave failed."));
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [candidates, candidatesHydrated, projectId, activeVideo?.id, aspect, captionFontSize, captionPos, captionBg, captionUpper]);
+
+  // Poll the real worker job; progress and download links come only from persisted job state.
+  useEffect(() => {
+    if (!renderJob || !["queued", "running"].includes(renderJob.status)) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/shorts/render?jobId=${encodeURIComponent(renderJob.id)}`, { cache: "no-store" });
+        const payload = await response.json() as { job?: typeof renderJob; error?: string };
+        if (!response.ok || !payload.job) throw new Error(payload.error ?? "Could not read render status.");
+        if (cancelled) return;
+        setRenderJob(payload.job);
+        setRenderProgress(payload.job.progress);
+        setRenderLabel(payload.job.status === "succeeded" ? "Render complete" : payload.job.status === "failed" ? "Render failed" : payload.job.status === "running" ? "FFmpeg is rendering" : "Waiting for render worker");
+        if (payload.job.status === "succeeded" || payload.job.status === "failed" || payload.job.status === "cancelled") {
+          setRendering(false);
+          setStatusMsg(payload.job.status === "succeeded" ? "Short rendered successfully. Download the private project export below." : payload.job.errorMessage ?? "Render did not complete.");
+        } else {
+          timer = window.setTimeout(poll, 2500);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setRenderLabel(error instanceof Error ? error.message : "Render status unavailable");
+          timer = window.setTimeout(poll, 5000);
+        }
+      }
+    };
+    void poll();
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
+  }, [renderJob?.id, renderJob?.status]);
+
   const activeColorGrade = useMemo(() => {
     const presetName = activeCandidate?.colorPreset ?? "Neutral";
     const vals = COLOR_PRESETS[presetName as keyof typeof COLOR_PRESETS] ?? DEFAULT_COLOR_GRADE;
     return { ...DEFAULT_COLOR_GRADE, ...vals, preset: presetName };
   }, [activeCandidate?.colorPreset]);
 
-  // Real Web Audio RMS energy peak scanner for candidate highlight boundaries
+  // Prefer full-recording speech transcription and transparent semantic heuristics.
+  // Audio energy scanning remains a fallback when a transcription provider is unavailable.
   async function scanHighlights() {
-    if (!activeVideo?.url) return;
+    if (!activeVideo?.url || !projectId) return;
     setScanning(true);
-    setStatusMsg(`Analyzing audio energy peaks for ${targetLengthSec}s viral hooks…`);
+    setStatusMsg("Transcribing the full recording and ranking meaningful moments…");
     try {
+      const transcriptResponse = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, assetId: activeVideo.id })
+      });
+      if (transcriptResponse.ok) {
+        const transcriptData = await transcriptResponse.json() as { captions?: TranscriptSegment[]; provider?: string };
+        const segments = Array.isArray(transcriptData.captions) ? transcriptData.captions : [];
+        const ranked = buildTranscriptHighlights(segments, targetLengthSec, 12);
+        if (ranked.length) {
+          const generated: CandidateShort[] = ranked.map((candidate, index) => ({
+            id: crypto.randomUUID(),
+            title: `Clip ${String(index + 1).padStart(2, "0")} · ${candidate.title.replace(/^Highlight · /, "").slice(0, 42)}`,
+            hook: candidate.hook,
+            start: candidate.start,
+            end: candidate.end,
+            energyScore: candidate.score,
+            status: "pending",
+            panX: 0,
+            zoom: 125,
+            speed: 1,
+            colorPreset: "Broadcast Crisp",
+            captions: candidate.captions,
+            signals: candidate.signals
+          }));
+          setCandidates(generated);
+          setActiveCandId(generated[0]?.id ?? "");
+          setStatusMsg(`Analysed ${segments.length} transcript segments with ${transcriptData.provider ?? "speech recognition"}; found ${generated.length} review candidates. Scores show explainable transcript signals, not guaranteed virality.`);
+          return;
+        }
+        setStatusMsg("Transcription returned no usable speech segments. Falling back to audio-energy analysis…");
+      } else {
+        const failure = await transcriptResponse.json().catch(() => ({})) as { error?: string };
+        setStatusMsg(`Speech analysis unavailable: ${failure.error ?? "provider unavailable"}. Falling back to audio-energy analysis…`);
+      }
+
       const res = await fetch(activeVideo.url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`Source download failed (HTTP ${res.status}).`);
       const ab = await res.arrayBuffer();
       const ctx = new AudioContext();
       const decoded = await ctx.decodeAudioData(ab);
@@ -130,7 +292,6 @@ export function ShortsFactoryClient({
       const totalSec = decoded.duration;
       const windowSec = Math.min(targetLengthSec, Math.max(6, Math.floor(totalSec / 2)));
       const stepSec = Math.max(3, Math.floor(windowSec / 2));
-
       const windows: { start: number; end: number; rms: number }[] = [];
       for (let start = 0; start + 4 < totalSec; start += stepSec) {
         const end = Math.min(totalSec, start + windowSec);
@@ -145,43 +306,36 @@ export function ShortsFactoryClient({
         }
         windows.push({ start, end, rms: Math.sqrt(sumSq / Math.max(1, count)) });
       }
-
-      const maxRms = Math.max(...windows.map(w => w.rms), 0.0001);
-      const top = [...windows]
-        .sort((a, b) => b.rms - a.rms)
-        .slice(0, 5)
-        .sort((a, b) => a.start - b.start);
-
-      const generated: CandidateShort[] = top.map((w, idx) => ({
+      const maxRms = Math.max(...windows.map(window => window.rms), 0.0001);
+      const top = [...windows].sort((a, b) => b.rms - a.rms).slice(0, 12).sort((a, b) => a.start - b.start);
+      const generated: CandidateShort[] = top.map((window, index) => ({
         id: crypto.randomUUID(),
-        title: `Short Clip #${idx + 1}`,
-        hook: `Highlight ${idx + 1}`,
-        start: Number(w.start.toFixed(1)),
-        end: Number(w.end.toFixed(1)),
-        energyScore: Math.round((w.rms / maxRms) * 100),
-        status: idx === 0 ? "approved" : "pending",
+        title: `Audio Highlight ${String(index + 1).padStart(2, "0")}`,
+        hook: "",
+        start: Number(window.start.toFixed(1)),
+        end: Number(window.end.toFixed(1)),
+        energyScore: Math.round((window.rms / maxRms) * 100),
+        status: "pending",
         panX: 0,
         zoom: 125,
         speed: 1,
-        colorPreset: "Cinema Contrast"
+        colorPreset: "Broadcast Crisp",
+        captions: [],
+        signals: ["Audio energy peak"]
       }));
-
       setCandidates(generated);
       setActiveCandId(generated[0]?.id ?? "");
-      setStatusMsg(
-        `Detected ${generated.length} high-energy viral moments. Reframe, caption, and export directly to ${aspect}.`
-      );
+      setStatusMsg(`Found ${generated.length} high-energy moments. These are audio-only suggestions; review boundaries and add captions before rendering.`);
     } catch (err) {
-      setStatusMsg(
-        `Audio scan unavailable (${err instanceof Error ? err.message : "decode error"}). Use "+ Mark Highlight" to add clips manually.`
-      );
+      setStatusMsg(`Analysis failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     } finally {
       setScanning(false);
     }
   }
 
   function addManualClip() {
-    const start = Number(currentTime.toFixed(1));
+    if (duration > 0 && duration < 3) { setStatusMsg("This source is too short to create a Short."); return; }
+    const start = Number(Math.min(currentTime, Math.max(0, duration - 3)).toFixed(1));
     const end = Number(Math.min(duration || start + targetLengthSec, start + targetLengthSec).toFixed(1));
     const clip: CandidateShort = {
       id: crypto.randomUUID(),
@@ -194,7 +348,9 @@ export function ShortsFactoryClient({
       panX: 0,
       zoom: 120,
       speed: 1,
-      colorPreset: "Neutral"
+      colorPreset: "Rec.709 Neutral",
+      captions: [],
+      signals: ["Manual marker"]
     };
     setCandidates(prev => [...prev, clip]);
     setActiveCandId(clip.id);
@@ -205,112 +361,39 @@ export function ShortsFactoryClient({
     setCandidates(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
   }
 
-  // Direct 1-Click Baked Vertical Video Export using renderSequenceLocally
+  // Queue approved candidate renders on the dedicated FFmpeg worker.
   async function handleExportActiveShort() {
-    if (!activeVideo?.url || !activeCandidate || rendering) return;
+    if (!activeCandidate || !projectId || rendering) return;
+    if (activeCandidate.status !== "approved") {
+      setStatusMsg("Approve this candidate before sending it to the render worker.");
+      return;
+    }
     setRendering(true);
     setRenderProgress(0);
-    setRenderLabel("Initializing vertical renderer…");
-    if (renderedShort?.url) URL.revokeObjectURL(renderedShort.url);
-    setRenderedShort(null);
-
+    setRenderLabel("Submitting render job…");
+    setRenderJob(null);
     try {
-      const clipLen = Math.max(0.5, activeCandidate.end - activeCandidate.start);
-      const rendered = await renderSequenceLocally({
-        clips: [
-          {
-            url: activeVideo.url,
-            trimStart: activeCandidate.start,
-            trimEnd: Math.max(activeCandidate.end, activeCandidate.start + 0.5),
-            speed: activeCandidate.speed || 1,
-            transitionIn: "none",
-            transform: {
-              scale: activeCandidate.zoom,
-              x: activeCandidate.panX,
-              y: 0,
-              rotation: 0,
-              opacity: 100,
-              flipH: false
-            },
-            color: activeColorGrade,
-            audio: { ...DEFAULT_CLIP_AUDIO }
-          }
-        ],
-        aspectRatio: aspect,
-        fps: 30,
-        captions: activeCandidate.hook.trim()
-          ? [
-              {
-                id: "hook",
-                start: 0,
-                end: Math.min(clipLen, 6),
-                speaker: "",
-                text: activeCandidate.hook.trim()
-              }
-            ]
-          : [],
-        captionStyle: {
-          fontSize: captionFontSize,
-          position: captionPos,
-          background: captionBg,
-          uppercase: captionUpper
-        },
-        onProgress: (pct, lbl) => {
-          setRenderProgress(pct);
-          setRenderLabel(lbl);
-        }
+      const response = await fetch("/api/shorts/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, clipId: activeCandidate.id })
       });
-
-      const cleanTitle = activeCandidate.title.replace(/[^a-zA-Z0-9._-]+/g, "-");
-      const filename = `${cleanTitle}-${aspect.replace(":", "x")}.${rendered.ext}`;
-      setRenderedShort({
-        url: rendered.url,
-        blob: rendered.blob,
-        ext: rendered.ext,
-        filename
+      const payload = await response.json() as { job?: { id: string; status: "queued" | "running" }; error?: string };
+      if (!response.ok || !payload.job) throw new Error(payload.error ?? "Could not queue the Short.");
+      setRenderJob({
+        id: payload.job.id,
+        status: payload.job.status,
+        progress: 0,
+        downloadUrl: null,
+        errorMessage: null
       });
-      setStatusMsg(`Rendered ${filename} (${formatBytes(rendered.blob.size)}) — ready to download or save to project.`);
+      setStatusMsg("Short queued on the DRIX FFmpeg render worker. You can continue editing other candidates.");
     } catch (err) {
-      setStatusMsg(`Export failed: ${err instanceof Error ? err.message : "Render error"}`);
-    } finally {
       setRendering(false);
+      setStatusMsg(`Render queue failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     }
   }
 
-  async function handleSaveShortToProject() {
-    if (!renderedShort || !projectId) return;
-    setUploadingShort(true);
-    setStatusMsg(`Uploading ${renderedShort.filename} to project Media Library…`);
-    try {
-      const supabase = createClient();
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Sign in required.");
-      const objectPath = `${projectId}/${crypto.randomUUID()}-${renderedShort.filename}`;
-      const mime = renderedShort.ext === "mp4" ? "video/mp4" : "video/webm";
-      const { error: upErr } = await supabase.storage
-        .from("project-media")
-        .upload(objectPath, renderedShort.blob, { contentType: mime, upsert: false });
-      if (upErr) throw new Error(upErr.message);
-
-      const { error: dbErr } = await supabase.from("media_assets").insert({
-        project_id: projectId,
-        uploaded_by: auth.user.id,
-        bucket_id: "project-media",
-        object_path: objectPath,
-        original_filename: renderedShort.filename,
-        media_type: "video",
-        mime_type: mime,
-        size_bytes: renderedShort.blob.size,
-        metadata: { folder: "Shorts Exports", aspectRatio: aspect }
-      });
-      if (dbErr) throw new Error(dbErr.message);
-      setStatusMsg(`Saved ${renderedShort.filename} to Supabase Project Media Library.`);
-    } catch (err) {
-      setStatusMsg(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
-    } finally {
-      setUploadingShort(false);
-    }
-  }
 
   async function saveApprovedToEditor() {
     if (!activeVideo || !projectId) return;
