@@ -4,9 +4,10 @@ This upgrade extends the existing Live Studio rather than replacing its camera i
 
 ## Phase 1 — Broadcast engine foundation
 - Explicit, validated encoder profiles: 720p30, 1080p30 and 1080p60.
+- Program canvas raster follows the selected profile; camera capture requests up to 1080p where the hardware supports it. The browser may still negotiate a lower source resolution.
 - Native FFmpeg output scales the Program feed to the selected raster and applies a predictable video bitrate, max rate, buffer, GOP and AAC bitrate.
 - The browser compositor remains the current capture source. This is a staged native-engine foundation, not a claim that browser capture has already been replaced by a fully native GPU pipeline.
-- 1080p60 requires a capable desktop, source and GPU; the UI does not promise that every camera can supply 60 fps.
+- 1080p60 requires a capable desktop, source and GPU; the UI does not promise that every camera can supply 60 fps. Encoder profile changes are locked while recording, RTMP or NDI output is active to avoid resetting the live canvas.
 
 ## Phase 2 — Production switcher
 - Preserve the existing Preview/Program buses, eight scene modes, hotkeys and saved presets.
