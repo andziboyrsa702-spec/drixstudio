@@ -66,6 +66,7 @@ type CandidateShort = {
   logoX: number;
   logoY: number;
   logoOpacity: number;
+  renderJobId?: string;
 };
 
 export function ShortsFactoryClient({
@@ -171,7 +172,8 @@ export function ShortsFactoryClient({
             logoScale: Number(settings.logoScale ?? 16),
             logoX: Number(settings.logoX ?? 84),
             logoY: Number(settings.logoY ?? 12),
-            logoOpacity: Number(settings.logoOpacity ?? 88)
+            logoOpacity: Number(settings.logoOpacity ?? 88),
+            renderJobId: typeof row.render_job_id === "string" ? row.render_job_id : undefined
           };
         });
         setCandidates(restored);
@@ -238,6 +240,27 @@ export function ShortsFactoryClient({
     }, 700);
     return () => window.clearTimeout(timer);
   }, [candidates, candidatesHydrated, projectId, activeVideo?.id, aspect, captionFontSize, captionPos, captionBg, captionUpper]);
+
+  // Restore the selected candidate's last render after a reload.
+  useEffect(() => {
+    if (!activeCandidate?.renderJobId) {
+      setRenderJob(null);
+      return;
+    }
+    let cancelled = false;
+    void fetch(`/api/shorts/render?jobId=${encodeURIComponent(activeCandidate.renderJobId)}`, { cache: "no-store" })
+      .then(async response => {
+        const payload = await response.json() as { job?: typeof renderJob };
+        if (!response.ok || !payload.job) return;
+        if (!cancelled) {
+          setRenderJob(payload.job);
+          setRenderProgress(payload.job.progress);
+          setRendering(payload.job.status === "queued" || payload.job.status === "running");
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [activeCandidate?.renderJobId]);
 
   // Poll the real worker job; progress and download links come only from persisted job state.
   useEffect(() => {
@@ -447,6 +470,7 @@ export function ShortsFactoryClient({
         downloadUrl: null,
         errorMessage: null
       });
+      updateCandidate(activeCandidate.id, { renderJobId: payload.job.id });
       setStatusMsg("Short queued on the DRIX FFmpeg render worker. You can continue editing other candidates.");
     } catch (err) {
       setRendering(false);
