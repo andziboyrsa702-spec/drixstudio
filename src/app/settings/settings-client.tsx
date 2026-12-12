@@ -28,7 +28,6 @@ export type StudioPrefs = {
   autosaveSeconds: number;
   notifyRenderDone: boolean;
   notifyTeamComments: boolean;
-  notifyProductUpdates: boolean;
 };
 
 export function SettingsClient({
@@ -111,7 +110,7 @@ export function SettingsClient({
   }
 
   async function handleMfaVerify() {
-    if (!mfaFactorId || !/^\\d{6}$/.test(mfaCode.trim())) { setMfaError("Enter the six-digit code from your authenticator app."); return; }
+    if (!mfaFactorId || !/^\d{6}$/.test(mfaCode.trim())) { setMfaError("Enter the six-digit code from your authenticator app."); return; }
     setMfaBusy(true); setMfaError("");
     try {
       const supabase = createClient();
@@ -398,7 +397,7 @@ export function SettingsClient({
                 <div className="flex items-center gap-2 text-xs"><span className={`h-2 w-2 rounded-full ${mfaEnabled ? "bg-emerald-400" : "bg-[#777]"}`}/><span className="text-[#d8dce3]">{mfaEnabled ? "Authenticator enabled" : "Authenticator not enabled"}</span></div>
                 {mfaQr && <div className="flex flex-wrap items-start gap-4 rounded-md border border-[#343d4f] bg-[#11141a] p-4">
                   <img src={mfaQr} alt="Authenticator enrollment QR code" className="h-40 w-40 bg-white p-2"/>
-                  <div className="min-w-[210px] flex-1 space-y-2"><p className="text-xs text-[#c4cbd5]">Scan this code, then verify the current code to finish setup.</p><input value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\\D/g, "").slice(0,6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" className="h-9 w-full rounded border border-[#343d4f] bg-[#1b2028] px-3 text-sm tracking-[.25em] text-white"/><button type="button" disabled={mfaBusy} onClick={() => void handleMfaVerify()} className="h-9 rounded bg-[#b83b44] px-4 text-xs font-medium text-white disabled:opacity-50">{mfaBusy ? "Verifying…" : "Verify & enable"}</button></div>
+                  <div className="min-w-[210px] flex-1 space-y-2"><p className="text-xs text-[#c4cbd5]">Scan this code, then verify the current code to finish setup.</p><input value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, "").slice(0,6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" className="h-9 w-full rounded border border-[#343d4f] bg-[#1b2028] px-3 text-sm tracking-[.25em] text-white"/><button type="button" disabled={mfaBusy} onClick={() => void handleMfaVerify()} className="h-9 rounded bg-[#b83b44] px-4 text-xs font-medium text-white disabled:opacity-50">{mfaBusy ? "Verifying…" : "Verify & enable"}</button></div>
                 </div>}
                 {mfaError && <p role="alert" className="text-xs text-[#f0a5a5]">{mfaError}</p>}
                 {mfaMessage && <p role="status" className="text-xs text-emerald-300">{mfaMessage}</p>}
