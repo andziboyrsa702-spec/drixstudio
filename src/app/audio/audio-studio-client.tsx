@@ -91,6 +91,7 @@ type DawTrack = {
 
 type AutomationPoint = { time: number; value: number };
 type TrackAutomation = { volume: AutomationPoint[]; pan: AutomationPoint[] };
+type SidechainSettings = { sourceTrackId: string; amount: number; thresholdDb: number; attackMs: number; releaseMs: number };
 type ChannelSendSettings = { delay: number; reverb: number; preFader: boolean };
 type GroupBusSettings = { gain: number; muted: boolean };
 type AuxReturnSettings = { delayTimeSec: number; delayFeedback: number; delayLevel: number; reverbLevel: number };
@@ -265,6 +266,9 @@ export function AudioStudioClient({
     Music: { gain: 1, muted: false }, SFX: { gain: 1, muted: false }
   });
   const [trackAutomation, setTrackAutomation] = useState<Record<string, TrackAutomation>>({});
+  const [sidechainSettings, setSidechainSettings] = useState<Record<string, SidechainSettings>>({});
+  const sidechainSettingsRef = useRef(sidechainSettings);
+  useEffect(() => { sidechainSettingsRef.current = sidechainSettings; }, [sidechainSettings]);
   const [auxReturnSettings, setAuxReturnSettings] = useState<AuxReturnSettings>(DEFAULT_AUX_RETURNS);
   const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
@@ -364,7 +368,7 @@ export function AudioStudioClient({
   const meterTapRef = useRef<GainNode | null>(null);
   const dspTailRef = useRef<AudioNode | null>(null);
   const skipNextHotSwapRef = useRef(false);
-  const trackNodesRef = useRef<Map<string, { gain: GainNode; clipEnvelope: GainNode; automationGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
+  const trackNodesRef = useRef<Map<string, { gain: GainNode; clipEnvelope: GainNode; automationGain: GainNode; sidechainGain: GainNode; panner: StereoPannerNode; analyserL: AnalyserNode; analyserR: AnalyserNode; inserts: ChannelInsertNodes; delaySendPre: GainNode; delaySendPost: GainNode; reverbSendPre: GainNode; reverbSendPost: GainNode; routeGains: Map<string, GainNode> }>>(new Map());
   const groupBusNodesRef = useRef<Map<string, GainNode>>(new Map());
   const auxReturnNodesRef = useRef<{ delay: DelayNode; feedback: GainNode; delayReturn: GainNode; reverbReturn: GainNode } | null>(null);
 
@@ -463,6 +467,7 @@ export function AudioStudioClient({
         trackRouting?: Record<string, "master" | TrackGroup>;
         groupBusSettings?: Record<string, GroupBusSettings>;
         trackAutomation?: Record<string, TrackAutomation>;
+        sidechainSettings?: Record<string, SidechainSettings>;
         auxReturnSettings?: AuxReturnSettings;
         eqBands?: EqBandConfig[];
         activeEqPreset?: string;
@@ -501,6 +506,7 @@ export function AudioStudioClient({
       if (saved.trackRouting) setTrackRouting(saved.trackRouting);
       if (saved.groupBusSettings) setGroupBusSettings(saved.groupBusSettings);
       if (saved.trackAutomation) setTrackAutomation(saved.trackAutomation);
+      if (saved.sidechainSettings) setSidechainSettings(saved.sidechainSettings);
       if (saved.auxReturnSettings) setAuxReturnSettings({ ...DEFAULT_AUX_RETURNS, ...saved.auxReturnSettings });
       if (saved.eqBands?.length) setEqBands(saved.eqBands);
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
@@ -578,6 +584,7 @@ export function AudioStudioClient({
         trackRouting,
         groupBusSettings,
         trackAutomation,
+        sidechainSettings,
         auxReturnSettings,
         eqBands,
         activeEqPreset,
@@ -622,6 +629,7 @@ export function AudioStudioClient({
     trackRouting,
     groupBusSettings,
     trackAutomation,
+    sidechainSettings,
     auxReturnSettings,
     eqBands,
     activeEqPreset,
@@ -1040,6 +1048,8 @@ export function AudioStudioClient({
       });
       const timeL = new Float32Array(2048);
       const timeR = new Float32Array(2048);
+      const sidechainLeft = new Float32Array(256);
+      const sidechainRight = new Float32Array(256);
       let lastUiUpdate = 0;
 
       const tick = (nowMs: number) => {
@@ -1050,6 +1060,27 @@ export function AudioStudioClient({
           return;
         }
         const elapsed = loopEnabled && duration > 0 ? rawElapsed % duration : rawElapsed;
+
+        // External sidechain ducking: a trigger track's stereo RMS drives a smoothed
+        // gain reduction stage on the destination track, without feeding detector audio.
+        const liveSidechains = sidechainSettingsRef.current;
+        for (const [targetId, settings] of Object.entries(liveSidechains)) {
+          const targetNodes = trackNodesRef.current.get(targetId);
+          const sourceNodes = trackNodesRef.current.get(settings.sourceTrackId);
+          if (!targetNodes || !sourceNodes || targetId === settings.sourceTrackId) continue;
+          sourceNodes.analyserL.getFloatTimeDomainData(sidechainLeft);
+          sourceNodes.analyserR.getFloatTimeDomainData(sidechainRight);
+          let energy = 0;
+          for (let i = 0; i < sidechainLeft.length; i++) {
+            energy += sidechainLeft[i] * sidechainLeft[i] + sidechainRight[i] * sidechainRight[i];
+          }
+          const rms = Math.sqrt(energy / Math.max(1, sidechainLeft.length * 2));
+          const levelDb = rms > 1e-6 ? 20 * Math.log10(rms) : -120;
+          const activity = Math.max(0, Math.min(1, (levelDb - settings.thresholdDb) / 18));
+          const gain = 1 - activity * Math.max(0, Math.min(0.9, settings.amount));
+          const timeConstant = (activity > 0.01 ? settings.attackMs : settings.releaseMs) / 1000;
+          targetNodes.sidechainGain.gain.setTargetAtTime(gain, ctx.currentTime, Math.max(0.001, timeConstant));
+        }
 
         const anL = analyserLRef.current;
         const anR = analyserRRef.current;
@@ -1300,14 +1331,17 @@ export function AudioStudioClient({
       const automationGain = ctx.createGain();
       automationGain.gain.value = track.volume;
       clipEnvelope.connect(automationGain);
-      automationGain.connect(panner);
+      const sidechainGain = ctx.createGain();
+      sidechainGain.gain.value = 1;
+      automationGain.connect(sidechainGain);
+      sidechainGain.connect(panner);
       const send = { ...DEFAULT_SEND, ...channelSends[track.id] };
       const delaySendPre = ctx.createGain(); delaySendPre.gain.value = send.preFader ? send.delay : 0;
       const delaySendPost = ctx.createGain(); delaySendPost.gain.value = send.preFader ? 0 : send.delay;
       const reverbSendPre = ctx.createGain(); reverbSendPre.gain.value = send.preFader ? send.reverb : 0;
       const reverbSendPost = ctx.createGain(); reverbSendPost.gain.value = send.preFader ? 0 : send.reverb;
-      channelFxOutput.connect(delaySendPre); automationGain.connect(delaySendPost);
-      channelFxOutput.connect(reverbSendPre); automationGain.connect(reverbSendPost);
+      channelFxOutput.connect(delaySendPre); sidechainGain.connect(delaySendPost);
+      channelFxOutput.connect(reverbSendPre); sidechainGain.connect(reverbSendPost);
       delaySendPre.connect(delayNode); delaySendPost.connect(delayNode);
       reverbSendPre.connect(reverbInput); reverbSendPost.connect(reverbInput);
       const routeGains = new Map<string, GainNode>();
@@ -1328,7 +1362,7 @@ export function AudioStudioClient({
       const automationStart = ctx.currentTime + delay;
       scheduleTrackAutomation(automationGain.gain, automation?.volume ?? [], offset + delay, automationStart, track.volume, 0, 2);
       scheduleTrackAutomation(panner.pan, automation?.pan ?? [], offset + delay, automationStart, track.mono ? 0 : track.pan, -1, 1);
-      trackNodesRef.current.set(track.id, { gain, clipEnvelope, automationGain, panner, analyserL, analyserR, inserts, delaySendPre, delaySendPost, reverbSendPre, reverbSendPost, routeGains });
+      trackNodesRef.current.set(track.id, { gain, clipEnvelope, automationGain, sidechainGain, panner, analyserL, analyserR, inserts, delaySendPre, delaySendPost, reverbSendPre, reverbSendPost, routeGains });
 
       // Apply smooth crossfade envelope when audible
       const clipStartAt = ctx.currentTime + delay;
@@ -3820,6 +3854,49 @@ export function AudioStudioClient({
                   );
                 })()}
                 <div className="mt-2 text-[9px] text-[#718096]">Click a lane to add or replace a point; select a point to remove it. Curves are scheduled during playback and included in offline WAV exports.</div>
+                <div className="mt-3 rounded border border-[#293341] bg-[#0c1118] p-2.5">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[10px] font-semibold text-[#cbd5e1]">SIDECHAIN DUCKING</span>
+                    <span className="text-[8px] text-[#718096]">External trigger · live playback</span>
+                  </div>
+                  {(() => {
+                    const settings = sidechainSettings[activeTrack.id] ?? { sourceTrackId: "", amount: 0.65, thresholdDb: -28, attackMs: 8, releaseMs: 160 };
+                    const patch = (values: Partial<SidechainSettings>) => setSidechainSettings(previous => ({
+                      ...previous,
+                      [activeTrack.id]: { ...settings, ...values }
+                    }));
+                    return (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <label className="space-y-1 text-[9px] text-[#8791a1]">
+                          <span>Trigger track</span>
+                          <select aria-label="Sidechain trigger track" value={settings.sourceTrackId} onChange={event => patch({ sourceTrackId: event.target.value })} className="w-full rounded border border-[#394657] bg-[#111923] px-2 py-1.5 text-[10px] text-white">
+                            <option value="">Off</option>
+                            {tracks.filter(track => track.id !== activeTrack.id).map(track => <option key={track.id} value={track.id}>{track.name} · {track.group}</option>)}
+                          </select>
+                        </label>
+                        <label className="space-y-1 text-[9px] text-[#8791a1]">
+                          <span className="flex justify-between"><span>Duck amount</span><span>{Math.round(settings.amount * 100)}%</span></span>
+                          <input aria-label="Sidechain duck amount" type="range" min={0} max={0.9} step={0.05} value={settings.amount} onChange={event => patch({ amount: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
+                        </label>
+                        <label className="space-y-1 text-[9px] text-[#8791a1]">
+                          <span className="flex justify-between"><span>Threshold</span><span>{settings.thresholdDb} dB</span></span>
+                          <input aria-label="Sidechain threshold" type="range" min={-48} max={-12} step={1} value={settings.thresholdDb} onChange={event => patch({ thresholdDb: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="space-y-1 text-[9px] text-[#8791a1]">
+                            <span>Attack · {settings.attackMs} ms</span>
+                            <input aria-label="Sidechain attack" type="range" min={1} max={50} step={1} value={settings.attackMs} onChange={event => patch({ attackMs: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
+                          </label>
+                          <label className="space-y-1 text-[9px] text-[#8791a1]">
+                            <span>Release · {settings.releaseMs} ms</span>
+                            <input aria-label="Sidechain release" type="range" min={50} max={600} step={10} value={settings.releaseMs} onChange={event => patch({ releaseMs: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  <p className="mt-2 text-[8px] leading-relaxed text-[#718096]">The selected trigger track controls gain reduction on this channel. The detector is not routed into the audible mix. Settings are saved with the workspace.</p>
+                </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
                 <label className="flex items-center gap-2 text-[10px] text-[#aab4c2]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass EQ and compressor inserts on this channel</label>
