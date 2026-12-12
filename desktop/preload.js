@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld("drixDesktop", {
   platform: process.platform,
   startRtspBridge: rtspUrl => ipcRenderer.invoke("drix:start-rtsp-bridge", rtspUrl),
   stopRtspBridge: () => ipcRenderer.invoke("drix:stop-rtsp-bridge"),
-  startRtmpOutput: ingestUrl => ipcRenderer.invoke("drix:start-rtmp-output", ingestUrl),
+  startRtmpOutput: (ingestUrl, options) => ipcRenderer.invoke("drix:start-rtmp-output", ingestUrl, options),
   writeRtmpChunk: chunk => ipcRenderer.send("drix:rtmp-chunk", chunk),
   stopRtmpOutput: () => ipcRenderer.invoke("drix:stop-rtmp-output"),
   startNdiOutput: sourceName => ipcRenderer.invoke("drix:start-ndi-output", sourceName),

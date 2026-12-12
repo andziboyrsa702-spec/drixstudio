@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
+import { BROADCAST_ENCODER_PROFILES, createBroadcastGraphicsPreset, drawBroadcastGraphics, resolveBroadcastEncoderProfile, type BroadcastEncoderPreset, type BroadcastGraphicsConfig } from "@/lib/live-broadcast-engine";
+import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
 
 type ProjectOption = { id: string; name: string };
 
@@ -33,7 +35,7 @@ type SceneMode =
   | "quad4"
   | "screen_pip";
 
-type TransitionType = "cut" | "fade";
+type TransitionType = "cut" | "fade" | "wipe";
 type ScenePreset = {
   id: string;
   name: string;
@@ -43,6 +45,7 @@ type ScenePreset = {
   showLowerThird: boolean;
   lowerThirdTitle: string;
   lowerThirdSub: string;
+  graphics?: BroadcastGraphicsConfig;
 };
 
 type CamSlotIndex = 0 | 1 | 2 | 3;
@@ -110,6 +113,9 @@ export function LiveStudioClient({
   const [scenePresetName, setScenePresetName] = useState("");
   const [selectedScenePresetId, setSelectedScenePresetId] = useState("");
   const [transition, setTransition] = useState<TransitionType>("cut");
+  const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("hd-720p30");
+  const [graphics, setGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
+  const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [recFps, setRecFps] = useState<30 | 60>(30);
   const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
   const [showLowerThird, setShowLowerThird] = useState(false);
@@ -136,6 +142,7 @@ export function LiveStudioClient({
   // Refs
   const programCanvasRef = useRef<HTMLCanvasElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const multiviewCanvasRefs = useRef<(HTMLCanvasElement | null)[]>([null, null, null, null]);
   const waveCanvasRef = useRef<HTMLCanvasElement>(null);
   const camVideoRefs = useRef<(HTMLVideoElement | null)[]>([null, null, null, null]);
   const camStreamRefs = useRef<(MediaStream | null)[]>([null, null, null, null]);
@@ -167,6 +174,12 @@ export function LiveStudioClient({
   const chunksRef = useRef<Blob[]>([]);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeAlphaRef = useRef(1);
+  const wipeProgressRef = useRef(1);
+  const wipeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
+  const graphicsRef = useRef(graphics);
+  const programGraphicsRef = useRef(programGraphics);
+  graphicsRef.current = graphics;
+  programGraphicsRef.current = programGraphics;
   const sceneRef = useRef<SceneMode>(scene);
   const previewSceneRef = useRef<SceneMode>(previewScene);
   const showLowerThirdRef = useRef(showLowerThird);
@@ -634,7 +647,25 @@ export function LiveStudioClient({
   const switchScene = useCallback(
     (next: SceneMode, overrideTransition?: TransitionType) => {
       const mode = overrideTransition ?? transition;
-      if (mode === "fade") fadeAlphaRef.current = 0;
+      if (mode === "fade") {
+        fadeAlphaRef.current = 0;
+        wipeSnapshotRef.current = null;
+      } else if (mode === "wipe") {
+        const current = programCanvasRef.current;
+        if (current) {
+          const snapshot = document.createElement("canvas");
+          snapshot.width = current.width;
+          snapshot.height = current.height;
+          const snapshotContext = snapshot.getContext("2d");
+          if (snapshotContext) {
+            snapshotContext.drawImage(current, 0, 0);
+            wipeSnapshotRef.current = snapshot;
+            wipeProgressRef.current = 0;
+          }
+        }
+      } else {
+        wipeSnapshotRef.current = null;
+      }
       setScene(next);
     },
     [transition]
@@ -755,7 +786,8 @@ export function LiveStudioClient({
       transition,
       showLowerThird,
       lowerThirdTitle,
-      lowerThirdSub
+      lowerThirdSub,
+      graphics
     };
     persistScenePresets([...scenePresets, preset]);
     setSelectedScenePresetId(preset.id);
@@ -772,6 +804,10 @@ export function LiveStudioClient({
     setShowLowerThird(preset.showLowerThird);
     setLowerThirdTitle(preset.lowerThirdTitle);
     setLowerThirdSub(preset.lowerThirdSub);
+    if (preset.graphics) {
+      setGraphics(preset.graphics);
+      setProgramGraphics(preset.graphics);
+    }
     setStatus(`Loaded scene preset “${preset.name}”.`);
   }
 
@@ -901,8 +937,24 @@ export function LiveStudioClient({
 
           g.globalAlpha = 1;
 
-          // Lower-third broadcast overlay
-          if (showLowerThirdRef.current) {
+          if (wipeSnapshotRef.current && wipeProgressRef.current < 1) {
+            wipeProgressRef.current = Math.min(1, wipeProgressRef.current + 0.055);
+            const outgoingWidth = Math.round(w * (1 - wipeProgressRef.current));
+            if (outgoingWidth > 0) {
+              g.save();
+              g.beginPath();
+              g.rect(0, 0, outgoingWidth, h);
+              g.clip();
+              g.drawImage(wipeSnapshotRef.current, 0, 0, w, h);
+              g.restore();
+            } else {
+              wipeSnapshotRef.current = null;
+            }
+          }
+
+          if (programGraphicsRef.current.enabled) {
+            drawBroadcastGraphics(g, programGraphicsRef.current, w, h);
+          } else if (showLowerThirdRef.current) {
             g.fillStyle = "rgba(10,10,10,0.88)";
             g.fillRect(42, h - 126, 540, 82);
             g.fillStyle = "#f2f2f2";
@@ -952,7 +1004,9 @@ export function LiveStudioClient({
             pg.lineWidth = 2;
             pg.strokeRect(pw - pipW - 12, ph - pipH - 12, pipW, pipH);
           }
-          if (showLowerThirdRef.current) {
+          if (graphicsRef.current.enabled) {
+            drawBroadcastGraphics(pg, graphicsRef.current, pw, ph);
+          } else if (showLowerThirdRef.current) {
             pg.fillStyle = "rgba(10,10,10,0.88)";
             pg.fillRect(20, ph - 64, 310, 44);
             pg.fillStyle = "#f2f2f2";
@@ -965,6 +1019,13 @@ export function LiveStudioClient({
           }
         }
       }
+
+      // Four-source multiview monitors use the same decoded camera feeds as the switcher.
+      multiviewCanvasRefs.current.forEach((monitor, index) => {
+        if (!monitor) return;
+        const monitorContext = monitor.getContext("2d");
+        if (monitorContext) drawFit(monitorContext, camVideoRefs.current[index], 0, 0, monitor.width, monitor.height, `CAM ${index + 1}`);
+      });
 
       // Live audio waveform & peak monitor
       if (analyserRef.current && waveCanvasRef.current) {
@@ -1070,7 +1131,7 @@ export function LiveStudioClient({
     }
     const desktop = (window as Window & {
       drixDesktop?: {
-        startRtmpOutput: (url: string) => Promise<{ ok: boolean; error?: string }>;
+        startRtmpOutput: (url: string, options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string }>;
         writeRtmpChunk: (chunk: ArrayBuffer) => void;
         stopRtmpOutput: () => Promise<{ ok: boolean }>;
         onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
@@ -1084,16 +1145,17 @@ export function LiveStudioClient({
     if (!canvas) return;
     setRtmpOutputStarting(true);
     try {
-      const result = await desktop.startRtmpOutput(target);
+      const result = await desktop.startRtmpOutput(target, { preset: encoderPreset });
       if (!result.ok) throw new Error(result.error || "Could not start the FFmpeg output process.");
-      const stream = canvas.captureStream(30);
+      const profile = resolveBroadcastEncoderProfile(encoderPreset);
+      const stream = canvas.captureStream(profile.fps);
       if (mixDestRef.current) {
         mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track));
       }
       const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
         ? "video/webm;codecs=vp8,opus"
         : "video/webm";
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: profile.captureBitrate });
       rtmpWriteQueueRef.current = Promise.resolve();
       recorder.ondataavailable = event => {
         if (!event.data.size) return;
@@ -1379,7 +1441,18 @@ export function LiveStudioClient({
             <button type="button" onClick={() => void startRtmpOutput()} disabled={rtmpOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{rtmpOutputStarting ? "Starting…" : "Start RTMP Output"}</button>
           )}
         </div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Publishes the Program canvas and shared audio mix. Automatic recovery retries up to six times with exponential backoff and creates a fresh WebM/FFmpeg session each time. Live telemetry reports FFmpeg egress bitrate, encoded frames, estimated frame shortfall and dropped input chunks. The ingest URL stays in memory and is not saved to scene presets.</p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
+          <label className="space-y-1 text-[9px] text-[#8994a5]">Native encoder profile
+            <select value={encoderPreset} onChange={event => setEncoderPreset(event.target.value as BroadcastEncoderPreset)} disabled={rtmpOutputLive || rtmpOutputStarting} className="h-8 w-full rounded border border-[#343d4f] bg-[#10141b] px-2 text-[10px] text-white">
+              {Object.values(BROADCAST_ENCODER_PROFILES).map(profile => <option key={profile.id} value={profile.id}>{profile.label} · {profile.videoBitrate} video</option>)}
+            </select>
+          </label>
+          <div className="rounded border border-[#303949] bg-[#11161e] px-2.5 py-2 text-[9px] leading-relaxed text-[#8994a5]">
+            Output: {resolveBroadcastEncoderProfile(encoderPreset).width}×{resolveBroadcastEncoderProfile(encoderPreset).height} · {resolveBroadcastEncoderProfile(encoderPreset).fps} fps · AAC {resolveBroadcastEncoderProfile(encoderPreset).audioBitrate}
+            <span className="mt-1 block text-[#d6a44e]">1080p60 depends on camera, GPU and network headroom.</span>
+          </div>
+        </div>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Publishes the Program canvas and shared audio mix. FFmpeg applies the selected output raster, frame rate, H.264 bitrate and AAC profile. Automatic recovery retries up to six attempts. The ingest URL remains in memory only.</p>
       </div>
 
       {/* MAIN BROADCAST SWITCHER LAYOUT */}
@@ -1394,7 +1467,7 @@ export function LiveStudioClient({
               </div>
               <div className="flex items-center gap-1.5 text-[11.5px]">
                 <span className="text-[#8a95a8]">Transition</span>
-                {(["cut", "fade"] as TransitionType[]).map(t => (
+                {(["cut", "fade", "wipe"] as TransitionType[]).map(t => (
                   <button
                     key={t}
                     type="button"
@@ -1530,6 +1603,33 @@ export function LiveStudioClient({
             </div>
           </div>
 
+          <section className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
+            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
+              <div><h3 className="text-[12px] font-semibold text-white">Camera Multiview</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">Four live source monitors · green preview tally · red program tally</p></div>
+              <span className="font-mono text-[9px] text-[#8b96a8]">{camLive.filter(Boolean).length}/4 SOURCES LIVE</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {([0, 1, 2, 3] as CamSlotIndex[]).map(index => {
+                const source = (["cam1", "cam2", "cam3", "cam4"] as SceneMode[])[index];
+                const onProgram = scene === source;
+                const onPreview = previewScene === source;
+                return (
+                  <div key={index} className={"overflow-hidden rounded border " + (onProgram ? "border-[#e5484d]" : onPreview ? "border-[#30a46c]" : "border-[#303949]") + " bg-[#0b0f14]"}>
+                    <div className="flex items-center justify-between px-2 py-1.5">
+                      <span className="font-mono text-[9px] font-bold text-[#dce2eb]">CAM {index + 1}</span>
+                      <span className={"font-mono text-[8px] font-bold " + (onProgram ? "text-[#ef777c]" : onPreview ? "text-[#8fd9b2]" : camLive[index] ? "text-[#9aa6b8]" : "text-[#596273]")}>{onProgram ? "PROGRAM" : onPreview ? "PREVIEW" : camLive[index] ? "READY" : "NO SIGNAL"}</span>
+                    </div>
+                    <canvas ref={element => { multiviewCanvasRefs.current[index] = element; }} width={320} height={180} className="block aspect-video w-full bg-black" />
+                    <div className="flex gap-1 p-1.5">
+                      <button type="button" onClick={() => switchScene(source)} className="h-6 flex-1 rounded bg-[#8f343a] text-[9px] font-semibold text-white">CUT TO PGM</button>
+                      <button type="button" onClick={() => setPreviewScene(source)} className="h-6 flex-1 rounded border border-[#344457] text-[9px] font-semibold text-[#cbd5e1]">QUEUE PVW</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
           {/* Recorded Master Actions */}
           {recordedUrl && (
             <div className="studio-card flex flex-wrap items-center justify-between gap-3 rounded-lg p-3.5">
@@ -1576,6 +1676,8 @@ export function LiveStudioClient({
 
         {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
         <div className="space-y-4">
+          <BroadcastGraphicsPanel value={graphics} onChange={setGraphics} onTake={() => setProgramGraphics(graphics)} onClear={() => setProgramGraphics(current => ({ ...current, enabled: false }))} />
+
           {/* 4 Hardware / USB Capture / Virtual / Phone Camera Slots */}
           <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
             <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">

@@ -338,14 +338,20 @@ let rtmpStopping = false;
 let rtmpWriteBlocked = false;
 let rtmpLastError = "";
 let rtmpStatsTimer = null;
-let rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: 0, lastAt: 0 };
+let rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: 0, lastAt: 0, targetFps: 30 };
 
 function sendRtmpStatus(state, detail = "") {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.webContents.send("drix:rtmp-status", { state, detail, at: Date.now() });
 }
 
-ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
+const RTMP_ENCODER_PROFILES = {
+  "hd-720p30": { width: 1280, height: 720, fps: 30, bitrate: "4500k", maxrate: "5000k", bufsize: "9000k", audio: "160k" },
+  "fullhd-1080p30": { width: 1920, height: 1080, fps: 30, bitrate: "6000k", maxrate: "6500k", bufsize: "12000k", audio: "192k" },
+  "fullhd-1080p60": { width: 1920, height: 1080, fps: 60, bitrate: "9000k", maxrate: "10000k", bufsize: "18000k", audio: "192k" }
+};
+
+ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) => {
   if (typeof ingestUrl !== "string" || !/^rtmps?:\/\//i.test(ingestUrl)) {
     return { ok: false, error: "A valid rtmp:// or rtmps:// ingest URL is required." };
   }
@@ -356,16 +362,23 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
   rtmpStopping = false;
   rtmpWriteBlocked = false;
   rtmpLastError = "";
-  rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: Date.now(), lastAt: Date.now() };
+  rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: Date.now(), lastAt: Date.now(), targetFps: 30 };
+  const requestedPreset = options?.preset;
+  const profile = Object.prototype.hasOwnProperty.call(RTMP_ENCODER_PROFILES, requestedPreset)
+    ? RTMP_ENCODER_PROFILES[requestedPreset]
+    : RTMP_ENCODER_PROFILES["hd-720p30"];
+  rtmpStats.targetFps = profile.fps;
   return await new Promise(resolve => {
     const child = spawn("ffmpeg", [
       "-hide_banner", "-loglevel", "warning",
       "-progress", "pipe:2", "-stats_period", "2",
       "-fflags", "+genpts",
       "-f", "webm", "-i", "pipe:0",
+      "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
       "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-      "-pix_fmt", "yuv420p", "-r", "30", "-g", "60",
-      "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+      "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps * 2),
+      "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
+      "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000",
       "-f", "flv", ingestUrl
     ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
 
@@ -429,7 +442,7 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl) => {
         const elapsed = Math.max(1, now - rtmpStats.lastAt);
         const delta = Math.max(0, rtmpStats.outputBytes - rtmpStats.lastOutputBytes);
         const egressKbps = Math.round((delta * 8) / elapsed);
-        const expectedFrames = Math.floor(((now - rtmpStats.startedAt) / 1000) * 30);
+        const expectedFrames = Math.floor(((now - rtmpStats.startedAt) / 1000) * rtmpStats.targetFps);
         const estimatedFrameShortfall = Math.max(0, expectedFrames - rtmpStats.outputFrames);
         sendRtmpStatus("stats", `FFmpeg egress ~${egressKbps} kbps · encoded ${rtmpStats.outputFrames} frames · estimated frame shortfall ${estimatedFrameShortfall} · dropped input chunks ${rtmpStats.droppedChunks}`);
         rtmpStats.lastOutputBytes = rtmpStats.outputBytes;
