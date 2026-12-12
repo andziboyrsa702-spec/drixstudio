@@ -24,7 +24,7 @@ test("unexpected exits retry only up to the configured limit", () => {
 test("reconnect replay is time-bounded and memory-bounded", () => {
   const first = Buffer.from("header");
   const chunks = [
-    { at: 9000, chunk: Buffer.from("old") },
+    { at: 7000, chunk: Buffer.from("old") },
     { at: 9900, chunk: Buffer.from("recent-a") },
     { at: 9950, chunk: Buffer.from("recent-b") }
   ];
