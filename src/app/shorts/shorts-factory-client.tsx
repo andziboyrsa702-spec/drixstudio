@@ -1,39 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Check,
   Download,
   Film,
-  FolderPlus,
+  Image as ImageIcon,
+  Music2,
   Pause,
   Play,
   Plus,
-  Save,
   Scissors,
   Sparkles,
   Trash2,
   X
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { formatBytes, formatDuration } from "@/lib/timecode";
-import { renderSequenceLocally } from "@/lib/local-renderer";
+import { exportToSRT, formatDuration } from "@/lib/timecode";
+import { buildTranscriptHighlights, type TranscriptSegment } from "@/lib/shorts-engine";
 import {
   buildVideoFilterCss,
   COLOR_PRESETS,
-  DEFAULT_CLIP_AUDIO,
   DEFAULT_COLOR_GRADE,
-  type AspectRatio,
-  type SavedTimelineItem
+  type AspectRatio
 } from "@/lib/types";
 
 export type ShortsSourceVideo = {
   id: string;
   project_id: string;
   name: string;
+  url: string | null;
+};
+
+export type ShortsFactoryAsset = {
+  id: string;
+  project_id: string;
+  name: string;
+  media_type: "image" | "audio";
   url: string | null;
 };
 
@@ -49,18 +53,29 @@ type CandidateShort = {
   zoom: number;
   speed: number;
   colorPreset: string;
+  captions: TranscriptSegment[];
+  signals: string[];
+  logoAssetId: string;
+  musicAssetId: string;
+  musicVolume: number;
+  logoScale: number;
+  logoX: number;
+  logoY: number;
+  logoOpacity: number;
+  renderJobId?: string;
 };
 
 export function ShortsFactoryClient({
   projects,
   videos,
+  assets,
   initialProjectId
 }: {
   projects: { id: string; name: string }[];
   videos: ShortsSourceVideo[];
+  assets: ShortsFactoryAsset[];
   initialProjectId?: string;
 }) {
-  const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const [projectId, setProjectId] = useState(initialProjectId || projects[0]?.id || "");
@@ -74,10 +89,11 @@ export function ShortsFactoryClient({
 
   const [aspect, setAspect] = useState<AspectRatio>("9:16");
   const [targetLengthSec, setTargetLengthSec] = useState(30);
+  const [candidateLimit, setCandidateLimit] = useState(10);
   const [candidates, setCandidates] = useState<CandidateShort[]>([]);
+  const [candidatesHydrated, setCandidatesHydrated] = useState(false);
   const [activeCandId, setActiveCandId] = useState<string>("");
   const [scanning, setScanning] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -88,23 +104,201 @@ export function ShortsFactoryClient({
   const [captionBg, setCaptionBg] = useState(true);
   const [captionFontSize, setCaptionFontSize] = useState(22);
 
-  // Direct Baked Export State
+  // Durable FFmpeg worker render state
   const [rendering, setRendering] = useState(false);
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderLabel, setRenderLabel] = useState("");
-  const [renderedShort, setRenderedShort] = useState<{
-    url: string;
-    blob: Blob;
-    ext: string;
-    filename: string;
+  const [renderJob, setRenderJob] = useState<{
+    id: string;
+    status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+    progress: number;
+    downloadUrl: string | null;
+    errorMessage: string | null;
   } | null>(null);
-  const [uploadingShort, setUploadingShort] = useState(false);
 
   const [statusMsg, setStatusMsg] = useState(
-    "Scan source audio energy peaks or mark custom highlights to generate and export vertical shorts."
+    "Choose a source video, transcribe it to rank meaningful moments, or mark a custom highlight. Candidates autosave to your project."
   );
 
   const activeCandidate = candidates.find(c => c.id === activeCandId) ?? candidates[0] ?? null;
+
+  const activeCaptionCue = activeCandidate?.captions.find(cue =>
+    currentTime - activeCandidate.start >= cue.start && currentTime - activeCandidate.start < cue.end
+  ) ?? null;
+  const activeLogo = assets.find(asset => asset.id === activeCandidate?.logoAssetId && asset.media_type === "image");
+  const projectMusicAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "audio");
+  const projectLogoAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "image");
+
+  // Load the saved candidate set whenever the selected project/source changes.
+  useEffect(() => {
+    if (!projectId || !activeVideo?.id) {
+      setCandidates([]);
+      setCandidatesHydrated(true);
+      return;
+    }
+    let cancelled = false;
+    setCandidatesHydrated(false);
+    void fetch(`/api/shorts/clips?projectId=${encodeURIComponent(projectId)}&sourceAssetId=${encodeURIComponent(activeVideo.id)}`)
+      .then(async response => {
+        const payload = await response.json() as { clips?: Array<Record<string, unknown>>; error?: string };
+        if (!response.ok) throw new Error(payload.error ?? "Could not load saved candidates.");
+        if (cancelled) return;
+        const firstRow = payload.clips?.[0];
+        if (firstRow && ["9:16", "4:5", "1:1", "16:9"].includes(String(firstRow.aspect_ratio))) {
+          setAspect(firstRow.aspect_ratio as AspectRatio);
+        }
+        if (firstRow?.reframe_config && typeof firstRow.reframe_config === "object") {
+          const firstSettings = firstRow.reframe_config as Record<string, unknown>;
+          const style = firstSettings.captionStyle && typeof firstSettings.captionStyle === "object"
+            ? firstSettings.captionStyle as Record<string, unknown> : {};
+          if (style.position === "top" || style.position === "center" || style.position === "bottom") setCaptionPos(style.position);
+          if (typeof style.background === "boolean") setCaptionBg(style.background);
+          if (typeof style.uppercase === "boolean") setCaptionUpper(style.uppercase);
+          if (typeof style.fontSize === "number") setCaptionFontSize(Math.max(14, Math.min(48, style.fontSize)));
+        }
+        const restored: CandidateShort[] = (payload.clips ?? []).map(row => {
+          const settings = row.reframe_config && typeof row.reframe_config === "object"
+            ? row.reframe_config as Record<string, unknown> : {};
+          return {
+            id: String(row.id),
+            title: String(row.title ?? "Untitled Short"),
+            hook: String(row.hook_text ?? ""),
+            start: Number(row.start_seconds ?? 0),
+            end: Number(row.end_seconds ?? 0),
+            energyScore: Number(row.analysis_score ?? 0),
+            status: row.approval_status === "approved" || row.approval_status === "rejected" ? row.approval_status : "pending",
+            panX: Number(settings.panX ?? 0),
+            zoom: Number(settings.zoom ?? 120),
+            speed: Number(settings.speed ?? 1),
+            colorPreset: String(settings.colorPreset ?? "Rec.709 Neutral"),
+            captions: Array.isArray(row.caption_segments) ? row.caption_segments as TranscriptSegment[] : [],
+            signals: Array.isArray(row.analysis_signals) ? row.analysis_signals.map(String) : [],
+            logoAssetId: String(settings.logoAssetId ?? ""),
+            musicAssetId: String(settings.musicAssetId ?? ""),
+            musicVolume: Number(settings.musicVolume ?? 0.24),
+            logoScale: Number(settings.logoScale ?? 16),
+            logoX: Number(settings.logoX ?? 84),
+            logoY: Number(settings.logoY ?? 12),
+            logoOpacity: Number(settings.logoOpacity ?? 88),
+            renderJobId: typeof row.render_job_id === "string" ? row.render_job_id : undefined
+          };
+        });
+        setCandidates(restored);
+        setActiveCandId(restored[0]?.id ?? "");
+      })
+      .then(() => { if (!cancelled) setCandidatesHydrated(true); })
+      .catch(error => {
+        if (!cancelled) {
+          setCandidatesHydrated(false);
+          setStatusMsg(error instanceof Error ? error.message : "Could not load saved candidates; autosave is paused.");
+        }
+      });
+    return () => { cancelled = true; };
+  }, [projectId, activeVideo?.id]);
+
+  // Debounced autosave: candidate timing, approval, transcript captions and reframe settings.
+  useEffect(() => {
+    if (!candidatesHydrated || !projectId || !activeVideo?.id) return;
+    const timer = window.setTimeout(() => {
+      void fetch("/api/shorts/clips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          sourceAssetId: activeVideo.id,
+          clips: candidates.map(candidate => ({
+            id: candidate.id,
+            title: candidate.title,
+            hook: candidate.hook,
+            start: candidate.start,
+            end: candidate.end,
+            score: candidate.energyScore,
+            status: candidate.status,
+            aspect,
+            signals: candidate.signals,
+            captions: candidate.captions,
+            settings: {
+              panX: candidate.panX,
+              zoom: candidate.zoom,
+              speed: candidate.speed,
+              colorPreset: candidate.colorPreset,
+              captionStyle: {
+                fontSize: captionFontSize,
+                position: captionPos,
+                background: captionBg,
+                uppercase: captionUpper
+              },
+              logoAssetId: candidate.logoAssetId,
+              musicAssetId: candidate.musicAssetId,
+              musicVolume: candidate.musicVolume,
+              logoScale: candidate.logoScale,
+              logoX: candidate.logoX,
+              logoY: candidate.logoY,
+              logoOpacity: candidate.logoOpacity
+            }
+          }))
+        })
+      }).then(async response => {
+        if (!response.ok) {
+          const payload = await response.json().catch(() => ({})) as { error?: string };
+          throw new Error(payload.error ?? "Autosave failed.");
+        }
+      }).catch(error => setStatusMsg(error instanceof Error ? error.message : "Shorts autosave failed."));
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [candidates, candidatesHydrated, projectId, activeVideo?.id, aspect, captionFontSize, captionPos, captionBg, captionUpper]);
+
+  // Restore the selected candidate's last render after a reload.
+  useEffect(() => {
+    if (!activeCandidate?.renderJobId) {
+      setRenderJob(null);
+      return;
+    }
+    let cancelled = false;
+    void fetch(`/api/shorts/render?jobId=${encodeURIComponent(activeCandidate.renderJobId)}`, { cache: "no-store" })
+      .then(async response => {
+        const payload = await response.json() as { job?: typeof renderJob };
+        if (!response.ok || !payload.job) return;
+        if (!cancelled) {
+          setRenderJob(payload.job);
+          setRenderProgress(payload.job.progress);
+          setRendering(payload.job.status === "queued" || payload.job.status === "running");
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [activeCandidate?.renderJobId]);
+
+  // Poll the real worker job; progress and download links come only from persisted job state.
+  useEffect(() => {
+    if (!renderJob || !["queued", "running"].includes(renderJob.status)) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/shorts/render?jobId=${encodeURIComponent(renderJob.id)}`, { cache: "no-store" });
+        const payload = await response.json() as { job?: typeof renderJob; error?: string };
+        if (!response.ok || !payload.job) throw new Error(payload.error ?? "Could not read render status.");
+        if (cancelled) return;
+        setRenderJob(payload.job);
+        setRenderProgress(payload.job.progress);
+        setRenderLabel(payload.job.status === "succeeded" ? "Render complete" : payload.job.status === "failed" ? "Render failed" : payload.job.status === "running" ? "FFmpeg is rendering" : "Waiting for render worker");
+        if (payload.job.status === "succeeded" || payload.job.status === "failed" || payload.job.status === "cancelled") {
+          setRendering(false);
+          setStatusMsg(payload.job.status === "succeeded" ? "Short rendered successfully. Download the private project export below." : payload.job.errorMessage ?? "Render did not complete.");
+        } else {
+          timer = window.setTimeout(poll, 2500);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setRenderLabel(error instanceof Error ? error.message : "Render status unavailable");
+          timer = window.setTimeout(poll, 5000);
+        }
+      }
+    };
+    void poll();
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
+  }, [renderJob?.id, renderJob?.status]);
 
   const activeColorGrade = useMemo(() => {
     const presetName = activeCandidate?.colorPreset ?? "Neutral";
@@ -112,25 +306,79 @@ export function ShortsFactoryClient({
     return { ...DEFAULT_COLOR_GRADE, ...vals, preset: presetName };
   }, [activeCandidate?.colorPreset]);
 
-  // Real Web Audio RMS energy peak scanner for candidate highlight boundaries
+  // Prefer full-recording speech transcription and transparent semantic heuristics.
+  // Audio energy scanning remains a fallback when a transcription provider is unavailable.
   async function scanHighlights() {
-    if (!activeVideo?.url) return;
+    if (!activeVideo?.url || !projectId) return;
     setScanning(true);
-    setStatusMsg(`Analyzing audio energy peaks for ${targetLengthSec}s viral hooks…`);
+    setStatusMsg("Transcribing the full recording and ranking meaningful moments…");
     try {
+      const transcriptResponse = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, assetId: activeVideo.id })
+      });
+      if (transcriptResponse.ok) {
+        const transcriptData = await transcriptResponse.json() as { captions?: TranscriptSegment[]; provider?: string };
+        const segments = Array.isArray(transcriptData.captions) ? transcriptData.captions : [];
+        const ranked = buildTranscriptHighlights(segments, targetLengthSec, candidateLimit);
+        if (ranked.length) {
+          const generated: CandidateShort[] = ranked.map((candidate, index) => ({
+            id: crypto.randomUUID(),
+            title: `Clip ${String(index + 1).padStart(2, "0")} · ${candidate.title.replace(/^Highlight · /, "").slice(0, 42)}`,
+            hook: candidate.hook,
+            start: candidate.start,
+            end: candidate.end,
+            energyScore: candidate.score,
+            status: "pending",
+            panX: 0,
+            zoom: 125,
+            speed: 1,
+            colorPreset: "Broadcast Crisp",
+            captions: candidate.captions,
+            signals: candidate.signals,
+            logoAssetId: "",
+            musicAssetId: "",
+            musicVolume: 0.24,
+            logoScale: 16,
+            logoX: 84,
+            logoY: 12,
+            logoOpacity: 88
+          }));
+          setCandidates(generated);
+          setActiveCandId(generated[0]?.id ?? "");
+          setStatusMsg(`Analysed ${segments.length} transcript segments with ${transcriptData.provider ?? "speech recognition"}; found ${generated.length} review candidates. Scores show explainable transcript signals, not guaranteed virality.`);
+          return;
+        }
+        setStatusMsg("Transcription returned no usable speech segments. Falling back to audio-energy analysis…");
+      } else {
+        const failure = await transcriptResponse.json().catch(() => ({})) as { error?: string };
+        setStatusMsg(`Speech analysis unavailable: ${failure.error ?? "provider unavailable"}. Falling back to audio-energy analysis…`);
+      }
+
       const res = await fetch(activeVideo.url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`Source download failed (HTTP ${res.status}).`);
+      const declaredBytes = Number(res.headers.get("content-length") ?? 0);
+      if (declaredBytes > 150 * 1024 * 1024) {
+        throw new Error("This source is too large for browser audio fallback. Configure Deepgram or Whisper for full-recording analysis.");
+      }
       const ab = await res.arrayBuffer();
+      if (ab.byteLength > 150 * 1024 * 1024) {
+        throw new Error("This source exceeds the browser audio fallback limit. Configure Deepgram or Whisper for full-recording analysis.");
+      }
       const ctx = new AudioContext();
-      const decoded = await ctx.decodeAudioData(ab);
-      await ctx.close();
+      let decoded: AudioBuffer;
+      try {
+        decoded = await ctx.decodeAudioData(ab);
+      } finally {
+        await ctx.close().catch(() => undefined);
+      }
 
       const data = decoded.getChannelData(0);
       const sr = decoded.sampleRate;
       const totalSec = decoded.duration;
       const windowSec = Math.min(targetLengthSec, Math.max(6, Math.floor(totalSec / 2)));
       const stepSec = Math.max(3, Math.floor(windowSec / 2));
-
       const windows: { start: number; end: number; rms: number }[] = [];
       for (let start = 0; start + 4 < totalSec; start += stepSec) {
         const end = Math.min(totalSec, start + windowSec);
@@ -145,43 +393,43 @@ export function ShortsFactoryClient({
         }
         windows.push({ start, end, rms: Math.sqrt(sumSq / Math.max(1, count)) });
       }
-
-      const maxRms = Math.max(...windows.map(w => w.rms), 0.0001);
-      const top = [...windows]
-        .sort((a, b) => b.rms - a.rms)
-        .slice(0, 5)
-        .sort((a, b) => a.start - b.start);
-
-      const generated: CandidateShort[] = top.map((w, idx) => ({
+      const maxRms = Math.max(...windows.map(window => window.rms), 0.0001);
+      const top = [...windows].sort((a, b) => b.rms - a.rms).slice(0, candidateLimit).sort((a, b) => a.start - b.start);
+      const generated: CandidateShort[] = top.map((window, index) => ({
         id: crypto.randomUUID(),
-        title: `Short Clip #${idx + 1}`,
-        hook: `Highlight ${idx + 1}`,
-        start: Number(w.start.toFixed(1)),
-        end: Number(w.end.toFixed(1)),
-        energyScore: Math.round((w.rms / maxRms) * 100),
-        status: idx === 0 ? "approved" : "pending",
+        title: `Audio Highlight ${String(index + 1).padStart(2, "0")}`,
+        hook: "",
+        start: Number(window.start.toFixed(1)),
+        end: Number(window.end.toFixed(1)),
+        energyScore: Math.round((window.rms / maxRms) * 100),
+        status: "pending",
         panX: 0,
         zoom: 125,
         speed: 1,
-        colorPreset: "Cinema Contrast"
+        colorPreset: "Broadcast Crisp",
+        captions: [],
+        signals: ["Audio energy peak"],
+        logoAssetId: "",
+        musicAssetId: "",
+        musicVolume: 0.24,
+        logoScale: 16,
+        logoX: 84,
+        logoY: 12,
+        logoOpacity: 88
       }));
-
       setCandidates(generated);
       setActiveCandId(generated[0]?.id ?? "");
-      setStatusMsg(
-        `Detected ${generated.length} high-energy viral moments. Reframe, caption, and export directly to ${aspect}.`
-      );
+      setStatusMsg(`Found ${generated.length} high-energy moments. These are audio-only suggestions; review boundaries and add captions before rendering.`);
     } catch (err) {
-      setStatusMsg(
-        `Audio scan unavailable (${err instanceof Error ? err.message : "decode error"}). Use "+ Mark Highlight" to add clips manually.`
-      );
+      setStatusMsg(`Analysis failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     } finally {
       setScanning(false);
     }
   }
 
   function addManualClip() {
-    const start = Number(currentTime.toFixed(1));
+    if (duration > 0 && duration < 3) { setStatusMsg("This source is too short to create a Short."); return; }
+    const start = Number(Math.min(currentTime, Math.max(0, duration - 3)).toFixed(1));
     const end = Number(Math.min(duration || start + targetLengthSec, start + targetLengthSec).toFixed(1));
     const clip: CandidateShort = {
       id: crypto.randomUUID(),
@@ -189,12 +437,21 @@ export function ShortsFactoryClient({
       hook: "Opening title",
       start,
       end: Math.max(end, start + 3),
-      energyScore: 100,
-      status: "approved",
+      energyScore: 0,
+      status: "pending",
       panX: 0,
       zoom: 120,
       speed: 1,
-      colorPreset: "Neutral"
+      colorPreset: "Rec.709 Neutral",
+      captions: [],
+      signals: ["Manual marker"],
+      logoAssetId: "",
+      musicAssetId: "",
+      musicVolume: 0.24,
+      logoScale: 16,
+      logoX: 84,
+      logoY: 12,
+      logoOpacity: 88
     };
     setCandidates(prev => [...prev, clip]);
     setActiveCandId(clip.id);
@@ -205,176 +462,41 @@ export function ShortsFactoryClient({
     setCandidates(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
   }
 
-  // Direct 1-Click Baked Vertical Video Export using renderSequenceLocally
+  // Queue approved candidate renders on the dedicated FFmpeg worker.
   async function handleExportActiveShort() {
-    if (!activeVideo?.url || !activeCandidate || rendering) return;
-    setRendering(true);
-    setRenderProgress(0);
-    setRenderLabel("Initializing vertical renderer…");
-    if (renderedShort?.url) URL.revokeObjectURL(renderedShort.url);
-    setRenderedShort(null);
-
-    try {
-      const clipLen = Math.max(0.5, activeCandidate.end - activeCandidate.start);
-      const rendered = await renderSequenceLocally({
-        clips: [
-          {
-            url: activeVideo.url,
-            trimStart: activeCandidate.start,
-            trimEnd: Math.max(activeCandidate.end, activeCandidate.start + 0.5),
-            speed: activeCandidate.speed || 1,
-            transitionIn: "none",
-            transform: {
-              scale: activeCandidate.zoom,
-              x: activeCandidate.panX,
-              y: 0,
-              rotation: 0,
-              opacity: 100,
-              flipH: false
-            },
-            color: activeColorGrade,
-            audio: { ...DEFAULT_CLIP_AUDIO }
-          }
-        ],
-        aspectRatio: aspect,
-        fps: 30,
-        captions: activeCandidate.hook.trim()
-          ? [
-              {
-                id: "hook",
-                start: 0,
-                end: Math.min(clipLen, 6),
-                speaker: "",
-                text: activeCandidate.hook.trim()
-              }
-            ]
-          : [],
-        captionStyle: {
-          fontSize: captionFontSize,
-          position: captionPos,
-          background: captionBg,
-          uppercase: captionUpper
-        },
-        onProgress: (pct, lbl) => {
-          setRenderProgress(pct);
-          setRenderLabel(lbl);
-        }
-      });
-
-      const cleanTitle = activeCandidate.title.replace(/[^a-zA-Z0-9._-]+/g, "-");
-      const filename = `${cleanTitle}-${aspect.replace(":", "x")}.${rendered.ext}`;
-      setRenderedShort({
-        url: rendered.url,
-        blob: rendered.blob,
-        ext: rendered.ext,
-        filename
-      });
-      setStatusMsg(`Rendered ${filename} (${formatBytes(rendered.blob.size)}) — ready to download or save to project.`);
-    } catch (err) {
-      setStatusMsg(`Export failed: ${err instanceof Error ? err.message : "Render error"}`);
-    } finally {
-      setRendering(false);
-    }
-  }
-
-  async function handleSaveShortToProject() {
-    if (!renderedShort || !projectId) return;
-    setUploadingShort(true);
-    setStatusMsg(`Uploading ${renderedShort.filename} to project Media Library…`);
-    try {
-      const supabase = createClient();
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Sign in required.");
-      const objectPath = `${projectId}/${crypto.randomUUID()}-${renderedShort.filename}`;
-      const mime = renderedShort.ext === "mp4" ? "video/mp4" : "video/webm";
-      const { error: upErr } = await supabase.storage
-        .from("project-media")
-        .upload(objectPath, renderedShort.blob, { contentType: mime, upsert: false });
-      if (upErr) throw new Error(upErr.message);
-
-      const { error: dbErr } = await supabase.from("media_assets").insert({
-        project_id: projectId,
-        uploaded_by: auth.user.id,
-        bucket_id: "project-media",
-        object_path: objectPath,
-        original_filename: renderedShort.filename,
-        media_type: "video",
-        mime_type: mime,
-        size_bytes: renderedShort.blob.size,
-        metadata: { folder: "Shorts Exports", aspectRatio: aspect }
-      });
-      if (dbErr) throw new Error(dbErr.message);
-      setStatusMsg(`Saved ${renderedShort.filename} to Supabase Project Media Library.`);
-    } catch (err) {
-      setStatusMsg(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
-    } finally {
-      setUploadingShort(false);
-    }
-  }
-
-  async function saveApprovedToEditor() {
-    if (!activeVideo || !projectId) return;
-    const chosen = candidates.filter(c => c.status === "approved");
-    const list = chosen.length > 0 ? chosen : activeCandidate ? [activeCandidate] : [];
-    if (!list.length) {
-      setStatusMsg("Approve or mark at least one short clip first.");
+    if (!activeCandidate || !projectId || rendering) return;
+    if (activeCandidate.status !== "approved") {
+      setStatusMsg("Approve this candidate before sending it to the render worker.");
       return;
     }
-
-    setSaving(true);
+    setRendering(true);
+    setRenderProgress(0);
+    setRenderLabel("Submitting render job…");
+    setRenderJob(null);
     try {
-      const supabase = createClient();
-      const {
-        data: { user }
-      } = await supabase.auth.getUser();
-
-      const timeline: SavedTimelineItem[] = list.map((clip, idx) => ({
-        assetId: activeVideo.id,
-        trimStart: clip.start,
-        trimEnd: Math.max(clip.end, clip.start + 0.5),
-        label: clip.title,
-        speed: clip.speed || 1,
-        transform: {
-          scale: clip.zoom,
-          x: clip.panX,
-          y: 0,
-          rotation: 0,
-          opacity: 100,
-          flipH: false
-        },
-        ...(idx === 0
-          ? {
-              sequenceMeta: {
-                aspectRatio: aspect,
-                captions: [
-                  {
-                    id: crypto.randomUUID(),
-                    start: 0,
-                    end: Math.min(5, clip.end - clip.start),
-                    speaker: "",
-                    text: clip.hook
-                  }
-                ]
-              }
-            }
-          : {})
-      }));
-
-      const { error } = await supabase.from("edit_sessions").upsert(
-        {
-          project_id: projectId,
-          timeline,
-          updated_by: user?.id
-        },
-        { onConflict: "project_id" }
-      );
-      if (error) throw error;
-      router.push(`/editor/${projectId}`);
+      const response = await fetch("/api/shorts/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, clipId: activeCandidate.id })
+      });
+      const payload = await response.json() as { job?: { id: string; status: "queued" | "running" }; error?: string };
+      if (!response.ok || !payload.job) throw new Error(payload.error ?? "Could not queue the Short.");
+      setRenderJob({
+        id: payload.job.id,
+        status: payload.job.status,
+        progress: 0,
+        downloadUrl: null,
+        errorMessage: null
+      });
+      updateCandidate(activeCandidate.id, { renderJobId: payload.job.id });
+      setStatusMsg("Short queued on the DRIX FFmpeg render worker. You can continue editing other candidates.");
     } catch (err) {
-      setStatusMsg(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
-      setSaving(false);
+      setRendering(false);
+      setStatusMsg(`Render queue failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     }
   }
+
+
 
   const aspectFrame: Record<AspectRatio, string> = {
     "9:16": "aspect-[9/16] w-[260px]",
@@ -391,8 +513,11 @@ export function ShortsFactoryClient({
           <select
             value={projectId}
             onChange={e => {
-              setProjectId(e.target.value);
+              const nextProjectId = e.target.value;
+              setProjectId(nextProjectId);
+              setSourceAssetId(videos.find(video => video.project_id === nextProjectId && video.url)?.id ?? "");
               setCandidates([]);
+              setCandidatesHydrated(false);
             }}
             aria-label="Project"
             className="h-8 rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
@@ -406,7 +531,11 @@ export function ShortsFactoryClient({
 
           <select
             value={activeVideo?.id ?? ""}
-            onChange={e => setSourceAssetId(e.target.value)}
+            onChange={e => {
+              setSourceAssetId(e.target.value);
+              setCandidates([]);
+              setCandidatesHydrated(false);
+            }}
             aria-label="Source video"
             className="h-8 max-w-[230px] rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
           >
@@ -418,17 +547,20 @@ export function ShortsFactoryClient({
             ))}
           </select>
 
-          <select
-            value={targetLengthSec}
-            onChange={e => setTargetLengthSec(Number(e.target.value))}
-            aria-label="Target short length"
-            className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 font-mono text-[11.5px] text-[#e0e0e0]"
-          >
-            <option value={15}>15s Hook</option>
-            <option value={30}>30s Reel</option>
-            <option value={45}>45s Short</option>
-            <option value={60}>60s Clip</option>
-          </select>
+          <label className="flex h-8 items-center gap-1.5 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+            LENGTH
+            <input type="number" min={10} max={180} step={5} value={targetLengthSec}
+              onChange={e => setTargetLengthSec(Math.max(10, Math.min(180, Number(e.target.value) || 30)))}
+              className="w-12 bg-transparent text-right font-mono text-[11.5px] text-white outline-none" />
+            SEC
+          </label>
+          <label className="flex h-8 items-center gap-1.5 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+            CANDIDATES
+            <select value={candidateLimit} onChange={e => setCandidateLimit(Number(e.target.value))}
+              className="bg-transparent font-mono text-[11.5px] text-white outline-none">
+              <option value={5}>5</option><option value={10}>10</option><option value={20}>20</option>
+            </select>
+          </label>
 
           <button
             type="button"
@@ -466,15 +598,7 @@ export function ShortsFactoryClient({
             ))}
           </div>
 
-          <button
-            type="button"
-            disabled={!activeVideo || saving}
-            onClick={() => void saveApprovedToEditor()}
-            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] text-white disabled:opacity-40 cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? "Opening…" : "Send to Video Editor"}
-          </button>
+          <span className="rounded border border-[#30394a] px-2.5 py-1.5 text-[10px] text-[#8e9aae]">Autosave enabled</span>
         </div>
       </div>
 
@@ -489,7 +613,7 @@ export function ShortsFactoryClient({
 
       {/* MAIN WORKSPACE */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_1fr_340px]">
-        {/* LEFT: VIRAL HIGHLIGHT CANDIDATES */}
+        {/* LEFT: RANKED HIGHLIGHT CANDIDATES */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
           <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2.5">
             <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
@@ -506,7 +630,7 @@ export function ShortsFactoryClient({
                 <Film className="h-7 w-7 text-[#454545]" />
                 <p className="text-[12.5px] font-medium text-[#d4d4d4]">No highlight clips yet</p>
                 <p className="text-[11.5px] text-[#7a7a7a]">
-                  Click <strong>Auto-Detect Highlights</strong> to scan audio energy peaks, or scrub
+                  Click <strong>Auto-Detect Highlights</strong> to transcribe and rank meaningful moments. If transcription is unavailable, the audio-energy fallback runs instead, or scrub
                   and click <strong>Mark Highlight</strong>.
                 </p>
               </div>
@@ -530,7 +654,7 @@ export function ShortsFactoryClient({
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[12.5px] font-medium text-white">{c.title}</span>
                       <span className="rounded border border-[#374053] bg-[#1b2028] px-1.5 py-0.5 font-mono text-[10px] text-[#dcdcdc]">
-                        {c.energyScore}% PEAK
+                        {c.energyScore}% SCORE
                       </span>
                     </div>
                     <div className="flex items-center justify-between font-mono text-[10.5px] text-[#8a8a8a]">
@@ -539,6 +663,13 @@ export function ShortsFactoryClient({
                       </span>
                       <span>{(c.end - c.start).toFixed(1)}s</span>
                     </div>
+                    {c.signals.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {c.signals.map(signal => (
+                          <span key={signal} className="rounded bg-[#202a39] px-1.5 py-0.5 text-[9.5px] text-[#a9c5ef]">{signal}</span>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex items-center gap-1.5 pt-1">
                       <button
                         type="button"
@@ -621,7 +752,7 @@ export function ShortsFactoryClient({
                       : undefined
                   }}
                 />
-                {activeCandidate?.hook && (
+                {(activeCaptionCue?.text || (!activeCandidate?.captions.length ? activeCandidate?.hook : "")) && (
                   <div
                     className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${
                       captionPos === "top"
@@ -637,9 +768,23 @@ export function ShortsFactoryClient({
                       } ${captionUpper ? "uppercase tracking-wide" : ""}`}
                       style={{ fontSize: `${Math.max(12, Math.round(captionFontSize * 0.72))}px` }}
                     >
-                      {activeCandidate.hook}
+                      {activeCaptionCue?.text ?? activeCandidate.hook}
                     </span>
                   </div>
+                )}
+                {activeLogo?.url && (
+                  <img
+                    src={activeLogo.url}
+                    alt="Selected brand logo"
+                    className="pointer-events-none absolute z-10 max-h-[24%] max-w-[40%] object-contain"
+                    style={{
+                      left: `${activeCandidate?.logoX ?? 84}%`,
+                      top: `${activeCandidate?.logoY ?? 12}%`,
+                      width: `${activeCandidate?.logoScale ?? 16}%`,
+                      opacity: (activeCandidate?.logoOpacity ?? 88) / 100,
+                      transform: "translate(-50%, -50%)"
+                    }}
+                  />
                 )}
               </div>
             ) : (
@@ -702,6 +847,34 @@ export function ShortsFactoryClient({
                     className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
                   />
                 </label>
+
+                {activeCandidate.captions.length > 0 && (
+                  <div className="space-y-2 rounded border border-[#30394a] bg-[#151a22] p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">Transcript captions ({activeCandidate.captions.length})</span>
+                      <a
+                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`}
+                        download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`}
+                        className="text-[10px] text-[#93c5fd] hover:text-white"
+                      >Export SRT</a>
+                    </div>
+                    <div className="max-h-44 space-y-2 overflow-y-auto">
+                      {activeCandidate.captions.map((cue, index) => (
+                        <label key={cue.id} className="block space-y-1">
+                          <span className="text-[9.5px] text-[#7f8da3]">{cue.speaker || "Speaker"} · {formatDuration(cue.start)}</span>
+                          <textarea
+                            rows={2}
+                            value={cue.text}
+                            onChange={e => updateCandidate(activeCandidate.id, {
+                              captions: activeCandidate.captions.map((item, cueIndex) => cueIndex === index ? { ...item, text: e.target.value } : item)
+                            })}
+                            className="w-full resize-y rounded border border-[#343d4f] bg-[#0e1218] px-2 py-1.5 text-[11px] text-white"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="space-y-1">
@@ -791,6 +964,57 @@ export function ShortsFactoryClient({
                   </label>
                 </div>
 
+                <div className="space-y-3 rounded border border-[#30394a] bg-[#151a22] p-2.5">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">
+                    <ImageIcon className="h-3.5 w-3.5" /> Brand & soundtrack
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="text-[10px] text-[#8f8f8f]">Logo / watermark</span>
+                    <select value={activeCandidate.logoAssetId}
+                      onChange={e => updateCandidate(activeCandidate.id, { logoAssetId: e.target.value })}
+                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                      <option value="">No logo overlay</option>
+                      {projectLogoAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                    </select>
+                  </label>
+                  {activeCandidate.logoAssetId && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Logo size · {activeCandidate.logoScale}%
+                        <input type="range" min={5} max={40} value={activeCandidate.logoScale}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoScale: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Opacity · {activeCandidate.logoOpacity}%
+                        <input type="range" min={5} max={100} value={activeCandidate.logoOpacity}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoOpacity: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Horizontal · {activeCandidate.logoX}%
+                        <input type="range" min={0} max={100} value={activeCandidate.logoX}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoX: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Vertical · {activeCandidate.logoY}%
+                        <input type="range" min={0} max={100} value={activeCandidate.logoY}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoY: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                    </div>
+                  )}
+                  <label className="block space-y-1">
+                    <span className="flex items-center gap-1 text-[10px] text-[#8f8f8f]"><Music2 className="h-3 w-3" /> Background music</span>
+                    <select value={activeCandidate.musicAssetId}
+                      onChange={e => updateCandidate(activeCandidate.id, { musicAssetId: e.target.value })}
+                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                      <option value="">Original audio only</option>
+                      {projectMusicAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                    </select>
+                  </label>
+                  {activeCandidate.musicAssetId && (
+                    <label className="block space-y-1 text-[9.5px] text-[#8f8f8f]">Music level · {Math.round(activeCandidate.musicVolume * 100)}%
+                      <input type="range" min={0} max={100} value={Math.round(activeCandidate.musicVolume * 100)}
+                        onChange={e => updateCandidate(activeCandidate.id, { musicVolume: Number(e.target.value) / 100 })} className="studio-slider w-full" />
+                      <span className="block text-[9px] text-[#6f7c90]">Music is mixed as a separate track; worker ducking is currently a fixed attenuation.</span>
+                    </label>
+                  )}
+                </div>
+
                 <div className="flex items-center justify-between text-[11px] text-[#b8b8b8]">
                   <label className="flex items-center gap-1.5">
                     <input
@@ -827,7 +1051,7 @@ export function ShortsFactoryClient({
                 <div className="space-y-2.5 border-t border-[#2a313f] pt-3">
                   <button
                     type="button"
-                    disabled={rendering}
+                    disabled={rendering || activeCandidate.status !== "approved"}
                     onClick={() => void handleExportActiveShort()}
                     className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
                   >
@@ -849,29 +1073,27 @@ export function ShortsFactoryClient({
                     </div>
                   )}
 
-                  {renderedShort && (
+                  {renderJob && (
                     <div className="space-y-2 rounded border border-[#374053] bg-[#181c24] p-2.5">
-                      <div className="truncate font-mono text-[10.5px] text-white">
-                        {renderedShort.filename} ({formatBytes(renderedShort.blob.size)})
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-white">Worker render</span>
+                        <span className="font-mono text-[10px] text-[#a9c5ef]">{renderJob.status} · {renderJob.progress}%</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div className="h-1.5 w-full overflow-hidden rounded bg-[#242b36]">
+                        <div className="h-full bg-[#3b82f6] transition-all" style={{ width: `${renderJob.progress}%` }} />
+                      </div>
+                      {renderJob.status === "succeeded" && renderJob.downloadUrl && (
                         <a
-                          href={renderedShort.url}
-                          download={renderedShort.filename}
-                          className="inline-flex h-8 items-center justify-center gap-1 rounded bg-[#2563eb] text-[11px] font-medium text-white hover:bg-[#3b82f6]"
+                          href={renderJob.downloadUrl}
+                          download
+                          className="inline-flex h-8 w-full items-center justify-center gap-1 rounded bg-[#2563eb] text-[11px] font-medium text-white hover:bg-[#3b82f6]"
                         >
-                          <Download className="h-3 w-3" /> Download
+                          <Download className="h-3 w-3" /> Download rendered MP4
                         </a>
-                        <button
-                          type="button"
-                          disabled={uploadingShort}
-                          onClick={() => void handleSaveShortToProject()}
-                          className="studio-keycap inline-flex h-8 items-center justify-center gap-1 rounded text-[11px] text-white disabled:opacity-40 cursor-pointer"
-                        >
-                          <FolderPlus className="h-3 w-3" />
-                          {uploadingShort ? "Saving…" : "Save to Library"}
-                        </button>
-                      </div>
+                      )}
+                      {renderJob.status === "failed" && (
+                        <p className="text-[10px] text-[#fca5a5]">{renderJob.errorMessage ?? "The render failed."}</p>
+                      )}
                     </div>
                   )}
                 </div>
