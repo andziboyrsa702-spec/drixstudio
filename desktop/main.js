@@ -9,6 +9,7 @@ const {
   shell
 } = require("electron");
 const http = require("node:http");
+const https = require("node:https");
 const path = require("node:path");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
@@ -40,13 +41,13 @@ let rtmpDestinationFirstChunk = null;
 const rtmpDestinationRecentChunks = [];
 let ndiProcess = null;
 const DESKTOP_STATE_FILE = () => path.join(app.getPath("userData"), "desktop-state.json");
-const DEFAULT_DESKTOP_STATE = { setupCompleted: false, recentWorkspaces: [], preferences: { launchAtLogin: false, checkForUpdates: true } };
+const DEFAULT_DESKTOP_STATE = { setupCompleted: false, recentWorkspaces: [], recentProjects: [], preferences: { launchAtLogin: false, checkForUpdates: true } };
 
 function readDesktopState() {
   try {
     const value = JSON.parse(fs.readFileSync(DESKTOP_STATE_FILE(), "utf8"));
-    return { ...DEFAULT_DESKTOP_STATE, ...value, preferences: { ...DEFAULT_DESKTOP_STATE.preferences, ...(value.preferences || {}) }, recentWorkspaces: Array.isArray(value.recentWorkspaces) ? value.recentWorkspaces.filter(item => typeof item === "string").slice(0, 12) : [] };
-  } catch { return { ...DEFAULT_DESKTOP_STATE, preferences: { ...DEFAULT_DESKTOP_STATE.preferences }, recentWorkspaces: [] }; }
+    return { ...DEFAULT_DESKTOP_STATE, ...value, preferences: { ...DEFAULT_DESKTOP_STATE.preferences, ...(value.preferences || {}) }, recentWorkspaces: Array.isArray(value.recentWorkspaces) ? value.recentWorkspaces.filter(item => typeof item === "string").slice(0, 12) : [], recentProjects: Array.isArray(value.recentProjects) ? value.recentProjects.filter(item => item && typeof item.route === "string" && /^\\/editor\\/[a-zA-Z0-9_-]+$/.test(item.route)).slice(0, 12) : [] };
+  } catch { return { ...DEFAULT_DESKTOP_STATE, preferences: { ...DEFAULT_DESKTOP_STATE.preferences }, recentWorkspaces: [], recentProjects: [] }; }
 }
 
 function writeDesktopState(next) {
@@ -60,7 +61,7 @@ function writeDesktopState(next) {
   return safe;
 }
 
-function addRecentWorkspace(folder) {
+function addRecentProject(route, name) {\n  const state = readDesktopState();\n  const recent = [{ route, name: String(name || "Recent project").slice(0, 100), lastOpenedAt: new Date().toISOString() }, ...state.recentProjects.filter(item => item.route !== route)].slice(0, 12);\n  return writeDesktopState({ recentProjects: recent });\n}\n\nfunction addRecentWorkspace(folder) {
   const state = readDesktopState();
   const recent = [folder, ...state.recentWorkspaces.filter(item => item !== folder)].slice(0, 12);
   return writeDesktopState({ recentWorkspaces: recent });
@@ -92,7 +93,8 @@ function configureAutoUpdates() {
 function pingUrl(urlStr) {
   return new Promise(resolve => {
     try {
-      const req = http.get(urlStr, res => {
+      const client = urlStr.startsWith("https:") ? https : http;
+      const req = client.get(urlStr, res => {
         res.resume();
         resolve(res.statusCode >= 200 && res.statusCode < 500);
       });
@@ -157,7 +159,7 @@ function buildStudioMenu(win) {
         { label: "Projects", accelerator: "CmdOrCtrl+2", click: () => go("/projects") },
         { label: "Media Library", accelerator: "CmdOrCtrl+3", click: () => go("/media") },
         { label: "Open Local Workspace Folder…", click: () => void chooseWorkspaceFolder() },
-        { label: "Recent Workspace Folders", submenu: (() => {
+        { label: "Recent Projects", submenu: (() => {\n          const recent = readDesktopState().recentProjects;\n          return recent.length ? recent.map(project => ({ label: project.name, toolTip: project.route, click: () => { if (/^\\/editor\\/[a-zA-Z0-9_-]+$/.test(project.route)) void win.loadURL(TARGET_URL.replace(/\\/+$/, "") + project.route); } })) : [{ label: "No recent projects yet", enabled: false }];\n        })() },\n        { label: "Recent Workspace Folders", submenu: (() => {
           const recent = readDesktopState().recentWorkspaces;
           return recent.length ? recent.map(folder => ({ label: path.basename(folder) || folder, toolTip: folder, click: () => { if (fs.existsSync(folder)) { addRecentWorkspace(folder); void shell.openPath(folder); } else void dialog.showMessageBox(win, { type: "warning", message: "That workspace folder is no longer available.", detail: folder }); } })) : [{ label: "No recent folders", enabled: false }];
         })() },
@@ -245,7 +247,7 @@ function onTrustedIpc(channel, handler) {
 }
 
 handleTrustedIpc("drix:desktop-state", async () => ({ ok: true, state: readDesktopState(), appVersion: app.getVersion(), platform: process.platform }));
-handleTrustedIpc("drix:choose-workspace", async () => chooseWorkspaceFolder());
+handleTrustedIpc("drix:choose-workspace", async () => chooseWorkspaceFolder());\nhandleTrustedIpc("drix:open-recent-project", async (_event, route) => {\n  if (typeof route !== "string" || !/^\\/editor\\/[a-zA-Z0-9_-]+$/.test(route)) return { ok: false, error: "Invalid recent project route." };\n  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: "Desktop window is unavailable." };\n  await mainWindow.loadURL(TARGET_URL.replace(/\\/+$/, "") + route);\n  return { ok: true };\n});
 handleTrustedIpc("drix:choose-media", async () => {
   const result = await dialog.showOpenDialog(mainWindow || undefined, { title: "Choose media files", properties: ["openFile", "multiSelections"], filters: [{ name: "Media", extensions: ["mp4","mov","mkv","webm","mp3","wav","m4a","aac","flac","png","jpg","jpeg","webp"] }] });
   return { ok: !result.canceled, canceled: result.canceled, files: result.filePaths || [] };
@@ -298,6 +300,14 @@ async function createMainWindow() {
   });
 
   buildStudioMenu(mainWindow);
+
+  mainWindow.webContents.on("did-finish-load", () => {
+    try {
+      const current = new URL(mainWindow.webContents.getURL());
+      const match = current.pathname.match(/^\/editor\/([a-zA-Z0-9_-]+)$/);
+      if (match) addRecentProject(current.pathname, `Project ${match[1].slice(0, 8)}`);
+    } catch {}
+  });
 
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     const logFile = path.join(app.getPath("userData"), "crash-recovery.log");
