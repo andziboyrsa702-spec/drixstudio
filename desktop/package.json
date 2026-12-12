@@ -49,15 +49,24 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "DRIX STUDIO"
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "shortcutName": "DRIX STUDIO",
+      "uninstallDisplayName": "DRIX STUDIO",
+      "artifactName": "DRIX-STUDIO-Setup-${version}-win-x64.${ext}"
     },
     "extraResources": [
       {
         "from": "../.next/standalone",
         "to": "app-server",
         "filter": [
-          "**/*"
+          "**/*",
+          "!.next/static/**",
+          "!public/**",
+          "!.env*"
         ]
       },
       {
