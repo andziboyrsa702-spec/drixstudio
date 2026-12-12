@@ -22,6 +22,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
 import { BROADCAST_ENCODER_PROFILES, createBroadcastGraphicsPreset, drawBroadcastGraphics, resolveBroadcastEncoderProfile, type BroadcastEncoderPreset, type BroadcastGraphicsConfig } from "@/lib/live-broadcast-engine";
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
+import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
 import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
 import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
 
@@ -121,6 +122,8 @@ export function LiveStudioClient({
   const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("hd-720p30");
   const [graphics, setGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
+  const [customGraphicPreview, setCustomGraphicPreview] = useState<LiveGraphicCommand | null>(null);
+  const [customGraphicProgram, setCustomGraphicProgram] = useState<LiveGraphicCommand | null>(null);
   const [recFps, setRecFps] = useState<30 | 60>(30);
   const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
   const [showLowerThird, setShowLowerThird] = useState(false);
@@ -188,14 +191,58 @@ export function LiveStudioClient({
   const wipeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
   const graphicsRef = useRef(graphics);
   const programGraphicsRef = useRef(programGraphics);
+  const customGraphicPreviewRef = useRef<LiveGraphicCommand | null>(null);
+  const customGraphicProgramRef = useRef<LiveGraphicCommand | null>(null);
   graphicsRef.current = graphics;
   programGraphicsRef.current = programGraphics;
+  customGraphicPreviewRef.current = customGraphicPreview;
+  customGraphicProgramRef.current = customGraphicProgram;
   const sceneRef = useRef<SceneMode>(scene);
   const previewSceneRef = useRef<SceneMode>(previewScene);
   const showLowerThirdRef = useRef(showLowerThird);
   const lowerThirdTitleRef = useRef(lowerThirdTitle);
   const lowerThirdSubRef = useRef(lowerThirdSub);
   const netModeRef = useRef(netMode);
+
+  useEffect(() => {
+    const acceptHandoff = (raw: string | null) => {
+      if (!raw) return;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || !("template" in parsed)) return;
+        const template = (parsed as { template: unknown }).template;
+        if (!validateLiveGraphicTemplate(template)) {
+          setStatus("Rejected an unsupported graphics template package.");
+          return;
+        }
+        const command: LiveGraphicCommand = { active: true, template, changedAt: Date.now() };
+        customGraphicPreviewRef.current = command;
+        setCustomGraphicPreview(command);
+        setStatus(`Custom graphic ready in Preview: ${template.name}. Take it to Program when ready.`);
+      } catch {
+        setStatus("Could not read the incoming graphics template.");
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "drix_live_graphic_handoff_v1") acceptHandoff(event.newValue);
+    };
+    const onHandoff = (event: Event) => {
+      const detail = (event as CustomEvent<{ template: unknown }>).detail;
+      if (detail?.template && validateLiveGraphicTemplate(detail.template)) {
+        const command: LiveGraphicCommand = { active: true, template: detail.template, changedAt: Date.now() };
+        customGraphicPreviewRef.current = command;
+        setCustomGraphicPreview(command);
+        setStatus(`Custom graphic ready in Preview: ${detail.template.name}.`);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("drix-live-graphic-handoff", onHandoff);
+    acceptHandoff(localStorage.getItem("drix_live_graphic_handoff_v1"));
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("drix-live-graphic-handoff", onHandoff);
+    };
+  }, []);
 
   useEffect(() => {
     sceneRef.current = scene;
@@ -994,9 +1041,12 @@ export function LiveStudioClient({
             }
           }
 
-          if (programGraphicsRef.current.enabled) {
+          const customGraphicOnAir = customGraphicProgramRef.current
+            ? drawLiveGraphicTemplate(g, customGraphicProgramRef.current, w, h)
+            : false;
+          if (!customGraphicOnAir && programGraphicsRef.current.enabled) {
             drawBroadcastGraphics(g, programGraphicsRef.current, w, h);
-          } else if (showLowerThirdRef.current) {
+          } else if (!customGraphicOnAir && showLowerThirdRef.current) {
             g.fillStyle = "rgba(10,10,10,0.88)";
             g.fillRect(42, h - 126, 540, 82);
             g.fillStyle = "#f2f2f2";
@@ -1046,9 +1096,12 @@ export function LiveStudioClient({
             pg.lineWidth = 2;
             pg.strokeRect(pw - pipW - 12, ph - pipH - 12, pipW, pipH);
           }
-          if (graphicsRef.current.enabled) {
+          const customGraphicInPreview = customGraphicPreviewRef.current
+            ? drawLiveGraphicTemplate(pg, customGraphicPreviewRef.current, pw, ph)
+            : false;
+          if (!customGraphicInPreview && graphicsRef.current.enabled) {
             drawBroadcastGraphics(pg, graphicsRef.current, pw, ph);
-          } else if (showLowerThirdRef.current) {
+          } else if (!customGraphicInPreview && showLowerThirdRef.current) {
             pg.fillStyle = "rgba(10,10,10,0.88)";
             pg.fillRect(20, ph - 64, 310, 44);
             pg.fillStyle = "#f2f2f2";
@@ -1751,6 +1804,31 @@ export function LiveStudioClient({
 
         {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
         <div className="space-y-4">
+          <section className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div><h3 className="text-[12px] font-semibold text-white">Custom Template Deck</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">Graphics Studio handoff · Preview → Program</p></div>
+              <span className={`rounded px-2 py-1 text-[9px] font-bold ${customGraphicProgram?.active ? "bg-[#482329] text-[#ff9a9e]" : customGraphicPreview ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{customGraphicProgram?.active ? "ON AIR" : customGraphicPreview ? "PREVIEW READY" : "NO TEMPLATE"}</span>
+            </div>
+            <div className="rounded border border-[#303949] bg-[#11161e] px-2.5 py-2 text-[10px] text-[#cbd5e1]">{customGraphicPreview?.template.name ?? "Open Graphics Studio and choose Send to Live to load a designed template."}</div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={!customGraphicPreview} onClick={() => {
+                if (!customGraphicPreviewRef.current) return;
+                const command: LiveGraphicCommand = { active: true, template: customGraphicPreviewRef.current.template, changedAt: Date.now() };
+                customGraphicProgramRef.current = command;
+                setCustomGraphicProgram(command);
+                setStatus(`Custom graphic taken to Program: ${command.template.name}`);
+              }} className="h-9 rounded bg-[#285f4c] px-2 text-[10px] font-bold text-white disabled:opacity-40">TAKE TO PGM</button>
+              <button type="button" disabled={!customGraphicProgram?.active} onClick={() => {
+                const current = customGraphicProgramRef.current;
+                if (!current) return;
+                const command: LiveGraphicCommand = { ...current, active: false, changedAt: Date.now() };
+                customGraphicProgramRef.current = command;
+                setCustomGraphicProgram(command);
+                setStatus("Custom graphic is animating off air.");
+              }} className="h-9 rounded border border-[#71383c] px-2 text-[10px] font-bold text-[#ef9a9e] disabled:opacity-40">TAKE OFF AIR</button>
+            </div>
+            <p className="text-[9px] leading-relaxed text-[#778397]">The Preview monitor shows the incoming template. TAKE TO PGM composites it into the Program canvas, recording, RTMP and NDI feed. TAKE OFF AIR plays its exit animation.</p>
+          </section>
           <BroadcastGraphicsPanel value={graphics} onChange={setGraphics} onTake={() => setProgramGraphics(graphics)} onClear={() => setProgramGraphics(current => ({ ...current, enabled: false }))} />
           <ReplayBufferPanel getProgramStream={() => {
             const canvas = programCanvasRef.current;
