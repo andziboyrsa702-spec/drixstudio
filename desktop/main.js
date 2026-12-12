@@ -295,7 +295,7 @@ handleTrustedIpc("drix:update-preferences", async (_event, updates) => {
   const preferences = {};
   for (const key of allowed) if (typeof updates[key] === "boolean") preferences[key] = updates[key];
   const state = writeDesktopState({ preferences });
-  if (Object.prototype.hasOwnProperty.call(preferences, "launchAtLogin")) app.setLoginItemSettings({ openAtLogin: preferences.launchAtLogin });
+  if (Object.prototype.hasOwnProperty.call(preferences, "launchAtLogin") && process.platform !== "linux") app.setLoginItemSettings({ openAtLogin: preferences.launchAtLogin });
   return { ok: true, state };
 });
 handleTrustedIpc("drix:check-updates", async () => {
