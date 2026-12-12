@@ -28,7 +28,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      CSC_LINK: ${{ matrix.os == 'mac' && secrets.MACOS_CERTIFICATE_BASE64 || matrix.os == 'win' && secrets.WINDOWS_CERTIFICATE_BASE64 || '' }}
+      WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+      MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
       CSC_KEY_PASSWORD: ${{ secrets.DESKTOP_CERTIFICATE_PASSWORD }}
       APPLE_ID: ${{ secrets.APPLE_ID }}
       APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
@@ -43,6 +44,18 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - name: Import Windows signing certificate
+        if: runner.os == 'Windows' && env.WINDOWS_CERTIFICATE_BASE64 != ''
+        shell: bash
+        run: |
+          echo "$WINDOWS_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/windows-signing.p12"
+          echo "CSC_LINK=$RUNNER_TEMP/windows-signing.p12" >> "$GITHUB_ENV"
+      - name: Import macOS signing certificate
+        if: runner.os == 'macOS' && env.MACOS_CERTIFICATE_BASE64 != ''
+        shell: bash
+        run: |
+          echo "$MACOS_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/macos-signing.p12"
+          echo "CSC_LINK=$RUNNER_TEMP/macos-signing.p12" >> "$GITHUB_ENV"
       - name: Install workspace dependencies
         run: npm install
       - name: Install desktop dependencies
