@@ -49,6 +49,20 @@ Professional video editing, podcast production, audio engineering, short-form re
 - **Resumable >100 MB Uploads:** Wire TUS resumable uploads to Supabase Storage for multi-gigabyte raw cinema files.
 
 
+## Desktop application
+
+DRIX STUDIO Desktop 1.3.0 packages the standalone Next.js server and Electron shell together. End users do not need the source repository or a separate Node.js install. It includes native recent-project and workspace-folder menus, local media selection, desktop preferences, first-run setup, update checks and renderer recovery.
+
+Build the Windows portable app from the repository root with:
+
+```powershell
+npm install
+npm install --prefix desktop
+npm run desktop:package
+```
+
+Use `npm run desktop:release:win` for the Windows NSIS installer. See [desktop/README.md](desktop/README.md) for macOS/Linux packaging, signing secrets, update publishing and troubleshooting. The app runtime is bundled; authentication, cloud projects, storage and cloud rendering still require the configured backend services and network access.
+
 ## Complete User Guide
 
 The in-app guide is available at **Help & User Guide** in the workspace navigation or by pressing **F1** in the desktop application. The full Markdown manual is available at [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md). It covers every studio, production workflow, account area, desktop setup, keyboard shortcuts and troubleshooting.
