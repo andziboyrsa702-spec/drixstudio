@@ -96,6 +96,10 @@ function buildStudioMenu(win) {
         { label: "Dashboard", accelerator: "CmdOrCtrl+1", click: () => go("/") },
         { label: "Projects", accelerator: "CmdOrCtrl+2", click: () => go("/projects") },
         { label: "Media Library", accelerator: "CmdOrCtrl+3", click: () => go("/media") },
+        { label: "Templates", click: () => go("/templates") },
+        { label: "Team Workspace", click: () => go("/team") },
+        { label: "Settings", click: () => go("/settings") },
+        { label: "Billing & Usage", click: () => go("/billing") },
         { type: "separator" },
         { role: "quit", label: "Exit DRIX STUDIO" }
       ]
@@ -111,6 +115,15 @@ function buildStudioMenu(win) {
         { type: "separator" },
         { label: "Publishing Centre", click: () => go("/publishing") },
         { label: "Brand Library", click: () => go("/brand") }
+      ]
+    },
+    {
+      label: "Help",
+      submenu: [
+        { label: "Open Complete User Guide", accelerator: "F1", click: () => go("/help") },
+        { label: "Keyboard Shortcuts", click: () => go("/help#shortcuts") },
+        { type: "separator" },
+        { label: "About DRIX STUDIO", click: () => dialog.showMessageBox(mainWindow, { type: "info", title: "About DRIX STUDIO", message: "DRIX STUDIO", detail: "Professional video editing, audio engineering, podcast production and live broadcast workspace." }) }
       ]
     },
     {
