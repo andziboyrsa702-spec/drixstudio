@@ -15,7 +15,8 @@ const {
   isTrustedAppUrl,
   isAllowedAuthUrl,
   isAllowedAppNavigation,
-  isAllowedMediaPermission
+  isAllowedMediaPermission,
+  isSafeExternalUrl
 } = require("./security-policy");
 const {
   nextRtmpRetryDelay,
@@ -207,7 +208,7 @@ async function createMainWindow() {
     if (isTrustedAppUrl(url, TARGET_URL) || isAllowedAuthUrl(url, supabaseUrl)) {
       return { action: "allow" };
     }
-    void shell.openExternal(url);
+    if (isSafeExternalUrl(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
 
