@@ -29,6 +29,7 @@ import {
   Wand2
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
 import {
@@ -3785,12 +3786,40 @@ export function AudioStudioClient({
                 </div>; })()}
               </div>
               <div className="rounded border border-[#303a48] bg-[#10151c] p-3 md:col-span-2">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] font-semibold text-[#cbd5e1]">AUTOMATION LANES</span><span className="font-mono text-[9px] text-[#718096]">PROJECT TIME · {formatDuration(playhead)}</span></div>
-                {(() => { const automation = trackAutomation[activeTrack.id] ?? { volume: [], pan: [] }; const addPoint = (lane: "volume" | "pan", value: number) => setTrackAutomation(previous => { const current = previous[activeTrack.id] ?? { volume: [], pan: [] }; const points = [...current[lane].filter(point => Math.abs(point.time - playhead) > 0.01), { time: playhead, value }].sort((a,b) => a.time-b.time); return { ...previous, [activeTrack.id]: { ...current, [lane]: points } }; }); return <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded border border-[#293341] bg-[#0c1118] p-2"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] text-[#cbd5e1]">Volume · {automation.volume.length} points</span><button type="button" onClick={() => addPoint("volume", activeTrack.volume)} className="rounded border border-[#465366] px-2 py-1 text-[9px] text-[#cbd5e1]">+ Add at playhead</button></div><div className="flex flex-wrap gap-1">{automation.volume.map((point,index) => <span key={`v-${point.time}-${index}`} className="rounded bg-[#1b2733] px-1.5 py-1 font-mono text-[8px] text-[#9db5ca]">{formatDuration(point.time)} · {point.value.toFixed(2)}</span>)}</div><button type="button" onClick={() => setTrackAutomation(previous => ({ ...previous, [activeTrack.id]: { ...automation, volume: [] } }))} className="mt-2 text-[9px] text-[#aab4c2] underline">Clear volume lane</button></div>
-                  <div className="rounded border border-[#293341] bg-[#0c1118] p-2"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] text-[#cbd5e1]">Pan · {automation.pan.length} points</span><button type="button" onClick={() => addPoint("pan", activeTrack.pan)} className="rounded border border-[#465366] px-2 py-1 text-[9px] text-[#cbd5e1]">+ Add at playhead</button></div><div className="flex flex-wrap gap-1">{automation.pan.map((point,index) => <span key={`p-${point.time}-${index}`} className="rounded bg-[#1b2733] px-1.5 py-1 font-mono text-[8px] text-[#9db5ca]">{formatDuration(point.time)} · {point.value.toFixed(2)}</span>)}</div><button type="button" onClick={() => setTrackAutomation(previous => ({ ...previous, [activeTrack.id]: { ...automation, pan: [] } }))} className="mt-2 text-[9px] text-[#aab4c2] underline">Clear pan lane</button></div>
-                </div>; })()}
-                <div className="mt-2 text-[9px] text-[#718096]">Volume and pan points are scheduled in playback and rendered into offline WAV exports.</div>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#cbd5e1]">AUTOMATION LANES</span>
+                  <span className="font-mono text-[9px] text-[#718096]">PROJECT TIME · {formatDuration(playhead)}</span>
+                </div>
+                {(() => {
+                  const automation = trackAutomation[activeTrack.id] ?? { volume: [], pan: [] };
+                  const updateLane = (lane: "volume" | "pan", points: AutomationPoint[]) => setTrackAutomation(previous => {
+                    const current = previous[activeTrack.id] ?? { volume: [], pan: [] };
+                    return { ...previous, [activeTrack.id]: { ...current, [lane]: points } };
+                  });
+                  return (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <AutomationLaneEditor
+                        label="Volume"
+                        points={automation.volume}
+                        duration={totalDuration}
+                        minValue={0}
+                        maxValue={2}
+                        cursorTime={playhead}
+                        onChange={points => updateLane("volume", points)}
+                      />
+                      <AutomationLaneEditor
+                        label="Pan"
+                        points={automation.pan}
+                        duration={totalDuration}
+                        minValue={-1}
+                        maxValue={1}
+                        cursorTime={playhead}
+                        onChange={points => updateLane("pan", points)}
+                      />
+                    </div>
+                  );
+                })()}
+                <div className="mt-2 text-[9px] text-[#718096]">Click a lane to add or replace a point; select a point to remove it. Curves are scheduled during playback and included in offline WAV exports.</div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
                 <label className="flex items-center gap-2 text-[10px] text-[#aab4c2]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass EQ and compressor inserts on this channel</label>
