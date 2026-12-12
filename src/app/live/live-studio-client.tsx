@@ -272,9 +272,14 @@ export function LiveStudioClient({
     const desktop = (window as Window & {
       drixDesktop?: {
         onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
+        onRtmpDestinationStatus?: (callback: (event: { id: string; state: string; detail: string }) => void) => () => void;
         onNdiStatus?: (callback: (message: string) => void) => () => void;
       };
     }).drixDesktop;
+    const unsubscribeDestinations = desktop?.onRtmpDestinationStatus?.(event => {
+      setRtmpDestinationStatuses(current => ({ ...current, [event.id]: { state: event.state, detail: event.detail } }));
+      if (["disconnected", "error", "backpressure", "transport-error"].includes(event.state)) setStatus("RTMP " + event.id + ": " + event.detail);
+    });
     const unsubscribeNdi = desktop?.onNdiStatus?.(message => {
       if (message.toLowerCase().includes("error") || message.toLowerCase().includes("failed") || message.toLowerCase().includes("exited")) {
         setNdiOutputLive(false);
@@ -297,7 +302,7 @@ export function LiveStudioClient({
         setStatus("RTMP publisher is sending media.");
       }
     });
-    return () => { unsubscribe?.(); unsubscribeNdi?.(); };
+    return () => { unsubscribe?.(); unsubscribeNdi?.(); unsubscribeDestinations?.(); };
   }, []);
 
   useEffect(() => {
