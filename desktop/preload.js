@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("drixDesktop", {
   platform: process.platform,
   getDesktopState: () => ipcRenderer.invoke("drix:desktop-state"),
   chooseWorkspaceFolder: () => ipcRenderer.invoke("drix:choose-workspace"),
+  openRecentProject: route => ipcRenderer.invoke("drix:open-recent-project", route),
   chooseMediaFiles: () => ipcRenderer.invoke("drix:choose-media"),
   openLocalFolder: folder => ipcRenderer.invoke("drix:open-local-folder", folder),
   updatePreferences: preferences => ipcRenderer.invoke("drix:update-preferences", preferences),
