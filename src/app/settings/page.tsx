@@ -8,10 +8,9 @@ const DEFAULT_PREFERENCES = {
   defaultAspect: "16:9" as const,
   defaultSampleRate: 48000 as const,
   autosaveSeconds: 15,
-  hardwareAccel: true,
-  emailRenderDone: true,
-  emailTeamComments: true,
-  emailProductUpdates: false
+  notifyRenderDone: true,
+  notifyTeamComments: true,
+  notifyProductUpdates: false
 };
 
 type Props = { searchParams: Promise<{ saved?: string; error?: string }> };
