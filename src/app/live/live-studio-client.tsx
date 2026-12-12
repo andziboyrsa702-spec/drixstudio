@@ -1484,6 +1484,10 @@ export function LiveStudioClient({
             aria-label="RTMP ingest URL and stream key"
             className="h-9 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-3 text-[11px] text-white"
           />
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl2} onChange={e => setRtmpOutputUrl2(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 2 · optional RTMP(S) URL" aria-label="Second RTMP destination URL and stream key" className="h-9 min-w-0 w-full rounded border border-[#343d4f] bg-[#10141b] px-3 text-[10px] text-white" />
+            <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl3} onChange={e => setRtmpOutputUrl3(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 3 · optional RTMP(S) URL" aria-label="Third RTMP destination URL and stream key" className="h-9 min-w-0 w-full rounded border border-[#343d4f] bg-[#10141b] px-3 text-[10px] text-white" />
+          </div>
           {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
             <button type="button" onClick={stopRtmpOutput} className="h-9 rounded bg-[#8f343a] px-4 text-[11px] font-semibold text-white">Stop Output</button>
           ) : (
@@ -1501,7 +1505,13 @@ export function LiveStudioClient({
             <span className="mt-1 block text-[#d6a44e]">1080p60 depends on camera, GPU and network headroom.</span>
           </div>
         </div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Publishes the Program canvas and shared audio mix. FFmpeg applies the selected output raster, frame rate, H.264 bitrate and AAC profile. Automatic recovery retries up to six attempts. The ingest URL remains in memory only.</p>
+        <div className="flex flex-wrap gap-1.5">{["primary", "secondary", "tertiary"].map((id, index) => {
+          const url = index === 0 ? rtmpOutputUrl : index === 1 ? rtmpOutputUrl2 : rtmpOutputUrl3;
+          if (index > 0 && !url.trim()) return null;
+          const state = rtmpDestinationStatuses[id]?.state ?? "standby";
+          return <span key={id} className="rounded border border-[#303949] bg-[#11161e] px-2 py-1 text-[8px] text-[#aab5c5]">DEST {index + 1} · {state.toUpperCase()}</span>;
+        })}</div>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends one Program capture to up to three independent FFmpeg publisher processes. Each destination has isolated connection status and backpressure handling. Each process performs its own encode, so CPU and network requirements rise with every added destination. Stream keys remain in memory only.</p>
       </div>
 
       {/* MAIN BROADCAST SWITCHER LAYOUT */}
