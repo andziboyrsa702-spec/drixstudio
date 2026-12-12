@@ -166,3 +166,27 @@ create policy "Users read own subscription" on public.subscriptions
 
 create policy "Users read own usage records" on public.usage_records
   for select to authenticated using (user_id = (select auth.uid()));
+
+
+-- Default privileges in this project grant broad table access to anon and
+-- authenticated. Keep the API surface explicit; RLS remains the row-level
+-- authorization layer for authenticated users.
+revoke all on table
+  public.brand_profiles,
+  public.transcripts,
+  public.short_clips,
+  public.project_versions,
+  public.publishing_jobs,
+  public.subscriptions,
+  public.usage_records
+from anon, authenticated;
+
+grant select, insert, update, delete on table
+  public.brand_profiles,
+  public.transcripts,
+  public.short_clips,
+  public.publishing_jobs
+to authenticated;
+
+grant select, insert on table public.project_versions to authenticated;
+grant select on table public.subscriptions, public.usage_records to authenticated;

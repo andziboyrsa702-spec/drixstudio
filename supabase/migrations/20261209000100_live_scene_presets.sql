@@ -63,3 +63,8 @@ begin
   end if;
 end
 $$;
+
+
+-- Do not rely on permissive project-wide default grants for this API table.
+revoke all on table public.live_scene_presets from anon, authenticated;
+grant select, insert, update, delete on table public.live_scene_presets to authenticated;
