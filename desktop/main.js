@@ -93,7 +93,14 @@ function configureAutoUpdates() {
   if (!autoUpdater || !app.isPackaged) return;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on("update-available", info => mainWindow?.webContents.send("drix:update-status", { status: "available", version: info.version }));
+  autoUpdater.on("update-available", info => {
+    mainWindow?.webContents.send("drix:update-status", { status: "available", version: info.version });
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      void dialog.showMessageBox(mainWindow, { type: "info", title: "DRIX STUDIO update available", message: `Version ${info.version} is available.`, detail: "Download the update now? You can continue working while it downloads.", buttons: ["Download update", "Later"], defaultId: 0, cancelId: 1 }).then(result => {
+        if (result.response === 0) void autoUpdater.downloadUpdate().catch(error => mainWindow?.webContents.send("drix:update-status", { status: "error", message: error.message }));
+      });
+    }
+  });
   autoUpdater.on("update-not-available", info => mainWindow?.webContents.send("drix:update-status", { status: "current", version: info.version }));
   autoUpdater.on("download-progress", progress => mainWindow?.webContents.send("drix:update-status", { status: "downloading", percent: Math.round(progress.percent) }));
   autoUpdater.on("update-downloaded", info => {
