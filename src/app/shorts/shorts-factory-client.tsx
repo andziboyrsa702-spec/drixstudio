@@ -8,6 +8,8 @@ import {
   Check,
   Download,
   Film,
+  Image as ImageIcon,
+  Music2,
   Pause,
   Play,
   Plus,
@@ -18,7 +20,7 @@ import {
   X
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatDuration } from "@/lib/timecode";
+import { exportToSRT, formatDuration } from "@/lib/timecode";
 import { buildTranscriptHighlights, type TranscriptSegment } from "@/lib/shorts-engine";
 import {
   buildVideoFilterCss,
@@ -32,6 +34,14 @@ export type ShortsSourceVideo = {
   id: string;
   project_id: string;
   name: string;
+  url: string | null;
+};
+
+export type ShortsFactoryAsset = {
+  id: string;
+  project_id: string;
+  name: string;
+  media_type: "image" | "audio";
   url: string | null;
 };
 
@@ -49,15 +59,24 @@ type CandidateShort = {
   colorPreset: string;
   captions: TranscriptSegment[];
   signals: string[];
+  logoAssetId: string;
+  musicAssetId: string;
+  musicVolume: number;
+  logoScale: number;
+  logoX: number;
+  logoY: number;
+  logoOpacity: number;
 };
 
 export function ShortsFactoryClient({
   projects,
   videos,
+  assets,
   initialProjectId
 }: {
   projects: { id: string; name: string }[];
   videos: ShortsSourceVideo[];
+  assets: ShortsFactoryAsset[];
   initialProjectId?: string;
 }) {
   const router = useRouter();
@@ -74,6 +93,7 @@ export function ShortsFactoryClient({
 
   const [aspect, setAspect] = useState<AspectRatio>("9:16");
   const [targetLengthSec, setTargetLengthSec] = useState(30);
+  const [candidateLimit, setCandidateLimit] = useState(10);
   const [candidates, setCandidates] = useState<CandidateShort[]>([]);
   const [candidatesHydrated, setCandidatesHydrated] = useState(false);
   const [activeCandId, setActiveCandId] = useState<string>("");
@@ -110,6 +130,9 @@ export function ShortsFactoryClient({
   const activeCaptionCue = activeCandidate?.captions.find(cue =>
     currentTime - activeCandidate.start >= cue.start && currentTime - activeCandidate.start < cue.end
   ) ?? null;
+  const activeLogo = assets.find(asset => asset.id === activeCandidate?.logoAssetId && asset.media_type === "image");
+  const projectMusicAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "audio");
+  const projectLogoAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "image");
 
   // Load the saved candidate set whenever the selected project/source changes.
   useEffect(() => {
@@ -141,7 +164,14 @@ export function ShortsFactoryClient({
             speed: Number(settings.speed ?? 1),
             colorPreset: String(settings.colorPreset ?? "Rec.709 Neutral"),
             captions: Array.isArray(row.caption_segments) ? row.caption_segments as TranscriptSegment[] : [],
-            signals: Array.isArray(row.analysis_signals) ? row.analysis_signals.map(String) : []
+            signals: Array.isArray(row.analysis_signals) ? row.analysis_signals.map(String) : [],
+            logoAssetId: String(settings.logoAssetId ?? ""),
+            musicAssetId: String(settings.musicAssetId ?? ""),
+            musicVolume: Number(settings.musicVolume ?? 0.24),
+            logoScale: Number(settings.logoScale ?? 16),
+            logoX: Number(settings.logoX ?? 84),
+            logoY: Number(settings.logoY ?? 12),
+            logoOpacity: Number(settings.logoOpacity ?? 88)
           };
         });
         setCandidates(restored);
@@ -188,7 +218,14 @@ export function ShortsFactoryClient({
                 position: captionPos,
                 background: captionBg,
                 uppercase: captionUpper
-              }
+              },
+              logoAssetId: candidate.logoAssetId,
+              musicAssetId: candidate.musicAssetId,
+              musicVolume: candidate.musicVolume,
+              logoScale: candidate.logoScale,
+              logoX: candidate.logoX,
+              logoY: candidate.logoY,
+              logoOpacity: candidate.logoOpacity
             }
           }))
         })
@@ -254,7 +291,7 @@ export function ShortsFactoryClient({
       if (transcriptResponse.ok) {
         const transcriptData = await transcriptResponse.json() as { captions?: TranscriptSegment[]; provider?: string };
         const segments = Array.isArray(transcriptData.captions) ? transcriptData.captions : [];
-        const ranked = buildTranscriptHighlights(segments, targetLengthSec, 12);
+        const ranked = buildTranscriptHighlights(segments, targetLengthSec, candidateLimit);
         if (ranked.length) {
           const generated: CandidateShort[] = ranked.map((candidate, index) => ({
             id: crypto.randomUUID(),
@@ -269,7 +306,14 @@ export function ShortsFactoryClient({
             speed: 1,
             colorPreset: "Broadcast Crisp",
             captions: candidate.captions,
-            signals: candidate.signals
+            signals: candidate.signals,
+            logoAssetId: "",
+            musicAssetId: "",
+            musicVolume: 0.24,
+            logoScale: 16,
+            logoX: 84,
+            logoY: 12,
+            logoOpacity: 88
           }));
           setCandidates(generated);
           setActiveCandId(generated[0]?.id ?? "");
@@ -309,7 +353,7 @@ export function ShortsFactoryClient({
         windows.push({ start, end, rms: Math.sqrt(sumSq / Math.max(1, count)) });
       }
       const maxRms = Math.max(...windows.map(window => window.rms), 0.0001);
-      const top = [...windows].sort((a, b) => b.rms - a.rms).slice(0, 12).sort((a, b) => a.start - b.start);
+      const top = [...windows].sort((a, b) => b.rms - a.rms).slice(0, candidateLimit).sort((a, b) => a.start - b.start);
       const generated: CandidateShort[] = top.map((window, index) => ({
         id: crypto.randomUUID(),
         title: `Audio Highlight ${String(index + 1).padStart(2, "0")}`,
@@ -323,7 +367,14 @@ export function ShortsFactoryClient({
         speed: 1,
         colorPreset: "Broadcast Crisp",
         captions: [],
-        signals: ["Audio energy peak"]
+        signals: ["Audio energy peak"],
+        logoAssetId: "",
+        musicAssetId: "",
+        musicVolume: 0.24,
+        logoScale: 16,
+        logoX: 84,
+        logoY: 12,
+        logoOpacity: 88
       }));
       setCandidates(generated);
       setActiveCandId(generated[0]?.id ?? "");
@@ -352,7 +403,14 @@ export function ShortsFactoryClient({
       speed: 1,
       colorPreset: "Rec.709 Neutral",
       captions: [],
-      signals: ["Manual marker"]
+      signals: ["Manual marker"],
+      logoAssetId: "",
+      musicAssetId: "",
+      musicVolume: 0.24,
+      logoScale: 16,
+      logoX: 84,
+      logoY: 12,
+      logoOpacity: 88
     };
     setCandidates(prev => [...prev, clip]);
     setActiveCandId(clip.id);
