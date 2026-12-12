@@ -358,10 +358,21 @@ export function ShortsFactoryClient({
 
       const res = await fetch(activeVideo.url);
       if (!res.ok) throw new Error(`Source download failed (HTTP ${res.status}).`);
+      const declaredBytes = Number(res.headers.get("content-length") ?? 0);
+      if (declaredBytes > 150 * 1024 * 1024) {
+        throw new Error("This source is too large for browser audio fallback. Configure Deepgram or Whisper for full-recording analysis.");
+      }
       const ab = await res.arrayBuffer();
+      if (ab.byteLength > 150 * 1024 * 1024) {
+        throw new Error("This source exceeds the browser audio fallback limit. Configure Deepgram or Whisper for full-recording analysis.");
+      }
       const ctx = new AudioContext();
-      const decoded = await ctx.decodeAudioData(ab);
-      await ctx.close();
+      let decoded: AudioBuffer;
+      try {
+        decoded = await ctx.decodeAudioData(ab);
+      } finally {
+        await ctx.close().catch(() => undefined);
+      }
 
       const data = decoded.getChannelData(0);
       const sr = decoded.sampleRate;
