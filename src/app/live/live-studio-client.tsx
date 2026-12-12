@@ -1470,6 +1470,7 @@ export function LiveStudioClient({
             <span className={`rounded px-1.5 py-0.5 text-[9px] ${rtmpConnectionState === "publishing" ? "bg-[#173b2c] text-[#8fd9b2]" : rtmpConnectionState === "disconnected" || rtmpConnectionState === "error" || rtmpConnectionState === "connection-error" ? "bg-[#512b30] text-[#f0a0a6]" : "bg-[#252b35] text-[#aeb8c8]"}`}>{rtmpConnectionState === "publishing" ? "PUBLISHING" : rtmpConnectionState.toUpperCase()}</span>
           </div>
           <span className="text-[9px] text-[#788497]">Desktop + FFmpeg required</span>
+          <a href="/live/events" className="rounded border border-[#39465b] px-2 py-1 text-[9px] text-[#c5d0df] hover:border-[#7588a6]">Broadcast Calendar</a>
         </div>
         {rtmpConnectionDetail ? <p className="text-[9px] leading-relaxed text-[#8995a8]">{rtmpConnectionDetail}</p> : null}
         <div className="flex flex-col gap-2 sm:flex-row">
