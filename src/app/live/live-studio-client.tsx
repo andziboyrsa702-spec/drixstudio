@@ -396,8 +396,8 @@ export function LiveStudioClient({
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: devId
-            ? { deviceId: { ideal: devId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-            : { width: { ideal: 1280 }, height: { ideal: 720 } },
+            ? { deviceId: { ideal: devId }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: resolveBroadcastEncoderProfile(encoderPreset).fps } }
+            : { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: resolveBroadcastEncoderProfile(encoderPreset).fps } },
           audio: false
         });
       } catch {
@@ -927,12 +927,13 @@ export function LiveStudioClient({
             drawFit(g, camVideoRefs.current[3] ?? netSrc, w / 2 + 2, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 4");
           } else if (cur === "screen_pip") {
             drawFit(g, screenVideoRef.current, 0, 0, w, h, "SCREEN");
-            const pw = 340;
-            const ph = 192;
+            const pw = w * 0.265625;
+            const ph = h * 0.266667;
+            const margin = w * 0.01875;
             g.strokeStyle = "#f2f2f2";
-            g.lineWidth = 2;
-            drawFit(g, camVideoRefs.current[0], w - pw - 24, h - ph - 24, pw, ph, "CAM 1");
-            g.strokeRect(w - pw - 24, h - ph - 24, pw, ph);
+            g.lineWidth = Math.max(2, w / 640);
+            drawFit(g, camVideoRefs.current[0], w - pw - margin, h - ph - margin, pw, ph, "CAM 1");
+            g.strokeRect(w - pw - margin, h - ph - margin, pw, ph);
           }
 
           g.globalAlpha = 1;
@@ -1114,7 +1115,7 @@ export function LiveStudioClient({
     rec.start(500);
     setRecSeconds(0);
     setRecording(true);
-    setStatus(`Recording live multi-camera program feed (1280×720 @ ${recFps}fps · ${recBitrateMbps} Mbps)…`);
+    setStatus(`Recording live multi-camera program feed (${canvas.width}×${canvas.height} @ ${recFps}fps · ${recBitrateMbps} Mbps)…`);
     recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
   }
 
@@ -1443,7 +1444,7 @@ export function LiveStudioClient({
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
           <label className="space-y-1 text-[9px] text-[#8994a5]">Native encoder profile
-            <select value={encoderPreset} onChange={event => setEncoderPreset(event.target.value as BroadcastEncoderPreset)} disabled={rtmpOutputLive || rtmpOutputStarting} className="h-8 w-full rounded border border-[#343d4f] bg-[#10141b] px-2 text-[10px] text-white">
+            <select value={encoderPreset} onChange={event => setEncoderPreset(event.target.value as BroadcastEncoderPreset)} disabled={rtmpOutputLive || rtmpOutputStarting || recording || ndiOutputLive || ndiOutputStarting} className="h-8 w-full rounded border border-[#343d4f] bg-[#10141b] px-2 text-[10px] text-white">
               {Object.values(BROADCAST_ENCODER_PROFILES).map(profile => <option key={profile.id} value={profile.id}>{profile.label} · {profile.videoBitrate} video</option>)}
             </select>
           </label>
@@ -1501,7 +1502,7 @@ export function LiveStudioClient({
                   <span className="font-mono">{scene.toUpperCase()}</span>
                 </div>
                 <div className="relative aspect-video w-full overflow-hidden rounded border border-[#71383c] bg-black">
-                  <canvas ref={programCanvasRef} width={1280} height={720} className="h-full w-full" />
+                  <canvas ref={programCanvasRef} width={resolveBroadcastEncoderProfile(encoderPreset).width} height={resolveBroadcastEncoderProfile(encoderPreset).height} className="h-full w-full" />
                   {netMode === "iframe" && netEmbedUrl && scene === "net" && (
                     <iframe
                       src={netEmbedUrl}
