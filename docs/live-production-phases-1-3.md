@@ -17,7 +17,7 @@ This upgrade extends the existing Live Studio rather than replacing its camera i
 ## Phase 3 — Graphics engine
 - Profile presets for newsroom, sports, concert, community and corporate productions.
 - Separate graphics Preview and Program states with explicit TAKE GRAPHICS TO PGM / TAKE OFF AIR actions.
-- Program-composited lower thirds, channel bug, ticker and scoreboard.
+- Program-composited lower thirds, channel bug, continuously scrolling ticker and scoreboard.
 - Graphics are drawn into the Program canvas before recording/RTMP/NDI capture, so outputs remain consistent.
 - Score values and clock are operator-entered; this release does not pretend to be a live sports data feed or an automatically running match clock.
 
