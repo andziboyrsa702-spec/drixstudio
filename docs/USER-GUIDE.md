@@ -157,7 +157,27 @@ For signed releases, configure GitHub Actions secrets for the Windows PFX certif
 
 Some editing shortcuts depend on which editor panel has focus. Avoid invoking shortcuts while typing in an input.
 
-## 15. Troubleshooting and final quality control
+## 15. Quick-start production tutorials
+
+### Tutorial A — Finish a video
+Create a project, set the delivery format, import footage and audio, place the main shots on V1, trim and split the sequence, add titles and captions, balance the sound, preview the complete timeline, submit an MP4 render and inspect the exported file.
+
+### Tutorial B — Prepare an audio mix
+Open Audio Studio, select a source, listen for noise and balance issues, apply high-pass filtering only where useful, shape tone with EQ, control dynamics with compression, set gain and pan, check peak meters, then export and listen to the WAV master.
+
+### Tutorial C — Cut a podcast
+Assign host, guest and wide camera angles, use the angle keys to switch views, choose an Active Speaker or split layout, add speaker lower thirds, review the cut list, then finish titles, captions and audio in the Video Editor.
+
+### Tutorial D — Create a short-form clip
+Select a long recording, review transcript/highlight suggestions, choose a concise section with enough context, refine in/out points, correct captions and speaker names, set 9:16 framing, apply the correct brand watermark, render and inspect the full clip.
+
+### Tutorial E — Prepare a live production
+Build scenes, add camera and microphone sources, check preview and program output, confirm the destination URL and stream key privately, verify the provider dashboard, then start the broadcast and monitor both the app and provider status.
+
+### Tutorial F — Apply a brand kit
+Create or select the correct brand identity, add approved logos and colours, choose consistent typography, apply a lower third and watermark, preview at the target aspect ratio, and verify that no logo or title is cropped.
+
+## 16. Troubleshooting and final quality control
 
 - **Page will not load:** check network, sign-in and service availability. In local development, confirm `npm run dev` is still running.
 - **Upload fails:** verify file type, size, network and available storage.
