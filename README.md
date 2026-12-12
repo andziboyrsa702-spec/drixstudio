@@ -47,3 +47,8 @@ Professional video editing, podcast production, audio engineering, short-form re
 - **Automated Cloud Speech-to-Text & Diarization:** Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` on backend worker endpoints.
 - **Stripe Subscription Checkout:** Configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 - **Resumable >100 MB Uploads:** Wire TUS resumable uploads to Supabase Storage for multi-gigabyte raw cinema files.
+
+
+## Complete User Guide
+
+The in-app guide is available at **Help & User Guide** in the workspace navigation or by pressing **F1** in the desktop application. The full Markdown manual is available at [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md). It covers every studio, production workflow, account area, desktop setup, keyboard shortcuts and troubleshooting.
