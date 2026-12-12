@@ -180,56 +180,48 @@ declare
   event_summary text;
   event_meta jsonb := '{}'::jsonb;
 begin
+  target_actor := (select auth.uid());
   if tg_table_name = 'project_members' then
-    target_project := coalesce(new.project_id, old.project_id);
-    target_actor := (select auth.uid());
-    entity_name := 'project_member';
-    entity_key := coalesce(new.user_id, old.user_id)::text;
-    if tg_op = 'INSERT' then
-      event_name := 'member.added';
-      event_summary := 'A collaborator was added';
+    if tg_op = 'DELETE' then
+      target_project := old.project_id; entity_key := old.user_id::text;
+      event_name := 'member.removed'; event_summary := 'A collaborator was removed';
+    elsif tg_op = 'INSERT' then
+      target_project := new.project_id; entity_key := new.user_id::text;
+      event_name := 'member.added'; event_summary := 'A collaborator was added';
       event_meta := jsonb_build_object('role', new.role);
-    elsif tg_op = 'UPDATE' then
-      event_name := 'member.role_changed';
-      event_summary := 'A collaborator role was changed';
-      event_meta := jsonb_build_object('from', old.role, 'to', new.role);
     else
-      event_name := 'member.removed';
-      event_summary := 'A collaborator was removed';
+      target_project := new.project_id; entity_key := new.user_id::text;
+      event_name := 'member.role_changed'; event_summary := 'A collaborator role was changed';
+      event_meta := jsonb_build_object('from', old.role, 'to', new.role);
     end if;
+    entity_name := 'project_member';
   elsif tg_table_name = 'project_invitations' then
-    target_project := coalesce(new.project_id, old.project_id);
-    target_actor := (select auth.uid());
-    entity_name := 'project_invitation';
-    entity_key := coalesce(new.id, old.id)::text;
     if tg_op = 'INSERT' then
-      event_name := 'invitation.created';
-      event_summary := 'A collaborator invitation was created';
+      target_project := new.project_id; entity_key := new.id::text;
+      event_name := 'invitation.created'; event_summary := 'A collaborator invitation was created';
       event_meta := jsonb_build_object('email', new.invited_email, 'role', new.role, 'expires_at', new.expires_at);
     elsif tg_op = 'UPDATE' and old.revoked_at is null and new.revoked_at is not null then
-      event_name := 'invitation.revoked';
-      event_summary := 'A collaborator invitation was revoked';
+      target_project := new.project_id; entity_key := new.id::text;
+      event_name := 'invitation.revoked'; event_summary := 'A collaborator invitation was revoked';
     else
-      return coalesce(new, old);
+      if tg_op = 'DELETE' then return old; else return new; end if;
     end if;
+    entity_name := 'project_invitation';
   elsif tg_table_name = 'project_reviews' then
-    target_project := coalesce(new.project_id, old.project_id);
-    target_actor := (select auth.uid());
-    entity_name := 'review_note';
-    entity_key := coalesce(new.id, old.id)::text;
     if tg_op = 'INSERT' then
-      event_name := 'review.created';
-      event_summary := 'A review note was added';
+      target_project := new.project_id; entity_key := new.id::text;
+      event_name := 'review.created'; event_summary := 'A review note was added';
       event_meta := jsonb_build_object('time_seconds', new.time_seconds, 'status', new.status);
     elsif tg_op = 'UPDATE' and old.status is distinct from new.status then
-      event_name := 'review.status_changed';
-      event_summary := 'A review note status changed';
+      target_project := new.project_id; entity_key := new.id::text;
+      event_name := 'review.status_changed'; event_summary := 'A review note status changed';
       event_meta := jsonb_build_object('from', old.status, 'to', new.status);
     else
-      return coalesce(new, old);
+      if tg_op = 'DELETE' then return old; else return new; end if;
     end if;
+    entity_name := 'review_note';
   else
-    return coalesce(new, old);
+    if tg_op = 'DELETE' then return old; else return new; end if;
   end if;
 
   insert into public.project_audit_events(project_id, actor_id, event_type, entity_type, entity_id, summary, metadata)
@@ -240,7 +232,7 @@ begin
     case when event_name = 'invitation.created' then 'A new collaborator invitation is pending.'
          when event_name = 'review.created' then 'A teammate added a review note.'
          else event_summary end,
-    case when event_name like 'review.%' then '/team' else '/team' end
+    '/team'
   from (
     select pm.user_id as recipient_id from public.project_members pm where pm.project_id = target_project
     union
@@ -248,7 +240,7 @@ begin
   ) recipients
   where recipient_id is not null and recipient_id <> target_actor;
 
-  return coalesce(new, old);
+  if tg_op = 'DELETE' then return old; else return new; end if;
 end;
 $$;
 revoke all on function private.record_team_audit_event() from public, anon, authenticated;
