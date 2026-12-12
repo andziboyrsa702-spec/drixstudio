@@ -61,7 +61,13 @@ function writeDesktopState(next) {
   return safe;
 }
 
-function addRecentProject(route, name) {\n  const state = readDesktopState();\n  const recent = [{ route, name: String(name || "Recent project").slice(0, 100), lastOpenedAt: new Date().toISOString() }, ...state.recentProjects.filter(item => item.route !== route)].slice(0, 12);\n  return writeDesktopState({ recentProjects: recent });\n}\n\nfunction addRecentWorkspace(folder) {
+function addRecentProject(route, name) {
+  const state = readDesktopState();
+  const recent = [{ route, name: String(name || "Recent project").slice(0, 100), lastOpenedAt: new Date().toISOString() }, ...state.recentProjects.filter(item => item.route !== route)].slice(0, 12);
+  return writeDesktopState({ recentProjects: recent });
+}
+
+function addRecentWorkspace(folder) {
   const state = readDesktopState();
   const recent = [folder, ...state.recentWorkspaces.filter(item => item !== folder)].slice(0, 12);
   return writeDesktopState({ recentWorkspaces: recent });
@@ -159,7 +165,11 @@ function buildStudioMenu(win) {
         { label: "Projects", accelerator: "CmdOrCtrl+2", click: () => go("/projects") },
         { label: "Media Library", accelerator: "CmdOrCtrl+3", click: () => go("/media") },
         { label: "Open Local Workspace Folder…", click: () => void chooseWorkspaceFolder() },
-        { label: "Recent Projects", submenu: (() => {\n          const recent = readDesktopState().recentProjects;\n          return recent.length ? recent.map(project => ({ label: project.name, toolTip: project.route, click: () => { if (/^\\/editor\\/[a-zA-Z0-9_-]+$/.test(project.route)) void win.loadURL(TARGET_URL.replace(/\\/+$/, "") + project.route); } })) : [{ label: "No recent projects yet", enabled: false }];\n        })() },\n        { label: "Recent Workspace Folders", submenu: (() => {
+        { label: "Recent Projects", submenu: (() => {
+          const recent = readDesktopState().recentProjects;
+          return recent.length ? recent.map(project => ({ label: project.name, toolTip: project.route, click: () => { if (/^\/editor\/[a-zA-Z0-9_-]+$/.test(project.route)) void win.loadURL(TARGET_URL.replace(/\/+$/, "") + project.route); } })) : [{ label: "No recent projects yet", enabled: false }];
+        })() },
+        { label: "Recent Workspace Folders", submenu: (() => {
           const recent = readDesktopState().recentWorkspaces;
           return recent.length ? recent.map(folder => ({ label: path.basename(folder) || folder, toolTip: folder, click: () => { if (fs.existsSync(folder)) { addRecentWorkspace(folder); void shell.openPath(folder); } else void dialog.showMessageBox(win, { type: "warning", message: "That workspace folder is no longer available.", detail: folder }); } })) : [{ label: "No recent folders", enabled: false }];
         })() },
@@ -247,7 +257,13 @@ function onTrustedIpc(channel, handler) {
 }
 
 handleTrustedIpc("drix:desktop-state", async () => ({ ok: true, state: readDesktopState(), appVersion: app.getVersion(), platform: process.platform }));
-handleTrustedIpc("drix:choose-workspace", async () => chooseWorkspaceFolder());\nhandleTrustedIpc("drix:open-recent-project", async (_event, route) => {\n  if (typeof route !== "string" || !/^\\/editor\\/[a-zA-Z0-9_-]+$/.test(route)) return { ok: false, error: "Invalid recent project route." };\n  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: "Desktop window is unavailable." };\n  await mainWindow.loadURL(TARGET_URL.replace(/\\/+$/, "") + route);\n  return { ok: true };\n});
+handleTrustedIpc("drix:choose-workspace", async () => chooseWorkspaceFolder());
+handleTrustedIpc("drix:open-recent-project", async (_event, route) => {
+  if (typeof route !== "string" || !/^\/editor\/[a-zA-Z0-9_-]+$/.test(route)) return { ok: false, error: "Invalid recent project route." };
+  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: "Desktop window is unavailable." };
+  await mainWindow.loadURL(TARGET_URL.replace(/\/+$/, "") + route);
+  return { ok: true };
+});
 handleTrustedIpc("drix:choose-media", async () => {
   const result = await dialog.showOpenDialog(mainWindow || undefined, { title: "Choose media files", properties: ["openFile", "multiSelections"], filters: [{ name: "Media", extensions: ["mp4","mov","mkv","webm","mp3","wav","m4a","aac","flac","png","jpg","jpeg","webp"] }] });
   return { ok: !result.canceled, canceled: result.canceled, files: result.filePaths || [] };
