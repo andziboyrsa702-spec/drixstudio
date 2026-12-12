@@ -8,7 +8,6 @@ import {
   Check,
   Download,
   Film,
-  FolderPlus,
   Pause,
   Play,
   Plus,
@@ -148,10 +147,13 @@ export function ShortsFactoryClient({
         setCandidates(restored);
         setActiveCandId(restored[0]?.id ?? "");
       })
+      .then(() => { if (!cancelled) setCandidatesHydrated(true); })
       .catch(error => {
-        if (!cancelled) setStatusMsg(error instanceof Error ? error.message : "Could not load saved candidates.");
-      })
-      .finally(() => { if (!cancelled) setCandidatesHydrated(true); });
+        if (!cancelled) {
+          setCandidatesHydrated(false);
+          setStatusMsg(error instanceof Error ? error.message : "Could not load saved candidates; autosave is paused.");
+        }
+      });
     return () => { cancelled = true; };
   }, [projectId, activeVideo?.id]);
 
@@ -474,8 +476,11 @@ export function ShortsFactoryClient({
           <select
             value={projectId}
             onChange={e => {
-              setProjectId(e.target.value);
+              const nextProjectId = e.target.value;
+              setProjectId(nextProjectId);
+              setSourceAssetId(videos.find(video => video.project_id === nextProjectId && video.url)?.id ?? "");
               setCandidates([]);
+              setCandidatesHydrated(false);
             }}
             aria-label="Project"
             className="h-8 rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
@@ -613,7 +618,7 @@ export function ShortsFactoryClient({
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[12.5px] font-medium text-white">{c.title}</span>
                       <span className="rounded border border-[#374053] bg-[#1b2028] px-1.5 py-0.5 font-mono text-[10px] text-[#dcdcdc]">
-                        {c.energyScore}% PEAK
+                        {c.energyScore}% SCORE
                       </span>
                     </div>
                     <div className="flex items-center justify-between font-mono text-[10.5px] text-[#8a8a8a]">
@@ -622,6 +627,13 @@ export function ShortsFactoryClient({
                       </span>
                       <span>{(c.end - c.start).toFixed(1)}s</span>
                     </div>
+                    {c.signals.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {c.signals.map(signal => (
+                          <span key={signal} className="rounded bg-[#202a39] px-1.5 py-0.5 text-[9.5px] text-[#a9c5ef]">{signal}</span>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex items-center gap-1.5 pt-1">
                       <button
                         type="button"
@@ -704,7 +716,7 @@ export function ShortsFactoryClient({
                       : undefined
                   }}
                 />
-                {activeCandidate?.hook && (
+                {(activeCaptionCue?.text || (!activeCandidate?.captions.length ? activeCandidate?.hook : "")) && (
                   <div
                     className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${
                       captionPos === "top"
@@ -720,7 +732,7 @@ export function ShortsFactoryClient({
                       } ${captionUpper ? "uppercase tracking-wide" : ""}`}
                       style={{ fontSize: `${Math.max(12, Math.round(captionFontSize * 0.72))}px` }}
                     >
-                      {activeCandidate.hook}
+                      {activeCaptionCue?.text ?? activeCandidate.hook}
                     </span>
                   </div>
                 )}
@@ -910,7 +922,7 @@ export function ShortsFactoryClient({
                 <div className="space-y-2.5 border-t border-[#2a313f] pt-3">
                   <button
                     type="button"
-                    disabled={rendering}
+                    disabled={rendering || activeCandidate.status !== "approved"}
                     onClick={() => void handleExportActiveShort()}
                     className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
                   >
@@ -932,29 +944,27 @@ export function ShortsFactoryClient({
                     </div>
                   )}
 
-                  {renderedShort && (
+                  {renderJob && (
                     <div className="space-y-2 rounded border border-[#374053] bg-[#181c24] p-2.5">
-                      <div className="truncate font-mono text-[10.5px] text-white">
-                        {renderedShort.filename} ({formatBytes(renderedShort.blob.size)})
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-white">Worker render</span>
+                        <span className="font-mono text-[10px] text-[#a9c5ef]">{renderJob.status} · {renderJob.progress}%</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div className="h-1.5 w-full overflow-hidden rounded bg-[#242b36]">
+                        <div className="h-full bg-[#3b82f6] transition-all" style={{ width: `${renderJob.progress}%` }} />
+                      </div>
+                      {renderJob.status === "succeeded" && renderJob.downloadUrl && (
                         <a
-                          href={renderedShort.url}
-                          download={renderedShort.filename}
-                          className="inline-flex h-8 items-center justify-center gap-1 rounded bg-[#2563eb] text-[11px] font-medium text-white hover:bg-[#3b82f6]"
+                          href={renderJob.downloadUrl}
+                          download
+                          className="inline-flex h-8 w-full items-center justify-center gap-1 rounded bg-[#2563eb] text-[11px] font-medium text-white hover:bg-[#3b82f6]"
                         >
-                          <Download className="h-3 w-3" /> Download
+                          <Download className="h-3 w-3" /> Download rendered MP4
                         </a>
-                        <button
-                          type="button"
-                          disabled={uploadingShort}
-                          onClick={() => void handleSaveShortToProject()}
-                          className="studio-keycap inline-flex h-8 items-center justify-center gap-1 rounded text-[11px] text-white disabled:opacity-40 cursor-pointer"
-                        >
-                          <FolderPlus className="h-3 w-3" />
-                          {uploadingShort ? "Saving…" : "Save to Library"}
-                        </button>
-                      </div>
+                      )}
+                      {renderJob.status === "failed" && (
+                        <p className="text-[10px] text-[#fca5a5]">{renderJob.errorMessage ?? "The render failed."}</p>
+                      )}
                     </div>
                   )}
                 </div>
