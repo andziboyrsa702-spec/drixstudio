@@ -52,6 +52,46 @@ export async function POST(request: Request) {
   const captionStyle = settings.captionStyle && typeof settings.captionStyle === "object"
     ? settings.captionStyle as Record<string, unknown> : {};
   const captions = Array.isArray(clip.caption_segments) ? clip.caption_segments : [];
+  const logoAssetId = typeof settings.logoAssetId === "string" ? settings.logoAssetId : "";
+  const musicAssetId = typeof settings.musicAssetId === "string" ? settings.musicAssetId : "";
+  const linkedIds = [logoAssetId, musicAssetId].filter(Boolean);
+  let linkedAssets: Array<{ id: string; media_type: string }> = [];
+  if (linkedIds.length) {
+    const { data, error } = await supabase
+      .from("media_assets")
+      .select("id, media_type, project_id")
+      .in("id", linkedIds)
+      .eq("project_id", projectId);
+    if (error || (data ?? []).length !== linkedIds.length) {
+      return NextResponse.json({ error: "A selected logo or soundtrack is unavailable in this project." }, { status: 400 });
+    }
+    linkedAssets = data ?? [];
+  }
+  if (logoAssetId && !linkedAssets.some(item => item.id === logoAssetId && item.media_type === "image")) {
+    return NextResponse.json({ error: "The brand logo must be an image asset from this project." }, { status: 400 });
+  }
+  if (musicAssetId && !linkedAssets.some(item => item.id === musicAssetId && item.media_type === "audio")) {
+    return NextResponse.json({ error: "The soundtrack must be an audio asset from this project." }, { status: 400 });
+  }
+
+  const clipDuration = clip.end_seconds - clip.start_seconds;
+  const overlays = logoAssetId ? [{
+    assetId: logoAssetId,
+    startTime: 0,
+    endTime: clipDuration,
+    x: typeof settings.logoX === "number" ? Math.max(0, Math.min(100, settings.logoX)) : 84,
+    y: typeof settings.logoY === "number" ? Math.max(0, Math.min(100, settings.logoY)) : 12,
+    scale: typeof settings.logoScale === "number" ? Math.max(5, Math.min(40, settings.logoScale)) : 16,
+    opacity: typeof settings.logoOpacity === "number" ? Math.max(5, Math.min(100, settings.logoOpacity)) : 88
+  }] : [];
+  const musicTracks = musicAssetId ? [{
+    assetId: musicAssetId,
+    startTime: 0,
+    duration: clipDuration,
+    trackId: "A2",
+    volume: typeof settings.musicVolume === "number" ? Math.max(0, Math.min(1, settings.musicVolume)) : 0.24,
+    duckOnSpeech: true
+  }] : [];
 
   const timeline = [{
     assetId: clip.source_asset_id,
@@ -79,10 +119,13 @@ export async function POST(request: Request) {
       captions,
       captionStyle: {
         fontSize: typeof captionStyle.fontSize === "number" ? Math.max(14, Math.min(48, captionStyle.fontSize)) : 22,
-        position: ["top", "center", "bottom"].includes(String(captionStyle.position)) ? captionStyle.position : "bottom",
+        position: captionStyle.position === "top" || captionStyle.position === "center" || captionStyle.position === "bottom" ? captionStyle.position : "bottom",
         background: captionStyle.background !== false,
         uppercase: captionStyle.uppercase === true
-      }
+      },
+      overlays,
+      musicTracks,
+      trackStates: { v1Visible: true, v2Visible: true, a1Muted: false, a2Muted: false, a3Muted: false }
     }
   }];
 
