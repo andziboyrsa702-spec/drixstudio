@@ -34,10 +34,10 @@ export function DesktopWorkspacePanel() {
     const api = window.drixDesktop;
     if (!api?.isDesktop) return;
     setIsDesktop(true);
-    void api.getDesktopState().then(result => {
+    void desktop.getDesktopState().then(result => {
       if (result.ok) setData({ appVersion: result.appVersion, platform: result.platform, state: result.state });
     });
-    return api.onUpdateStatus(status => {
+    return desktop.onUpdateStatus(status => {
       if (status.status === "available") setMessage(`Version ${status.version} is available. Use Help → Check for Updates.`);
       else if (status.status === "current") setMessage(`DRIX STUDIO ${status.version} is up to date.`);
       else if (status.status === "downloading") setMessage(`Downloading update: ${status.percent ?? 0}%`);
