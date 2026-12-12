@@ -10,7 +10,6 @@ const DEFAULT_PREFERENCES = {
   autosaveSeconds: 15,
   notifyRenderDone: true,
   notifyTeamComments: true,
-  notifyProductUpdates: false
 };
 
 type Props = { searchParams: Promise<{ saved?: string; error?: string }> };
