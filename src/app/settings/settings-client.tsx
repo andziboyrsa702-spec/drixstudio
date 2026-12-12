@@ -514,7 +514,8 @@ export function SettingsClient({
                     min={5}
                     max={120}
                     value={prefs.autosaveSeconds}
-                    onChange={e => updatePrefs({ autosaveSeconds: Number(e.target.value) })}
+                    onChange={e => setPrefs(prev => ({ ...prev, autosaveSeconds: Number(e.target.value) }))}
+                    onBlur={() => void updatePrefs({ autosaveSeconds: prefs.autosaveSeconds })}
                     className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                   />
                 </label>
@@ -532,8 +533,7 @@ export function SettingsClient({
               {(
                 [
                   ["notifyRenderDone", "In-app alert when cloud exports finish rendering"],
-                  ["notifyTeamComments", "In-app alerts for team review notes & approvals"],
-                  ["notifyProductUpdates", "DRIX STUDIO platform updates & release notes"]
+                  ["notifyTeamComments", "In-app alerts for team review notes & approvals"]
                 ] as const
               ).map(([key, label]) => (
                 <label
