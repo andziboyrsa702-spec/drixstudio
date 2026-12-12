@@ -37,7 +37,7 @@ export function BroadcastGraphicsPanel({
           <h3 className="text-[12px] font-semibold text-white">DRIX Broadcast Graphics</h3>
           <p className="mt-0.5 text-[9px] text-[#8490a3]">Program-safe titles, scoreboards, channel bug and ticker</p>
         </div>
-        <span className={`rounded px-2 py-1 text-[9px] font-bold ${value.enabled ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{value.enabled ? "ON AIR LAYER" : "STANDBY"}</span>
+        <span className={`rounded px-2 py-1 text-[9px] font-bold ${value.enabled ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{value.enabled ? "PREVIEW READY" : "PREVIEW OFF"}</span>
       </div>
 
       <div className="grid grid-cols-5 gap-1">
