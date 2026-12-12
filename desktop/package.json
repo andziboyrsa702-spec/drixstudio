@@ -30,6 +30,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "security-policy.js",
+      "rtmp-retry.js",
       "splash.html",
       "package.json"
     ],
