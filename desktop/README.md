@@ -20,3 +20,8 @@ npm run desktop:build:win
 ```
 
 Output executable: `desktop/dist/DRIX-STUDIO-1.0.0-win-x64.exe`
+
+
+## Help and keyboard shortcuts
+
+Press **F1** or choose **Help → Open Complete User Guide** to open the in-app operating manual. The guide also covers local setup, desktop packaging, studios, publishing limitations and troubleshooting. Desktop menus include Dashboard (Ctrl/Cmd+1), Projects (Ctrl/Cmd+2), Media Library (Ctrl/Cmd+3), Video Editor (Ctrl/Cmd+Shift+V), Audio Studio (Ctrl/Cmd+Shift+A), Live Studio (Ctrl/Cmd+Shift+L) and Podcast Studio (Ctrl/Cmd+Shift+P).
