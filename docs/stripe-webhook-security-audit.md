@@ -1,0 +1,40 @@
+# Stripe webhook security audit
+
+Review target: security/electron-ipc-and-packaging at the current review commit.
+
+## Result: billing webhook is not implemented
+
+The repository contains src/app/api/billing/checkout/route.ts but no Stripe webhook route or event processor was found in the application route tree. The checkout endpoint authenticates the caller and places the authenticated user's ID and requested tier in Checkout Session metadata. It creates a hosted Checkout Session only.
+
+The following controls are therefore NOT implemented or not verifiable:
+
+- Stripe-Signature verification against the unmodified raw request body and configured webhook signing secret.
+- Timestamp tolerance and replay rejection.
+- Durable event-ID idempotency and duplicate delivery handling.
+- Event ordering protection for subscription updates and cancellations.
+- Server-side mapping from Stripe customer/subscription IDs to the authenticated account.
+- Server-side entitlement updates after verified payment events.
+- Protection against a browser success redirect or client-supplied tier granting access.
+- Handling for checkout completion, asynchronous payment success/failure, subscription update/deletion, invoice payment failure, and refunds/disputes where applicable.
+
+## Existing checkout observations
+
+- Caller authentication is required before session creation.
+- Tier values are allow-listed against the server-side entitlement map.
+- User ID and tier are attached as Stripe metadata.
+- The success URL is only a browser redirect; it is not proof of payment and must never be used to activate a plan.
+- The endpoint currently uses dynamic price_data. Production billing should prefer configured Stripe Price IDs so client input cannot influence pricing and plan catalogue changes remain controlled.
+
+## Required implementation before paid entitlements
+
+1. Add a Node.js webhook route that reads the raw body and verifies the signature using Stripe's official SDK or an equivalently reviewed verifier.
+2. Persist processed Stripe event IDs under a unique constraint before applying side effects; make retries safe.
+3. Retrieve canonical Stripe objects server-side and validate metadata, customer ownership, subscription status, currency, price/plan mapping and account binding.
+4. Apply entitlements only from verified server-side events; make updates idempotent and resilient to out-of-order events.
+5. Never accept plan tier, payment status, customer ID or subscription ID from the browser as authority.
+6. Add integration tests using Stripe test-mode signed fixtures for valid signatures, invalid signatures, stale timestamps, duplicate events, wrong-account metadata and out-of-order updates.
+7. Configure the endpoint secret in the deployment environment and verify a real test-mode webhook delivery before enabling paid features.
+
+## Release decision
+
+Do not treat checkout success as an active subscription. Until a verified webhook and authoritative entitlement persistence exist, paid plan activation is a release blocker. This audit deliberately does not add a placeholder webhook that returns success without securely processing billing events.
