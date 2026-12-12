@@ -416,6 +416,9 @@ async function createMainWindow() {
   if (ready && mainWindow && !mainWindow.isDestroyed()) {
     await session.defaultSession.clearCache();
     await mainWindow.loadURL(TARGET_URL);
+    configureAutoUpdates();
+  } else if (mainWindow && !mainWindow.isDestroyed()) {
+    await dialog.showMessageBox(mainWindow, { type: "error", title: "Workspace could not start", message: "DRIX STUDIO could not reach its workspace server.", detail: app.isPackaged ? "The standalone application payload may be incomplete. Reinstall the latest release or contact support." : "Start the Next.js development server, or configure DRIX_STUDIO_URL." });
   }
 }
 
