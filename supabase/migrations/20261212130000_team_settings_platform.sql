@@ -99,7 +99,8 @@ create index if not exists user_notifications_user_created_idx on public.user_no
 alter table public.user_notifications enable row level security;
 create policy "Users read own notifications" on public.user_notifications for select to authenticated using (user_id = (select auth.uid()));
 create policy "Users mark own notifications read" on public.user_notifications for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-revoke insert, delete on public.user_notifications from anon, authenticated;
+revoke insert, update, delete on public.user_notifications from anon, authenticated;
+grant update (read_at) on public.user_notifications to authenticated;
 
 -- Let teammates see only the public-facing profile fields of people who share a project.
 drop policy if exists "Project teammates can read member profiles" on public.profiles;
