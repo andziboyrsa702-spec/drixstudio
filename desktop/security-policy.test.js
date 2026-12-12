@@ -4,7 +4,8 @@ const {
   isTrustedAppUrl,
   isAllowedAuthUrl,
   isAllowedAppNavigation,
-  isAllowedMediaPermission
+  isAllowedMediaPermission,
+  isSafeExternalUrl
 } = require("./security-policy.js");
 
 const app = "http://localhost:4000";
@@ -37,4 +38,12 @@ test("media permissions are denied outside the trusted application origin", () =
   assert.equal(isAllowedMediaPermission("display-capture", app, app), true);
   assert.equal(isAllowedMediaPermission("media", "https://attacker.test/", app), false);
   assert.equal(isAllowedMediaPermission("geolocation", app, app), false);
+});
+
+test("external links are limited to credential-free HTTP and HTTPS URLs", () => {
+  assert.equal(isSafeExternalUrl("https://example.com/path"), true);
+  assert.equal(isSafeExternalUrl("http://example.com/path"), true);
+  assert.equal(isSafeExternalUrl("javascript:alert(1)"), false);
+  assert.equal(isSafeExternalUrl("file:///etc/passwd"), false);
+  assert.equal(isSafeExternalUrl("https://user:pass@example.com/"), false);
 });
