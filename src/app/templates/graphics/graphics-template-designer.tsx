@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Download, ImagePlus, Layers3, Palette, Save, Trash2, WandSparkles } from "lucide-react";
+import { Download, ImagePlus, Layers3, Palette, Save, Trash2, WandSparkles, FileUp, Radio } from "lucide-react";
+import { parseLiveGraphicTemplate, type LiveGraphicAnimation, type LiveGraphicTemplate } from "@/lib/live-graphic-template";
 
 type Variant = "lower-third" | "full-screen" | "scoreboard" | "podcast" | "church" | "countdown";
 type GraphicDesign = {
@@ -25,6 +26,8 @@ type GraphicDesign = {
   titleY: number;
   logoDataUrl?: string;
   fontFamily?: string;
+  animation?: LiveGraphicAnimation;
+  animationDurationMs?: number;
 };
 type BrandKit = {
   id: string; name: string; primaryColor: string; accentColor: string;
@@ -135,6 +138,7 @@ export function GraphicsTemplateDesigner() {
   const [category, setCategory] = useState("All");
   const [status, setStatus] = useState("Choose a visual template, customise it, then save or export.");
   const [logoError, setLogoError] = useState("");
+  const [importError, setImportError] = useState("");
   const categories = ["All", "Church", "News", "Sports", "Podcast", "Corporate", "Events"];
 
   useEffect(() => {
@@ -153,6 +157,12 @@ export function GraphicsTemplateDesigner() {
   const library = useMemo(() => [...saved, ...STARTERS], [saved]);
   const visible = library.filter(item => category === "All" || item.category === category);
   const update = (patch: Partial<GraphicDesign>) => setDesign(current => ({ ...current, ...patch }));
+  const packaged = (value: GraphicDesign): LiveGraphicTemplate => ({
+    ...value,
+    schemaVersion: 1,
+    animation: value.animation ?? "fade",
+    animationDurationMs: value.animationDurationMs ?? 650
+  });
 
   function applyBrandKit(id: string) {
     const kit = kits.find(item => item.id === id);
@@ -180,6 +190,42 @@ export function GraphicsTemplateDesigner() {
     setSaved(next);
     try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); } catch { setStatus("Could not update browser storage."); return; }
     setStatus("Saved graphic template deleted.");
+  }
+
+  function exportTemplatePackage() {
+    const packageData = { format: "drix-studio-graphic-template", version: 1, template: packaged(design) };
+    const blob = new Blob([JSON.stringify(packageData, null, 2)], { type: "application/vnd.drix.graphic-template+json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-template"}.drixgraphic.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setStatus("Editable DRIX template package exported with brand and animation settings.");
+  }
+
+  async function importTemplatePackage(file?: File) {
+    if (!file) return;
+    try {
+      const template = parseLiveGraphicTemplate(await file.text());
+      setDesign({ ...template });
+      setImportError("");
+      setStatus(`Imported editable template: ${template.name}`);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "Could not import this template package.");
+    }
+  }
+
+  function sendToLiveStudio() {
+    const template = packaged(design);
+    const handoff = { template, nonce: Date.now() };
+    try {
+      localStorage.setItem("drix_live_graphic_handoff_v1", JSON.stringify(handoff));
+      window.open("/live?graphics=1", "drix-live-studio");
+      setStatus("Template sent to Live Studio. Check its Preview monitor, then TAKE TO PGM.");
+    } catch {
+      setStatus("Could not hand off the template. Check browser storage space and logo size.");
+    }
   }
 
   function exportSvg() {
@@ -226,9 +272,16 @@ export function GraphicsTemplateDesigner() {
           <Link href="/brand" className="rounded-lg border border-[#3a4558] px-3 py-2 text-xs text-[#d8e0ed] hover:bg-[#252d3a]">Open Brand Kits</Link>
           <button onClick={saveDesign} className="inline-flex items-center gap-2 rounded-lg bg-[#2563eb] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3978ed]"><Save className="h-3.5 w-3.5"/> Save Template</button>
           <button onClick={exportSvg} className="inline-flex items-center gap-2 rounded-lg border border-[#3a4558] px-3 py-2 text-xs text-white hover:bg-[#252d3a]"><Download className="h-3.5 w-3.5"/> Export SVG</button>
+          <button onClick={exportTemplatePackage} className="inline-flex items-center gap-2 rounded-lg border border-[#3a4558] px-3 py-2 text-xs text-white hover:bg-[#252d3a]"><Download className="h-3.5 w-3.5"/> Export Template</button>
+          <button onClick={sendToLiveStudio} className="inline-flex items-center gap-2 rounded-lg bg-[#285f4c] px-3 py-2 text-xs font-semibold text-white hover:bg-[#33765d]"><Radio className="h-3.5 w-3.5"/> Send to Live</button>
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#303949] bg-[#141a23] p-3">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#46536a] px-3 py-2 text-[11px] font-medium text-[#dce5f2] hover:bg-white/5"><FileUp className="h-3.5 w-3.5"/> Import .drixgraphic.json<input type="file" accept=".json,.drixgraphic.json,application/json" className="hidden" onChange={event => { void importTemplatePackage(event.target.files?.[0]); event.currentTarget.value = ""; }}/></label>
+        <span className="text-[10px] text-[#8794a7]">Packages preserve editable layers, brand identity, animation and supported logo assets.</span>
+        {importError && <span role="alert" className="text-[10px] text-[#ff8e8e]">{importError}</span>}
+      </div>
       <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)_300px]">
         <aside className="space-y-3 rounded-xl border border-[#2b3443] bg-[#171c25] p-3">
           <div className="text-xs font-semibold text-white">Template Library <span className="ml-1 text-[#7e8a9b]">{visible.length}</span></div>
@@ -271,6 +324,13 @@ export function GraphicsTemplateDesigner() {
             {([["accent","Accent"],["background","Background"],["foreground","Main text"],["muted","Secondary text"]] as const).map(([key,label]) => <label key={key} className="space-y-1 text-[10px] text-[#9aa6b7]">{label}<input type="color" value={design[key]} onChange={e => update({ [key]:e.target.value })} className="h-9 w-full cursor-pointer rounded border border-[#354052] bg-[#10151d] p-1"/></label>)}
           </div>
           <div className="space-y-2 border-t border-[#2d3747] pt-3">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bae]">Motion &amp; timing</div>
+            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Entrance animation
+              <select value={design.animation ?? "fade"} onChange={e => update({ animation: e.target.value as LiveGraphicAnimation })} className="h-8 w-full rounded-md border border-[#354052] bg-[#10151d] px-2 text-xs text-white">
+                <option value="none">None</option><option value="fade">Fade</option><option value="slide-up">Slide up</option><option value="slide-left">Slide left</option><option value="zoom">Scale / zoom</option>
+              </select>
+            </label>
+            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Animation duration · {design.animationDurationMs ?? 650} ms<input type="range" min="150" max="2500" step="50" value={design.animationDurationMs ?? 650} onChange={e => update({ animationDurationMs:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bae]">Graphic layers</div>
             {([["showLogo","Brand mark"],["showEyebrow","Eyebrow"],["showSubtitle","Subtitle"]] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between text-[11px] text-[#c5cfdd]"><span>{label}</span><input type="checkbox" checked={design[key]} onChange={e => update({ [key]:e.target.checked })} className="accent-[#4387f5]"/></label>)}
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Brand label<input value={design.brandLabel} maxLength={26} onChange={e => update({ brandLabel:e.target.value })} className="h-8 w-full rounded-md border border-[#354052] bg-[#10151d] px-2 text-xs text-white"/></label>
