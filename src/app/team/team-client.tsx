@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Check, Clock3, Copy, Mail, MessageSquare, Plus, RefreshCw, Shield, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Activity, Check, Clock3, Copy, MessageSquare, Plus, RefreshCw, Shield, Trash2, UserPlus, Users, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeDate } from "@/lib/timecode";
 
@@ -154,7 +154,7 @@ export function TeamWorkspaceClient({ projects, currentUserEmail }: { projects: 
       {status && <div role="status" className="rounded-md border border-[#28543d] bg-[#14251c] px-4 py-3 text-xs text-[#9bd7b5]">{status}</div>}
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2a313f] bg-[#1b2028] p-4">
-        <div><h2 className="text-sm font-semibold text-white">Project workspace</h2><p className="mt-1 text-xs text-[#858d9a]">Manage access, reviews and the team's activity.</p></div>
+        <div><h2 className="text-sm font-semibold text-white">Project workspace</h2><p className="mt-1 text-xs text-[#858d9a]">Manage access, reviews and the team&apos;s activity.</p></div>
         <div className="flex items-center gap-2">
           <select value={selectedProject?.id ?? ""} onChange={e => setSelectedProjectId(e.target.value)} className="h-9 max-w-[240px] rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-xs text-white">{projectState.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <button type="button" onClick={() => void loadProjectData(selectedProjectId)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#343d4f] px-3 text-xs text-[#d4d4d4]"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}/> Refresh</button>
