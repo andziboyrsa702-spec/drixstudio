@@ -43,6 +43,10 @@ function isSafeExternalUrl(candidate) {
   return !!parsedUrl(candidate);
 }
 
+function isTrustedIpcFrame(frameUrl, isMainFrame, targetUrl) {
+  return isMainFrame === true && isTrustedAppUrl(frameUrl, targetUrl);
+}
+
 function isAllowedMediaPermission(permission, requestingUrl, targetUrl) {
   return TRUSTED_PERMISSIONS.has(permission) && isTrustedAppUrl(requestingUrl, targetUrl);
 }
@@ -52,5 +56,6 @@ module.exports = {
   isAllowedAuthUrl,
   isAllowedAppNavigation,
   isAllowedMediaPermission,
-  isSafeExternalUrl
+  isSafeExternalUrl,
+  isTrustedIpcFrame
 };
