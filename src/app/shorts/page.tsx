@@ -50,7 +50,7 @@ export default async function ShortsFactoryPage({ searchParams }: Props) {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Shorts Factory"
-      sectionSubtitle="Audio-peak highlight detection, vertical 9:16 / 4:5 / 1:1 reframing and candidate clip approval"
+      sectionSubtitle="Transcript-ranked highlights, editable captions, branded reframing and worker-backed exports"
     >
       <ShortsFactoryClient
         projects={projects ?? []}
