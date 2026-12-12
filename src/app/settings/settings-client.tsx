@@ -26,10 +26,9 @@ export type StudioPrefs = {
   defaultAspect: "16:9" | "9:16" | "4:5" | "1:1";
   defaultSampleRate: 44100 | 48000 | 96000;
   autosaveSeconds: number;
-  hardwareAccel: boolean;
-  emailRenderDone: boolean;
-  emailTeamComments: boolean;
-  emailProductUpdates: boolean;
+  notifyRenderDone: boolean;
+  notifyTeamComments: boolean;
+  notifyProductUpdates: boolean;
 };
 
 export function SettingsClient({
@@ -520,13 +519,8 @@ export function SettingsClient({
                 </label>
               </div>
               <label className="flex items-center justify-between rounded-lg border border-[#2c3442] bg-[#181c24] px-4 py-3 text-[13px] text-[#d4d4d4]">
-                <span>Hardware-Accelerated Canvas & Web Audio Monitoring</span>
-                <input
-                  type="checkbox"
-                  checked={prefs.hardwareAccel}
-                  onChange={e => updatePrefs({ hardwareAccel: e.target.checked })}
-                  className="accent-[#ca4a53]"
-                />
+                <span>Auto-save is applied to the video editor using the interval above.</span>
+                <span className="text-[11px] text-[#8b94a2]">Active</span>
               </label>
             </section>
           )}
@@ -536,9 +530,9 @@ export function SettingsClient({
               <h2 className="text-[15.5px] font-semibold text-white">Notifications & Local Storage</h2>
               {(
                 [
-                  ["emailRenderDone", "Email me when cloud exports finish rendering"],
-                  ["emailTeamComments", "Notify me on new team review notes & approvals"],
-                  ["emailProductUpdates", "DRIX STUDIO platform updates & release notes"]
+                  ["notifyRenderDone", "In-app alert when cloud exports finish rendering"],
+                  ["notifyTeamComments", "In-app alerts for team review notes & approvals"],
+                  ["notifyProductUpdates", "DRIX STUDIO platform updates & release notes"]
                 ] as const
               ).map(([key, label]) => (
                 <label
