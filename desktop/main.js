@@ -12,7 +12,6 @@ const http = require("node:http");
 const path = require("node:path");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
-const os = require("node:os");
 let autoUpdater = null;
 try { ({ autoUpdater } = require("electron-updater")); } catch { /* updater is optional in development */ }
 const {
@@ -120,11 +119,20 @@ async function waitForServer(urlStr, timeoutMs = 20000) {
 function startLocalStudioServerIfAvailable() {
   if (process.env.DRIX_STUDIO_URL) return;
   const repoRoot = path.resolve(__dirname, "..");
-  const nextBin = path.join(repoRoot, "node_modules", "next", "dist", "bin", "next");
-  const nextBuildDir = path.join(repoRoot, ".next");
-  if (!fs.existsSync(nextBin) || !fs.existsSync(nextBuildDir)) {
+  const packagedServer = path.join(process.resourcesPath, "app-server", "server.js");
+  if (app.isPackaged) {
+    if (!fs.existsSync(packagedServer)) return;
+    serverProcess = spawn(process.execPath, [packagedServer], {
+      cwd: path.dirname(packagedServer),
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", PORT: String(DEFAULT_PORT), HOSTNAME: "127.0.0.1" },
+      stdio: "ignore",
+      windowsHide: true
+    });
     return;
   }
+  const nextBin = path.join(repoRoot, "node_modules", "next", "dist", "bin", "next");
+  const nextBuildDir = path.join(repoRoot, ".next");
+  if (!fs.existsSync(nextBin) || !fs.existsSync(nextBuildDir)) return;
 
   serverProcess = spawn(process.execPath, [nextBin, "start", "-p", String(DEFAULT_PORT)], {
     cwd: repoRoot,
