@@ -115,6 +115,7 @@ export function LiveStudioClient({
   const [transition, setTransition] = useState<TransitionType>("cut");
   const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("hd-720p30");
   const [graphics, setGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
+  const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [recFps, setRecFps] = useState<30 | 60>(30);
   const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
   const [showLowerThird, setShowLowerThird] = useState(false);
@@ -176,7 +177,9 @@ export function LiveStudioClient({
   const wipeProgressRef = useRef(1);
   const wipeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
   const graphicsRef = useRef(graphics);
+  const programGraphicsRef = useRef(programGraphics);
   graphicsRef.current = graphics;
+  programGraphicsRef.current = programGraphics;
   const sceneRef = useRef<SceneMode>(scene);
   const previewSceneRef = useRef<SceneMode>(previewScene);
   const showLowerThirdRef = useRef(showLowerThird);
@@ -801,7 +804,10 @@ export function LiveStudioClient({
     setShowLowerThird(preset.showLowerThird);
     setLowerThirdTitle(preset.lowerThirdTitle);
     setLowerThirdSub(preset.lowerThirdSub);
-    if (preset.graphics) setGraphics(preset.graphics);
+    if (preset.graphics) {
+      setGraphics(preset.graphics);
+      setProgramGraphics(preset.graphics);
+    }
     setStatus(`Loaded scene preset “${preset.name}”.`);
   }
 
@@ -946,8 +952,8 @@ export function LiveStudioClient({
             }
           }
 
-          if (graphicsRef.current.enabled) {
-            drawBroadcastGraphics(g, graphicsRef.current, w, h);
+          if (programGraphicsRef.current.enabled) {
+            drawBroadcastGraphics(g, programGraphicsRef.current, w, h);
           } else if (showLowerThirdRef.current) {
             g.fillStyle = "rgba(10,10,10,0.88)";
             g.fillRect(42, h - 126, 540, 82);
@@ -1670,7 +1676,7 @@ export function LiveStudioClient({
 
         {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
         <div className="space-y-4">
-          <BroadcastGraphicsPanel value={graphics} onChange={setGraphics} />
+          <BroadcastGraphicsPanel value={graphics} onChange={setGraphics} onTake={() => setProgramGraphics(graphics)} onClear={() => setProgramGraphics(current => ({ ...current, enabled: false }))} />
 
           {/* 4 Hardware / USB Capture / Virtual / Phone Camera Slots */}
           <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
