@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 type DesktopState = {
   appVersion: string;
@@ -28,10 +28,12 @@ export function DesktopWorkspacePanel() {
   const [data, setData] = useState<DesktopState | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
     const api = window.drixDesktop;
     if (!api?.isDesktop) return;
+    setIsDesktop(true);
     void api.getDesktopState().then(result => {
       if (result.ok) setData({ appVersion: result.appVersion, platform: result.platform, state: result.state });
     });
@@ -65,7 +67,7 @@ export function DesktopWorkspacePanel() {
     if (result.ok && result.state) setData({ ...data, state: result.state });
   };
 
-  if (!api?.isDesktop) return (
+  if (!isDesktop || !api?.isDesktop) return (
     <div className="rounded-lg border border-[#2b3340] bg-[#191e26] p-5">
       <h4 className="text-sm font-semibold text-white">Native desktop workspace manager</h4>
       <p className="mt-2 text-sm leading-6 text-[#aab2c0]">Install and open the DRIX STUDIO desktop application to manage local workspace folders, recent locations, media file selection and desktop preferences here.</p>
