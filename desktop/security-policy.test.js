@@ -5,7 +5,8 @@ const {
   isAllowedAuthUrl,
   isAllowedAppNavigation,
   isAllowedMediaPermission,
-  isSafeExternalUrl
+  isSafeExternalUrl,
+  isTrustedIpcFrame
 } = require("./security-policy.js");
 
 const app = "http://localhost:4000";
@@ -46,4 +47,11 @@ test("external links are limited to credential-free HTTP and HTTPS URLs", () => 
   assert.equal(isSafeExternalUrl("javascript:alert(1)"), false);
   assert.equal(isSafeExternalUrl("file:///etc/passwd"), false);
   assert.equal(isSafeExternalUrl("https://user:pass@example.com/"), false);
+});
+
+test("privileged IPC is accepted only from the trusted main frame", () => {
+  assert.equal(isTrustedIpcFrame(app + "/live", true, app), true);
+  assert.equal(isTrustedIpcFrame("https://attacker.test/", true, app), false);
+  assert.equal(isTrustedIpcFrame(app + "/live", false, app), false);
+  assert.equal(isTrustedIpcFrame("", true, app), false);
 });
