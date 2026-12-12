@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatBytes } from "@/lib/timecode";
-import { BookOpen, Check, Copy, FileImage, FileJson, FileText, History, Image as ImageIcon, Layers3, Palette, Plus, Radio, ShieldCheck, Sparkles, Type, Upload } from "lucide-react";
+import { ArrowDownToLine, BookOpen, Check, Copy, FileImage, FileJson, FileText, History, Image as ImageIcon, Layers3, Palette, Plus, Radio, ShieldCheck, Sparkles, Type, Upload } from "lucide-react";
 
 type Status = "draft" | "in_review" | "approved" | "archived";
 type BrandIdentity = {
