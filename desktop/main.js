@@ -11,6 +11,12 @@ const http = require("node:http");
 const path = require("node:path");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
+const {
+  isTrustedAppUrl,
+  isAllowedAuthUrl,
+  isAllowedAppNavigation,
+  isAllowedMediaPermission
+} = require("./security-policy");
 
 const DEFAULT_PORT = Number(process.env.DRIX_PORT || 4000);
 const TARGET_URL = process.env.DRIX_STUDIO_URL || `http://localhost:${DEFAULT_PORT}`;
@@ -157,20 +163,32 @@ async function createMainWindow() {
     "clipboard-read",
     "clipboard-sanitized-write"
   ];
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-    return allowedPermissions.includes(permission);
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    const sourceUrl = requestingOrigin || webContents?.getURL?.() || "";
+    return allowedPermissions.includes(permission) &&
+      isAllowedMediaPermission(permission, sourceUrl, TARGET_URL);
   });
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(allowedPermissions.includes(permission));
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const sourceUrl = details?.requestingUrl || webContents?.getURL?.() || "";
+    callback(
+      allowedPermissions.includes(permission) &&
+      isAllowedMediaPermission(permission, sourceUrl, TARGET_URL)
+    );
   });
 
   // Enable native desktop screen capture picker for getDisplayMedia in Live Studio
   if (typeof session.defaultSession.setDisplayMediaRequestHandler === "function") {
-    session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
+    session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+      const requestingUrl = request?.frame?.url || mainWindow?.webContents.getURL?.() || "";
+      if (!isTrustedAppUrl(requestingUrl, TARGET_URL)) {
+        callback({});
+        return;
+      }
       desktopCapturer
         .getSources({ types: ["screen", "window"] })
         .then(sources => {
-          callback({ video: sources[0], audio: "loopback" });
+          callback(sources.length ? { video: sources[0], audio: "loopback" } : {});
         })
         .catch(() => callback({}));
     });
@@ -178,12 +196,22 @@ async function createMainWindow() {
 
   // Open external links (Google/Microsoft OAuth or social URLs) cleanly
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(TARGET_URL) || url.includes("supabase.co") || url.includes("accounts.google.com") || url.includes("login.microsoftonline.com")) {
+    if (isTrustedAppUrl(url, TARGET_URL) || isAllowedAuthUrl(url, supabaseUrl)) {
       return { action: "allow" };
     }
     void shell.openExternal(url);
     return { action: "deny" };
   });
+
+  // Keep remote pages out of the privileged renderer. OAuth navigation is
+  // allowed only for the configured Supabase project and known identity hosts.
+  const guardNavigation = (event, url) => {
+    if (!isAllowedAppNavigation(url, TARGET_URL, supabaseUrl)) {
+      event.preventDefault();
+    }
+  };
+  mainWindow.webContents.on("will-navigate", guardNavigation);
+  mainWindow.webContents.on("will-redirect", guardNavigation);
 
   await mainWindow.loadFile(path.join(__dirname, "splash.html"));
   mainWindow.show();
