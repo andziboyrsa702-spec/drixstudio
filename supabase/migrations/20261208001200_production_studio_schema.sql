@@ -53,20 +53,7 @@ create table if not exists public.transcripts (
   updated_at timestamptz not null default now()
 );
 
-create table if not exists public.short_clips (
-  id uuid primary key default gen_random_uuid(),
-  project_id uuid not null references public.projects(id) on delete cascade,
-  source_asset_id uuid not null references public.media_assets(id) on delete cascade,
-  title text not null,
-  hook_text text not null default '',
-  aspect_ratio text not null default '9:16' check (aspect_ratio in ('9:16','4:5','1:1','16:9')),
-  start_seconds double precision not null check (start_seconds >= 0),
-  end_seconds double precision not null check (end_seconds > start_seconds),
-  reframe_config jsonb not null default '{}'::jsonb,
-  approval_status text not null default 'pending' check (approval_status in ('pending','approved','rejected')),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
+-- short_clips is created by the dedicated Shorts Factory migration.
 
 create table if not exists public.project_versions (
   id uuid primary key default gen_random_uuid(),
@@ -116,14 +103,12 @@ create table if not exists public.usage_records (
 );
 
 create index if not exists transcripts_project_idx on public.transcripts(project_id);
-create index if not exists short_clips_project_idx on public.short_clips(project_id);
 create index if not exists project_versions_project_created_idx on public.project_versions(project_id, created_at desc);
 create index if not exists publishing_jobs_project_idx on public.publishing_jobs(project_id, created_at desc);
 create index if not exists usage_records_user_created_idx on public.usage_records(user_id, created_at desc);
 
 alter table public.brand_profiles enable row level security;
 alter table public.transcripts enable row level security;
-alter table public.short_clips enable row level security;
 alter table public.project_versions enable row level security;
 alter table public.publishing_jobs enable row level security;
 alter table public.subscriptions enable row level security;
@@ -137,13 +122,6 @@ create policy "Users manage own brand profiles" on public.brand_profiles
 create policy "Project members read transcripts" on public.transcripts
   for select to authenticated using (private.is_project_member(project_id));
 create policy "Project editors write transcripts" on public.transcripts
-  for all to authenticated
-  using (private.has_project_role(project_id, array['owner','editor']::public.project_role[]))
-  with check (private.has_project_role(project_id, array['owner','editor']::public.project_role[]));
-
-create policy "Project members read short clips" on public.short_clips
-  for select to authenticated using (private.is_project_member(project_id));
-create policy "Project editors write short clips" on public.short_clips
   for all to authenticated
   using (private.has_project_role(project_id, array['owner','editor']::public.project_role[]))
   with check (private.has_project_role(project_id, array['owner','editor']::public.project_role[]));
