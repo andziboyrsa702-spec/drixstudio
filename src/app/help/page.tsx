@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
+import { HelpGuideSearch } from "@/components/help-guide-search";
+import { DesktopWorkspacePanel } from "@/components/desktop-workspace-panel";
 
 const sections = [
   { id: "start", title: "1. Getting started", body: [
@@ -67,18 +69,28 @@ const sections = [
     "Sign out on shared computers. Use a unique password and secure your email account. If an account or project appears to have access it should not have, stop sharing and contact the workspace administrator."
   ]},
   { id: "desktop", title: "13. Desktop app: installation and operation", body: [
-    "The desktop client is an Electron application that opens the DRIX Studio workspace in a native window. It provides a desktop menu, keyboard shortcuts, native camera/microphone/display permissions, and native FFmpeg/NDI bridge capabilities where the required binaries are installed.",
-    "For development on Windows, install Node.js 20.9 or newer, open the repository folder in PowerShell, run npm install, then install the desktop dependencies with npm --prefix desktop install. Start the web workspace with npm run dev in one terminal. In a second terminal run npm run desktop:dev. Keep the web server terminal open while using the desktop wrapper.",
-    "The current desktop wrapper can also be pointed at a hosted workspace by setting DRIX_STUDIO_URL to the approved deployment URL before launch. It is not a fully self-contained offline editor: authentication, project data, storage and cloud rendering still rely on the configured web/backend services. A packaged Electron executable alone does not bundle a complete local Next.js/Supabase stack.",
-    "Windows portable build: npm run desktop:build:win. The installer target can be built from the desktop folder with npm run dist:win-installer. macOS and Linux build scripts are provided in desktop/package.json. Native NDI builds additionally require the official SDK and platform build tools.",
-    "If the desktop window shows a loading screen, first confirm that the local web server is running at port 4000 or that DRIX_STUDIO_URL is configured. If the window opens but camera or microphone access fails, check the operating system's privacy settings and confirm the app is using the trusted workspace origin."
+    "DRIX STUDIO Desktop 1.3.0 bundles the standalone Next.js production server and static assets inside the Electron installer. End users do not need the source repository, Node.js or a separately running development server. The app still requires network access for Supabase authentication, cloud projects, storage, cloud renders and connected publishing providers.",
+    "On first launch, choose a local workspace folder or continue. The selected folder is saved in the Electron user-data directory and appears under File > Recent Workspace Folders. These are local folder shortcuts; they do not replace cloud Projects. The searchable Help page includes a native Desktop Workspace Manager for recent folders, local media selection, launch-at-login and update preferences.",
+    "For development on Windows, install Node.js 20.9 or newer, run npm install and npm --prefix desktop install. Start npm run dev in one terminal and npm run desktop:dev in another. The development wrapper defaults to http://localhost:4000; DRIX_STUDIO_URL can point to an approved hosted workspace.",
+    "To build a standalone Windows portable app, run npm run desktop:package from the repository root. For the Windows installer, run npm run desktop:release:win. For macOS and Linux, run npm run build and npm run desktop:prepare, then npm --prefix desktop run dist:mac or npm --prefix desktop run dist:linux on the matching operating system.",
+    "Packaged releases use electron-updater and GitHub release metadata. Use Help > Check for Updates or the desktop panel to check manually. Renderer crash events are logged in the desktop user-data folder and a recovery prompt is shown; unsaved editor changes are not guaranteed to be restored.",
+    "Code signing requires Windows PFX and macOS Developer ID certificates plus Apple notarization credentials configured as GitHub Actions secrets. Builds without certificates are unsigned and may show operating-system security warnings. Never place signing credentials, service-role keys or stream keys in source control.",
+    "If the packaged window cannot start, verify the release includes resources/app-server/server.js and that desktop:prepare ran. For sign-in failures, check the build-time Supabase public URL/anon key and redirect URLs. Camera/microphone failures require OS privacy permissions; RTMP/RTSP require FFmpeg and NDI requires its official SDK/runtime."
   ]},
   { id: "shortcuts", title: "14. Keyboard shortcuts", body: [
     "Ctrl/Cmd + K opens the in-app Command Palette. The desktop menu provides Ctrl/Cmd + 1 for Dashboard, Ctrl/Cmd + 2 for Projects and Ctrl/Cmd + 3 for Media Library.",
     "Desktop studio shortcuts: Ctrl/Cmd + Shift + V opens Video Editor; Ctrl/Cmd + Shift + A opens Audio Studio; Ctrl/Cmd + Shift + L opens Live Studio; Ctrl/Cmd + Shift + P opens Podcast Studio. F1 opens this Help Guide. Press [ to collapse or expand the web workspace sidebar.",
     "Some editing shortcuts are context-sensitive and depend on which editor control has focus. When a shortcut does not work, click the timeline or intended panel and try again. Avoid shortcuts while typing in a text field."
   ]},
-  { id: "troubleshooting", title: "15. Troubleshooting and reliable delivery", body: [
+  { id: "tutorials", title: "15. Quick-start production tutorials", body: [
+    "Tutorial A — Finish a video: create a project, set the delivery format, import footage and audio, place the main shots on V1, trim and split the sequence, add titles and captions, balance the sound, preview the complete timeline, submit an MP4 render and inspect the exported file.",
+    "Tutorial B — Prepare an audio mix: open Audio Studio, select a source, listen for noise and balance issues, apply high-pass filtering only where useful, shape tone with EQ, control dynamics with compression, set gain and pan, check peak meters, then export and listen to the WAV master.",
+    "Tutorial C — Cut a podcast: assign host, guest and wide camera angles, use the angle keys to switch views, choose an Active Speaker or split layout, add speaker lower thirds, review the cut list, then finish titles, captions and audio in the Video Editor.",
+    "Tutorial D — Create a short-form clip: select a long recording, review transcript/highlight suggestions, choose a concise section with enough context, refine in/out points, correct captions and speaker names, set 9:16 framing, apply the correct brand watermark, render and inspect the full clip.",
+    "Tutorial E — Prepare a live production: build scenes, add camera and microphone sources, check the preview and program output, confirm the destination URL and stream key privately, verify the provider dashboard, then start the broadcast and monitor both the app and provider status.",
+    "Tutorial F — Apply a brand kit: create or select the correct brand identity, add approved logos and colours, choose consistent typography, apply a lower third and watermark, preview at the target aspect ratio, and verify that no logo or title is cropped."
+  ]},
+  { id: "troubleshooting", title: "16. Troubleshooting and reliable delivery", body: [
     "If a page cannot load, check your internet connection, sign-in status and service availability. For local desktop development, check that npm run dev is still running and that port 4000 is available.",
     "If an upload fails, check file type, file size, network stability and available storage. If a render fails, open its job details and read the reported error before retrying. Do not repeatedly submit identical jobs while an earlier job is still processing.",
     "If audio is silent, check the selected source, track mute state, output device and browser/operating-system permissions. If a camera is missing, confirm that another application is not exclusively using it and that the correct device is selected.",
@@ -101,13 +113,8 @@ export default async function HelpPage() {
             <Link href="/media" className="rounded-md border border-[#414958] px-4 py-2 text-sm text-[#e5e7eb] hover:bg-white/5">Open Media Library</Link>
           </div>
         </header>
-        <nav aria-label="Guide contents" className="rounded-lg border border-[#2b3340] bg-[#191e26] p-5">
-          <h3 className="mb-3 text-sm font-semibold text-white">Contents</h3>
-          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
-            {sections.map(section => <a key={section.id} href={`#${section.id}`} className="text-sm text-[#aeb8c8] hover:text-white">{section.title}</a>)}
-          </div>
-        </nav>
-        {sections.map(section => (
+        <HelpGuideSearch sections={sections} />
+        <DesktopWorkspacePanel />\n        {sections.map(section => (
           <section id={section.id} key={section.id} className="scroll-mt-20 border-b border-[#2a313d] pb-7">
             <h3 className="text-xl font-semibold text-white">{section.title}</h3>
             <div className="mt-3 max-w-4xl space-y-3">

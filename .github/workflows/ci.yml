@@ -12,10 +12,20 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Install Electron dependencies
+        run: npm install --prefix desktop
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Prepare standalone desktop payload
+        run: npm run desktop:prepare
+      - name: Validate Electron entry points
+        run: |
+          node --check desktop/main.js
+          node --check desktop/preload.js
+          node --check desktop/security-policy.js
+          node --check desktop/scripts/prepare-standalone.js
       - name: Install render worker dependencies
         run: npm install
         working-directory: worker
