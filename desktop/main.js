@@ -396,7 +396,7 @@ async function createMainWindow() {
     startLocalStudioServerIfAvailable();
   }
 
-  const ready = await waitForServer(TARGET_URL, 25000);
+  const ready = await waitForServer(TARGET_URL, 45000);
   if (ready && mainWindow && !mainWindow.isDestroyed()) {
     await session.defaultSession.clearCache();
     await mainWindow.loadURL(TARGET_URL);
@@ -1018,7 +1018,7 @@ app.whenReady().then(() => {
   });
 });
 
-app.on("render-process-gone", (_event, _webContents, details) => {\n  const logFile = path.join(app.getPath("userData"), "crash-recovery.log");\n  try { fs.appendFileSync(logFile, `${new Date().toISOString()} renderer-gone ${JSON.stringify(details)}\\n`); } catch {}\n  if (mainWindow && !mainWindow.isDestroyed()) {\n    void dialog.showMessageBox(mainWindow, { type: "warning", title: "Workspace recovered", message: "The workspace renderer stopped unexpectedly.", detail: "Your local desktop preferences and recent workspace list are preserved. Reload the workspace after checking for unsaved work." });\n  }\n});\n\napp.on("before-quit", () => {
+app.on("render-process-gone", (_event, _webContents, details) => {\n  const logFile = path.join(app.getPath("userData"), "crash-recovery.log");\n  try { fs.appendFileSync(logFile, `${new Date().toISOString()} renderer-gone ${JSON.stringify(details)}\n`); } catch {}\n  if (mainWindow && !mainWindow.isDestroyed()) {\n    void dialog.showMessageBox(mainWindow, { type: "warning", title: "Workspace recovered", message: "The workspace renderer stopped unexpectedly.", detail: "Your local desktop preferences and recent workspace list are preserved. Reload the workspace after checking for unsaved work." });\n  }\n});\n\napp.on("before-quit", () => {
   if (ndiProcess) {
     try { ndiProcess.kill("SIGTERM"); } catch {}
     ndiProcess = null;
