@@ -564,17 +564,20 @@ export function ShortsFactoryClient({
             ))}
           </select>
 
-          <select
-            value={targetLengthSec}
-            onChange={e => setTargetLengthSec(Number(e.target.value))}
-            aria-label="Target short length"
-            className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 font-mono text-[11.5px] text-[#e0e0e0]"
-          >
-            <option value={15}>15s Hook</option>
-            <option value={30}>30s Reel</option>
-            <option value={45}>45s Short</option>
-            <option value={60}>60s Clip</option>
-          </select>
+          <label className="flex h-8 items-center gap-1.5 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+            LENGTH
+            <input type="number" min={10} max={180} step={5} value={targetLengthSec}
+              onChange={e => setTargetLengthSec(Math.max(10, Math.min(180, Number(e.target.value) || 30)))}
+              className="w-12 bg-transparent text-right font-mono text-[11.5px] text-white outline-none" />
+            SEC
+          </label>
+          <label className="flex h-8 items-center gap-1.5 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+            CANDIDATES
+            <select value={candidateLimit} onChange={e => setCandidateLimit(Number(e.target.value))}
+              className="bg-transparent font-mono text-[11.5px] text-white outline-none">
+              <option value={5}>5</option><option value={10}>10</option><option value={20}>20</option>
+            </select>
+          </label>
 
           <button
             type="button"
@@ -856,6 +859,34 @@ export function ShortsFactoryClient({
                   />
                 </label>
 
+                {activeCandidate.captions.length > 0 && (
+                  <div className="space-y-2 rounded border border-[#30394a] bg-[#151a22] p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">Transcript captions ({activeCandidate.captions.length})</span>
+                      <a
+                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`}
+                        download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`}
+                        className="text-[10px] text-[#93c5fd] hover:text-white"
+                      >Export SRT</a>
+                    </div>
+                    <div className="max-h-44 space-y-2 overflow-y-auto">
+                      {activeCandidate.captions.map((cue, index) => (
+                        <label key={cue.id} className="block space-y-1">
+                          <span className="text-[9.5px] text-[#7f8da3]">{cue.speaker || "Speaker"} · {formatDuration(cue.start)}</span>
+                          <textarea
+                            rows={2}
+                            value={cue.text}
+                            onChange={e => updateCandidate(activeCandidate.id, {
+                              captions: activeCandidate.captions.map((item, cueIndex) => cueIndex === index ? { ...item, text: e.target.value } : item)
+                            })}
+                            className="w-full resize-y rounded border border-[#343d4f] bg-[#0e1218] px-2 py-1.5 text-[11px] text-white"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="space-y-1">
                     <span className="text-[11px] text-[#8f8f8f]">In (sec)</span>
@@ -942,6 +973,57 @@ export function ShortsFactoryClient({
                       <option value="top">Top</option>
                     </select>
                   </label>
+                </div>
+
+                <div className="space-y-3 rounded border border-[#30394a] bg-[#151a22] p-2.5">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">
+                    <ImageIcon className="h-3.5 w-3.5" /> Brand & soundtrack
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="text-[10px] text-[#8f8f8f]">Logo / watermark</span>
+                    <select value={activeCandidate.logoAssetId}
+                      onChange={e => updateCandidate(activeCandidate.id, { logoAssetId: e.target.value })}
+                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                      <option value="">No logo overlay</option>
+                      {projectLogoAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                    </select>
+                  </label>
+                  {activeCandidate.logoAssetId && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Logo size · {activeCandidate.logoScale}%
+                        <input type="range" min={5} max={40} value={activeCandidate.logoScale}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoScale: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Opacity · {activeCandidate.logoOpacity}%
+                        <input type="range" min={5} max={100} value={activeCandidate.logoOpacity}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoOpacity: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Horizontal · {activeCandidate.logoX}%
+                        <input type="range" min={0} max={100} value={activeCandidate.logoX}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoX: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Vertical · {activeCandidate.logoY}%
+                        <input type="range" min={0} max={100} value={activeCandidate.logoY}
+                          onChange={e => updateCandidate(activeCandidate.id, { logoY: Number(e.target.value) })} className="studio-slider w-full" />
+                      </label>
+                    </div>
+                  )}
+                  <label className="block space-y-1">
+                    <span className="flex items-center gap-1 text-[10px] text-[#8f8f8f]"><Music2 className="h-3 w-3" /> Background music</span>
+                    <select value={activeCandidate.musicAssetId}
+                      onChange={e => updateCandidate(activeCandidate.id, { musicAssetId: e.target.value })}
+                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                      <option value="">Original audio only</option>
+                      {projectMusicAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                    </select>
+                  </label>
+                  {activeCandidate.musicAssetId && (
+                    <label className="block space-y-1 text-[9.5px] text-[#8f8f8f]">Music level · {Math.round(activeCandidate.musicVolume * 100)}%
+                      <input type="range" min={0} max={100} value={Math.round(activeCandidate.musicVolume * 100)}
+                        onChange={e => updateCandidate(activeCandidate.id, { musicVolume: Number(e.target.value) / 100 })} className="studio-slider w-full" />
+                      <span className="block text-[9px] text-[#6f7c90]">Music is mixed as a separate track; worker ducking is currently a fixed attenuation.</span>
+                    </label>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-[#b8b8b8]">
