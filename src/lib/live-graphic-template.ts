@@ -19,6 +19,8 @@ export type LiveGraphicTemplate = {
   showLogo: boolean;
   showEyebrow: boolean;
   showSubtitle: boolean;
+  showTicker: boolean;
+  tickerText: string;
   titleScale: number;
   titleY: number;
   logoDataUrl?: string;
@@ -46,7 +48,8 @@ export function validateLiveGraphicTemplate(value: unknown): value is LiveGraphi
   if (!variants.has(item.variant as LiveGraphicVariant) || !categories.has(item.category as LiveGraphicCategory)) return false;
   if (!animations.has(item.animation as LiveGraphicAnimation)) return false;
   if (![item.accent, item.background, item.foreground, item.muted].every(color => typeof color === "string" && hex.test(color))) return false;
-  if (typeof item.showLogo !== "boolean" || typeof item.showEyebrow !== "boolean" || typeof item.showSubtitle !== "boolean") return false;
+  if (typeof item.showLogo !== "boolean" || typeof item.showEyebrow !== "boolean" || typeof item.showSubtitle !== "boolean" || typeof item.showTicker !== "boolean") return false;
+  if (typeof item.tickerText !== "string" || item.tickerText.length > 240) return false;
   if (typeof item.titleScale !== "number" || item.titleScale < 50 || item.titleScale > 150) return false;
   if (typeof item.titleY !== "number" || item.titleY < 250 || item.titleY > 950) return false;
   if (typeof item.animationDurationMs !== "number" || item.animationDurationMs < 150 || item.animationDurationMs > 5000) return false;
@@ -208,6 +211,29 @@ export function drawLiveGraphicTemplate(
       ctx.fillStyle = template.muted; ctx.font = `400 27px ${template.fontFamily || "Arial, sans-serif"}`;
       ctx.fillText(fittedText(ctx, template.subtitle, 980), textX, 940);
     }
+  }
+
+  if (template.showTicker && template.tickerText.trim()) {
+    const y = 1038;
+    ctx.fillStyle = "rgba(7,11,17,0.96)";
+    ctx.fillRect(0, y, 1920, 42);
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(0, y, 160, 42);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 16px ${template.fontFamily || "Arial, sans-serif"}`;
+    ctx.textAlign = "center";
+    ctx.fillText("UPDATES", 80, y + 21);
+    ctx.textAlign = "left";
+    ctx.font = `600 18px ${template.fontFamily || "Arial, sans-serif"}`;
+    const tickerText = template.tickerText.trim().slice(0, 240) + "   •   ";
+    const cycleWidth = Math.max(180, ctx.measureText(tickerText).width);
+    const offset = (now / 38) % cycleWidth;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(170, y, 1750, 42);
+    ctx.clip();
+    for (let x = 180 - offset; x < 1920; x += cycleWidth) ctx.fillText(tickerText, x, y + 21);
+    ctx.restore();
   }
 
   if (template.showLogo) {
