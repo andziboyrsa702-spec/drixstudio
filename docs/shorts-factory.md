@@ -32,7 +32,7 @@ Approved clips are rendered on the existing worker using the same timeline inter
 
 - Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` server-side to enable speech analysis. Without either, the UI falls back to browser audio-energy analysis.
 - The FFmpeg worker must be running and connected to the same Supabase project for queued exports to complete.
-- Apply `supabase/migrations/20261212111723_shorts_factory_production.sql` before deploying the updated UI. The migration creates `short_clips`, enables RLS, and limits writes to project owners/editors.
+- Apply `supabase/migrations/20261212111723_shorts_factory_production.sql` and `supabase/migrations/20261212111911_shorts_factory_constraints.sql` before deploying the updated UI. The migrations create `short_clips`, enable RLS, limit writes to project owners/editors, bind source assets to the same project and cap clip duration at 180 seconds.
 - The Supabase migration has been applied to the connected DRIX project and the table, indexes, RLS flag and two project-scoped policies were verified.
 
 ## Not included in this release
