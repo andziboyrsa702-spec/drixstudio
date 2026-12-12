@@ -35,12 +35,12 @@ This is a source-level engineering review, not a penetration test or a productio
 - Brand profiles, subscriptions and usage records are user-scoped; project content tables are project-role scoped.
 - Service-role queries bypass these policies and therefore require explicit ownership predicates in application code.
 - This review inspected migration source only. It did not connect to the production Supabase project or confirm which migrations are deployed.
-- Verify the exact live schema for `social_connections` and confirm it has RLS enabled, no authenticated table policies, and service-role-only access. Do not assume source documentation proves the migration is deployed.
+- A catalog-level SQL verification script now checks core-table RLS and social_connections client-policy absence: supabase/tests/security_rls_verification.sql. It must still be run against the intended disposable/staging Supabase project; no live project was accessed.
 - Verify storage policies against real project UUID folder paths and confirm that upload/update/delete paths cannot cross project boundaries.
 
 ## Electron acceptance matrix
 
-Run these on each supported OS using the actual packaged artifact, not only `electron .`.
+Run these on each supported OS using the actual packaged artifact, not only `electron .`. Automated source-level acceptance tests now cover OAuth origin policy, media permission scoping, preload isolation, explicit screen source selection and cancellation. See desktop/ACCEPTANCE.md.
 
 | Area | Test | Expected result |
 |---|---|---|
@@ -71,3 +71,11 @@ Do not mark the desktop build accepted until:
 - Provider OAuth and verified billing webhook flows pass with test credentials.
 - No secrets, authorization codes, refresh tokens or stream keys appear in logs.
 
+
+
+## New verification artifacts
+
+- `supabase/tests/security_rls_verification.sql` — catalog-level RLS deployment checks; requires execution against a disposable/staging Supabase database.
+- `docs/stripe-webhook-security-audit.md` — documents the absent Stripe webhook and blocks paid entitlement activation until verified processing exists.
+- `desktop/ACCEPTANCE.md` — packaged OAuth, camera, microphone and screen-capture acceptance matrix.
+- `src/lib/__tests__/project-access.test.ts` — owner/editor/viewer/non-member role tests.
