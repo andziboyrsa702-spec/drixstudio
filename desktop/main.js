@@ -69,11 +69,17 @@ function addRecentProject(route, name) {
   return saved;
 }
 
-function trackRecentProject(url) {
+async function trackRecentProject(url) {
   try {
     const current = new URL(url);
     const match = current.pathname.match(/^\/editor\/([a-zA-Z0-9_-]+)$/);
-    if (match) addRecentProject(current.pathname, `Project ${match[1].slice(0, 8)}`);
+    if (!match) return;
+    let name = `Project ${match[1].slice(0, 8)}`;
+    try {
+      const heading = await mainWindow?.webContents.executeJavaScript('document.querySelector("h1")?.textContent?.trim() || ""');
+      if (typeof heading === "string" && heading.trim() && heading.trim().length <= 100) name = heading.trim();
+    } catch {}
+    addRecentProject(current.pathname, name);
   } catch {}
 }
 
@@ -336,9 +342,9 @@ async function createMainWindow() {
 
   buildStudioMenu(mainWindow);
 
-  mainWindow.webContents.on("did-finish-load", () => trackRecentProject(mainWindow.webContents.getURL()));
+  mainWindow.webContents.on("did-finish-load", () => void trackRecentProject(mainWindow.webContents.getURL()));
   mainWindow.webContents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
-    if (isMainFrame) trackRecentProject(url);
+    if (isMainFrame) void trackRecentProject(url);
   });
 
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
