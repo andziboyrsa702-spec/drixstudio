@@ -9,7 +9,6 @@ const DEFAULTS = {
   autosaveSeconds: 15,
   notifyRenderDone: true,
   notifyTeamComments: true,
-  notifyProductUpdates: false
 };
 
 function normalize(value: unknown) {
@@ -22,7 +21,6 @@ function normalize(value: unknown) {
     autosaveSeconds: Math.max(5, Math.min(120, Math.round(Number(raw.autosaveSeconds) || DEFAULTS.autosaveSeconds))),
     notifyRenderDone: raw.notifyRenderDone !== false,
     notifyTeamComments: raw.notifyTeamComments !== false,
-    notifyProductUpdates: raw.notifyProductUpdates === true
   };
 }
 
