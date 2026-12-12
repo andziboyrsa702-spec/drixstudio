@@ -12,6 +12,9 @@ const http = require("node:http");
 const path = require("node:path");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
+const os = require("node:os");
+let autoUpdater = null;
+try { ({ autoUpdater } = require("electron-updater")); } catch { /* updater is optional in development */ }
 const {
   isTrustedAppUrl,
   isAllowedAuthUrl,
@@ -37,6 +40,55 @@ const rtmpDestinationProcesses = new Map();
 let rtmpDestinationFirstChunk = null;
 const rtmpDestinationRecentChunks = [];
 let ndiProcess = null;
+const DESKTOP_STATE_FILE = () => path.join(app.getPath("userData"), "desktop-state.json");
+const DEFAULT_DESKTOP_STATE = { setupCompleted: false, recentWorkspaces: [], preferences: { launchAtLogin: false, checkForUpdates: true } };
+
+function readDesktopState() {
+  try {
+    const value = JSON.parse(fs.readFileSync(DESKTOP_STATE_FILE(), "utf8"));
+    return { ...DEFAULT_DESKTOP_STATE, ...value, preferences: { ...DEFAULT_DESKTOP_STATE.preferences, ...(value.preferences || {}) }, recentWorkspaces: Array.isArray(value.recentWorkspaces) ? value.recentWorkspaces.filter(item => typeof item === "string").slice(0, 12) : [] };
+  } catch { return { ...DEFAULT_DESKTOP_STATE, preferences: { ...DEFAULT_DESKTOP_STATE.preferences }, recentWorkspaces: [] }; }
+}
+
+function writeDesktopState(next) {
+  const current = readDesktopState();
+  const safe = { ...current, ...next, preferences: { ...current.preferences, ...(next.preferences || {}) } };
+  fs.mkdirSync(app.getPath("userData"), { recursive: true });
+  const file = DESKTOP_STATE_FILE();
+  const temp = file + ".tmp";
+  fs.writeFileSync(temp, JSON.stringify(safe, null, 2), { mode: 0o600 });
+  fs.renameSync(temp, file);
+  return safe;
+}
+
+function addRecentWorkspace(folder) {
+  const state = readDesktopState();
+  const recent = [folder, ...state.recentWorkspaces.filter(item => item !== folder)].slice(0, 12);
+  return writeDesktopState({ recentWorkspaces: recent });
+}
+
+async function chooseWorkspaceFolder() {
+  const result = await dialog.showOpenDialog(mainWindow || undefined, { title: "Choose a DRIX STUDIO workspace folder", properties: ["openDirectory", "createDirectory"] });
+  if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+  const folder = result.filePaths[0];
+  addRecentWorkspace(folder);
+  return { ok: true, folder, state: readDesktopState() };
+}
+
+function configureAutoUpdates() {
+  if (!autoUpdater || !app.isPackaged) return;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("update-available", info => mainWindow?.webContents.send("drix:update-status", { status: "available", version: info.version }));
+  autoUpdater.on("update-not-available", info => mainWindow?.webContents.send("drix:update-status", { status: "current", version: info.version }));
+  autoUpdater.on("download-progress", progress => mainWindow?.webContents.send("drix:update-status", { status: "downloading", percent: Math.round(progress.percent) }));
+  autoUpdater.on("update-downloaded", info => {
+    mainWindow?.webContents.send("drix:update-status", { status: "downloaded", version: info.version });
+    if (mainWindow && !mainWindow.isDestroyed()) void dialog.showMessageBox(mainWindow, { type: "info", title: "DRIX STUDIO update ready", message: `Version ${info.version} is ready to install.`, buttons: ["Restart and install", "Later"], defaultId: 0 }).then(result => { if (result.response === 0) autoUpdater.quitAndInstall(); });
+  });
+  autoUpdater.on("error", error => mainWindow?.webContents.send("drix:update-status", { status: "error", message: error.message }));
+  if (readDesktopState().preferences.checkForUpdates) void autoUpdater.checkForUpdates().catch(() => {});
+}
 
 function pingUrl(urlStr) {
   return new Promise(resolve => {
@@ -96,6 +148,8 @@ function buildStudioMenu(win) {
         { label: "Dashboard", accelerator: "CmdOrCtrl+1", click: () => go("/") },
         { label: "Projects", accelerator: "CmdOrCtrl+2", click: () => go("/projects") },
         { label: "Media Library", accelerator: "CmdOrCtrl+3", click: () => go("/media") },
+        { label: "Open Local Workspace Folder…", click: () => void chooseWorkspaceFolder() },
+        { label: "Open Local Media…", click: async () => { const result = await dialog.showOpenDialog(win, { title: "Select local media", properties: ["openFile", "multiSelections"], filters: [{ name: "Media", extensions: ["mp4","mov","mkv","webm","mp3","wav","m4a","aac","flac","png","jpg","jpeg","webp"] }] }); if (!result.canceled) void shell.openPath(path.dirname(result.filePaths[0])); } },
         { label: "Templates", click: () => go("/templates") },
         { label: "Team Workspace", click: () => go("/team") },
         { label: "Settings", click: () => go("/settings") },
@@ -121,6 +175,7 @@ function buildStudioMenu(win) {
       label: "Help",
       submenu: [
         { label: "Open Complete User Guide", accelerator: "F1", click: () => go("/help") },
+        { label: "Check for Updates…", click: async () => { if (!autoUpdater || !app.isPackaged) { void dialog.showMessageBox(win, { type: "info", message: "Update checks are available in packaged releases." }); return; } try { await autoUpdater.checkForUpdates(); } catch (error) { void dialog.showMessageBox(win, { type: "error", message: error.message || "Unable to check for updates." }); } } },
         { label: "Keyboard Shortcuts", click: () => go("/help#shortcuts") },
         { type: "separator" },
         { label: "About DRIX STUDIO", click: () => dialog.showMessageBox(mainWindow, { type: "info", title: "About DRIX STUDIO", message: "DRIX STUDIO", detail: "Professional video editing, audio engineering, podcast production and live broadcast workspace." }) }
@@ -176,6 +231,41 @@ function onTrustedIpc(channel, handler) {
     if (!isTrustedIpcSender(event)) return;
     handler(event, ...args);
   });
+}
+
+handleTrustedIpc("drix:desktop-state", async () => ({ ok: true, state: readDesktopState(), appVersion: app.getVersion(), platform: process.platform }));
+handleTrustedIpc("drix:choose-workspace", async () => chooseWorkspaceFolder());
+handleTrustedIpc("drix:choose-media", async () => {
+  const result = await dialog.showOpenDialog(mainWindow || undefined, { title: "Choose media files", properties: ["openFile", "multiSelections"], filters: [{ name: "Media", extensions: ["mp4","mov","mkv","webm","mp3","wav","m4a","aac","flac","png","jpg","jpeg","webp"] }] });
+  return { ok: !result.canceled, canceled: result.canceled, files: result.filePaths || [] };
+});
+handleTrustedIpc("drix:open-local-folder", async (_event, folder) => {
+  if (typeof folder !== "string" || !path.isAbsolute(folder) || !fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) return { ok: false, error: "Folder is not available." };
+  addRecentWorkspace(folder);
+  const error = await shell.openPath(folder);
+  return { ok: !error, error: error || undefined };
+});
+handleTrustedIpc("drix:update-preferences", async (_event, updates) => {
+  if (!updates || typeof updates !== "object" || Array.isArray(updates)) return { ok: false, error: "Invalid preferences." };
+  const allowed = ["launchAtLogin", "checkForUpdates"];
+  const preferences = {};
+  for (const key of allowed) if (typeof updates[key] === "boolean") preferences[key] = updates[key];
+  const state = writeDesktopState({ preferences });
+  if (Object.prototype.hasOwnProperty.call(preferences, "launchAtLogin")) app.setLoginItemSettings({ openAtLogin: preferences.launchAtLogin });
+  return { ok: true, state };
+});
+handleTrustedIpc("drix:check-updates", async () => {
+  if (!autoUpdater || !app.isPackaged) return { ok: false, error: "Updates are available in packaged releases." };
+  try { const result = await autoUpdater.checkForUpdates(); return { ok: true, version: result?.updateInfo?.version || null }; }
+  catch (error) { return { ok: false, error: error.message || "Update check failed." }; }
+});
+
+async function runFirstLaunchSetup() {
+  const state = readDesktopState();
+  if (state.setupCompleted) return;
+  const choice = await dialog.showMessageBox({ type: "info", title: "Welcome to DRIX STUDIO", message: "Your desktop production workspace is ready to set up.", detail: "Choose a folder where you keep local project files. Your cloud projects and account remain available after you sign in.", buttons: ["Choose workspace folder", "Continue"], defaultId: 0, cancelId: 1 });
+  if (choice.response === 0) await chooseWorkspaceFolder();
+  writeDesktopState({ setupCompleted: true });
 }
 
 async function createMainWindow() {
@@ -920,7 +1010,7 @@ app.whenReady().then(() => {
   });
 });
 
-app.on("before-quit", () => {
+app.on("render-process-gone", (_event, _webContents, details) => {\n  const logFile = path.join(app.getPath("userData"), "crash-recovery.log");\n  try { fs.appendFileSync(logFile, `${new Date().toISOString()} renderer-gone ${JSON.stringify(details)}\\n`); } catch {}\n  if (mainWindow && !mainWindow.isDestroyed()) {\n    void dialog.showMessageBox(mainWindow, { type: "warning", title: "Workspace recovered", message: "The workspace renderer stopped unexpectedly.", detail: "Your local desktop preferences and recent workspace list are preserved. Reload the workspace after checking for unsaved work." });\n  }\n});\n\napp.on("before-quit", () => {
   if (ndiProcess) {
     try { ndiProcess.kill("SIGTERM"); } catch {}
     ndiProcess = null;
