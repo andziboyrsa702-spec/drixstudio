@@ -202,6 +202,7 @@ export function VideoEditor({
   projectSpecs,
   otherProjects,
   userId,
+  autosaveSeconds,
   initialAssets,
   initialTimeline
 }: {
@@ -210,6 +211,7 @@ export function VideoEditor({
   projectSpecs: ProjectSpecs;
   otherProjects: { id: string; name: string }[];
   userId: string;
+  autosaveSeconds: number;
   initialAssets: EditorAsset[];
   initialTimeline: SavedTimelineItem[];
 }) {
@@ -1522,9 +1524,9 @@ export function VideoEditor({
     if (!autosaveEnabled || !dirty || saving || clips.length === 0) return;
     const timer = setTimeout(() => {
       void saveTimeline();
-    }, 2500);
+    }, Math.max(5, Math.min(120, autosaveSeconds)) * 1000);
     return () => clearTimeout(timer);
-  }, [autosaveEnabled, dirty, saving, clips.length, saveTimeline]);
+  }, [autosaveEnabled, dirty, saving, clips.length, saveTimeline, autosaveSeconds]);
 
   // Instant Local Baked Video Render (bakes ALL color, transform, logo, captions & audio!)
   async function runLocalBakedExport() {
