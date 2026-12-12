@@ -17,7 +17,7 @@ export default async function EditorPage({ params }: Props) {
 
   if (!project) notFound();
 
-  const [{ data: media }, { data: session }, { data: allProjects }] = await Promise.all([
+  const [{ data: media }, { data: session }, { data: allProjects }, { data: preferenceRow }] = await Promise.all([
     supabase
       .from("media_assets")
       .select("id, original_filename, media_type, mime_type, object_path, size_bytes")
@@ -28,7 +28,8 @@ export default async function EditorPage({ params }: Props) {
       .from("projects")
       .select("id, name")
       .order("updated_at", { ascending: false })
-      .limit(20)
+      .limit(20),
+    supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle()
   ]);
 
   const assets = await Promise.all(
@@ -47,6 +48,9 @@ export default async function EditorPage({ params }: Props) {
     })
   );
 
+  const preferenceData = preferenceRow?.preferences && typeof preferenceRow.preferences === "object" ? preferenceRow.preferences as Record<string, unknown> : {};
+  const autosaveSeconds = Math.max(5, Math.min(120, Number(preferenceData.autosaveSeconds) || 15));
+
   const timeline = Array.isArray(session?.timeline)
     ? (session.timeline as SavedTimelineItem[])
     : [];
@@ -59,6 +63,7 @@ export default async function EditorPage({ params }: Props) {
       projectSpecs={specs}
       otherProjects={allProjects ?? []}
       userId={user.id}
+      autosaveSeconds={autosaveSeconds}
       initialAssets={assets}
       initialTimeline={timeline}
     />

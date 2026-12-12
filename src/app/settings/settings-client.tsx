@@ -12,48 +12,32 @@ import {
   Shield,
   Sliders,
   Trash2,
-  User
+  User,
+  Smartphone
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { changeAccountPassword, signOutAllSessions, updateProfile } from "@/app/auth/actions";
 
 type SettingsTab = "profile" | "security" | "preferences" | "notifications" | "legal";
 
-type StudioPrefs = {
+export type StudioPrefs = {
   defaultResolution: "1080p" | "1440p" | "4k";
   defaultFps: 24 | 30 | 60;
   defaultAspect: "16:9" | "9:16" | "4:5" | "1:1";
   defaultSampleRate: 44100 | 48000 | 96000;
   autosaveSeconds: number;
-  hardwareAccel: boolean;
-  emailRenderDone: boolean;
-  emailTeamComments: boolean;
-  emailProductUpdates: boolean;
-};
-
-const PREFS_KEY = "drix_studio_user_prefs_v1";
-
-const DEFAULT_PREFS: StudioPrefs = {
-  defaultResolution: "1080p",
-  defaultFps: 30,
-  defaultAspect: "16:9",
-  defaultSampleRate: 48000,
-  autosaveSeconds: 15,
-  hardwareAccel: true,
-  emailRenderDone: true,
-  emailTeamComments: true,
-  emailProductUpdates: false
+  notifyRenderDone: boolean;
+  notifyTeamComments: boolean;
 };
 
 export function SettingsClient({
-  userId,
   email,
   providers,
   initialProfile,
+  initialPreferences,
   saved,
   error
 }: {
-  userId: string;
   email: string;
   providers: string[];
   initialProfile: {
@@ -64,62 +48,110 @@ export function SettingsClient({
     website: string;
     timezone: string;
     avatarUrl: string;
+    avatarPath: string;
   };
+  initialPreferences: StudioPrefs;
   saved?: string;
   error?: string;
 }) {
   const [tab, setTab] = useState<SettingsTab>("profile");
   const [avatarUrl, setAvatarUrl] = useState(initialProfile.avatarUrl);
+  const [avatarPath, setAvatarPath] = useState(initialProfile.avatarPath);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [prefs, setPrefs] = useState<StudioPrefs>(DEFAULT_PREFS);
+  const [prefs, setPrefs] = useState<StudioPrefs>(initialPreferences);
   const [prefsSavedMsg, setPrefsSavedMsg] = useState("");
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaQr, setMfaQr] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaMessage, setMfaMessage] = useState("");
+  const [mfaError, setMfaError] = useState("");
+  const [avatarError, setAvatarError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      if (raw) setPrefs({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<StudioPrefs>) });
-    } catch {
-      // ignore
-    }
+    const supabase = createClient();
+    void supabase.auth.mfa.listFactors().then(({ data }) => {
+      const verified = data?.totp?.find(factor => factor.status === "verified");
+      setMfaEnabled(Boolean(verified));
+    });
   }, []);
 
-  function updatePrefs(patch: Partial<StudioPrefs>) {
+  async function updatePrefs(patch: Partial<StudioPrefs>) {
     const next = { ...prefs, ...patch };
     setPrefs(next);
+    setPrefsSavedMsg("Saving preferences…");
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
-      setPrefsSavedMsg("Preferences saved");
-      setTimeout(() => setPrefsSavedMsg(""), 2000);
-    } catch {
-      // ignore
+      const response = await fetch("/api/settings/preferences", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preferences: next })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save preferences.");
+      setPrefs(data.preferences);
+      setPrefsSavedMsg("Preferences saved to your account.");
+    } catch (cause) {
+      setPrefsSavedMsg(cause instanceof Error ? cause.message : "Could not save preferences.");
     }
+  }
+
+  async function handleMfaEnroll() {
+    setMfaBusy(true); setMfaError(""); setMfaMessage("");
+    try {
+      const supabase = createClient();
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "DRIX Studio authenticator" });
+      if (enrollError) throw enrollError;
+      setMfaFactorId(data.id);
+      setMfaQr(data.totp.qr_code);
+      setMfaMessage("Scan the QR code with an authenticator app, then enter its current six-digit code.");
+    } catch (cause) { setMfaError(cause instanceof Error ? cause.message : "Could not start MFA enrollment."); }
+    finally { setMfaBusy(false); }
+  }
+
+  async function handleMfaVerify() {
+    if (!mfaFactorId || !/^\d{6}$/.test(mfaCode.trim())) { setMfaError("Enter the six-digit code from your authenticator app."); return; }
+    setMfaBusy(true); setMfaError("");
+    try {
+      const supabase = createClient();
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await supabase.auth.mfa.verify({ factorId: mfaFactorId, challengeId: challenge.id, code: mfaCode.trim() });
+      if (verifyError) throw verifyError;
+      setMfaEnabled(true); setMfaQr(""); setMfaFactorId(""); setMfaCode("");
+      setMfaMessage("Multi-factor authentication is enabled. Future sign-ins require an authenticator code.");
+    } catch (cause) { setMfaError(cause instanceof Error ? cause.message : "MFA verification failed."); }
+    finally { setMfaBusy(false); }
+  }
+
+  async function handleMfaDisable() {
+    setMfaBusy(true); setMfaError(""); setMfaMessage("");
+    try {
+      const supabase = createClient();
+      const { data, error: listError } = await supabase.auth.mfa.listFactors();
+      if (listError) throw listError;
+      const factor = data.totp.find(item => item.status === "verified");
+      if (!factor) { setMfaEnabled(false); return; }
+      const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+      if (removeError) throw removeError;
+      setMfaEnabled(false); setMfaMessage("Authenticator factor removed.");
+    } catch (cause) { setMfaError(cause instanceof Error ? cause.message : "Could not remove MFA factor."); }
+    finally { setMfaBusy(false); }
   }
 
   async function handleAvatarUpload(file: File) {
     if (!file.type.startsWith("image/")) return;
     setUploadingAvatar(true);
     try {
-      const supabase = createClient();
-      const ext = file.name.split(".").pop() || "png";
-      const objectPath = `avatars/${userId}-${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("project-media")
-        .upload(objectPath, file, { contentType: file.type, upsert: true });
-      if (upErr) throw upErr;
-      const { data: signed } = await supabase.storage
-        .from("project-media")
-        .createSignedUrl(objectPath, 60 * 60 * 24 * 30);
-      if (signed?.signedUrl) {
-        setAvatarUrl(signed.signedUrl);
-      }
-    } catch {
-      // Fallback to local data URL if storage bucket denies avatar path
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") setAvatarUrl(reader.result);
-      };
-      reader.readAsDataURL(file);
+      const form = new FormData();
+      form.set("file", file);
+      const response = await fetch("/api/settings/avatar", { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Avatar upload failed.");
+      setAvatarPath(result.path);
+      setAvatarUrl(result.signedUrl || "");
+    } catch (cause) {
+      setAvatarError(cause instanceof Error ? cause.message : "Avatar upload failed.");
     } finally {
       setUploadingAvatar(false);
     }
@@ -127,10 +159,10 @@ export function SettingsClient({
 
   function handleClearLocalCache() {
     try {
+      localStorage.removeItem("drix_daw_workspace_v2");
       localStorage.removeItem("drix_daw_workspace_v1");
       localStorage.removeItem("drix_daw_custom_presets_v1");
-      localStorage.removeItem(PREFS_KEY);
-      setPrefsSavedMsg("Local studio caches cleared.");
+      setPrefsSavedMsg("Local studio caches cleared. Account preferences were preserved.");
     } catch {
       // ignore
     }
@@ -199,8 +231,9 @@ export function SettingsClient({
               </div>
 
               <form action={updateProfile} className="mt-5 space-y-5">
-                <input type="hidden" name="avatar_url" value={avatarUrl} />
+                <input type="hidden" name="avatar_url" value={avatarPath} />
 
+                {avatarError && <p role="alert" className="text-xs text-[#f0a5a5]">{avatarError}</p>}
                 <div className="flex flex-wrap items-center gap-4">
                   <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#323232] bg-[#252b38] text-[18px] font-semibold text-white">
                     {avatarUrl ? (
@@ -234,7 +267,7 @@ export function SettingsClient({
                       {avatarUrl && (
                         <button
                           type="button"
-                          onClick={() => setAvatarUrl("")}
+                          onClick={() => { void fetch("/api/settings/avatar", { method: "DELETE" }).then(() => { setAvatarUrl(""); setAvatarPath(""); }); }}
                           className="h-8 rounded-md px-2.5 text-[12px] text-[#888] hover:text-white cursor-pointer"
                         >
                           Remove
@@ -358,6 +391,19 @@ export function SettingsClient({
                 </div>
               </section>
 
+              <section className="studio-panel space-y-4 rounded-md border border-[#2c3442] p-6">
+                <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[#d0a1a4]"/><h3 className="text-[15px] font-semibold text-white">Authenticator multi-factor authentication</h3></div>
+                <p className="text-[12px] text-[#858585]">Protect sign-ins with a time-based code from an authenticator app. DRIX Studio checks the second factor before allowing access to authenticated pages.</p>
+                <div className="flex items-center gap-2 text-xs"><span className={`h-2 w-2 rounded-full ${mfaEnabled ? "bg-emerald-400" : "bg-[#777]"}`}/><span className="text-[#d8dce3]">{mfaEnabled ? "Authenticator enabled" : "Authenticator not enabled"}</span></div>
+                {mfaQr && <div className="flex flex-wrap items-start gap-4 rounded-md border border-[#343d4f] bg-[#11141a] p-4">
+                  <img src={mfaQr} alt="Authenticator enrollment QR code" className="h-40 w-40 bg-white p-2"/>
+                  <div className="min-w-[210px] flex-1 space-y-2"><p className="text-xs text-[#c4cbd5]">Scan this code, then verify the current code to finish setup.</p><input value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, "").slice(0,6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" className="h-9 w-full rounded border border-[#343d4f] bg-[#1b2028] px-3 text-sm tracking-[.25em] text-white"/><button type="button" disabled={mfaBusy} onClick={() => void handleMfaVerify()} className="h-9 rounded bg-[#b83b44] px-4 text-xs font-medium text-white disabled:opacity-50">{mfaBusy ? "Verifying…" : "Verify & enable"}</button></div>
+                </div>}
+                {mfaError && <p role="alert" className="text-xs text-[#f0a5a5]">{mfaError}</p>}
+                {mfaMessage && <p role="status" className="text-xs text-emerald-300">{mfaMessage}</p>}
+                {!mfaQr && <div className="flex flex-wrap gap-2">{!mfaEnabled ? <button type="button" disabled={mfaBusy} onClick={() => void handleMfaEnroll()} className="h-9 rounded bg-[#b83b44] px-4 text-xs font-medium text-white disabled:opacity-50">{mfaBusy ? "Preparing…" : "Set up authenticator"}</button> : <button type="button" disabled={mfaBusy} onClick={() => void handleMfaDisable()} className="h-9 rounded border border-[#5a2828] px-4 text-xs text-[#f0aaaa] disabled:opacity-50">Remove authenticator</button>}</div>}
+              </section>
+
               <section className="studio-panel rounded-md border border-[#2c3442] p-6">
                 <div className="flex items-center gap-2 text-[15.5px] font-semibold text-white">
                   <KeyRound className="h-4 w-4" /> Change Password
@@ -467,19 +513,15 @@ export function SettingsClient({
                     min={5}
                     max={120}
                     value={prefs.autosaveSeconds}
-                    onChange={e => updatePrefs({ autosaveSeconds: Number(e.target.value) })}
+                    onChange={e => setPrefs(prev => ({ ...prev, autosaveSeconds: Number(e.target.value) }))}
+                    onBlur={() => void updatePrefs({ autosaveSeconds: prefs.autosaveSeconds })}
                     className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white"
                   />
                 </label>
               </div>
               <label className="flex items-center justify-between rounded-lg border border-[#2c3442] bg-[#181c24] px-4 py-3 text-[13px] text-[#d4d4d4]">
-                <span>Hardware-Accelerated Canvas & Web Audio Monitoring</span>
-                <input
-                  type="checkbox"
-                  checked={prefs.hardwareAccel}
-                  onChange={e => updatePrefs({ hardwareAccel: e.target.checked })}
-                  className="accent-[#ca4a53]"
-                />
+                <span>Auto-save is applied to the video editor using the interval above.</span>
+                <span className="text-[11px] text-[#8b94a2]">Active</span>
               </label>
             </section>
           )}
@@ -489,9 +531,8 @@ export function SettingsClient({
               <h2 className="text-[15.5px] font-semibold text-white">Notifications & Local Storage</h2>
               {(
                 [
-                  ["emailRenderDone", "Email me when cloud exports finish rendering"],
-                  ["emailTeamComments", "Notify me on new team review notes & approvals"],
-                  ["emailProductUpdates", "DRIX STUDIO platform updates & release notes"]
+                  ["notifyRenderDone", "In-app alert when cloud exports finish rendering"],
+                  ["notifyTeamComments", "In-app alerts for team review notes & approvals"]
                 ] as const
               ).map(([key, label]) => (
                 <label

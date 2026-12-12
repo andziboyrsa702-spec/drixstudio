@@ -57,19 +57,21 @@ export function ProjectsClient({
   projects,
   initialShowCreate = false,
   error,
-  created
+  created,
+  initialPreferences
 }: {
   projects: ProjectSummary[];
   initialShowCreate?: boolean;
   error?: string;
   created?: boolean;
+  initialPreferences: { defaultResolution: string; defaultFps: number; defaultAspect: string };
 }) {
   const [showCreate, setShowCreate] = useState(initialShowCreate || projects.length === 0);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "draft" | "archived">("all");
   const [typeFilter, setTypeFilter] = useState<"all" | ProjectType>("all");
   const [selectedType, setSelectedType] = useState<ProjectType>("video");
-  const [aspectRatio, setAspectRatio] = useState("16:9");
+  const [aspectRatio, setAspectRatio] = useState(initialPreferences.defaultAspect);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const filtered = useMemo(() => {
@@ -184,7 +186,7 @@ export function ProjectsClient({
                 <span className="block text-[12px] font-medium text-[#b0b0b0]">Resolution</span>
                 <select
                   name="resolution"
-                  defaultValue="1080p"
+                  defaultValue={initialPreferences.defaultResolution}
                   className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
                   <option value="720p">720p HD</option>
@@ -198,7 +200,7 @@ export function ProjectsClient({
                 <span className="block text-[12px] font-medium text-[#b0b0b0]">Frame rate</span>
                 <select
                   name="fps"
-                  defaultValue="30"
+                  defaultValue={String(initialPreferences.defaultFps)}
                   className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
                   <option value="24">24 fps</option>

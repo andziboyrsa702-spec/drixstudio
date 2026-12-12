@@ -19,6 +19,25 @@ export async function updateSession(request: NextRequest) {
       }
     }
   });
-  await supabase.auth.getUser();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  const pathname = request.nextUrl.pathname;
+  if (user && !pathname.startsWith("/auth/mfa") && !pathname.startsWith("/auth/callback")) {
+    const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const requiresChallenge = assurance?.nextLevel === "aal2" && assurance.currentLevel !== "aal2";
+    if (requiresChallenge) {
+      if (pathname.startsWith("/api/")) {
+        const denied = NextResponse.json({ error: "Complete your multi-factor authentication challenge to continue." }, { status: 403 });
+        response.cookies.getAll().forEach(cookie => denied.cookies.set(cookie));
+        return denied;
+      }
+      const destination = request.nextUrl.clone();
+      destination.pathname = "/auth/mfa";
+      destination.search = "";
+      const redirectResponse = NextResponse.redirect(destination);
+      response.cookies.getAll().forEach(cookie => redirectResponse.cookies.set(cookie));
+      return redirectResponse;
+    }
+  }
   return response;
 }

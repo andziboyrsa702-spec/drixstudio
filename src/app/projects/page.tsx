@@ -8,7 +8,7 @@ type Props = { searchParams: Promise<{ error?: string; created?: string; new?: s
 
 export default async function ProjectsPage({ searchParams }: Props) {
   const { supabase, user, displayName } = await requireStudioUser();
-  const [{ data: projects, error }, { data: mediaRows }, params] = await Promise.all([
+  const [{ data: projects, error }, { data: mediaRows }, { data: preferenceRow }, params] = await Promise.all([
     supabase
       .from("projects")
       .select("id, name, description, status, updated_at, created_at")
@@ -17,8 +17,16 @@ export default async function ProjectsPage({ searchParams }: Props) {
       .from("media_assets")
       .select("project_id, object_path, media_type, created_at")
       .order("created_at", { ascending: false }),
+    supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle(),
     searchParams
   ]);
+
+  const savedPrefs = preferenceRow?.preferences && typeof preferenceRow.preferences === "object" ? preferenceRow.preferences as Record<string, unknown> : {};
+  const initialPreferences = {
+    defaultResolution: ["1080p", "1440p", "4k"].includes(String(savedPrefs.defaultResolution)) ? String(savedPrefs.defaultResolution) : "1080p",
+    defaultFps: [24, 30, 60].includes(Number(savedPrefs.defaultFps)) ? Number(savedPrefs.defaultFps) : 30,
+    defaultAspect: ["16:9", "9:16", "4:5", "1:1"].includes(String(savedPrefs.defaultAspect)) ? String(savedPrefs.defaultAspect) : "16:9"
+  };
 
   const counts = new Map<string, number>();
   const latestVisualByProject = new Map<string, { object_path: string; media_type: string }>();
@@ -82,6 +90,7 @@ export default async function ProjectsPage({ searchParams }: Props) {
     >
       <ProjectsClient
         projects={summaries}
+        initialPreferences={initialPreferences}
         initialShowCreate={params.new === "1"}
         error={params.error || error?.message}
         created={params.created === "1"}

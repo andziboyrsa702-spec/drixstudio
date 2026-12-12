@@ -305,7 +305,7 @@ export async function updateProfile(formData: FormData) {
   const [{ error: profileErr }, { error: authErr }] = await Promise.all([
     supabase
       .from("profiles")
-      .upsert({ id: user.id, display_name: displayName || null, updated_at: new Date().toISOString() }),
+      .upsert({ id: user.id, display_name: displayName || null, avatar_url: avatarUrl || null, updated_at: new Date().toISOString() }),
     supabase.auth.updateUser({
       data: {
         full_name: displayName || undefined,

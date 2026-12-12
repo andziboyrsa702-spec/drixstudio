@@ -247,10 +247,12 @@ function computePeaks(buffer: AudioBuffer, bars = 180): number[] {
 
 export function AudioStudioClient({
   assets,
-  initialProjectId
+  initialProjectId,
+  initialSampleRate
 }: {
   assets: StudioAudioAsset[];
   initialProjectId?: string;
+  initialSampleRate: ExportSampleRate;
 }) {
   const [selectedAssetId, setSelectedAssetId] = useState(
     () => assets.find(a => a.project_id === initialProjectId)?.id ?? assets[0]?.id ?? ""
@@ -324,7 +326,7 @@ export function AudioStudioClient({
 
   // Export & Reference
   const [exportBitDepth, setExportBitDepth] = useState<WavBitDepth>(24);
-  const [exportSampleRate, setExportSampleRate] = useState<ExportSampleRate>(48000);
+  const [exportSampleRate, setExportSampleRate] = useState<ExportSampleRate>(initialSampleRate);
   const [exporting, setExporting] = useState(false);
   const [savingToProject, setSavingToProject] = useState(false);
   const [status, setStatus] = useState("Load a project track, import audio, or record from your microphone to begin mastering.");
