@@ -7,10 +7,9 @@ const DEFAULTS = {
   defaultAspect: "16:9",
   defaultSampleRate: 48000,
   autosaveSeconds: 15,
-  hardwareAccel: true,
-  emailRenderDone: true,
-  emailTeamComments: true,
-  emailProductUpdates: false
+  notifyRenderDone: true,
+  notifyTeamComments: true,
+  notifyProductUpdates: false
 };
 
 function normalize(value: unknown) {
@@ -21,10 +20,9 @@ function normalize(value: unknown) {
     defaultAspect: ["16:9", "9:16", "4:5", "1:1"].includes(String(raw.defaultAspect)) ? raw.defaultAspect : DEFAULTS.defaultAspect,
     defaultSampleRate: [44100, 48000, 96000].includes(Number(raw.defaultSampleRate)) ? Number(raw.defaultSampleRate) : DEFAULTS.defaultSampleRate,
     autosaveSeconds: Math.max(5, Math.min(120, Math.round(Number(raw.autosaveSeconds) || DEFAULTS.autosaveSeconds))),
-    hardwareAccel: raw.hardwareAccel !== false,
-    emailRenderDone: raw.emailRenderDone !== false,
-    emailTeamComments: raw.emailTeamComments !== false,
-    emailProductUpdates: raw.emailProductUpdates === true
+    notifyRenderDone: raw.notifyRenderDone !== false,
+    notifyTeamComments: raw.notifyTeamComments !== false,
+    notifyProductUpdates: raw.notifyProductUpdates === true
   };
 }
 
