@@ -85,7 +85,13 @@ Billing & Usage displays usage and entitlements. Check the account's current pla
 
 ## 13. Desktop application
 
-The desktop app is an Electron shell around the DRIX STUDIO workspace. It adds a native window and application menu, desktop shortcuts, camera/microphone/display permissions and native RTMP/RTSP/NDI bridges where dependencies are installed.
+DRIX STUDIO Desktop 1.3.0 is an Electron application with a bundled standalone Next.js production server. A packaged installer includes the workspace runtime and static assets, so end users do not need the source repository, a separate Node.js installation or a development server.
+
+### First launch
+
+On first launch, a native welcome dialog lets you choose a local workspace folder or continue. The folder is saved in the Electron user-data directory and appears under **File → Recent Workspace Folders**. These are local folder shortcuts; cloud Projects remain managed by the signed-in workspace.
+
+Open **Help → Open Complete User Guide** or press **F1** for the searchable in-app guide. The guide's Desktop Workspace Manager lets you add local folders, reopen recent folders, choose local media, set launch-at-login and update-check preferences, and manually check for updates.
 
 ### Windows development setup
 
@@ -95,22 +101,44 @@ The desktop app is an Electron shell around the DRIX STUDIO workspace. It adds a
 4. Install desktop dependencies: `npm --prefix desktop install`.
 5. Start the web workspace in terminal one: `npm run dev`.
 6. Start Electron in terminal two: `npm run desktop:dev`.
-7. Keep the web server terminal open while using the desktop app.
 
-The default local address is `http://localhost:4000`. The wrapper can point at an approved hosted workspace by setting `DRIX_STUDIO_URL` before launch. The current wrapper is not a self-contained offline editing stack: sign-in, projects, storage and cloud renders still rely on the configured web/backend services. A portable Electron executable by itself does not bundle a complete local Next.js and Supabase environment.
+The default development address is `http://localhost:4000`. Set `DRIX_STUDIO_URL` before launch to use an approved hosted workspace instead.
 
-### Packaging
+### Build a standalone installer
 
-- Windows portable executable: `npm run desktop:build:win`.
-- Windows installer: from `desktop`, run `npm run dist:win-installer`.
-- macOS DMG: from `desktop`, run `npm run dist:mac`.
-- Linux AppImage: from `desktop`, run `npm run dist:linux`.
+From the repository root, run:
 
-NDI builds require the official NDI SDK and platform build tools. Test packaged camera, microphone, OAuth and display-capture flows on real devices before release.
+```powershell
+npm install
+npm install --prefix desktop
+npm run desktop:package
+```
 
-### Desktop troubleshooting
+This runs the production build, assembles the standalone Next.js server and packages a Windows x64 portable executable. For the Windows NSIS installer use `npm run desktop:release:win`.
 
-If the window stays on the splash screen, check that port 4000 is serving the app or that `DRIX_STUDIO_URL` is set correctly. If a camera or microphone is unavailable, check operating-system privacy permissions and the selected device. If RTMP/RTSP does not start, verify FFmpeg is installed and discoverable. If NDI is unavailable, verify the native helper and runtime.
+On the matching operating system, macOS packaging uses `npm run build`, `npm run desktop:prepare`, then `npm --prefix desktop run dist:mac`. Linux packaging uses the same preparation steps followed by `npm --prefix desktop run dist:linux`.
+
+### Standalone architecture and service requirements
+
+Next.js standalone output is copied into Electron resources as `app-server`. The packaged Electron process starts `app-server/server.js` with its embedded Node runtime. The installer therefore contains the app runtime, but it is not an offline backend: authentication, cloud project records, private storage, cloud rendering and social provider APIs still require network access and configured Supabase/services. Public Supabase URL and anon key values must be available during the build. Never embed service-role keys, provider secrets or stream keys in a desktop build.
+
+### Updates, crash recovery and signing
+
+Packaged releases use `electron-updater` with GitHub Releases metadata. Users can check updates from the Help menu or the in-app desktop panel. Update delivery works only after a compatible release and metadata are published.
+
+The app records renderer crash events in its user-data directory and displays a recovery prompt. Local desktop preferences and recent folder paths are retained; this does not guarantee recovery of unsaved edits in the web editor. Save production work regularly.
+
+For signed releases, configure GitHub Actions secrets for the Windows PFX certificate, macOS Developer ID certificate and Apple notarization credentials. Without those certificates, installers may be generated but will be unsigned and may trigger operating-system security warnings. Signing credentials must never be committed to source control.
+
+### Troubleshooting
+
+- **Packaged app cannot start:** verify that the installer includes `resources/app-server/server.js` and the release build ran `desktop:prepare`.
+- **Workspace cannot connect:** check the local server startup and port 4000, or the configured `DRIX_STUDIO_URL`.
+- **Sign-in fails:** verify the build-time Supabase public URL/anon key and auth redirect URLs.
+- **Update check fails:** verify a newer GitHub release and its platform metadata files are published.
+- **Camera/microphone unavailable:** check operating-system privacy permissions and selected hardware.
+- **RTMP/RTSP unavailable:** install FFmpeg and confirm it is discoverable on PATH.
+- **NDI unavailable:** build and package the native sender with the official NDI SDK and install the runtime.
 
 ## 14. Keyboard shortcuts
 
