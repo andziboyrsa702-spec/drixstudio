@@ -43,10 +43,14 @@ let ndiProcess = null;
 const DESKTOP_STATE_FILE = () => path.join(app.getPath("userData"), "desktop-state.json");
 const DEFAULT_DESKTOP_STATE = { setupCompleted: false, recentWorkspaces: [], recentProjects: [], preferences: { launchAtLogin: false, checkForUpdates: true } };
 
+function isValidEditorRoute(route) {
+  return typeof route === "string" && route.startsWith("/editor/") && /^[a-zA-Z0-9_-]+$/.test(route.slice("/editor/".length));
+}
+
 function readDesktopState() {
   try {
     const value = JSON.parse(fs.readFileSync(DESKTOP_STATE_FILE(), "utf8"));
-    return { ...DEFAULT_DESKTOP_STATE, ...value, preferences: { ...DEFAULT_DESKTOP_STATE.preferences, ...(value.preferences || {}) }, recentWorkspaces: Array.isArray(value.recentWorkspaces) ? value.recentWorkspaces.filter(item => typeof item === "string").slice(0, 12) : [], recentProjects: Array.isArray(value.recentProjects) ? value.recentProjects.filter(item => item && typeof item.route === "string" && /^\\/editor\\/[a-zA-Z0-9_-]+$/.test(item.route)).slice(0, 12) : [] };
+    return { ...DEFAULT_DESKTOP_STATE, ...value, preferences: { ...DEFAULT_DESKTOP_STATE.preferences, ...(value.preferences || {}) }, recentWorkspaces: Array.isArray(value.recentWorkspaces) ? value.recentWorkspaces.filter(item => typeof item === "string").slice(0, 12) : [], recentProjects: Array.isArray(value.recentProjects) ? value.recentProjects.filter(item => item && typeof item.route === "string" && isValidEditorRoute(item.route)).slice(0, 12) : [] };
   } catch { return { ...DEFAULT_DESKTOP_STATE, preferences: { ...DEFAULT_DESKTOP_STATE.preferences }, recentWorkspaces: [], recentProjects: [] }; }
 }
 
