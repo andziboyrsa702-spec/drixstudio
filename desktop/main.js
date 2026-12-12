@@ -145,6 +145,7 @@ async function createMainWindow() {
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
+      additionalArguments: [`--drix-trusted-origin=${new URL(TARGET_URL).origin}`],
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false
