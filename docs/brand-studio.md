@@ -14,9 +14,9 @@ The Brand Library at `/brand` is being upgraded into a cloud-backed identity wor
 - One-time migration of legacy `drix_brand_kits_v1` browser data into cloud brand records.
 
 ## Database rollout
-Apply `supabase/migrations/20261212000100_brand_library_platform.sql` to the intended Supabase project before deploying this UI. The migration adds `brand_kits`, `brand_kit_versions` and `brand_graphic_templates`, enables RLS and restricts records to their owner. Project-linked identities additionally require owner/editor project access.
+The migration is recorded on the connected DRIX Supabase project as version `20261212104224` and the three tables were verified with RLS enabled. The source file is `supabase/migrations/20261212104224_brand_library_platform.sql`. The migration adds `brand_kits`, `brand_kit_versions` and `brand_graphic_templates`, enables RLS and restricts records to their owner. Project-linked identities additionally require owner/editor project access.
 
-The migration has been committed as source but has **not** been applied to a live Supabase project in this change. Use the repository's normal Supabase CLI migration workflow after confirming the target project and reviewing the SQL.
+The additive migration was applied to the connected DRIX Supabase project and verified through the database table catalogue. Keep the filename timestamp aligned with the recorded remote migration version so future `supabase db push` operations do not attempt to reapply it.
 
 ## Current boundaries
 - Approval states and revision history are functional for the identity owner. Delegated reviewers, invitations and per-member permissions are not yet implemented.
