@@ -61,7 +61,7 @@ export function DesktopWorkspacePanel() {
   const chooseMedia = async () => {
     if (!api) return;
     const result = await api.chooseMediaFiles();
-    setMessage(result.ok ? `${result.files.length} media file(s) selected in the native file picker.` : "Media selection cancelled.");
+    setMessage(result.ok ? `${result.files.length} media file(s) selected. Import them into a project using Media Library upload.` : "Media selection cancelled.");
   };
   const updatePreference = async (key: "launchAtLogin" | "checkForUpdates", value: boolean) => {
     if (!api || !data) return;
@@ -92,7 +92,7 @@ export function DesktopWorkspacePanel() {
       </div>
       <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => void chooseMedia()} className="rounded-md border border-[#414958] px-3 py-2 text-xs text-[#dce2eb] hover:bg-white/5">Choose local media</button><button type="button" onClick={() => void api.checkForUpdates().then(result => setMessage(result.ok ? `Update check started${result.version ? `: ${result.version}` : ""}.` : result.error || "Update check unavailable."))} className="rounded-md border border-[#414958] px-3 py-2 text-xs text-[#dce2eb] hover:bg-white/5">Check for updates</button></div>
       <div className="mt-4 space-y-3 border-t border-[#303846] pt-4">
-        <label className="flex items-center justify-between gap-4 text-sm text-[#cbd2dd]"><span>Launch DRIX STUDIO when I sign in</span><input type="checkbox" checked={data?.state.preferences.launchAtLogin ?? false} onChange={event => void updatePreference("launchAtLogin", event.target.checked)} /></label>
+        <label className="flex items-center justify-between gap-4 text-sm text-[#cbd2dd]"><span>Launch DRIX STUDIO when I sign in (Windows/macOS)</span><input type="checkbox" disabled={data?.platform === "linux"} checked={data?.state.preferences.launchAtLogin ?? false} onChange={event => void updatePreference("launchAtLogin", event.target.checked)} /></label>
         <label className="flex items-center justify-between gap-4 text-sm text-[#cbd2dd]"><span>Check for application updates</span><input type="checkbox" checked={data?.state.preferences.checkForUpdates ?? true} onChange={event => void updatePreference("checkForUpdates", event.target.checked)} /></label>
       </div>
       {message ? <p role="status" className="mt-4 text-xs text-[#e5a0a4]">{message}</p> : null}
