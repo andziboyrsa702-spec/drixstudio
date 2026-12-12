@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatBytes } from "@/lib/timecode";
-import { ArrowDownToLine, BookOpen, Check, Copy, FileImage, FileJson, FileText, History, Image as ImageIcon, Layers3, Palette, Plus, Radio, ShieldCheck, Sparkles, Type, Upload } from "lucide-react";
+import { BookOpen, Check, Copy, FileImage, FileJson, FileText, History, Image as ImageIcon, Layers3, Palette, Plus, Radio, ShieldCheck, Sparkles, Type, Upload } from "lucide-react";
 
 type Status = "draft" | "in_review" | "approved" | "archived";
 type BrandIdentity = {
@@ -195,8 +195,8 @@ export function BrandStudioClient({ projects, initialLogos, initialKits, initial
       const supabase=createClient();const nextVersion=active.version+1;
       const {error}=await supabase.from("brand_kits").update({
         name:active.name,description:active.description,status:active.status,identity_data:active.identity,
-        version:nextVersion,project_id:active.project_id,updated_at:new Date().toISOString()
-      }).eq("id",active.id).eq("owner_id",userId);
+        version:nextVersion,project_id:active.project_id,review_note:active.review_note,updated_at:new Date().toISOString()
+      }).eq("id",active.id).eq("owner_id",userId).select("id").single();
       if(error)throw error;
       const updated={...active,version:nextVersion};setKits(current=>current.map(k=>k.id===active.id?updated:k));
       const {data:history}=await supabase.from("brand_kit_versions").select("id,brand_kit_id,version,snapshot,created_at").eq("brand_kit_id",active.id).order("created_at",{ascending:false}).limit(50);
