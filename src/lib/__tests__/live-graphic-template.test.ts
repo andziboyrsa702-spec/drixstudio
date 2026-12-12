@@ -19,6 +19,8 @@ const template: LiveGraphicTemplate = {
   showLogo: true,
   showEyebrow: true,
   showSubtitle: true,
+  showTicker: true,
+  tickerText: "Latest news · Live updates",
   titleScale: 100,
   titleY: 760,
   animation: "slide-up",
@@ -65,6 +67,7 @@ test("live graphic draw lifecycle includes the exit animation window", () => {
   } as unknown as CanvasRenderingContext2D;
   const active: LiveGraphicCommand = { active: true, template, changedAt: 1_000 };
   assert.equal(drawLiveGraphicTemplate(context, active, 1920, 1080, 1_100), true);
+  assert.ok(calls.includes("save"));
   const exiting: LiveGraphicCommand = { active: false, template, changedAt: 2_000 };
   assert.equal(drawLiveGraphicTemplate(context, exiting, 1920, 1080, 2_100), true);
   assert.equal(drawLiveGraphicTemplate(context, exiting, 1920, 1080, 2_700), false);
