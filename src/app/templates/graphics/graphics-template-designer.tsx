@@ -165,6 +165,15 @@ export function GraphicsTemplateDesigner() {
         setKits(parsed);
         if (parsed[0]) setActiveKitId(parsed[0].id);
       }
+      const handoffRaw = localStorage.getItem("drix_graphic_template_handoff_v1");
+      if (handoffRaw) {
+        const handoff = JSON.parse(handoffRaw) as GraphicDesign;
+        if (handoff && typeof handoff.title === "string" && typeof handoff.variant === "string") {
+          setDesign(handoff);
+          setStatus(`Opened brand-linked template: ${handoff.name}`);
+        }
+        localStorage.removeItem("drix_graphic_template_handoff_v1");
+      }
     } catch { setStatus("Some saved browser data could not be loaded."); }
   }, []);
 
