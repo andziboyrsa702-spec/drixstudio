@@ -20,13 +20,16 @@ export default async function BrandPage() {
       .limit(250),
     supabase.from("brand_kits")
       .select("id, name, description, status, version, project_id, identity_data, review_note")
+      .eq("owner_id", user.id)
       .order("updated_at", { ascending: false }),
     supabase.from("brand_graphic_templates")
       .select("id, name, category, template_data, is_favorite, brand_kit_id")
+      .eq("owner_id", user.id)
       .order("updated_at", { ascending: false })
       .limit(200),
     supabase.from("brand_kit_versions")
       .select("id, brand_kit_id, version, snapshot, created_at")
+      .eq("owner_id", user.id)
       .order("created_at", { ascending: false })
       .limit(100)
   ]);
