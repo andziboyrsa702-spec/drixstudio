@@ -2,6 +2,7 @@ const {
   app,
   BrowserWindow,
   Menu,
+  dialog,
   desktopCapturer,
   ipcMain,
   session,
@@ -217,9 +218,41 @@ async function createMainWindow() {
         return;
       }
       desktopCapturer
-        .getSources({ types: ["screen", "window"] })
-        .then(sources => {
-          callback(sources.length ? { video: sources[0], audio: "loopback" } : {});
+        .getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } })
+        .then(async sources => {
+          if (!sources.length || !mainWindow || mainWindow.isDestroyed()) {
+            callback({});
+            return;
+          }
+
+          // Never silently capture the first display. Require an explicit,
+          // visible user choice for every getDisplayMedia request.
+          const labels = sources.map((source, index) => {
+            const kind = source.id.startsWith("screen:") ? "Screen" : "Window";
+            return String(index + 1) + ". " + kind + ": " + source.name;
+          });
+          const result = await dialog.showMessageBox(mainWindow, {
+            type: "question",
+            title: "Choose what to share",
+            message: "Select the screen or window you want DRIX STUDIO to capture.",
+            detail: "Only the source you select will be shared. Choose Cancel to stop screen sharing.",
+            buttons: [...labels, "Cancel"],
+            cancelId: labels.length,
+            defaultId: 0,
+            noLink: true
+          });
+          const selectedIndex = result.response;
+          const selectedSource = Number.isInteger(selectedIndex) &&
+            selectedIndex >= 0 && selectedIndex < sources.length
+            ? sources[selectedIndex]
+            : null;
+          if (!selectedSource) {
+            callback({});
+            return;
+          }
+          callback(request?.audioRequested
+            ? { video: selectedSource, audio: "loopback" }
+            : { video: selectedSource });
         })
         .catch(() => callback({}));
     });
