@@ -157,7 +157,10 @@ function buildStudioMenu(win) {
         { label: "Projects", accelerator: "CmdOrCtrl+2", click: () => go("/projects") },
         { label: "Media Library", accelerator: "CmdOrCtrl+3", click: () => go("/media") },
         { label: "Open Local Workspace Folder…", click: () => void chooseWorkspaceFolder() },
-        { label: "Open Local Media…", click: async () => { const result = await dialog.showOpenDialog(win, { title: "Select local media", properties: ["openFile", "multiSelections"], filters: [{ name: "Media", extensions: ["mp4","mov","mkv","webm","mp3","wav","m4a","aac","flac","png","jpg","jpeg","webp"] }] }); if (!result.canceled) void shell.openPath(path.dirname(result.filePaths[0])); } },
+        { label: "Recent Workspace Folders", submenu: (() => {
+          const recent = readDesktopState().recentWorkspaces;
+          return recent.length ? recent.map(folder => ({ label: path.basename(folder) || folder, toolTip: folder, click: () => { if (fs.existsSync(folder)) { addRecentWorkspace(folder); void shell.openPath(folder); } else void dialog.showMessageBox(win, { type: "warning", message: "That workspace folder is no longer available.", detail: folder }); } })) : [{ label: "No recent folders", enabled: false }];
+        })() },
         { label: "Templates", click: () => go("/templates") },
         { label: "Team Workspace", click: () => go("/team") },
         { label: "Settings", click: () => go("/settings") },
