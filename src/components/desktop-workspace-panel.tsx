@@ -16,6 +16,7 @@ type DesktopApi = {
   getDesktopState: () => Promise<{ ok: boolean; state: DesktopState["state"]; appVersion: string; platform: string }>;
   chooseWorkspaceFolder: () => Promise<{ ok: boolean; folder?: string; state?: DesktopState["state"] }>;
   openLocalFolder: (folder: string) => Promise<{ ok: boolean; error?: string }>;
+  openRecentProject: (route: string) => Promise<{ ok: boolean; error?: string }>;
   chooseMediaFiles: () => Promise<{ ok: boolean; files: string[] }>;
   updatePreferences: (preferences: Partial<DesktopState["state"]["preferences"]>) => Promise<{ ok: boolean; state?: DesktopState["state"] }>;
   checkForUpdates: () => Promise<{ ok: boolean; version?: string | null; error?: string }>;
@@ -32,8 +33,8 @@ export function DesktopWorkspacePanel() {
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
-    const api = window.drixDesktop;
-    if (!api?.isDesktop) return;
+    const desktop = window.drixDesktop;
+    if (!desktop?.isDesktop) return;
     setIsDesktop(true);
     void desktop.getDesktopState().then(result => {
       if (result.ok) setData({ appVersion: result.appVersion, platform: result.platform, state: result.state });
