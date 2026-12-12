@@ -386,7 +386,7 @@ ipcMain.handle("drix:start-rtmp-destinations", async (_evt, destinations, option
 
   await Promise.all(destinations.map(item => new Promise(resolve => {
     const args = [
-      "-hide_banner", "-loglevel", "warning", "-stats_period", "2",
+      "-hide_banner", "-loglevel", "warning", "-progress", "pipe:2", "-stats_period", "2",
       "-fflags", "+genpts", "-f", "webm", "-i", "pipe:0",
       "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
       "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
