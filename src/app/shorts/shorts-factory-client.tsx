@@ -104,7 +104,7 @@ export function ShortsFactoryClient({
   const [captionBg, setCaptionBg] = useState(true);
   const [captionFontSize, setCaptionFontSize] = useState(22);
 
-  // Direct Baked Export State
+  // Durable FFmpeg worker render state
   const [rendering, setRendering] = useState(false);
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderLabel, setRenderLabel] = useState("");
@@ -117,7 +117,7 @@ export function ShortsFactoryClient({
   } | null>(null);
 
   const [statusMsg, setStatusMsg] = useState(
-    "Scan source audio energy peaks or mark custom highlights to generate and export vertical shorts."
+    "Choose a source video, transcribe it to rank meaningful moments, or mark a custom highlight. Candidates autosave to your project."
   );
 
   const activeCandidate = candidates.find(c => c.id === activeCandId) ?? candidates[0] ?? null;
@@ -613,7 +613,7 @@ export function ShortsFactoryClient({
 
       {/* MAIN WORKSPACE */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_1fr_340px]">
-        {/* LEFT: VIRAL HIGHLIGHT CANDIDATES */}
+        {/* LEFT: RANKED HIGHLIGHT CANDIDATES */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
           <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2.5">
             <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
@@ -630,7 +630,7 @@ export function ShortsFactoryClient({
                 <Film className="h-7 w-7 text-[#454545]" />
                 <p className="text-[12.5px] font-medium text-[#d4d4d4]">No highlight clips yet</p>
                 <p className="text-[11.5px] text-[#7a7a7a]">
-                  Click <strong>Auto-Detect Highlights</strong> to scan audio energy peaks, or scrub
+                  Click <strong>Auto-Detect Highlights</strong> to transcribe and rank meaningful moments. If transcription is unavailable, the audio-energy fallback runs instead, or scrub
                   and click <strong>Mark Highlight</strong>.
                 </p>
               </div>
