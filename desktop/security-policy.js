@@ -39,6 +39,10 @@ function isAllowedAppNavigation(candidate, targetUrl, supabaseUrl) {
   return isTrustedAppUrl(candidate, targetUrl) || isAllowedAuthUrl(candidate, supabaseUrl);
 }
 
+function isSafeExternalUrl(candidate) {
+  return !!parsedUrl(candidate);
+}
+
 function isAllowedMediaPermission(permission, requestingUrl, targetUrl) {
   return TRUSTED_PERMISSIONS.has(permission) && isTrustedAppUrl(requestingUrl, targetUrl);
 }
@@ -47,5 +51,6 @@ module.exports = {
   isTrustedAppUrl,
   isAllowedAuthUrl,
   isAllowedAppNavigation,
-  isAllowedMediaPermission
+  isAllowedMediaPermission,
+  isSafeExternalUrl
 };
