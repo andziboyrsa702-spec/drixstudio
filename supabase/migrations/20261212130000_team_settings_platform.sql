@@ -209,17 +209,13 @@ begin
     end if;
     entity_name := 'project_invitation';
   elsif tg_table_name = 'render_jobs' then
-    if tg_op = 'INSERT' then
-      target_project := new.project_id; entity_key := new.id::text;
-      event_name := 'render.queued'; event_summary := 'A cloud export was queued';
-      event_meta := jsonb_build_object('status', new.status);
-    elsif tg_op = 'UPDATE' and old.status is distinct from new.status then
-      target_project := new.project_id; entity_key := new.id::text;
-      event_name := 'render.status_changed'; event_summary := 'A cloud export status changed';
-      event_meta := jsonb_build_object('from', old.status, 'to', new.status, 'progress', new.progress);
-    else
+    if tg_op <> 'UPDATE' or old.status is not distinct from new.status or new.status not in ('succeeded','failed') then
       if tg_op = 'DELETE' then return old; else return new; end if;
     end if;
+    target_project := new.project_id; target_actor := new.created_by; entity_key := new.id::text;
+    event_name := case when new.status = 'succeeded' then 'render.completed' else 'render.failed' end;
+    event_summary := case when new.status = 'succeeded' then 'A cloud export finished successfully' else 'A cloud export failed' end;
+    event_meta := jsonb_build_object('from', old.status, 'to', new.status, 'progress', new.progress);
     entity_name := 'render_job';
   elsif tg_table_name = 'project_reviews' then
     if tg_op = 'INSERT' then
@@ -245,7 +241,8 @@ begin
   select distinct recipient_id, target_project, event_name, event_summary,
     case when event_name = 'invitation.created' then 'A new collaborator invitation is pending.'
          when event_name = 'review.created' then 'A teammate added a review note.'
-         when event_name = 'render.status_changed' then 'Your cloud export status is now ' || coalesce(event_meta ->> 'to', 'updated') || '.'
+         when event_name = 'render.completed' then 'Your cloud export is ready.'
+         when event_name = 'render.failed' then 'Your cloud export needs attention.'
          else event_summary end,
     '/team'
   from (
