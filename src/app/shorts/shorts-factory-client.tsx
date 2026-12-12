@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
@@ -13,21 +12,18 @@ import {
   Pause,
   Play,
   Plus,
-  Save,
   Scissors,
   Sparkles,
   Trash2,
   X
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { exportToSRT, formatDuration } from "@/lib/timecode";
 import { buildTranscriptHighlights, type TranscriptSegment } from "@/lib/shorts-engine";
 import {
   buildVideoFilterCss,
   COLOR_PRESETS,
   DEFAULT_COLOR_GRADE,
-  type AspectRatio,
-  type SavedTimelineItem
+  type AspectRatio
 } from "@/lib/types";
 
 export type ShortsSourceVideo = {
@@ -80,7 +76,6 @@ export function ShortsFactoryClient({
   assets: ShortsFactoryAsset[];
   initialProjectId?: string;
 }) {
-  const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const [projectId, setProjectId] = useState(initialProjectId || projects[0]?.id || "");
@@ -99,7 +94,6 @@ export function ShortsFactoryClient({
   const [candidatesHydrated, setCandidatesHydrated] = useState(false);
   const [activeCandId, setActiveCandId] = useState<string>("");
   const [scanning, setScanning] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -419,8 +413,8 @@ export function ShortsFactoryClient({
       hook: "Opening title",
       start,
       end: Math.max(end, start + 3),
-      energyScore: 100,
-      status: "approved",
+      energyScore: 0,
+      status: "pending",
       panX: 0,
       zoom: 120,
       speed: 1,
@@ -479,69 +473,6 @@ export function ShortsFactoryClient({
   }
 
 
-  async function saveApprovedToEditor() {
-    if (!activeVideo || !projectId) return;
-    const chosen = candidates.filter(c => c.status === "approved");
-    const list = chosen.length > 0 ? chosen : activeCandidate ? [activeCandidate] : [];
-    if (!list.length) {
-      setStatusMsg("Approve or mark at least one short clip first.");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const supabase = createClient();
-      const {
-        data: { user }
-      } = await supabase.auth.getUser();
-
-      const timeline: SavedTimelineItem[] = list.map((clip, idx) => ({
-        assetId: activeVideo.id,
-        trimStart: clip.start,
-        trimEnd: Math.max(clip.end, clip.start + 0.5),
-        label: clip.title,
-        speed: clip.speed || 1,
-        transform: {
-          scale: clip.zoom,
-          x: clip.panX,
-          y: 0,
-          rotation: 0,
-          opacity: 100,
-          flipH: false
-        },
-        ...(idx === 0
-          ? {
-              sequenceMeta: {
-                aspectRatio: aspect,
-                captions: [
-                  {
-                    id: crypto.randomUUID(),
-                    start: 0,
-                    end: Math.min(5, clip.end - clip.start),
-                    speaker: "",
-                    text: clip.hook
-                  }
-                ]
-              }
-            }
-          : {})
-      }));
-
-      const { error } = await supabase.from("edit_sessions").upsert(
-        {
-          project_id: projectId,
-          timeline,
-          updated_by: user?.id
-        },
-        { onConflict: "project_id" }
-      );
-      if (error) throw error;
-      router.push(`/editor/${projectId}`);
-    } catch (err) {
-      setStatusMsg(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
-      setSaving(false);
-    }
-  }
 
   const aspectFrame: Record<AspectRatio, string> = {
     "9:16": "aspect-[9/16] w-[260px]",
@@ -643,15 +574,7 @@ export function ShortsFactoryClient({
             ))}
           </div>
 
-          <button
-            type="button"
-            disabled={!activeVideo || saving}
-            onClick={() => void saveApprovedToEditor()}
-            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] text-white disabled:opacity-40 cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? "Opening…" : "Send to Video Editor"}
-          </button>
+          <span className="rounded border border-[#30394a] px-2.5 py-1.5 text-[10px] text-[#8e9aae]">Autosave enabled</span>
         </div>
       </div>
 
