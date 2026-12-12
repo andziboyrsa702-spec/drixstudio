@@ -130,6 +130,9 @@ export function LiveStudioClient({
   // Recording & Project Save
   const [recording, setRecording] = useState(false);
   const [rtmpOutputUrl, setRtmpOutputUrl] = useState("");
+  const [rtmpOutputUrl2, setRtmpOutputUrl2] = useState("");
+  const [rtmpOutputUrl3, setRtmpOutputUrl3] = useState("");
+  const [rtmpDestinationStatuses, setRtmpDestinationStatuses] = useState<Record<string, { state: string; detail: string }>>({});
   const [rtmpOutputLive, setRtmpOutputLive] = useState(false);
   const [rtmpOutputStarting, setRtmpOutputStarting] = useState(false);
   const [rtmpConnectionState, setRtmpConnectionState] = useState("standby");
