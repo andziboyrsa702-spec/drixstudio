@@ -1,6 +1,6 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { SettingsClient } from "./settings-client";
+import { SettingsClient, type StudioPrefs } from "./settings-client";
 
 const DEFAULT_PREFERENCES = {
   defaultResolution: "1080p" as const,
@@ -35,12 +35,11 @@ export default async function SettingsPage({ searchParams }: Props) {
   const rawPrefs = preferenceRow?.preferences && typeof preferenceRow.preferences === "object"
     ? preferenceRow.preferences as Record<string, unknown>
     : {};
-  const initialPreferences = { ...DEFAULT_PREFERENCES, ...rawPrefs };
+  const initialPreferences = { ...DEFAULT_PREFERENCES, ...rawPrefs } as StudioPrefs;
 
   return (
     <StudioShell userEmail={user.email ?? ""} displayName={displayName} sectionTitle="Account & Studio Settings" sectionSubtitle="Identity, security, production defaults and workspace preferences">
       <SettingsClient
-        userId={user.id}
         email={user.email ?? ""}
         providers={providers}
         initialPreferences={initialPreferences}
