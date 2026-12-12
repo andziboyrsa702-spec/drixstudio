@@ -1,6 +1,6 @@
 {
   "name": "drix-studio-desktop",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "DRIX STUDIO Desktop — Professional Video Editing, Audio Engineering & Live Broadcast Suite",
   "main": "main.js",
   "private": true,
@@ -8,18 +8,20 @@
     "start": "electron .",
     "dist:win": "electron-builder --win portable --x64",
     "dist:win-installer": "electron-builder --win nsis --x64",
-    "dist:mac": "electron-builder --mac dmg",
-    "dist:linux": "electron-builder --linux AppImage",
+    "dist:mac": "electron-builder --mac dmg zip",
+    "dist:linux": "electron-builder --linux AppImage deb",
     "build:ndi:win": "cmake -S native/ndi -B native/ndi/build -DNDI_SDK_DIR=\"%NDI_SDK_DIR%\" -A x64 && cmake --build native/ndi/build --config Release",
     "dist:win:ndi": "npm run build:ndi:win && electron-builder --win portable --x64",
     "build:ndi:mac": "cmake -S native/ndi -B native/ndi/build -DNDI_SDK_DIR=\"$NDI_SDK_DIR\" && cmake --build native/ndi/build --config Release",
     "build:ndi:linux": "cmake -S native/ndi -B native/ndi/build -DNDI_SDK_DIR=\"$NDI_SDK_DIR\" && cmake --build native/ndi/build --config Release",
     "dist:mac:ndi": "npm run build:ndi:mac && electron-builder --mac dmg",
-    "dist:linux:ndi": "npm run build:ndi:linux && electron-builder --linux AppImage"
+    "dist:linux:ndi": "npm run build:ndi:linux && electron-builder --linux AppImage",
+    "dist:all": "electron-builder --win portable nsis --mac dmg zip --linux AppImage deb"
   },
   "devDependencies": {
     "electron": "^35.1.5",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "electron-updater": "^6.6.2"
   },
   "build": {
     "appId": "com.drixstudio.desktop",
@@ -53,9 +55,55 @@
     },
     "extraResources": [
       {
+        "from": "../.next/standalone",
+        "to": "app-server",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../.next/static",
+        "to": "app-server/.next/static",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../public",
+        "to": "app-server/public",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
         "from": "native/bin",
-        "to": "ndi"
+        "to": "ndi",
+        "filter": [
+          "**/*"
+        ]
       }
-    ]
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "andziboyrsa702-spec",
+        "repo": "drixstudio",
+        "releaseType": "release"
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.video"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "AudioVideo"
+    }
   }
 }
