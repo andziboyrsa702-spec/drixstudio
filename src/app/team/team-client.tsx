@@ -11,6 +11,7 @@ export type TeamProjectItem = { id: string; name: string; isOwner: boolean; upda
 type ReviewNote = { id: string; author_id: string; time_seconds: number; body: string; status: "open" | "resolved"; resolved_by: string | null; resolved_at: string | null; created_at: string };
 type Invitation = { id: string; invited_email: string; role: "editor" | "viewer"; expires_at: string; accepted_at: string | null; revoked_at: string | null; created_at: string };
 type ActivityItem = { id: number; actor_id: string | null; event_type: string; summary: string; created_at: string };
+type NotificationItem = { id: string; title: string; body: string; href: string | null; read_at: string | null; created_at: string };
 
 function formatTime(seconds: number) {
   const value = Math.max(0, Math.floor(seconds));
@@ -26,6 +27,7 @@ export function TeamWorkspaceClient({ projects, currentUserEmail }: { projects: 
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [notes, setNotes] = useState<ReviewNote[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [noteText, setNoteText] = useState("");
   const [noteTime, setNoteTime] = useState("00:00:00");
   const [error, setError] = useState("");
@@ -43,6 +45,7 @@ export function TeamWorkspaceClient({ projects, currentUserEmail }: { projects: 
       if (!reviewResponse.ok) throw new Error(reviewData.error || "Could not load team activity.");
       setNotes(reviewData.notes ?? []);
       setActivity(reviewData.activity ?? []);
+      setNotifications(reviewData.notifications ?? []);
       const inviteResponse = await fetch(`/api/team/invitations?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
       const inviteData = await inviteResponse.json();
       if (inviteResponse.ok) setInvitations(inviteData.invitations ?? []);
@@ -53,6 +56,13 @@ export function TeamWorkspaceClient({ projects, currentUserEmail }: { projects: 
   }, []);
 
   useEffect(() => { void loadProjectData(selectedProjectId); }, [selectedProjectId, loadProjectData]);
+
+  async function markNotificationRead(id: string) {
+    const supabase = createClient();
+    const { error: readError } = await supabase.from("user_notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
+    if (readError) { setError("Could not update notification state."); return; }
+    setNotifications(prev => prev.map(item => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
+  }
 
   async function inviteCollaborator(event: React.FormEvent) {
     event.preventDefault(); if (!selectedProject) return;
@@ -194,6 +204,17 @@ export function TeamWorkspaceClient({ projects, currentUserEmail }: { projects: 
           </div>
         </section>
       </div>
+
+      <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-5">
+        <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold text-white">Your in-app notifications</h3><span className="text-[10px] text-[#7e8795]">{notifications.filter(item => !item.read_at).length} unread</span></div>
+        <div className="space-y-2">
+          {notifications.slice(0, 8).map(item => <div key={item.id} className={`flex items-start justify-between gap-3 rounded border px-3 py-2.5 ${item.read_at ? "border-[#29303c] bg-[#171c24]" : "border-[#4a3540] bg-[#211b24]"}`}>
+            <div className="min-w-0"><div className="text-xs font-medium text-white">{item.title}</div><div className="mt-1 text-[11px] text-[#929aa7]">{item.body}</div><div className="mt-1 text-[10px] text-[#707987]">{formatRelativeDate(item.created_at)}</div></div>
+            {!item.read_at && <button type="button" onClick={() => void markNotificationRead(item.id)} className="shrink-0 text-[10px] text-[#e0a2a6]">Mark read</button>}
+          </div>)}
+          {!notifications.length && <p className="py-3 text-xs text-[#818b99]">No notifications yet. Team review and export events will appear here.</p>}
+        </div>
+      </section>
 
       <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-5">
         <div className="mb-3 flex items-center gap-2"><Activity className="h-4 w-4 text-[#9ca4b1]"/><h3 className="text-sm font-semibold text-white">Project audit trail</h3><span className="ml-auto text-[10px] text-[#7e8795]">Append-only · latest 30 events</span></div>
