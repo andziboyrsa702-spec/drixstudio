@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+const trustedOriginArg = process.argv.find(value => value.startsWith("--drix-trusted-origin="));
+const trustedOrigin = trustedOriginArg?.slice("--drix-trusted-origin=".length);
+let currentOrigin = "";
+try { currentOrigin = window.location.origin; } catch {}
+if (trustedOrigin && currentOrigin === trustedOrigin) {
 contextBridge.exposeInMainWorld("drixDesktop", {
   isDesktop: true,
   platform: process.platform,
@@ -31,3 +36,4 @@ contextBridge.exposeInMainWorld("drixDesktop", {
     return () => ipcRenderer.removeListener("drix:rtmp-status", listener);
   }
 });
+}
