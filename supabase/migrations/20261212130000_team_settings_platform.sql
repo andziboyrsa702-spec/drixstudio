@@ -208,6 +208,19 @@ begin
       if tg_op = 'DELETE' then return old; else return new; end if;
     end if;
     entity_name := 'project_invitation';
+  elsif tg_table_name = 'render_jobs' then
+    if tg_op = 'INSERT' then
+      target_project := new.project_id; entity_key := new.id::text;
+      event_name := 'render.queued'; event_summary := 'A cloud export was queued';
+      event_meta := jsonb_build_object('status', new.status);
+    elsif tg_op = 'UPDATE' and old.status is distinct from new.status then
+      target_project := new.project_id; entity_key := new.id::text;
+      event_name := 'render.status_changed'; event_summary := 'A cloud export status changed';
+      event_meta := jsonb_build_object('from', old.status, 'to', new.status, 'progress', new.progress);
+    else
+      if tg_op = 'DELETE' then return old; else return new; end if;
+    end if;
+    entity_name := 'render_job';
   elsif tg_table_name = 'project_reviews' then
     if tg_op = 'INSERT' then
       target_project := new.project_id; entity_key := new.id::text;
@@ -232,6 +245,7 @@ begin
   select distinct recipient_id, target_project, event_name, event_summary,
     case when event_name = 'invitation.created' then 'A new collaborator invitation is pending.'
          when event_name = 'review.created' then 'A teammate added a review note.'
+         when event_name = 'render.status_changed' then 'Your cloud export status is now ' || coalesce(event_meta ->> 'to', 'updated') || '.'
          else event_summary end,
     '/team'
   from (
@@ -239,7 +253,10 @@ begin
     union
     select p.owner_id from public.projects p where p.id = target_project
   ) recipients
-  where recipient_id is not null and recipient_id <> target_actor;
+  where recipient_id is not null and recipient_id <> target_actor
+    and case when event_name like 'review.%' then coalesce((select up.preferences ->> 'emailTeamComments' from public.user_preferences up where up.user_id = recipient_id), 'true') <> 'false'
+             when event_name like 'render.%' then coalesce((select up.preferences ->> 'emailRenderDone' from public.user_preferences up where up.user_id = recipient_id), 'true') <> 'false'
+             else true end;
 
   if tg_op = 'DELETE' then return old; else return new; end if;
 end;
@@ -254,6 +271,9 @@ create trigger project_invitations_team_audit after insert or update on public.p
 for each row execute function private.record_team_audit_event();
 drop trigger if exists project_reviews_team_audit on public.project_reviews;
 create trigger project_reviews_team_audit after insert or update on public.project_reviews
+for each row execute function private.record_team_audit_event();
+drop trigger if exists render_jobs_team_audit on public.render_jobs;
+create trigger render_jobs_team_audit after insert or update on public.render_jobs
 for each row execute function private.record_team_audit_event();
 
 create or replace function private.set_updated_at()
