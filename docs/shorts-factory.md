@@ -1,0 +1,43 @@
+# DRIX Shorts Factory
+
+## Workflow
+
+1. Choose a project and source video from its private project media.
+2. Run full-recording transcription through the configured Deepgram diarization provider or OpenAI Whisper fallback.
+3. Rank candidate windows using transparent transcript heuristics: emphasis terms, question/curiosity language, sentence completion, speaker interaction and speech density. If transcription is unavailable, the UI falls back to an audio RMS scan and labels those results as audio-only suggestions.
+4. Review, edit, approve or reject each candidate. Candidate timing, hook, captions, scoring signals, reframing and brand/music choices autosave to `public.short_clips`.
+5. Choose a target ratio, focal pan/zoom, colour preset, caption style, optional logo image and optional music track.
+6. Only approved candidates can be queued for export. Each export creates a durable `render_jobs` record; the existing FFmpeg worker renders the MP4 and writes it to the private `project-exports` bucket. The UI reads actual persisted job status and offers a signed download URL only after success.
+
+## Supported candidate data
+
+- Aspect ratios: 9:16, 4:5, 1:1 and 16:9.
+- Target duration: 10–180 seconds.
+- Candidate batch size: 5, 10 or 20.
+- Transcript captions retain diarized speaker labels and relative timestamps; captions can be edited and exported as SRT.
+- Per-candidate reframing: pan X and zoom.
+- Per-candidate colour preset, caption style, image watermark position/scale/opacity and background music volume.
+- Manual highlight marking and audio-energy fallback.
+- Original source media is never modified. Candidate decisions and settings are stored separately.
+
+## Analysis honesty
+
+The current ranking engine is a deterministic, explainable transcript heuristic—not an LLM, a guarantee of virality, or a substitute for editorial review. Audio-only fallback ranks energy windows and does not infer meaning. Deepgram provides speaker diarization when configured; the current crop controls are manual pan/zoom, not computer-vision face tracking.
+
+## Rendering
+
+Approved clips are rendered on the existing worker using the same timeline interchange format as the Video Editor. Captions, image overlays, music tracks, colour grading, transform and aspect ratio are passed through `sequenceMeta`. Export jobs and private output URLs are durable and can be restored after a page reload.
+
+## Operational requirements
+
+- Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` server-side to enable speech analysis. Without either, the UI falls back to browser audio-energy analysis.
+- The FFmpeg worker must be running and connected to the same Supabase project for queued exports to complete.
+- Apply `supabase/migrations/20261212111723_shorts_factory_production.sql` before deploying the updated UI. The migration creates `short_clips`, enables RLS, and limits writes to project owners/editors.
+- The Supabase migration has been applied to the connected DRIX project and the table, indexes, RLS flag and two project-scoped policies were verified.
+
+## Not included in this release
+
+- Automatic face detection / speaker-to-face tracking.
+- Automated thumbnail extraction and title-card / intro / outro animation.
+- Batch multi-clip rendering in one click; approved clips are queued individually.
+- Direct social publishing. Use Publishing Centre only where a real connected integration is configured.
