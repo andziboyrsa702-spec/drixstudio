@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
+import { HelpGuideSearch } from "@/components/help-guide-search";
+import { DesktopWorkspacePanel } from "@/components/desktop-workspace-panel";
 
 const sections = [
   { id: "start", title: "1. Getting started", body: [
@@ -101,13 +103,8 @@ export default async function HelpPage() {
             <Link href="/media" className="rounded-md border border-[#414958] px-4 py-2 text-sm text-[#e5e7eb] hover:bg-white/5">Open Media Library</Link>
           </div>
         </header>
-        <nav aria-label="Guide contents" className="rounded-lg border border-[#2b3340] bg-[#191e26] p-5">
-          <h3 className="mb-3 text-sm font-semibold text-white">Contents</h3>
-          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
-            {sections.map(section => <a key={section.id} href={`#${section.id}`} className="text-sm text-[#aeb8c8] hover:text-white">{section.title}</a>)}
-          </div>
-        </nav>
-        {sections.map(section => (
+        <HelpGuideSearch sections={sections} />
+        <DesktopWorkspacePanel />\n        {sections.map(section => (
           <section id={section.id} key={section.id} className="scroll-mt-20 border-b border-[#2a313d] pb-7">
             <h3 className="text-xl font-semibold text-white">{section.title}</h3>
             <div className="mt-3 max-w-4xl space-y-3">
