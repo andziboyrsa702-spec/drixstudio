@@ -30,7 +30,7 @@ const {
 } = require("./rtmp-retry");
 
 const DEFAULT_PORT = Number(process.env.DRIX_PORT || 4000);
-const TARGET_URL = process.env.DRIX_STUDIO_URL || `http://localhost:${DEFAULT_PORT}`;
+const TARGET_URL = process.env.DRIX_STUDIO_URL || `http://127.0.0.1:${DEFAULT_PORT}`;
 
 let mainWindow = null;
 let serverProcess = null;
