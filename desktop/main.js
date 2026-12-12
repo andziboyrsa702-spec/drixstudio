@@ -363,7 +363,10 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) =
   rtmpWriteBlocked = false;
   rtmpLastError = "";
   rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: Date.now(), lastAt: Date.now(), targetFps: 30 };
-  const profile = RTMP_ENCODER_PROFILES[options?.preset] || RTMP_ENCODER_PROFILES["hd-720p30"];
+  const requestedPreset = options?.preset;
+  const profile = Object.prototype.hasOwnProperty.call(RTMP_ENCODER_PROFILES, requestedPreset)
+    ? RTMP_ENCODER_PROFILES[requestedPreset]
+    : RTMP_ENCODER_PROFILES["hd-720p30"];
   rtmpStats.targetFps = profile.fps;
   return await new Promise(resolve => {
     const child = spawn("ffmpeg", [
