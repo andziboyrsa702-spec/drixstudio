@@ -208,7 +208,17 @@ export function drawBroadcastGraphics(
     ctx.textAlign = "left";
     ctx.fillStyle = "#f1f5f9";
     ctx.font = `600 ${px(16)}px Arial, sans-serif`;
-    ctx.fillText(fitText(ctx, config.tickerText, width - px(190)), px(174), y + tickerHeight / 2);
+    const tickerText = config.tickerText.trim().slice(0, 240) + "   •   ";
+    const tickerCycleWidth = Math.max(px(120), ctx.measureText(tickerText).width);
+    const tickerOffset = (Date.now() / 45) % tickerCycleWidth;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px(160), y, width - px(160), tickerHeight);
+    ctx.clip();
+    for (let x = px(174) - tickerOffset; x < width; x += tickerCycleWidth) {
+      ctx.fillText(tickerText, x, y + tickerHeight / 2);
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
