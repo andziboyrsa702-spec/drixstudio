@@ -12,10 +12,14 @@ const profiles: { id: GraphicsProfile; label: string }[] = [
 
 export function BroadcastGraphicsPanel({
   value,
-  onChange
+  onChange,
+  onTake,
+  onClear
 }: {
   value: BroadcastGraphicsConfig;
   onChange: (next: BroadcastGraphicsConfig) => void;
+  onTake: () => void;
+  onClear: () => void;
 }) {
   const update = (patch: Partial<BroadcastGraphicsConfig>) => onChange({ ...value, ...patch });
   const field = "h-8 min-w-0 w-full rounded border border-[#343d4f] bg-[#10141b] px-2.5 text-[11px] text-white outline-none focus:border-[#7788a8]";
@@ -45,7 +49,7 @@ export function BroadcastGraphicsPanel({
         ))}
       </div>
 
-      {toggle("enabled", "Enable graphics on Program output")}
+      {toggle("enabled", "Enable graphics in Preview")}
       <div className="grid grid-cols-2 gap-2">
         {toggle("lowerThird", "Lower third")}
         {toggle("bug", "Channel bug")}
@@ -107,7 +111,11 @@ export function BroadcastGraphicsPanel({
           <textarea className="min-h-16 w-full resize-y rounded border border-[#343d4f] bg-[#10141b] p-2.5 text-[11px] text-white outline-none focus:border-[#7788a8]" maxLength={240} value={value.tickerText} onChange={event => update({ tickerText: event.target.value })} />
         </label>
       )}
-      <p className="text-[9px] leading-relaxed text-[#778397]">Graphics are composited into the Program canvas, so they appear in the local recording, RTMP output and NDI feed. Preview remains independent until the source is taken.</p>
+      <div className="grid grid-cols-2 gap-2 border-t border-[#2a313f] pt-3">
+        <button type="button" onClick={onTake} disabled={!value.enabled} className="h-9 rounded bg-[#285f4c] px-2 text-[10px] font-bold text-white disabled:opacity-40">TAKE GRAPHICS TO PGM</button>
+        <button type="button" onClick={onClear} className="h-9 rounded border border-[#71383c] px-2 text-[10px] font-bold text-[#ef9a9e]">TAKE OFF AIR</button>
+      </div>
+      <p className="text-[9px] leading-relaxed text-[#778397]">Edit in Preview, then take the graphic layer to Program. Only committed Program graphics enter recording, RTMP and NDI output. Take Off Air clears the live layer without deleting your design.</p>
     </section>
   );
 }
