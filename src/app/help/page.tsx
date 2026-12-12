@@ -82,7 +82,15 @@ const sections = [
     "Desktop studio shortcuts: Ctrl/Cmd + Shift + V opens Video Editor; Ctrl/Cmd + Shift + A opens Audio Studio; Ctrl/Cmd + Shift + L opens Live Studio; Ctrl/Cmd + Shift + P opens Podcast Studio. F1 opens this Help Guide. Press [ to collapse or expand the web workspace sidebar.",
     "Some editing shortcuts are context-sensitive and depend on which editor control has focus. When a shortcut does not work, click the timeline or intended panel and try again. Avoid shortcuts while typing in a text field."
   ]},
-  { id: "troubleshooting", title: "15. Troubleshooting and reliable delivery", body: [
+  { id: "tutorials", title: "15. Quick-start production tutorials", body: [
+    "Tutorial A — Finish a video: create a project, set the delivery format, import footage and audio, place the main shots on V1, trim and split the sequence, add titles and captions, balance the sound, preview the complete timeline, submit an MP4 render and inspect the exported file.",
+    "Tutorial B — Prepare an audio mix: open Audio Studio, select a source, listen for noise and balance issues, apply high-pass filtering only where useful, shape tone with EQ, control dynamics with compression, set gain and pan, check peak meters, then export and listen to the WAV master.",
+    "Tutorial C — Cut a podcast: assign host, guest and wide camera angles, use the angle keys to switch views, choose an Active Speaker or split layout, add speaker lower thirds, review the cut list, then finish titles, captions and audio in the Video Editor.",
+    "Tutorial D — Create a short-form clip: select a long recording, review transcript/highlight suggestions, choose a concise section with enough context, refine in/out points, correct captions and speaker names, set 9:16 framing, apply the correct brand watermark, render and inspect the full clip.",
+    "Tutorial E — Prepare a live production: build scenes, add camera and microphone sources, check the preview and program output, confirm the destination URL and stream key privately, verify the provider dashboard, then start the broadcast and monitor both the app and provider status.",
+    "Tutorial F — Apply a brand kit: create or select the correct brand identity, add approved logos and colours, choose consistent typography, apply a lower third and watermark, preview at the target aspect ratio, and verify that no logo or title is cropped."
+  ]},
+  { id: "troubleshooting", title: "16. Troubleshooting and reliable delivery", body: [
     "If a page cannot load, check your internet connection, sign-in status and service availability. For local desktop development, check that npm run dev is still running and that port 4000 is available.",
     "If an upload fails, check file type, file size, network stability and available storage. If a render fails, open its job details and read the reported error before retrying. Do not repeatedly submit identical jobs while an earlier job is still processing.",
     "If audio is silent, check the selected source, track mute state, output device and browser/operating-system permissions. If a camera is missing, confirm that another application is not exclusively using it and that the correct device is selected.",
