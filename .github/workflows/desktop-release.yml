@@ -1,0 +1,69 @@
+name: Desktop Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            os: win
+            command: npm --prefix desktop run dist:win-installer
+          - platform: macos-latest
+            os: mac
+            command: npm --prefix desktop run dist:mac
+          - platform: ubuntu-latest
+            os: linux
+            command: npm --prefix desktop run dist:linux
+    runs-on: ${{ matrix.platform }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CSC_LINK: ${{ matrix.os == 'mac' && secrets.MACOS_CERTIFICATE_BASE64 || matrix.os == 'win' && secrets.WINDOWS_CERTIFICATE_BASE64 || '' }}
+      CSC_KEY_PASSWORD: ${{ secrets.DESKTOP_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install workspace dependencies
+        run: npm install
+      - name: Install desktop dependencies
+        run: npm install --prefix desktop
+      - name: Build standalone workspace
+        run: npm run build
+      - name: Assemble standalone application payload
+        run: npm run desktop:prepare
+      - name: Verify desktop entry points
+        run: |
+          node --check desktop/main.js
+          node --check desktop/preload.js
+          node --check desktop/security-policy.js
+          node --check desktop/scripts/prepare-standalone.js
+      - name: Package desktop application
+        shell: bash
+        run: ${{ matrix.command }}
+      - name: Upload unsigned or signed desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: drix-studio-${{ matrix.os }}-${{ github.ref_name }}
+          path: desktop/dist/*
+          if-no-files-found: error
+          retention-days: 14
