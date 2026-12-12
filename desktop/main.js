@@ -67,6 +67,14 @@ function addRecentProject(route, name) {
   return writeDesktopState({ recentProjects: recent });
 }
 
+function trackRecentProject(url) {
+  try {
+    const current = new URL(url);
+    const match = current.pathname.match(/^\/editor\/([a-zA-Z0-9_-]+)$/);
+    if (match) addRecentProject(current.pathname, `Project ${match[1].slice(0, 8)}`);
+  } catch {}
+}
+
 function addRecentWorkspace(folder) {
   const state = readDesktopState();
   const recent = [folder, ...state.recentWorkspaces.filter(item => item !== folder)].slice(0, 12);
@@ -317,12 +325,9 @@ async function createMainWindow() {
 
   buildStudioMenu(mainWindow);
 
-  mainWindow.webContents.on("did-finish-load", () => {
-    try {
-      const current = new URL(mainWindow.webContents.getURL());
-      const match = current.pathname.match(/^\/editor\/([a-zA-Z0-9_-]+)$/);
-      if (match) addRecentProject(current.pathname, `Project ${match[1].slice(0, 8)}`);
-    } catch {}
+  mainWindow.webContents.on("did-finish-load", () => trackRecentProject(mainWindow.webContents.getURL()));
+  mainWindow.webContents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
+    if (isMainFrame) trackRecentProject(url);
   });
 
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
