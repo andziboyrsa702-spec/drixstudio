@@ -51,7 +51,10 @@ export async function POST(request: Request) {
   const grade = COLOR_PRESETS[presetName] ?? DEFAULT_COLOR_GRADE;
   const captionStyle = settings.captionStyle && typeof settings.captionStyle === "object"
     ? settings.captionStyle as Record<string, unknown> : {};
-  const captions = Array.isArray(clip.caption_segments) ? clip.caption_segments : [];
+  const savedCaptions = Array.isArray(clip.caption_segments) ? clip.caption_segments : [];
+  const captions = savedCaptions.length ? savedCaptions : clip.hook_text.trim()
+    ? [{ id: "short-hook", start: 0, end: Math.min(clip.end_seconds - clip.start_seconds, 5), speaker: "", text: clip.hook_text.trim() }]
+    : [];
   const logoAssetId = typeof settings.logoAssetId === "string" ? settings.logoAssetId : "";
   const musicAssetId = typeof settings.musicAssetId === "string" ? settings.musicAssetId : "";
   const linkedIds = [logoAssetId, musicAssetId].filter(Boolean);
