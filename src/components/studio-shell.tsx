@@ -10,6 +10,7 @@ import {
   Folder,
   HardDrive,
   Home,
+  HelpCircle,
   LayoutTemplate,
   LogOut,
   Menu,
@@ -46,7 +47,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/", label: "Overview", icon: Home },
       { href: "/projects", label: "Projects", icon: Folder },
-      { href: "/media", label: "Media Library", icon: HardDrive }
+      { href: "/media", label: "Media Library", icon: HardDrive },
+      { href: "/help", label: "Help & User Guide", icon: HelpCircle }
     ]
   },
   {
