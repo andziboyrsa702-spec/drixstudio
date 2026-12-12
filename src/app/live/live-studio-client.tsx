@@ -927,12 +927,13 @@ export function LiveStudioClient({
             drawFit(g, camVideoRefs.current[3] ?? netSrc, w / 2 + 2, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 4");
           } else if (cur === "screen_pip") {
             drawFit(g, screenVideoRef.current, 0, 0, w, h, "SCREEN");
-            const pw = 340;
-            const ph = 192;
+            const pw = w * 0.265625;
+            const ph = h * 0.266667;
+            const margin = w * 0.01875;
             g.strokeStyle = "#f2f2f2";
-            g.lineWidth = 2;
-            drawFit(g, camVideoRefs.current[0], w - pw - 24, h - ph - 24, pw, ph, "CAM 1");
-            g.strokeRect(w - pw - 24, h - ph - 24, pw, ph);
+            g.lineWidth = Math.max(2, w / 640);
+            drawFit(g, camVideoRefs.current[0], w - pw - margin, h - ph - margin, pw, ph, "CAM 1");
+            g.strokeRect(w - pw - margin, h - ph - margin, pw, ph);
           }
 
           g.globalAlpha = 1;
