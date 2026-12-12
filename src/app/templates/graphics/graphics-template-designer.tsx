@@ -306,7 +306,8 @@ export function GraphicsTemplateDesigner() {
             <div className="text-[10px] text-[#8e9aab]">{status}</div>
           </div>
           <div id="drix-graphic-preview" className="overflow-hidden rounded-xl border border-[#3a4558] bg-[#0b1017] shadow-2xl">
-            <div className="aspect-video w-full"><GraphicPreview design={design}/></div>
+            <style>{`@keyframes drix-fade-in { from { opacity: 0; } to { opacity: 1; } } @keyframes drix-slide-up { from { opacity: 0; transform: translateY(5%); } to { opacity: 1; transform: translateY(0); } } @keyframes drix-slide-left { from { opacity: 0; transform: translateX(5%); } to { opacity: 1; transform: translateX(0); } } @keyframes drix-zoom-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }`}</style>
+            <div key={`${design.id}-${design.animation ?? "fade"}-${design.animationDurationMs ?? 650}`} className="aspect-video w-full" style={{ animation: design.animation === "none" ? "none" : `drix-${design.animation === "slide-up" ? "slide-up" : design.animation === "slide-left" ? "slide-left" : design.animation === "zoom" ? "zoom-in" : "fade-in"} ${design.animationDurationMs ?? 650}ms ease-out both` }}><GraphicPreview design={design}/></div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#8592a5]"><Layers3 className="h-3.5 w-3.5"/> Editable design layers: background · brand mark · eyebrow · title · subtitle · accent elements</div>
         </section>
@@ -339,7 +340,7 @@ export function GraphicsTemplateDesigner() {
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Subtitle<input value={design.subtitle} maxLength={100} onChange={e => update({ subtitle:e.target.value })} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white"/></label>
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Title scale · {design.titleScale}%<input type="range" min="70" max="125" value={design.titleScale} onChange={e => update({ titleScale:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Title vertical position · {design.titleY}<input type="range" min="400" max="850" value={design.titleY} onChange={e => update({ titleY:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#43516a] p-2 text-[10px] text-[#c4cfde]"><ImagePlus className="h-4 w-4"/> Upload logo (PNG, JPG, WebP · max 700 KB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={e => uploadLogo(e.target.files?.[0])}/></label>
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#43516a] p-2 text-[10px] text-[#c4cfde]"><ImagePlus className="h-4 w-4"/> Upload logo (PNG, JPG, WebP · max 700 KB)<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => uploadLogo(e.target.files?.[0])}/></label>
             {logoError && <p className="text-[10px] text-[#ff8e8e]">{logoError}</p>}
             {design.logoDataUrl && <button onClick={() => update({ logoDataUrl:undefined })} className="text-[10px] text-[#f19a9a]">Remove uploaded logo</button>}
           </div>
