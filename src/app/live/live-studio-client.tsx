@@ -1152,33 +1152,51 @@ export function LiveStudioClient({
       rtmpReconnectAttemptsRef.current = 0;
       if (rtmpReconnectTimerRef.current) clearTimeout(rtmpReconnectTimerRef.current);
     }
-    const target = rtmpOutputUrl.trim();
-    if (!/^rtmps?:\/\//i.test(target)) {
-      setStatus("Enter a valid RTMP or RTMPS ingest URL.");
+    const targets = [
+      { id: "primary", url: rtmpOutputUrl.trim() },
+      { id: "secondary", url: rtmpOutputUrl2.trim() },
+      { id: "tertiary", url: rtmpOutputUrl3.trim() }
+    ].filter(item => item.url);
+    if (targets.length < 1 || targets.length > 3 || targets.some(item => !/^rtmps?:\/\//i.test(item.url) || /[\\s]/.test(item.url))) {
+      setStatus("Enter one to three valid RTMP or RTMPS ingest URLs.");
       return;
     }
     const desktop = (window as Window & {
       drixDesktop?: {
-        startRtmpOutput: (url: string, options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string }>;
-        writeRtmpChunk: (chunk: ArrayBuffer) => void;
-        stopRtmpOutput: () => Promise<{ ok: boolean }>;
+        startRtmpDestinations?: (items: { id: string; url: string }[], options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string; started?: string[]; failed?: { id: string; error: string }[] }>;
+        writeRtmpDestinationChunk?: (chunk: ArrayBuffer) => void;
+        stopRtmpDestinations?: () => Promise<{ ok: boolean }>;
+        startRtmpOutput?: (url: string, options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string }>;
+        writeRtmpChunk?: (chunk: ArrayBuffer) => void;
+        stopRtmpOutput?: () => Promise<{ ok: boolean }>;
         onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
       };
     }).drixDesktop;
-    if (!desktop?.startRtmpOutput) {
-      setStatus("RTMP publishing is available in DRIX STUDIO Desktop with FFmpeg installed and available on PATH.");
+    if (!desktop?.startRtmpDestinations && !desktop?.startRtmpOutput) {
+      setStatus("RTMP publishing requires the updated DRIX STUDIO Desktop app and FFmpeg.");
       return;
     }
     const canvas = programCanvasRef.current;
     if (!canvas) return;
     setRtmpOutputStarting(true);
     try {
-      const result = await desktop.startRtmpOutput(target, { preset: encoderPreset });
-      if (!result.ok) throw new Error(result.error || "Could not start the FFmpeg output process.");
+      const result = desktop.startRtmpDestinations
+        ? await desktop.startRtmpDestinations(targets, { preset: encoderPreset })
+        : targets.length === 1 && desktop.startRtmpOutput
+          ? await desktop.startRtmpOutput(targets[0].url, { preset: encoderPreset })
+          : { ok: false, error: "This desktop build does not support multiple destinations." };
+      if (!result.ok) throw new Error(result.error || "Could not start an RTMP destination.");
+      if ("failed" in result && result.failed?.length) {
+        setRtmpDestinationStatuses(current => {
+          const updated = { ...current };
+          result.failed?.forEach(item => { updated[item.id] = { state: "error", detail: item.error }; });
+          return updated;
+        });
+      }
       const profile = resolveBroadcastEncoderProfile(encoderPreset);
       const stream = canvas.captureStream(profile.fps);
       if (mixDestRef.current) {
-        mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+        mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
       }
       const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
         ? "video/webm;codecs=vp8,opus"
@@ -1189,7 +1207,8 @@ export function LiveStudioClient({
         if (!event.data.size) return;
         rtmpWriteQueueRef.current = rtmpWriteQueueRef.current.then(async () => {
           const chunk = await event.data.arrayBuffer();
-          desktop.writeRtmpChunk(chunk);
+          if (desktop.writeRtmpDestinationChunk) desktop.writeRtmpDestinationChunk(chunk);
+          else desktop.writeRtmpChunk?.(chunk);
         }).catch(error => {
           setStatus(`RTMP transport error: ${error instanceof Error ? error.message : "Unable to forward media chunk"}`);
         });
@@ -1199,7 +1218,8 @@ export function LiveStudioClient({
           const finishedRecorder = rtmpRecorderRef.current;
           finishedRecorder?.stream.getTracks().forEach(track => track.stop());
           rtmpRecorderRef.current = null;
-          await desktop.stopRtmpOutput();
+          if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
+          else await desktop.stopRtmpOutput?.();
           setRtmpOutputLive(false);
           setStatus("RTMP output stopped.");
         });
@@ -1211,7 +1231,8 @@ export function LiveStudioClient({
       setRtmpConnectionDetail("FFmpeg started; waiting for ingest connection.");
       setStatus("RTMP publisher started. Waiting for the ingest server to accept the stream.");
     } catch (error) {
-      await desktop.stopRtmpOutput();
+      if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
+      else await desktop.stopRtmpOutput?.();
       const message = error instanceof Error ? error.message : "Unknown error";
       setStatus(`RTMP start failed: ${message}`);
       if (rtmpAutoReconnectEnabledRef.current) scheduleRtmpReconnect(message);
