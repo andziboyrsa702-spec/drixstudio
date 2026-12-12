@@ -24,6 +24,7 @@ type GraphicDesign = {
   titleScale: number;
   titleY: number;
   logoDataUrl?: string;
+  fontFamily?: string;
 };
 type BrandKit = {
   id: string; name: string; primaryColor: string; accentColor: string;
