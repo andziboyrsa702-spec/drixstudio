@@ -22,7 +22,7 @@ export function BroadcastGraphicsPanel({
   const toggle = (key: "enabled" | "lowerThird" | "ticker" | "bug" | "scoreboard", label: string) => (
     <label className="flex items-center justify-between gap-2 rounded border border-[#303949] bg-[#11161e] px-2.5 py-2 text-[10px] text-[#cbd5e1]">
       <span>{label}</span>
-      <input type="checkbox" checked={value[key]} onChange={event => update({ [key]: event.target.checked })} className="accent-[#d83b45]" />
+      <input type="checkbox" checked={value[key]} onChange={event => update({ [key]: event.target.checked } as Partial<BroadcastGraphicsConfig>)} className="accent-[#d83b45]" />
     </label>
   );
 
