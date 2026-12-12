@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { canEditProject, resolveProjectAccessRole } from "@/lib/project-access";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -7,6 +8,11 @@ export async function POST(request: Request) {
 
   if (!user) {
     return NextResponse.json({ error: "Sign in to queue an export." }, { status: 401 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 4096) {
+    return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
   }
 
   let body: { projectId?: unknown };
@@ -23,12 +29,22 @@ export async function POST(request: Request) {
 
   const { data: project, error: projectError } = await supabase
     .from("projects")
-    .select("id")
+    .select("id, owner_id")
     .eq("id", projectId)
     .maybeSingle();
 
   if (projectError || !project) {
     return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
+  }
+  const { data: membership } = await supabase
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const role = resolveProjectAccessRole(user.id, project.owner_id, membership?.role);
+  if (!canEditProject(role)) {
+    return NextResponse.json({ error: "Editor or owner access is required to queue exports." }, { status: 403 });
   }
 
   const { data: session, error: sessionError } = await supabase
