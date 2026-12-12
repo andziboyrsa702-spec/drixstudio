@@ -1155,7 +1155,7 @@ export function LiveStudioClient({
       const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
         ? "video/webm;codecs=vp8,opus"
         : "video/webm";
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: profile.captureBitrate });
       rtmpWriteQueueRef.current = Promise.resolve();
       recorder.ondataavailable = event => {
         if (!event.data.size) return;
