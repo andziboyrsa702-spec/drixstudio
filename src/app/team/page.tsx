@@ -1,4 +1,3 @@
-import { Activity } from "lucide-react";
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { TeamWorkspaceClient, type TeamProjectItem } from "./team-client";
@@ -15,7 +14,12 @@ export default async function TeamWorkspacePage() {
   const { data: profiles } = ids.length
     ? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", ids)
     : { data: [] };
-  const profileMap = new Map((profiles ?? []).map(p => [p.id, p]));
+  const profileEntries = await Promise.all((profiles ?? []).map(async profile => {
+    if (!profile.avatar_url) return [profile.id, { ...profile, avatar_url: null }] as const;
+    const { data } = await supabase.storage.from("user-avatars").createSignedUrl(profile.avatar_url, 60 * 60);
+    return [profile.id, { ...profile, avatar_url: data?.signedUrl ?? null }] as const;
+  }));
+  const profileMap = new Map(profileEntries);
   const items: TeamProjectItem[] = projectList.map(project => {
     const members = memberList.filter(m => m.project_id === project.id).map(m => ({
       user_id: m.user_id,
