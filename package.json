@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --port 4000",
     "build": "next build",
-    "start": "next start",
+    "start": "next start --port 4000",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit false --module NodeNext --moduleResolution NodeNext --target ES2022 --outDir .test-build --allowImportingTsExtensions --rewriteRelativeImportExtensions --esModuleInterop --skipLibCheck src/lib/__tests__/shorts-engine.test.ts src/lib/__tests__/studio-core.test.ts src/lib/__tests__/audio-engine-pro.test.ts src/lib/__tests__/live-proxy-security.test.ts src/lib/__tests__/live-broadcast-engine.test.ts src/lib/__tests__/live-broadcast-events.test.ts src/lib/__tests__/live-graphic-template.test.ts && node --test .test-build/__tests__/shorts-engine.test.js .test-build/__tests__/studio-core.test.js .test-build/__tests__/audio-engine-pro.test.js .test-build/__tests__/live-proxy-security.test.js .test-build/__tests__/live-broadcast-engine.test.js .test-build/__tests__/live-broadcast-events.test.js .test-build/__tests__/live-graphic-template.test.js desktop/security-policy.test.js desktop/rtmp-retry.test.js",
