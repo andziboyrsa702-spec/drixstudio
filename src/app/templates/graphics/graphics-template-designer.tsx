@@ -28,6 +28,8 @@ type GraphicDesign = {
   fontFamily?: string;
   animation?: LiveGraphicAnimation;
   animationDurationMs?: number;
+  showTicker?: boolean;
+  tickerText?: string;
 };
 type BrandKit = {
   id: string; name: string; primaryColor: string; accentColor: string;
@@ -125,6 +127,18 @@ function GraphicPreview({ design }: { design: GraphicDesign }) {
           {design.showSubtitle && <text x={design.variant === "podcast" ? 340 : 150} y="940" fill={design.muted} fontSize="27">{design.subtitle.slice(0,64)}</text>}
         </g>
       )}
+      {design.showTicker && (
+        <g>
+          <defs><clipPath id="drix-ticker-clip"><rect x="170" y="1038" width="1750" height="42"/></clipPath></defs>
+          <rect x="0" y="1038" width="1920" height="42" fill="#070b12" fillOpacity=".96"/>
+          <rect x="0" y="1038" width="160" height="42" fill={design.accent}/>
+          <text x="80" y="1066" fill="#ffffff" fontSize="16" fontWeight="800" textAnchor="middle">UPDATES</text>
+          <g clipPath="url(#drix-ticker-clip)" style={{ animation: "drix-ticker-loop 16s linear infinite" }}>
+            <text x="180" y="1066" fill="#ffffff" fontSize="18" fontWeight="600">{design.tickerText ?? "LATEST UPDATES"}</text>
+            <text x="1140" y="1066" fill="#ffffff" fontSize="18" fontWeight="600">{design.tickerText ?? "LATEST UPDATES"}</text>
+          </g>
+        </g>
+      )}
       <text x="96" y="1030" fill={design.muted} opacity=".65" fontSize="18" letterSpacing="4">DRIX STUDIO  /  GRAPHICS</text>
     </svg>
   );
@@ -161,7 +175,9 @@ export function GraphicsTemplateDesigner() {
     ...value,
     schemaVersion: 1,
     animation: value.animation ?? "fade",
-    animationDurationMs: value.animationDurationMs ?? 650
+    animationDurationMs: value.animationDurationMs ?? 650,
+    showTicker: value.showTicker ?? false,
+    tickerText: value.tickerText ?? "LATEST UPDATES  ·  LIVE COVERAGE  ·  THANK YOU FOR WATCHING"
   });
 
   function applyBrandKit(id: string) {
@@ -306,7 +322,7 @@ export function GraphicsTemplateDesigner() {
             <div className="text-[10px] text-[#8e9aab]">{status}</div>
           </div>
           <div id="drix-graphic-preview" className="overflow-hidden rounded-xl border border-[#3a4558] bg-[#0b1017] shadow-2xl">
-            <style>{`@keyframes drix-fade-in { from { opacity: 0; } to { opacity: 1; } } @keyframes drix-slide-up { from { opacity: 0; transform: translateY(5%); } to { opacity: 1; transform: translateY(0); } } @keyframes drix-slide-left { from { opacity: 0; transform: translateX(5%); } to { opacity: 1; transform: translateX(0); } } @keyframes drix-zoom-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }`}</style>
+            <style>{`@keyframes drix-fade-in { from { opacity: 0; } to { opacity: 1; } } @keyframes drix-slide-up { from { opacity: 0; transform: translateY(5%); } to { opacity: 1; transform: translateY(0); } } @keyframes drix-slide-left { from { opacity: 0; transform: translateX(5%); } to { opacity: 1; transform: translateX(0); } } @keyframes drix-zoom-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } } @keyframes drix-ticker-loop { from { transform: translateX(0); } to { transform: translateX(-960px); } }`}</style>
             <div key={`${design.id}-${design.animation ?? "fade"}-${design.animationDurationMs ?? 650}`} className="aspect-video w-full" style={{ animation: design.animation === "none" ? "none" : `drix-${design.animation === "slide-up" ? "slide-up" : design.animation === "slide-left" ? "slide-left" : design.animation === "zoom" ? "zoom-in" : "fade-in"} ${design.animationDurationMs ?? 650}ms ease-out both` }}><GraphicPreview design={design}/></div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#8592a5]"><Layers3 className="h-3.5 w-3.5"/> Editable design layers: background · brand mark · eyebrow · title · subtitle · accent elements</div>
@@ -332,6 +348,8 @@ export function GraphicsTemplateDesigner() {
               </select>
             </label>
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Animation duration · {design.animationDurationMs ?? 650} ms<input type="range" min="150" max="2500" step="50" value={design.animationDurationMs ?? 650} onChange={e => update({ animationDurationMs:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
+            <label className="flex items-center justify-between text-[11px] text-[#c5cfdd]"><span>Scrolling ticker layer</span><input type="checkbox" checked={design.showTicker ?? false} onChange={e => update({ showTicker:e.target.checked })} className="accent-[#4387f5]"/></label>
+            {(design.showTicker ?? false) && <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Ticker message<input value={design.tickerText ?? ""} maxLength={240} onChange={e => update({ tickerText:e.target.value })} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white"/></label>}
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bae]">Graphic layers</div>
             {([["showLogo","Brand mark"],["showEyebrow","Eyebrow"],["showSubtitle","Subtitle"]] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between text-[11px] text-[#c5cfdd]"><span>{label}</span><input type="checkbox" checked={design[key]} onChange={e => update({ [key]:e.target.checked })} className="accent-[#4387f5]"/></label>)}
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Brand label<input value={design.brandLabel} maxLength={26} onChange={e => update({ brandLabel:e.target.value })} className="h-8 w-full rounded-md border border-[#354052] bg-[#10151d] px-2 text-xs text-white"/></label>
