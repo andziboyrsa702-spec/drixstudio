@@ -16,7 +16,8 @@ const {
   isAllowedAuthUrl,
   isAllowedAppNavigation,
   isAllowedMediaPermission,
-  isSafeExternalUrl
+  isSafeExternalUrl,
+  isTrustedIpcFrame
 } = require("./security-policy");
 const {
   nextRtmpRetryDelay,
@@ -150,14 +151,14 @@ function isTrustedIpcSender(event) {
 }
 
 function handleTrustedIpc(channel, handler) {
-  handleTrustedIpc(channel, (event, ...args) => {
+  ipcMain.handle(channel, (event, ...args) => {
     if (!isTrustedIpcSender(event)) return { ok: false, error: "Untrusted IPC sender." };
     return handler(event, ...args);
   });
 }
 
 function onTrustedIpc(channel, handler) {
-  onTrustedIpc(channel, (event, ...args) => {
+  ipcMain.on(channel, (event, ...args) => {
     if (!isTrustedIpcSender(event)) return;
     handler(event, ...args);
   });
