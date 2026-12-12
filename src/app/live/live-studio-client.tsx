@@ -22,6 +22,8 @@ import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
 import { BROADCAST_ENCODER_PROFILES, createBroadcastGraphicsPreset, drawBroadcastGraphics, resolveBroadcastEncoderProfile, type BroadcastEncoderPreset, type BroadcastGraphicsConfig } from "@/lib/live-broadcast-engine";
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
+import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
+import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
 
 type ProjectOption = { id: string; name: string };
 
@@ -100,6 +102,9 @@ export function LiveStudioClient({
   const [masterGain, setMasterGain] = useState(1);
   const [masterMuted, setMasterMuted] = useState(false);
   const [monitorEnabled, setMonitorEnabled] = useState(false);
+  const [compressorThreshold, setCompressorThreshold] = useState(-3);
+  const [compressorRatio, setCompressorRatio] = useState(3);
+  const [highPassEnabled, setHighPassEnabled] = useState(true);
   const [auxChannels, setAuxChannels] = useState<AuxMixerChannel[]>([
     { id: 2, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
     { id: 3, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
@@ -156,6 +161,8 @@ export function LiveStudioClient({
   const micGainNodeRef = useRef<GainNode | null>(null);
   const micPanNodeRef = useRef<StereoPannerNode | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
+  const masterCompressorRef = useRef<DynamicsCompressorNode | null>(null);
+  const masterHighPassRef = useRef<BiquadFilterNode | null>(null);
   const monitorGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
@@ -509,14 +516,19 @@ export function LiveStudioClient({
   function ensureBroadcastBus(ctx: AudioContext) {
     if (!mixDestRef.current) {
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -3;
+      compressor.threshold.value = compressorThreshold;
       compressor.knee.value = 4;
-      compressor.ratio.value = 3;
+      compressor.ratio.value = compressorRatio;
       compressor.attack.value = 0.004;
       compressor.release.value = 0.22;
       const masterGainNode = ctx.createGain();
       masterGainNode.gain.value = masterMuted ? 0 : masterGain;
-      masterGainNode.connect(compressor);
+      const highPass = ctx.createBiquadFilter();
+      highPass.type = "highpass";
+      highPass.frequency.value = highPassEnabled ? 80 : 10;
+      highPass.Q.value = 0.707;
+      masterGainNode.connect(highPass);
+      highPass.connect(compressor);
       const monitorGainNode = ctx.createGain();
       monitorGainNode.gain.value = monitorEnabled ? 0.65 : 0;
       compressor.connect(monitorGainNode);
@@ -524,6 +536,8 @@ export function LiveStudioClient({
       const destination = ctx.createMediaStreamDestination();
       compressor.connect(destination);
       masterGainRef.current = masterGainNode;
+      masterCompressorRef.current = compressor;
+      masterHighPassRef.current = highPass;
       monitorGainRef.current = monitorGainNode;
       mixDestRef.current = destination;
     }
@@ -580,7 +594,12 @@ export function LiveStudioClient({
   useEffect(() => {
     if (masterGainRef.current) masterGainRef.current.gain.value = masterMuted ? 0 : masterGain;
     if (monitorGainRef.current) monitorGainRef.current.gain.value = monitorEnabled ? 0.65 : 0;
-  }, [masterGain, masterMuted, monitorEnabled]);
+    if (masterCompressorRef.current) {
+      masterCompressorRef.current.threshold.value = compressorThreshold;
+      masterCompressorRef.current.ratio.value = compressorRatio;
+    }
+    if (masterHighPassRef.current) masterHighPassRef.current.frequency.value = highPassEnabled ? 80 : 10;
+  }, [masterGain, masterMuted, monitorEnabled, compressorThreshold, compressorRatio, highPassEnabled]);
 
   useEffect(() => {
     auxChannels.forEach((channel, index) => {
@@ -1678,6 +1697,13 @@ export function LiveStudioClient({
         {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
         <div className="space-y-4">
           <BroadcastGraphicsPanel value={graphics} onChange={setGraphics} onTake={() => setProgramGraphics(graphics)} onClear={() => setProgramGraphics(current => ({ ...current, enabled: false }))} />
+          <ReplayBufferPanel getProgramStream={() => {
+            const canvas = programCanvasRef.current;
+            if (!canvas) throw new Error("Program canvas is not ready.");
+            const stream = canvas.captureStream(resolveBroadcastEncoderProfile(encoderPreset).fps);
+            mixDestRef.current?.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
+            return stream;
+          }} />
 
           {/* 4 Hardware / USB Capture / Virtual / Phone Camera Slots */}
           <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
@@ -1909,7 +1935,7 @@ export function LiveStudioClient({
                 <div><div className="text-[9px] font-semibold text-[#c4ccd8]">HEADPHONE MONITOR</div><div className="text-[8px] text-[#778397]">Local live audio · headphones recommended</div></div>
                 <button type="button" onClick={() => setMonitorEnabled(value => !value)} className="h-6 rounded border border-[#394457] px-2 text-[9px] font-semibold text-[#c5cedb]">{monitorEnabled ? "ON" : "OFF"}</button>
               </div>
-              <div className="mt-2 flex items-center justify-between text-[9px] text-[#8994a5]"><span>MASTER DYNAMICS</span><span className="font-mono text-[#83b99d]">SOFT LIMIT · -3 dB</span></div>
+              <BroadcastAudioProcessingPanel threshold={compressorThreshold} ratio={compressorRatio} highPassEnabled={highPassEnabled} onThresholdChange={setCompressorThreshold} onRatioChange={setCompressorRatio} onHighPassChange={setHighPassEnabled} />
             </div>
 
             <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
