@@ -20,8 +20,7 @@
   },
   "devDependencies": {
     "electron": "^35.1.5",
-    "electron-builder": "^26.0.12",
-    "electron-updater": "^6.6.2"
+    "electron-builder": "^26.0.12"
   },
   "build": {
     "appId": "com.drixstudio.desktop",
@@ -105,5 +104,8 @@
       ],
       "category": "AudioVideo"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
   }
 }
