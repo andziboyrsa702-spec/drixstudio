@@ -19,6 +19,7 @@ let mainWindow = null;
 let serverProcess = null;
 let rtspProcess = null;
 let rtmpProcess = null;
+const rtmpDestinationProcesses = new Map();
 let ndiProcess = null;
 
 function pingUrl(urlStr) {
@@ -351,6 +352,160 @@ const RTMP_ENCODER_PROFILES = {
   "fullhd-1080p60": { width: 1920, height: 1080, fps: 60, bitrate: "9000k", maxrate: "10000k", bufsize: "18000k", audio: "192k" }
 };
 
+// Multi-destination RTMP fan-out. Each destination has isolated process health and backpressure.
+function sendRtmpDestinationStatus(id, state, detail) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("drix:rtmp-destination-status", { id, state, detail, at: Date.now() });
+  }
+}
+
+ipcMain.handle("drix:start-rtmp-destinations", async (_evt, destinations, options = {}) => {
+  if (!Array.isArray(destinations) || destinations.length < 1 || destinations.length > 3) {
+    return { ok: false, error: "Choose between one and three RTMP destinations." };
+  }
+  if (rtmpDestinationProcesses.size > 0 || rtmpProcess) {
+    return { ok: false, error: "Stop the current RTMP output before starting a new destination group." };
+  }
+  const seen = new Set();
+  for (const item of destinations) {
+    if (!item || typeof item.id !== "string" || !/^[a-z0-9_-]{1,32}$/i.test(item.id) || seen.has(item.id)) {
+      return { ok: false, error: "Destination identifiers must be unique and valid." };
+    }
+    seen.add(item.id);
+    if (typeof item.url !== "string" || item.url.length > 2048 || !/^rtmps?:\/\//i.test(item.url) || /[ \t\r\n]/.test(item.url)) {
+      return { ok: false, error: "Every destination needs a valid RTMP or RTMPS URL." };
+    }
+  }
+
+  const requestedPreset = options?.preset;
+  const profile = Object.prototype.hasOwnProperty.call(RTMP_ENCODER_PROFILES, requestedPreset)
+    ? RTMP_ENCODER_PROFILES[requestedPreset]
+    : RTMP_ENCODER_PROFILES["hd-720p30"];
+  const started = [];
+  const failed = [];
+
+  await Promise.all(destinations.map(item => new Promise(resolve => {
+    const args = [
+      "-hide_banner", "-loglevel", "warning", "-progress", "pipe:2", "-stats_period", "2",
+      "-fflags", "+genpts", "-f", "webm", "-i", "pipe:0",
+      "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
+      "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+      "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps * 2),
+      "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
+      "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000", "-f", "flv", item.url
+    ];
+    let child;
+    let settled = false;
+    const startupTimeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      failed.push({ id: item.id, error: "FFmpeg startup timed out." });
+      sendRtmpDestinationStatus(item.id, "error", "FFmpeg startup timed out.");
+      try { child?.kill("SIGTERM"); } catch {}
+      resolve();
+    }, 10000);
+
+    try {
+      child = spawn("ffmpeg", args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+      const record = { child, writeBlocked: false };
+      rtmpDestinationProcesses.set(item.id, record);
+      child.once("spawn", () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(startupTimeout);
+        started.push(item.id);
+        sendRtmpDestinationStatus(item.id, "connecting", "FFmpeg started; waiting for provider ingest.");
+        resolve();
+      });
+      child.stdin.on("error", error => sendRtmpDestinationStatus(item.id, "transport-error", error.message || "Destination input pipe failed."));
+      child.stderr.setEncoding("utf8");
+      let stderrBuffer = "";
+      child.stderr.on("data", data => {
+        stderrBuffer += data;
+        if (stderrBuffer.length > 8000) stderrBuffer = stderrBuffer.slice(-4000);
+        if (/frame=[ ]*[0-9]+/.test(stderrBuffer)) {
+          sendRtmpDestinationStatus(item.id, "publishing", "FFmpeg is encoding and sending this destination.");
+          stderrBuffer = "";
+        }
+      });
+      child.once("error", error => {
+        clearTimeout(startupTimeout);
+        rtmpDestinationProcesses.delete(item.id);
+        sendRtmpDestinationStatus(item.id, "error", error.message || "Could not start FFmpeg.");
+        if (!settled) {
+          settled = true;
+          failed.push({ id: item.id, error: error.message || "Could not start FFmpeg." });
+          resolve();
+        }
+      });
+      child.once("close", (code, signal) => {
+        clearTimeout(startupTimeout);
+        rtmpDestinationProcesses.delete(item.id);
+        const detail = code === 0 ? "Destination stopped." : "Publisher exited with code " + code + (signal ? " (signal " + signal + ")" : "") + ".";
+        sendRtmpDestinationStatus(item.id, code === 0 ? "stopped" : "disconnected", detail);
+        if (!settled) {
+          settled = true;
+          failed.push({ id: item.id, error: detail });
+          resolve();
+        }
+      });
+    } catch (error) {
+      clearTimeout(startupTimeout);
+      rtmpDestinationProcesses.delete(item.id);
+      const message = error instanceof Error ? error.message : "Could not spawn FFmpeg.";
+      failed.push({ id: item.id, error: message });
+      sendRtmpDestinationStatus(item.id, "error", message);
+      if (!settled) { settled = true; resolve(); }
+    }
+  })));
+
+  return { ok: started.length > 0, started, failed };
+});
+
+ipcMain.on("drix:rtmp-destination-chunk", (_evt, chunk) => {
+  if (!(chunk instanceof ArrayBuffer)) return;
+  const media = Buffer.from(chunk);
+  for (const [id, record] of rtmpDestinationProcesses) {
+    const child = record.child;
+    if (!child?.stdin?.writable) continue;
+    if (child.stdin.writableLength > 8 * 1024 * 1024) {
+      sendRtmpDestinationStatus(id, "backpressure", "Destination input queue exceeded 8 MB; media chunk skipped for this output.");
+      continue;
+    }
+    try {
+      const accepted = child.stdin.write(media);
+      if (!accepted && !record.writeBlocked) {
+        record.writeBlocked = true;
+        sendRtmpDestinationStatus(id, "backpressure", "Destination input is congested.");
+        child.stdin.once("drain", () => {
+          record.writeBlocked = false;
+          sendRtmpDestinationStatus(id, "publishing", "Destination input recovered.");
+        });
+      }
+    } catch (error) {
+      sendRtmpDestinationStatus(id, "transport-error", error instanceof Error ? error.message : "Unable to forward media chunk.");
+    }
+  }
+});
+
+ipcMain.handle("drix:stop-rtmp-destinations", async () => {
+  for (const [id, record] of rtmpDestinationProcesses) {
+    const child = record.child;
+    sendRtmpDestinationStatus(id, "stopping", "Stopping destination.");
+    try {
+      child.stdin?.end();
+      setTimeout(() => {
+        if (rtmpDestinationProcesses.get(id)?.child === child) {
+          try { child.kill("SIGTERM"); } catch {}
+        }
+      }, 5000);
+    } catch {
+      try { child.kill("SIGTERM"); } catch {}
+    }
+  }
+  return { ok: true };
+});
+
 ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) => {
   if (typeof ingestUrl !== "string" || !/^rtmps?:\/\//i.test(ingestUrl)) {
     return { ok: false, error: "A valid rtmp:// or rtmps:// ingest URL is required." };
@@ -603,6 +758,10 @@ app.on("before-quit", () => {
     try { rtmpProcess.kill("SIGTERM"); } catch {}
     rtmpProcess = null;
   }
+  for (const record of rtmpDestinationProcesses.values()) {
+    try { record.child.kill("SIGTERM"); } catch {}
+  }
+  rtmpDestinationProcesses.clear();
   if (rtspProcess) {
     try {
       rtspProcess.kill("SIGTERM");

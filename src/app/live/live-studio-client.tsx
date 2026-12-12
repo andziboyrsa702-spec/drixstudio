@@ -22,6 +22,9 @@ import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
 import { BROADCAST_ENCODER_PROFILES, createBroadcastGraphicsPreset, drawBroadcastGraphics, resolveBroadcastEncoderProfile, type BroadcastEncoderPreset, type BroadcastGraphicsConfig } from "@/lib/live-broadcast-engine";
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
+import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
+import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
+import { BroadcastAudioProcessingPanel } from "@/components/live/broadcast-audio-processing-panel";
 
 type ProjectOption = { id: string; name: string };
 
@@ -100,6 +103,9 @@ export function LiveStudioClient({
   const [masterGain, setMasterGain] = useState(1);
   const [masterMuted, setMasterMuted] = useState(false);
   const [monitorEnabled, setMonitorEnabled] = useState(false);
+  const [compressorThreshold, setCompressorThreshold] = useState(-3);
+  const [compressorRatio, setCompressorRatio] = useState(3);
+  const [highPassEnabled, setHighPassEnabled] = useState(true);
   const [auxChannels, setAuxChannels] = useState<AuxMixerChannel[]>([
     { id: 2, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
     { id: 3, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
@@ -116,6 +122,8 @@ export function LiveStudioClient({
   const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("hd-720p30");
   const [graphics, setGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
+  const [customGraphicPreview, setCustomGraphicPreview] = useState<LiveGraphicCommand | null>(null);
+  const [customGraphicProgram, setCustomGraphicProgram] = useState<LiveGraphicCommand | null>(null);
   const [recFps, setRecFps] = useState<30 | 60>(30);
   const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
   const [showLowerThird, setShowLowerThird] = useState(false);
@@ -125,6 +133,9 @@ export function LiveStudioClient({
   // Recording & Project Save
   const [recording, setRecording] = useState(false);
   const [rtmpOutputUrl, setRtmpOutputUrl] = useState("");
+  const [rtmpOutputUrl2, setRtmpOutputUrl2] = useState("");
+  const [rtmpOutputUrl3, setRtmpOutputUrl3] = useState("");
+  const [rtmpDestinationStatuses, setRtmpDestinationStatuses] = useState<Record<string, { state: string; detail: string }>>({});
   const [rtmpOutputLive, setRtmpOutputLive] = useState(false);
   const [rtmpOutputStarting, setRtmpOutputStarting] = useState(false);
   const [rtmpConnectionState, setRtmpConnectionState] = useState("standby");
@@ -156,6 +167,8 @@ export function LiveStudioClient({
   const micGainNodeRef = useRef<GainNode | null>(null);
   const micPanNodeRef = useRef<StereoPannerNode | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
+  const masterCompressorRef = useRef<DynamicsCompressorNode | null>(null);
+  const masterHighPassRef = useRef<BiquadFilterNode | null>(null);
   const monitorGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
@@ -178,14 +191,58 @@ export function LiveStudioClient({
   const wipeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
   const graphicsRef = useRef(graphics);
   const programGraphicsRef = useRef(programGraphics);
+  const customGraphicPreviewRef = useRef<LiveGraphicCommand | null>(null);
+  const customGraphicProgramRef = useRef<LiveGraphicCommand | null>(null);
   graphicsRef.current = graphics;
   programGraphicsRef.current = programGraphics;
+  customGraphicPreviewRef.current = customGraphicPreview;
+  customGraphicProgramRef.current = customGraphicProgram;
   const sceneRef = useRef<SceneMode>(scene);
   const previewSceneRef = useRef<SceneMode>(previewScene);
   const showLowerThirdRef = useRef(showLowerThird);
   const lowerThirdTitleRef = useRef(lowerThirdTitle);
   const lowerThirdSubRef = useRef(lowerThirdSub);
   const netModeRef = useRef(netMode);
+
+  useEffect(() => {
+    const acceptHandoff = (raw: string | null) => {
+      if (!raw) return;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || !("template" in parsed)) return;
+        const template = (parsed as { template: unknown }).template;
+        if (!validateLiveGraphicTemplate(template)) {
+          setStatus("Rejected an unsupported graphics template package.");
+          return;
+        }
+        const command: LiveGraphicCommand = { active: true, template, changedAt: Date.now() };
+        customGraphicPreviewRef.current = command;
+        setCustomGraphicPreview(command);
+        setStatus(`Custom graphic ready in Preview: ${template.name}. Take it to Program when ready.`);
+      } catch {
+        setStatus("Could not read the incoming graphics template.");
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "drix_live_graphic_handoff_v1") acceptHandoff(event.newValue);
+    };
+    const onHandoff = (event: Event) => {
+      const detail = (event as CustomEvent<{ template: unknown }>).detail;
+      if (detail?.template && validateLiveGraphicTemplate(detail.template)) {
+        const command: LiveGraphicCommand = { active: true, template: detail.template, changedAt: Date.now() };
+        customGraphicPreviewRef.current = command;
+        setCustomGraphicPreview(command);
+        setStatus(`Custom graphic ready in Preview: ${detail.template.name}.`);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("drix-live-graphic-handoff", onHandoff);
+    acceptHandoff(localStorage.getItem("drix_live_graphic_handoff_v1"));
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("drix-live-graphic-handoff", onHandoff);
+    };
+  }, []);
 
   useEffect(() => {
     sceneRef.current = scene;
@@ -262,9 +319,28 @@ export function LiveStudioClient({
     const desktop = (window as Window & {
       drixDesktop?: {
         onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
+        onRtmpDestinationStatus?: (callback: (event: { id: string; state: string; detail: string }) => void) => () => void;
         onNdiStatus?: (callback: (message: string) => void) => () => void;
       };
     }).drixDesktop;
+    const unsubscribeDestinations = desktop?.onRtmpDestinationStatus?.(event => {
+      setRtmpDestinationStatuses(current => {
+        const next = { ...current, [event.id]: { state: event.state, detail: event.detail } };
+        if (event.state === "publishing") setRtmpConnectionState("publishing");
+        if (["disconnected", "error", "backpressure", "transport-error"].includes(event.state)) {
+          setStatus("RTMP " + event.id + ": " + event.detail);
+          const expected = [rtmpOutputUrl, rtmpOutputUrl2, rtmpOutputUrl3].filter(value => value.trim()).length;
+          const terminal = Object.values(next).filter(item => ["disconnected", "error", "stopped"].includes(item.state)).length;
+          if (expected > 0 && terminal >= expected) {
+            setRtmpOutputLive(false);
+            if (rtmpRecorderRef.current?.state === "recording") rtmpRecorderRef.current.stop();
+          } else {
+            setRtmpConnectionState("degraded");
+          }
+        }
+        return next;
+      });
+    });
     const unsubscribeNdi = desktop?.onNdiStatus?.(message => {
       if (message.toLowerCase().includes("error") || message.toLowerCase().includes("failed") || message.toLowerCase().includes("exited")) {
         setNdiOutputLive(false);
@@ -287,7 +363,7 @@ export function LiveStudioClient({
         setStatus("RTMP publisher is sending media.");
       }
     });
-    return () => { unsubscribe?.(); unsubscribeNdi?.(); };
+    return () => { unsubscribe?.(); unsubscribeNdi?.(); unsubscribeDestinations?.(); };
   }, []);
 
   useEffect(() => {
@@ -509,14 +585,19 @@ export function LiveStudioClient({
   function ensureBroadcastBus(ctx: AudioContext) {
     if (!mixDestRef.current) {
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -3;
+      compressor.threshold.value = compressorThreshold;
       compressor.knee.value = 4;
-      compressor.ratio.value = 3;
+      compressor.ratio.value = compressorRatio;
       compressor.attack.value = 0.004;
       compressor.release.value = 0.22;
       const masterGainNode = ctx.createGain();
       masterGainNode.gain.value = masterMuted ? 0 : masterGain;
-      masterGainNode.connect(compressor);
+      const highPass = ctx.createBiquadFilter();
+      highPass.type = "highpass";
+      highPass.frequency.value = highPassEnabled ? 80 : 10;
+      highPass.Q.value = 0.707;
+      masterGainNode.connect(highPass);
+      highPass.connect(compressor);
       const monitorGainNode = ctx.createGain();
       monitorGainNode.gain.value = monitorEnabled ? 0.65 : 0;
       compressor.connect(monitorGainNode);
@@ -524,6 +605,8 @@ export function LiveStudioClient({
       const destination = ctx.createMediaStreamDestination();
       compressor.connect(destination);
       masterGainRef.current = masterGainNode;
+      masterCompressorRef.current = compressor;
+      masterHighPassRef.current = highPass;
       monitorGainRef.current = monitorGainNode;
       mixDestRef.current = destination;
     }
@@ -580,7 +663,12 @@ export function LiveStudioClient({
   useEffect(() => {
     if (masterGainRef.current) masterGainRef.current.gain.value = masterMuted ? 0 : masterGain;
     if (monitorGainRef.current) monitorGainRef.current.gain.value = monitorEnabled ? 0.65 : 0;
-  }, [masterGain, masterMuted, monitorEnabled]);
+    if (masterCompressorRef.current) {
+      masterCompressorRef.current.threshold.value = compressorThreshold;
+      masterCompressorRef.current.ratio.value = compressorRatio;
+    }
+    if (masterHighPassRef.current) masterHighPassRef.current.frequency.value = highPassEnabled ? 80 : 10;
+  }, [masterGain, masterMuted, monitorEnabled, compressorThreshold, compressorRatio, highPassEnabled]);
 
   useEffect(() => {
     auxChannels.forEach((channel, index) => {
@@ -953,9 +1041,12 @@ export function LiveStudioClient({
             }
           }
 
-          if (programGraphicsRef.current.enabled) {
+          const customGraphicOnAir = customGraphicProgramRef.current
+            ? drawLiveGraphicTemplate(g, customGraphicProgramRef.current, w, h)
+            : false;
+          if (!customGraphicOnAir && programGraphicsRef.current.enabled) {
             drawBroadcastGraphics(g, programGraphicsRef.current, w, h);
-          } else if (showLowerThirdRef.current) {
+          } else if (!customGraphicOnAir && showLowerThirdRef.current) {
             g.fillStyle = "rgba(10,10,10,0.88)";
             g.fillRect(42, h - 126, 540, 82);
             g.fillStyle = "#f2f2f2";
@@ -1005,9 +1096,12 @@ export function LiveStudioClient({
             pg.lineWidth = 2;
             pg.strokeRect(pw - pipW - 12, ph - pipH - 12, pipW, pipH);
           }
-          if (graphicsRef.current.enabled) {
+          const customGraphicInPreview = customGraphicPreviewRef.current
+            ? drawLiveGraphicTemplate(pg, customGraphicPreviewRef.current, pw, ph)
+            : false;
+          if (!customGraphicInPreview && graphicsRef.current.enabled) {
             drawBroadcastGraphics(pg, graphicsRef.current, pw, ph);
-          } else if (showLowerThirdRef.current) {
+          } else if (!customGraphicInPreview && showLowerThirdRef.current) {
             pg.fillStyle = "rgba(10,10,10,0.88)";
             pg.fillRect(20, ph - 64, 310, 44);
             pg.fillStyle = "#f2f2f2";
@@ -1125,33 +1219,52 @@ export function LiveStudioClient({
       rtmpReconnectAttemptsRef.current = 0;
       if (rtmpReconnectTimerRef.current) clearTimeout(rtmpReconnectTimerRef.current);
     }
-    const target = rtmpOutputUrl.trim();
-    if (!/^rtmps?:\/\//i.test(target)) {
-      setStatus("Enter a valid RTMP or RTMPS ingest URL.");
+    const targets = [
+      { id: "primary", url: rtmpOutputUrl.trim() },
+      { id: "secondary", url: rtmpOutputUrl2.trim() },
+      { id: "tertiary", url: rtmpOutputUrl3.trim() }
+    ].filter(item => item.url);
+    if (targets.length < 1 || targets.length > 3 || targets.some(item => !/^rtmps?:\/\//i.test(item.url) || /[\\s]/.test(item.url))) {
+      setStatus("Enter one to three valid RTMP or RTMPS ingest URLs.");
       return;
     }
     const desktop = (window as Window & {
       drixDesktop?: {
-        startRtmpOutput: (url: string, options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string }>;
-        writeRtmpChunk: (chunk: ArrayBuffer) => void;
-        stopRtmpOutput: () => Promise<{ ok: boolean }>;
+        startRtmpDestinations?: (items: { id: string; url: string }[], options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string; started?: string[]; failed?: { id: string; error: string }[] }>;
+        writeRtmpDestinationChunk?: (chunk: ArrayBuffer) => void;
+        stopRtmpDestinations?: () => Promise<{ ok: boolean }>;
+        startRtmpOutput?: (url: string, options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string }>;
+        writeRtmpChunk?: (chunk: ArrayBuffer) => void;
+        stopRtmpOutput?: () => Promise<{ ok: boolean }>;
         onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
       };
     }).drixDesktop;
-    if (!desktop?.startRtmpOutput) {
-      setStatus("RTMP publishing is available in DRIX STUDIO Desktop with FFmpeg installed and available on PATH.");
+    if (!desktop?.startRtmpDestinations && !desktop?.startRtmpOutput) {
+      setStatus("RTMP publishing requires the updated DRIX STUDIO Desktop app and FFmpeg.");
       return;
     }
     const canvas = programCanvasRef.current;
     if (!canvas) return;
     setRtmpOutputStarting(true);
+    setRtmpDestinationStatuses({});
     try {
-      const result = await desktop.startRtmpOutput(target, { preset: encoderPreset });
-      if (!result.ok) throw new Error(result.error || "Could not start the FFmpeg output process.");
+      const result: { ok: boolean; error?: string; failed?: { id: string; error: string }[] } = desktop.startRtmpDestinations
+        ? await desktop.startRtmpDestinations(targets, { preset: encoderPreset })
+        : targets.length === 1 && desktop.startRtmpOutput
+          ? await desktop.startRtmpOutput(targets[0].url, { preset: encoderPreset })
+          : { ok: false, error: "This desktop build does not support multiple destinations." };
+      if (!result.ok) throw new Error(result.error || "Could not start an RTMP destination.");
+      if (result.failed?.length) {
+        setRtmpDestinationStatuses(current => {
+          const updated = { ...current };
+          result.failed?.forEach(item => { updated[item.id] = { state: "error", detail: item.error }; });
+          return updated;
+        });
+      }
       const profile = resolveBroadcastEncoderProfile(encoderPreset);
       const stream = canvas.captureStream(profile.fps);
       if (mixDestRef.current) {
-        mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+        mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
       }
       const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
         ? "video/webm;codecs=vp8,opus"
@@ -1162,7 +1275,8 @@ export function LiveStudioClient({
         if (!event.data.size) return;
         rtmpWriteQueueRef.current = rtmpWriteQueueRef.current.then(async () => {
           const chunk = await event.data.arrayBuffer();
-          desktop.writeRtmpChunk(chunk);
+          if (desktop.writeRtmpDestinationChunk) desktop.writeRtmpDestinationChunk(chunk);
+          else desktop.writeRtmpChunk?.(chunk);
         }).catch(error => {
           setStatus(`RTMP transport error: ${error instanceof Error ? error.message : "Unable to forward media chunk"}`);
         });
@@ -1172,7 +1286,8 @@ export function LiveStudioClient({
           const finishedRecorder = rtmpRecorderRef.current;
           finishedRecorder?.stream.getTracks().forEach(track => track.stop());
           rtmpRecorderRef.current = null;
-          await desktop.stopRtmpOutput();
+          if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
+          else await desktop.stopRtmpOutput?.();
           setRtmpOutputLive(false);
           setStatus("RTMP output stopped.");
         });
@@ -1184,7 +1299,8 @@ export function LiveStudioClient({
       setRtmpConnectionDetail("FFmpeg started; waiting for ingest connection.");
       setStatus("RTMP publisher started. Waiting for the ingest server to accept the stream.");
     } catch (error) {
-      await desktop.stopRtmpOutput();
+      if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
+      else await desktop.stopRtmpOutput?.();
       const message = error instanceof Error ? error.message : "Unknown error";
       setStatus(`RTMP start failed: ${message}`);
       if (rtmpAutoReconnectEnabledRef.current) scheduleRtmpReconnect(message);
@@ -1422,6 +1538,7 @@ export function LiveStudioClient({
             <span className={`rounded px-1.5 py-0.5 text-[9px] ${rtmpConnectionState === "publishing" ? "bg-[#173b2c] text-[#8fd9b2]" : rtmpConnectionState === "disconnected" || rtmpConnectionState === "error" || rtmpConnectionState === "connection-error" ? "bg-[#512b30] text-[#f0a0a6]" : "bg-[#252b35] text-[#aeb8c8]"}`}>{rtmpConnectionState === "publishing" ? "PUBLISHING" : rtmpConnectionState.toUpperCase()}</span>
           </div>
           <span className="text-[9px] text-[#788497]">Desktop + FFmpeg required</span>
+          <a href="/live/events" className="rounded border border-[#39465b] px-2 py-1 text-[9px] text-[#c5d0df] hover:border-[#7588a6]">Broadcast Calendar</a>
         </div>
         {rtmpConnectionDetail ? <p className="text-[9px] leading-relaxed text-[#8995a8]">{rtmpConnectionDetail}</p> : null}
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -1436,6 +1553,10 @@ export function LiveStudioClient({
             aria-label="RTMP ingest URL and stream key"
             className="h-9 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-3 text-[11px] text-white"
           />
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl2} onChange={e => setRtmpOutputUrl2(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 2 · optional RTMP(S) URL" aria-label="Second RTMP destination URL and stream key" className="h-9 min-w-0 w-full rounded border border-[#343d4f] bg-[#10141b] px-3 text-[10px] text-white" />
+            <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl3} onChange={e => setRtmpOutputUrl3(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 3 · optional RTMP(S) URL" aria-label="Third RTMP destination URL and stream key" className="h-9 min-w-0 w-full rounded border border-[#343d4f] bg-[#10141b] px-3 text-[10px] text-white" />
+          </div>
           {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
             <button type="button" onClick={stopRtmpOutput} className="h-9 rounded bg-[#8f343a] px-4 text-[11px] font-semibold text-white">Stop Output</button>
           ) : (
@@ -1453,7 +1574,13 @@ export function LiveStudioClient({
             <span className="mt-1 block text-[#d6a44e]">1080p60 depends on camera, GPU and network headroom.</span>
           </div>
         </div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Publishes the Program canvas and shared audio mix. FFmpeg applies the selected output raster, frame rate, H.264 bitrate and AAC profile. Automatic recovery retries up to six attempts. The ingest URL remains in memory only.</p>
+        <div className="flex flex-wrap gap-1.5">{["primary", "secondary", "tertiary"].map((id, index) => {
+          const url = index === 0 ? rtmpOutputUrl : index === 1 ? rtmpOutputUrl2 : rtmpOutputUrl3;
+          if (index > 0 && !url.trim()) return null;
+          const state = rtmpDestinationStatuses[id]?.state ?? "standby";
+          return <span key={id} className="rounded border border-[#303949] bg-[#11161e] px-2 py-1 text-[8px] text-[#aab5c5]">DEST {index + 1} · {state.toUpperCase()}</span>;
+        })}</div>
+        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends one Program capture to up to three independent FFmpeg publisher processes. Each destination has isolated connection status and backpressure handling. Each process performs its own encode, so CPU and network requirements rise with every added destination. Stream keys remain in memory only.</p>
       </div>
 
       {/* MAIN BROADCAST SWITCHER LAYOUT */}
@@ -1677,7 +1804,39 @@ export function LiveStudioClient({
 
         {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
         <div className="space-y-4">
+          <section className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div><h3 className="text-[12px] font-semibold text-white">Custom Template Deck</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">Graphics Studio handoff · Preview → Program</p></div>
+              <span className={`rounded px-2 py-1 text-[9px] font-bold ${customGraphicProgram?.active ? "bg-[#482329] text-[#ff9a9e]" : customGraphicPreview ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{customGraphicProgram?.active ? "ON AIR" : customGraphicPreview ? "PREVIEW READY" : "NO TEMPLATE"}</span>
+            </div>
+            <div className="rounded border border-[#303949] bg-[#11161e] px-2.5 py-2 text-[10px] text-[#cbd5e1]">{customGraphicPreview?.template.name ?? "Open Graphics Studio and choose Send to Live to load a designed template."}</div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={!customGraphicPreview} onClick={() => {
+                if (!customGraphicPreviewRef.current) return;
+                const command: LiveGraphicCommand = { active: true, template: customGraphicPreviewRef.current.template, changedAt: Date.now() };
+                customGraphicProgramRef.current = command;
+                setCustomGraphicProgram(command);
+                setStatus(`Custom graphic taken to Program: ${command.template.name}`);
+              }} className="h-9 rounded bg-[#285f4c] px-2 text-[10px] font-bold text-white disabled:opacity-40">TAKE TO PGM</button>
+              <button type="button" disabled={!customGraphicProgram?.active} onClick={() => {
+                const current = customGraphicProgramRef.current;
+                if (!current) return;
+                const command: LiveGraphicCommand = { ...current, active: false, changedAt: Date.now() };
+                customGraphicProgramRef.current = command;
+                setCustomGraphicProgram(command);
+                setStatus("Custom graphic is animating off air.");
+              }} className="h-9 rounded border border-[#71383c] px-2 text-[10px] font-bold text-[#ef9a9e] disabled:opacity-40">TAKE OFF AIR</button>
+            </div>
+            <p className="text-[9px] leading-relaxed text-[#778397]">The Preview monitor shows the incoming template. TAKE TO PGM composites it into the Program canvas, recording, RTMP and NDI feed. TAKE OFF AIR plays its exit animation.</p>
+          </section>
           <BroadcastGraphicsPanel value={graphics} onChange={setGraphics} onTake={() => setProgramGraphics(graphics)} onClear={() => setProgramGraphics(current => ({ ...current, enabled: false }))} />
+          <ReplayBufferPanel getProgramStream={() => {
+            const canvas = programCanvasRef.current;
+            if (!canvas) throw new Error("Program canvas is not ready.");
+            const stream = canvas.captureStream(resolveBroadcastEncoderProfile(encoderPreset).fps);
+            mixDestRef.current?.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
+            return stream;
+          }} />
 
           {/* 4 Hardware / USB Capture / Virtual / Phone Camera Slots */}
           <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
@@ -1909,7 +2068,7 @@ export function LiveStudioClient({
                 <div><div className="text-[9px] font-semibold text-[#c4ccd8]">HEADPHONE MONITOR</div><div className="text-[8px] text-[#778397]">Local live audio · headphones recommended</div></div>
                 <button type="button" onClick={() => setMonitorEnabled(value => !value)} className="h-6 rounded border border-[#394457] px-2 text-[9px] font-semibold text-[#c5cedb]">{monitorEnabled ? "ON" : "OFF"}</button>
               </div>
-              <div className="mt-2 flex items-center justify-between text-[9px] text-[#8994a5]"><span>MASTER DYNAMICS</span><span className="font-mono text-[#83b99d]">SOFT LIMIT · -3 dB</span></div>
+              <BroadcastAudioProcessingPanel threshold={compressorThreshold} ratio={compressorRatio} highPassEnabled={highPassEnabled} onThresholdChange={setCompressorThreshold} onRatioChange={setCompressorRatio} onHighPassChange={setHighPassEnabled} />
             </div>
 
             <div className="space-y-2 border-t border-[#2a313f] pt-2.5">

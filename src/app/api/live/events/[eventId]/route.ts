@@ -44,7 +44,7 @@ export async function PATCH(request: Request, context: Context) {
 
 export async function DELETE(request: Request, context: Context) {
   const { eventId } = await context.params;
-  const auth = await ownedEvent(request, eventId);
+  const auth = await ownedEvent(eventId);
   if ("response" in auth) return auth.response;
   const { data, error } = await auth.supabase.from("live_broadcast_events").delete()
     .eq("id", eventId).eq("user_id", auth.user.id).eq("status", "scheduled").select("id").maybeSingle();

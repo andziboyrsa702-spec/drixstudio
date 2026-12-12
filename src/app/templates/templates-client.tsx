@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
+import Link from "next/link";
 import {
   AudioLines,
   Film,
@@ -268,6 +269,18 @@ export function TemplatesClient() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#35435a] bg-[linear-gradient(115deg,#182438,#171c25_58%,#252035)] p-5">
+        <div className="max-w-2xl">
+          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8db5ff]">New · Visual broadcast design</div>
+          <h2 className="mt-1 text-lg font-semibold text-white">Build real on-air graphics</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#aab6c8]">Browse designed lower thirds, church titles, sports scoreboards, podcast identities and event openers. Apply a Brand Kit, edit the layers and export clean SVG artwork.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/templates/graphics" className="inline-flex h-9 items-center rounded-lg bg-[#2563eb] px-4 text-xs font-semibold text-white hover:bg-[#3978ed]">Open Graphics Studio</Link>
+          <Link href="/brand" className="inline-flex h-9 items-center rounded-lg border border-[#46536a] px-4 text-xs font-medium text-[#e1e8f3] hover:bg-white/5">Manage Brand Kits</Link>
+        </div>
+      </section>
+
       {/* Top Filter & Builder Toolbar */}
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
