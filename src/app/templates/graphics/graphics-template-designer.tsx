@@ -47,7 +47,7 @@ const STARTERS: GraphicDesign[] = [
 function GraphicPreview({ design }: { design: GraphicDesign }) {
   const lower = design.variant === "lower-third" || design.variant === "podcast";
   return (
-    <svg viewBox="0 0 1920 1080" role="img" aria-label={design.name + " graphic preview"} className="block h-full w-full">
+    <svg viewBox="0 0 1920 1080" role="img" aria-label={design.name + " graphic preview"} className="block h-full w-full" fontFamily={design.fontFamily ?? "Arial, sans-serif"}>
       <defs>
         <linearGradient id="drix-bg" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={design.background} />
@@ -159,7 +159,7 @@ export function GraphicsTemplateDesigner() {
     setActiveKitId(id);
     update({
       accent: kit.accentColor, background: kit.surfaceColor, foreground: kit.textColor,
-      muted: kit.primaryColor, brandLabel: kit.name, title: design.title || kit.lowerThirdTitle,
+      muted: kit.primaryColor, brandLabel: kit.name, fontFamily: kit.fontFamily, title: design.title || kit.lowerThirdTitle,
       subtitle: design.subtitle || kit.lowerThirdSubtitle
     });
     setStatus(`Applied brand kit: ${kit.name}`);
@@ -278,7 +278,7 @@ export function GraphicsTemplateDesigner() {
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Subtitle<input value={design.subtitle} maxLength={100} onChange={e => update({ subtitle:e.target.value })} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white"/></label>
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Title scale · {design.titleScale}%<input type="range" min="70" max="125" value={design.titleScale} onChange={e => update({ titleScale:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
             <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Title vertical position · {design.titleY}<input type="range" min="400" max="850" value={design.titleY} onChange={e => update({ titleY:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#43516a] p-2 text-[10px] text-[#c4cfde]"><ImagePlus className="h-4 w-4"/> Upload logo (PNG, JPG, SVG · max 2 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={e => uploadLogo(e.target.files?.[0])}/></label>
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#43516a] p-2 text-[10px] text-[#c4cfde]"><ImagePlus className="h-4 w-4"/> Upload logo (PNG, JPG, WebP · max 700 KB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={e => uploadLogo(e.target.files?.[0])}/></label>
             {logoError && <p className="text-[10px] text-[#ff8e8e]">{logoError}</p>}
             {design.logoDataUrl && <button onClick={() => update({ logoDataUrl:undefined })} className="text-[10px] text-[#f19a9a]">Remove uploaded logo</button>}
           </div>
