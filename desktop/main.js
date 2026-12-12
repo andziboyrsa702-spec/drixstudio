@@ -2,6 +2,7 @@ const {
   app,
   BrowserWindow,
   Menu,
+  dialog,
   desktopCapturer,
   ipcMain,
   session,
@@ -16,7 +17,8 @@ const {
   isAllowedAuthUrl,
   isAllowedAppNavigation,
   isAllowedMediaPermission,
-  isSafeExternalUrl
+  isSafeExternalUrl,
+  isTrustedIpcFrame
 } = require("./security-policy");
 const {
   nextRtmpRetryDelay,
@@ -142,6 +144,27 @@ function buildStudioMenu(win) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+function isTrustedIpcSender(event) {
+  const frame = event?.senderFrame;
+  return !!frame &&
+    frame === event.sender?.mainFrame &&
+    isTrustedIpcFrame(frame.url, true, TARGET_URL);
+}
+
+function handleTrustedIpc(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedIpcSender(event)) return { ok: false, error: "Untrusted IPC sender." };
+    return handler(event, ...args);
+  });
+}
+
+function onTrustedIpc(channel, handler) {
+  ipcMain.on(channel, (event, ...args) => {
+    if (!isTrustedIpcSender(event)) return;
+    handler(event, ...args);
+  });
+}
+
 async function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -195,9 +218,41 @@ async function createMainWindow() {
         return;
       }
       desktopCapturer
-        .getSources({ types: ["screen", "window"] })
-        .then(sources => {
-          callback(sources.length ? { video: sources[0], audio: "loopback" } : {});
+        .getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } })
+        .then(async sources => {
+          if (!sources.length || !mainWindow || mainWindow.isDestroyed()) {
+            callback({});
+            return;
+          }
+
+          // Never silently capture the first display. Require an explicit,
+          // visible user choice for every getDisplayMedia request.
+          const labels = sources.map((source, index) => {
+            const kind = source.id.startsWith("screen:") ? "Screen" : "Window";
+            return String(index + 1) + ". " + kind + ": " + source.name;
+          });
+          const result = await dialog.showMessageBox(mainWindow, {
+            type: "question",
+            title: "Choose what to share",
+            message: "Select the screen or window you want DRIX STUDIO to capture.",
+            detail: "Only the source you select will be shared. Choose Cancel to stop screen sharing.",
+            buttons: [...labels, "Cancel"],
+            cancelId: labels.length,
+            defaultId: 0,
+            noLink: true
+          });
+          const selectedIndex = result.response;
+          const selectedSource = Number.isInteger(selectedIndex) &&
+            selectedIndex >= 0 && selectedIndex < sources.length
+            ? sources[selectedIndex]
+            : null;
+          if (!selectedSource) {
+            callback({});
+            return;
+          }
+          callback(request?.audioRequested
+            ? { video: selectedSource, audio: "loopback" }
+            : { video: selectedSource });
         })
         .catch(() => callback({}));
     });
@@ -238,7 +293,7 @@ async function createMainWindow() {
 }
 
 // Native NDI sender process. The SDK helper is built separately against the official NDI SDK.
-ipcMain.handle("drix:start-ndi-output", async (_evt, sourceName) => {
+handleTrustedIpc("drix:start-ndi-output", async (_evt, sourceName) => {
   if (typeof sourceName !== "string" || !sourceName.trim() || sourceName.trim().length > 253) {
     return { ok: false, error: "Enter an NDI source name up to 253 characters." };
   }
@@ -311,7 +366,7 @@ ipcMain.handle("drix:start-ndi-output", async (_evt, sourceName) => {
   });
 });
 
-ipcMain.on("drix:ndi-frame", (_evt, frameData, width, height) => {
+onTrustedIpc("drix:ndi-frame", (_evt, frameData, width, height) => {
   if (!ndiProcess?.stdin?.writable || !(frameData instanceof ArrayBuffer)) return;
   if (!Number.isInteger(width) || !Number.isInteger(height) ||
       width < 1 || height < 1 || width > 3840 || height > 2160) return;
@@ -331,7 +386,7 @@ ipcMain.on("drix:ndi-frame", (_evt, frameData, width, height) => {
   } catch {}
 });
 
-ipcMain.on("drix:ndi-audio", (_evt, frameData, sampleRate, channels, samples) => {
+onTrustedIpc("drix:ndi-audio", (_evt, frameData, sampleRate, channels, samples) => {
   if (!ndiProcess?.stdin?.writable || !(frameData instanceof ArrayBuffer)) return;
   if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 192000 ||
       !Number.isInteger(channels) || channels < 1 || channels > 2 ||
@@ -353,7 +408,7 @@ ipcMain.on("drix:ndi-audio", (_evt, frameData, sampleRate, channels, samples) =>
   } catch {}
 });
 
-ipcMain.handle("drix:stop-ndi-output", async () => {
+handleTrustedIpc("drix:stop-ndi-output", async () => {
   const child = ndiProcess;
   if (!child) return { ok: true };
   try {
@@ -523,7 +578,7 @@ function spawnRtmpDestination(id, record, replayInput = false) {
   });
 }
 
-ipcMain.handle("drix:start-rtmp-destinations", async (_evt, destinations, options = {}) => {
+handleTrustedIpc("drix:start-rtmp-destinations", async (_evt, destinations, options = {}) => {
   if (!Array.isArray(destinations) || destinations.length < 1 || destinations.length > 3) {
     return { ok: false, error: "Choose between one and three RTMP destinations." };
   }
@@ -558,7 +613,7 @@ ipcMain.handle("drix:start-rtmp-destinations", async (_evt, destinations, option
   return { ok: started.length > 0, started, failed };
 });
 
-ipcMain.on("drix:rtmp-destination-chunk", (_evt, chunk) => {
+onTrustedIpc("drix:rtmp-destination-chunk", (_evt, chunk) => {
   if (!(chunk instanceof ArrayBuffer)) return;
   const media = cacheRtmpDestinationChunk(Buffer.from(chunk));
   for (const [id, record] of rtmpDestinationProcesses) {
@@ -584,7 +639,7 @@ ipcMain.on("drix:rtmp-destination-chunk", (_evt, chunk) => {
   }
 });
 
-ipcMain.handle("drix:stop-rtmp-destinations", async () => {
+handleTrustedIpc("drix:stop-rtmp-destinations", async () => {
   for (const [id, record] of rtmpDestinationProcesses) {
     record.intentionalStop = true;
     if (record.retryTimer) clearTimeout(record.retryTimer);
@@ -609,7 +664,7 @@ ipcMain.handle("drix:stop-rtmp-destinations", async () => {
   return { ok: true };
 });
 
-ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) => {
+handleTrustedIpc("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) => {
   if (typeof ingestUrl !== "string" || !/^rtmps?:\/\//i.test(ingestUrl)) {
     return { ok: false, error: "A valid rtmp:// or rtmps:// ingest URL is required." };
   }
@@ -742,7 +797,7 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) =
   });
 });
 
-ipcMain.on("drix:rtmp-chunk", (_evt, chunk) => {
+onTrustedIpc("drix:rtmp-chunk", (_evt, chunk) => {
   const child = rtmpProcess;
   if (!child?.stdin?.writable || !(chunk instanceof ArrayBuffer)) {
     if (rtmpProcess) rtmpStats.droppedChunks++;
@@ -770,7 +825,7 @@ ipcMain.on("drix:rtmp-chunk", (_evt, chunk) => {
   }
 });
 
-ipcMain.handle("drix:stop-rtmp-output", async () => {
+handleTrustedIpc("drix:stop-rtmp-output", async () => {
   const child = rtmpProcess;
   if (!child) {
     rtmpStopping = true;
@@ -791,7 +846,7 @@ ipcMain.handle("drix:stop-rtmp-output", async () => {
 });
 
 // Native FFmpeg RTSP -> MJPEG Bridge IPC for Desktop Live Studio
-ipcMain.handle("drix:start-rtsp-bridge", async (_evt, rtspUrl) => {
+handleTrustedIpc("drix:start-rtsp-bridge", async (_evt, rtspUrl) => {
   if (!rtspUrl || typeof rtspUrl !== "string" || !rtspUrl.toLowerCase().startsWith("rtsp://")) {
     return { ok: false, error: "Valid rtsp:// URL required." };
   }
@@ -833,7 +888,7 @@ ipcMain.handle("drix:start-rtsp-bridge", async (_evt, rtspUrl) => {
   }
 });
 
-ipcMain.handle("drix:stop-rtsp-bridge", async () => {
+handleTrustedIpc("drix:stop-rtsp-bridge", async () => {
   if (rtspProcess) {
     try {
       rtspProcess.kill("SIGTERM");

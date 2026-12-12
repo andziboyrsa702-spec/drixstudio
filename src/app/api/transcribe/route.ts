@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { canEditProject, resolveProjectAccessRole } from "@/lib/project-access";
 
 type Utterance = {
   id: string;
@@ -21,15 +22,42 @@ export async function POST(request: Request) {
 
   let body: { projectId?: string; assetId?: string };
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Valid JSON body required." }, { status: 400 });
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 4096) {
+      return NextResponse.json({ error: "Request body is too large." }, { status: 413 });
+    }
+    body = JSON.parse(rawBody);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: "Valid JSON body required." }, { status: 400 });
+    }
+    return NextResponse.json({ error: "Could not read request body." }, { status: 400 });
   }
 
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
   const assetId = typeof body.assetId === "string" ? body.assetId : "";
-  if (!projectId || !assetId) {
-    return NextResponse.json({ error: "projectId and assetId are required." }, { status: 400 });
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(projectId) || !uuidPattern.test(assetId)) {
+    return NextResponse.json({ error: "Valid projectId and assetId values are required." }, { status: 400 });
+  }
+
+  const { data: project } = await supabase
+    .from("projects")
+    .select("id, owner_id")
+    .eq("id", projectId)
+    .maybeSingle();
+  if (!project) {
+    return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
+  }
+  const { data: membership } = await supabase
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const role = resolveProjectAccessRole(user.id, project.owner_id, membership?.role);
+  if (!canEditProject(role)) {
+    return NextResponse.json({ error: "Editor or owner access is required to transcribe project media." }, { status: 403 });
   }
 
   const deepgramKey = process.env.DEEPGRAM_API_KEY;
