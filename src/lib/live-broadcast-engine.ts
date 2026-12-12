@@ -7,6 +7,7 @@ export type BroadcastEncoderProfile = {
   height: 720 | 1080;
   fps: 30 | 60;
   videoBitrate: string;
+  captureBitrate: number;
   maxVideoBitrate: string;
   bufferSize: string;
   audioBitrate: string;
@@ -21,6 +22,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     height: 720,
     fps: 30,
     videoBitrate: "4500k",
+    captureBitrate: 5_000_000,
     maxVideoBitrate: "5000k",
     bufferSize: "9000k",
     audioBitrate: "160k",
@@ -33,6 +35,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     height: 1080,
     fps: 30,
     videoBitrate: "6000k",
+    captureBitrate: 8_000_000,
     maxVideoBitrate: "6500k",
     bufferSize: "12000k",
     audioBitrate: "192k",
@@ -45,6 +48,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     height: 1080,
     fps: 60,
     videoBitrate: "9000k",
+    captureBitrate: 12_000_000,
     maxVideoBitrate: "10000k",
     bufferSize: "18000k",
     audioBitrate: "192k",
