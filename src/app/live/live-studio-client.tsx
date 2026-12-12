@@ -1195,13 +1195,13 @@ export function LiveStudioClient({
     setRtmpOutputStarting(true);
     setRtmpDestinationStatuses({});
     try {
-      const result = desktop.startRtmpDestinations
+      const result: { ok: boolean; error?: string; failed?: { id: string; error: string }[] } = desktop.startRtmpDestinations
         ? await desktop.startRtmpDestinations(targets, { preset: encoderPreset })
         : targets.length === 1 && desktop.startRtmpOutput
           ? await desktop.startRtmpOutput(targets[0].url, { preset: encoderPreset })
           : { ok: false, error: "This desktop build does not support multiple destinations." };
       if (!result.ok) throw new Error(result.error || "Could not start an RTMP destination.");
-      if ("failed" in result && result.failed?.length) {
+      if (result.failed?.length) {
         setRtmpDestinationStatuses(current => {
           const updated = { ...current };
           result.failed?.forEach(item => { updated[item.id] = { state: "error", detail: item.error }; });
