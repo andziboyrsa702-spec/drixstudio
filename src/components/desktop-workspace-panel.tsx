@@ -7,6 +7,7 @@ type DesktopState = {
   platform: string;
   state: {
     recentWorkspaces: string[];
+    recentProjects: { route: string; name: string; lastOpenedAt?: string }[];
     preferences: { launchAtLogin: boolean; checkForUpdates: boolean };
   };
 };
@@ -83,6 +84,10 @@ export function DesktopWorkspacePanel() {
       <div className="mt-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#8f9aaa]">Recent local workspaces</p>
         {data?.state.recentWorkspaces.length ? <ul className="mt-2 space-y-2">{data.state.recentWorkspaces.map(folder => <li key={folder} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#303846] px-3 py-2"><span className="min-w-0 break-all text-xs text-[#cbd2dd]">{folder}</span><button type="button" onClick={() => void api.openLocalFolder(folder)} className="text-xs font-medium text-[#e58b90] hover:text-white">Open folder</button></li>)}</ul> : <p className="mt-2 text-sm text-[#8f9aaa]">No folders added yet. Add a folder to keep it in your recent list.</p>}
+      </div>
+      <div className="mt-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#8f9aaa]">Recent cloud projects</p>
+        {data?.state.recentProjects.length ? <ul className="mt-2 space-y-2">{data.state.recentProjects.map(project => <li key={project.route} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#303846] px-3 py-2"><span className="text-xs text-[#cbd2dd]">{project.name}</span><button type="button" onClick={() => void api.openRecentProject(project.route)} className="text-xs font-medium text-[#e58b90] hover:text-white">Open project</button></li>)}</ul> : <p className="mt-2 text-sm text-[#8f9aaa]">Projects you open in the desktop editor appear here automatically.</p>}
       </div>
       <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => void chooseMedia()} className="rounded-md border border-[#414958] px-3 py-2 text-xs text-[#dce2eb] hover:bg-white/5">Choose local media</button><button type="button" onClick={() => void api.checkForUpdates().then(result => setMessage(result.ok ? `Update check started${result.version ? `: ${result.version}` : ""}.` : result.error || "Update check unavailable."))} className="rounded-md border border-[#414958] px-3 py-2 text-xs text-[#dce2eb] hover:bg-white/5">Check for updates</button></div>
       <div className="mt-4 space-y-3 border-t border-[#303846] pt-4">
