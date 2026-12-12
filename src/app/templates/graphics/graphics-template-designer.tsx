@@ -169,7 +169,7 @@ export function GraphicsTemplateDesigner() {
     const item = { ...design, id: `custom-${Date.now()}` };
     const next = [item, ...saved.filter(entry => entry.id !== design.id)];
     setSaved(next);
-    localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); } catch { setStatus("Browser storage is full. Remove an older saved design or use a smaller logo."); return; }
     setDesign(item);
     setStatus(`Saved “${item.name}” to your graphics library.`);
   }
@@ -177,7 +177,7 @@ export function GraphicsTemplateDesigner() {
   function deleteSaved(id: string) {
     const next = saved.filter(item => item.id !== id);
     setSaved(next);
-    localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); } catch { setStatus("Could not update browser storage."); return; }
     setStatus("Saved graphic template deleted.");
   }
 
@@ -199,8 +199,8 @@ export function GraphicsTemplateDesigner() {
 
   function uploadLogo(file?: File) {
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
-      setLogoError("Choose an image under 2 MB.");
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 700 * 1024) {
+      setLogoError("Choose a PNG, JPG or WebP image under 700 KB.");
       return;
     }
     const reader = new FileReader();
