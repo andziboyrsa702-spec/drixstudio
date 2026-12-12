@@ -552,7 +552,11 @@ export function ShortsFactoryClient({
 
           <select
             value={activeVideo?.id ?? ""}
-            onChange={e => setSourceAssetId(e.target.value)}
+            onChange={e => {
+              setSourceAssetId(e.target.value);
+              setCandidates([]);
+              setCandidatesHydrated(false);
+            }}
             aria-label="Source video"
             className="h-8 max-w-[230px] rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
           >
@@ -796,6 +800,20 @@ export function ShortsFactoryClient({
                       {activeCaptionCue?.text ?? activeCandidate.hook}
                     </span>
                   </div>
+                )}
+                {activeLogo?.url && (
+                  <img
+                    src={activeLogo.url}
+                    alt="Selected brand logo"
+                    className="pointer-events-none absolute z-10 max-h-[24%] max-w-[40%] object-contain"
+                    style={{
+                      left: `${activeCandidate?.logoX ?? 84}%`,
+                      top: `${activeCandidate?.logoY ?? 12}%`,
+                      width: `${activeCandidate?.logoScale ?? 16}%`,
+                      opacity: (activeCandidate?.logoOpacity ?? 88) / 100,
+                      transform: "translate(-50%, -50%)"
+                    }}
+                  />
                 )}
               </div>
             ) : (
