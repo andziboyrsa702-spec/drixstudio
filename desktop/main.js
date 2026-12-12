@@ -338,7 +338,7 @@ let rtmpStopping = false;
 let rtmpWriteBlocked = false;
 let rtmpLastError = "";
 let rtmpStatsTimer = null;
-let rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: 0, lastAt: 0 };
+let rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: 0, lastAt: 0, targetFps: 30 };
 
 function sendRtmpStatus(state, detail = "") {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -362,8 +362,9 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) =
   rtmpStopping = false;
   rtmpWriteBlocked = false;
   rtmpLastError = "";
-  rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: Date.now(), lastAt: Date.now() };
+  rtmpStats = { bytesSent: 0, outputBytes: 0, outputFrames: 0, droppedChunks: 0, lastOutputBytes: 0, startedAt: Date.now(), lastAt: Date.now(), targetFps: 30 };
   const profile = RTMP_ENCODER_PROFILES[options?.preset] || RTMP_ENCODER_PROFILES["hd-720p30"];
+  rtmpStats.targetFps = profile.fps;
   return await new Promise(resolve => {
     const child = spawn("ffmpeg", [
       "-hide_banner", "-loglevel", "warning",
@@ -438,7 +439,7 @@ ipcMain.handle("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) =
         const elapsed = Math.max(1, now - rtmpStats.lastAt);
         const delta = Math.max(0, rtmpStats.outputBytes - rtmpStats.lastOutputBytes);
         const egressKbps = Math.round((delta * 8) / elapsed);
-        const expectedFrames = Math.floor(((now - rtmpStats.startedAt) / 1000) * 30);
+        const expectedFrames = Math.floor(((now - rtmpStats.startedAt) / 1000) * rtmpStats.targetFps);
         const estimatedFrameShortfall = Math.max(0, expectedFrames - rtmpStats.outputFrames);
         sendRtmpStatus("stats", `FFmpeg egress ~${egressKbps} kbps · encoded ${rtmpStats.outputFrames} frames · estimated frame shortfall ${estimatedFrameShortfall} · dropped input chunks ${rtmpStats.droppedChunks}`);
         rtmpStats.lastOutputBytes = rtmpStats.outputBytes;
