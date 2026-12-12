@@ -1064,10 +1064,17 @@ export function AudioStudioClient({
         // External sidechain ducking: a trigger track's stereo RMS drives a smoothed
         // gain reduction stage on the destination track, without feeding detector audio.
         const liveSidechains = sidechainSettingsRef.current;
-        for (const [targetId, settings] of Object.entries(liveSidechains)) {
-          const targetNodes = trackNodesRef.current.get(targetId);
+        for (const [targetId, targetNodes] of trackNodesRef.current) {
+          const settings = liveSidechains[targetId];
+          if (!settings?.sourceTrackId || settings.sourceTrackId === targetId) {
+            targetNodes.sidechainGain.gain.setTargetAtTime(1, ctx.currentTime, 0.04);
+            continue;
+          }
           const sourceNodes = trackNodesRef.current.get(settings.sourceTrackId);
-          if (!targetNodes || !sourceNodes || targetId === settings.sourceTrackId) continue;
+          if (!sourceNodes) {
+            targetNodes.sidechainGain.gain.setTargetAtTime(1, ctx.currentTime, 0.04);
+            continue;
+          }
           sourceNodes.analyserL.getFloatTimeDomainData(sidechainLeft);
           sourceNodes.analyserR.getFloatTimeDomainData(sidechainRight);
           let energy = 0;
