@@ -1127,7 +1127,7 @@ export function AudioStudioClient({
             for (let bin = 2; bin < freqBins.length - 2; bin++) {
               const level = freqBins[bin];
               if (level > 158 && level >= freqBins[bin - 1] && level > freqBins[bin + 1]) {
-                peakCandidates.push({ frequency: Math.round(bin * ctx.sampleRate / (anL.fftSize * 2)), level });
+                peakCandidates.push({ frequency: Math.round(bin * ctx.sampleRate / anL.fftSize), level });
               }
             }
             setSpectrumPeaks(peakCandidates.sort((a, b) => b.level - a.level).slice(0, 3).map(item => item.frequency));
