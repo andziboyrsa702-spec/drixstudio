@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { canUserEditProject } from "@/lib/server-project-access";
 
 type Utterance = {
   id: string;
@@ -30,6 +31,9 @@ export async function POST(request: Request) {
   const assetId = typeof body.assetId === "string" ? body.assetId : "";
   if (!projectId || !assetId) {
     return NextResponse.json({ error: "projectId and assetId are required." }, { status: 400 });
+  }
+  if (!(await canUserEditProject(supabase, user.id, projectId))) {
+    return NextResponse.json({ error: "Project owner or editor access is required for paid transcription." }, { status: 403 });
   }
 
   const deepgramKey = process.env.DEEPGRAM_API_KEY;
