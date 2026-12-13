@@ -31,7 +31,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
-import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";\nimport { RecordingSuite } from "@/components/audio/recording-suite";
+import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
+import { RecordingSuite } from "@/components/audio/recording-suite";
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
 import { SonicField3D } from "@/components/audio/sonic-field-3d";
 import { FxEffectVisual } from "@/components/audio/fx-effect-visual";
