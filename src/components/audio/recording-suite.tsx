@@ -46,7 +46,8 @@ export function RecordingSuite({ onRecorded }: Props) {
   const workletRef = useRef<AudioWorkletNode | null>(null);
   const monitorGainRef = useRef<GainNode | null>(null);
   const chunksRef = useRef<Array<{ left: Float32Array; right: Float32Array }>>([]);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);\n  const takesRef = useRef<Take[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const takesRef = useRef<Take[]>([]);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordingRef = useRef(false);
 
