@@ -8,6 +8,8 @@ import {
   measureIntegratedLufs,
   normalizeToLufs,
   processStereoDynamics,
+  processStereoDynamicEq,
+  processStereoTransientDesigner,
   processStereoEq,
   type StereoPcm
 } from "../audio-engine-pro.ts";
@@ -130,4 +132,44 @@ test("vibrato and micro-pitch build live Web Audio node graphs with running LFOs
   assert.equal(started.length, 2);
   assert.ok(started.every(time => time === 2.5));
   assert.ok(nodes.length > 0);
+});
+
+test("dynamic EQ applies linked, frequency-selective gain reduction", () => {
+  const tone = makeTone(1000, 0.8, 0.5);
+  const processed = processStereoDynamicEq(tone, [{ frequency: 1000, q: 1, enabled: true }], {
+    thresholdDb: -24, rangeDb: 9, attackMs: 5, releaseMs: 120
+  });
+  const rms = (data: Float32Array) => Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
+  assert.ok(rms(processed.left) < rms(tone.left) * 0.8);
+  assert.ok(processed.left.every(Number.isFinite));
+  assert.ok(processed.right.every(Number.isFinite));
+  const unrelated = processStereoDynamicEq(makeTone(100, 0.2, 0.5), [{ frequency: 6000, q: 1 }], {
+    thresholdDb: -36, rangeDb: 12, attackMs: 5, releaseMs: 120
+  });
+  assert.ok(Math.abs(rms(unrelated.left) - rms(makeTone(100, 0.2, 0.5).left)) < 0.01);
+});
+
+test("transient designer uses separate fast and body envelopes for attack and sustain", () => {
+  const sampleRate = 48000;
+  const length = sampleRate;
+  const left = new Float32Array(length);
+  const right = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const value = 0.55 * Math.sin(2 * Math.PI * 220 * i / sampleRate);
+    left[i] = value;
+    right[i] = value;
+  }
+  const processed = processStereoTransientDesigner({ left, right, sampleRate }, {
+    attackDb: 9, sustainDb: -6, attackMs: 2, releaseMs: 90
+  });
+  const rmsRange = (data: Float32Array, start: number, end: number) => {
+    let energy = 0;
+    for (let i = start; i < end; i++) energy += data[i] * data[i];
+    return Math.sqrt(energy / Math.max(1, end - start));
+  };
+  const attackRms = rmsRange(processed.left, 0, 240);
+  const bodyRms = rmsRange(processed.left, 12000, 18000);
+  assert.ok(attackRms > bodyRms * 1.15);
+  assert.ok(processed.left.every(Number.isFinite));
+  assert.ok(processed.right.every(Number.isFinite));
 });
