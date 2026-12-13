@@ -19,7 +19,6 @@ const EFFECT_INFO: Record<FxSlot["type"], { family: string; description: string;
   vibrato: { family: "PITCH / MODULATION", description: "Uses a continuously moving delay to create controlled pitch variation. Rate sets the movement speed; depth sets how far the pitch moves.", signal: "PITCH MODULATION  /  RATE  /  DEPTH" },
   micro_pitch: { family: "STEREO / PITCH", description: "Creates two subtly detuned, counter-moving voices and spreads them across the stereo field for added dimension.", signal: "LEFT DETUNE  /  RIGHT DETUNE" },
   tremolo: { family: "MODULATION", description: "Applies periodic volume movement for rhythmic amplitude modulation.", signal: "AMPLITUDE  ×  LFO" },
-  vibrato: { family: "PITCH / MODULATION", description: "Applies periodic pitch movement to create a subtle or pronounced wavering tone.", signal: "PITCH  ×  LFO" },
   transient: { family: "DYNAMICS", description: "Shapes the attack and sustain envelope to change punch and perceived impact.", signal: "ATTACK  /  SUSTAIN ENVELOPE" }
 };
 
