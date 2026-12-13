@@ -18,21 +18,28 @@ const hash32=(values:number[])=>{let h=2166136261;for(const v of values){h^=v|0;
 
 /** Deterministic multi-band sonic fingerprint for repeatable A/B comparisons. */
 export function analyzeSonicDna(pcm:StereoPcm):SonicDna {
-  const n=Math.min(pcm.left.length,pcm.right.length);let peak=0,sum=0,cross=0,ll=0,rr=0;
-  const energies=[0,0,0];const stride=Math.max(1,Math.floor(n/120000));let count=0;
+  const n=Math.min(pcm.left.length,pcm.right.length);let peak=0,sum=0,cross=0,ll=0,rr=0,count=0;
+  const stride=Math.max(1,Math.floor(n/120000));
   for(let i=0;i<n;i+=stride){const l=pcm.left[i]||0,r=pcm.right[i]||0,m=(l+r)*.5;
     peak=Math.max(peak,Math.abs(l),Math.abs(r));sum+=m;cross+=l*r;ll+=l*l;rr+=r*r;count++;
-    const band=Math.min(2,Math.floor((i/Math.max(1,n))*3));energies[band]+=m*m;
   }
-  const leftRms=Math.sqrt(ll/Math.max(1,count)),rightRms=Math.sqrt(rr/Math.max(1,count));
   const correlation=ll*rr>1e-18?clamp(cross/Math.sqrt(ll*rr),-1,1):0;
-  const total=energies.reduce((a,b)=>a+b,0)||1,meanRms=Math.sqrt((ll+rr)/(2*Math.max(1,count)));
-  return {fingerprint:hash32([pcm.sampleRate,n,Math.round(peak*1e6),Math.round(meanRms*1e6),...energies.map(v=>Math.round(v/total*1e6)),Math.round(correlation*10000)]),
+  const energies=[0,0,0],bins=36,window=Math.min(4096,n),hop=Math.max(window,Math.floor(n/8));
+  for(let b=0;b<bins;b++){
+    const hz=35*Math.pow(18000/35,b/(bins-1)),omega=2*Math.PI*hz/pcm.sampleRate,coefficient=2*Math.cos(omega);
+    let total=0;
+    for(let start=0;start+window<=n;start+=hop){let s1=0,s2=0;
+      for(let i=0;i<window;i++){const sample=((pcm.left[start+i]||0)+(pcm.right[start+i]||0))*.5;const s0=sample+coefficient*s1-s2;s2=s1;s1=s0;}
+      total+=Math.max(0,s1*s1+s2*s2-coefficient*s1*s2);
+    }
+    const band=hz<250?0:hz<4000?1:2;energies[band]+=total;
+  }
+  const totalEnergy=energies.reduce((a,b)=>a+b,0)||1,meanRms=Math.sqrt((ll+rr)/(2*Math.max(1,count)));
+  return {fingerprint:hash32([pcm.sampleRate,n,Math.round(peak*1e6),Math.round(meanRms*1e6),...energies.map(v=>Math.round(v/totalEnergy*1e6)),Math.round(correlation*10000)]),
     peakDbfs:db(peak),rmsDbfs:db(meanRms),crestDb:db(peak)-db(meanRms),dcOffset:sum/Math.max(1,count),
-    stereoCorrelation:correlation,lowEnergy:energies[0]/total,midEnergy:energies[1]/total,highEnergy:energies[2]/total,
+    stereoCorrelation:correlation,lowEnergy:energies[0]/totalEnergy,midEnergy:energies[1]/totalEnergy,highEnergy:energies[2]/totalEnergy,
     durationSeconds:n/Math.max(1,pcm.sampleRate)};
 }
-
 /** Mix Guardian flags measurable signal-chain risks; it never changes routing or gain. */
 export function inspectMixGuardian(pcm:StereoPcm,chain:string[]=[]):MixGuardianFinding[] {
   const dna=analyzeSonicDna(pcm),findings:MixGuardianFinding[]=[];
@@ -85,21 +92,29 @@ export function reduceMainsHum(pcm:StereoPcm,baseHz:50|60=50,depth=.85):StereoPc
 
 /** Three-band transient shaping with linked stereo envelopes. */
 export function processMultibandTransient(pcm:StereoPcm,settings:{lowAttackDb?:number;midAttackDb?:number;highAttackDb?:number;sustainDb?:number;mix?:number}):StereoPcm {
-  const mix=clamp(settings.mix??1,0,1),sustain=clamp(settings.sustainDb??0,-12,12);
-  const process=(src:Float32Array)=>{const out=new Float32Array(src.length);let low=0,mid=0,fast=0,body=0;
-    const a=Math.exp(-1/(pcm.sampleRate*.002)),r=Math.exp(-1/(pcm.sampleRate*.08)),bA=Math.exp(-1/(pcm.sampleRate*.025)),bR=Math.exp(-1/(pcm.sampleRate*.18));
-    for(let i=0;i<src.length;i++){const x=src[i],c=Math.abs(x)>low?Math.exp(-1/(pcm.sampleRate*.01)):Math.exp(-1/(pcm.sampleRate*.1));low=c*low+(1-c)*x;
-      const hp=x-low,mc=Math.abs(hp)>mid?bA:bR;mid=mc*mid+(1-mc)*hp;
-      const hf=hp-mid,fc=Math.abs(x)>fast?a:r,bc=Math.abs(x)>body?bA:bR;fast=fc*fast+(1-fc)*Math.abs(x);body=bc*body+(1-bc)*Math.abs(x);
-      const share=clamp((fast-body*.85)/Math.max(1e-8,fast),0,1);
-      const bandAttack= Math.abs(low)*Math.pow(10,(settings.lowAttackDb??0)/20)+Math.abs(mid)*Math.pow(10,(settings.midAttackDb??0)/20)+Math.abs(hf)*Math.pow(10,(settings.highAttackDb??0)/20);
-      const baseline=Math.abs(low)+Math.abs(mid)+Math.abs(hf)+1e-9;
-      const shaped=bandAttack/baseline*Math.pow(10,(sustain*(1-share))/20);
-      out[i]=x*(1-mix)+x*shaped*mix;
-    }return out;};
-  return {...pcm,left:process(pcm.left),right:process(pcm.right)};
+  const n=Math.min(pcm.left.length,pcm.right.length),mix=clamp(settings.mix??1,0,1),sustain=clamp(settings.sustainDb??0,-12,12);
+  const lowAlpha=1-Math.exp(-2*Math.PI*250/pcm.sampleRate),midAlpha=1-Math.exp(-2*Math.PI*2500/pcm.sampleRate);
+  const attack=[settings.lowAttackDb??0,settings.midAttackDb??0,settings.highAttackDb??0].map(v=>clamp(v,-12,12));
+  const fast=[0,0,0],body=[0,0,0],low=[0,0],midLow=[0,0];
+  const outL=new Float32Array(pcm.left.length),outR=new Float32Array(pcm.right.length);
+  const fastA=Math.exp(-1/(pcm.sampleRate*.002)),fastR=Math.exp(-1/(pcm.sampleRate*.08));
+  const bodyA=Math.exp(-1/(pcm.sampleRate*.025)),bodyR=Math.exp(-1/(pcm.sampleRate*.18));
+  for(let i=0;i<n;i++){
+    const x=[pcm.left[i],pcm.right[i]],bands:[[number,number],[number,number],[number,number]]=[[0,0],[0,0],[0,0]];
+    for(let ch=0;ch<2;ch++){low[ch]+=lowAlpha*(x[ch]-low[ch]);const highPassed=x[ch]-low[ch];midLow[ch]+=midAlpha*(highPassed-midLow[ch]);
+      bands[0][ch]=low[ch];bands[1][ch]=midLow[ch];bands[2][ch]=highPassed-midLow[ch];}
+    let out=[0,0];
+    for(let band=0;band<3;band++){const detector=Math.max(Math.abs(bands[band][0]),Math.abs(bands[band][1]));
+      const fc=detector>fast[band]?fastA:fastR,bc=detector>body[band]?bodyA:bodyR;
+      fast[band]=fc*fast[band]+(1-fc)*detector;body[band]=bc*body[band]+(1-bc)*detector;
+      const share=clamp((fast[band]-body[band]*.85)/Math.max(1e-9,fast[band]),0,1);
+      const gain=Math.pow(10,(attack[band]*share+sustain*(1-share))/20);
+      out[0]+=bands[band][0]*gain;out[1]+=bands[band][1]*gain;
+    }
+    outL[i]=pcm.left[i]*(1-mix)+out[0]*mix;outR[i]=pcm.right[i]*(1-mix)+out[1]*mix;
+  }
+  return {...pcm,left:outL,right:outR};
 }
-
 export type LoudnessDelivery="streaming"|"broadcast"|"podcast"|"archive";
 export function getDeliveryLoudnessTarget(profile:LoudnessDelivery):{targetLufs:number;truePeakDb:number;note:string} {
   const values={streaming:{targetLufs:-14,truePeakDb:-1,note:"Common streaming-oriented starting point; platform normalization varies."},
@@ -168,7 +183,7 @@ export function detectResonanceCandidates(pcm:StereoPcm,lowHz=80,highHz=12000,bi
     const frequencyHz=lowHz*Math.pow(highHz/lowHz,b/(Math.max(8,Math.min(128,bins))-1));
     const omega=2*Math.PI*frequencyHz/pcm.sampleRate,coefficient=2*Math.cos(omega);let total=0;
     for(let start=0;start+window<=n;start+=hop){let s1=0,s2=0;
-      for(let i=0;i<window;i+=4){const sample=((pcm.left[start+i]||0)+(pcm.right[start+i]||0))*.5;const s0=sample+coefficient*s1-s2;s2=s1;s1=s0;}
+      for(let i=0;i<window;i++){const sample=((pcm.left[start+i]||0)+(pcm.right[start+i]||0))*.5;const s0=sample+coefficient*s1-s2;s2=s1;s1=s0;}
       total+=Math.max(0,s1*s1+s2*s2-coefficient*s1*s2);
     }
     values.push({frequencyHz,energy:total});
