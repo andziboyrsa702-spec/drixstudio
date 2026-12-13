@@ -72,7 +72,7 @@ export function repairShortClicks(pcm:StereoPcm,threshold=0.82,maxWidth=4):Stere
   const repair=(src:Float32Array)=>{const out=new Float32Array(src);for(let i=width;i<src.length-width;i++){
     const before=src[i-1],after=src[i+1],pred=(before+after)*.5;
     if(Math.abs(src[i]-pred)>limit&&Math.abs(before-after)<limit*.35){
-      const end=Math.min(src.length-1,i+width);for(let j=i;j<=end;j++){const t=(j-i+1)/(end-i+2);out[j]=src[i-1]*(1-t)+src[end+1]*t;}i=end;
+      const end=Math.min(src.length-2,i+width);for(let j=i;j<=end;j++){const t=(j-i+1)/(end-i+2);out[j]=src[i-1]*(1-t)+src[end+1]*t;}i=end;
     }}return out;};
   return {...pcm,left:repair(pcm.left),right:repair(pcm.right)};
 }
@@ -96,7 +96,7 @@ export function processMultibandTransient(pcm:StereoPcm,settings:{lowAttackDb?:n
   const lowAlpha=1-Math.exp(-2*Math.PI*250/pcm.sampleRate),midAlpha=1-Math.exp(-2*Math.PI*2500/pcm.sampleRate);
   const attack=[settings.lowAttackDb??0,settings.midAttackDb??0,settings.highAttackDb??0].map(v=>clamp(v,-12,12));
   const fast=[0,0,0],body=[0,0,0],low=[0,0],midLow=[0,0];
-  const outL=new Float32Array(pcm.left.length),outR=new Float32Array(pcm.right.length);
+  const outL=new Float32Array(pcm.left),outR=new Float32Array(pcm.right);
   const fastA=Math.exp(-1/(pcm.sampleRate*.002)),fastR=Math.exp(-1/(pcm.sampleRate*.08));
   const bodyA=Math.exp(-1/(pcm.sampleRate*.025)),bodyR=Math.exp(-1/(pcm.sampleRate*.18));
   for(let i=0;i<n;i++){
