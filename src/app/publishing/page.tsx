@@ -42,7 +42,7 @@ export default async function PublishingPage() {
       id: "youtube",
       name: "YouTube",
       configured: Boolean(process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET && process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)),
-      requiredEnv: "YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET",
+      requiredEnv: "YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET / PUBLISHING_TOKEN_ENCRYPTION_KEY / SUPABASE_SECRET_KEY",
       uploadUrl: "https://studio.youtube.com/",
       formatNotes: "16:9 1080p/4K H.264 MP4 or 9:16 Shorts (≤ 3 min)."
     },
@@ -50,7 +50,7 @@ export default async function PublishingPage() {
       id: "tiktok",
       name: "TikTok",
       configured: false,
-      requiredEnv: "TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET",
+      requiredEnv: "Direct API publishing is not enabled yet; use manual upload.",
       uploadUrl: "https://www.tiktok.com/creator-center/upload",
       formatNotes: "9:16 Vertical 1080×1920 H.264 MP4, AAC 48 kHz."
     },
@@ -58,7 +58,7 @@ export default async function PublishingPage() {
       id: "instagram",
       name: "Instagram Reels",
       configured: false,
-      requiredEnv: "META_APP_ID / META_APP_SECRET",
+      requiredEnv: "Direct API publishing is not enabled yet; use manual upload.",
       uploadUrl: "https://business.facebook.com/latest/home",
       formatNotes: "9:16 Reels or 4:5 Feed Portrait MP4, 30/60 fps."
     },
