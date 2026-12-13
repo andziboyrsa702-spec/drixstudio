@@ -48,7 +48,6 @@ export function NativeAudioEnginePanel() {
   const [message, setMessage] = useState("Native hardware engine is not started.");
   const [busy, setBusy] = useState(false);
 
-  const apiClient = () => window.drixDesktop;
   const apiDevices = useMemo(() => devices.filter(device => device.api === api), [devices, api]);
   const inputDevices = useMemo(() => apiDevices.filter(device => device.inputChannels > 0), [apiDevices]);
   const outputDevices = useMemo(() => apiDevices.filter(device => device.outputChannels > 0), [apiDevices]);
@@ -57,7 +56,7 @@ export function NativeAudioEnginePanel() {
   const apiAvailable = apis.some(item => item.id === api);
 
   const refreshDevices = useCallback(async () => {
-    const desktop = apiClient();
+    const desktop = window.drixDesktop;
     if (!desktop?.isDesktop) return;
     const result = await desktop.sendAudioEngineCommand("list-devices", { api: "all" });
     if (!result.ok) throw new Error(String(result.error || "Unable to enumerate audio devices."));
@@ -210,7 +209,7 @@ export function NativeAudioEnginePanel() {
       <div className="grid gap-3 md:grid-cols-2">
         <label className="space-y-1 text-[10px] text-[#9aa6b8]">
           <span>Audio driver API</span>
-          <select value={api} onChange={event => setApi(event.target.value)} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
+          <select value={api} onChange={event => { const nextApi = event.target.value; setApi(nextApi); setInputDeviceId(String(devices.find(device => device.api === nextApi && device.inputChannels > 0)?.id ?? "")); setOutputDeviceId(String(devices.find(device => device.api === nextApi && device.outputChannels > 0)?.id ?? "")); }} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
             {apis.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
