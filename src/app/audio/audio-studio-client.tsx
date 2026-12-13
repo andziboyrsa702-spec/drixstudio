@@ -34,6 +34,7 @@ import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
 import { SonicField3D } from "@/components/audio/sonic-field-3d";
+import { FxEffectVisual } from "@/components/audio/fx-effect-visual";
 import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
 import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
@@ -3124,6 +3125,8 @@ export function AudioStudioClient({
                       </div>
                     </div>
 
+                    <FxEffectVisual slot={slot} />
+
                     <div className="grid grid-cols-2 gap-2.5">
                       {slot.type === "stereo_width" ? (
                         <label className="col-span-2 space-y-1">
@@ -3189,7 +3192,7 @@ export function AudioStudioClient({
                         <>
                           <label className="space-y-1">
                             <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
-                              <span>Wet Mix</span>
+                              <span>Wet / Dry Blend</span>
                               <span className="font-mono text-white">{Math.round(slot.mix * 100)}%</span>
                             </div>
                             <input
@@ -3209,7 +3212,7 @@ export function AudioStudioClient({
                           </label>
                           <label className="space-y-1">
                             <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
-                              <span>Intensity / Time</span>
+                              <span>{slot.type === "saturation" || slot.type === "distortion" ? "Drive" : slot.type === "exciter" ? "Harmonic Amount" : slot.type === "reverb" || slot.type === "convolution" ? "Decay Time" : slot.type === "delay" || slot.type === "echo" ? "Delay Time" : slot.type === "chorus" || slot.type === "flanger" || slot.type === "phaser" || slot.type === "tremolo" ? "Modulation Rate" : slot.type === "spectral_orbit" ? "Orbit Speed" : "Effect Depth"}</span>
                               <span className="font-mono text-white">{Math.round(slot.param1 * 100)}%</span>
                             </div>
                             <input
