@@ -1,0 +1,31 @@
+name: Native Windows Audio Engine
+
+on:
+  pull_request:
+    paths:
+      - "desktop/native/audio-engine/**"
+      - "desktop/audio-engine-bridge.js"
+      - ".github/workflows/native-audio-engine.yml"
+  push:
+    branches:
+      - main
+      - "audio/**"
+    paths:
+      - "desktop/native/audio-engine/**"
+      - ".github/workflows/native-audio-engine.yml"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native engine (WASAPI)
+        run: cmake -S desktop/native/audio-engine -B desktop/native/audio-engine/build -A x64 -DDRIX_ENABLE_WASAPI=ON -DDRIX_ENABLE_ASIO=OFF
+      - name: Build native engine
+        run: cmake --build desktop/native/audio-engine/build --config Release
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "desktop/native/audio-engine/bin/DRIX-Audio-Engine.exe")) {
+            throw "Native audio engine executable was not produced."
+          }

@@ -31,6 +31,10 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
+import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
+import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
+import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
+import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
 import {
@@ -1843,6 +1847,14 @@ export function AudioStudioClient({
     setStatus(`Saved custom FX & EQ preset "${clean}"`);
   }
 
+  const intelligenceTracks = useMemo(() => tracks.map(track => ({
+    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume
+  })), [tracks]);
+  const signalPathTracks = useMemo(() => tracks.map(track => ({
+    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume,
+    pan: track.pan, muted: track.muted, route: String(trackRouting[track.id] || track.group)
+  })), [tracks, trackRouting]);
+
   const spatialSlot = fxRack.find(f => f.type === "spatial_3d");
 
   return (
@@ -3375,6 +3387,10 @@ export function AudioStudioClient({
           )}
         </div>
       </div>
+      <NativeAudioEnginePanel />
+      <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
+      <SignalPathAutopilot tracks={signalPathTracks} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
+      <Vst3SubstitutionPanel />
       <LiveInputConsole onRecorded={(blob, name) => {
         const extension = blob.type.includes("ogg") ? "ogg" : "webm";
         const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
