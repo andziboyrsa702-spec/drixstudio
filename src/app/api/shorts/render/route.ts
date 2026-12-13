@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getEntitlements } from "@/lib/entitlements";
+import { canUseResolution, resolvePlanTier } from "@/lib/entitlement-access";
 import { COLOR_PRESETS, DEFAULT_CLIP_AUDIO, DEFAULT_COLOR_GRADE } from "@/lib/types";
 import { canUserEditProject } from "@/lib/server-project-access";
 
@@ -82,6 +85,29 @@ export async function POST(request: Request) {
   }
 
   const clipDuration = clip.end_seconds - clip.start_seconds;
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_tier, status")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify your render entitlement." }, { status: 500 });
+  const entitlements = getEntitlements(resolvePlanTier(subscription));
+  if (!canUseResolution(entitlements, "1080p")) {
+    return NextResponse.json({ error: "Your current plan does not include 1080p Shorts exports." }, { status: 403 });
+  }
+  let admin: ReturnType<typeof createAdminClient>;
+  try { admin = createAdminClient(); }
+  catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
+  const reservation = await admin.rpc("reserve_user_usage", {
+    p_user_id: user.id,
+    p_project_id: projectId,
+    p_metric: "render_seconds",
+    p_quantity: Math.ceil(clipDuration),
+    p_monthly_limit: entitlements.limits.renderMinutesPerMonth * 60
+  });
+  if (reservation.error) return NextResponse.json({ error: "Could not reserve monthly render usage." }, { status: 503 });
+  if (!reservation.data) return NextResponse.json({ error: "This Short would exceed your plan's monthly render allowance." }, { status: 429 });
+
   const overlays = logoAssetId ? [{
     assetId: logoAssetId,
     startTime: 0,
@@ -141,7 +167,10 @@ export async function POST(request: Request) {
     .insert({ project_id: projectId, created_by: user.id, input_timeline: timeline })
     .select("id, status, created_at")
     .single();
-  if (jobError || !job) return NextResponse.json({ error: "Could not queue this Short for rendering." }, { status: 400 });
+  if (jobError || !job) {
+    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", user.id);
+    return NextResponse.json({ error: "Could not queue this Short for rendering." }, { status: 400 });
+  }
 
   const { error: linkError } = await supabase
     .from("short_clips")
