@@ -2402,6 +2402,123 @@ export function AudioStudioClient({
           </div>
         </div>
       </section>
+
+      {/* ADVANCED AUTOMATION LANES */}
+      <section className="studio-panel overflow-hidden rounded-md border border-[#39424f]">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-3">
+          <div>
+            <div className="text-[13px] font-semibold text-white">Advanced Automation Lanes</div>
+            <div className="text-[10px] text-[#8490a2]">Timeline-based volume and pan automation · interpolated during playback and offline rendering</div>
+          </div>
+          <div className="text-[10px] text-[#9aa6b8]">{activeTrack ? activeTrack.name : "SELECT A TRACK"}</div>
+        </div>
+        {!activeTrack ? (
+          <div className="p-4 text-[11px] text-[#7f8998]">Select a track to create and edit automation points.</div>
+        ) : (
+          <div className="grid gap-3 p-3 xl:grid-cols-2">
+            {(["volume", "pan"] as const).map(lane => {
+              const lanePoints = trackAutomation[activeTrack.id]?.[lane] ?? [];
+              const fallback = lane === "volume" ? activeTrack.volume : activeTrack.pan;
+              const min = lane === "volume" ? 0 : -1;
+              const max = lane === "volume" ? 2 : 1;
+              const unit = lane === "volume" ? "×" : "L/R";
+              return (
+                <div key={lane} className="studio-card space-y-3 rounded-md p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <strong className="text-[12px] capitalize text-white">{lane} Automation</strong>
+                      <div className="text-[10px] text-[#7f8998]">{lanePoints.length} points · current playhead {formatDuration(playhead)}</div>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTrackAutomation(previous => {
+                          const current = previous[activeTrack.id] ?? { volume: [], pan: [] };
+                          const value = valueAtAutomation(current[lane], playhead, fallback);
+                          const nextPoints = [...current[lane], { time: playhead, value }].sort((a, b) => a.time - b.time);
+                          return { ...previous, [activeTrack.id]: { ...current, [lane]: nextPoints } };
+                        })}
+                        className="h-7 rounded bg-[#b83b44] px-2.5 text-[10px] text-white"
+                      >+ Point at Playhead</button>
+                      <button
+                        type="button"
+                        disabled={!lanePoints.length}
+                        onClick={() => setTrackAutomation(previous => {
+                          const current = previous[activeTrack.id] ?? { volume: [], pan: [] };
+                          return { ...previous, [activeTrack.id]: { ...current, [lane]: [] } };
+                        })}
+                        className="h-7 rounded border border-[#394557] px-2 text-[10px] text-[#c4ccd8] disabled:opacity-30"
+                      >Clear</button>
+                    </div>
+                  </div>
+                  {lanePoints.length === 0 ? (
+                    <div className="rounded border border-dashed border-[#354052] bg-[#111720] p-3 text-[10px] text-[#7f8998]">
+                      No points yet. Move the playhead to a timeline position and add a point. Playback interpolates smoothly between points.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {lanePoints.map((point, index) => (
+                        <div key={lane + "-" + index} className="grid grid-cols-[minmax(76px,1fr)_minmax(76px,1fr)_auto] items-end gap-2 rounded border border-[#303a49] bg-[#111720] p-2">
+                          <label className="text-[9px] text-[#8995a6]">Time · seconds
+                            <input
+                              type="number"
+                              min={0}
+                              max={Math.max(totalDuration, point.time)}
+                              step={0.01}
+                              value={point.time}
+                              onChange={event => {
+                                const nextTime = Math.max(0, Number(event.target.value) || 0);
+                                setTrackAutomation(previous => {
+                                  const current = previous[activeTrack.id] ?? { volume: [], pan: [] };
+                                  const nextPoints = current[lane].map((item, itemIndex) => itemIndex === index ? { ...item, time: nextTime } : item).sort((a, b) => a.time - b.time);
+                                  return { ...previous, [activeTrack.id]: { ...current, [lane]: nextPoints } };
+                                });
+                              }}
+                              className="mt-1 h-7 w-full rounded border border-[#343d4f] bg-[#0d1117] px-2 text-[10px] text-white"
+                            />
+                          </label>
+                          <label className="text-[9px] text-[#8995a6]">Value · {unit}
+                            <input
+                              type="number"
+                              min={min}
+                              max={max}
+                              step={0.01}
+                              value={point.value}
+                              onChange={event => {
+                                const nextValue = Math.max(min, Math.min(max, Number(event.target.value) || 0));
+                                setTrackAutomation(previous => {
+                                  const current = previous[activeTrack.id] ?? { volume: [], pan: [] };
+                                  const nextPoints = current[lane].map((item, itemIndex) => itemIndex === index ? { ...item, value: nextValue } : item);
+                                  return { ...previous, [activeTrack.id]: { ...current, [lane]: nextPoints } };
+                                });
+                              }}
+                              className="mt-1 h-7 w-full rounded border border-[#343d4f] bg-[#0d1117] px-2 text-[10px] text-white"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            aria-label={"Delete " + lane + " automation point " + (index + 1)}
+                            onClick={() => setTrackAutomation(previous => {
+                              const current = previous[activeTrack.id] ?? { volume: [], pan: [] };
+                              return { ...previous, [activeTrack.id]: { ...current, [lane]: current[lane].filter((_, itemIndex) => itemIndex !== index) } };
+                            })}
+                            className="h-7 rounded border border-[#56353d] px-2 text-[11px] text-[#e28b94]"
+                          >×</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-[9px] text-[#748195]">
+                    <span>Base fader: {fallback.toFixed(2)}</span>
+                    <span>Range: {min} to {max}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* PRO DSP CONSOLE RACK TABS */}
       <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
