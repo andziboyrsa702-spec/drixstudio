@@ -45,5 +45,5 @@ Professional video editing, podcast production, audio engineering, short-form re
 
 - **Direct Social API Publishing:** Configure `YOUTUBE_CLIENT_ID`/`SECRET`, `TIKTOK_CLIENT_KEY`/`SECRET`, `META_APP_ID`/`SECRET`.
 - **Automated Cloud Speech-to-Text & Diarization:** Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` on backend worker endpoints.
-- **Stripe Subscription Checkout:** Configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
+- **Stripe billing:** The production-readiness branch adds signed webhook processing and server-configured price mapping. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_CREATOR`, `STRIPE_PRICE_ID_PROFESSIONAL`, and `STRIPE_PRICE_ID_STUDIO`; apply the new migration and complete Stripe test-mode delivery before enabling paid plans.
 - **Large media uploads:** TUS resumable uploads are already integrated for files at or above 18 MB, with a 2 GB per-file limit. Larger cinema originals need a separately designed multipart/object-storage workflow.
