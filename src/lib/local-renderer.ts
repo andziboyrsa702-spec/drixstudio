@@ -114,6 +114,30 @@ export async function renderSequenceLocally(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not initialize 2D compositing canvas.");
 
+  // Reusable offscreen surfaces keep optional glow and film-grain work out of
+  // the main clip draw path when those effects are disabled.
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = width;
+  glowCanvas.height = height;
+  const glowCtx = glowCanvas.getContext("2d");
+  const grainCanvas = document.createElement("canvas");
+  grainCanvas.width = 128;
+  grainCanvas.height = 128;
+  const grainCtx = grainCanvas.getContext("2d");
+  let grainPattern: CanvasPattern | null = null;
+  if (grainCtx) {
+    const noise = grainCtx.createImageData(grainCanvas.width, grainCanvas.height);
+    for (let i = 0; i < noise.data.length; i += 4) {
+      const value = Math.floor(96 + Math.random() * 64);
+      noise.data[i] = value;
+      noise.data[i + 1] = value;
+      noise.data[i + 2] = value;
+      noise.data[i + 3] = 255;
+    }
+    grainCtx.putImageData(noise, 0, 0);
+    grainPattern = ctx.createPattern(grainCanvas, "repeat");
+  }
+
   onProgress(2, "Preparing compositing pipeline…");
   const logoImg = overlay?.url ? await loadImage(overlay.url) : null;
 
@@ -261,6 +285,21 @@ export async function renderSequenceLocally(
       if (activeClip.transform.flipH) ctx.scale(-1, 1);
       ctx.drawImage(videoEl, -drawW / 2, -drawH / 2, drawW, drawH);
 
+      // Chromatic fringe: offset, tinted edge passes provide a lightweight
+      // aberration treatment without a full-frame per-pixel CPU transform.
+      const chromaticAmount = Math.max(0, Math.min(1, (activeClip.effects?.chromatic ?? 0) / 100));
+      if (chromaticAmount > 0) {
+        const offset = chromaticAmount * Math.min(8, Math.max(2, width / 240));
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        ctx.globalAlpha = fadeAlpha * chromaticAmount * 0.2;
+        ctx.filter = "saturate(5) sepia(1) hue-rotate(300deg)";
+        ctx.drawImage(videoEl, -drawW / 2 - offset, -drawH / 2, drawW, drawH);
+        ctx.filter = "saturate(5) sepia(1) hue-rotate(165deg)";
+        ctx.drawImage(videoEl, -drawW / 2 + offset, -drawH / 2, drawW, drawH);
+        ctx.restore();
+      }
+
       // Dip-to-White flash overlay
       if (activeClip.transitionIn === "dip-to-white" && transitionProgress < 1) {
         ctx.restore();
@@ -290,6 +329,20 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
+    // Soft bloom is composited from a blurred copy of the rendered frame.
+    const glowAmount = Math.max(0, Math.min(1, (activeClip.effects?.glow ?? 0) / 100));
+    if (glowAmount > 0 && glowCtx) {
+      glowCtx.clearRect(0, 0, width, height);
+      glowCtx.filter = `blur(${(4 + glowAmount * 18).toFixed(1)}px) brightness(1.65) saturate(1.15)`;
+      glowCtx.drawImage(canvas, 0, 0, width, height);
+      glowCtx.filter = "none";
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = glowAmount * 0.34;
+      ctx.drawImage(glowCanvas, 0, 0);
+      ctx.restore();
+    }
+
     // Real pixel-level Chroma Key removal (green/blue screen)
     if (activeClip.chromaKey?.enabled) {
       const hex = activeClip.chromaKey.color.replace("#", "");
@@ -311,6 +364,17 @@ export async function renderSequenceLocally(
         }
       }
       ctx.putImageData(imgData, 0, 0);
+    }
+
+    // Fine-grain film texture uses a reusable tiled noise surface.
+    const grainAmount = Math.max(0, Math.min(1, (activeClip.effects?.grain ?? 0) / 100));
+    if (grainAmount > 0 && grainPattern) {
+      ctx.save();
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.globalAlpha = grainAmount * 0.32;
+      ctx.fillStyle = grainPattern;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
     }
 
     // V2 Transparent PNG Logo Overlay (alpha preserved)
