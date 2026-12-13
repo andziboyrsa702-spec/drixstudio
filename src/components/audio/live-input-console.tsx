@@ -37,6 +37,8 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   const masterGainRef = useRef<GainNode | null>(null);
   const busGainRefs = useRef<Record<BusName, GainNode | null>>({ MAIN: null, "GROUP A": null, "GROUP B": null });
   const [busLevels, setBusLevels] = useState<Record<BusName, number>>({ MAIN: 1, "GROUP A": 1, "GROUP B": 1 });
+  const busLevelsRef = useRef(busLevels);
+  busLevelsRef.current = busLevels;
   const [masterLevel, setMasterLevel] = useState(1);
   const masterLevelRef = useRef(masterLevel);
   masterLevelRef.current = masterLevel;
@@ -87,7 +89,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     for (const bus of ["MAIN", "GROUP A", "GROUP B"] as const) {
       if (!busGainRefs.current[bus]) {
         const gain = contextRef.current.createGain();
-        gain.gain.value = busLevels[bus];
+        gain.gain.value = busLevelsRef.current[bus];
         gain.connect(masterGainRef.current);
         busGainRefs.current[bus] = gain;
       }
@@ -167,8 +169,8 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
       const initialBus = busGainRefs.current[channel.bus] ?? masterGainRef.current ?? ctx.destination;
       source.connect(trim); trim.connect(hpf); hpf.connect(low); low.connect(mid); mid.connect(high);
       high.connect(compressor); compressor.connect(fader); fader.connect(panner);
-      panner.connect(analyser); analyser.connect(monitor); monitor.connect(masterGainRef.current ?? ctx.destination);
-      panner.connect(busSend); busSend.connect(initialBus);
+      panner.connect(analyser); analyser.connect(monitor); monitor.connect(busSend);
+      busSend.connect(initialBus);
       panner.connect(recorderDestination);
       const runtime: ChannelRuntime = {
         stream, source, trim, hpf, low, mid, high, compressor, fader, panner,
