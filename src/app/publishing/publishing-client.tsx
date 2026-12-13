@@ -27,6 +27,7 @@ type PlatformStatus = {
   id: string;
   name: string;
   configured: boolean;
+  planAllowed: boolean;
   requiredEnv: string;
   uploadUrl: string;
   formatNotes: string;
@@ -71,7 +72,7 @@ export function PublishingClient({
     exportsList.find(e => e.id === selectedExportId) ?? exportsList[0] ?? null;
 
   async function publishToYouTube() {
-    if (!selectedExport || !connections.some(connection => connection.platform === "youtube")) return;
+    if (!selectedExport || !platforms.find(platform => platform.id === "youtube")?.planAllowed || !connections.some(connection => connection.platform === "youtube")) return;
     setPublishing(true);
     setPublishError("");
     setPublishedUrl("");
@@ -173,12 +174,13 @@ export function PublishingClient({
                     {p.name}
                   </span>
                   <span className="rounded border border-[#333333] bg-[#272e3c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
-                    {connected ? "CONNECTED" : p.configured ? "OAUTH CONFIGURED" : "MANUAL"}
+                    {connected ? "CONNECTED" : !p.planAllowed ? "UPGRADE REQUIRED" : p.configured ? "OAUTH CONFIGURED" : "MANUAL"}
                   </span>
                 </div>
                 <p className="mt-2 text-[11.5px] text-[#8a8a8a]">{p.formatNotes}</p>
                 {connected && <p className="mt-2 text-[10px] text-emerald-300">Connected as {connected.accountName}</p>}
-                {!connected && !p.configured && (
+                {!p.planAllowed && p.id === "youtube" && <a href="/billing" className="mt-2 inline-flex text-[10px] text-[#c7d2fe] underline">Upgrade to Creator for direct publishing</a>}
+                {!connected && !p.configured && p.planAllowed && (
                   <p className="mt-2 font-mono text-[10px] text-[#707070]">
                     Env: {p.requiredEnv}
                   </p>
@@ -393,7 +395,7 @@ export function PublishingClient({
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-white">Direct YouTube publishing</p>
                 <p className="mt-1 text-[10px] text-[#818b9a]">
-                  {connections.some(connection => connection.platform === "youtube")
+                  {connections.some(connection => connection.platform === "youtube") && platforms.find(platform => platform.id === "youtube")?.planAllowed
                     ? "Upload the selected completed MP4 using the connected channel."
                     : "Connect a YouTube channel above to enable direct publishing."}
                 </p>
@@ -401,7 +403,7 @@ export function PublishingClient({
               <button
                 type="button"
                 onClick={() => void publishToYouTube()}
-                disabled={publishing || !selectedExport || !connections.some(connection => connection.platform === "youtube")}
+                disabled={publishing || !selectedExport || !platforms.find(platform => platform.id === "youtube")?.planAllowed || !connections.some(connection => connection.platform === "youtube")}
                 className="inline-flex h-9 items-center justify-center rounded bg-[#b83b44] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {publishing ? "Uploading to YouTube…" : "Publish to YouTube"}
