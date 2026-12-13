@@ -72,7 +72,7 @@ export function NativeAudioEnginePanel() {
   }, [api]);
 
   const refreshMetrics = useCallback(async () => {
-    const desktop = apiClient();
+    const desktop = window.drixDesktop;
     if (!desktop?.isDesktop || !engineReady) return;
     const result = await desktop.sendAudioEngineCommand("get-metrics");
     if (result.ok) setMetrics(result as EngineMetrics);
@@ -102,7 +102,7 @@ export function NativeAudioEnginePanel() {
   }, []);
 
   const startEngine = async () => {
-    const desktop = apiClient();
+    const desktop = window.drixDesktop;
     if (!desktop?.isDesktop) return;
     setBusy(true);
     try {
@@ -118,7 +118,7 @@ export function NativeAudioEnginePanel() {
   };
 
   const connectHardware = async () => {
-    const desktop = apiClient();
+    const desktop = window.drixDesktop;
     if (!desktop?.isDesktop || !selectedInput || !selectedOutput) return;
     setBusy(true);
     try {
@@ -144,7 +144,7 @@ export function NativeAudioEnginePanel() {
   };
 
   const disconnectHardware = async () => {
-    const desktop = apiClient();
+    const desktop = window.drixDesktop;
     if (!desktop?.isDesktop) return;
     setBusy(true);
     try {
@@ -160,7 +160,7 @@ export function NativeAudioEnginePanel() {
   };
 
   const applyRoute = async () => {
-    const desktop = apiClient();
+    const desktop = window.drixDesktop;
     if (!desktop?.isDesktop) return;
     const result = await desktop.sendAudioEngineCommand("set-routing", {
       inputChannel: routeInput,
@@ -171,7 +171,7 @@ export function NativeAudioEnginePanel() {
   };
 
   const stopEngine = async () => {
-    const desktop = apiClient();
+    const desktop = window.drixDesktop;
     if (!desktop?.isDesktop) return;
     await desktop.stopAudioEngine();
     setEngineReady(false);
