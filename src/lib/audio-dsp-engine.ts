@@ -25,7 +25,6 @@ export type FxModuleType =
   | "vibrato"
   | "micro_pitch"
   | "tremolo"
-  | "vibrato"
   | "transient";
 
 export type FxSlot = {
@@ -133,6 +132,7 @@ export const DEFAULT_FX_RACK: FxSlot[] = [
   { id: "fx-orbit", type: "spectral_orbit", label: "Spectral Orbit Engine", enabled: false, mix: 0.35, param1: 0.28, param2: 0.55, param3: 110 },
   { id: "fx-vibrato", type: "vibrato", label: "Pitch Motion Vibrato", enabled: false, mix: 0.2, param1: 0.25, param2: 0.3 },
   { id: "fx-micro-pitch", type: "micro_pitch", label: "Micro Pitch Dimension", enabled: false, mix: 0.22, param1: 0.3, param2: 0.35 },
+  { id: "fx-transient", type: "transient", label: "Intelligent Transient Designer", enabled: false, mix: 1, param1: 0.625, param2: 0.5 },
   { id: "fx-delay", type: "delay", label: "Studio Delay / Echo", enabled: false, mix: 0.22, param1: 0.32, param2: 0.38 },
   { id: "fx-reverb", type: "reverb", label: "Convolution Reverb", enabled: false, mix: 0.2, param1: 0.45, param2: 0.5 }
 ];
