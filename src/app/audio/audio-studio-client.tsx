@@ -1128,7 +1128,7 @@ export function AudioStudioClient({
         node = liveDsp;
       }
 
-      // 5. Master Bus (Glue Compressor + True-Peak Limiter + Master Gain)
+      // 5. Master Bus (Glue Compressor + Lookahead Peak Limiter + Master Gain)
       if (mastering.masterComp) {
         const mComp = ctx.createDynamicsCompressor();
         mComp.threshold.value = -10;
@@ -1139,21 +1139,34 @@ export function AudioStudioClient({
         node.connect(mComp);
         node = mComp;
       }
-      if (mastering.masterLimiter) {
-        const limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.value = mastering.limiterCeilingDb;
-        limiter.ratio.value = 20;
-        limiter.attack.value = 0.001;
-        limiter.release.value = 0.06;
-        limiter.knee.value = 0;
-        node.connect(limiter);
-        node = limiter;
-      }
       if (Math.abs(mastering.masterGainDb) > 0.05) {
         const mg = ctx.createGain();
         mg.gain.value = Math.pow(10, mastering.masterGainDb / 20);
         node.connect(mg);
         node = mg;
+      }
+      if (mastering.masterLimiter) {
+        if (captureRefs && workletReadyRef.current) {
+          const limiter = new AudioWorkletNode(ctx as AudioContext, "drix-lookahead-limiter", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [2],
+            processorOptions: { ceilingDb: mastering.limiterCeilingDb, lookAheadMs: 5, releaseMs: 80 }
+          });
+          node.connect(limiter);
+          node = limiter;
+        } else {
+          // Offline render applies the true-peak PCM limiter after rendering. This
+          // compressor is a safe playback fallback only when AudioWorklet is unavailable.
+          const limiter = ctx.createDynamicsCompressor();
+          limiter.threshold.value = mastering.limiterCeilingDb;
+          limiter.ratio.value = 20;
+          limiter.attack.value = 0.001;
+          limiter.release.value = 0.06;
+          limiter.knee.value = 0;
+          node.connect(limiter);
+          node = limiter;
+        }
       }
 
       node.connect(destination);
@@ -1412,8 +1425,8 @@ export function AudioStudioClient({
       await ctx.resume();
     }
     workletReadyRef.current = await ensureAudioWorklet(ctx);
-    if (!workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
-      setStatus("Live dynamic EQ, gate and transient processing are unavailable in this runtime; offline WAV rendering still applies those processors.");
+    if (!workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || mastering.masterLimiter || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
+      setStatus("Advanced live DSP worklets are unavailable in this runtime; dynamic EQ, gate and transient processing remain available in offline WAV rendering, with compressor fallback for the limiter.");
     }
     const anySolo = tracks.some(t => t.solo);
     const mixBus = ctx.createGain();
