@@ -155,7 +155,8 @@ export async function POST(request: Request) {
       const canonicalSubscription = await fetchStripeSubscription(subscriptionId);
       await applySubscription(admin, canonicalSubscription, event.created);
     } else if (event.type === "invoice.payment_failed" || event.type === "invoice.payment_succeeded") {
-      const subscriptionId = asString(object.subscription);
+      const parent = object.parent as { subscription_details?: { subscription?: unknown } } | undefined;
+      const subscriptionId = asString(object.subscription) ?? asString(parent?.subscription_details?.subscription);
       if (subscriptionId) {
         const subscription = await fetchStripeSubscription(subscriptionId);
         const forcePastDue = event.type === "invoice.payment_failed" && asString(subscription.status) !== "canceled";
