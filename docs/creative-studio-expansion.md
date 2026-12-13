@@ -6,6 +6,8 @@ This slice adds a dedicated Sound Design Lab on top of the existing Audio Studio
 
 ### Polyphonic software instrument
 - Two detuned oscillators per note voice with selectable sine, triangle, square and sawtooth waveforms.
+- Four curated starting patches: Warm Pad, Bright Lead, Deep Sub and Glass Pluck.
+- Single-sample chromatic sampler: load a browser-decodable audio file, treat it as C4 and transpose it across the performance keyboard.
 - Polyphonic keyboard with mouse/touch and computer-keyboard note triggering.
 - Per-note amplitude attack/release ramps.
 - Shared low-pass filter with resonance.
@@ -20,6 +22,7 @@ This slice adds a dedicated Sound Design Lab on top of the existing Audio Studio
 - Radial spectrum display.
 - Particle-style frequency display.
 - WebM capture combining the visualizer canvas stream and synthesizer audio stream.
+- The video editor now composites optional glow/bloom, chromatic colour fringes and tiled film grain during local rendering; the editor preview includes matching lightweight overlays.
 
 ## Existing systems reused, not duplicated
 - Existing Audio Studio FX rack, EQ, dynamics, channel automation, sidechain and WAV export.
@@ -29,9 +32,11 @@ This slice adds a dedicated Sound Design Lab on top of the existing Audio Studio
 
 ## Deliberate boundaries
 - The new synth is a browser/Web Audio instrument, not a native C++ instrument and not a VST instrument.
-- It does not yet provide sample import, multisample mapping, wavetable editing, FM operator routing, patch serialization, MIDI file recording or external MIDI hardware support.
+- The sampler currently maps one loaded sample to C4 and transposes it; multisample zones, velocity layers, sample-loop editing and patch serialization are not included yet.
+- Wavetable editing, FM operator routing, MIDI file recording and external MIDI hardware support are not included yet.
 - Visualizer recording produces WebM. MP4 delivery remains the responsibility of the existing render pipeline.
 - The visualizer is a real-time canvas renderer, not a replacement for a full GPU compositor or the existing video timeline.
+- The editor video effects use a lightweight Canvas 2D bloom, chromatic-fringe and tiled-grain pass; they are not a film-emulation colour-science pipeline.
 - The current visualizer records the synth output; it is not yet a general-purpose visualizer for arbitrary imported audio tracks.
 - Real-time behaviour depends on the browser audio device and the user's machine. Hardware/ASIO performance is not claimed.
 
