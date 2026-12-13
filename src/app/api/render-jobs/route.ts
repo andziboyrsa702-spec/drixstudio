@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { canUserEditProject } from "@/lib/server-project-access";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -19,6 +20,9 @@ export async function POST(request: Request) {
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
     return NextResponse.json({ error: "A valid project ID is required." }, { status: 400 });
+  }
+  if (!(await canUserEditProject(supabase, user.id, projectId))) {
+    return NextResponse.json({ error: "Project owner or editor access is required to queue exports." }, { status: 403 });
   }
 
   const { data: project, error: projectError } = await supabase
