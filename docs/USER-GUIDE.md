@@ -71,7 +71,7 @@ NDI output requires the supported native sender helper and the official NDI runt
 
 Prepare the MP4 master and release metadata. Connect accounts only through official OAuth sign-in. Check the provider readiness status and verify the destination after publishing.
 
-Provider integrations differ. The YouTube upload endpoint exists, but the current OAuth callback returns HTTP 501 and does not connect an account. TikTok, Instagram and Facebook callbacks and publishing APIs are also incomplete. Treat provider status as unavailable until the account-linking callback, encrypted token storage and end-to-end publishing tests are complete.
+YouTube account linking is implemented on the production-readiness branch using PKCE and encrypted server-side token storage. It requires the YouTube OAuth client, Supabase server secret and token-encryption key, plus the social-connections migration. TikTok, Instagram and Facebook direct publishing remain unavailable; use their manual upload links. Verify the connected channel name before publishing.
 
 ## 11. Team Workspace
 
