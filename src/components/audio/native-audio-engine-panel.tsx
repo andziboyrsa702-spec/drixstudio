@@ -104,6 +104,12 @@ export function NativeAudioEnginePanel() {
     return unsubscribe;
   }, []);
 
+  useEffect(() => {
+    if (!engineReady || !metrics.running) return;
+    const timer = window.setInterval(() => { void refreshMetrics(); }, 1000);
+    return () => window.clearInterval(timer);
+  }, [engineReady, metrics.running, refreshMetrics]);
+
   const startEngine = async () => {
     const desktop = window.drixDesktop;
     if (!desktop?.isDesktop) return;
