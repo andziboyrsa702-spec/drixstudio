@@ -2,7 +2,9 @@
 
 Review target: security/electron-ipc-and-packaging at the current review commit.
 
-## Result: billing webhook is not implemented
+## Implementation status on main
+
+The main branch does not yet contain a verified billing webhook. The `production/overall-gap-closure` branch adds a Node.js webhook endpoint, raw-body HMAC signature validation, timestamp tolerance, durable event claims, canonical Stripe subscription retrieval, configured Price ID checks and monotonic subscription updates. Those changes are not active until the migration and branch are merged and deployed.
 
 The repository contains src/app/api/billing/checkout/route.ts but no Stripe webhook route or event processor was found in the application route tree. The checkout endpoint authenticates the caller and places the authenticated user's ID and requested tier in Checkout Session metadata. It creates a hosted Checkout Session only.
 
