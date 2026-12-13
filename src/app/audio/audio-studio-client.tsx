@@ -31,6 +31,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
+import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
 import {
@@ -3375,6 +3376,7 @@ export function AudioStudioClient({
           )}
         </div>
       </div>
+      <NativeAudioEnginePanel />
       <LiveInputConsole onRecorded={(blob, name) => {
         const extension = blob.type.includes("ogg") ? "ogg" : "webm";
         const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
