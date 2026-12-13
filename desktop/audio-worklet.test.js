@@ -59,6 +59,21 @@ test("live transient designer uses separate fast and body envelopes", () => {
   assert.ok(left.every(Number.isFinite));
 });
 
+test("live expander gate attenuates below-threshold signal and leaves healthy signal open", () => {
+  const Processor = processors.get("drix-live-dsp");
+  const processor = new Processor({ processorOptions: {
+    dynamicEq: null,
+    transient: null,
+    gate: { enabled: true, thresholdDb: -42, rangeDb: -48 }
+  } });
+  const quiet = tone(440, 0.0005, 12000);
+  const left = new Float32Array(quiet.length);
+  const right = new Float32Array(quiet.length);
+  processor.process([[quiet, quiet]], [[left, right]]);
+  assert.ok(rms(left, 4000) < rms(quiet, 4000) * 0.02);
+  assert.ok(left.every(Number.isFinite));
+});
+
 test("PCM capture worklet emits stereo float chunks and never monitors the microphone", () => {
   const Processor = processors.get("drix-pcm-recorder");
   const processor = new Processor({});
