@@ -859,28 +859,38 @@ export function AudioStudioClient({
       micRecorderRef.current = recorder;
       micSilentGainRef.current = silent;
       silent.gain.value = 0;
-      source.connect(recorder);
-      recorder.connect(silent);
-      silent.connect(context.destination);
-      recorder.port.onmessage = event => {
-        const data = event.data as { left?: Float32Array; right?: Float32Array };
-        if (data.left && data.right) micChunksRef.current.push({ left: data.left, right: data.right });
-      };
       micStreamRef.current = stream;
       micContextRef.current = context;
       micSourceRef.current = source;
       micRecorderRef.current = recorder;
       micSilentGainRef.current = silent;
       micChunksRef.current = [];
+      recorder.port.onmessage = event => {
+        const data = event.data as { left?: Float32Array; right?: Float32Array };
+        if (data.left && data.right) micChunksRef.current.push({ left: data.left, right: data.right });
+      };
+      source.connect(recorder);
+      recorder.connect(silent);
+      silent.connect(context.destination);
       setRecSeconds(0);
       setRecordingMic(true);
       setStatus("Recording uncompressed stereo PCM from the selected microphone input…");
       recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
     } catch (err) {
+      try {
+        micSourceRef.current?.disconnect();
+        micRecorderRef.current?.disconnect();
+        micRecorderRef.current?.port.close();
+        micSilentGainRef.current?.disconnect();
+      } catch { /* partially constructed graph */ }
       micStreamRef.current?.getTracks().forEach(track => track.stop());
       if (micContextRef.current && micContextRef.current.state !== "closed") await micContextRef.current.close();
       micStreamRef.current = null;
       micContextRef.current = null;
+      micSourceRef.current = null;
+      micRecorderRef.current = null;
+      micSilentGainRef.current = null;
+      micChunksRef.current = [];
       setStatus(`Microphone recording failed: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
   }
