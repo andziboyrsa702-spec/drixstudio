@@ -25,7 +25,7 @@ The following controls are therefore NOT implemented or not verifiable:
 - Tier values are allow-listed against the server-side entitlement map.
 - User ID and tier are attached as Stripe metadata.
 - The success URL is only a browser redirect; it is not proof of payment and must never be used to activate a plan.
-- The endpoint currently uses dynamic price_data. Production billing should prefer configured Stripe Price IDs so client input cannot influence pricing and plan catalogue changes remain controlled.
+- The production-readiness branch switches checkout to server-configured Price IDs (`STRIPE_PRICE_ID_CREATOR`, `STRIPE_PRICE_ID_PROFESSIONAL`, `STRIPE_PRICE_ID_STUDIO`) and refuses checkout when the selected price is not configured.
 
 ## Required implementation before paid entitlements
 
