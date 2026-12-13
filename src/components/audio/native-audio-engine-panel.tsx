@@ -57,6 +57,8 @@ export function NativeAudioEnginePanel() {
   const selectedInput = inputDevices.find(device => String(device.id) === inputDeviceId);
   const selectedOutput = outputDevices.find(device => String(device.id) === outputDeviceId);
   const apiAvailable = apis.some(item => item.id === api);
+  const hardwareWarning = (metrics.inputOverflows ?? 0) > 0 || (metrics.outputUnderflows ?? 0) > 0 ||
+    (metrics.callbackOverruns ?? 0) > 0 || (metrics.streamClockDiscontinuities ?? 0) > 0;
 
   const refreshDevices = useCallback(async () => {
     const desktop = window.drixDesktop;
@@ -272,6 +274,9 @@ export function NativeAudioEnginePanel() {
         <Metric label="Clock discontinuities" value={metrics.streamClockDiscontinuities?.toLocaleString() ?? "—"}/>
         <Metric label="Clock drift estimate" value={metrics.streamClockDriftPpmEstimate !== undefined ? `${metrics.streamClockDriftPpmEstimate.toFixed(1)} ppm` : "—"}/>
       </div>
+      <p className={`rounded border px-3 py-2 text-[10px] ${!metrics.running ? "border-[#39424f] bg-[#10151c] text-[#aab4c2]" : hardwareWarning ? "border-[#725b31] bg-[#302718] text-[#e8ca8d]" : "border-[#35694e] bg-[#193527] text-[#a5e5bf]"}`} role="status">
+        {!metrics.running ? "Hardware health monitor is waiting for an active physical stream." : hardwareWarning ? "DRIX detected stream timing or xrun warnings. Inspect the interface, driver, buffer size and system load." : "No xrun or callback-clock warning has been reported in the current stream."}
+      </p>
       <p className="rounded border border-[#303b49] bg-[#10151c] px-3 py-2 text-[10px] text-[#aab4c2]" role="status">{message}</p>
       <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver's reported stream latency, not a guaranteed end-to-end measurement. Clock jitter/drift are estimates from the driver callback stream-time sequence, not an independent hardware clock calibration. Physical loopback and clock-sync testing are still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
     </section>
