@@ -38,6 +38,9 @@ export async function POST(request: Request) {
   if (!(await canUserEditProject(supabase, user.id, projectId))) {
     return NextResponse.json({ error: "Project owner or editor access is required for paid transcription." }, { status: 403 });
   }
+  const { data: project, error: projectError } = await supabase
+    .from("projects").select("owner_id").eq("id", projectId).maybeSingle();
+  if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
 
   const deepgramKey = process.env.DEEPGRAM_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
@@ -71,15 +74,15 @@ export async function POST(request: Request) {
   const { data: subscription, error: subscriptionError } = await supabase
     .from("subscriptions")
     .select("plan_tier, status")
-    .eq("user_id", user.id)
+     .eq("user_id", project.owner_id)
     .maybeSingle();
-  if (subscriptionError) return NextResponse.json({ error: "Could not verify your transcription entitlement." }, { status: 500 });
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner transcription entitlement." }, { status: 500 });
   const entitlements = getEntitlements(resolvePlanTier(subscription));
   let admin: ReturnType<typeof createAdminClient>;
   try { admin = createAdminClient(); }
   catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
   const reservation = await admin.rpc("reserve_user_usage", {
-    p_user_id: user.id,
+    p_user_id: project.owner_id,
     p_project_id: projectId,
     p_metric: "transcription_seconds",
     p_quantity: durationSeconds,
@@ -88,7 +91,7 @@ export async function POST(request: Request) {
   if (reservation.error) return NextResponse.json({ error: "Could not reserve monthly transcription usage." }, { status: 503 });
   if (!reservation.data) return NextResponse.json({ error: "This transcription would exceed your plan's monthly allowance." }, { status: 429 });
   const releaseReservation = async () => {
-    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", user.id);
+    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", project.owner_id);
   };
 
   const { data: signed, error: signErr } = await supabase.storage
