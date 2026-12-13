@@ -206,7 +206,10 @@ class AudioEngine {
       {"inputOverflows", inputOverflows_.load(std::memory_order_relaxed)},
       {"outputUnderflows", outputUnderflows_.load(std::memory_order_relaxed)},
       {"callbackOverruns", callbackOverruns_.load(std::memory_order_relaxed)},
-      {"maxCallbackDurationUs", maxCallbackDurationUs_.load(std::memory_order_relaxed)}
+      {"maxCallbackDurationUs", maxCallbackDurationUs_.load(std::memory_order_relaxed)},
+      {"maxStreamClockJitterUs", maxStreamClockJitterUs_.load(std::memory_order_relaxed)},
+      {"streamClockDiscontinuities", streamClockDiscontinuities_.load(std::memory_order_relaxed)},
+      {"streamClockDriftPpmEstimate", expectedStreamTimeNs_.load(std::memory_order_relaxed) > 0 ? (1.0e6 * static_cast<double>(streamClockErrorNs_.load(std::memory_order_relaxed)) / static_cast<double>(expectedStreamTimeNs_.load(std::memory_order_relaxed))) : 0.0}
     };
   }
 
@@ -214,9 +217,30 @@ class AudioEngine {
   static json error(const std::string& message) { return {{"ok", false}, {"error", message}}; }
 
   static int audioCallback(void* outputBuffer, void* inputBuffer, unsigned int frames,
-                           double, RtAudioStreamStatus status, void* userData) noexcept {
+                           double streamTime, RtAudioStreamStatus status, void* userData) noexcept {
     auto* self = static_cast<AudioEngine*>(userData);
     const auto started = std::chrono::steady_clock::now();
+    const auto rateForClock = self->sampleRate_.load(std::memory_order_relaxed);
+    if (std::isfinite(streamTime) && rateForClock > 0) {
+      if (self->previousStreamTime_ >= 0.0) {
+        const auto deltaSeconds = streamTime - self->previousStreamTime_;
+        const auto expectedSeconds = static_cast<double>(frames) / static_cast<double>(rateForClock);
+        if (deltaSeconds > 0.0 && deltaSeconds < 10.0) {
+          const auto errorNs = static_cast<std::int64_t>((deltaSeconds - expectedSeconds) * 1.0e9);
+          const auto jitterUs = static_cast<std::uint64_t>(std::llabs(errorNs) / 1000);
+          self->streamClockErrorNs_.fetch_add(errorNs, std::memory_order_relaxed);
+          self->expectedStreamTimeNs_.fetch_add(static_cast<std::uint64_t>(expectedSeconds * 1.0e9), std::memory_order_relaxed);
+          auto previousJitter = self->maxStreamClockJitterUs_.load(std::memory_order_relaxed);
+          while (jitterUs > previousJitter && !self->maxStreamClockJitterUs_.compare_exchange_weak(previousJitter, jitterUs, std::memory_order_relaxed)) {}
+          if (static_cast<double>(jitterUs) > std::max(1000.0, 500000.0 * expectedSeconds)) {
+            self->streamClockDiscontinuities_.fetch_add(1, std::memory_order_relaxed);
+          }
+        } else {
+          self->streamClockDiscontinuities_.fetch_add(1, std::memory_order_relaxed);
+        }
+      }
+      self->previousStreamTime_ = streamTime;
+    }
     if ((status & RTAUDIO_INPUT_OVERFLOW) != 0) self->inputOverflows_.fetch_add(1, std::memory_order_relaxed);
     if ((status & RTAUDIO_OUTPUT_UNDERFLOW) != 0) self->outputUnderflows_.fetch_add(1, std::memory_order_relaxed);
 
@@ -261,6 +285,11 @@ class AudioEngine {
     outputUnderflows_.store(0, std::memory_order_relaxed);
     callbackOverruns_.store(0, std::memory_order_relaxed);
     maxCallbackDurationUs_.store(0, std::memory_order_relaxed);
+    maxStreamClockJitterUs_.store(0, std::memory_order_relaxed);
+    streamClockDiscontinuities_.store(0, std::memory_order_relaxed);
+    streamClockErrorNs_.store(0, std::memory_order_relaxed);
+    expectedStreamTimeNs_.store(0, std::memory_order_relaxed);
+    previousStreamTime_ = -1.0;
   }
 
   void closeStreamUnlocked() {
@@ -290,6 +319,11 @@ class AudioEngine {
   std::atomic<std::uint64_t> outputUnderflows_{0};
   std::atomic<std::uint64_t> callbackOverruns_{0};
   std::atomic<std::uint64_t> maxCallbackDurationUs_{0};
+  std::atomic<std::uint64_t> maxStreamClockJitterUs_{0};
+  std::atomic<std::uint64_t> streamClockDiscontinuities_{0};
+  std::atomic<std::int64_t> streamClockErrorNs_{0};
+  std::atomic<std::uint64_t> expectedStreamTimeNs_{0};
+  double previousStreamTime_{-1.0};
 };
 }  // namespace
 
