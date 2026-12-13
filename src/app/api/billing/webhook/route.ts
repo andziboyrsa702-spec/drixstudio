@@ -16,6 +16,27 @@ function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
 }
 
+async function readBoundedBody(request: Request, maxBytes = 1_000_000): Promise<string> {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new Error("Payload too large");
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("Missing request body");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error("Payload too large");
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks.map(chunk => Buffer.from(chunk))));
+}
+
 async function fetchStripeSubscription(subscriptionId: string): Promise<StripeObject> {
   const secret = process.env.STRIPE_SECRET_KEY;
   if (!secret) throw new Error("Stripe server credentials are not configured.");
@@ -75,7 +96,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 503 });
   }
 
-  const rawBody = await request.text();
+  let rawBody: string;
+  try {
+    rawBody = await readBoundedBody(request);
+  } catch {
+    return NextResponse.json({ error: "Stripe webhook payload is missing or exceeds the 1 MB limit." }, { status: 413 });
+  }
   const signature = request.headers.get("stripe-signature");
   if (!verifyStripeSignature(rawBody, signature, secret)) {
     return NextResponse.json({ error: "Invalid Stripe webhook signature." }, { status: 400 });
@@ -119,18 +145,26 @@ export async function POST(request: Request) {
         }
         await applySubscription(admin, subscription, event.created, sessionUserId);
       }
-    } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-      await applySubscription(admin, object, event.created);
+    } else if (
+      event.type === "customer.subscription.created" ||
+      event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted"
+    ) {
+      const subscriptionId = asString(object.id);
+      if (!subscriptionId) throw new Error("Stripe subscription event is missing its identifier.");
+      const canonicalSubscription = await fetchStripeSubscription(subscriptionId);
+      await applySubscription(admin, canonicalSubscription, event.created);
     } else if (event.type === "invoice.payment_failed" || event.type === "invoice.payment_succeeded") {
       const subscriptionId = asString(object.subscription);
       if (subscriptionId) {
         const subscription = await fetchStripeSubscription(subscriptionId);
+        const forcePastDue = event.type === "invoice.payment_failed" && asString(subscription.status) !== "canceled";
         await applySubscription(
           admin,
           subscription,
           event.created,
           null,
-          event.type === "invoice.payment_failed" ? "past_due" : undefined
+          forcePastDue ? "past_due" : undefined
         );
       }
     }
