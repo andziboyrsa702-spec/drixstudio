@@ -153,7 +153,9 @@ export function MediaLibraryClient({
     const media = document.createElement(file.type.startsWith("video/") ? "video" : "audio");
     media.preload = "metadata";
     return new Promise(resolve => {
+      const timeout = window.setTimeout(() => finish(null), 10_000);
       const finish = (duration: number | null) => {
+        window.clearTimeout(timeout);
         media.onloadedmetadata = null;
         media.onerror = null;
         media.removeAttribute("src");
