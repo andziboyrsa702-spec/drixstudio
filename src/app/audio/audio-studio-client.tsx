@@ -1155,9 +1155,9 @@ export function AudioStudioClient({
           });
           node.connect(limiter);
           node = limiter;
-        } else {
-          // Offline render applies the true-peak PCM limiter after rendering. This
-          // compressor is a safe playback fallback only when AudioWorklet is unavailable.
+        } else if (captureRefs) {
+          // Safe playback fallback only when AudioWorklet is unavailable. Offline
+          // mastering applies its true-peak-aware PCM limiter after all DSP stages.
           const limiter = ctx.createDynamicsCompressor();
           limiter.threshold.value = mastering.limiterCeilingDb;
           limiter.ratio.value = 20;
