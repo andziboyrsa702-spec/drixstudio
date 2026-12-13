@@ -38,7 +38,7 @@ import { FxEffectVisual } from "@/components/audio/fx-effect-visual";
 import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
 import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
-import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
+import { normalizeToLufs, processStereoDynamics, processStereoDynamicEq, processStereoTransientDesigner } from "@/lib/audio-engine-pro";
 import {
   applyPitchCorrectionAsync,
   detectPitchAutocorrelation,
@@ -298,6 +298,8 @@ export function AudioStudioClient({
   const [eqBypass, setEqBypass] = useState(false);
   const [soloEqBandId, setSoloEqBandId] = useState<string | null>(null);
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS);
+  const [dynamicEq, setDynamicEq] = useState({ enabled: false, thresholdDb: -24, rangeDb: 6, attackMs: 8, releaseMs: 160 });
+  const [spectrumPeaks, setSpectrumPeaks] = useState<number[]>([]);
   const [fxRack, setFxRack] = useState<FxSlot[]>(() => DEFAULT_FX_RACK.map(s => ({ ...s })));
   const [mastering, setMastering] = useState<MasteringSettings>(DEFAULT_MASTERING);
 
@@ -1113,6 +1115,14 @@ export function AudioStudioClient({
           if (nowMs - lastUiUpdate >= 120) {
             lastUiUpdate = nowMs;
             setPlayhead(elapsed);
+            const peakCandidates: Array<{ frequency: number; level: number }> = [];
+            for (let bin = 2; bin < freqBins.length - 2; bin++) {
+              const level = freqBins[bin];
+              if (level > 158 && level >= freqBins[bin - 1] && level > freqBins[bin + 1]) {
+                peakCandidates.push({ frequency: Math.round(bin * ctx.sampleRate / (anL.fftSize * 2)), level });
+              }
+            }
+            setSpectrumPeaks(peakCandidates.sort((a, b) => b.level - a.level).slice(0, 3).map(item => item.frequency));
             const m = measureAudioMetrics(timeL, timeR, ctx.sampleRate);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
@@ -1718,6 +1728,27 @@ export function AudioStudioClient({
 
     const rendered = await offline.startRendering();
     let channels: Float32Array<ArrayBufferLike>[] = [rendered.getChannelData(0), rendered.getChannelData(1)];
+    const dynamicBands = eqBands.filter(band => band.enabled && band.type === "peaking").map(band => ({ frequency: band.freq, q: band.q, enabled: true }));
+    if (dynamicEq.enabled && dynamicBands.length) {
+      const shaped = processStereoDynamicEq(
+        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+        dynamicBands,
+        { thresholdDb: dynamicEq.thresholdDb, rangeDb: dynamicEq.rangeDb, attackMs: dynamicEq.attackMs, releaseMs: dynamicEq.releaseMs }
+      );
+      channels = [shaped.left, shaped.right];
+    }
+    const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
+    if (transientSlot && transientSlot.mix > 0) {
+      const shaped = processStereoTransientDesigner(
+        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+        { attackDb: (transientSlot.param1 * 24) - 12, sustainDb: (transientSlot.param2 * 24) - 12, attackMs: 2, releaseMs: 120 }
+      );
+      const mix = Math.max(0, Math.min(1, transientSlot.mix));
+      channels = [
+        Float32Array.from(channels[0], (sample, index) => sample * (1 - mix) + shaped.left[index] * mix),
+        Float32Array.from(channels[1], (sample, index) => sample * (1 - mix) + shaped.right[index] * mix)
+      ];
+    }
     // Gate and de-esser are evaluated on the rendered stereo program, using linked detection.
     if (dynamics.gateEnabled || dynamics.deEsserEnabled) {
       const cleaned = processStereoDynamics(
@@ -2492,6 +2523,36 @@ export function AudioStudioClient({
           {/* TAB 1: 6-BAND PARAMETRIC EQ + REAL-TIME SPECTRUM RTA */}
           {rackTab === "eq" && (
             <div className="space-y-4">
+              <section className="studio-card space-y-3 rounded-md border border-[#2c4b61] bg-[#0c1824] p-3.5" aria-label="Dynamic EQ Matrix">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Dynamic EQ Matrix</h3>
+                    <p className="mt-1 text-[9px] text-[#8ba9c0]">Frequency-selective envelope detection · applied during WAV render</p>
+                  </div>
+                  <label className="flex items-center gap-2 text-[10px] text-[#cbd5e1]">
+                    <input type="checkbox" checked={dynamicEq.enabled} onChange={event => setDynamicEq(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#ca4a53]"/>
+                    Dynamic processing
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {([
+                    ["Detector threshold", "thresholdDb", -60, 0, 1, "dB"],
+                    ["Maximum reduction", "rangeDb", 0, 18, 0.5, "dB"],
+                    ["Attack", "attackMs", 0.1, 200, 0.5, "ms"],
+                    ["Release", "releaseMs", 5, 1000, 5, "ms"]
+                  ] as const).map(([label, key, min, max, step, unit]) => (
+                    <label key={key} className="space-y-1 text-[9px] text-[#91a5b8]">
+                      <span className="flex justify-between gap-2"><span>{label}</span><strong className="font-mono text-white">{dynamicEq[key]} {unit}</strong></span>
+                      <input type="range" min={min} max={max} step={step} value={dynamicEq[key]} onChange={event => setDynamicEq(value => ({ ...value, [key]: Number(event.target.value) }))} className="studio-slider w-full" disabled={!dynamicEq.enabled}/>
+                    </label>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[9px] text-[#8ba9c0]">
+                  <span className="font-semibold tracking-wider">LIVE SPECTRAL PEAK CANDIDATES</span>
+                  {spectrumPeaks.length ? spectrumPeaks.map(freq => <span key={freq} className="rounded border border-[#36546b] bg-[#142638] px-2 py-1 font-mono text-[#bdeaff]">{freq >= 1000 ? (freq / 1000).toFixed(2) + " kHz" : freq + " Hz"}</span>) : <span>Play audio to detect prominent local peaks.</span>}
+                </div>
+                <p className="text-[9px] text-[#718da3]">Peak candidates are spectrum peaks, not automatic proof of acoustic resonance. Dynamic EQ currently processes enabled bell bands in offline WAV rendering; live RTA remains active.</p>
+              </section>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button type="button" onClick={() => setEqBypass(v => !v)} className="h-7 rounded border border-[#343d4f] bg-[#171b22] px-2.5 text-[11px] text-white cursor-pointer">{eqBypass ? "EQ BYPASSED" : "EQ ACTIVE"}</button>
@@ -2768,6 +2829,13 @@ export function AudioStudioClient({
           {/* TAB 2: DYNAMICS, MULTIBAND COMPRESSION & VOCAL CLEANUP */}
           {rackTab === "dynamics" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <section className="studio-card space-y-3 rounded-md border border-[#2c4b61] bg-[#0c1824] p-3.5 lg:col-span-2" aria-label="Intelligent Transient Designer">
+                <div>
+                  <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Intelligent Transient Designer</h3>
+                  <p className="mt-1 text-[9px] text-[#8ba9c0]">Fast peak envelope vs slower body envelope · configure the master FX rack module below</p>
+                </div>
+                <p className="text-[10px] leading-relaxed text-[#a8bdce]">Enable “Intelligent Transient Designer” in the FX rack and adjust Attack and Sustain there. This uses linked-stereo envelope-following PCM processing on WAV export; it is not yet a real-time playback insert.</p>
+              </section>
               <div className="studio-card space-y-3.5 rounded-md p-4">
                 <div className="flex items-center justify-between border-b border-[#2c3442] pb-2">
                   <span className="text-[12.5px] font-medium text-white">Compressor & Gain Reduction</span>
