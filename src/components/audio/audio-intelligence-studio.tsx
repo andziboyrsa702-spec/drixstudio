@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {analyzeAudioBuffer,getAudioRecommendations} from "@/lib/audio-intelligence";
+import {analyzeSonicDna,inspectMixGuardian,analyzePerformanceDna,detectResonanceCandidates,inspectAudioQuality,suggestSignalFlow} from "@/lib/audio-engineering-suite";
 type TrackInput={id:string;name:string;buffer:AudioBuffer;volume:number};
 type Snapshot={schemaVersion:1;sessionId:string;savedAt:string;tracks:Array<{name:string;fingerprint:string;peakDbfs:number;rmsDbfs:number;centroidHz:number}>};
 const KEY="drix_audio_session_memory_v1",HISTORY_KEY="drix_audio_session_history_v1",pct=(n:number)=>`${(n*100).toFixed(1)}%`;
@@ -9,6 +10,8 @@ export function AudioIntelligenceStudio({tracks,onApplyGain}:{tracks:TrackInput[
  useEffect(()=>{try{const raw=localStorage.getItem(HISTORY_KEY);if(raw){const parsed=JSON.parse(raw) as Snapshot[];if(Array.isArray(parsed)){const valid=parsed.filter(item=>item&&item.schemaVersion===1&&Array.isArray(item.tracks)).slice(0,30);setHistory(valid);}}}catch{setMessage("Previous session history could not be read.");}},[]);
  const reports=useMemo(()=>tracks.map(track=>({track,analysis:analyzeAudioBuffer(track.buffer)})),[tracks]);
  const selected=reports.find(x=>x.track.id===selectedId)||reports[0],a=selected?.analysis,prior=baseline?.tracks.find(x=>x.name===selected?.track.name);
+ const pcm=useMemo(()=>{if(!selected)return null;const left=selected.track.buffer.getChannelData(0);const right=selected.track.buffer.numberOfChannels>1?selected.track.buffer.getChannelData(1):left;return {left,right,sampleRate:selected.track.buffer.sampleRate};},[selected]);
+ const engineering=useMemo(()=>pcm?{dna:analyzeSonicDna(pcm),guardian:inspectMixGuardian(pcm),performance:analyzePerformanceDna(pcm),resonances:detectResonanceCandidates(pcm),quality:inspectAudioQuality(pcm),flow:suggestSignalFlow(["Track source","Track channel","Group bus","Master output"],[["Track source","Track channel"],["Track channel","Group bus"],["Group bus","Master output"]])}:null,[pcm]);
  const currentFaderDb=selected&&selected.track.volume>0?20*Math.log10(selected.track.volume):-160;
  const proposedGain=a&&currentFaderDb>-100?Math.max(-12,Math.min(6,-6-a.peakDbfs-currentFaderDb)):0;
  const canApply=!!a&&!!selected&&selected.track.volume>0&&a.peakDbfs>-160&&Math.abs(proposedGain)>=0.1;
