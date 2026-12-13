@@ -39,6 +39,8 @@ class AudioEngine {
     for (auto& route : routes_) route.store(0.0F, std::memory_order_relaxed);
     for (auto& gain : inputGains_) gain.store(1.0F, std::memory_order_relaxed);
     for (auto& muted : inputMutes_) muted.store(false, std::memory_order_relaxed);
+    for (auto& gain : outputGains_) gain.store(1.0F, std::memory_order_relaxed);
+    for (auto& muted : outputMutes_) muted.store(false, std::memory_order_relaxed);
   }
 
   ~AudioEngine() { closeStream(); }
@@ -132,6 +134,10 @@ class AudioEngine {
 
     inputChannelCount_.store(inputChannels, std::memory_order_relaxed);
     outputChannelCount_.store(outputChannels, std::memory_order_relaxed);
+    for (unsigned int channel = 0; channel < outputChannels; ++channel) {
+      outputGains_[channel].store(1.0F, std::memory_order_relaxed);
+      outputMutes_[channel].store(false, std::memory_order_relaxed);
+    }
     for (auto& route : routes_) route.store(0.0F, std::memory_order_relaxed);
     for (unsigned int channel = 0; channel < std::min(inputChannels, outputChannels); ++channel) {
       routes_[channel * kMaxChannels + channel].store(1.0F, std::memory_order_relaxed);
@@ -216,13 +222,24 @@ class AudioEngine {
     return {{ "ok", true }, { "node", "monitor-output" }, { "gainDb", gainDb }, { "pan", pan }, { "muted", muted }};
   }
 
+  json setOutputControl(const json& args) {
+    const auto output = args.value("outputChannel", kMaxChannels);
+    const auto gainDb = args.value("gainDb", 0.0F);
+    const auto muted = args.value("muted", false);
+    if (output >= outputChannelCount_.load(std::memory_order_acquire)) return error("Native cue output channel is outside the active hardware stream.");
+    if (!std::isfinite(gainDb) || gainDb < -60.0F || gainDb > 12.0F) return error("Cue output gain must be between -60 and +12 dB.");
+    outputGains_[output].store(std::pow(10.0F, gainDb / 20.0F), std::memory_order_release);
+    outputMutes_[output].store(muted, std::memory_order_release);
+    return {{"ok", true}, {"node", "cue-output"}, {"outputChannel", output}, {"gainDb", gainDb}, {"muted", muted}};
+  }
+
   json metrics() const {
     const auto rate = sampleRate_.load(std::memory_order_relaxed);
     const auto latencyFrames = streamLatencyFrames_.load(std::memory_order_relaxed);
     return {
       {"ok", true},
       {"running", streamOpen_.load(std::memory_order_acquire)},
-      {"nativeGraph", {{"inputControlNodes", inputChannelCount_.load(std::memory_order_relaxed)}, {"monitorOutputNode", true}}},
+      {"nativeGraph", {{"inputControlNodes", inputChannelCount_.load(std::memory_order_relaxed)}, {"monitorOutputNode", true}, {"cueOutputControls", outputChannelCount_.load(std::memory_order_relaxed)}}},
       {"sampleRate", rate},
       {"bufferFrames", negotiatedBufferFrames_.load(std::memory_order_relaxed)},
       {"inputChannels", inputChannelCount_.load(std::memory_order_relaxed)},
@@ -290,10 +307,12 @@ class AudioEngine {
             }
             const auto monitorGain = self->monitorMuted_.load(std::memory_order_relaxed) ? 0.0F : self->monitorGain_.load(std::memory_order_relaxed);
             const auto monitorPan = self->monitorPan_.load(std::memory_order_relaxed);
+            const auto outputGain = self->outputGains_[output].load(std::memory_order_relaxed);
+            const auto outputMuted = self->outputMutes_[output].load(std::memory_order_relaxed);
             float panGain = 1.0F;
             if (outputs >= 2 && output == 0) panGain = std::cos((monitorPan + 1.0F) * 0.78539816339F);
             else if (outputs >= 2 && output == 1) panGain = std::sin((monitorPan + 1.0F) * 0.78539816339F);
-            out[static_cast<std::size_t>(frame) * outputs + output] = std::clamp(mixed * monitorGain * panGain, -1.0F, 1.0F);
+            out[static_cast<std::size_t>(frame) * outputs + output] = outputMuted ? 0.0F : std::clamp(mixed * monitorGain * panGain * outputGain, -1.0F, 1.0F);
           }
         }
       }
@@ -344,6 +363,8 @@ class AudioEngine {
   std::array<std::atomic<float>, kMaxChannels * kMaxChannels> routes_{};
   std::array<std::atomic<float>, kMaxChannels> inputGains_{};
   std::array<std::atomic<bool>, kMaxChannels> inputMutes_{};
+  std::array<std::atomic<float>, kMaxChannels> outputGains_{};
+  std::array<std::atomic<bool>, kMaxChannels> outputMutes_{};
   std::atomic<float> monitorGain_{1.0F};
   std::atomic<float> monitorPan_{0.0F};
   std::atomic<bool> monitorMuted_{false};
@@ -397,6 +418,8 @@ int main(int argc, char** argv) {
         result = engine.setChannelControl(args);
       } else if (command == "set-monitor-mix") {
         result = engine.setMonitorMix(args);
+      } else if (command == "set-output-control") {
+        result = engine.setOutputControl(args);
       } else if (command == "get-metrics") {
         result = engine.metrics();
       } else if (command == "shutdown") {
