@@ -35,13 +35,21 @@ export async function POST(request: Request) {
     .from("projects").select("id").eq("owner_id", user.id);
   if (ownedProjectsError) return NextResponse.json({ error: "Could not verify workspace ownership." }, { status: 500 });
   const ownedProjectIds = (ownedProjects ?? []).map(item => item.id);
-  const [{ data: subscription, error: subscriptionError }, { data: members, error: membersError }, { data: pending, error: pendingError }] = await Promise.all([
-    supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
-    ownedProjectIds.length ? supabase.from("project_members").select("user_id").in("project_id", ownedProjectIds) : Promise.resolve({ data: [], error: null }),
-    ownedProjectIds.length ? supabase.from("project_invitations").select("id, invited_email").in("project_id", ownedProjectIds).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()) : Promise.resolve({ data: [], error: null })
-  ]);
-  if (subscriptionError || membersError || pendingError) {
-    return NextResponse.json({ error: "Could not verify the workspace team-seat allowance." }, { status: 500 });
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle();
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the workspace team-seat allowance." }, { status: 500 });
+  let members: Array<{ user_id: string }> = [];
+  let pending: Array<{ id: string; invited_email: string }> = [];
+  if (ownedProjectIds.length) {
+    const [membersResult, pendingResult] = await Promise.all([
+      supabase.from("project_members").select("user_id").in("project_id", ownedProjectIds),
+      supabase.from("project_invitations").select("id, invited_email").in("project_id", ownedProjectIds).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())
+    ]);
+    if (membersResult.error || pendingResult.error) {
+      return NextResponse.json({ error: "Could not verify the workspace team-seat allowance." }, { status: 500 });
+    }
+    members = membersResult.data ?? [];
+    pending = pendingResult.data ?? [];
   }
   if ((pending ?? []).some(invitation => invitation.invited_email.toLowerCase() === email)) {
     return NextResponse.json({ error: "A pending invitation already exists for this email address." }, { status: 409 });
