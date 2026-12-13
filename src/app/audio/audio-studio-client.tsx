@@ -3380,8 +3380,8 @@ export function AudioStudioClient({
         </div>
       </div>
       <NativeAudioEnginePanel />
-      <AudioIntelligenceStudio tracks={tracks.map(track => ({ id: track.id, name: track.name, buffer: track.buffer, volume: track.volume }))} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
-      <SignalPathAutopilot tracks={tracks.map(track => ({ id: track.id, name: track.name, buffer: track.buffer, volume: track.volume, pan: track.pan, muted: track.muted, route: String(trackRouting[track.id] || track.group) }))} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
+      <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
+      <SignalPathAutopilot tracks={signalPathTracks} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
       <Vst3SubstitutionPanel />
       <LiveInputConsole onRecorded={(blob, name) => {
         const extension = blob.type.includes("ogg") ? "ogg" : "webm";
@@ -3890,7 +3890,15 @@ export function AudioStudioClient({
                       ...previous,
                       [activeTrack.id]: { ...settings, ...values }
                     }));
-                    return (
+                    const intelligenceTracks = useMemo(() => tracks.map(track => ({
+    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume
+  })), [tracks]);
+  const signalPathTracks = useMemo(() => tracks.map(track => ({
+    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume,
+    pan: track.pan, muted: track.muted, route: String(trackRouting[track.id] || track.group)
+  })), [tracks, trackRouting]);
+
+  return (
                       <div className="grid gap-2 sm:grid-cols-2">
                         <label className="space-y-1 text-[9px] text-[#8791a1]">
                           <span>Trigger track</span>
