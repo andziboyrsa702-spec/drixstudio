@@ -28,6 +28,13 @@ const NOTES = [
   { name: "C", midi: 72 }
 ];
 
+const SOUND_PATCHES = {
+  "Warm Pad": { waveform: "sawtooth", cutoff: 2400, resonance: 1.2, attack: 420, release: 1100, detune: 9, drive: 0.04, delayMix: 0.24, delayTime: 420, lfoRate: 0.18, lfoDepth: 22 },
+  "Bright Lead": { waveform: "square", cutoff: 9800, resonance: 2.4, attack: 12, release: 180, detune: 5, drive: 0.16, delayMix: 0.12, delayTime: 190, lfoRate: 4.2, lfoDepth: 12 },
+  "Deep Sub": { waveform: "sine", cutoff: 520, resonance: 0.6, attack: 8, release: 220, detune: 0, drive: 0.08, delayMix: 0, delayTime: 240, lfoRate: 0.25, lfoDepth: 0 },
+  "Glass Pluck": { waveform: "triangle", cutoff: 7600, resonance: 1.8, attack: 3, release: 560, detune: 2, drive: 0.02, delayMix: 0.32, delayTime: 310, lfoRate: 2.1, lfoDepth: 6 }
+} as const;
+
 const KEY_BINDINGS: Record<string, number> = {
   a: 60, w: 61, s: 62, e: 63, d: 64, f: 65,
   t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72
@@ -50,6 +57,7 @@ function midiFrequency(midi: number): number {
 
 export function SoundDesignLab() {
   const [waveform, setWaveform] = useState<Waveform>("sawtooth");
+  const [patchName, setPatchName] = useState("Warm Pad");
   const [engineMode, setEngineMode] = useState<"synth" | "sampler">("synth");
   const [sampleName, setSampleName] = useState("");
   const sampleBufferRef = useRef<AudioBuffer | null>(null);
@@ -331,7 +339,7 @@ export function SoundDesignLab() {
   const stopRecording = () => recorderRef.current?.stop();
 
   useEffect(() => () => {
-    recorderRef.current?.stop();
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
     voicesRef.current.forEach(voice => voice.sources.forEach(source => {
       try { source.stop(); } catch { /* already stopped */ }
     }));
@@ -347,6 +355,9 @@ export function SoundDesignLab() {
             <div className="flex items-center gap-2 text-[10px] text-[#8f9bae]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/>{playingNotes.length} VOICES ACTIVE</div>
           </div>
           <div className="grid gap-4 p-4 md:grid-cols-2">
+            <label className="space-y-2 text-xs text-[#aab6c8]">Starter patch
+              <select value={patchName} onChange={event => { const name = event.target.value as keyof typeof SOUND_PATCHES; const patch = SOUND_PATCHES[name]; setPatchName(name); setEngineMode("synth"); setWaveform(patch.waveform); setCutoff(patch.cutoff); setResonance(patch.resonance); setAttack(patch.attack); setRelease(patch.release); setDetune(patch.detune); setDrive(patch.drive); setDelayMix(patch.delayMix); setDelayTime(patch.delayTime); setLfoRate(patch.lfoRate); setLfoDepth(patch.lfoDepth); }} className="w-full rounded border border-[#344154] bg-[#171f2b] px-3 py-2 text-sm text-white">{Object.keys(SOUND_PATCHES).map(name => <option key={name} value={name}>{name}</option>)}</select>
+            </label>
             <label className="space-y-2 text-xs text-[#aab6c8]">Instrument mode
               <select value={engineMode} onChange={event => setEngineMode(event.target.value as "synth" | "sampler")} className="w-full rounded border border-[#344154] bg-[#171f2b] px-3 py-2 text-sm text-white"><option value="synth">Dual oscillator synthesizer</option><option value="sampler">Single-sample keyboard sampler</option></select>
             </label>
