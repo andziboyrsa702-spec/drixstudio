@@ -53,10 +53,11 @@ The editor realtime migrations publish `edit_sessions` and restrict private pres
 
 ## YouTube publishing flow
 
-1. Complete the YouTube OAuth connection.
-2. Select a succeeded cloud MP4 export in Publishing Centre.
-3. Enter title, description and visibility.
-4. Publish. The server checks the signed-in user can read the render job and storage object, refreshes credentials if needed, then streams the MP4 through YouTube's resumable upload API.
-5. The response returns the resulting YouTube URL.
+1. Configure the YouTube OAuth client, Supabase server secret and 32-byte token encryption key.
+2. Apply the social-connections migration.
+3. In Publishing Centre, choose **Connect YouTube** and complete Google's authorization prompt.
+4. Confirm the channel name shown under the YouTube card.
+5. Select a succeeded cloud MP4 export, enter the title/description/visibility and choose **Publish to YouTube**.
+6. The server checks the signed-in user's export access, refreshes credentials when required, and streams the MP4 through YouTube's resumable upload API. The UI returns the published video link.
 
 The upload route currently enforces a 2 GB maximum and accepts completed MP4 render jobs only. Provider quotas, channel restrictions and YouTube review status can still reject an upload.
