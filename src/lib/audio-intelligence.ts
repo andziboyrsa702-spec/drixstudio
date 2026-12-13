@@ -12,7 +12,7 @@ export function analyzeAudioBuffer(buffer:AudioBuffer):AudioFingerprint {
   if(channels.length>1){const l=channels[0][i]||0,r=channels[1][i]||0;leftRight+=l*r;leftSquares+=l*l;rightSquares+=r*r;}
  }
  // Goertzel probes over bounded windows provide a lightweight spectral fingerprint.
- const window=Math.min(4096,length), hop=Math.max(1,Math.floor(window/2));
+ const window=Math.min(2048,length), hop=Math.max(window,Math.floor(length/64));
  for(let start=0;start+window<=length;start+=hop){
   for(let b=0;b<bins.length;b++){
    const hz=35*Math.pow(18000/35,b/(bins.length-1)),omega=2*Math.PI*hz/rate,coeff=2*Math.cos(omega);
