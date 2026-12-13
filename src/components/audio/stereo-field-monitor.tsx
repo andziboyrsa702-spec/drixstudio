@@ -58,7 +58,8 @@ export function StereoFieldMonitor({
     context.setLineDash([]);
 
     // Left/right speaker markers and center image anchor.
-    for (const [x, label] of [[42, "L"], [width - 42, "R"]] as const) {
+    const speakers: Array<[number, string]> = [[42, "L"], [width - 42, "R"]];
+    for (const [x, label] of speakers) {
       context.fillStyle = "#8bc9e8";
       context.fillRect(x - 5, 22, 10, 17);
       context.strokeStyle = "rgba(139,201,232,.65)";
