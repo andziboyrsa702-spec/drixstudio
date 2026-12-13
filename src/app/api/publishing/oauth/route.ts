@@ -85,7 +85,7 @@ export async function GET(request: Request) {
 
     const clientId = process.env.YOUTUBE_CLIENT_ID;
     const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
-    if (!clientId || !clientSecret || !process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY) {
+    if (!clientId || !clientSecret || !process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY || !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
       return callbackError(cookieName, "YouTube OAuth credentials or token encryption are not configured.", 503);
     }
 
