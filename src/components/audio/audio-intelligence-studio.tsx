@@ -1,15 +1,16 @@
 "use client";
 import {useMemo,useState} from "react";
 import {analyzeAudioBuffer,getAudioRecommendations} from "@/lib/audio-intelligence";
-type TrackInput={id:string;name:string;buffer:AudioBuffer};
+type TrackInput={id:string;name:string;buffer:AudioBuffer;volume:number};
 type Snapshot={savedAt:string;tracks:Array<{name:string;fingerprint:string;peakDbfs:number;rmsDbfs:number;centroidHz:number}>};
 const KEY="drix_audio_session_memory_v1",pct=(n:number)=>`${(n*100).toFixed(1)}%`;
 export function AudioIntelligenceStudio({tracks,onApplyGain}:{tracks:TrackInput[];onApplyGain?:(trackId:string,gainDb:number)=>void}){
  const [selectedId,setSelectedId]=useState(""),[message,setMessage]=useState(""),[baseline,setBaseline]=useState<Snapshot|null>(null);
  const reports=useMemo(()=>tracks.map(track=>({track,analysis:analyzeAudioBuffer(track.buffer)})),[tracks]);
  const selected=reports.find(x=>x.track.id===selectedId)||reports[0],a=selected?.analysis,prior=baseline?.tracks.find(x=>x.name===selected?.track.name);
- const proposedGain=a?Math.max(-12,Math.min(6,-6-a.peakDbfs)):0;
- const canApply=!!a&&a.peakDbfs>-160&&Math.abs(proposedGain)>=0.1;
+ const currentFaderDb=selected&&selected.track.volume>0?20*Math.log10(selected.track.volume):-160;
+ const proposedGain=a&&currentFaderDb>-100?Math.max(-12,Math.min(6,-6-a.peakDbfs-currentFaderDb)):0;
+ const canApply=!!a&&!!selected&&selected.track.volume>0&&a.peakDbfs>-160&&Math.abs(proposedGain)>=0.1;
  const save=()=>{const snapshot:Snapshot={savedAt:new Date().toISOString(),tracks:reports.map(({track,analysis})=>({name:track.name,fingerprint:analysis.fingerprint,peakDbfs:analysis.peakDbfs,rmsDbfs:analysis.rmsDbfs,centroidHz:analysis.spectralCentroidHz}))};try{localStorage.setItem(KEY,JSON.stringify(snapshot));setBaseline(snapshot);setMessage(`Saved ${snapshot.tracks.length} track fingerprint(s).`);}catch{setMessage("Could not save to local browser storage.");}};
  const load=()=>{try{const raw=localStorage.getItem(KEY);if(!raw){setMessage("No local session snapshot found.");return;}const parsed=JSON.parse(raw) as Snapshot;if(!Array.isArray(parsed.tracks))throw Error();setBaseline(parsed);setMessage(`Loaded snapshot from ${new Date(parsed.savedAt).toLocaleString()}.`);}catch{setMessage("Saved snapshot could not be read.");}};
  return <section className="mt-4 space-y-3 rounded-md border border-[#39424f] bg-[#111821] p-4" aria-label="DRIX Audio Intelligence">
