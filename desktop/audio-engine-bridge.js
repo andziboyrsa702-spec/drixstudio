@@ -72,7 +72,7 @@ function createAudioEngineBridge({ app, onStatus = () => {} }) {
       return {
         ok: false,
         unavailable: true,
-        error: "Native audio engine executable is not included in this milestone yet. The existing Web Audio console remains available."
+        error: "Native audio engine is not installed in this package yet (the executable is not included in this milestone). The existing Web Audio console remains available."
       };
     }
     return await new Promise(resolve => {
