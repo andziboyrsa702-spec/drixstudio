@@ -1079,7 +1079,7 @@ export function AudioStudioClient({
       // Sample-domain dynamic EQ and transient shaping run in an AudioWorklet on the live
       // master path. Offline rendering uses the same envelope model in audio-engine-pro.ts.
       const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
-      if (captureRefs && workletReadyRef.current && (dynamicEq.enabled || transientSlot)) {
+      if (captureRefs && workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || transientSlot)) {
         const dynamicBands = eqBands
           .filter(band => dynamicEq.enabled && !eqBypass && band.enabled && band.type === "peaking" && (!soloEqBandId || band.id === soloEqBandId))
           .map(band => ({ frequency: band.freq, q: band.q }));
