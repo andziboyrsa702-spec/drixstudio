@@ -17,7 +17,7 @@ const db = (v: number) => 20 * Math.log10(Math.max(EPS, v));
 const amp = (v: number) => Math.pow(10, v / 20);
 
 type BiquadCoefficients = { b0: number; b1: number; b2: number; a1: number; a2: number };
-function biquadCoefficients(type: "highpass" | "lowpass" | "highshelf" | "peaking", sampleRate: number, frequency: number, q: number, gainDb = 0): BiquadCoefficients {
+function biquadCoefficients(type: "highpass" | "lowpass" | "bandpass" | "highshelf" | "peaking", sampleRate: number, frequency: number, q: number, gainDb = 0): BiquadCoefficients {
   const f = clamp(frequency, 10, sampleRate * 0.475);
   const w = 2 * Math.PI * f / sampleRate;
   const c = Math.cos(w), s = Math.sin(w), alpha = s / (2 * Math.max(0.05, q));
@@ -28,6 +28,9 @@ function biquadCoefficients(type: "highpass" | "lowpass" | "highshelf" | "peakin
     a0 = 1 + alpha; a1 = -2 * c; a2 = 1 - alpha;
   } else if (type === "lowpass") {
     b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0;
+    a0 = 1 + alpha; a1 = -2 * c; a2 = 1 - alpha;
+  } else if (type === "bandpass") {
+    b0 = alpha; b1 = 0; b2 = -alpha;
     a0 = 1 + alpha; a1 = -2 * c; a2 = 1 - alpha;
   } else if (type === "highshelf") {
     const beta = 2 * Math.sqrt(A) * alpha;
@@ -197,6 +200,98 @@ export function processStereoDynamics(pcm: StereoPcm, settings: ProDynamicsSetti
     outR[i] = (r - essBandR[i] + essBandR[i] * essGain) * gain;
   }
   return { left: outL, right: outR, sampleRate };
+}
+
+
+export type DynamicEqBand = {
+  frequency: number;
+  q?: number;
+  enabled?: boolean;
+};
+export type DynamicEqSettings = {
+  thresholdDb: number;
+  rangeDb: number;
+  attackMs: number;
+  releaseMs: number;
+};
+
+/**
+ * Linked-stereo dynamic EQ. A band-pass detector follows the selected frequency
+ * region and applies smoothed, bounded downward gain only to that region.
+ * This is deterministic offline PCM processing; it does not claim live hardware DSP.
+ */
+export function processStereoDynamicEq(pcm: StereoPcm, bands: DynamicEqBand[], settings: DynamicEqSettings): StereoPcm {
+  let left = pcm.left.slice();
+  let right = pcm.right.slice();
+  const threshold = clamp(settings.thresholdDb, -60, 0);
+  const range = clamp(Math.abs(settings.rangeDb), 0, 18);
+  const attack = Math.exp(-1 / (pcm.sampleRate * clamp(settings.attackMs, 0.1, 200) / 1000));
+  const release = Math.exp(-1 / (pcm.sampleRate * clamp(settings.releaseMs, 5, 2000) / 1000));
+  for (const band of bands) {
+    if (band.enabled === false) continue;
+    const detectorCoefficients = biquadCoefficients("bandpass", pcm.sampleRate, band.frequency, band.q ?? 1);
+    const detectorL = runBiquad(left, detectorCoefficients);
+    const detectorR = runBiquad(right, detectorCoefficients);
+    const outL = new Float32Array(left.length);
+    const outR = new Float32Array(right.length);
+    let envelope = 0;
+    let gain = 1;
+    for (let i = 0; i < left.length; i++) {
+      const detector = Math.max(Math.abs(detectorL[i]), Math.abs(detectorR[i]));
+      const envCoeff = detector > envelope ? attack : release;
+      envelope = envCoeff * envelope + (1 - envCoeff) * detector;
+      const levelDb = envelope > EPS ? db(envelope) : -120;
+      const activity = clamp((levelDb - threshold) / 18, 0, 1);
+      const targetGain = amp(-activity * range);
+      const gainCoeff = targetGain < gain ? attack : release;
+      gain = gainCoeff * gain + (1 - gainCoeff) * targetGain;
+      outL[i] = left[i] + detectorL[i] * (gain - 1);
+      outR[i] = right[i] + detectorR[i] * (gain - 1);
+    }
+    left = outL;
+    right = outR;
+  }
+  return { left, right, sampleRate: pcm.sampleRate };
+}
+
+export type TransientDesignerSettings = {
+  attackDb: number;
+  sustainDb: number;
+  attackMs: number;
+  releaseMs: number;
+};
+
+/**
+ * Envelope-following transient shaper. A fast peak envelope is compared with
+ * a slower body envelope; attack and sustain gains are then blended per sample.
+ */
+export function processStereoTransientDesigner(pcm: StereoPcm, settings: TransientDesignerSettings): StereoPcm {
+  const n = Math.min(pcm.left.length, pcm.right.length);
+  const left = new Float32Array(n);
+  const right = new Float32Array(n);
+  const fastAttack = Math.exp(-1 / (pcm.sampleRate * clamp(settings.attackMs, 0.1, 50) / 1000));
+  const fastRelease = Math.exp(-1 / (pcm.sampleRate * clamp(settings.releaseMs, 10, 1500) / 1000));
+  const bodyAttack = Math.exp(-1 / (pcm.sampleRate * 0.025));
+  const bodyRelease = Math.exp(-1 / (pcm.sampleRate * 0.18));
+  const attackDb = clamp(settings.attackDb, -12, 12);
+  const sustainDb = clamp(settings.sustainDb, -12, 12);
+  let fastEnvelope = 0;
+  let bodyEnvelope = 0;
+  for (let i = 0; i < n; i++) {
+    const l = Number.isFinite(pcm.left[i]) ? pcm.left[i] : 0;
+    const r = Number.isFinite(pcm.right[i]) ? pcm.right[i] : 0;
+    const detector = Math.max(Math.abs(l), Math.abs(r));
+    const fastCoeff = detector > fastEnvelope ? fastAttack : fastRelease;
+    const bodyCoeff = detector > bodyEnvelope ? bodyAttack : bodyRelease;
+    fastEnvelope = fastCoeff * fastEnvelope + (1 - fastCoeff) * detector;
+    bodyEnvelope = bodyCoeff * bodyEnvelope + (1 - bodyCoeff) * detector;
+    const transientShare = clamp((fastEnvelope - bodyEnvelope * 0.85) / Math.max(EPS, fastEnvelope), 0, 1);
+    const gainDb = attackDb * transientShare + sustainDb * (1 - transientShare);
+    const gain = amp(gainDb);
+    left[i] = l * gain;
+    right[i] = r * gain;
+  }
+  return { left, right, sampleRate: pcm.sampleRate };
 }
 
 export type ProEqBand = { type: "highpass" | "lowpass" | "peaking" | "highshelf"; frequency: number; gainDb?: number; q?: number; slopeDbOct?: 12 | 24 | 36; enabled?: boolean };

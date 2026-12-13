@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getPitchMotionSettings, buildFxChain, type FxSlot } from "../audio-dsp-engine.ts";
 import {
   analyzeStereoPcm,
   estimateTruePeakDb,
@@ -7,6 +8,8 @@ import {
   measureIntegratedLufs,
   normalizeToLufs,
   processStereoDynamics,
+  processStereoDynamicEq,
+  processStereoTransientDesigner,
   processStereoEq,
   type StereoPcm
 } from "../audio-engine-pro.ts";
@@ -82,4 +85,132 @@ test("LUFS normalization is bounded and final output is peak limited", () => {
   const metrics = analyzeStereoPcm(mastered.left, mastered.right, mastered.sampleRate);
   assert.ok(metrics.truePeakDb <= -0.8);
   assert.ok(metrics.lufs > -18 && metrics.lufs < -10);
+});
+
+test("pitch-motion settings stay bounded and keep delay modulation positive", () => {
+  const vibrato: FxSlot = { id: "v", type: "vibrato", label: "Vibrato", enabled: true, mix: 0.5, param1: 0.4, param2: 0.7 };
+  const microPitch: FxSlot = { id: "m", type: "micro_pitch", label: "Micro Pitch", enabled: true, mix: 0.6, param1: 0.3, param2: 0.8 };
+  const a = getPitchMotionSettings(vibrato);
+  const b = getPitchMotionSettings(microPitch);
+  assert.ok(a.rateHz >= 0.2 && a.rateHz <= 8);
+  assert.ok(b.rateHz >= 0.08 && b.rateHz <= 1);
+  assert.ok(a.baseDelaySeconds > a.depthSeconds);
+  assert.ok(b.baseDelaySeconds > b.depthSeconds);
+  assert.equal(a.mix, 0.5);
+  assert.equal(b.mix, 0.6);
+});
+
+test("vibrato and micro-pitch build live Web Audio node graphs with running LFOs", () => {
+  const started: number[] = [];
+  const nodes: Array<{ kind: string; connect: () => void }> = [];
+  const makeNode = (kind: string) => {
+    const node = {
+      kind,
+      gain: { value: 0 },
+      delayTime: { value: 0 },
+      frequency: { value: 0 },
+      pan: { value: 0 },
+      connect: (_destination: unknown) => { nodes.push({ kind, connect: () => undefined }); },
+      start: (time = 0) => { started.push(time); }
+    };
+    return node;
+  };
+  const context = {
+    createGain: () => makeNode("gain"),
+    createDelay: () => makeNode("delay"),
+    createOscillator: () => makeNode("oscillator"),
+    createStereoPanner: () => makeNode("panner")
+  } as unknown as BaseAudioContext;
+  const source = makeNode("source") as unknown as AudioNode;
+  const vibrato: FxSlot = { id: "v", type: "vibrato", label: "Vibrato", enabled: true, mix: 0.5, param1: 0.4, param2: 0.7 };
+  const microPitch: FxSlot = { id: "m", type: "micro_pitch", label: "Micro Pitch", enabled: true, mix: 0.6, param1: 0.3, param2: 0.8 };
+  buildFxChain(context, source, [vibrato], 1.25);
+  assert.equal(started.length, 1);
+  assert.equal(started[0], 1.25);
+  started.length = 0;
+  buildFxChain(context, source, [microPitch], 2.5);
+  assert.equal(started.length, 2);
+  assert.ok(started.every(time => time === 2.5));
+  assert.ok(nodes.length > 0);
+});
+
+test("dynamic EQ applies linked, frequency-selective gain reduction", () => {
+  const tone = makeTone(1000, 0.8, 0.5);
+  const processed = processStereoDynamicEq(tone, [{ frequency: 1000, q: 1, enabled: true }], {
+    thresholdDb: -24, rangeDb: 9, attackMs: 5, releaseMs: 120
+  });
+  const rms = (data: Float32Array) => Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
+  assert.ok(rms(processed.left) < rms(tone.left) * 0.8);
+  assert.ok(processed.left.every(Number.isFinite));
+  assert.ok(processed.right.every(Number.isFinite));
+  const unrelated = processStereoDynamicEq(makeTone(100, 0.2, 0.5), [{ frequency: 6000, q: 1 }], {
+    thresholdDb: -36, rangeDb: 12, attackMs: 5, releaseMs: 120
+  });
+  assert.ok(Math.abs(rms(unrelated.left) - rms(makeTone(100, 0.2, 0.5).left)) < 0.01);
+});
+
+test("transient designer uses separate fast and body envelopes for attack and sustain", () => {
+  const sampleRate = 48000;
+  const length = sampleRate;
+  const left = new Float32Array(length);
+  const right = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const value = 0.55 * Math.sin(2 * Math.PI * 220 * i / sampleRate);
+    left[i] = value;
+    right[i] = value;
+  }
+  const processed = processStereoTransientDesigner({ left, right, sampleRate }, {
+    attackDb: 9, sustainDb: -6, attackMs: 2, releaseMs: 90
+  });
+  const rmsRange = (data: Float32Array, start: number, end: number) => {
+    let energy = 0;
+    for (let i = start; i < end; i++) energy += data[i] * data[i];
+    return Math.sqrt(energy / Math.max(1, end - start));
+  };
+  const attackRms = rmsRange(processed.left, 0, 240);
+  const bodyRms = rmsRange(processed.left, 12000, 18000);
+  assert.ok(attackRms > bodyRms * 1.15);
+  assert.ok(processed.left.every(Number.isFinite));
+  assert.ok(processed.right.every(Number.isFinite));
+});
+
+test("FX modulation matrix connects LFO, envelope and audio sources to real FX parameters", () => {
+  const started: number[] = [];
+  let connections = 0;
+  const makeNode = () => ({
+    gain: { value: 0 },
+    delayTime: { value: 0 },
+    frequency: { value: 0 },
+    pan: { value: 0 },
+    offset: {
+      value: 0,
+      setValueAtTime: () => undefined,
+      linearRampToValueAtTime: () => undefined,
+      setTargetAtTime: () => undefined
+    },
+    connect: (_destination: unknown) => { connections++; },
+    start: (time = 0) => { started.push(time); }
+  });
+  const context = {
+    createGain: () => makeNode(),
+    createDelay: () => makeNode(),
+    createOscillator: () => makeNode(),
+    createConstantSource: () => makeNode(),
+    createStereoPanner: () => makeNode()
+  } as unknown as BaseAudioContext;
+  const source = makeNode() as unknown as AudioNode;
+  const vibrato: FxSlot = {
+    id: "v", type: "vibrato", label: "Vibrato", enabled: true, mix: 0.4,
+    param1: 0.35, param2: 0.3, routingMode: "parallel", parallelMix: 0.35
+  };
+  const routes = [
+    { id: "lfo", enabled: true, source: "lfo" as const, targetSlotId: "v", targetParam: "rate" as const, amount: 0.2, rateHz: 1.2, attackMs: 10, decayMs: 100, releaseMs: 200 },
+    { id: "env", enabled: true, source: "envelope" as const, targetSlotId: "v", targetParam: "depth" as const, amount: 0.3, rateHz: 1, attackMs: 20, decayMs: 100, releaseMs: 300 },
+    { id: "audio", enabled: true, source: "audio" as const, targetSlotId: "v", targetParam: "mix" as const, amount: 0.1, rateHz: 1, attackMs: 20, decayMs: 100, releaseMs: 300 }
+  ];
+  const output = buildFxChain(context, source, [vibrato], 3.5, routes);
+  assert.ok(output);
+  assert.equal(started.length, 3); // Effect LFO, modulation LFO and envelope source.
+  assert.ok(started.every(time => time === 3.5));
+  assert.ok(connections >= 15); // Includes the parallel dry/wet split and all modulation links.
 });

@@ -63,6 +63,15 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     const now = contextRef.current?.currentTime ?? 0;
     remoteGainRef.current?.gain.setTargetAtTime(mix.muted ? 0 : Math.pow(10, mix.gainDb / 20), now, 0.02);
     remotePannerRef.current?.pan.setTargetAtTime(mix.pan, now, 0.02);
+    const desktop = window.drixDesktop;
+    if (desktop?.isDesktop) {
+      void desktop.getAudioEngineStatus().then(status => {
+        if (status.ready) return desktop.sendAudioEngineCommand("set-monitor-mix", mix);
+        return null;
+      }).then(result => {
+        if (result && !result.ok) console.warn("Native monitor graph did not accept the remote mix:", result.error);
+      }).catch(error => console.warn("Native monitor graph is unavailable for this remote mix:", error));
+    }
   }, []);
 
   const recordIncident = useCallback((summary: string, source: string) => {

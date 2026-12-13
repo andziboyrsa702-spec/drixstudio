@@ -19,6 +19,7 @@ type EngineMetrics = {
   bufferFrames?: number;
   inputChannels?: number;
   outputChannels?: number;
+  cueOutputControls?: number;
   reportedStreamLatencyMs?: number;
   callbacks?: number;
   inputOverflows?: number;
@@ -47,6 +48,10 @@ export function NativeAudioEnginePanel() {
   const [routeInput, setRouteInput] = useState(0);
   const [routeOutput, setRouteOutput] = useState(0);
   const [routeGain, setRouteGain] = useState(1);
+  const [cueLeftOutput, setCueLeftOutput] = useState(2);
+  const [cueRightOutput, setCueRightOutput] = useState(3);
+  const [cueGainDb, setCueGainDb] = useState(0);
+  const [cueMuted, setCueMuted] = useState(false);
   const [metrics, setMetrics] = useState<EngineMetrics>({});
   const [message, setMessage] = useState("Native hardware engine is not started.");
   const [busy, setBusy] = useState(false);
@@ -181,6 +186,24 @@ export function NativeAudioEnginePanel() {
     setMessage(result.ok ? `Input ${routeInput + 1} routed to physical output ${routeOutput + 1}.` : String(result.error || "Routing update failed."));
   };
 
+  const applyCueOutput = async () => {
+    const desktop = window.drixDesktop;
+    if (!desktop?.isDesktop || !metrics.running) return;
+    if (cueLeftOutput === cueRightOutput) {
+      setMessage("Choose two different stream output channels for the stereo cue pair.");
+      return;
+    }
+    if (cueLeftOutput < 0 || cueRightOutput < 0 || cueLeftOutput >= (metrics.outputChannels ?? 0) || cueRightOutput >= (metrics.outputChannels ?? 0)) {
+      setMessage("Cue output channels must be inside the currently open hardware stream.");
+      return;
+    }
+    const left = await desktop.sendAudioEngineCommand("set-output-control", { outputChannel: cueLeftOutput, gainDb: cueGainDb, muted: cueMuted });
+    if (!left.ok) { setMessage(String(left.error || "Left cue output update failed.")); return; }
+    const right = await desktop.sendAudioEngineCommand("set-output-control", { outputChannel: cueRightOutput, gainDb: cueGainDb, muted: cueMuted });
+    if (!right.ok) { setMessage(String(right.error || "Right cue output update failed.")); return; }
+    setMessage(`Cue output pair ${cueLeftOutput + 1}/${cueRightOutput + 1} updated on the native hardware stream.`);
+  };
+
   const stopEngine = async () => {
     const desktop = window.drixDesktop;
     if (!desktop?.isDesktop) return;
@@ -265,6 +288,26 @@ export function NativeAudioEnginePanel() {
         </div>
       </div>
 
+      <div className="rounded border border-[#31546b] bg-[#101b27] p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-semibold tracking-wide text-[#d9efff]">DRIX Native Cue Output Pair</div>
+            <p className="mt-1 text-[9px] text-[#8ba9c0]">Independent physical output-pair trim/mute. Per-input send levels are set in the routing matrix above.</p>
+          </div>
+          <span className="font-mono text-[9px] text-[#8ba9c0]">{metrics.cueOutputControls ?? 0} output controls</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Cue left stream output<input type="number" min={0} max={63} value={cueLeftOutput} onChange={event => setCueLeftOutput(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Cue right stream output<input type="number" min={0} max={63} value={cueRightOutput} onChange={event => setCueRightOutput(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Cue output gain · dB<input type="number" min={-60} max={12} step={0.5} value={cueGainDb} onChange={event => setCueGainDb(Math.max(-60, Math.min(12, Number(event.target.value))))} className="w-full rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
+          <div className="flex items-end gap-2">
+            <label className="flex items-center gap-2 pb-2 text-[10px] text-[#cbd5e1]"><input type="checkbox" checked={cueMuted} onChange={event => setCueMuted(event.target.checked)} className="accent-[#ca4a53]"/> Mute cue pair</label>
+            <button type="button" disabled={!engineReady || !metrics.running} onClick={() => void applyCueOutput()} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Apply Cue</button>
+          </div>
+        </div>
+        <p className="mt-2 text-[9px] text-[#718096]">Output numbers are zero-based within the open stream. Configure source-to-output sends above for each cue mix. This controls physical output channels; it does not yet route DAW file playback or create network audio streams.</p>
+      </div>
+
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
         <Metric label="Driver latency" value={metrics.reportedStreamLatencyMs !== undefined ? `${metrics.reportedStreamLatencyMs.toFixed(2)} ms` : "—"}/>
         <Metric label="Callbacks" value={metrics.callbacks?.toLocaleString() ?? "—"}/>
@@ -278,7 +321,7 @@ export function NativeAudioEnginePanel() {
         {!metrics.running ? "Hardware health monitor is waiting for an active physical stream." : hardwareWarning ? "DRIX detected stream timing or xrun warnings. Inspect the interface, driver, buffer size and system load." : "No xrun or callback-clock warning has been reported in the current stream."}
       </p>
       <p className="rounded border border-[#303b49] bg-[#10151c] px-3 py-2 text-[10px] text-[#aab4c2]" role="status">{message}</p>
-      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver&apos;s reported stream latency, not a guaranteed end-to-end measurement. Physical loopback testing is still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
+      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver&apos;s reported stream latency, not a guaranteed end-to-end measurement. Clock jitter/drift are estimates from the driver callback stream-time sequence, not an independent hardware clock calibration. Physical loopback and clock-sync testing are still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
     </section>
   );
 }

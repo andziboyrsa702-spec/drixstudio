@@ -33,10 +33,13 @@ import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor"
 import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
+import { SonicField3D } from "@/components/audio/sonic-field-3d";
+import { FxEffectVisual } from "@/components/audio/fx-effect-visual";
+import { StereoFieldMonitor } from "@/components/audio/stereo-field-monitor";
 import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
 import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
-import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
+import { normalizeToLufs, processStereoDynamics, processStereoDynamicEq, processStereoTransientDesigner } from "@/lib/audio-engine-pro";
 import {
   applyPitchCorrectionAsync,
   detectPitchAutocorrelation,
@@ -57,6 +60,7 @@ import {
   type EqBandConfig,
   type ExportSampleRate,
   type FxSlot,
+  type FxModulationRoute,
   type WavBitDepth
 } from "@/lib/audio-dsp-engine";
 
@@ -296,7 +300,14 @@ export function AudioStudioClient({
   const [eqBypass, setEqBypass] = useState(false);
   const [soloEqBandId, setSoloEqBandId] = useState<string | null>(null);
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS);
+  const [dynamicEq, setDynamicEq] = useState({ enabled: false, thresholdDb: -24, rangeDb: 6, attackMs: 8, releaseMs: 160 });
+  const [spectrumPeaks, setSpectrumPeaks] = useState<number[]>([]);
+  const [stereoFieldSamples, setStereoFieldSamples] = useState<Array<{ left: number; right: number }>>([]);
   const [fxRack, setFxRack] = useState<FxSlot[]>(() => DEFAULT_FX_RACK.map(s => ({ ...s })));
+  const [fxModulation, setFxModulation] = useState<FxModulationRoute>({
+    id: "fx-mod-1", enabled: false, source: "lfo", targetSlotId: "fx-vibrato",
+    targetParam: "rate", amount: 0.12, rateHz: 0.7, attackMs: 15, decayMs: 120, releaseMs: 250
+  });
   const [mastering, setMastering] = useState<MasteringSettings>(DEFAULT_MASTERING);
 
   // Vocal Pitch / Auto-Tune State
@@ -315,6 +326,8 @@ export function AudioStudioClient({
   const [metronomeOn, setMetronomeOn] = useState(false);
   const [bpm, setBpm] = useState(120);
   const [playhead, setPlayhead] = useState(0);
+  const pendingSeekResumeRef = useRef(false);
+  const pendingSeekTimeRef = useRef<number | null>(null);
   const [arrangementMarkers, setArrangementMarkers] = useState<{id:string;name:string;time:number}[]>([]);
   const [markerName,setMarkerName]=useState("Verse");
   const [compIn,setCompIn]=useState(0);
@@ -346,6 +359,7 @@ export function AudioStudioClient({
     peakDb: -70,
     truePeakDb: -70,
     phase: 1,
+    monoCompatibilityDb: 0,
     grDb: 0,
     clipping: false,
     note: "--",
@@ -996,7 +1010,7 @@ export function AudioStudioClient({
       }
 
       // 4. Chainable / Reorderable Pro FX Rack (incl. Stereo Imager & 3D Sound Direction)
-      node = buildFxChain(ctx, node, fxRack, startTime);
+      node = buildFxChain(ctx, node, fxRack, startTime, fxModulation.enabled ? [fxModulation] : []);
 
       // 5. Master Bus (Glue Compressor + True-Peak Limiter + Master Gain)
       if (mastering.masterComp) {
@@ -1029,7 +1043,7 @@ export function AudioStudioClient({
       node.connect(destination);
       if (captureRefs) dspTailRef.current = node;
     },
-    [bypassAll, dynamics, eqBands, eqBypass, soloEqBandId, formantShift, fxRack, mastering]
+    [bypassAll, dynamics, eqBands, eqBypass, soloEqBandId, formantShift, fxRack, fxModulation, mastering]
   );
 
   // Real-time Metering, RTA Spectrum, & Stereo Goniometer Loop (throttled React state to prevent audio cutting)
@@ -1109,7 +1123,30 @@ export function AudioStudioClient({
           if (nowMs - lastUiUpdate >= 120) {
             lastUiUpdate = nowMs;
             setPlayhead(elapsed);
+            const peakCandidates: Array<{ frequency: number; level: number }> = [];
+            for (let bin = 2; bin < freqBins.length - 2; bin++) {
+              const level = freqBins[bin];
+              if (level > 158 && level >= freqBins[bin - 1] && level > freqBins[bin + 1]) {
+                peakCandidates.push({ frequency: Math.round(bin * ctx.sampleRate / anL.fftSize), level });
+              }
+            }
+            setSpectrumPeaks(peakCandidates.sort((a, b) => b.level - a.level).slice(0, 3).map(item => item.frequency));
             const m = measureAudioMetrics(timeL, timeR, ctx.sampleRate);
+            let stereoEnergy = 0;
+            let monoEnergy = 0;
+            for (let sample = 0; sample < timeL.length; sample++) {
+              const leftSample = timeL[sample];
+              const rightSample = timeR[sample];
+              stereoEnergy += (leftSample * leftSample + rightSample * rightSample) * 0.5;
+              const monoSample = (leftSample + rightSample) * 0.5;
+              monoEnergy += monoSample * monoSample;
+            }
+            const stereoRms = Math.sqrt(stereoEnergy / Math.max(1, timeL.length));
+            const monoRms = Math.sqrt(monoEnergy / Math.max(1, timeL.length));
+            const monoCompatibilityDb = stereoRms > 1e-8 ? 20 * Math.log10(Math.max(1e-8, monoRms) / stereoRms) : 0;
+            const fieldSamples: Array<{ left: number; right: number }> = [];
+            for (let sample = 0; sample < timeL.length; sample += 16) fieldSamples.push({ left: timeL[sample], right: timeR[sample] });
+            setStereoFieldSamples(fieldSamples);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
             const channelLevels: Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }> = {};
@@ -1139,6 +1176,7 @@ export function AudioStudioClient({
               peakDb: m.peakDb,
               truePeakDb: m.truePeakDb,
               phase: m.phaseCorrelation,
+              monoCompatibilityDb,
               grDb: gr,
               clipping: m.clipping,
               note: f0 ? midiToNoteName(hzToMidi(f0)) : "--",
@@ -1432,6 +1470,24 @@ export function AudioStudioClient({
     auxReturnSettings
   ]);
 
+  // A seek during playback must rebuild the one-shot AudioBufferSourceNodes at the
+  // requested timeline offset. Updating React playhead state alone only moved the UI.
+  const seekToPlayhead = useCallback((target: number) => {
+    const safeTarget = Math.max(0, Math.min(totalDuration, target));
+    const resume = playing;
+    pendingSeekResumeRef.current = resume;
+    pendingSeekTimeRef.current = null;
+    if (resume) stopPlayback();
+    setPlayhead(safeTarget);
+    if (!resume) pendingSeekResumeRef.current = false;
+  }, [playing, stopPlayback, totalDuration]);
+
+  useEffect(() => {
+    if (!pendingSeekResumeRef.current || playing) return;
+    pendingSeekResumeRef.current = false;
+    void handleTogglePlay();
+  }, [playing, playhead, handleTogglePlay]);
+
   // REAL-TIME LIVE DSP HOT-SWAP: only runs when the user changes an EQ/Dynamics/FX/Master control while playing
   useEffect(() => {
     if (!playing || !audioCtxRef.current || !mixBusRef.current || !meterTapRef.current) return;
@@ -1696,6 +1752,27 @@ export function AudioStudioClient({
 
     const rendered = await offline.startRendering();
     let channels: Float32Array<ArrayBufferLike>[] = [rendered.getChannelData(0), rendered.getChannelData(1)];
+    const dynamicBands = eqBands.filter(band => band.enabled && band.type === "peaking").map(band => ({ frequency: band.freq, q: band.q, enabled: true }));
+    if (dynamicEq.enabled && dynamicBands.length) {
+      const shaped = processStereoDynamicEq(
+        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+        dynamicBands,
+        { thresholdDb: dynamicEq.thresholdDb, rangeDb: dynamicEq.rangeDb, attackMs: dynamicEq.attackMs, releaseMs: dynamicEq.releaseMs }
+      );
+      channels = [shaped.left, shaped.right];
+    }
+    const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
+    if (transientSlot && transientSlot.mix > 0) {
+      const shaped = processStereoTransientDesigner(
+        { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
+        { attackDb: (transientSlot.param1 * 24) - 12, sustainDb: (transientSlot.param2 * 24) - 12, attackMs: 2, releaseMs: 120 }
+      );
+      const mix = Math.max(0, Math.min(1, transientSlot.mix));
+      channels = [
+        Float32Array.from(channels[0], (sample, index) => sample * (1 - mix) + shaped.left[index] * mix),
+        Float32Array.from(channels[1], (sample, index) => sample * (1 - mix) + shaped.right[index] * mix)
+      ];
+    }
     // Gate and de-esser are evaluated on the rendered stereo program, using linked detection.
     if (dynamics.gateEnabled || dynamics.deEsserEnabled) {
       const cleaned = processStereoDynamics(
@@ -1856,6 +1933,13 @@ export function AudioStudioClient({
   })), [tracks, trackRouting]);
 
   const spatialSlot = fxRack.find(f => f.type === "spatial_3d");
+  const modulationTargetSlot = fxRack.find(slot => slot.id === fxModulation.targetSlotId);
+  const modulationParams = [
+    ...(!["stereo_width", "spatial_3d", "transient"].includes(modulationTargetSlot?.type ?? "") ? ["mix"] : []),
+    ...(["chorus", "flanger", "phaser", "tremolo", "spectral_orbit", "vibrato", "micro_pitch"].includes(modulationTargetSlot?.type ?? "") ? ["rate", "depth"] : []),
+    ...(["delay", "echo", "vibrato", "micro_pitch"].includes(modulationTargetSlot?.type ?? "") ? ["time"] : []),
+    ...(["delay", "echo"].includes(modulationTargetSlot?.type ?? "") ? ["feedback"] : [])
+  ];
 
   return (
     <div className="audio-workstation space-y-4">
@@ -2261,20 +2345,24 @@ export function AudioStudioClient({
                         e.currentTarget.setPointerCapture(e.pointerId);
                         const rect = e.currentTarget.getBoundingClientRect();
                         const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                        pendingSeekTimeRef.current = frac * totalDuration;
                         setPlayhead(frac * totalDuration);
                       }}
                       onPointerMove={e => {
                         if (!totalDuration || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
                         const rect = e.currentTarget.getBoundingClientRect();
                         const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                        pendingSeekTimeRef.current = frac * totalDuration;
                         setPlayhead(frac * totalDuration);
                       }}
                       onPointerUp={e => {
+                        if (pendingSeekTimeRef.current !== null) seekToPlayhead(pendingSeekTimeRef.current);
                         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                           e.currentTarget.releasePointerCapture(e.pointerId);
                         }
                       }}
                       onPointerCancel={e => {
+                        pendingSeekTimeRef.current = null;
                         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                           e.currentTarget.releasePointerCapture(e.pointerId);
                         }
@@ -2284,16 +2372,16 @@ export function AudioStudioClient({
                         const step = e.shiftKey ? 5 : 1;
                         if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
                           e.preventDefault();
-                          setPlayhead(current => Math.max(0, current - step));
+                          seekToPlayhead(Math.max(0, playhead - step));
                         } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
                           e.preventDefault();
-                          setPlayhead(current => Math.min(totalDuration, current + step));
+                          seekToPlayhead(Math.min(totalDuration, playhead + step));
                         } else if (e.key === "Home") {
                           e.preventDefault();
-                          setPlayhead(0);
+                          seekToPlayhead(0);
                         } else if (e.key === "End") {
                           e.preventDefault();
-                          setPlayhead(totalDuration);
+                          seekToPlayhead(totalDuration);
                         }
                       }}
                       className="studio-well relative h-16 w-full touch-none cursor-ew-resize overflow-hidden rounded border border-[#2c3442] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
@@ -2397,7 +2485,7 @@ export function AudioStudioClient({
         </div>
         <div className="grid gap-3 p-3 xl:grid-cols-2">
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Arrangement Markers</strong><span className="text-[10px] text-[#8794a7]">{arrangementMarkers.length} MARKERS</span></div>
-            {arrangementMarkers.length===0?<p className="text-[11px] text-[#7f8998]">Add named Intro, Verse, Chorus, Bridge and Outro locations.</p>:<div className="flex flex-wrap gap-1.5">{arrangementMarkers.map(m=><div key={m.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#151b24] px-2 py-1"><button type="button" onClick={()=>{stopPlayback();setPlayhead(m.time);}} className="text-[10px] text-[#dce4ef]">{m.name} · {formatDuration(m.time)}</button><button type="button" onClick={()=>setArrangementMarkers(v=>v.filter(x=>x.id!==m.id))} className="text-[#8b95a5]">×</button></div>)}</div>}
+            {arrangementMarkers.length===0?<p className="text-[11px] text-[#7f8998]">Add named Intro, Verse, Chorus, Bridge and Outro locations.</p>:<div className="flex flex-wrap gap-1.5">{arrangementMarkers.map(m=><div key={m.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#151b24] px-2 py-1"><button type="button" onClick={()=>seekToPlayhead(m.time)} className="text-[10px] text-[#dce4ef]">{m.name} · {formatDuration(m.time)}</button><button type="button" onClick={()=>setArrangementMarkers(v=>v.filter(x=>x.id!==m.id))} className="text-[#8b95a5]">×</button></div>)}</div>}
           </div>
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Vocal Take Comping</strong><span className="text-[10px] text-[#8794a7]">REGION ASSEMBLY</span></div>
             <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#8e99aa]">In · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compIn} onChange={e=>setCompIn(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-white"/></label><label className="text-[10px] text-[#8e99aa]">Out · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compOut} onChange={e=>setCompOut(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-white"/></label></div>
@@ -2466,6 +2554,36 @@ export function AudioStudioClient({
           {/* TAB 1: 6-BAND PARAMETRIC EQ + REAL-TIME SPECTRUM RTA */}
           {rackTab === "eq" && (
             <div className="space-y-4">
+              <section className="studio-card space-y-3 rounded-md border border-[#2c4b61] bg-[#0c1824] p-3.5" aria-label="Dynamic EQ Matrix">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Dynamic EQ Matrix</h3>
+                    <p className="mt-1 text-[9px] text-[#8ba9c0]">Frequency-selective envelope detection · applied during WAV render</p>
+                  </div>
+                  <label className="flex items-center gap-2 text-[10px] text-[#cbd5e1]">
+                    <input type="checkbox" checked={dynamicEq.enabled} onChange={event => setDynamicEq(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#ca4a53]"/>
+                    Dynamic processing
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {([
+                    ["Detector threshold", "thresholdDb", -60, 0, 1, "dB"],
+                    ["Maximum reduction", "rangeDb", 0, 18, 0.5, "dB"],
+                    ["Attack", "attackMs", 0.1, 200, 0.5, "ms"],
+                    ["Release", "releaseMs", 5, 1000, 5, "ms"]
+                  ] as const).map(([label, key, min, max, step, unit]) => (
+                    <label key={key} className="space-y-1 text-[9px] text-[#91a5b8]">
+                      <span className="flex justify-between gap-2"><span>{label}</span><strong className="font-mono text-white">{dynamicEq[key]} {unit}</strong></span>
+                      <input type="range" min={min} max={max} step={step} value={dynamicEq[key]} onChange={event => setDynamicEq(value => ({ ...value, [key]: Number(event.target.value) }))} className="studio-slider w-full" disabled={!dynamicEq.enabled}/>
+                    </label>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[9px] text-[#8ba9c0]">
+                  <span className="font-semibold tracking-wider">LIVE SPECTRAL PEAK CANDIDATES</span>
+                  {spectrumPeaks.length ? spectrumPeaks.map(freq => <span key={freq} className="rounded border border-[#36546b] bg-[#142638] px-2 py-1 font-mono text-[#bdeaff]">{freq >= 1000 ? (freq / 1000).toFixed(2) + " kHz" : freq + " Hz"}</span>) : <span>Play audio to detect prominent local peaks.</span>}
+                </div>
+                <p className="text-[9px] text-[#718da3]">Peak candidates are spectrum peaks, not automatic proof of acoustic resonance. Dynamic EQ currently processes enabled bell bands in offline WAV rendering; live RTA remains active.</p>
+              </section>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button type="button" onClick={() => setEqBypass(v => !v)} className="h-7 rounded border border-[#343d4f] bg-[#171b22] px-2.5 text-[11px] text-white cursor-pointer">{eqBypass ? "EQ BYPASSED" : "EQ ACTIVE"}</button>
@@ -2650,7 +2768,7 @@ export function AudioStudioClient({
                 {eqBands.map((band, i) => (
                   <div
                     key={band.id}
-                    className={`studio-card space-y-2.5 rounded-md p-3 ${
+                    className={`studio-card space-y-3 rounded-xl border bg-[#0b1420] p-3.5 transition-all duration-300 ${
                       band.enabled ? "opacity-100" : "opacity-45"
                     }`}
                   >
@@ -2742,6 +2860,13 @@ export function AudioStudioClient({
           {/* TAB 2: DYNAMICS, MULTIBAND COMPRESSION & VOCAL CLEANUP */}
           {rackTab === "dynamics" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <section className="studio-card space-y-3 rounded-md border border-[#2c4b61] bg-[#0c1824] p-3.5 lg:col-span-2" aria-label="Intelligent Transient Designer">
+                <div>
+                  <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Intelligent Transient Designer</h3>
+                  <p className="mt-1 text-[9px] text-[#8ba9c0]">Fast peak envelope vs slower body envelope · configure the master FX rack module below</p>
+                </div>
+                <p className="text-[10px] leading-relaxed text-[#a8bdce]">Enable “Intelligent Transient Designer” in the FX rack and adjust Attack and Sustain there. This uses linked-stereo envelope-following PCM processing on WAV export; it is not yet a real-time playback insert.</p>
+              </section>
               <div className="studio-card space-y-3.5 rounded-md p-4">
                 <div className="flex items-center justify-between border-b border-[#2c3442] pb-2">
                   <span className="text-[12.5px] font-medium text-white">Compressor & Gain Reduction</span>
@@ -3057,12 +3182,76 @@ export function AudioStudioClient({
           {/* TAB 4: CHAINABLE / REORDERABLE FX RACK & 3D SOUND DIRECTION */}
           {rackTab === "fx" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_270px]">
+              <section className="studio-card space-y-3 rounded-md border border-[#31546b] bg-[#0c1824] p-3.5 lg:col-span-2" aria-label="Modular FX routing and modulation matrix">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Modular FX Designer</h3>
+                    <p className="mt-1 text-[9px] text-[#8ba9c0]">Each enabled module can run serially or as a parallel blend into the next stage.</p>
+                  </div>
+                  <span className="font-mono text-[8px] tracking-wider text-[#8ba9c0]">LIVE GRAPH ROUTING</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded border border-[#3a596f] bg-[#142638] px-2 py-1 text-[9px] font-mono text-[#c4e8fa]">INPUT</span>
+                  {fxRack.filter(slot => slot.enabled).map(slot => (
+                    <div key={slot.id} className="flex items-center gap-1">
+                      <span className="text-[#66859b]">→</span>
+                      <span className={`rounded border px-2 py-1 text-[9px] font-mono ${slot.routingMode === "parallel" ? "border-[#8b6d3f] bg-[#302718] text-[#f0d39a]" : "border-[#31546b] bg-[#142638] text-[#c4e8fa]"}`}>
+                        {slot.label}{slot.routingMode === "parallel" ? " · PARALLEL" : " · SERIAL"}
+                      </span>
+                    </div>
+                  ))}
+                  <span className="text-[#66859b]">→</span>
+                  <span className="rounded border border-[#3a596f] bg-[#142638] px-2 py-1 text-[9px] font-mono text-[#c4e8fa]">OUTPUT</span>
+                  {!fxRack.some(slot => slot.enabled) && <span className="text-[9px] text-[#718da3]">Enable an effect to build the signal path.</span>}
+                </div>
+                <div className="border-t border-[#2a4052] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-[11px] font-semibold text-[#d9efff]">FX Modulation Matrix</h4>
+                      <p className="mt-1 text-[9px] text-[#8ba9c0]">Route an LFO, one-shot envelope or audio-rate signal to a supported FX parameter.</p>
+                    </div>
+                    <label className="flex items-center gap-2 text-[10px] text-[#cbd5e1]">
+                      <input type="checkbox" checked={fxModulation.enabled} onChange={event => setFxModulation(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#ca4a53]"/>
+                      Enable modulation route
+                    </label>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Source
+                      <select value={fxModulation.source} onChange={event => setFxModulation(value => ({ ...value, source: event.target.value as FxModulationRoute["source"] }))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[10px] text-white">
+                        <option value="lfo">LFO · cyclic</option><option value="envelope">Envelope · one-shot</option><option value="audio">Audio signal · audio-rate</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Target effect
+                      <select value={fxModulation.targetSlotId} onChange={event => setFxModulation(value => ({ ...value, targetSlotId: event.target.value, targetParam: "mix" }))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[10px] text-white">
+                        {fxRack.map(slot => <option key={slot.id} value={slot.id}>{slot.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Target parameter
+                      <select value={modulationParams.includes(fxModulation.targetParam) ? fxModulation.targetParam : "mix"} onChange={event => setFxModulation(value => ({ ...value, targetParam: event.target.value as FxModulationRoute["targetParam"] }))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[10px] text-white">
+                        {modulationParams.map(param => <option key={param} value={param}>{param.toUpperCase()}</option>)}
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Modulation depth · {fxModulation.amount.toFixed(2)}
+                      <input type="range" min={0} max={0.5} step={0.01} value={fxModulation.amount} onChange={event => setFxModulation(value => ({ ...value, amount: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/>
+                    </label>
+                    {fxModulation.source === "lfo" && <label className="space-y-1 text-[9px] text-[#9aa6b8]">LFO rate · {fxModulation.rateHz.toFixed(2)} Hz
+                      <input type="range" min={0.05} max={20} step={0.05} value={fxModulation.rateHz} onChange={event => setFxModulation(value => ({ ...value, rateHz: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/>
+                    </label>}
+                    {fxModulation.source === "envelope" && <>
+                      <label className="space-y-1 text-[9px] text-[#9aa6b8]">Attack · {fxModulation.attackMs} ms<input type="range" min={1} max={500} value={fxModulation.attackMs} onChange={event => setFxModulation(value => ({ ...value, attackMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
+                      <label className="space-y-1 text-[9px] text-[#9aa6b8]">Decay · {fxModulation.decayMs} ms<input type="range" min={1} max={1500} value={fxModulation.decayMs} onChange={event => setFxModulation(value => ({ ...value, decayMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
+                      <label className="space-y-1 text-[9px] text-[#9aa6b8]">Release · {fxModulation.releaseMs} ms<input type="range" min={5} max={3000} value={fxModulation.releaseMs} onChange={event => setFxModulation(value => ({ ...value, releaseMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
+                    </>}
+                  </div>
+                  <p className="mt-2 text-[9px] text-[#718da3]">Modulation targets are available only when the target effect is enabled and exposes that parameter. Audio-rate modulation uses the pre-rack input signal; envelope mode is a one-shot triggered at playback/render start.</p>
+                </div>
+              </section>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                 {fxRack.map((slot, idx) => (
                   <div
                     key={slot.id}
                     className={`studio-card space-y-2.5 rounded-md p-3 ${
-                      slot.enabled ? "border-[#3a3a3a]" : "opacity-55"
+                      slot.enabled ? "border-[#34718d] shadow-[0_0_24px_rgba(50,180,220,.09)]" : "border-[#263b52] opacity-85"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -3097,6 +3286,18 @@ export function AudioStudioClient({
                           <ArrowDown className="h-3 w-3" />
                         </button>
                       </div>
+                    </div>
+
+                    <FxEffectVisual slot={slot} />
+                    {slot.type === "transient" && <p className="text-[9px] text-[#8ba9c0]">Envelope-following DSP is applied on WAV export; real-time insert processing is a separate milestone.</p>}
+                    <div className="flex flex-wrap items-center gap-2 rounded border border-[#2b4051] bg-[#101b27] px-2 py-1.5">
+                      <span className="text-[9px] text-[#91a5b8]">Routing</span>
+                      <select value={slot.routingMode ?? "serial"} onChange={event => setFxRack(prev => prev.map((item, i) => i === idx ? { ...item, routingMode: event.target.value as "serial" | "parallel" } : item))} className="rounded border border-[#39424f] bg-[#10151c] px-2 py-1 text-[9px] text-white">
+                        <option value="serial">Serial</option><option value="parallel">Parallel</option>
+                      </select>
+                      {slot.routingMode === "parallel" && <label className="flex flex-1 items-center gap-2 text-[9px] text-[#91a5b8]">Blend {Math.round((slot.parallelMix ?? 0.5) * 100)}%
+                        <input type="range" min={0} max={100} value={Math.round((slot.parallelMix ?? 0.5) * 100)} onChange={event => setFxRack(prev => prev.map((item, i) => i === idx ? { ...item, parallelMix: Number(event.target.value) / 100 } : item))} className="studio-slider min-w-16 flex-1"/>
+                      </label>}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
@@ -3164,7 +3365,7 @@ export function AudioStudioClient({
                         <>
                           <label className="space-y-1">
                             <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
-                              <span>Wet Mix</span>
+                              <span>Wet / Dry Blend</span>
                               <span className="font-mono text-white">{Math.round(slot.mix * 100)}%</span>
                             </div>
                             <input
@@ -3184,7 +3385,7 @@ export function AudioStudioClient({
                           </label>
                           <label className="space-y-1">
                             <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
-                              <span>Intensity / Time</span>
+                              <span>{slot.type === "saturation" || slot.type === "distortion" ? "Drive" : slot.type === "exciter" ? "Harmonic Amount" : slot.type === "reverb" || slot.type === "convolution" ? "Decay Time" : slot.type === "delay" || slot.type === "echo" ? "Delay Time" : slot.type === "chorus" || slot.type === "flanger" || slot.type === "phaser" || slot.type === "tremolo" ? "Modulation Rate" : slot.type === "spectral_orbit" ? "Orbit Speed" : slot.type === "vibrato" ? "Vibrato Rate" : slot.type === "micro_pitch" ? "Detune Rate" : slot.type === "transient" ? "Attack Amount" : "Effect Depth"}</span>
                               <span className="font-mono text-white">{Math.round(slot.param1 * 100)}%</span>
                             </div>
                             <input
@@ -3204,7 +3405,45 @@ export function AudioStudioClient({
                           </label>
                         </>
                       )}
+                      {!["stereo_width", "spatial_3d", "saturation", "distortion"].includes(slot.type) && (
+                        <label className="col-span-2 space-y-1">
+                          <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                            <span>{slot.type === "exciter" ? "Harmonic Brightness" : slot.type === "chorus" || slot.type === "flanger" ? "Modulation Depth" : slot.type === "phaser" ? "Sweep Depth" : slot.type === "tremolo" ? "Amplitude Depth" : slot.type === "delay" || slot.type === "echo" ? "Feedback" : slot.type === "reverb" || slot.type === "convolution" ? "High-Frequency Damping" : slot.type === "spectral_orbit" ? "Spatial Depth" : slot.type === "vibrato" ? "Pitch Depth" : slot.type === "micro_pitch" ? "Detune Amount" : slot.type === "transient" ? "Sustain Amount" : "Character"}</span>
+                            <span className="font-mono text-white">{Math.round(slot.param2 * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={Math.round(slot.param2 * 100)}
+                            onChange={e => setFxRack(prev => prev.map((s, i) => i === idx ? { ...s, param2: Number(e.target.value) / 100 } : s))}
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                      )}
                     </div>
+                    {slot.type === "spectral_orbit" && (
+                      <label className="block space-y-1">
+                        <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                          <span>Orbit Radius</span>
+                          <span className="font-mono text-white">{Math.round(slot.param3 ?? 110)}%</span>
+                        </div>
+                        <input type="range" min={20} max={220} value={slot.param3 ?? 110}
+                          onChange={e => setFxRack(prev => prev.map((s, i) => i === idx ? { ...s, param3: Number(e.target.value) } : s))}
+                          className="studio-slider w-full" />
+                      </label>
+                    )}
+                    {slot.type === "spatial_3d" && (
+                      <label className="block space-y-1">
+                        <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                          <span>Elevation</span>
+                          <span className="font-mono text-white">{Math.round((slot.param1 - 0.5) * 180)}°</span>
+                        </div>
+                        <input type="range" min={0} max={100} value={Math.round(slot.param1 * 100)}
+                          onChange={e => setFxRack(prev => prev.map((s, i) => i === idx ? { ...s, param1: Number(e.target.value) / 100 } : s))}
+                          className="studio-slider w-full" />
+                      </label>
+                    )}
                   </div>
                 ))}
               </div>
@@ -3254,6 +3493,7 @@ export function AudioStudioClient({
                 <div className="studio-well overflow-hidden rounded border border-[#2c3442]">
                   <canvas ref={goniometerCanvasRef} width={200} height={150} className="h-[150px] w-full" />
                 </div>
+                <StereoFieldMonitor samples={stereoFieldSamples} phaseCorrelation={liveMetrics.phase} monoCompatibilityDb={liveMetrics.monoCompatibilityDb}/>
                 <div className="space-y-1">
                   <div className="flex justify-between font-mono text-[10px] text-[#888]">
                     <span>-1 (OUT)</span>
@@ -3388,6 +3628,7 @@ export function AudioStudioClient({
         </div>
       </div>
       <NativeAudioEnginePanel />
+      <SonicField3D tracks={tracks} />
       <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
       <SignalPathAutopilot tracks={signalPathTracks} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
       <Vst3SubstitutionPanel />
