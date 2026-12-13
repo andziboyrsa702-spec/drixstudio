@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   const tier = body.tier;
-  if (!tier || !(tier in ENTITLEMENTS) || tier === "starter") {
+  if (typeof tier !== "string" || !Object.hasOwn(ENTITLEMENTS, tier) || tier === "starter") {
     return NextResponse.json({ error: "Choose a paid subscription tier (creator, professional, studio)." }, { status: 400 });
   }
 
