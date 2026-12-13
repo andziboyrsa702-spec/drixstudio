@@ -119,7 +119,7 @@ export default async function BillingPage() {
                   Renews / ends {new Date(subscription.current_period_end).toLocaleDateString()}
                 </span>
               )}
-              <BillingPortalButton enabled={Boolean(stripeConfigured && subscription?.stripe_customer_id)} />
+              <BillingPortalButton enabled={Boolean(process.env.STRIPE_SECRET_KEY && subscription?.stripe_customer_id)} />
             </div>
           </div>
 
