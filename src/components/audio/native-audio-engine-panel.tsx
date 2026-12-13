@@ -1,0 +1,271 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type NativeDevice = {
+  api: string;
+  id: number;
+  name: string;
+  inputChannels: number;
+  outputChannels: number;
+  sampleRates: number[];
+  preferredSampleRate: number;
+};
+
+type NativeApi = { id: string; name: string };
+type EngineMetrics = {
+  running?: boolean;
+  sampleRate?: number;
+  bufferFrames?: number;
+  inputChannels?: number;
+  outputChannels?: number;
+  reportedStreamLatencyMs?: number;
+  callbacks?: number;
+  inputOverflows?: number;
+  outputUnderflows?: number;
+  callbackOverruns?: number;
+  maxCallbackDurationUs?: number;
+};
+
+export function NativeAudioEnginePanel() {
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [engineReady, setEngineReady] = useState(false);
+  const [apis, setApis] = useState<NativeApi[]>([]);
+  const [devices, setDevices] = useState<NativeDevice[]>([]);
+  const [api, setApi] = useState("wasapi");
+  const [inputDeviceId, setInputDeviceId] = useState("");
+  const [outputDeviceId, setOutputDeviceId] = useState("");
+  const [inputChannels, setInputChannels] = useState(2);
+  const [outputChannels, setOutputChannels] = useState(2);
+  const [inputFirstChannel, setInputFirstChannel] = useState(0);
+  const [outputFirstChannel, setOutputFirstChannel] = useState(0);
+  const [sampleRate, setSampleRate] = useState(48000);
+  const [bufferFrames, setBufferFrames] = useState(128);
+  const [routeInput, setRouteInput] = useState(0);
+  const [routeOutput, setRouteOutput] = useState(0);
+  const [routeGain, setRouteGain] = useState(1);
+  const [metrics, setMetrics] = useState<EngineMetrics>({});
+  const [message, setMessage] = useState("Native hardware engine is not started.");
+  const [busy, setBusy] = useState(false);
+
+  const apiClient = () => window.drixDesktop;
+  const apiDevices = useMemo(() => devices.filter(device => device.api === api), [devices, api]);
+  const inputDevices = useMemo(() => apiDevices.filter(device => device.inputChannels > 0), [apiDevices]);
+  const outputDevices = useMemo(() => apiDevices.filter(device => device.outputChannels > 0), [apiDevices]);
+  const selectedInput = inputDevices.find(device => String(device.id) === inputDeviceId);
+  const selectedOutput = outputDevices.find(device => String(device.id) === outputDeviceId);
+  const apiAvailable = apis.some(item => item.id === api);
+
+  const refreshDevices = useCallback(async () => {
+    const desktop = apiClient();
+    if (!desktop?.isDesktop) return;
+    const result = await desktop.sendAudioEngineCommand("list-devices", { api: "all" });
+    if (!result.ok) throw new Error(String(result.error || "Unable to enumerate audio devices."));
+    const nextApis = Array.isArray(result.apis) ? result.apis as NativeApi[] : [];
+    const nextDevices = Array.isArray(result.devices) ? result.devices as NativeDevice[] : [];
+    setApis(nextApis);
+    setDevices(nextDevices);
+    setApi(current => nextApis.some(item => item.id === current) ? current : (nextApis[0]?.id || "wasapi"));
+    setInputDeviceId(current => current || String(nextDevices.find(item => item.inputChannels > 0)?.id ?? ""));
+    setOutputDeviceId(current => current || String(nextDevices.find(item => item.outputChannels > 0)?.id ?? ""));
+    setMessage(`Found ${nextDevices.length} device(s) across ${nextApis.length} audio API(s).`);
+  }, []);
+
+  const refreshMetrics = useCallback(async () => {
+    const desktop = apiClient();
+    if (!desktop?.isDesktop || !engineReady) return;
+    const result = await desktop.sendAudioEngineCommand("get-metrics");
+    if (result.ok) setMetrics(result as EngineMetrics);
+  }, [engineReady]);
+
+  useEffect(() => {
+    const desktop = window.drixDesktop;
+    if (!desktop?.isDesktop) return;
+    setIsDesktop(true);
+    void desktop.getAudioEngineStatus().then(status => {
+      setEngineReady(Boolean(status.ready));
+      if (status.ready) setMessage("Native audio engine is ready.");
+    });
+    const unsubscribe = desktop.onAudioEngineStatus(status => {
+      if (status.status === "ready") {
+        setEngineReady(true);
+        setMessage(status.detail || "Native audio engine ready.");
+      } else if (status.status === "stopped") {
+        setEngineReady(false);
+        setMetrics({});
+        setMessage(status.detail || "Native audio engine stopped.");
+      } else if (status.status === "error") {
+        setMessage(status.detail || "Native audio engine error.");
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  const startEngine = async () => {
+    const desktop = apiClient();
+    if (!desktop?.isDesktop) return;
+    setBusy(true);
+    try {
+      const result = await desktop.startAudioEngine();
+      if (!result.ok) throw new Error(result.error || "Native engine could not start.");
+      setEngineReady(true);
+      await refreshDevices();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Native engine startup failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connectHardware = async () => {
+    const desktop = apiClient();
+    if (!desktop?.isDesktop || !selectedInput || !selectedOutput) return;
+    setBusy(true);
+    try {
+      const result = await desktop.sendAudioEngineCommand("open-stream", {
+        api,
+        inputDeviceId: selectedInput.id,
+        outputDeviceId: selectedOutput.id,
+        inputChannels,
+        outputChannels,
+        inputFirstChannel,
+        outputFirstChannel,
+        sampleRate,
+        bufferFrames
+      });
+      if (!result.ok) throw new Error(String(result.error || "The audio driver refused this stream."));
+      setMessage(`Connected ${api.toUpperCase()} at ${String(result.sampleRate)} Hz · ${String(result.bufferFrames)} frames.`);
+      await refreshMetrics();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to connect the selected interface.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnectHardware = async () => {
+    const desktop = apiClient();
+    if (!desktop?.isDesktop) return;
+    setBusy(true);
+    try {
+      const result = await desktop.sendAudioEngineCommand("close-stream");
+      if (!result.ok) throw new Error(String(result.error || "Unable to close audio stream."));
+      setMetrics({});
+      setMessage("Hardware stream disconnected.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to disconnect audio hardware.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applyRoute = async () => {
+    const desktop = apiClient();
+    if (!desktop?.isDesktop) return;
+    const result = await desktop.sendAudioEngineCommand("set-routing", {
+      inputChannel: routeInput,
+      outputChannel: routeOutput,
+      gain: routeGain
+    });
+    setMessage(result.ok ? `Input ${routeInput + 1} routed to physical output ${routeOutput + 1}.` : String(result.error || "Routing update failed."));
+  };
+
+  const stopEngine = async () => {
+    const desktop = apiClient();
+    if (!desktop?.isDesktop) return;
+    await desktop.stopAudioEngine();
+    setEngineReady(false);
+    setMetrics({});
+    setMessage("Native audio engine stopped.");
+  };
+
+  if (!isDesktop) {
+    return (
+      <section className="mb-4 rounded-md border border-[#39424f] bg-[#151b23] p-4 text-[11px] text-[#9aa6b8]">
+        <strong className="text-[#e6eaf0]">Native Hardware I/O</strong>
+        <p className="mt-1">Physical ASIO/WASAPI device control is available in the DRIX STUDIO desktop build.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mb-4 space-y-3 rounded-md border border-[#39424f] bg-[#151b23] p-4" aria-label="Native audio hardware engine">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-[13px] font-semibold tracking-wide text-[#e6eaf0]">Native Hardware I/O</h2>
+          <p className="mt-1 text-[10px] text-[#8491a3]">Direct physical device discovery, duplex streams and output-channel routing.</p>
+        </div>
+        <span className={`rounded border px-2 py-1 font-mono text-[9px] ${engineReady ? "border-emerald-700 text-emerald-300" : "border-[#475365] text-[#aab4c2]"}`}>
+          {engineReady ? "ENGINE READY" : "ENGINE STOPPED"}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy || engineReady} onClick={() => void startEngine()} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Start Native Engine</button>
+        <button type="button" disabled={busy || !engineReady} onClick={() => void refreshDevices().catch(error => setMessage(error.message))} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Refresh Devices</button>
+        <button type="button" disabled={busy || !engineReady} onClick={() => void stopEngine()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Stop Engine</button>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="space-y-1 text-[10px] text-[#9aa6b8]">
+          <span>Audio driver API</span>
+          <select value={api} onChange={event => setApi(event.target.value)} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
+            {apis.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <div className="flex items-end text-[10px] text-[#8491a3]">
+          {apiAvailable ? `${api.toUpperCase()} backend compiled into this build.` : "Selected driver backend is not present in this build."}
+        </div>
+        <label className="space-y-1 text-[10px] text-[#9aa6b8]">
+          <span>Physical input device</span>
+          <select value={inputDeviceId} onChange={event => setInputDeviceId(event.target.value)} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
+            {inputDevices.map(device => <option key={device.id} value={device.id}>{device.name} · {device.inputChannels} inputs</option>)}
+          </select>
+        </label>
+        <label className="space-y-1 text-[10px] text-[#9aa6b8]">
+          <span>Physical output device</span>
+          <select value={outputDeviceId} onChange={event => setOutputDeviceId(event.target.value)} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
+            {outputDevices.map(device => <option key={device.id} value={device.id}>{device.name} · {device.outputChannels} outputs</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Input channels<input type="number" min={1} max={64} value={inputChannels} onChange={event => setInputChannels(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Output channels<input type="number" min={1} max={64} value={outputChannels} onChange={event => setOutputChannels(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Input start channel<input type="number" min={0} max={63} value={inputFirstChannel} onChange={event => setInputFirstChannel(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Output start channel<input type="number" min={0} max={63} value={outputFirstChannel} onChange={event => setOutputFirstChannel(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Sample rate<input type="number" min={8000} max={192000} step={1000} value={sampleRate} onChange={event => setSampleRate(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Buffer frames<input type="number" min={16} max={4096} value={bufferFrames} onChange={event => setBufferFrames(Number(event.target.value))} className="w-28 rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
+        <button type="button" disabled={busy || !engineReady || !selectedInput || !selectedOutput || !apiAvailable} onClick={() => void connectHardware()} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Connect Hardware Stream</button>
+        <button type="button" disabled={busy || !engineReady || !metrics.running} onClick={() => void disconnectHardware()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Disconnect Stream</button>
+        <button type="button" disabled={!engineReady} onClick={() => void refreshMetrics()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Refresh Metrics</button>
+      </div>
+
+      <div className="rounded border border-[#303b49] bg-[#10151c] p-3">
+        <div className="mb-2 text-[10px] font-semibold text-[#d5dce6]">Physical input → output routing matrix</div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Input channel<input type="number" min={0} max={63} value={routeInput} onChange={event => setRouteInput(Number(event.target.value))} className="w-20 rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Output channel<input type="number" min={0} max={63} value={routeOutput} onChange={event => setRouteOutput(Number(event.target.value))} className="w-20 rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Linear gain<input type="number" min={-4} max={4} step={0.05} value={routeGain} onChange={event => setRouteGain(Number(event.target.value))} className="w-24 rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
+          <button type="button" disabled={!engineReady || !metrics.running} onClick={() => void applyRoute()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Apply Route</button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <Metric label="Driver latency" value={metrics.reportedStreamLatencyMs !== undefined ? `${metrics.reportedStreamLatencyMs.toFixed(2)} ms` : "—"}/>
+        <Metric label="Callbacks" value={metrics.callbacks?.toLocaleString() ?? "—"}/>
+        <Metric label="Callback overruns" value={metrics.callbackOverruns?.toLocaleString() ?? "—"}/>
+        <Metric label="Input / output xruns" value={`${metrics.inputOverflows ?? 0} / ${metrics.outputUnderflows ?? 0}`}/>
+      </div>
+      <p className="rounded border border-[#303b49] bg-[#10151c] px-3 py-2 text-[10px] text-[#aab4c2]" role="status">{message}</p>
+      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver's reported stream latency, not a guaranteed end-to-end measurement. Physical loopback testing is still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
+    </section>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return <div className="rounded border border-[#303b49] bg-[#10151c] p-2"><div className="text-[9px] text-[#718096]">{label}</div><div className="mt-1 font-mono text-[12px] text-[#e6eaf0]">{value}</div></div>;
+}
