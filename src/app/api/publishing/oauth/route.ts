@@ -143,6 +143,10 @@ export async function GET(request: Request) {
         }
       }
 
+      if (!refreshToken) {
+        return callbackError(cookieName, "Google did not issue a refresh token. Revoke the DRIX app permission in your Google account and reconnect with consent enabled.", 502);
+      }
+
       const expiresAt = new Date(Date.now() + Math.max(60, Number(token.expires_in ?? 3600)) * 1000).toISOString();
       const encrypted = encryptPublishingSecret(JSON.stringify({
         access_token: token.access_token,
