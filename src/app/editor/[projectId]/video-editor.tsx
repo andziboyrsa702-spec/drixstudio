@@ -3112,6 +3112,36 @@ export function VideoEditor({
                   }}
                 />
               )}
+              {selected && selected.effects.glow > 0 && !compareGrade && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-10"
+                  style={{
+                    background: "radial-gradient(ellipse at center, rgba(255,235,220,.24), transparent 72%)",
+                    opacity: selected.effects.glow / 100,
+                    mixBlendMode: "screen"
+                  }}
+                />
+              )}
+              {selected && selected.effects.grain > 0 && !compareGrade && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-10"
+                  style={{
+                    backgroundImage: "repeating-radial-gradient(circle at 17% 29%, rgba(255,255,255,.18) 0 .55px, transparent .8px 2.8px)",
+                    opacity: selected.effects.grain / 100 * 0.38,
+                    mixBlendMode: "soft-light"
+                  }}
+                />
+              )}
+              {selected && selected.effects.chromatic > 0 && !compareGrade && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-10"
+                  style={{
+                    background: "linear-gradient(90deg, rgba(255,35,95,.22), transparent 20%, transparent 80%, rgba(35,205,255,.22))",
+                    opacity: selected.effects.chromatic / 100,
+                    mixBlendMode: "screen"
+                  }}
+                />
+              )}
 
               {compareGrade && selected && (
                 <div className="pointer-events-none absolute inset-0 z-30">
