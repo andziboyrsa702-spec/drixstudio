@@ -1100,7 +1100,11 @@ export function AudioStudioClient({
               attackDb: (transientSlot.param1 * 24) - 12,
               sustainDb: (transientSlot.param2 * 24) - 12,
               attackMs: 2,
-              releaseMs: 120
+              releaseMs: 120,
+              mix: transientSlot.mix,
+              parallelMix: transientSlot.routingMode === "parallel"
+                ? Math.max(0, Math.min(1, transientSlot.parallelMix ?? 0.5))
+                : 1
             } : null
           }
         });
