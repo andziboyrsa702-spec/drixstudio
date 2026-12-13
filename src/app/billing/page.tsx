@@ -38,6 +38,7 @@ export default async function BillingPage() {
   const completedRenders = ownedJobs.filter(job => job.status === "succeeded").length;
   const renderSecondsUsed = (usage ?? []).filter(item => item.metric === "render_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
   const transcriptionSecondsUsed = (usage ?? []).filter(item => item.metric === "transcription_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+  const shortsGeneratedUsed = (usage ?? []).filter(item => item.metric === "short_generated").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
 
   const stripeConfigured = Boolean(
     process.env.STRIPE_SECRET_KEY &&
@@ -104,6 +105,8 @@ export default async function BillingPage() {
             <div className="mt-1 font-mono text-[10px] text-[#707070]">
               {Math.ceil(transcriptionSecondsUsed / 60)} / {activePlan.limits.transcriptionMinutesPerMonth} transcription min used
             </div>
+            <div className="mt-1 font-mono text-[10px] text-[#707070]">
+              {shortsGeneratedUsed} / {activePlan.limits.shortsPerMonth} Shorts generated
           </div>
         </section>
 
