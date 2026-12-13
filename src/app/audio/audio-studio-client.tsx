@@ -1053,7 +1053,7 @@ export function AudioStudioClient({
         node.connect(roomCut);
         node = roomCut;
       }
-      if (dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) {
+      if (captureRefs && !workletReadyRef.current && dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) {
         const deEss = ctx.createBiquadFilter();
         deEss.type = "peaking";
         deEss.frequency.value = dynamics.deEsserFreq;
@@ -1180,7 +1180,7 @@ export function AudioStudioClient({
       // Sample-domain dynamic EQ and transient shaping run in an AudioWorklet on the live
       // master path. Offline rendering uses the same envelope model in audio-engine-pro.ts.
       const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
-      if (captureRefs && workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || transientSlot)) {
+      if (captureRefs && workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || (dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) || transientSlot)) {
         const dynamicBands = eqBands
           .filter(band => dynamicEq.enabled && !eqBypass && band.enabled && band.type === "peaking" && (!soloEqBandId || band.id === soloEqBandId))
           .map(band => ({ frequency: band.freq, q: band.q }));
@@ -1212,6 +1212,12 @@ export function AudioStudioClient({
               enabled: dynamics.gateEnabled,
               thresholdDb: dynamics.gateThreshold,
               rangeDb: -48
+            },
+            deEsser: {
+              enabled: dynamics.deEsserEnabled,
+              frequency: dynamics.deEsserFreq,
+              thresholdDb: -28,
+              reductionDb: dynamics.deEsserAmount
             }
           }
         });
@@ -1499,8 +1505,8 @@ export function AudioStudioClient({
       await ctx.resume();
     }
     workletReadyRef.current = await ensureAudioWorklet(ctx);
-    if (!workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || mastering.masterLimiter || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
-      setStatus("Advanced live DSP worklets are unavailable in this runtime; dynamic EQ, gate and transient processing remain available in offline WAV rendering, with compressor fallback for the limiter.");
+    if (!workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || dynamics.deEsserEnabled || mastering.masterLimiter || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
+      setStatus("Advanced live DSP worklets are unavailable in this runtime; dynamic EQ, de-essing, gate and transient processing remain available in offline WAV rendering, with compressor fallback for the limiter.");
     }
     const anySolo = tracks.some(t => t.solo);
     const mixBus = ctx.createGain();
