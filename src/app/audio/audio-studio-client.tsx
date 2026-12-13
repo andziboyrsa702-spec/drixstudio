@@ -1847,6 +1847,14 @@ export function AudioStudioClient({
     setStatus(`Saved custom FX & EQ preset "${clean}"`);
   }
 
+  const intelligenceTracks = useMemo(() => tracks.map(track => ({
+    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume
+  })), [tracks]);
+  const signalPathTracks = useMemo(() => tracks.map(track => ({
+    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume,
+    pan: track.pan, muted: track.muted, route: String(trackRouting[track.id] || track.group)
+  })), [tracks, trackRouting]);
+
   const spatialSlot = fxRack.find(f => f.type === "spatial_3d");
 
   return (
@@ -3890,15 +3898,7 @@ export function AudioStudioClient({
                       ...previous,
                       [activeTrack.id]: { ...settings, ...values }
                     }));
-                    const intelligenceTracks = useMemo(() => tracks.map(track => ({
-    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume
-  })), [tracks]);
-  const signalPathTracks = useMemo(() => tracks.map(track => ({
-    id: track.id, name: track.name, buffer: track.buffer, volume: track.volume,
-    pan: track.pan, muted: track.muted, route: String(trackRouting[track.id] || track.group)
-  })), [tracks, trackRouting]);
-
-  return (
+                    return (
                       <div className="grid gap-2 sm:grid-cols-2">
                         <label className="space-y-1 text-[9px] text-[#8791a1]">
                           <span>Trigger track</span>
