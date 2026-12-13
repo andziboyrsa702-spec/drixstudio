@@ -3683,7 +3683,7 @@ export function AudioStudioClient({
                     />
                   </label>
                   <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
-                    <span className="text-[#c0c0c0]">True-Peak Limiter</span>
+                    <span className="text-[#c0c0c0]">Lookahead Peak Limiter</span>
                     <input
                       type="checkbox"
                       checked={mastering.masterLimiter}
@@ -3696,7 +3696,7 @@ export function AudioStudioClient({
                 <label className="block space-y-1">
                   <div className="flex justify-between text-[11px] text-[#909090]">
                     <span>Limiter Ceiling</span>
-                    <span className="font-mono text-white">{mastering.limiterCeilingDb.toFixed(1)} dBTP</span>
+                    <span className="font-mono text-white">{mastering.limiterCeilingDb.toFixed(1)} dBFS</span>
                   </div>
                   <input
                     type="range"
