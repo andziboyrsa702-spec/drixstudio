@@ -1385,8 +1385,13 @@ export function VideoEditor({
       videoRef.current.currentTime = localTime;
       setClipTime(localTime);
     }
-    if (musicAudioRef.current && primaryMusic) {
-      musicAudioRef.current.currentTime = safeTarget;
+    // Seek every music lane in its own source-time domain. A lane's media
+    // currentTime is relative to its clip, not the sequence's absolute clock.
+    for (const track of musicTracks) {
+      const audio = track.id === primaryMusic?.id ? musicAudioRef.current : musicAudioRefs.current[track.id];
+      if (!audio) continue;
+      const localTime = Math.max(0, Math.min(track.duration, safeTarget - track.startTime));
+      try { audio.currentTime = localTime; } catch { /* The media element will resync when seekable. */ }
     }
   }
 
@@ -3104,6 +3109,36 @@ export function VideoEditor({
                   className="pointer-events-none absolute inset-0 z-10"
                   style={{
                     background: `radial-gradient(circle, transparent 42%, rgba(0,0,0,${Math.min(0.86, (selected.effects.vignette / 100) * 0.84).toFixed(2)}) 100%)`
+                  }}
+                />
+              )}
+              {selected && selected.effects.glow > 0 && !compareGrade && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-10"
+                  style={{
+                    background: "radial-gradient(ellipse at center, rgba(255,235,220,.24), transparent 72%)",
+                    opacity: selected.effects.glow / 100,
+                    mixBlendMode: "screen"
+                  }}
+                />
+              )}
+              {selected && selected.effects.grain > 0 && !compareGrade && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-10"
+                  style={{
+                    backgroundImage: "repeating-radial-gradient(circle at 17% 29%, rgba(255,255,255,.18) 0 .55px, transparent .8px 2.8px)",
+                    opacity: selected.effects.grain / 100 * 0.38,
+                    mixBlendMode: "soft-light"
+                  }}
+                />
+              )}
+              {selected && selected.effects.chromatic > 0 && !compareGrade && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-10"
+                  style={{
+                    background: "linear-gradient(90deg, rgba(255,35,95,.22), transparent 20%, transparent 80%, rgba(35,205,255,.22))",
+                    opacity: selected.effects.chromatic / 100,
+                    mixBlendMode: "screen"
                   }}
                 />
               )}

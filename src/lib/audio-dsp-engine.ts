@@ -21,8 +21,10 @@ export type FxModuleType =
   | "exciter"
   | "stereo_width"
   | "spatial_3d"
-  | "tremolo"
+  | "spectral_orbit"
   | "vibrato"
+  | "micro_pitch"
+  | "tremolo"
   | "transient";
 
 export type FxSlot = {
@@ -34,6 +36,21 @@ export type FxSlot = {
   param1: number;    // primary control (normalized 0..1 or unit-specific)
   param2: number;    // secondary control (0..1)
   param3?: number;   // tertiary control (e.g. 3D azimuth -180..180 or width 0..200)
+  routingMode?: "serial" | "parallel";
+  parallelMix?: number;
+};
+
+export type FxModulationRoute = {
+  id: string;
+  enabled: boolean;
+  source: "lfo" | "envelope" | "audio";
+  targetSlotId: string;
+  targetParam: "mix" | "rate" | "depth" | "time" | "feedback";
+  amount: number;
+  rateHz: number;
+  attackMs: number;
+  decayMs: number;
+  releaseMs: number;
 };
 
 export type EqBandConfig = {
@@ -127,6 +144,10 @@ export const DEFAULT_FX_RACK: FxSlot[] = [
   { id: "fx-trem", type: "tremolo", label: "Optical Tremolo", enabled: false, mix: 0.35, param1: 0.4, param2: 0.5 },
   { id: "fx-width", type: "stereo_width", label: "Stereo Imager", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 100 },
   { id: "fx-spatial", type: "spatial_3d", label: "3D Sound Direction", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 0 },
+  { id: "fx-orbit", type: "spectral_orbit", label: "Spectral Orbit Engine", enabled: false, mix: 0.35, param1: 0.28, param2: 0.55, param3: 110 },
+  { id: "fx-vibrato", type: "vibrato", label: "Pitch Motion Vibrato", enabled: false, mix: 0.2, param1: 0.25, param2: 0.3 },
+  { id: "fx-micro-pitch", type: "micro_pitch", label: "Micro Pitch Dimension", enabled: false, mix: 0.22, param1: 0.3, param2: 0.35 },
+  { id: "fx-transient", type: "transient", label: "Intelligent Transient Designer", enabled: false, mix: 1, param1: 0.625, param2: 0.5 },
   { id: "fx-delay", type: "delay", label: "Studio Delay / Echo", enabled: false, mix: 0.22, param1: 0.32, param2: 0.38 },
   { id: "fx-reverb", type: "reverb", label: "Convolution Reverb", enabled: false, mix: 0.2, param1: 0.45, param2: 0.5 }
 ];
@@ -282,6 +303,26 @@ export function encodeWavWithFormat(
   return buffer;
 }
 
+export type PitchMotionSettings = {
+  rateHz: number;
+  depthSeconds: number;
+  baseDelaySeconds: number;
+  mix: number;
+};
+
+export function getPitchMotionSettings(slot: FxSlot): PitchMotionSettings {
+  const rate = Math.max(0, Math.min(1, slot.param1));
+  const depth = Math.max(0, Math.min(1, slot.param2));
+  const isMicroPitch = slot.type === "micro_pitch";
+  const depthSeconds = isMicroPitch ? 0.002 + depth * 0.014 : 0.001 + depth * 0.009;
+  return {
+    rateHz: isMicroPitch ? 0.08 + rate * 0.92 : 0.2 + rate * 7.8,
+    depthSeconds,
+    baseDelaySeconds: depthSeconds + (isMicroPitch ? 0.022 : 0.014),
+    mix: Math.max(0, Math.min(1, slot.mix))
+  };
+}
+
 /**
  * Connects a chain of enabled FX modules between inputNode and outputNode on any BaseAudioContext
  * (works identically for live AudioContext playback AND OfflineAudioContext WAV mastering!).
@@ -290,18 +331,27 @@ export function buildFxChain(
   ctx: BaseAudioContext,
   input: AudioNode,
   slots: FxSlot[],
-  startTime = 0
+  startTime = 0,
+  modulationRoutes: FxModulationRoute[] = []
 ): AudioNode {
   let current: AudioNode = input;
+  const modulationTargets = new Map<string, AudioParam>();
 
   for (const slot of slots) {
     if (!slot.enabled) continue;
+    const chainInput = current;
+    let slotMixTarget: AudioParam | undefined;
+    let slotRateTarget: AudioParam | undefined;
+    let slotDepthTarget: AudioParam | undefined;
+    let slotTimeTarget: AudioParam | undefined;
+    let slotFeedbackTarget: AudioParam | undefined;
 
     if (slot.type === "saturation" || slot.type === "distortion") {
       const dry = ctx.createGain();
       const wet = ctx.createGain();
       const shaper = ctx.createWaveShaper();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
       shaper.curve = buildSaturationCurve(slot.param1, slot.type === "distortion");
       shaper.oversample = "2x";
       dry.gain.value = 1 - slot.mix * 0.65;
@@ -321,6 +371,7 @@ export function buildFxChain(
       const shaper = ctx.createWaveShaper();
       shaper.curve = buildSaturationCurve(slot.param1 * 0.7, false);
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
       dry.gain.value = 1;
       wet.gain.value = slot.mix * 0.65;
       current.connect(dry);
@@ -338,6 +389,9 @@ export function buildFxChain(
       const lfoGain = ctx.createGain();
       const fb = ctx.createGain();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = lfoGain.gain;
 
       const isFlanger = slot.type === "flanger";
       delay.delayTime.value = isFlanger ? 0.004 : 0.018;
@@ -366,6 +420,9 @@ export function buildFxChain(
       const sum = ctx.createGain();
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = lfoGain.gain;
       lfo.frequency.value = 0.2 + slot.param1 * 3.0;
       lfoGain.gain.value = 400 + slot.param2 * 1400;
       lfo.start(startTime);
@@ -389,11 +446,94 @@ export function buildFxChain(
       dry.connect(sum);
       wet.connect(sum);
       current = sum;
+    } else if (slot.type === "vibrato") {
+      // Pitch Motion Vibrato: modulated delay creates continuous, controllable pitch movement.
+      const settings = getPitchMotionSettings(slot);
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const delay = ctx.createDelay(0.06);
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = depth.gain;
+      slotTimeTarget = delay.delayTime;
+      dry.gain.value = 1 - settings.mix;
+      wet.gain.value = settings.mix;
+      delay.delayTime.value = settings.baseDelaySeconds;
+      lfo.type = "sine";
+      lfo.frequency.value = settings.rateHz;
+      depth.gain.value = settings.depthSeconds;
+      lfo.connect(depth);
+      depth.connect(delay.delayTime);
+      lfo.start(startTime);
+      current.connect(dry);
+      current.connect(delay);
+      delay.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "micro_pitch") {
+      // Micro Pitch Dimension: two counter-modulated delay voices create a stereo detuned halo.
+      const settings = getPitchMotionSettings(slot);
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const sum = ctx.createGain();
+      const leftDelay = ctx.createDelay(0.08);
+      const rightDelay = ctx.createDelay(0.08);
+      const leftLfo = ctx.createOscillator();
+      const rightLfo = ctx.createOscillator();
+      const leftDepth = ctx.createGain();
+      const rightDepth = ctx.createGain();
+      const leftPan = ctx.createStereoPanner();
+      const rightPan = ctx.createStereoPanner();
+      const leftVoice = ctx.createGain();
+      const rightVoice = ctx.createGain();
+      slotMixTarget = leftVoice.gain;
+      slotRateTarget = leftLfo.frequency;
+      slotDepthTarget = leftDepth.gain;
+      slotTimeTarget = leftDelay.delayTime;
+      dry.gain.value = 1 - settings.mix * 0.65;
+      wet.gain.value = 1;
+      leftVoice.gain.value = settings.mix * 0.5;
+      rightVoice.gain.value = settings.mix * 0.5;
+      leftDelay.delayTime.value = settings.baseDelaySeconds;
+      rightDelay.delayTime.value = settings.baseDelaySeconds;
+      leftLfo.type = "sine";
+      rightLfo.type = "sine";
+      leftLfo.frequency.value = settings.rateHz;
+      rightLfo.frequency.value = settings.rateHz * 1.013;
+      leftDepth.gain.value = settings.depthSeconds;
+      rightDepth.gain.value = -settings.depthSeconds;
+      leftPan.pan.value = -0.82;
+      rightPan.pan.value = 0.82;
+      leftLfo.connect(leftDepth);
+      rightLfo.connect(rightDepth);
+      leftDepth.connect(leftDelay.delayTime);
+      rightDepth.connect(rightDelay.delayTime);
+      leftLfo.start(startTime);
+      rightLfo.start(startTime);
+      current.connect(dry);
+      current.connect(leftDelay);
+      current.connect(rightDelay);
+      leftDelay.connect(leftPan);
+      rightDelay.connect(rightPan);
+      leftPan.connect(leftVoice);
+      rightPan.connect(rightVoice);
+      leftVoice.connect(wet);
+      rightVoice.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
     } else if (slot.type === "tremolo") {
       const modGain = ctx.createGain();
       const lfo = ctx.createOscillator();
       const depthGain = ctx.createGain();
       const depth = Math.max(0, Math.min(0.85, slot.mix * slot.param2));
+      slotMixTarget = modGain.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = depthGain.gain;
       modGain.gain.value = 1 - depth * 0.5;
       lfo.frequency.value = 1 + slot.param1 * 11;
       depthGain.gain.value = depth * 0.5;
@@ -429,6 +569,57 @@ export function buildFxChain(
         sideGainPos.connect(merger, 0, 1);
         current = merger;
       }
+    } else if (slot.type === "spectral_orbit") {
+      // DRIX Spectral Orbit: low/mid/high bands travel on independent HRTF paths.
+      // This is not a conventional stereo widener: each band has its own orbit,
+      // phase offset, distance and modulation rate.
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
+      dry.gain.value = 1 - slot.mix * 0.55;
+      wet.gain.value = slot.mix;
+      current.connect(dry);
+      const bands = [
+        { type: "lowpass" as BiquadFilterType, freq: 240, rate: 0.11, phase: 0, radius: 1.8 },
+        { type: "bandpass" as BiquadFilterType, freq: 1500, rate: 0.17, phase: 2.1, radius: 2.8 },
+        { type: "highpass" as BiquadFilterType, freq: 5200, rate: 0.23, phase: 4.2, radius: 3.8 }
+      ];
+      for (const band of bands) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = band.type;
+        filter.frequency.value = band.freq;
+        filter.Q.value = band.type === "bandpass" ? 0.8 : 0.707;
+        const panner = ctx.createPanner();
+        panner.panningModel = "HRTF";
+        panner.distanceModel = "inverse";
+        panner.refDistance = 1;
+        panner.maxDistance = 12;
+        panner.rolloffFactor = 0.25 + slot.param2 * 0.7;
+        const orbitRate = band.rate * (0.35 + slot.param1 * 3.2);
+        const orbitDepth = (0.25 + slot.param2 * 3.2) * Math.max(0.1, (slot.param3 ?? 110) / 110);
+        const xLfo = ctx.createOscillator();
+        const zLfo = ctx.createOscillator();
+        const xDepth = ctx.createGain();
+        const zDepth = ctx.createGain();
+        const xBias = ctx.createConstantSource();
+        const zBias = ctx.createConstantSource();
+        xLfo.type = "sine"; zLfo.type = "sine";
+        xLfo.frequency.value = orbitRate;
+        zLfo.frequency.value = orbitRate * 0.73;
+        slotRateTarget = xLfo.frequency;
+        slotDepthTarget = xDepth.gain;
+        xDepth.gain.value = orbitDepth;
+        zDepth.gain.value = orbitDepth * 0.55;
+        xBias.offset.value = Math.sin(band.phase) * band.radius;
+        zBias.offset.value = -Math.cos(band.phase) * band.radius;
+        xLfo.connect(xDepth); xDepth.connect(panner.positionX); xBias.connect(panner.positionX);
+        zLfo.connect(zDepth); zDepth.connect(panner.positionZ); zBias.connect(panner.positionZ);
+        xLfo.start(startTime); zLfo.start(startTime); xBias.start(startTime); zBias.start(startTime);
+        current.connect(filter); filter.connect(panner); panner.connect(wet);
+      }
+      dry.connect(sum); wet.connect(sum);
+      current = sum;
     } else if (slot.type === "spatial_3d") {
       // True HRTF 3D Sound Direction Panner (Azimuth -180..+180 deg, Elevation/Distance)
       if (typeof ctx.createPanner === "function") {
@@ -451,6 +642,9 @@ export function buildFxChain(
       const fb = ctx.createGain();
       const tone = ctx.createBiquadFilter();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotTimeTarget = delay.delayTime;
+      slotFeedbackTarget = fb.gain;
 
       delay.delayTime.value = Math.max(0.04, 0.05 + slot.param1 * 0.75);
       fb.gain.value = Math.min(0.82, slot.param2 * 0.75);
@@ -474,6 +668,7 @@ export function buildFxChain(
       const wet = ctx.createGain();
       const conv = ctx.createConvolver();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
       conv.buffer = buildImpulseResponse(ctx, 0.6 + slot.param1 * 3.4, 2.2, slot.param2);
       dry.gain.value = 1 - slot.mix * 0.35;
       wet.gain.value = slot.mix * 0.95;
@@ -483,6 +678,54 @@ export function buildFxChain(
       dry.connect(sum);
       wet.connect(sum);
       current = sum;
+    }
+    if (slot.routingMode === "parallel" && current !== chainInput) {
+      const blend = ctx.createGain();
+      const dryBranch = ctx.createGain();
+      const processedBranch = ctx.createGain();
+      const parallelMix = Math.max(0, Math.min(1, slot.parallelMix ?? 0.5));
+      dryBranch.gain.value = 1 - parallelMix;
+      processedBranch.gain.value = parallelMix;
+      chainInput.connect(dryBranch);
+      current.connect(processedBranch);
+      dryBranch.connect(blend);
+      processedBranch.connect(blend);
+      current = blend;
+    }
+    if (slotMixTarget) modulationTargets.set(`${slot.id}:mix`, slotMixTarget);
+    if (slotRateTarget) modulationTargets.set(`${slot.id}:rate`, slotRateTarget);
+    if (slotDepthTarget) modulationTargets.set(`${slot.id}:depth`, slotDepthTarget);
+    if (slotTimeTarget) modulationTargets.set(`${slot.id}:time`, slotTimeTarget);
+    if (slotFeedbackTarget) modulationTargets.set(`${slot.id}:feedback`, slotFeedbackTarget);
+  }
+
+  for (const route of modulationRoutes) {
+    if (!route.enabled) continue;
+    const target = modulationTargets.get(`${route.targetSlotId}:${route.targetParam}`);
+    if (!target) continue;
+    const depth = ctx.createGain();
+    const routeScale = route.targetParam === "rate" ? 0.25 : route.targetParam === "time" ? 0.005 : route.targetParam === "depth" ? 0.0015 : route.targetParam === "feedback" ? 0.1 : 0.08;
+    depth.gain.value = Math.max(0, Math.min(1, route.amount)) * routeScale;
+    if (route.source === "lfo") {
+      const oscillator = ctx.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.value = Math.max(0.05, Math.min(20, route.rateHz));
+      oscillator.connect(depth);
+      depth.connect(target);
+      oscillator.start(startTime);
+    } else if (route.source === "envelope") {
+      const envelope = ctx.createConstantSource();
+      const attackEnd = startTime + Math.max(0.1, route.attackMs) / 1000;
+      const decayEnd = attackEnd + Math.max(0.1, route.decayMs) / 1000;
+      envelope.offset.setValueAtTime(0, startTime);
+      envelope.offset.linearRampToValueAtTime(1, attackEnd);
+      envelope.offset.setTargetAtTime(0, decayEnd, Math.max(0.005, route.releaseMs / 1000));
+      envelope.connect(depth);
+      depth.connect(target);
+      envelope.start(startTime);
+    } else {
+      input.connect(depth);
+      depth.connect(target);
     }
   }
 
