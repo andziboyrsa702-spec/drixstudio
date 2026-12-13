@@ -27,10 +27,10 @@ test("Stripe signature rejects stale timestamps and malformed headers", () => {
 });
 
 test("Stripe price mapping fails closed for unconfigured or unknown prices", () => {
-  const env = { STRIPE_PRICE_ID_CREATOR: "price_creator", STRIPE_PRICE_ID_PROFESSIONAL: "price_pro", STRIPE_PRICE_ID_STUDIO: "price_studio" } as NodeJS.ProcessEnv;
+  const env = { STRIPE_PRICE_ID_CREATOR: "price_creator", STRIPE_PRICE_ID_PROFESSIONAL: "price_pro", STRIPE_PRICE_ID_STUDIO: "price_studio" };
   assert.equal(stripePriceTier("price_pro", env), "professional");
   assert.equal(stripePriceTier("price_unknown", env), null);
-  assert.equal(stripePriceTier("price_creator", {} as NodeJS.ProcessEnv), null);
+  assert.equal(stripePriceTier("price_creator", {}), null);
 });
 
 test("Stripe subscription statuses map to the database allow-list", () => {
