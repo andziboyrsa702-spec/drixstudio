@@ -25,7 +25,7 @@ export function verifyStripeSignature(
 
 export type StripePlanTier = "creator" | "professional" | "studio";
 
-export function stripePriceTier(priceId: string | null | undefined, env: NodeJS.ProcessEnv = process.env): StripePlanTier | null {
+export function stripePriceTier(priceId: string | null | undefined, env: Record<string, string | undefined> = process.env): StripePlanTier | null {
   if (!priceId) return null;
   if (priceId === env.STRIPE_PRICE_ID_CREATOR) return "creator";
   if (priceId === env.STRIPE_PRICE_ID_PROFESSIONAL) return "professional";
