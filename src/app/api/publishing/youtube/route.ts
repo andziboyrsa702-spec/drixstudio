@@ -91,6 +91,9 @@ export async function POST(request: Request) {
 
   if (!tokens.access_token) return NextResponse.json({ error: "YouTube credentials are incomplete. Reconnect the channel." }, { status: 409 });
   const expiresSoon = !connection.expires_at || new Date(connection.expires_at).getTime() < Date.now() + 60_000;
+  if (expiresSoon && !tokens.refresh_token) {
+    return NextResponse.json({ error: "YouTube credentials expired without a refresh token. Reconnect the channel." }, { status: 401 });
+  }
   if (expiresSoon && tokens.refresh_token) {
     try {
       const refreshed = await refreshGoogleToken(tokens.refresh_token);
