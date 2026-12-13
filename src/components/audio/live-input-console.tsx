@@ -23,7 +23,7 @@ const makeChannel = (index: number): ChannelConfig => ({
   id: crypto.randomUUID(), name: `Input ${String(index + 1).padStart(2, "0")}`,
   deviceId: "", connected: false, recording: false, monitor: true, muted: false,
   solo: false, gain: 1, pan: 0, hpf: 80, low: 0, mid: 0, midFreq: 1000,
-  high: 0, comp: false, threshold: -18
+  high: 0, comp: false, threshold: -18, bus: "MAIN"
 });
 
 export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name: string) => void }) {
