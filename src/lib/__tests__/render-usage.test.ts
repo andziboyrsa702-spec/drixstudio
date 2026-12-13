@@ -24,5 +24,6 @@ test("invalid or empty timelines cannot bypass usage metering", () => {
 
 test("timeline resolution chooses the highest sequence output profile", () => {
   assert.equal(resolveTimelineResolution([{ sequenceMeta: { resolution: "1080p" } }, { sequenceMeta: { resolution: "4k" } }]), "4k");
+  assert.equal(resolveTimelineResolution([{ sequenceMeta: { resolution: "720p" } }]), "720p");
   assert.equal(resolveTimelineResolution([]), "1080p");
 });
