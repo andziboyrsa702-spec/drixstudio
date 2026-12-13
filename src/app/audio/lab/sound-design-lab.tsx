@@ -62,6 +62,7 @@ export function SoundDesignLab() {
   const [lfoDepth, setLfoDepth] = useState(0);
   const [visualMode, setVisualMode] = useState<VisualMode>("spectrum");
   const [recording, setRecording] = useState(false);
+  const [graphReady, setGraphReady] = useState(false);
   const [playingNotes, setPlayingNotes] = useState<number[]>([]);
   const graphRef = useRef<AudioGraph | null>(null);
   const voicesRef = useRef<Map<number, Voice>>(new Map());
@@ -110,6 +111,7 @@ export function SoundDesignLab() {
 
     const graph = { context, filter, shaper, master, analyser, delay, delayWet, delayFeedback, recordDestination };
     graphRef.current = graph;
+    setGraphReady(true);
 
     const lfo = context.createOscillator();
     const lfoGain = context.createGain();
@@ -278,7 +280,7 @@ export function SoundDesignLab() {
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, [graphRef.current, visualMode]);
+  }, [graphReady, visualMode]);
 
   const startRecording = async () => {
     const graph = await ensureGraph();
