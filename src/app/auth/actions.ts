@@ -280,9 +280,9 @@ export async function duplicateProject(formData: FormData) {
     supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id)
   ]);
-  if (subscriptionError || countError) return;
+  if (subscriptionError || countError) redirect("/projects?error=Could%20not%20verify%20your%20project%20entitlements");
   const entitlements = getEntitlements(resolvePlanTier(subscription));
-  if (!canCreateProject(entitlements, projectCount ?? 0)) return;
+  if (!canCreateProject(entitlements, projectCount ?? 0)) redirect("/projects?error=Your%20current%20plan%20has%20reached%20its%20project%20limit");
 
   const newId = crypto.randomUUID();
   const copyName = `${source.name} (Copy)`.slice(0, 120);
