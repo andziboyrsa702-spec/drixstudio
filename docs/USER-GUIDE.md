@@ -71,7 +71,7 @@ NDI output requires the supported native sender helper and the official NDI runt
 
 Prepare the MP4 master and release metadata. Connect accounts only through official OAuth sign-in. Check the provider readiness status and verify the destination after publishing.
 
-Provider integrations differ. The current documented direct video publishing path supports YouTube for completed cloud render jobs. Other provider connections may be present without a complete upload implementation. Never interpret a connected account as proof that every platform is ready for automatic publishing.
+Provider integrations differ. The YouTube upload endpoint exists, but the current OAuth callback returns HTTP 501 and does not connect an account. TikTok, Instagram and Facebook callbacks and publishing APIs are also incomplete. Treat provider status as unavailable until the account-linking callback, encrypted token storage and end-to-end publishing tests are complete.
 
 ## 11. Team Workspace
 
