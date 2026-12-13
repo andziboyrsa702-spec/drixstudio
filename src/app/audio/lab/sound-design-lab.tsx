@@ -40,7 +40,7 @@ const KEY_BINDINGS: Record<string, number> = {
   t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72
 };
 
-function makeDriveCurve(amount: number): Float32Array {
+function makeDriveCurve(amount: number): Float32Array<ArrayBuffer> {
   const samples = 2048;
   const curve = new Float32Array(samples);
   const drive = 1 + amount * 38;
