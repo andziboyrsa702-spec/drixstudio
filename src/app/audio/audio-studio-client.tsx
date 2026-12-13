@@ -556,7 +556,9 @@ export function AudioStudioClient({
         formantShift?: number;
         savedTracks?: {
           trackId?: string;
-          assetId: string;
+          assetId?: string;
+          localAudioKey?: string;
+          name?: string;
           group: TrackGroup;
           volume: number;
           pan: number;
@@ -594,7 +596,7 @@ export function AudioStudioClient({
       if (saved.pitchMode) setPitchMode(saved.pitchMode);
       if (typeof saved.formantShift === "number") setFormantShift(saved.formantShift);
 
-      if (saved.savedTracks?.length && assets.length > 0) {
+      if (saved.savedTracks?.length) {
         void (async () => {
           const restored: DawTrack[] = [];
           const AC =
@@ -603,16 +605,24 @@ export function AudioStudioClient({
           const ctx = audioCtxRef.current ?? new AC();
           audioCtxRef.current = ctx;
           for (const st of saved.savedTracks ?? []) {
-            const match = assets.find(a => a.id === st.assetId && a.url);
-            if (!match?.url) continue;
+            const match = st.assetId ? assets.find(a => a.id === st.assetId && a.url) : undefined;
             try {
-              const res = await fetch(match.url);
-              if (!res.ok) continue;
-              const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
+              let audioData: ArrayBuffer | null = null;
+              if (st.localAudioKey) {
+                const localBlob = await loadLocalAudioBlob(st.localAudioKey);
+                if (localBlob) audioData = await localBlob.arrayBuffer();
+              }
+              if (!audioData && match?.url) {
+                const res = await fetch(match.url);
+                if (res.ok) audioData = await res.arrayBuffer();
+              }
+              if (!audioData) continue;
+              const decoded = await ctx.decodeAudioData(audioData);
               restored.push({
                 id: st.trackId ?? crypto.randomUUID(),
-                assetId: match.id,
-                name: match.name,
+                assetId: st.assetId,
+                localAudioKey: st.localAudioKey,
+                name: st.name ?? match?.name ?? "Restored Audio",
                 group: st.group,
                 buffer: decoded,
                 originalBuffer: decoded,
@@ -673,10 +683,12 @@ export function AudioStudioClient({
         formantShift,
         arrangementMarkers,
         savedTracks: tracks
-          .filter(t => t.assetId)
+          .filter(t => t.assetId || t.localAudioKey)
           .map(t => ({
             trackId: t.id,
-            assetId: t.assetId!,
+            assetId: t.assetId,
+            localAudioKey: t.localAudioKey,
+            name: t.name,
             group: t.group,
             volume: t.volume,
             pan: t.pan,
@@ -768,11 +780,12 @@ export function AudioStudioClient({
   }, []);
 
   const appendBufferAsTrack = useCallback(
-    (name: string, buffer: AudioBuffer, group: TrackGroup = "Vocals", assetId?: string) => {
+    (name: string, buffer: AudioBuffer, group: TrackGroup = "Vocals", assetId?: string, localAudioKey?: string) => {
       const id = crypto.randomUUID();
       const newTrack: DawTrack = {
         id,
         assetId,
+        localAudioKey,
         name,
         group,
         buffer,
@@ -815,6 +828,18 @@ export function AudioStudioClient({
     }
   }
 
+  async function appendPersistentLocalBuffer(name: string, buffer: AudioBuffer, group: TrackGroup) {
+    const key = crypto.randomUUID();
+    try {
+      await saveLocalAudioBlob(key, audioBufferToPcmWav(buffer));
+      appendBufferAsTrack(name, buffer, group, undefined, key);
+      setStatus(`Imported "${name}" and saved its PCM source in this workstation's local audio library.`);
+    } catch (err) {
+      appendBufferAsTrack(name, buffer, group);
+      setStatus(`Imported "${name}", but browser storage could not preserve its source: ${err instanceof Error ? err.message : "Storage unavailable"}`);
+    }
+  }
+
   async function handleImportLocalFile(file: File) {
     setLoadingAsset(true);
     setStatus(`Importing ${file.name}…`);
@@ -822,7 +847,7 @@ export function AudioStudioClient({
       const ab = await file.arrayBuffer();
       const ctx = getAudioContext();
       const decoded = await ctx.decodeAudioData(ab);
-      appendBufferAsTrack(file.name, decoded, "Vocals");
+      await appendPersistentLocalBuffer(file.name, decoded, "Vocals");
     } catch (err) {
       setStatus(`Import failed: ${err instanceof Error ? err.message : "Invalid audio file"}`);
     } finally {
@@ -875,8 +900,8 @@ export function AudioStudioClient({
         const wav = encodeWavWithFormat([left, right], sampleRate, 24);
         try {
           const decoded = await getAudioContext().decodeAudioData(wav.slice(0));
-          appendBufferAsTrack(`Vocal Take ${tracks.length + 1}`, decoded, "Vocals");
-          setStatus(`Recorded lossless ${sampleRate} Hz / 24-bit PCM vocal take.`);
+          await appendPersistentLocalBuffer(`Vocal Take ${tracks.length + 1}`, decoded, "Vocals");
+          setStatus(`Recorded lossless ${sampleRate} Hz / 24-bit PCM vocal take and preserved it in the local audio library.`);
         } catch (err) {
           setStatus(`Could not decode the recorded PCM take: ${err instanceof Error ? err.message : "Decode error"}`);
         }
