@@ -1,42 +1,46 @@
-# Stripe webhook security audit
+# Stripe billing webhook security audit
 
-Review target: security/electron-ipc-and-packaging at the current review commit.
+## Main-branch baseline
 
-## Implementation status on main
+The main branch checkout route previously created hosted Checkout Sessions but had no webhook processor. The success redirect was never proof of payment and must not activate entitlements.
 
-The main branch does not yet contain a verified billing webhook. The `production/overall-gap-closure` branch adds a Node.js webhook endpoint, raw-body HMAC signature validation, timestamp tolerance, durable event claims, canonical Stripe subscription retrieval, configured Price ID checks and monotonic subscription updates. Those changes are not active until the migration and branch are merged and deployed.
+## Production-readiness branch implementation
 
-The repository contains src/app/api/billing/checkout/route.ts but no Stripe webhook route or event processor was found in the application route tree. The checkout endpoint authenticates the caller and places the authenticated user's ID and requested tier in Checkout Session metadata. It creates a hosted Checkout Session only.
+The `production/overall-gap-closure` branch adds:
 
-The following controls are therefore NOT implemented or not verifiable:
+- A Node.js `POST /api/billing/webhook` endpoint that verifies the Stripe signature against the unmodified request body.
+- HMAC-SHA256 signature comparison with constant-time comparison, a 300-second timestamp tolerance and a 1 MB request-body limit.
+- A durable event ledger with atomic event claims, processing leases, retryable failed events and duplicate-delivery handling.
+- Server-configured Stripe Price IDs. Checkout refuses to start if the selected plan price is not configured.
+- User and plan metadata attached to both Checkout Session and Subscription objects.
+- Canonical subscription retrieval from Stripe before applying subscription lifecycle changes.
+- Database constraints preventing one Stripe customer/subscription from being attached to multiple DRIX accounts.
+- Monotonic event-created timestamps to reject stale subscription updates.
+- Fail-closed entitlement downgrade to Starter on cancellation or payment failure.
+- Unit tests for valid signatures, body tampering, wrong secrets, stale timestamps, malformed headers, price mapping and status mapping.
 
-- Stripe-Signature verification against the unmodified raw request body and configured webhook signing secret.
-- Timestamp tolerance and replay rejection.
-- Durable event-ID idempotency and duplicate delivery handling.
-- Event ordering protection for subscription updates and cancellations.
-- Server-side mapping from Stripe customer/subscription IDs to the authenticated account.
-- Server-side entitlement updates after verified payment events.
-- Protection against a browser success redirect or client-supplied tier granting access.
-- Handling for checkout completion, asynchronous payment success/failure, subscription update/deletion, invoice payment failure, and refunds/disputes where applicable.
+## Required deployment configuration
 
-## Existing checkout observations
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_PRICE_ID_CREATOR`
+- `STRIPE_PRICE_ID_PROFESSIONAL`
+- `STRIPE_PRICE_ID_STUDIO`
+- Supabase server secret key (`SUPABASE_SECRET_KEY` preferred)
+- Apply `20261213000100_stripe_webhook_processing.sql`
 
-- Caller authentication is required before session creation.
-- Tier values are allow-listed against the server-side entitlement map.
-- User ID and tier are attached as Stripe metadata.
-- The success URL is only a browser redirect; it is not proof of payment and must never be used to activate a plan.
-- The production-readiness branch switches checkout to server-configured Price IDs (`STRIPE_PRICE_ID_CREATOR`, `STRIPE_PRICE_ID_PROFESSIONAL`, `STRIPE_PRICE_ID_STUDIO`) and refuses checkout when the selected price is not configured.
+Configure the Stripe webhook destination as `https://YOUR_APP_ORIGIN/api/billing/webhook` and subscribe it to:
 
-## Required implementation before paid entitlements
+- `checkout.session.completed`
+- `checkout.session.async_payment_succeeded`
+- `customer.subscription.created`
+- `customer.subscription.updated`
+- `customer.subscription.deleted`
+- `invoice.payment_failed`
+- `invoice.payment_succeeded`
 
-1. Add a Node.js webhook route that reads the raw body and verifies the signature using Stripe's official SDK or an equivalently reviewed verifier.
-2. Persist processed Stripe event IDs under a unique constraint before applying side effects; make retries safe.
-3. Retrieve canonical Stripe objects server-side and validate metadata, customer ownership, subscription status, currency, price/plan mapping and account binding.
-4. Apply entitlements only from verified server-side events; make updates idempotent and resilient to out-of-order events.
-5. Never accept plan tier, payment status, customer ID or subscription ID from the browser as authority.
-6. Add integration tests using Stripe test-mode signed fixtures for valid signatures, invalid signatures, stale timestamps, duplicate events, wrong-account metadata and out-of-order updates.
-7. Configure the endpoint secret in the deployment environment and verify a real test-mode webhook delivery before enabling paid features.
+## Release gates
 
-## Release decision
+This source change does not prove a live Stripe account is configured. Before enabling paid entitlements, send signed Stripe test-mode events through the deployed endpoint and verify the resulting `subscriptions` row, duplicate delivery behavior, stale event handling, failed payment downgrade and cancellation downgrade. Confirm the deployed Stripe Price IDs map to the intended DRIX plans.
 
-Do not treat checkout success as an active subscription. Paid plan activation remains disabled until the webhook code and migration are deployed, Stripe test-mode events pass, the three Price IDs and webhook signing secret are configured, and subscription state is verified end-to-end. The success redirect is never treated as payment proof.
+Do not grant paid access from browser parameters, checkout redirects, client-side state or unsigned webhook payloads.
