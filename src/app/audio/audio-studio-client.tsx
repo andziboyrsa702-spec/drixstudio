@@ -1986,15 +1986,26 @@ export function AudioStudioClient({
   }
 
   async function handleFreezeTrack(track: DawTrack) {
-    setStatus(`Freezing & bouncing DSP chain onto "${track.name}"…`);
+    setStatus(`Freezing "${track.name}" through its channel inserts and track FX…`);
     try {
       const dur = Math.max(0.1, track.trimEnd - track.trimStart);
-      const offline = new OfflineAudioContext(2, Math.ceil(dur * 48000), 48000);
-      const bus = offline.createGain();
-      buildProcessingGraph(offline, bus, offline.destination, 0, false);
+      const sampleRate = track.buffer.sampleRate;
+      const offline = new OfflineAudioContext(2, Math.ceil(dur * sampleRate), sampleRate);
       const src = offline.createBufferSource();
       src.buffer = track.buffer;
-      src.connect(bus);
+      const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
+      const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
+      const fade = offline.createGain();
+      const fadeIn = Math.min(track.fadeInSec, dur / 2);
+      const fadeOut = Math.min(track.fadeOutSec, dur / 2);
+      fade.gain.setValueAtTime(fadeIn > 0 ? 0.0001 : 1, 0);
+      if (fadeIn > 0) fade.gain.linearRampToValueAtTime(1, fadeIn);
+      if (fadeOut > 0) {
+        fade.gain.setValueAtTime(1, Math.max(0, dur - fadeOut));
+        fade.gain.linearRampToValueAtTime(0.0001, dur);
+      }
+      fxOutput.connect(fade);
+      fade.connect(offline.destination);
       src.start(0, track.trimStart, dur);
       const rendered = await offline.startRendering();
       updateTrack(track.id, {
@@ -2002,11 +2013,13 @@ export function AudioStudioClient({
         frozen: true,
         trimStart: 0,
         trimEnd: rendered.duration,
+        fadeInSec: 0,
+        fadeOutSec: 0,
         peaks: computePeaks(rendered)
       });
-      setStatus(`Froze "${track.name}" with current EQ/Dynamics/FX baked in.`);
-    } catch {
-      setStatus("Track freeze failed.");
+      setStatus(`Froze "${track.name}" with its channel processing and track FX. Mixer gain, pan and master processing remain live.`);
+    } catch (err) {
+      setStatus(`Track freeze failed: ${err instanceof Error ? err.message : "Render error"}`);
     }
   }
 
