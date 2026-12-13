@@ -206,6 +206,6 @@ export function RemoteMusicianMonitor({ onLocalMix }: Props) {
       </div>}
       {selectedRoom && !isOwner && <p className="rounded border border-[#303b49] bg-[#0b1118] p-3 text-[10px] text-[#aab4c2]">Connected as a musician. The host can adjust your local monitor output. Commands are applied on this device only; they do not control your interface&apos;s analogue headphone amplifier.</p>}
     </>}
-    <p className="text-[9px] leading-relaxed text-[#718096]">{status} · This controls the signed-in musician's local software monitor output. It does not stream audio over the network or replace a native per-musician hardware cue mix.</p>
+    <p className="text-[9px] leading-relaxed text-[#718096]">{status} · This controls the signed-in musician&apos;s local software monitor output. It does not stream audio over the network or replace a native per-musician hardware cue mix.</p>
   </section>;
 }
