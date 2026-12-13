@@ -82,10 +82,12 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     const runtime = runtimeRef.current.get(id);
     if (!runtime) return;
     const now = contextRef.current?.currentTime ?? 0;
-    if (patch.gain !== undefined) runtime.fader.gain.setTargetAtTime(patch.muted ? 0 : patch.gain, now, 0.015);
-    if (patch.muted !== undefined) runtime.fader.gain.setTargetAtTime(patch.muted ? 0 : (channelsRef.current.find(c => c.id === id)?.gain ?? 1), now, 0.015);
+    const current = channelsRef.current.find(c => c.id === id);
+    const merged = current ? { ...current, ...patch } : null;
+    if (merged && (patch.gain !== undefined || patch.muted !== undefined)) {
+      runtime.fader.gain.setTargetAtTime(merged.muted ? 0 : merged.gain, now, 0.015);
+    }
     if (patch.pan !== undefined) runtime.panner.pan.setTargetAtTime(patch.pan, now, 0.015);
-    if (patch.monitor !== undefined) runtime.monitor.gain.setTargetAtTime(patch.monitor ? 1 : 0, now, 0.015);
     if (patch.hpf !== undefined) runtime.hpf.frequency.setTargetAtTime(patch.hpf, now, 0.015);
     if (patch.low !== undefined) runtime.low.gain.setTargetAtTime(patch.low, now, 0.015);
     if (patch.mid !== undefined) runtime.mid.gain.setTargetAtTime(patch.mid, now, 0.015);
@@ -221,6 +223,15 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     setChannels(current => [...current, makeChannel(current.length)]);
   };
   const anySolo = channels.some(channel => channel.solo);
+  useEffect(() => {
+    const now = contextRef.current?.currentTime ?? 0;
+    for (const channel of channels) {
+      const runtime = runtimeRef.current.get(channel.id);
+      if (!runtime) continue;
+      const monitorOn = channel.monitor && !channel.muted && (!anySolo || channel.solo);
+      runtime.monitor.gain.setTargetAtTime(monitorOn ? 1 : 0, now, 0.015);
+    }
+  }, [channels, anySolo]);
   return (
     <section className="studio-panel overflow-hidden rounded-md border border-[#39424f]" aria-label="Live hardware input console">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] bg-[#121820] px-4 py-3">
@@ -269,7 +280,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
                 <div className="h-2 flex-1 overflow-hidden rounded bg-[#080b10]"><div className={`h-full ${db > -6 ? "bg-[#dc5b61]" : db > -18 ? "bg-[#d2a34d]" : "bg-[#58b985]"}`} style={{ width: `${level * 100}%` }}/></div>
                 <span className="w-10 text-right font-mono text-[8px] text-[#aab4c2]">{db <= -69 ? "-∞" : db.toFixed(1)} dBFS</span>
               </div>
-              <label className="space-y-1 text-[9px] text-[#9aa6b8]">Digital input trim · {channel.gain.toFixed(2)}×
+              <label className="space-y-1 text-[9px] text-[#9aa6b8]">Digital channel level · {channel.gain.toFixed(2)}×
                 <input aria-label={`${channel.name} digital trim`} type="range" min={0} max={2} step={0.01} value={channel.gain} onChange={event => patchChannel(channel.id, { gain: Number(event.target.value) })} className="studio-slider w-full" disabled={!channel.connected}/>
               </label>
               <label className="space-y-1 text-[9px] text-[#9aa6b8]">High-pass · {channel.hpf} Hz
