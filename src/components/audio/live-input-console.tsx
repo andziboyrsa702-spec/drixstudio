@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioLines, CircleStop, Mic, Plus, RefreshCw, Unplug } from "lucide-react";
+import { RemoteMusicianMonitor, type RemoteMonitorMix } from "@/components/audio/remote-musician-monitor";
 
 type InputDevice = { deviceId: string; label: string };
+type BroadcastIncident = { id: string; summary: string; source: string; occurredAt: string; acknowledgedAt: string | null };
+const INCIDENTS_KEY = "drix_broadcast_incidents_v1";
 type BusName = "MAIN" | "GROUP A" | "GROUP B";
 type ChannelConfig = {
   id: string; name: string; deviceId: string; connected: boolean; recording: boolean;
@@ -31,12 +34,19 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   const [channels, setChannels] = useState<ChannelConfig[]>(() => Array.from({ length: 8 }, (_, i) => makeChannel(i)));
   const [meters, setMeters] = useState<Record<string, number>>({});
   const [rescueAlerts, setRescueAlerts] = useState<string[]>([]);
+  const [incidents, setIncidents] = useState<BroadcastIncident[]>([]);
+  const [backupDevices, setBackupDevices] = useState<Record<string, string>>({});
+  const incidentsHydratedRef = useRef(false);
+  const previousAlertsRef = useRef<string[]>([]);
   const silenceFramesRef = useRef<Record<string, number>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("Connect an audio input to create a live channel.");
   const [refreshing, setRefreshing] = useState(false);
   const contextRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
+  const remoteGainRef = useRef<GainNode | null>(null);
+  const remotePannerRef = useRef<StereoPannerNode | null>(null);
+  const remoteMixRef = useRef<RemoteMonitorMix>({ gainDb: 0, pan: 0, muted: false });
   const busGainRefs = useRef<Record<BusName, GainNode | null>>({ MAIN: null, "GROUP A": null, "GROUP B": null });
   const [busLevels, setBusLevels] = useState<Record<BusName, number>>({ MAIN: 1, "GROUP A": 1, "GROUP B": 1 });
   const busLevelsRef = useRef(busLevels);
@@ -47,6 +57,32 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   const runtimeRef = useRef<Map<string, ChannelRuntime>>(new Map());
   const channelsRef = useRef(channels);
   channelsRef.current = channels;
+
+  const recordIncident = useCallback((summary: string, source: string) => {
+    setIncidents(current => {
+      if (current.some(item => item.summary === summary && !item.acknowledgedAt)) return current;
+      return [{ id: crypto.randomUUID(), summary, source, occurredAt: new Date().toISOString(), acknowledgedAt: null }, ...current].slice(0, 100);
+    });
+  }, []);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(INCIDENTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as BroadcastIncident[];
+        if (Array.isArray(parsed)) setIncidents(parsed.filter(item => item && typeof item.id === "string" && typeof item.summary === "string").slice(0, 100));
+      }
+    } catch { /* retain an empty local incident history */ }
+    incidentsHydratedRef.current = true;
+  }, []);
+  useEffect(() => {
+    if (!incidentsHydratedRef.current) return;
+    try { localStorage.setItem(INCIDENTS_KEY, JSON.stringify(incidents)); } catch { /* storage may be unavailable */ }
+  }, [incidents]);
+  useEffect(() => {
+    for (const alert of rescueAlerts) if (!previousAlertsRef.current.includes(alert)) recordIncident(alert, "live-rescue");
+    previousAlertsRef.current = rescueAlerts;
+  }, [rescueAlerts, recordIncident]);
 
   const refreshDevices = useCallback(async () => {
     if (!navigator.mediaDevices?.enumerateDevices) {
@@ -86,7 +122,13 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     if (!masterGainRef.current) {
       masterGainRef.current = contextRef.current.createGain();
       masterGainRef.current.gain.value = masterLevelRef.current;
-      masterGainRef.current.connect(contextRef.current.destination);
+      remoteGainRef.current = contextRef.current.createGain();
+      remoteGainRef.current.gain.value = remoteMixRef.current.muted ? 0 : Math.pow(10, remoteMixRef.current.gainDb / 20);
+      remotePannerRef.current = contextRef.current.createStereoPanner();
+      remotePannerRef.current.pan.value = remoteMixRef.current.pan;
+      masterGainRef.current.connect(remoteGainRef.current);
+      remoteGainRef.current.connect(remotePannerRef.current);
+      remotePannerRef.current.connect(contextRef.current.destination);
     }
     for (const bus of ["MAIN", "GROUP A", "GROUP B"] as const) {
       if (!busGainRefs.current[bus]) {
@@ -181,7 +223,10 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
         analyser, monitor, recorderDestination, busSend, chunks: []
       };
       runtimeRef.current.set(channel.id, runtime);
-      stream.getAudioTracks()[0]?.addEventListener("ended", () => disconnectChannel(channel.id), { once: true });
+      stream.getAudioTracks()[0]?.addEventListener("ended", () => {
+        recordIncident(channel.name + ": input device stream ended unexpectedly.", "device-disconnect");
+        disconnectChannel(channel.id);
+      }, { once: true });
       setChannels(current => current.map(item => item.id === channel.id ? { ...item, connected: true } : item));
       setError("");
       setNotice(`${channel.name} connected. Signal is processed locally on this device.`);
@@ -189,8 +234,19 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect this audio input.");
     }
-  }, [disconnectChannel, getContext, refreshDevices]);
+  }, [disconnectChannel, getContext, refreshDevices, recordIncident]);
 
+  const switchToBackup = useCallback(async (channel: ChannelConfig) => {
+    const backupId = backupDevices[channel.id];
+    const backup = devices.find(device => device.deviceId === backupId);
+    if (!backup || !backupId || backupId === channel.deviceId) return;
+    if (channel.connected) disconnectChannel(channel.id);
+    const nextChannel = { ...channel, deviceId: backupId, connected: false, recording: false };
+    setChannels(current => current.map(item => item.id === channel.id ? nextChannel : item));
+    recordIncident(channel.name + ": operator approved source switch to " + backup.label + ".", "approved-backup-switch");
+    setNotice("Operator approved backup source for " + channel.name + ": " + backup.label + ".");
+    await connectChannel(nextChannel);
+  }, [backupDevices, devices, disconnectChannel, connectChannel, recordIncident]);
   const toggleRecord = useCallback((channel: ChannelConfig) => {
     const runtime = runtimeRef.current.get(channel.id);
     if (!runtime) return;
@@ -330,6 +386,10 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
       </div>
       {error ? <div role="alert" className="border-b border-[#6d3038] bg-[#351b21] px-4 py-2 text-[11px] text-[#ffc6cb]">{error}</div> : null}
       {rescueAlerts.length > 0 ? <div role="status" aria-live="polite" className="border-b border-[#725b31] bg-[#302718] px-4 py-2"><div className="mb-1 text-[9px] font-semibold tracking-wide text-[#f0c979]">DRIX LIVE RESCUE · ATTENTION REQUIRED</div><ul className="space-y-1">{rescueAlerts.map(alert => <li key={alert} className="text-[10px] text-[#f2dfb5]">{alert}</li>)}</ul><p className="mt-1 text-[9px] text-[#bba77d]">Alerts only: DRIX will not change gain, mute channels or switch devices automatically.</p></div> : <div className="border-b border-[#303a48] bg-[#10161e] px-4 py-1.5 text-[9px] text-[#8fae9a]">DRIX LIVE RESCUE · Monitoring connected inputs for near-full-scale peaks and sustained silence.</div>}
+      <div className="border-b border-[#303a48] bg-[#10161e] px-4 py-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="text-[9px] font-semibold tracking-wide text-[#cbd5e1]">BROADCAST INCIDENT HISTORY · {incidents.length}</span><span className="text-[8px] text-[#8491a3]">Saved locally on this workstation</span></div>
+        {incidents.length ? <ul className="space-y-1.5">{incidents.slice(0, 8).map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#303b49] bg-[#0b1118] px-2 py-1.5"><div className="min-w-0"><div className="text-[9px] text-[#d5dce6]">{item.summary}</div><div className="text-[8px] text-[#718096]">{new Date(item.occurredAt).toLocaleString()} · {item.source}</div></div>{item.acknowledgedAt ? <span className="text-[8px] text-[#8fd0a9]">ACKNOWLEDGED</span> : <button type="button" onClick={() => setIncidents(current => current.map(entry => entry.id === item.id ? { ...entry, acknowledgedAt: new Date().toISOString() } : entry))} className="rounded border border-[#8a6b35] px-2 py-1 text-[8px] text-[#e8ca8d]">Acknowledge</button>}</li>)}</ul> : <p className="text-[9px] text-[#718096]">No incidents recorded yet. Live Rescue events will appear here.</p>}
+      </div>
       <div className="overflow-x-auto bg-[#0a0e13] p-2">
         <div className="flex min-w-max items-stretch gap-2">
           {channels.map((channel, index) => {
@@ -351,6 +411,15 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
                 <option value="">System default input</option>
                 {devices.map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label}</option>)}
               </select>
+              <div className="space-y-1 rounded border border-[#303a48] bg-[#0d1219] p-1.5">
+                <label className="block text-[8px] text-[#8491a3]">APPROVED BACKUP SOURCE
+                  <select aria-label={channel.name + " backup source"} value={backupDevices[channel.id] || ""} onChange={event => setBackupDevices(current => ({ ...current, [channel.id]: event.target.value }))} className="mt-1 w-full rounded border border-[#303a48] bg-[#0d1219] px-1.5 py-1.5 text-[9px] text-[#cbd5e1]">
+                    <option value="">Choose backup input</option>
+                    {devices.filter(device => device.deviceId !== channel.deviceId).map(device => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
+                  </select>
+                </label>
+                <button type="button" disabled={!backupDevices[channel.id] || !devices.some(device => device.deviceId === backupDevices[channel.id])} onClick={() => void switchToBackup(channel)} className="w-full rounded border border-[#8a6b35] bg-[#332819] py-1.5 text-[9px] text-[#e8ca8d] disabled:opacity-40">Operator approve & switch source</button>
+              </div>
               <div className="flex gap-1">
                 {channel.connected ? <button type="button" onClick={() => disconnectChannel(channel.id)} className="flex-1 rounded border border-[#71404a] bg-[#3a2027] py-1.5 text-[9px] text-[#ffc4ca]"><Unplug className="mr-1 inline h-3 w-3"/> Disconnect</button>
                   : <button type="button" onClick={() => void connectChannel(channel)} className="flex-1 rounded border border-[#35694e] bg-[#193527] py-1.5 text-[9px] font-semibold text-[#a5e5bf]"><Mic className="mr-1 inline h-3 w-3"/> Connect input</button>}
@@ -391,6 +460,12 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
           })}
         </div>
       </div>
+      <RemoteMusicianMonitor onLocalMix={mix => {
+        remoteMixRef.current = mix;
+        const now = contextRef.current?.currentTime ?? 0;
+        remoteGainRef.current?.gain.setTargetAtTime(mix.muted ? 0 : Math.pow(10, mix.gainDb / 20), now, 0.02);
+        remotePannerRef.current?.pan.setTargetAtTime(mix.pan, now, 0.02);
+      }} />
       <div className="border-t border-[#303a48] bg-[#10161e] px-4 py-2 text-[9px] leading-relaxed text-[#8491a3]">
         Hardware note: connect microphones and instruments through an audio interface or USB input. Device selection and available channels are supplied by the operating system. Phantom power, analogue preamp gain, ASIO/CoreAudio channel mapping and hardware routing must be controlled on compatible interface hardware; this browser-based console does not pretend to switch those controls.
       </div>
