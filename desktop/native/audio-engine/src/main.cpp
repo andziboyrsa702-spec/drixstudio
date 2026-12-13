@@ -113,7 +113,7 @@ class AudioEngine {
       inputParams.nChannels = inputChannels;
       inputParams.firstChannel = inputFirst;
       const auto info = audio_->getDeviceInfo(inputParams.deviceId);
-      if (info.name.empty() || inputFirst + inputChannels > info.inputChannels) return error("Selected physical input channel range is not available on this device.");
+      if (info.name.empty() || inputFirst > info.inputChannels || inputChannels > info.inputChannels - inputFirst) return error("Selected physical input channel range is not available on this device.");
       inputPtr = &inputParams;
     }
     if (outputChannels > 0) {
@@ -122,7 +122,7 @@ class AudioEngine {
       outputParams.nChannels = outputChannels;
       outputParams.firstChannel = outputFirst;
       const auto info = audio_->getDeviceInfo(outputParams.deviceId);
-      if (info.name.empty() || outputFirst + outputChannels > info.outputChannels) return error("Selected physical output channel range is not available on this device.");
+      if (info.name.empty() || outputFirst > info.outputChannels || outputChannels > info.outputChannels - outputFirst) return error("Selected physical output channel range is not available on this device.");
       outputPtr = &outputParams;
     }
 
