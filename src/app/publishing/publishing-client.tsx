@@ -127,7 +127,7 @@ export function PublishingClient({
                     {p.name}
                   </span>
                   <span className="rounded border border-[#333333] bg-[#272e3c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
-                    {p.configured ? "OAUTH READY" : "MANUAL"}
+                    {p.configured ? "OAUTH CONFIGURED" : "MANUAL"}
                   </span>
                 </div>
                 <p className="mt-2 text-[11.5px] text-[#8a8a8a]">{p.formatNotes}</p>
@@ -143,7 +143,7 @@ export function PublishingClient({
                     href={`/api/publishing/oauth?platform=${p.id}`}
                     className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#b83b44] text-[11px] font-medium text-white hover:bg-[#ca4a53]"
                   >
-                    Connect OAuth
+                    Connect YouTube
                   </a>
                 )}
                 <a
