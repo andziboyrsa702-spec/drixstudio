@@ -34,6 +34,7 @@ const TARGET_URL = process.env.DRIX_STUDIO_URL || `http://127.0.0.1:${DEFAULT_PO
 
 let mainWindow = null;
 let serverProcess = null;
+let lastServerError = "";
 let rtspProcess = null;
 let rtmpProcess = null;
 const rtmpDestinationProcesses = new Map();
@@ -153,23 +154,75 @@ async function waitForServer(urlStr, timeoutMs = 20000) {
   return false;
 }
 
+function loadPublicDesktopEnv(dir) {
+  try {
+    const file = path.join(dir, "public-env.json");
+    if (!fs.existsSync(file)) return {};
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    const out = {};
+    if (typeof parsed.NEXT_PUBLIC_SUPABASE_URL === "string") {
+      out.NEXT_PUBLIC_SUPABASE_URL = parsed.NEXT_PUBLIC_SUPABASE_URL;
+    }
+    if (typeof parsed.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY === "string") {
+      out.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = parsed.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 function startLocalStudioServerIfAvailable() {
   if (process.env.DRIX_STUDIO_URL) return;
-  const repoRoot = path.resolve(__dirname, "..");
-  const packagedServer = path.join(process.resourcesPath, "app-server", "server.js");
+  lastServerError = "";
+
+  // 1. Packaged desktop install: launch bundled standalone Next.js server
+  let bundledServer = path.join(__dirname, "server", "server.js");
   if (app.isPackaged) {
-    if (!fs.existsSync(packagedServer)) return;
-    serverProcess = spawn(process.execPath, [packagedServer], {
-      cwd: path.dirname(packagedServer),
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", PORT: String(DEFAULT_PORT), HOSTNAME: "127.0.0.1" },
-      stdio: "ignore",
+    bundledServer = path.join(process.resourcesPath, "app-server", "server.js");
+  }
+  if (fs.existsSync(bundledServer)) {
+    const serverDir = path.dirname(bundledServer);
+    const publicEnv = loadPublicDesktopEnv(serverDir);
+    const child = spawn(process.execPath, [bundledServer], {
+      cwd: serverDir,
+      env: {
+        ...process.env,
+        ...publicEnv,
+        ELECTRON_RUN_AS_NODE: "1",
+        NODE_ENV: "production",
+        PORT: String(DEFAULT_PORT),
+        HOSTNAME: "127.0.0.1"
+      },
+      stdio: ["ignore", "ignore", "pipe"],
       windowsHide: true
+    });
+    serverProcess = child;
+    child.stderr?.on("data", chunk => {
+      const text = String(chunk).trim();
+      if (text) lastServerError = text.slice(-400);
+    });
+    child.once("exit", code => {
+      if (serverProcess === child && code && !lastServerError) {
+        lastServerError = `Workspace server exited unexpectedly (code ${code}).`;
+      }
     });
     return;
   }
+
+  if (app.isPackaged) {
+    lastServerError = `Standalone server entry missing at ${bundledServer}.`;
+    return;
+  }
+
+  // 2. Unpacked development checkout fallback
+  const repoRoot = path.resolve(__dirname, "..");
   const nextBin = path.join(repoRoot, "node_modules", "next", "dist", "bin", "next");
   const nextBuildDir = path.join(repoRoot, ".next");
-  if (!fs.existsSync(nextBin) || !fs.existsSync(nextBuildDir)) return;
+  if (!fs.existsSync(nextBin) || !fs.existsSync(nextBuildDir)) {
+    lastServerError = "Local workspace build (.next) not found. Run npm run build first.";
+    return;
+  }
 
   serverProcess = spawn(process.execPath, [nextBin, "start", "-p", String(DEFAULT_PORT)], {
     cwd: repoRoot,
@@ -327,12 +380,14 @@ async function runFirstLaunchSetup() {
 }
 
 async function createMainWindow() {
+  const appIconPath = path.join(__dirname, "icon.png");
   mainWindow = new BrowserWindow({
     width: 1480,
     height: 900,
     minWidth: 1180,
     minHeight: 720,
     title: "DRIX STUDIO",
+    ...(fs.existsSync(appIconPath) ? { icon: appIconPath } : {}),
     backgroundColor: "#0a0a0a",
     show: false,
     webPreferences: {
@@ -374,7 +429,8 @@ async function createMainWindow() {
     "clipboard-read",
     "clipboard-sanitized-write"
   ];
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const publicEnv = app.isPackaged ? loadPublicDesktopEnv(path.join(process.resourcesPath, "app-server")) : {};
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || publicEnv.NEXT_PUBLIC_SUPABASE_URL || "";
   session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
     const sourceUrl = requestingOrigin || webContents?.getURL?.() || "";
     return allowedPermissions.includes(permission) &&
@@ -464,13 +520,21 @@ async function createMainWindow() {
     startLocalStudioServerIfAvailable();
   }
 
-  const ready = await waitForServer(TARGET_URL, 45000);
-  if (ready && mainWindow && !mainWindow.isDestroyed()) {
-    await session.defaultSession.clearCache();
-    await mainWindow.loadURL(TARGET_URL);
+  const ready = await waitForServer(TARGET_URL, 25000);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (ready) {
+      await session.defaultSession.clearCache();
+      await mainWindow.loadURL(TARGET_URL);
+    } else {
+      await mainWindow.loadFile(path.join(__dirname, "splash.html"), {
+        query: {
+          offline: "1",
+          target: TARGET_URL,
+          detail: lastServerError || "Timed out waiting for workspace server."
+        }
+      });
+    }
     configureAutoUpdates();
-  } else if (mainWindow && !mainWindow.isDestroyed()) {
-    await dialog.showMessageBox(mainWindow, { type: "error", title: "Workspace could not start", message: "DRIX STUDIO could not reach its workspace server.", detail: app.isPackaged ? "The standalone application payload may be incomplete. Reinstall the latest release or contact support." : "Start the Next.js development server, or configure DRIX_STUDIO_URL." });
   }
 }
 

@@ -16,7 +16,9 @@
     .tagline { margin-top: 10px; color: #9299a8; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
     .track { width: 230px; height: 3px; margin: 34px auto 14px; overflow: hidden; border-radius: 10px; background: #252a35; }
     .track::after { content: ""; display: block; width: 38%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #9c3442, #f08a87); animation: load 1.4s ease-in-out infinite; }
-    .status { min-height: 18px; color: #7f8999; font-size: 11px; letter-spacing: .04em; }
+    .status { min-height: 18px; color: #7f8999; font-size: 11px; letter-spacing: .04em; line-height: 1.5; }
+    .retry { display: none; margin-top: 18px; background: #2d8cff; color: #fff; border: 0; border-radius: 4px; padding: 8px 18px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .retry:hover { background: #4199ff; }
     .footer { margin-top: 36px; color: #535c6a; font-size: 10px; letter-spacing: .08em; }
     @keyframes load { from { transform: translateX(-110%); } to { transform: translateX(370%); } }
     @media (prefers-reduced-motion: reduce) { .track::after { animation: none; width: 65%; } }
@@ -27,9 +29,22 @@
     <div class="mark" aria-hidden="true">D</div>
     <div class="brand">DRIX STUDIO</div>
     <div class="tagline">Video · Audio · Live Production</div>
-    <div class="track" aria-hidden="true"></div>
-    <div class="status" role="status">Preparing your production workspace…</div>
+    <div id="track" class="track" aria-hidden="true"></div>
+    <div id="status" class="status" role="status">Preparing your production workspace…</div>
+    <button id="retry" type="button" class="retry">Retry Launch</button>
     <div class="footer">DESKTOP WORKSPACE · 1.3.0</div>
   </main>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("offline") === "1") {
+      const target = params.get("target") || "http://127.0.0.1:4000";
+      const detail = params.get("detail") || "";
+      document.getElementById("track").style.display = "none";
+      document.getElementById("status").textContent = "Could not connect to workspace (" + target + ")" + (detail ? " — " + detail : "");
+      const btn = document.getElementById("retry");
+      btn.style.display = "inline-block";
+      btn.onclick = () => { window.location.href = target; };
+    }
+  </script>
 </body>
 </html>

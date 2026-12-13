@@ -9,3 +9,5 @@ dist
 *.tsbuildinfo
 .DS_Store
 .test-build/
+desktop/server/
+desktop/dist/
