@@ -2,14 +2,12 @@
 
 ## What is implemented
 
-- OAuth authorization-code exchange for YouTube, TikTok, Instagram and Facebook.
-- OAuth state validation with an HTTP-only, short-lived cookie.
-- Encrypted token payloads stored in `public.social_connections` using AES-256-GCM.
-- Server-only access to the token table; authenticated browser clients receive account names only.
-- Direct resumable MP4 publishing to YouTube from a completed DRIX cloud render.
-- YouTube refresh-token renewal before upload when the access token is near expiry.
+- The YouTube upload endpoint exists, but the current OAuth callback deliberately returns HTTP 501; no provider account is connected by that callback yet.
+- TikTok, Instagram and Facebook callbacks also return HTTP 501. Their upload/publish APIs are not wired into the release composer.
+- The YouTube upload route can publish a completed MP4 only after a valid encrypted connection record is created by a future, verified OAuth callback.
+- The token table and encryption helper are present, but this branch does not claim provider account linking is complete.
 
-TikTok, Instagram and Facebook account linking is implemented, but their video-upload/publish APIs are not yet wired into the release composer. Do not interpret a connected badge as proof that publishing to those platforms is available.
+Do not interpret an OAuth start redirect, environment readiness badge, or YouTube upload endpoint as proof that an account is connected or that publishing is ready.
 
 ## Required server environment
 
