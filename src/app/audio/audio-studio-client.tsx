@@ -2289,6 +2289,7 @@ export function AudioStudioClient({
                         if (!totalDuration || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
                         const rect = e.currentTarget.getBoundingClientRect();
                         const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                        pendingSeekTimeRef.current = frac * totalDuration;
                         setPlayhead(frac * totalDuration);
                       }}
                       onPointerUp={e => {
@@ -2298,6 +2299,7 @@ export function AudioStudioClient({
                         }
                       }}
                       onPointerCancel={e => {
+                        pendingSeekTimeRef.current = null;
                         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                           e.currentTarget.releasePointerCapture(e.pointerId);
                         }
