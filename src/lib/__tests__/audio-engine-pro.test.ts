@@ -173,3 +173,44 @@ test("transient designer uses separate fast and body envelopes for attack and su
   assert.ok(processed.left.every(Number.isFinite));
   assert.ok(processed.right.every(Number.isFinite));
 });
+
+test("FX modulation matrix connects LFO, envelope and audio sources to real FX parameters", () => {
+  const started: number[] = [];
+  let connections = 0;
+  const makeNode = () => ({
+    gain: { value: 0 },
+    delayTime: { value: 0 },
+    frequency: { value: 0 },
+    pan: { value: 0 },
+    offset: {
+      value: 0,
+      setValueAtTime: () => undefined,
+      linearRampToValueAtTime: () => undefined,
+      setTargetAtTime: () => undefined
+    },
+    connect: (_destination: unknown) => { connections++; },
+    start: (time = 0) => { started.push(time); }
+  });
+  const context = {
+    createGain: () => makeNode(),
+    createDelay: () => makeNode(),
+    createOscillator: () => makeNode(),
+    createConstantSource: () => makeNode(),
+    createStereoPanner: () => makeNode()
+  } as unknown as BaseAudioContext;
+  const source = makeNode() as unknown as AudioNode;
+  const vibrato: FxSlot = {
+    id: "v", type: "vibrato", label: "Vibrato", enabled: true, mix: 0.4,
+    param1: 0.35, param2: 0.3, routingMode: "parallel", parallelMix: 0.35
+  };
+  const routes = [
+    { id: "lfo", enabled: true, source: "lfo" as const, targetSlotId: "v", targetParam: "rate" as const, amount: 0.2, rateHz: 1.2, attackMs: 10, decayMs: 100, releaseMs: 200 },
+    { id: "env", enabled: true, source: "envelope" as const, targetSlotId: "v", targetParam: "depth" as const, amount: 0.3, rateHz: 1, attackMs: 20, decayMs: 100, releaseMs: 300 },
+    { id: "audio", enabled: true, source: "audio" as const, targetSlotId: "v", targetParam: "mix" as const, amount: 0.1, rateHz: 1, attackMs: 20, decayMs: 100, releaseMs: 300 }
+  ];
+  const output = buildFxChain(context, source, [vibrato], 3.5, routes);
+  assert.ok(output);
+  assert.equal(started.length, 3); // Effect LFO, modulation LFO and envelope source.
+  assert.ok(started.every(time => time === 3.5));
+  assert.ok(connections >= 15); // Includes the parallel dry/wet split and all modulation links.
+});
