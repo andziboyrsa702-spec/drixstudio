@@ -101,7 +101,8 @@ export async function POST(request: Request) {
   try {
     const object = event.data.object;
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-      if (object.mode === "subscription") {
+      const paymentReady = object.payment_status === "paid" || object.payment_status === "no_payment_required" || event.type === "checkout.session.async_payment_succeeded";
+      if (object.mode === "subscription" && paymentReady) {
         const subscriptionId = asString(object.subscription);
         const sessionCustomer = asString(object.customer);
         const metadata = object.metadata as Record<string, unknown> | undefined;
