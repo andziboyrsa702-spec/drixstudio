@@ -25,7 +25,7 @@ Move device I/O and real-time routing out of Chromium Web Audio and into a nativ
 
 ## Current code status
 
-- The Electron-side process bridge and protocol boundary are being added in this milestone.
+- The Electron-side process bridge, typed preload API, command allowlist and fallback tests are added in this milestone.
 - The native engine executable, ASIO backend, physical I/O callback, cue mixer, insert delay compensation, shared routing graph and VST3 host are **not yet implemented by this bridge alone**.
 - The native engine must not report `ready` until it has initialized its device backend and real-time callback.
 - A missing native binary must return a clear capability-unavailable result and leave the existing Web Audio console usable.
