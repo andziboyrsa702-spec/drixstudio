@@ -1935,7 +1935,7 @@ export function AudioStudioClient({
   const spatialSlot = fxRack.find(f => f.type === "spatial_3d");
   const modulationTargetSlot = fxRack.find(slot => slot.id === fxModulation.targetSlotId);
   const modulationParams = [
-    "mix",
+    ...(!["stereo_width", "spatial_3d", "transient"].includes(modulationTargetSlot?.type ?? "") ? ["mix"] : []),
     ...(["chorus", "flanger", "phaser", "tremolo", "spectral_orbit", "vibrato", "micro_pitch"].includes(modulationTargetSlot?.type ?? "") ? ["rate", "depth"] : []),
     ...(["delay", "echo", "vibrato", "micro_pitch"].includes(modulationTargetSlot?.type ?? "") ? ["time"] : []),
     ...(["delay", "echo"].includes(modulationTargetSlot?.type ?? "") ? ["feedback"] : [])
