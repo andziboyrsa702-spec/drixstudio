@@ -195,12 +195,12 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   useEffect(() => {
     let frame = 0;
     let tick = 0;
-    const dataById = new Map<string, Float32Array>();
+    const dataById = new Map<string, Float32Array<ArrayBuffer>>();
     const draw = () => {
       tick += 1;
       const next: Record<string, number> = {};
       for (const [id, runtime] of runtimeRef.current) {
-        let data = dataById.get(id);
+        let data: Float32Array<ArrayBuffer> | undefined = dataById.get(id);
         if (!data || data.length !== runtime.analyser.fftSize) {
           data = new Float32Array(runtime.analyser.fftSize);
           dataById.set(id, data);
