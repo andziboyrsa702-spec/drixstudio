@@ -31,20 +31,25 @@ export async function POST(request: Request) {
   const { data: project } = await supabase.from("projects").select("id, name, owner_id").eq("id", projectId).maybeSingle();
   if (!project || project.owner_id !== user.id) return NextResponse.json({ error: "Only the project owner can invite collaborators." }, { status: 403 });
 
+  const { data: ownedProjects, error: ownedProjectsError } = await supabase
+    .from("projects").select("id").eq("owner_id", user.id);
+  if (ownedProjectsError) return NextResponse.json({ error: "Could not verify workspace ownership." }, { status: 500 });
+  const ownedProjectIds = (ownedProjects ?? []).map(item => item.id);
   const [{ data: subscription, error: subscriptionError }, { data: members, error: membersError }, { data: pending, error: pendingError }] = await Promise.all([
     supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
-    supabase.from("project_members").select("user_id").eq("project_id", projectId),
-    supabase.from("project_invitations").select("id, invited_email").eq("project_id", projectId).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())
+    ownedProjectIds.length ? supabase.from("project_members").select("user_id").in("project_id", ownedProjectIds) : Promise.resolve({ data: [], error: null }),
+    ownedProjectIds.length ? supabase.from("project_invitations").select("id, invited_email").in("project_id", ownedProjectIds).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()) : Promise.resolve({ data: [], error: null })
   ]);
   if (subscriptionError || membersError || pendingError) {
-    return NextResponse.json({ error: "Could not verify the project's team-seat allowance." }, { status: 500 });
+    return NextResponse.json({ error: "Could not verify the workspace team-seat allowance." }, { status: 500 });
   }
   if ((pending ?? []).some(invitation => invitation.invited_email.toLowerCase() === email)) {
     return NextResponse.json({ error: "A pending invitation already exists for this email address." }, { status: 409 });
   }
   const entitlements = getEntitlements(resolvePlanTier(subscription));
   const currentSeats = new Set([user.id, ...(members ?? []).map(member => member.user_id)]).size;
-  if (currentSeats + (pending ?? []).length >= entitlements.limits.teamSeats) {
+  const pendingSeats = new Set((pending ?? []).map(invitation => invitation.invited_email.toLowerCase())).size;
+  if (currentSeats + pendingSeats >= entitlements.limits.teamSeats) {
     return NextResponse.json({ error: `This project has reached its ${entitlements.limits.teamSeats}-seat plan limit. Upgrade the owner account to invite more collaborators.` }, { status: 409 });
   }
 
