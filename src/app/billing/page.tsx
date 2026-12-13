@@ -97,7 +97,7 @@ export default async function BillingPage() {
               <Video className="h-4 w-4 text-[#a1a1a1]" />
             </div>
             <div className="mt-2 font-mono text-[22px] font-semibold text-[#f2f2f2]">
-              {jobs?.length ?? 0}
+              {ownedJobs.length}
             </div>
             <div className="mt-2 font-mono text-[10px] text-[#707070]">
               {completedRenders} completed · {Math.ceil(renderSecondsUsed / 60)} / {activePlan.limits.renderMinutesPerMonth} render min used this month
@@ -107,6 +107,7 @@ export default async function BillingPage() {
             </div>
             <div className="mt-1 font-mono text-[10px] text-[#707070]">
               {shortsGeneratedUsed} / {activePlan.limits.shortsPerMonth} Shorts generated
+            </div>
           </div>
         </section>
 
