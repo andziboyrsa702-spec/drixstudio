@@ -34,6 +34,10 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   const [notice, setNotice] = useState("Connect an audio input to create a live channel.");
   const [refreshing, setRefreshing] = useState(false);
   const contextRef = useRef<AudioContext | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
+  const [masterLevel, setMasterLevel] = useState(1);
+  const masterLevelRef = useRef(masterLevel);
+  masterLevelRef.current = masterLevel;
   const runtimeRef = useRef<Map<string, ChannelRuntime>>(new Map());
   const channelsRef = useRef(channels);
   channelsRef.current = channels;
@@ -73,6 +77,11 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
 
   const getContext = useCallback(() => {
     if (!contextRef.current) contextRef.current = new AudioContext();
+    if (!masterGainRef.current) {
+      masterGainRef.current = contextRef.current.createGain();
+      masterGainRef.current.gain.value = masterLevelRef.current;
+      masterGainRef.current.connect(contextRef.current.destination);
+    }
     if (contextRef.current.state === "suspended") void contextRef.current.resume();
     return contextRef.current;
   }, []);
@@ -139,7 +148,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
       const recorderDestination = ctx.createMediaStreamDestination();
       source.connect(trim); trim.connect(hpf); hpf.connect(low); low.connect(mid); mid.connect(high);
       high.connect(compressor); compressor.connect(fader); fader.connect(panner);
-      panner.connect(analyser); analyser.connect(monitor); monitor.connect(ctx.destination);
+      panner.connect(analyser); analyser.connect(monitor); monitor.connect(masterGainRef.current ?? ctx.destination);
       panner.connect(recorderDestination);
       const runtime: ChannelRuntime = {
         stream, source, trim, hpf, low, mid, high, compressor, fader, panner,
@@ -215,8 +224,15 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
       runtime.stream.getTracks().forEach(track => track.stop());
     }
     runtimeRef.current.clear();
+    try { masterGainRef.current?.disconnect(); } catch { /* already disconnected */ }
+    masterGainRef.current = null;
     void contextRef.current?.close();
   }, []);
+
+  useEffect(() => {
+    const ctx = contextRef.current;
+    if (ctx && masterGainRef.current) masterGainRef.current.gain.setTargetAtTime(masterLevel, ctx.currentTime, 0.015);
+  }, [masterLevel]);
 
   const addChannel = () => {
     if (channels.length >= 16) return;
@@ -244,6 +260,11 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
           <button type="button" onClick={() => void refreshDevices()} disabled={refreshing} className="rounded border border-[#394657] px-2.5 py-1.5 text-[10px] text-[#cbd5e1] disabled:opacity-50">
             <RefreshCw className={`mr-1 inline h-3 w-3 ${refreshing ? "animate-spin" : ""}`}/> Refresh I/O
           </button>
+          <label className="flex items-center gap-2 rounded border border-[#394657] px-2 py-1 text-[9px] text-[#aab4c2]">
+            MAIN OUT
+            <input aria-label="Live input master output level" type="range" min={0} max={150} value={Math.round(masterLevel * 100)} onChange={event => setMasterLevel(Number(event.target.value) / 100)} className="studio-slider w-20"/>
+            <span className="w-8 text-right font-mono">{Math.round(masterLevel * 100)}%</span>
+          </label>
           <button type="button" onClick={addChannel} disabled={channels.length >= 16} className="rounded border border-[#8b4850] bg-[#48252b] px-2.5 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">
             <Plus className="mr-1 inline h-3 w-3"/> Add input channel
           </button>
