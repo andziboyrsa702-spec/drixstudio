@@ -4,7 +4,7 @@ import {
   analyzeSonicDna, inspectMixGuardian, reduceNoiseFromProfile, repairShortClicks,
   reduceMainsHum, processMultibandTransient, getDeliveryLoudnessTarget,
   compareReferenceMetrics, analyzeRoomImpulseResponse, suggestSignalFlow,
-  renderCueMix, validateSpeakerLayout
+  renderCueMix, validateSpeakerLayout, analyzePerformanceDna, detectResonanceCandidates, inspectAudioQuality
 } from "../audio-engineering-suite.ts";
 const tone=(hz:number,amp:number=0.4,seconds=1,rate=48000)=>{
   const n=Math.floor(seconds*rate),left=new Float32Array(n),right=new Float32Array(n);
@@ -57,4 +57,14 @@ test("independent cue render sums channels and speaker layouts report missing ch
   assert.equal(mix.left.length,a.left.length);assert.ok(mix.left.some(v=>Math.abs(v)>0));
   assert.equal(validateSpeakerLayout(["L","R"]).valid,false);
   assert.equal(validateSpeakerLayout(["L","R","C","LFE","Ls","Rs"]).valid,true);
+});
+
+test("Performance DNA and export quality inspection return bounded diagnostics",()=>{
+  const pcm=tone(220,.25);const performance=analyzePerformanceDna(pcm),quality=inspectAudioQuality(pcm,-1.2);
+  assert.ok(performance.frameCount>0);assert.ok(performance.dynamicRangeDb>=0);
+  assert.equal(quality.truePeakDbfs,-1.2);assert.equal(quality.clippedSamples,0);
+});
+test("resonance scan returns finite frequency candidates",()=>{
+  const pcm=tone(1000,.5);const candidates=detectResonanceCandidates(pcm,100,8000,32);
+  assert.ok(candidates.every(x=>Number.isFinite(x.frequencyHz)&&x.frequencyHz>0));
 });
