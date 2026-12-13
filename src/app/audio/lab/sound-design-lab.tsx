@@ -421,7 +421,7 @@ export function SoundDesignLab() {
             </div>
             <canvas ref={canvasRef} width={960} height={320} className="aspect-[3/1] w-full rounded-lg border border-[#303b4b] bg-[#090d14]" aria-label="Live audio-reactive visualizer"/>
             <div className="mt-3 flex items-center justify-between gap-2"><div className="text-[10px] text-[#8290a3]">Live spectrum, waveform, radial and particle modes</div><div className="flex gap-1.5">{recording ? <button type="button" onClick={stopRecording} className="inline-flex items-center gap-1.5 rounded bg-[#642b34] px-3 py-2 text-[10px] font-semibold text-white"><Square className="h-3 w-3"/>Stop</button> : <button type="button" onClick={() => void startRecording()} className="inline-flex items-center gap-1.5 rounded bg-[#a83c48] px-3 py-2 text-[10px] font-semibold text-white"><Radio className="h-3 w-3"/>Record WebM</button>}</div></div>
-            <p className="mt-2 text-[9px] leading-4 text-[#69778a]">Recording captures the visualizer canvas and the synthesizer's audio stream. Output is WebM; MP4 export remains part of the video render pipeline.</p>
+            <p className="mt-2 text-[9px] leading-4 text-[#69778a]">Recording captures the visualizer canvas and the synthesizer&apos;s audio stream. Output is WebM; MP4 export remains part of the video render pipeline.</p>
           </div>
         </div>
       </section>
