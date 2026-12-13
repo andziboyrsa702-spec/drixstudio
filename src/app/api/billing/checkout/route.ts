@@ -59,7 +59,8 @@ export async function POST(request: Request) {
     method: "POST",
     headers: {
       Authorization: `Bearer ${stripeKey}`,
-      "Content-Type": "application/x-www-form-urlencoded"
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Idempotency-Key": `drix-checkout-${user.id}-${tier}-${Math.floor(Date.now() / 60_000)}`
     },
     body: params.toString()
   });
