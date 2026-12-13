@@ -24,6 +24,7 @@ const {
   isSafeExternalUrl,
   isTrustedIpcFrame
 } = require("./security-policy");
+const { createAudioEngineBridge } = require("./audio-engine-bridge");
 const {
   nextRtmpRetryDelay,
   shouldRetryRtmpDestination,
@@ -42,6 +43,12 @@ let rtmpProcess = null;
 const rtmpDestinationProcesses = new Map();
 let rtmpDestinationFirstChunk = null;
 const rtmpDestinationRecentChunks = [];
+const audioEngine = createAudioEngineBridge({
+  app,
+  onStatus: status => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("drix:audio-engine-status", status);
+  }
+});
 let ndiProcess = null;
 const DESKTOP_STATE_FILE = () => path.join(app.getPath("userData"), "desktop-state.json");
 const DEFAULT_DESKTOP_STATE = { setupCompleted: false, recentWorkspaces: [], recentProjects: [], preferences: { launchAtLogin: false, checkForUpdates: true } };
@@ -423,6 +430,17 @@ handleTrustedIpc("drix:update-preferences", async (_event, updates) => {
   if (Object.prototype.hasOwnProperty.call(preferences, "launchAtLogin") && process.platform !== "linux") app.setLoginItemSettings({ openAtLogin: preferences.launchAtLogin });
   return { ok: true, state };
 });
+handleTrustedIpc("drix:audio-engine-status", async () => ({ ok: true, ...audioEngine.getStatus() }));
+handleTrustedIpc("drix:audio-engine-start", async () => audioEngine.start());
+handleTrustedIpc("drix:audio-engine-command", async (_event, command, args = {}) => {
+  const allowed = new Set(["list-devices", "open-stream", "close-stream", "set-routing", "set-channel", "load-plugin", "unload-plugin", "get-metrics"]);
+  if (typeof command !== "string" || !allowed.has(command)) return { ok: false, error: "Unsupported native audio engine command." };
+  if (!args || typeof args !== "object" || Array.isArray(args)) return { ok: false, error: "Invalid native audio engine command arguments." };
+  if (JSON.stringify(args).length > 16384) return { ok: false, error: "Native audio engine command payload is too large." };
+  return audioEngine.request(command, args);
+});
+handleTrustedIpc("drix:audio-engine-stop", async () => audioEngine.stop());
+
 handleTrustedIpc("drix:check-updates", async () => {
   if (!autoUpdater || !app.isPackaged) return { ok: false, error: "Updates are available in packaged releases." };
   try { const result = await autoUpdater.checkForUpdates(); return { ok: true, version: result?.updateInfo?.version || null }; }
@@ -1226,6 +1244,7 @@ if (!gotSingleInstanceLock) {
 }
 
 app.on("before-quit", () => {
+  void audioEngine.stop();
   if (ndiProcess) {
     try { ndiProcess.kill("SIGTERM"); } catch {}
     ndiProcess = null;
