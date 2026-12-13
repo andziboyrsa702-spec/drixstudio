@@ -802,8 +802,10 @@ export function AudioStudioClient({
       const node = micRecorderRef.current;
       const source = micSourceRef.current;
       const context = micContextRef.current;
+      try { source?.disconnect(); node?.disconnect(); micSilentGainRef.current?.disconnect(); } catch { /* already disconnected */ }
+      // Let the final render quantum's transferred PCM message reach the main thread.
+      await new Promise(resolve => setTimeout(resolve, 0));
       node?.port.close();
-      try { node?.disconnect(); source?.disconnect(); micSilentGainRef.current?.disconnect(); } catch { /* already disconnected */ }
       micStreamRef.current?.getTracks().forEach(track => track.stop());
       micRecorderRef.current = null;
       micSourceRef.current = null;
@@ -842,15 +844,20 @@ export function AudioStudioClient({
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
       });
+      micStreamRef.current = stream;
       const context = new AudioContext({ sampleRate: 48000 });
+      micContextRef.current = context;
       const loaded = await ensureAudioWorklet(context);
       if (!loaded) throw new Error("This browser does not support the DRIX PCM recording worklet.");
       await context.resume();
       const source = context.createMediaStreamSource(stream);
+      micSourceRef.current = source;
       const recorder = new AudioWorkletNode(context, "drix-pcm-recorder", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2
       });
       const silent = context.createGain();
+      micRecorderRef.current = recorder;
+      micSilentGainRef.current = silent;
       silent.gain.value = 0;
       source.connect(recorder);
       recorder.connect(silent);
@@ -1560,7 +1567,9 @@ export function AudioStudioClient({
     trackRouting,
     groupBusSettings,
     trackAutomation,
-    auxReturnSettings
+    auxReturnSettings,
+    dynamicEq,
+    fxRack
   ]);
 
   // A seek during playback must rebuild the one-shot AudioBufferSourceNodes at the
