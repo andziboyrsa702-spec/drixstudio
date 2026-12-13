@@ -15,6 +15,7 @@ This document records the operational audio path currently present on `main`. It
 - Tracks route to Master or the Vocals, Dialogue, Music and SFX group buses.
 - Group levels/mutes, per-track pre/post delay and reverb sends, auxiliary returns and sidechain ducking are represented in the live and offline software graphs.
 - The Live Input Console is a separate browser-captured hardware-input mixer; it is not a replacement for the DAW's multitrack file playback graph.
+- Audio Studio can select a browser/Chromium output device when the runtime exposes `AudioContext.setSinkId`; otherwise playback uses the system default output.
 
 ### Live processing
 - Channel EQ and compressor inserts use Web Audio filter/compressor nodes.
