@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
+import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
 import {
@@ -3374,6 +3375,12 @@ export function AudioStudioClient({
           )}
         </div>
       </div>
+      <LiveInputConsole onRecorded={(blob, name) => {
+        const extension = blob.type.includes("ogg") ? "ogg" : "webm";
+        const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
+        void handleImportLocalFile(file);
+      }} />
+
       {/* PROFESSIONAL MIXING CONSOLE — Studio One / Cubase Pro channel-strip architecture */}
       <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-[#39424f]" aria-label="Professional audio mixer">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-2.5">
@@ -3425,8 +3432,9 @@ export function AudioStudioClient({
                         : track.group === "SFX"
                           ? "#d4a04a"
                           : "#b85d66";
-                const eqActive = !eqBypass && eqBands.some(b => b.enabled && (b.type === "highpass" || b.type === "lowpass" || Math.abs(b.gain) > 0.05));
-                const dynActive = dynamics.compEnabled || dynamics.deEsserEnabled || dynamics.roomDenoise > 0;
+                const channelInsertSettings = channelProcessing[track.id] ?? DEFAULT_CHANNEL_PROCESSING;
+                const eqActive = channelInsertSettings.eqEnabled && !channelInsertSettings.bypass;
+                const dynActive = channelInsertSettings.compEnabled && !channelInsertSettings.bypass;
                 const fxActive = (channelFxRacks[track.id] ?? []).some(s => s.enabled);
                 return (
                   <div
@@ -3474,7 +3482,7 @@ export function AudioStudioClient({
                           type="button"
                           onClick={() => {
                             setActiveTrackId(track.id);
-                            setRackTab(tabId);
+                            document.getElementById("audio-channel-processing")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                           }}
                           title={`Open ${shortLabel} insert rack`}
                           className={`flex h-5 items-center justify-center gap-1 rounded-[2px] border font-mono text-[9.5px] cursor-pointer ${
@@ -3778,7 +3786,7 @@ export function AudioStudioClient({
       </section>
 
       {/* PER-CHANNEL INSERT PROCESSING */}
-      <section className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Selected channel processing">
+      <section id="audio-channel-processing" className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Selected channel processing">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div><div className="text-[12px] font-semibold text-[#e6eaf0]">Channel Processing & Automation</div><div className="text-[10px] text-[#8791a1]">Independent EQ, dynamics, FX, sends and playback automation for the selected channel</div></div>
           {activeTrack ? <span className="rounded border border-[#39424f] bg-[#111720] px-2 py-1 font-mono text-[10px] text-[#d7dfe9]">{activeTrack.name}</span> : <span className="text-[10px] text-[#8791a1]">Select a mixer channel</span>}
