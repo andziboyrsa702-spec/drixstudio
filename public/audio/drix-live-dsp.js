@@ -28,6 +28,10 @@ class DrixLiveDspProcessor extends AudioWorkletProcessor {
     this.bodyRelease = Math.exp(-1 / (sampleRate * 0.18));
     this.eqAttack = Math.exp(-1 / (sampleRate * Math.max(0.0001, (this.dynamicEq?.attackMs || 8) / 1000)));
     this.eqRelease = Math.exp(-1 / (sampleRate * Math.max(0.005, (this.dynamicEq?.releaseMs || 160) / 1000)));
+    this.gate = p.gate || null;
+    this.gateEnvelope = 0;
+    this.gateAttack = Math.exp(-1 / (sampleRate * 0.005));
+    this.gateRelease = Math.exp(-1 / (sampleRate * 0.1));
   }
   bandSample(x, state) {
     const y = state.b0 * x + state.b1 * state.zL[0] + state.b2 * state.zL[1]
@@ -88,6 +92,17 @@ class DrixLiveDspProcessor extends AudioWorkletProcessor {
         const wet = mix * parallelMix;
         l *= 1 + (gain - 1) * wet;
         r *= 1 + (gain - 1) * wet;
+      }
+      if (this.gate?.enabled) {
+        const detector = Math.max(Math.abs(l), Math.abs(r));
+        const coeff = detector > this.gateEnvelope ? this.gateAttack : this.gateRelease;
+        this.gateEnvelope = coeff * this.gateEnvelope + (1 - coeff) * detector;
+        const levelDb = db(this.gateEnvelope);
+        const thresholdDb = Math.max(-60, Math.min(-10, Number(this.gate.thresholdDb ?? -42)));
+        const floorDb = Math.max(-96, Math.min(0, Number(this.gate.rangeDb ?? -48)));
+        const reductionDb = floorDb * Math.max(0, Math.min(1, (thresholdDb - levelDb) / 18));
+        const gateGain = amp(reductionDb);
+        l *= gateGain; r *= gateGain;
       }
       leftOut[i] = l;
       if (rightOut !== leftOut) rightOut[i] = r;
