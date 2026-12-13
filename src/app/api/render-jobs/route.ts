@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
   const { data: project, error: projectError } = await supabase
     .from("projects")
-    .select("id")
+    .select("id, owner_id")
     .eq("id", projectId)
     .maybeSingle();
 
@@ -55,9 +55,9 @@ export async function POST(request: Request) {
   const { data: subscription, error: subscriptionError } = await supabase
     .from("subscriptions")
     .select("plan_tier, status")
-    .eq("user_id", user.id)
+     .eq("user_id", project.owner_id)
     .maybeSingle();
-  if (subscriptionError) return NextResponse.json({ error: "Could not verify your render entitlement." }, { status: 500 });
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render entitlement." }, { status: 500 });
   const entitlements = getEntitlements(resolvePlanTier(subscription));
   const resolution = resolveTimelineResolution(session.timeline);
   if (!canUseResolution(entitlements, resolution)) {
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   try { admin = createAdminClient(); }
   catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
   const reservation = await admin.rpc("reserve_user_usage", {
-    p_user_id: user.id,
+    p_user_id: project.owner_id,
     p_project_id: projectId,
     p_metric: "render_seconds",
     p_quantity: estimatedSeconds,
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     .single();
 
   if (insertError || !job) {
-    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", user.id);
+    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", project.owner_id);
     return NextResponse.json({
       error: insertError?.message ?? "Could not queue this export."
     }, { status: 400 });
