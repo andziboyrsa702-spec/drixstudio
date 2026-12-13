@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getEntitlements } from "@/lib/entitlements";
+import { resolvePlanTier } from "@/lib/entitlement-access";
+import { canUserEditProject } from "@/lib/server-project-access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -56,6 +60,12 @@ export async function POST(request: Request) {
   if (!UUID.test(projectId) || !UUID.test(sourceAssetId) || !Array.isArray(clips) || clips.length > 40) {
     return NextResponse.json({ error: "A valid project, source asset and up to 40 clips are required." }, { status: 400 });
   }
+  if (!(await canUserEditProject(supabase, user.id, projectId))) {
+    return NextResponse.json({ error: "Project owner or editor access is required to save Shorts candidates." }, { status: 403 });
+  }
+  const { data: project, error: projectError } = await supabase
+    .from("projects").select("owner_id").eq("id", projectId).maybeSingle();
+  if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
 
   const { data: source, error: sourceError } = await supabase
     .from("media_assets")
@@ -123,16 +133,8 @@ export async function POST(request: Request) {
     });
   }
 
-  const { data: existing, error: existingError } = await supabase
-    .from("short_clips")
-    .select("id")
-    .eq("project_id", projectId)
-    .eq("source_asset_id", sourceAssetId);
-  if (existingError) return NextResponse.json({ error: "Could not reconcile saved Shorts candidates." }, { status: 500 });
-
-  if (rows.length) {
-    const { error } = await supabase.from("short_clips").upsert(rows, { onConflict: "id" });
-    if (error) return NextResponse.json({ error: "Could not save Shorts candidates." }, { status: 400 });
+  if (new Set(rows.map(row => row.id)).size !== rows.length) {
+    return NextResponse.json({ error: "Shorts candidate IDs must be unique." }, { status: 400 });
   }
 
   const linkedIds = [...new Set(rows.flatMap(row => [row.reframe_config.logoAssetId, row.reframe_config.musicAssetId]).filter(Boolean))];
@@ -154,6 +156,44 @@ export async function POST(request: Request) {
       if (musicId && !linkedAssets?.some(asset => asset.id === musicId && asset.media_type === "audio")) {
         return NextResponse.json({ error: "The selected soundtrack must be audio in this project." }, { status: 400 });
       }
+    }
+  }
+
+  const { data: existing, error: existingError } = await supabase
+    .from("short_clips")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("source_asset_id", sourceAssetId);
+  if (existingError) return NextResponse.json({ error: "Could not reconcile saved Shorts candidates." }, { status: 500 });
+
+  const existingIds = new Set((existing ?? []).map(row => row.id));
+  const newClipCount = rows.filter(row => !existingIds.has(row.id)).length;
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions").select("plan_tier, status").eq("user_id", project.owner_id).maybeSingle();
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner's Shorts allowance." }, { status: 500 });
+  const entitlements = getEntitlements(resolvePlanTier(subscription));
+  let admin: ReturnType<typeof createAdminClient>;
+  try { admin = createAdminClient(); }
+  catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
+  let usageReservationId: string | null = null;
+  if (newClipCount > 0) {
+    const reservation = await admin.rpc("reserve_user_usage", {
+      p_user_id: project.owner_id,
+      p_project_id: projectId,
+      p_metric: "short_generated",
+      p_quantity: newClipCount,
+      p_monthly_limit: entitlements.limits.shortsPerMonth
+    });
+    if (reservation.error) return NextResponse.json({ error: "Could not reserve monthly Shorts usage." }, { status: 503 });
+    if (!reservation.data) return NextResponse.json({ error: "This would exceed the project's monthly Shorts allowance." }, { status: 429 });
+    usageReservationId = reservation.data;
+  }
+
+  if (rows.length) {
+    const { error } = await supabase.from("short_clips").upsert(rows, { onConflict: "id" });
+    if (error) {
+      if (usageReservationId) await admin.from("usage_records").delete().eq("id", usageReservationId).eq("user_id", project.owner_id);
+      return NextResponse.json({ error: "Could not save Shorts candidates." }, { status: 400 });
     }
   }
 

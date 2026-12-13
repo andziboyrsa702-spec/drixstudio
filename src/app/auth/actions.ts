@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getEntitlements } from "@/lib/entitlements";
+import { canCreateProject, canUseResolution, resolvePlanTier } from "@/lib/entitlement-access";
 import {
   DEFAULT_PROJECT_SPECS,
   encodeProjectDescription,
@@ -146,7 +148,8 @@ export async function createProject(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const summary = String(formData.get("description") ?? "").trim();
   const type = (String(formData.get("project_type") ?? "video") || "video") as ProjectType;
-  const resolution = (String(formData.get("resolution") ?? "1080p") || "1080p") as Resolution;
+  const resolutionRaw = String(formData.get("resolution") ?? "1080p");
+  const resolution = (["720p", "1080p", "1440p", "4k"].includes(resolutionRaw) ? resolutionRaw : DEFAULT_PROJECT_SPECS.resolution) as Resolution;
   const fpsRaw = Number(formData.get("fps") ?? 30);
   const fps = ([24, 25, 30, 50, 60].includes(fpsRaw) ? fpsRaw : 30) as FrameRate;
   const aspectRatio = (String(formData.get("aspect_ratio") ?? "16:9") || "16:9") as AspectRatio;
@@ -183,6 +186,20 @@ export async function createProject(formData: FormData) {
 
   const projectId = recentDuplicate?.id ?? crypto.randomUUID();
   if (!recentDuplicate) {
+    const [{ data: subscription, error: subscriptionError }, { count: projectCount, error: countError }] = await Promise.all([
+      supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+      supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id)
+    ]);
+    if (subscriptionError || countError) {
+      redirect("/projects?error=Could%20not%20verify%20your%20project%20entitlements");
+    }
+    const entitlements = getEntitlements(resolvePlanTier(subscription));
+    if (!canCreateProject(entitlements, projectCount ?? 0)) {
+      redirect("/projects?error=Your%20current%20plan%20has%20reached%20its%20project%20limit");
+    }
+    if (!canUseResolution(entitlements, resolution)) {
+      redirect("/projects?error=Your%20current%20plan%20does%20not%20include%20that%20export%20resolution");
+    }
     const { error } = await supabase.from("projects").insert({
       id: projectId,
       name,
@@ -258,6 +275,14 @@ export async function duplicateProject(formData: FormData) {
     .maybeSingle();
 
   if (!source) return;
+
+  const [{ data: subscription, error: subscriptionError }, { count: projectCount, error: countError }] = await Promise.all([
+    supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+    supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id)
+  ]);
+  if (subscriptionError || countError) redirect("/projects?error=Could%20not%20verify%20your%20project%20entitlements");
+  const entitlements = getEntitlements(resolvePlanTier(subscription));
+  if (!canCreateProject(entitlements, projectCount ?? 0)) redirect("/projects?error=Your%20current%20plan%20has%20reached%20its%20project%20limit");
 
   const newId = crypto.randomUUID();
   const copyName = `${source.name} (Copy)`.slice(0, 120);

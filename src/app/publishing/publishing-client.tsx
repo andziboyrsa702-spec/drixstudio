@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   CheckCircle2,
@@ -27,10 +27,12 @@ type PlatformStatus = {
   id: string;
   name: string;
   configured: boolean;
+  planAllowed: boolean;
   requiredEnv: string;
   uploadUrl: string;
   formatNotes: string;
 };
+type ConnectedAccount = { platform: string; accountId: string; accountName: string; expiresAt: string | null };
 
 export function PublishingClient({
   exportsList,
@@ -48,9 +50,52 @@ export function PublishingClient({
   const [scheduleAt, setScheduleAt] = useState("");
   const [copied, setCopied] = useState(false);
   const [capturedThumbUrl, setCapturedThumbUrl] = useState<string | null>(null);
+  const [connections, setConnections] = useState<ConnectedAccount[]>([]);
+  const [connectionLoadError, setConnectionLoadError] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState("");
+  const [publishedUrl, setPublishedUrl] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/publishing/connections", { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Connected account status is unavailable.");
+        return response.json() as Promise<{ connections?: ConnectedAccount[] }>;
+      })
+      .then(data => { if (active) setConnections(data.connections ?? []); })
+      .catch(() => { if (active) setConnectionLoadError("Could not refresh connected account status."); });
+    return () => { active = false; };
+  }, []);
 
   const selectedExport =
     exportsList.find(e => e.id === selectedExportId) ?? exportsList[0] ?? null;
+
+  async function publishToYouTube() {
+    if (!selectedExport || !platforms.find(platform => platform.id === "youtube")?.planAllowed || !connections.some(connection => connection.platform === "youtube")) return;
+    setPublishing(true);
+    setPublishError("");
+    setPublishedUrl("");
+    try {
+      const response = await fetch("/api/publishing/youtube", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exportId: selectedExport.id,
+          title: title.trim(),
+          description: [description.trim(), hashtags.trim()].filter(Boolean).join("\n\n"),
+          visibility
+        })
+      });
+      const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
+      if (!response.ok || !result.url) throw new Error(result.error || "YouTube publishing failed.");
+      setPublishedUrl(result.url);
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : "YouTube publishing failed.");
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   function buildMetadataKit() {
     return [
@@ -115,7 +160,9 @@ export function PublishingClient({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {platforms.map(p => (
+          {platforms.map(p => {
+            const connected = connections.find(item => item.platform === p.id);
+            return (
             <div
               key={p.id}
               className="flex flex-col justify-between rounded-md border border-[#2c3442] bg-[#202530] p-3.5"
@@ -127,11 +174,13 @@ export function PublishingClient({
                     {p.name}
                   </span>
                   <span className="rounded border border-[#333333] bg-[#272e3c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
-                    {p.configured ? "OAUTH READY" : "MANUAL"}
+                    {connected ? "CONNECTED" : !p.planAllowed ? "UPGRADE REQUIRED" : p.configured ? "OAUTH CONFIGURED" : "MANUAL"}
                   </span>
                 </div>
                 <p className="mt-2 text-[11.5px] text-[#8a8a8a]">{p.formatNotes}</p>
-                {!p.configured && (
+                {connected && <p className="mt-2 text-[10px] text-emerald-300">Connected as {connected.accountName}</p>}
+                {!p.planAllowed && p.id === "youtube" && <a href="/billing" className="mt-2 inline-flex text-[10px] text-[#c7d2fe] underline">Upgrade to Creator for direct publishing</a>}
+                {!connected && !p.configured && p.planAllowed && (
                   <p className="mt-2 font-mono text-[10px] text-[#707070]">
                     Env: {p.requiredEnv}
                   </p>
@@ -143,7 +192,7 @@ export function PublishingClient({
                     href={`/api/publishing/oauth?platform=${p.id}`}
                     className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#b83b44] text-[11px] font-medium text-white hover:bg-[#ca4a53]"
                   >
-                    Connect OAuth
+                    {connected ? "Reconnect YouTube" : "Connect YouTube"}
                   </a>
                 )}
                 <a
@@ -156,8 +205,10 @@ export function PublishingClient({
                 </a>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
+        {connectionLoadError && <p className="mt-2 text-[10px] text-amber-300">{connectionLoadError}</p>}
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
@@ -337,6 +388,29 @@ export function PublishingClient({
                 className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
               />
             </label>
+          </div>
+
+          <div className="border-t border-[#272e3b] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-white">Direct YouTube publishing</p>
+                <p className="mt-1 text-[10px] text-[#818b9a]">
+                  {connections.some(connection => connection.platform === "youtube") && platforms.find(platform => platform.id === "youtube")?.planAllowed
+                    ? "Upload the selected completed MP4 using the connected channel."
+                    : "Connect a YouTube channel above to enable direct publishing."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void publishToYouTube()}
+                disabled={publishing || !selectedExport || !platforms.find(platform => platform.id === "youtube")?.planAllowed || !connections.some(connection => connection.platform === "youtube")}
+                className="inline-flex h-9 items-center justify-center rounded bg-[#b83b44] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {publishing ? "Uploading to YouTube…" : "Publish to YouTube"}
+              </button>
+            </div>
+            {publishError && <p role="alert" className="mt-3 text-[11px] text-rose-300">{publishError}</p>}
+            {publishedUrl && <a href={publishedUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-[11px] text-emerald-300 underline">Open published YouTube video</a>}
           </div>
         </section>
       </div>

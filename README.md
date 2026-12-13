@@ -18,7 +18,7 @@ Professional video editing, podcast production, audio engineering, short-form re
 6. **Shorts Factory (`/shorts`)** — Full-recording transcription and explainable transcript-based highlight ranking, 5/10/20 candidate generation, persisted candidate review and autosave, editable diarized captions with SRT export, `9:16`/`4:5`/`1:1`/`16:9` reframing, per-clip brand watermark and music mix, and approved-only FFmpeg worker rendering.
 7. **Brand Library (`/brand`)** — Transparent PNG/WebP logo management with alpha checkerboard verification, brand palette profiles, watermark placement and broadcast lower-third preview.
 8. **Media Library (`/media`)** — Drag-and-drop multi-file uploader with validation and cancellation, Grid/List views, search & filtering, inline Video/Audio/Alpha-Image preview inspector, asset rename and deletion.
-9. **Publishing Centre (`/publishing`)** — Validated MP4 master deliverables, official OAuth environment readiness status (YouTube, TikTok, Instagram, Facebook — zero simulated uploads) and downloadable release metadata kits.
+9. **Publishing Centre (`/publishing`)** — Validated MP4 master deliverables, YouTube PKCE account connection and resumable upload flow when configured. TikTok, Instagram and Facebook remain manual-upload workflows.
 10. **Templates (`/templates`)** — One-click creation of pre-configured production sequences.
 11. **Team Workspace (`/team`)** — Project ownership, RLS role permissions matrix (`Owner`, `Editor`, `Viewer`) and pipeline activity feed.
 12. **Settings (`/settings`)** — Operator profile editing (`profiles`) and infrastructure diagnostics.
@@ -26,7 +26,7 @@ Professional video editing, podcast production, audio engineering, short-form re
 
 ## Local Setup
 
-1. Install Node.js 20.9+.
+1. Install Node.js 22.13 or newer (required by the current Electron rebuild toolchain).
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local` and configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 4. Push database migrations (`001`–`012`) via Supabase CLI:
@@ -45,5 +45,5 @@ Professional video editing, podcast production, audio engineering, short-form re
 
 - **Direct Social API Publishing:** Configure `YOUTUBE_CLIENT_ID`/`SECRET`, `TIKTOK_CLIENT_KEY`/`SECRET`, `META_APP_ID`/`SECRET`.
 - **Automated Cloud Speech-to-Text & Diarization:** Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` on backend worker endpoints.
-- **Stripe Subscription Checkout:** Configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
-- **Resumable >100 MB Uploads:** Wire TUS resumable uploads to Supabase Storage for multi-gigabyte raw cinema files.
+- **Stripe billing:** The production-readiness branch adds signed webhook processing and server-configured price mapping. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_CREATOR`, `STRIPE_PRICE_ID_PROFESSIONAL`, and `STRIPE_PRICE_ID_STUDIO`; apply the new migration and complete Stripe test-mode delivery before enabling paid plans.
+- **Large media uploads:** TUS resumable uploads are already integrated for files at or above 18 MB, with a 2 GB per-file limit. Larger cinema originals need a separately designed multipart/object-storage workflow.

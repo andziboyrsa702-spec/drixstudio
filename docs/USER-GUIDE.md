@@ -71,7 +71,7 @@ NDI output requires the supported native sender helper and the official NDI runt
 
 Prepare the MP4 master and release metadata. Connect accounts only through official OAuth sign-in. Check the provider readiness status and verify the destination after publishing.
 
-Provider integrations differ. The current documented direct video publishing path supports YouTube for completed cloud render jobs. Other provider connections may be present without a complete upload implementation. Never interpret a connected account as proof that every platform is ready for automatic publishing.
+YouTube account linking is implemented on the production-readiness branch using PKCE and encrypted server-side token storage. It requires the YouTube OAuth client, Supabase server secret and token-encryption key, plus the social-connections migration. TikTok, Instagram and Facebook direct publishing remain unavailable; use their manual upload links. Verify the connected channel name before publishing.
 
 ## 11. Team Workspace
 

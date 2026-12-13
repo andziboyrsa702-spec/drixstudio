@@ -4,27 +4,50 @@ import { StudioShell } from "@/components/studio-shell";
 import { ENTITLEMENTS, getEntitlements, type PlanTier } from "@/lib/entitlements";
 import { formatBytes } from "@/lib/timecode";
 import { UpgradeButton } from "./upgrade-button";
+import { BillingPortalButton } from "./portal-button";
 
 export default async function BillingPage() {
   const { supabase, user, displayName } = await requireStudioUser();
 
-  const [{ data: projects }, { data: media }, { data: jobs }] = await Promise.all([
-    supabase.from("projects").select("id"),
-    supabase.from("media_assets").select("size_bytes"),
-    supabase.from("render_jobs").select("id, status, output_size_bytes")
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [{ data: projects }, { data: media }, { data: jobs }, { data: subscription }, { data: usage }] = await Promise.all([
+    supabase.from("projects").select("id").eq("owner_id", user.id),
+    supabase.from("media_assets").select("size_bytes, project_id"),
+    supabase.from("render_jobs").select("id, project_id, status, output_size_bytes"),
+    supabase.from("subscriptions").select("plan_tier, status, stripe_customer_id, current_period_end").eq("user_id", user.id).maybeSingle(),
+    supabase.from("usage_records").select("metric, quantity").eq("user_id", user.id).gte("created_at", monthStart.toISOString())
   ]);
 
-  const currentTier: PlanTier = "starter";
+  const subscriptionIsActive = subscription?.status === "active" || subscription?.status === "trialing";
+  const allowedTiers: PlanTier[] = ["starter", "creator", "professional", "studio"];
+  const storedTier = allowedTiers.includes(subscription?.plan_tier as PlanTier)
+    ? subscription?.plan_tier as PlanTier
+    : "starter";
+  const currentTier: PlanTier = subscriptionIsActive ? storedTier : "starter";
   const activePlan = getEntitlements(currentTier);
 
-  const projectCount = projects?.length ?? 0;
-  const mediaBytes = (media ?? []).reduce((sum, m) => sum + (m.size_bytes ?? 0), 0);
-  const exportBytes = (jobs ?? []).reduce((sum, j) => sum + (j.output_size_bytes ?? 0), 0);
+  const ownedProjectIds = new Set((projects ?? []).map(project => project.id));
+  const projectCount = ownedProjectIds.size;
+  const mediaBytes = (media ?? []).filter(item => ownedProjectIds.has(item.project_id)).reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+  const ownedJobs = (jobs ?? []).filter(job => ownedProjectIds.has(job.project_id));
+  const exportBytes = ownedJobs.reduce((sum, job) => sum + (job.output_size_bytes ?? 0), 0);
   const totalBytes = mediaBytes + exportBytes;
   const storagePct = Math.min(100, Math.round((totalBytes / activePlan.limits.storageBytes) * 100));
-  const completedRenders = (jobs ?? []).filter(j => j.status === "succeeded").length;
+  const completedRenders = ownedJobs.filter(job => job.status === "succeeded").length;
+  const renderSecondsUsed = (usage ?? []).filter(item => item.metric === "render_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+  const transcriptionSecondsUsed = (usage ?? []).filter(item => item.metric === "transcription_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+  const shortsGeneratedUsed = (usage ?? []).filter(item => item.metric === "short_generated").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
 
-  const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
+  const stripeConfigured = Boolean(
+    process.env.STRIPE_SECRET_KEY &&
+    process.env.STRIPE_WEBHOOK_SECRET &&
+    process.env.STRIPE_PRICE_ID_CREATOR &&
+    process.env.STRIPE_PRICE_ID_PROFESSIONAL &&
+    process.env.STRIPE_PRICE_ID_STUDIO &&
+    (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
+  );
 
   return (
     <StudioShell
@@ -74,10 +97,16 @@ export default async function BillingPage() {
               <Video className="h-4 w-4 text-[#a1a1a1]" />
             </div>
             <div className="mt-2 font-mono text-[22px] font-semibold text-[#f2f2f2]">
-              {jobs?.length ?? 0}
+              {ownedJobs.length}
             </div>
             <div className="mt-2 font-mono text-[10px] text-[#707070]">
-              {completedRenders} completed · {activePlan.limits.renderMinutesPerMonth} min/mo allowance
+              {completedRenders} completed · {Math.ceil(renderSecondsUsed / 60)} / {activePlan.limits.renderMinutesPerMonth} render min used this month
+            </div>
+            <div className="mt-1 font-mono text-[10px] text-[#707070]">
+              {Math.ceil(transcriptionSecondsUsed / 60)} / {activePlan.limits.transcriptionMinutesPerMonth} transcription min used
+            </div>
+            <div className="mt-1 font-mono text-[10px] text-[#707070]">
+              {shortsGeneratedUsed} / {activePlan.limits.shortsPerMonth} Shorts generated
             </div>
           </div>
         </section>
@@ -96,9 +125,17 @@ export default async function BillingPage() {
             <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#222834] px-2.5 py-1 font-mono text-[10px] text-[#9a9a9a]">
               <CreditCard className="h-3.5 w-3.5 text-[#f2f2f2]" />
               {stripeConfigured
-                ? "STRIPE CHECKOUT CONNECTED"
-                : "SET STRIPE_SECRET_KEY TO ENABLE CHECKOUT"}
+                ? "STRIPE BILLING CONFIGURED"
+                : "BILLING SETUP INCOMPLETE"}
             </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {subscriptionIsActive && subscription?.current_period_end && (
+                <span className="text-[10px] text-[#8a8a8a]">
+                  Renews / ends {new Date(subscription.current_period_end).toLocaleDateString()}
+                </span>
+              )}
+              <BillingPortalButton enabled={Boolean(process.env.STRIPE_SECRET_KEY && subscription?.stripe_customer_id)} />
+            </div>
           </div>
 
           <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4">
@@ -156,7 +193,7 @@ export default async function BillingPage() {
                     tier={plan.id}
                     planName={plan.name}
                     isCurrent={isCurrent}
-                    stripeConfigured={stripeConfigured}
+                    stripeConfigured={stripeConfigured} hasActiveSubscription={subscriptionIsActive}
                   />
                 </div>
               );

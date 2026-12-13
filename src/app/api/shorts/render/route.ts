@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getEntitlements } from "@/lib/entitlements";
+import { canUseResolution, resolvePlanTier } from "@/lib/entitlement-access";
 import { COLOR_PRESETS, DEFAULT_CLIP_AUDIO, DEFAULT_COLOR_GRADE } from "@/lib/types";
+import { canUserEditProject } from "@/lib/server-project-access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -18,6 +22,12 @@ export async function POST(request: Request) {
   if (!UUID.test(projectId) || !UUID.test(clipId)) {
     return NextResponse.json({ error: "Valid project and candidate IDs are required." }, { status: 400 });
   }
+  if (!(await canUserEditProject(supabase, user.id, projectId))) {
+    return NextResponse.json({ error: "Project owner or editor access is required to render Shorts." }, { status: 403 });
+  }
+  const { data: project, error: projectError } = await supabase
+    .from("projects").select("owner_id").eq("id", projectId).maybeSingle();
+  if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
 
   const { data: clip, error: clipError } = await supabase
     .from("short_clips")
@@ -78,6 +88,29 @@ export async function POST(request: Request) {
   }
 
   const clipDuration = clip.end_seconds - clip.start_seconds;
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_tier, status")
+     .eq("user_id", project.owner_id)
+    .maybeSingle();
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render entitlement." }, { status: 500 });
+  const entitlements = getEntitlements(resolvePlanTier(subscription));
+  if (!canUseResolution(entitlements, "1080p")) {
+    return NextResponse.json({ error: "Your current plan does not include 1080p Shorts exports." }, { status: 403 });
+  }
+  let admin: ReturnType<typeof createAdminClient>;
+  try { admin = createAdminClient(); }
+  catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
+  const reservation = await admin.rpc("reserve_user_usage", {
+    p_user_id: project.owner_id,
+    p_project_id: projectId,
+    p_metric: "render_seconds",
+    p_quantity: Math.ceil(clipDuration),
+    p_monthly_limit: entitlements.limits.renderMinutesPerMonth * 60
+  });
+  if (reservation.error) return NextResponse.json({ error: "Could not reserve monthly render usage." }, { status: 503 });
+  if (!reservation.data) return NextResponse.json({ error: "This Short would exceed your plan's monthly render allowance." }, { status: 429 });
+
   const overlays = logoAssetId ? [{
     assetId: logoAssetId,
     startTime: 0,
@@ -137,7 +170,10 @@ export async function POST(request: Request) {
     .insert({ project_id: projectId, created_by: user.id, input_timeline: timeline })
     .select("id, status, created_at")
     .single();
-  if (jobError || !job) return NextResponse.json({ error: "Could not queue this Short for rendering." }, { status: 400 });
+  if (jobError || !job) {
+    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", project.owner_id);
+    return NextResponse.json({ error: "Could not queue this Short for rendering." }, { status: 400 });
+  }
 
   const { error: linkError } = await supabase
     .from("short_clips")

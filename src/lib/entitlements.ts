@@ -11,6 +11,7 @@ export type PlanEntitlements = {
     maxExportResolution: "720p" | "1080p" | "1440p" | "4k";
     renderMinutesPerMonth: number;
     transcriptionMinutesPerMonth: number;
+    shortsPerMonth: number;
     teamSeats: number;
   };
   capabilities: {
@@ -38,6 +39,7 @@ export const ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
       maxExportResolution: "1080p",
       renderMinutesPerMonth: 60,
       transcriptionMinutesPerMonth: 30,
+      shortsPerMonth: 10,
       teamSeats: 1
     },
     capabilities: {
@@ -61,6 +63,7 @@ export const ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
       maxExportResolution: "1440p",
       renderMinutesPerMonth: 300,
       transcriptionMinutesPerMonth: 300,
+      shortsPerMonth: 50,
       teamSeats: 2
     },
     capabilities: {
@@ -84,6 +87,7 @@ export const ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
       maxExportResolution: "4k",
       renderMinutesPerMonth: 1200,
       transcriptionMinutesPerMonth: 1000,
+      shortsPerMonth: 200,
       teamSeats: 5
     },
     capabilities: {
@@ -107,6 +111,7 @@ export const ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
       maxExportResolution: "4k",
       renderMinutesPerMonth: 5000,
       transcriptionMinutesPerMonth: 4000,
+      shortsPerMonth: 1000,
       teamSeats: 25
     },
     capabilities: {

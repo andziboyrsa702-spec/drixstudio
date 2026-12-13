@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { canUserEditProject } from "@/lib/server-project-access";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getEntitlements } from "@/lib/entitlements";
+import { resolvePlanTier } from "@/lib/entitlement-access";
 
 type Utterance = {
   id: string;
@@ -31,6 +35,12 @@ export async function POST(request: Request) {
   if (!projectId || !assetId) {
     return NextResponse.json({ error: "projectId and assetId are required." }, { status: 400 });
   }
+  if (!(await canUserEditProject(supabase, user.id, projectId))) {
+    return NextResponse.json({ error: "Project owner or editor access is required for paid transcription." }, { status: 403 });
+  }
+  const { data: project, error: projectError } = await supabase
+    .from("projects").select("owner_id").eq("id", projectId).maybeSingle();
+  if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
 
   const deepgramKey = process.env.DEEPGRAM_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
@@ -48,7 +58,7 @@ export async function POST(request: Request) {
 
   const { data: asset, error: assetError } = await supabase
     .from("media_assets")
-    .select("id, project_id, object_path, original_filename, mime_type")
+    .select("id, project_id, object_path, original_filename, mime_type, duration_ms")
     .eq("id", assetId)
     .eq("project_id", projectId)
     .maybeSingle();
@@ -56,11 +66,39 @@ export async function POST(request: Request) {
   if (assetError || !asset) {
     return NextResponse.json({ error: "Media asset not found or access denied." }, { status: 404 });
   }
+  const durationSeconds = typeof asset.duration_ms === "number" ? Math.ceil(asset.duration_ms / 1000) : 0;
+  if (durationSeconds <= 0) {
+    return NextResponse.json({ error: "This asset has no verified duration metadata. Re-upload it through Media Library to enable accurate transcription metering." }, { status: 422 });
+  }
+
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_tier, status")
+     .eq("user_id", project.owner_id)
+    .maybeSingle();
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner transcription entitlement." }, { status: 500 });
+  const entitlements = getEntitlements(resolvePlanTier(subscription));
+  let admin: ReturnType<typeof createAdminClient>;
+  try { admin = createAdminClient(); }
+  catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
+  const reservation = await admin.rpc("reserve_user_usage", {
+    p_user_id: project.owner_id,
+    p_project_id: projectId,
+    p_metric: "transcription_seconds",
+    p_quantity: durationSeconds,
+    p_monthly_limit: entitlements.limits.transcriptionMinutesPerMonth * 60
+  });
+  if (reservation.error) return NextResponse.json({ error: "Could not reserve monthly transcription usage." }, { status: 503 });
+  if (!reservation.data) return NextResponse.json({ error: "This transcription would exceed your plan's monthly allowance." }, { status: 429 });
+  const releaseReservation = async () => {
+    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", project.owner_id);
+  };
 
   const { data: signed, error: signErr } = await supabase.storage
     .from("project-media")
     .createSignedUrl(asset.object_path, 300);
   if (signErr || !signed?.signedUrl) {
+    await releaseReservation();
     return NextResponse.json({ error: "Could not access private media object." }, { status: 500 });
   }
 
@@ -79,6 +117,7 @@ export async function POST(request: Request) {
       );
       if (!dgRes.ok) {
         const detail = (await dgRes.text()).slice(0, 300);
+        await releaseReservation();
         return NextResponse.json({ error: `Deepgram error: ${detail}` }, { status: 502 });
       }
       const dgJson = (await dgRes.json()) as {
@@ -104,6 +143,7 @@ export async function POST(request: Request) {
     // Fallback: OpenAI Whisper API
     const mediaRes = await fetch(signed.signedUrl);
     if (!mediaRes.ok) {
+      await releaseReservation();
       return NextResponse.json({ error: "Failed to stream media for transcription." }, { status: 502 });
     }
     const blob = await mediaRes.blob();
@@ -119,6 +159,7 @@ export async function POST(request: Request) {
     });
     if (!oaiRes.ok) {
       const detail = (await oaiRes.text()).slice(0, 300);
+      await releaseReservation();
       return NextResponse.json({ error: `OpenAI Whisper error: ${detail}` }, { status: 502 });
     }
     const oaiJson = (await oaiRes.json()) as {
@@ -133,6 +174,7 @@ export async function POST(request: Request) {
     }));
     return NextResponse.json({ provider: "openai", captions });
   } catch (err) {
+    await releaseReservation();
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Transcription request failed." },
       { status: 500 }
