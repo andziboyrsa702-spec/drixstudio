@@ -34,6 +34,7 @@
       "preload.js",
       "security-policy.js",
       "rtmp-retry.js",
+      "audio-engine-bridge.js",
       "splash.html",
       "package.json"
     ],
