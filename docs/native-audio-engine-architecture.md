@@ -25,11 +25,25 @@ Move device I/O and real-time routing out of Chromium Web Audio and into a nativ
 
 ## Current code status
 
-- The Electron-side process bridge, typed preload API, command allowlist and fallback tests are added in this milestone.
-- The native engine executable, ASIO backend, physical I/O callback, cue mixer, insert delay compensation, shared routing graph and VST3 host are **not yet implemented by this bridge alone**.
+- The Electron-side process bridge, typed preload API, command allowlist and fallback tests are added.
+- A C++17 native process is now implemented with RtAudio 6.0.1 and a pinned JSON protocol dependency.
+- The first native process increment enumerates compiled APIs and physical device channel counts, opens actual input/output or duplex streams, selects separate input/output devices and channel offsets, applies an atomic physical input-to-output gain matrix, and reports driver-reported latency plus callback/xrun metrics.
+- Audio Studio now has a desktop-only Native Hardware I/O panel for engine lifecycle, physical device selection, stream configuration, routing and metrics.
+- Windows packaging scripts build the native process and include its executable in the Electron resources.
+- The native engine executable and WASAPI physical-I/O callback are implemented. ASIO compilation is opt-in pending the project's Steinberg licensing decision.
+- Independent cue mixes, external insert delay compensation, shared DAW/live routing graph and VST3 hosting are **not yet implemented**.
 - The native engine must not report `ready` until it has initialized its device backend and real-time callback.
 - A missing native binary must return a clear capability-unavailable result and leave the existing Web Audio console usable.
 - Hardware tests require a Windows machine, an ASIO-capable interface and its vendor driver. Plugin-host tests additionally require redistributable test plugins and the local VST3 SDK.
+
+## Native engine implementation details
+
+- RtAudio is pinned to 6.0.1; nlohmann/json is pinned to 3.12.0.
+- WASAPI is enabled by default. ASIO is an explicit CMake option and a separate packaging script.
+- The callback uses a fixed 64×64 atomic gain matrix, writes silence before processing, sums selected physical inputs to physical outputs, and clamps the output to the normalized float range.
+- Device and channel selections are validated against the selected driver's reported physical channel counts before opening the stream.
+- The callback records callback duration, driver over/underflow flags and deadline overruns without allocating or taking a mutex in the callback.
+- The first native UI exposes actual physical device IDs, channel counts, start-channel offsets, sample rate, buffer size and per-route gain.
 
 ## JSON-lines protocol
 
@@ -41,4 +55,4 @@ Startup event: `{"type":"ready","message":"..."}\n`
 
 Status event: `{"type":"status","status":"...","message":"..."}\n`
 
-Supported commands are versioned by the native engine. The bridge rejects no command on behalf of the engine; the native process must validate every command and all device/channel indices.
+Implemented commands: `list-devices`, `open-stream`, `close-stream`, `set-routing`, `get-metrics` and `shutdown`. The bridge still allows future command names, but the native process returns an explicit unsupported-command response until each feature is implemented and tested.
