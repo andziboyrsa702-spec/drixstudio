@@ -33,6 +33,7 @@ import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor"
 import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
+import { SonicField3D } from "@/components/audio/sonic-field-3d";
 import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
 import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
@@ -315,6 +316,8 @@ export function AudioStudioClient({
   const [metronomeOn, setMetronomeOn] = useState(false);
   const [bpm, setBpm] = useState(120);
   const [playhead, setPlayhead] = useState(0);
+  const pendingSeekResumeRef = useRef(false);
+  const pendingSeekTimeRef = useRef<number | null>(null);
   const [arrangementMarkers, setArrangementMarkers] = useState<{id:string;name:string;time:number}[]>([]);
   const [markerName,setMarkerName]=useState("Verse");
   const [compIn,setCompIn]=useState(0);
@@ -1432,6 +1435,24 @@ export function AudioStudioClient({
     auxReturnSettings
   ]);
 
+  // A seek during playback must rebuild the one-shot AudioBufferSourceNodes at the
+  // requested timeline offset. Updating React playhead state alone only moved the UI.
+  const seekToPlayhead = useCallback((target: number) => {
+    const safeTarget = Math.max(0, Math.min(totalDuration, target));
+    const resume = playing;
+    pendingSeekResumeRef.current = resume;
+    pendingSeekTimeRef.current = null;
+    if (resume) stopPlayback();
+    setPlayhead(safeTarget);
+    if (!resume) pendingSeekResumeRef.current = false;
+  }, [playing, stopPlayback, totalDuration]);
+
+  useEffect(() => {
+    if (!pendingSeekResumeRef.current || playing) return;
+    pendingSeekResumeRef.current = false;
+    void handleTogglePlay();
+  }, [playing, playhead, handleTogglePlay]);
+
   // REAL-TIME LIVE DSP HOT-SWAP: only runs when the user changes an EQ/Dynamics/FX/Master control while playing
   useEffect(() => {
     if (!playing || !audioCtxRef.current || !mixBusRef.current || !meterTapRef.current) return;
@@ -2261,6 +2282,7 @@ export function AudioStudioClient({
                         e.currentTarget.setPointerCapture(e.pointerId);
                         const rect = e.currentTarget.getBoundingClientRect();
                         const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                        pendingSeekTimeRef.current = frac * totalDuration;
                         setPlayhead(frac * totalDuration);
                       }}
                       onPointerMove={e => {
@@ -2270,6 +2292,7 @@ export function AudioStudioClient({
                         setPlayhead(frac * totalDuration);
                       }}
                       onPointerUp={e => {
+                        if (pendingSeekTimeRef.current !== null) seekToPlayhead(pendingSeekTimeRef.current);
                         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                           e.currentTarget.releasePointerCapture(e.pointerId);
                         }
@@ -2284,16 +2307,16 @@ export function AudioStudioClient({
                         const step = e.shiftKey ? 5 : 1;
                         if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
                           e.preventDefault();
-                          setPlayhead(current => Math.max(0, current - step));
+                          seekToPlayhead(Math.max(0, playhead - step));
                         } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
                           e.preventDefault();
-                          setPlayhead(current => Math.min(totalDuration, current + step));
+                          seekToPlayhead(Math.min(totalDuration, playhead + step));
                         } else if (e.key === "Home") {
                           e.preventDefault();
-                          setPlayhead(0);
+                          seekToPlayhead(0);
                         } else if (e.key === "End") {
                           e.preventDefault();
-                          setPlayhead(totalDuration);
+                          seekToPlayhead(totalDuration);
                         }
                       }}
                       className="studio-well relative h-16 w-full touch-none cursor-ew-resize overflow-hidden rounded border border-[#2c3442] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
@@ -2397,7 +2420,7 @@ export function AudioStudioClient({
         </div>
         <div className="grid gap-3 p-3 xl:grid-cols-2">
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Arrangement Markers</strong><span className="text-[10px] text-[#8794a7]">{arrangementMarkers.length} MARKERS</span></div>
-            {arrangementMarkers.length===0?<p className="text-[11px] text-[#7f8998]">Add named Intro, Verse, Chorus, Bridge and Outro locations.</p>:<div className="flex flex-wrap gap-1.5">{arrangementMarkers.map(m=><div key={m.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#151b24] px-2 py-1"><button type="button" onClick={()=>{stopPlayback();setPlayhead(m.time);}} className="text-[10px] text-[#dce4ef]">{m.name} · {formatDuration(m.time)}</button><button type="button" onClick={()=>setArrangementMarkers(v=>v.filter(x=>x.id!==m.id))} className="text-[#8b95a5]">×</button></div>)}</div>}
+            {arrangementMarkers.length===0?<p className="text-[11px] text-[#7f8998]">Add named Intro, Verse, Chorus, Bridge and Outro locations.</p>:<div className="flex flex-wrap gap-1.5">{arrangementMarkers.map(m=><div key={m.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#151b24] px-2 py-1"><button type="button" onClick={()=>seekToPlayhead(m.time)} className="text-[10px] text-[#dce4ef]">{m.name} · {formatDuration(m.time)}</button><button type="button" onClick={()=>setArrangementMarkers(v=>v.filter(x=>x.id!==m.id))} className="text-[#8b95a5]">×</button></div>)}</div>}
           </div>
           <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Vocal Take Comping</strong><span className="text-[10px] text-[#8794a7]">REGION ASSEMBLY</span></div>
             <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#8e99aa]">In · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compIn} onChange={e=>setCompIn(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-white"/></label><label className="text-[10px] text-[#8e99aa]">Out · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compOut} onChange={e=>setCompOut(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-white"/></label></div>
@@ -3388,6 +3411,7 @@ export function AudioStudioClient({
         </div>
       </div>
       <NativeAudioEnginePanel />
+      <SonicField3D tracks={tracks} />
       <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
       <SignalPathAutopilot tracks={signalPathTracks} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
       <Vst3SubstitutionPanel />
