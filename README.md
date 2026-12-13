@@ -29,7 +29,7 @@ Professional video editing, podcast production, audio engineering, short-form re
 1. Install Node.js 20.9+.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local` and configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-4. Push database migrations (`001`–`012`) via Supabase CLI:
+4. Push database migrations (`001`–`013`) via Supabase CLI:
    `supabase link --project-ref YOUR_PROJECT_REF`
    `supabase db push`
 5. Start locally with `npm run dev`.
