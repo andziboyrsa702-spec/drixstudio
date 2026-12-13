@@ -26,3 +26,10 @@ test("requested export resolution cannot exceed the plan maximum", () => {
   assert.equal(canUseResolution(getEntitlements("creator"), "4k"), false);
   assert.equal(canUseResolution(getEntitlements("professional"), "4k"), true);
 });
+
+test("monthly Shorts quotas are defined for every plan", () => {
+  assert.equal(getEntitlements("starter").limits.shortsPerMonth, 10);
+  assert.equal(getEntitlements("creator").limits.shortsPerMonth, 50);
+  assert.equal(getEntitlements("professional").limits.shortsPerMonth, 200);
+  assert.equal(getEntitlements("studio").limits.shortsPerMonth, 1000);
+});
