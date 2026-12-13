@@ -51,6 +51,9 @@ export function PublishingClient({
   const [capturedThumbUrl, setCapturedThumbUrl] = useState<string | null>(null);
   const [connections, setConnections] = useState<ConnectedAccount[]>([]);
   const [connectionLoadError, setConnectionLoadError] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState("");
+  const [publishedUrl, setPublishedUrl] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -66,6 +69,32 @@ export function PublishingClient({
 
   const selectedExport =
     exportsList.find(e => e.id === selectedExportId) ?? exportsList[0] ?? null;
+
+  async function publishToYouTube() {
+    if (!selectedExport || !connections.some(connection => connection.platform === "youtube")) return;
+    setPublishing(true);
+    setPublishError("");
+    setPublishedUrl("");
+    try {
+      const response = await fetch("/api/publishing/youtube", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exportId: selectedExport.id,
+          title: title.trim(),
+          description: [description.trim(), hashtags.trim()].filter(Boolean).join("\n\n"),
+          visibility
+        })
+      });
+      const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
+      if (!response.ok || !result.url) throw new Error(result.error || "YouTube publishing failed.");
+      setPublishedUrl(result.url);
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : "YouTube publishing failed.");
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   function buildMetadataKit() {
     return [
@@ -357,6 +386,29 @@ export function PublishingClient({
                 className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
               />
             </label>
+          </div>
+
+          <div className="border-t border-[#272e3b] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-white">Direct YouTube publishing</p>
+                <p className="mt-1 text-[10px] text-[#818b9a]">
+                  {connections.some(connection => connection.platform === "youtube")
+                    ? "Upload the selected completed MP4 using the connected channel."
+                    : "Connect a YouTube channel above to enable direct publishing."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void publishToYouTube()}
+                disabled={publishing || !selectedExport || !connections.some(connection => connection.platform === "youtube")}
+                className="inline-flex h-9 items-center justify-center rounded bg-[#b83b44] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {publishing ? "Uploading to YouTube…" : "Publish to YouTube"}
+              </button>
+            </div>
+            {publishError && <p role="alert" className="mt-3 text-[11px] text-rose-300">{publishError}</p>}
+            {publishedUrl && <a href={publishedUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-[11px] text-emerald-300 underline">Open published YouTube video</a>}
           </div>
         </section>
       </div>
