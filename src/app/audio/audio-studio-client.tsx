@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
+import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics } from "@/lib/audio-engine-pro";
 import {
@@ -3374,6 +3375,12 @@ export function AudioStudioClient({
           )}
         </div>
       </div>
+      <LiveInputConsole onRecorded={(blob, name) => {
+        const extension = blob.type.includes("ogg") ? "ogg" : "webm";
+        const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
+        void handleImportLocalFile(file);
+      }} />
+
       {/* PROFESSIONAL MIXING CONSOLE — Studio One / Cubase Pro channel-strip architecture */}
       <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-[#39424f]" aria-label="Professional audio mixer">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-2.5">
