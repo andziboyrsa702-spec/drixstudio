@@ -56,6 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/editor", label: "Video Editor", icon: Film, matchPrefix: "/editor" },
       { href: "/audio", label: "Audio Studio", icon: AudioLines },
+      { href: "/audio/lab", label: "Sound Design Lab", icon: AudioLines },
       { href: "/podcast", label: "Podcast Studio", icon: Mic2 },
       { href: "/live", label: "Live Studio", icon: Radio },
       { href: "/shorts", label: "Shorts Factory", icon: Scissors }
