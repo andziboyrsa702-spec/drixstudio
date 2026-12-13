@@ -247,6 +247,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     const backupId = backupDevices[channel.id];
     const backup = devices.find(device => device.deviceId === backupId);
     if (!backup || !backupId || backupId === channel.deviceId) return;
+    if (channel.recording) { setError("Stop channel recording before switching the backup source."); return; }
     if (channel.connected) disconnectChannel(channel.id);
     const nextChannel = { ...channel, deviceId: backupId, connected: false, recording: false };
     setChannels(current => current.map(item => item.id === channel.id ? nextChannel : item));
@@ -425,7 +426,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
                     {devices.filter(device => device.deviceId !== channel.deviceId).map(device => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
                   </select>
                 </label>
-                <button type="button" disabled={!backupDevices[channel.id] || !devices.some(device => device.deviceId === backupDevices[channel.id])} onClick={() => void switchToBackup(channel)} className="w-full rounded border border-[#8a6b35] bg-[#332819] py-1.5 text-[9px] text-[#e8ca8d] disabled:opacity-40">Operator approve & switch source</button>
+                <button type="button" disabled={channel.recording || !backupDevices[channel.id] || !devices.some(device => device.deviceId === backupDevices[channel.id])} onClick={() => void switchToBackup(channel)} className="w-full rounded border border-[#8a6b35] bg-[#332819] py-1.5 text-[9px] text-[#e8ca8d] disabled:opacity-40">{channel.recording ? "Stop recording to switch source" : "Operator approve & switch source"}</button>
               </div>
               <div className="flex gap-1">
                 {channel.connected ? <button type="button" onClick={() => disconnectChannel(channel.id)} className="flex-1 rounded border border-[#71404a] bg-[#3a2027] py-1.5 text-[9px] text-[#ffc4ca]"><Unplug className="mr-1 inline h-3 w-3"/> Disconnect</button>
