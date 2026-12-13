@@ -35,6 +35,7 @@ import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-p
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
 import { SonicField3D } from "@/components/audio/sonic-field-3d";
 import { FxEffectVisual } from "@/components/audio/fx-effect-visual";
+import { StereoFieldMonitor } from "@/components/audio/stereo-field-monitor";
 import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
 import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
@@ -300,6 +301,7 @@ export function AudioStudioClient({
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS);
   const [dynamicEq, setDynamicEq] = useState({ enabled: false, thresholdDb: -24, rangeDb: 6, attackMs: 8, releaseMs: 160 });
   const [spectrumPeaks, setSpectrumPeaks] = useState<number[]>([]);
+  const [stereoFieldSamples, setStereoFieldSamples] = useState<Array<{ left: number; right: number }>>([]);
   const [fxRack, setFxRack] = useState<FxSlot[]>(() => DEFAULT_FX_RACK.map(s => ({ ...s })));
   const [mastering, setMastering] = useState<MasteringSettings>(DEFAULT_MASTERING);
 
@@ -352,6 +354,7 @@ export function AudioStudioClient({
     peakDb: -70,
     truePeakDb: -70,
     phase: 1,
+    monoCompatibilityDb: 0,
     grDb: 0,
     clipping: false,
     note: "--",
@@ -1124,6 +1127,21 @@ export function AudioStudioClient({
             }
             setSpectrumPeaks(peakCandidates.sort((a, b) => b.level - a.level).slice(0, 3).map(item => item.frequency));
             const m = measureAudioMetrics(timeL, timeR, ctx.sampleRate);
+            let stereoEnergy = 0;
+            let monoEnergy = 0;
+            for (let sample = 0; sample < timeL.length; sample++) {
+              const leftSample = timeL[sample];
+              const rightSample = timeR[sample];
+              stereoEnergy += (leftSample * leftSample + rightSample * rightSample) * 0.5;
+              const monoSample = (leftSample + rightSample) * 0.5;
+              monoEnergy += monoSample * monoSample;
+            }
+            const stereoRms = Math.sqrt(stereoEnergy / Math.max(1, timeL.length));
+            const monoRms = Math.sqrt(monoEnergy / Math.max(1, timeL.length));
+            const monoCompatibilityDb = stereoRms > 1e-8 ? 20 * Math.log10(Math.max(1e-8, monoRms) / stereoRms) : 0;
+            const fieldSamples: Array<{ left: number; right: number }> = [];
+            for (let sample = 0; sample < timeL.length; sample += 16) fieldSamples.push({ left: timeL[sample], right: timeR[sample] });
+            setStereoFieldSamples(fieldSamples);
             const f0 = detectPitchAutocorrelation(timeL, ctx.sampleRate);
             const gr = compNodeRef.current ? Math.abs(compNodeRef.current.reduction) : 0;
             const channelLevels: Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }> = {};
@@ -1153,6 +1171,7 @@ export function AudioStudioClient({
               peakDb: m.peakDb,
               truePeakDb: m.truePeakDb,
               phase: m.phaseCorrelation,
+              monoCompatibilityDb,
               grDb: gr,
               clipping: m.clipping,
               note: f0 ? midiToNoteName(hzToMidi(f0)) : "--",
@@ -3388,6 +3407,7 @@ export function AudioStudioClient({
                 <div className="studio-well overflow-hidden rounded border border-[#2c3442]">
                   <canvas ref={goniometerCanvasRef} width={200} height={150} className="h-[150px] w-full" />
                 </div>
+                <StereoFieldMonitor samples={stereoFieldSamples} phaseCorrelation={liveMetrics.phase} monoCompatibilityDb={liveMetrics.monoCompatibilityDb}/>
                 <div className="space-y-1">
                   <div className="flex justify-between font-mono text-[10px] text-[#888]">
                     <span>-1 (OUT)</span>
