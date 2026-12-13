@@ -14,5 +14,5 @@ desktop/dist/
 
 # Native Windows audio engine build outputs
 /desktop/native/audio-engine/build*/
-/desktop/native/audio-engine/bin/
-!/desktop/native/audio-engine/bin/.gitkeep
+/desktop/native/audio-engine/bin/DRIX-Audio-Engine.exe
+/desktop/native/audio-engine/bin/DRIX-Audio-Engine.pdb
