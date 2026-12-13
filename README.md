@@ -46,4 +46,4 @@ Professional video editing, podcast production, audio engineering, short-form re
 - **Direct Social API Publishing:** Configure `YOUTUBE_CLIENT_ID`/`SECRET`, `TIKTOK_CLIENT_KEY`/`SECRET`, `META_APP_ID`/`SECRET`.
 - **Automated Cloud Speech-to-Text & Diarization:** Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` on backend worker endpoints.
 - **Stripe Subscription Checkout:** Configure `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
-- **Resumable >100 MB Uploads:** Wire TUS resumable uploads to Supabase Storage for multi-gigabyte raw cinema files.
+- **Large media uploads:** TUS resumable uploads are already integrated for files at or above 18 MB, with a 2 GB per-file limit. Larger cinema originals need a separately designed multipart/object-storage workflow.
