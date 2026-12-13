@@ -25,6 +25,9 @@ export async function POST(request: Request) {
   if (!(await canUserEditProject(supabase, user.id, projectId))) {
     return NextResponse.json({ error: "Project owner or editor access is required to render Shorts." }, { status: 403 });
   }
+  const { data: project, error: projectError } = await supabase
+    .from("projects").select("owner_id").eq("id", projectId).maybeSingle();
+  if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
 
   const { data: clip, error: clipError } = await supabase
     .from("short_clips")
@@ -88,9 +91,9 @@ export async function POST(request: Request) {
   const { data: subscription, error: subscriptionError } = await supabase
     .from("subscriptions")
     .select("plan_tier, status")
-    .eq("user_id", user.id)
+     .eq("user_id", project.owner_id)
     .maybeSingle();
-  if (subscriptionError) return NextResponse.json({ error: "Could not verify your render entitlement." }, { status: 500 });
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render entitlement." }, { status: 500 });
   const entitlements = getEntitlements(resolvePlanTier(subscription));
   if (!canUseResolution(entitlements, "1080p")) {
     return NextResponse.json({ error: "Your current plan does not include 1080p Shorts exports." }, { status: 403 });
@@ -99,7 +102,7 @@ export async function POST(request: Request) {
   try { admin = createAdminClient(); }
   catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }
   const reservation = await admin.rpc("reserve_user_usage", {
-    p_user_id: user.id,
+    p_user_id: project.owner_id,
     p_project_id: projectId,
     p_metric: "render_seconds",
     p_quantity: Math.ceil(clipDuration),
@@ -168,7 +171,7 @@ export async function POST(request: Request) {
     .select("id, status, created_at")
     .single();
   if (jobError || !job) {
-    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", user.id);
+    await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", project.owner_id);
     return NextResponse.json({ error: "Could not queue this Short for rendering." }, { status: 400 });
   }
 
