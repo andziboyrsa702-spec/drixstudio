@@ -832,10 +832,10 @@ export function AudioStudioClient({
     }
   }
 
-  async function appendPersistentLocalBuffer(name: string, buffer: AudioBuffer, group: TrackGroup) {
+  async function appendPersistentLocalBuffer(name: string, buffer: AudioBuffer, group: TrackGroup, originalFile?: Blob) {
     const key = crypto.randomUUID();
     try {
-      await saveLocalAudioBlob(key, audioBufferToPcmWav(buffer));
+      await saveLocalAudioBlob(key, originalFile ?? audioBufferToPcmWav(buffer));
       appendBufferAsTrack(name, buffer, group, undefined, key);
       setStatus(`Imported "${name}" and saved its PCM source in this workstation's local audio library.`);
     } catch (err) {
@@ -851,7 +851,7 @@ export function AudioStudioClient({
       const ab = await file.arrayBuffer();
       const ctx = getAudioContext();
       const decoded = await ctx.decodeAudioData(ab);
-      await appendPersistentLocalBuffer(file.name, decoded, "Vocals");
+      await appendPersistentLocalBuffer(file.name, decoded, "Vocals", file);
     } catch (err) {
       setStatus(`Import failed: ${err instanceof Error ? err.message : "Invalid audio file"}`);
     } finally {
