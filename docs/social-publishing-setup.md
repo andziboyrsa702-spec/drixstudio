@@ -1,13 +1,18 @@
 # DRIX STUDIO social publishing setup
 
-## What is implemented
+## What is implemented on production/overall-gap-closure
 
-- The YouTube upload endpoint exists, but the current OAuth callback deliberately returns HTTP 501; no provider account is connected by that callback yet.
-- TikTok, Instagram and Facebook callbacks also return HTTP 501. Their upload/publish APIs are not wired into the release composer.
-- The YouTube upload route can publish a completed MP4 only after a valid encrypted connection record is created by a future, verified OAuth callback.
-- The token table and encryption helper are present, but this branch does not claim provider account linking is complete.
+- YouTube OAuth authorization-code exchange with PKCE (S256).
+- Short-lived HttpOnly state cookie bound to the signed-in DRIX user; callback validates both state and current account.
+- YouTube channel identity lookup before a connection is saved.
+- AES-256-GCM encrypted access/refresh-token persistence in `public.social_connections`; browser clients never receive token material.
+- YouTube token refresh and resumable MP4 publishing from a completed cloud render.
+- Publishing Centre displays the connected YouTube channel identity from the server-side connection endpoint.
+- The social connection table is created by the additive migration `20261213000200_social_connections.sql`.
 
-Do not interpret an OAuth start redirect, environment readiness badge, or YouTube upload endpoint as proof that an account is connected or that publishing is ready.
+TikTok, Instagram and Facebook direct OAuth/publishing remain intentionally unavailable. Their cards use manual upload links; no provider is shown as OAuth-ready until its complete callback and publishing flow exist.
+
+This branch's YouTube flow is source-implemented but still requires deployment configuration and a real provider acceptance test.
 
 ## Required server environment
 
@@ -16,9 +21,9 @@ Set these on the Next.js deployment, not in browser-exposed variables:
 - `NEXT_PUBLIC_SITE_URL`: canonical app origin, without a trailing slash.
 - `SUPABASE_SECRET_KEY` (preferred) or legacy `SUPABASE_SERVICE_ROLE_KEY`.
 - `PUBLISHING_TOKEN_ENCRYPTION_KEY`: exactly 32 random bytes encoded as 64 hex characters or base64.
-- `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`.
-- `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET` for TikTok account linking.
-- `META_APP_ID` and `META_APP_SECRET` for Facebook/Instagram account linking.
+- `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` for the implemented YouTube OAuth flow.
+- `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) for server-only connection persistence.
+- `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `META_APP_ID` and `META_APP_SECRET` are future-provider configuration only; direct linking is not enabled in this branch.
 - Optional `META_GRAPH_VERSION` (defaults to `v21.0`).
 
 Generate a fresh encryption key in a trusted terminal with:
