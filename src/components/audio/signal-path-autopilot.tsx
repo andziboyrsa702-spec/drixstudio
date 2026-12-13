@@ -28,6 +28,6 @@ export function SignalPathAutopilot({tracks,onApply}:{tracks:Track[];onApply:(tr
    </div>;
   })}</div>:<p className="text-[10px] text-[#aab4c2]">Load tracks to build a signal-path plan.</p>}
   <button type="button" disabled={!selected.length} onClick={apply} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Approve & apply {selected.length} fader action(s)</button>
-  <p className="text-[9px] leading-relaxed text-[#718096]">This automation currently controls the DAW track-fader stage only. The graph shows each track's route label, but native bus, insert, hardware and VST3 nodes are not yet writable through the shared native graph. It never changes routing or plugins silently.</p>
+  <p className="text-[9px] leading-relaxed text-[#718096]">This automation currently controls the DAW track-fader stage only. The graph shows each track&apos;s route label, but native bus, insert, hardware and VST3 nodes are not yet writable through the shared native graph. It never changes routing or plugins silently.</p>
  </section>;
 }
