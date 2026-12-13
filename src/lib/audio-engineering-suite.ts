@@ -144,3 +144,45 @@ export function validateSpeakerLayout(layout:string[]) {
   const required=["L","R","C","LFE","Ls","Rs"];const missing=required.filter(x=>!layout.includes(x));
   return {valid:missing.length===0,missing,warning:"Layout validation only; channel routing, bass management and speaker calibration are not provided here."};
 }
+
+/** Dynamics-oriented Performance DNA. This is not pitch scoring or a judgment of musical quality. */
+export function analyzePerformanceDna(pcm:StereoPcm) {
+  const frame=Math.max(64,Math.floor(pcm.sampleRate*.01)),levels:number[]=[],n=Math.min(pcm.left.length,pcm.right.length);
+  for(let start=0;start<n;start+=frame){let energy=0,peak=0;const end=Math.min(n,start+frame);
+    for(let i=start;i<end;i++){const v=(pcm.left[i]+pcm.right[i])*.5;energy+=v*v;peak=Math.max(peak,Math.abs(v));}
+    levels.push(Math.sqrt(energy/Math.max(1,end-start)));
+  }
+  const sorted=[...levels].sort((a,b)=>a-b),at=(p:number)=>sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))]??0;
+  const mean=levels.reduce((a,b)=>a+b,0)/Math.max(1,levels.length);
+  const variance=levels.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,levels.length);
+  return {frameCount:levels.length,dynamicRangeDb:db(at(.95))-db(Math.max(at(.1),1e-9)),
+    envelopeVariation:Math.sqrt(variance)/Math.max(mean,1e-9),quietFrameRatio:levels.filter(v=>v<.001).length/Math.max(1,levels.length),
+    limitation:"Dynamics and phrasing-envelope summary only; pitch, timing accuracy and expressive intent are not inferred."};
+}
+
+/** Coarse Goertzel resonance scan. Candidates require listening confirmation. */
+export function detectResonanceCandidates(pcm:StereoPcm,lowHz=80,highHz=12000,bins=48) {
+  const n=Math.min(pcm.left.length,pcm.right.length),window=Math.min(4096,n),hop=Math.max(window,Math.floor(n/8));
+  const values:Array<{frequencyHz:number;energy:number}>=[];
+  for(let b=0;b<Math.max(8,Math.min(128,bins));b++){
+    const frequencyHz=lowHz*Math.pow(highHz/lowHz,b/(Math.max(8,Math.min(128,bins))-1));
+    const omega=2*Math.PI*frequencyHz/pcm.sampleRate,coefficient=2*Math.cos(omega);let total=0;
+    for(let start=0;start+window<=n;start+=hop){let s1=0,s2=0;
+      for(let i=0;i<window;i+=4){const sample=((pcm.left[start+i]||0)+(pcm.right[start+i]||0))*.5;const s0=sample+coefficient*s1-s2;s2=s1;s1=s0;}
+      total+=Math.max(0,s1*s1+s2*s2-coefficient*s1*s2);
+    }
+    values.push({frequencyHz,energy:total});
+  }
+  const average=values.reduce((s,v)=>s+v.energy,0)/Math.max(1,values.length);
+  return values.filter(v=>v.energy>average*2.5).sort((a,b)=>b.energy-a.energy).slice(0,8);
+}
+
+/** Export QA screening with explicit limits; true-peak estimation should be supplied by the mastering engine. */
+export function inspectAudioQuality(pcm:StereoPcm,truePeakDb?:number) {
+  const dna=analyzeSonicDna(pcm),n=Math.min(pcm.left.length,pcm.right.length);
+  let clipped=0,nearSilence=0;for(let i=0;i<n;i++){if(Math.abs(pcm.left[i])>=.999||Math.abs(pcm.right[i])>=.999)clipped++;if(Math.max(Math.abs(pcm.left[i]),Math.abs(pcm.right[i]))<1e-5)nearSilence++;}
+  return {samplePeakDbfs:dna.peakDbfs,truePeakDbfs:truePeakDb??null,clippedSamples:clipped,nearSilenceRatio:nearSilence/Math.max(1,n),
+    dcOffset:dna.dcOffset,phaseCorrelation:dna.stereoCorrelation,issues:[
+      ...(clipped?["Sample clipping detected."]:[]),...(truePeakDb!==undefined&&truePeakDb> -1?["True peak exceeds -1 dBTP screening target."]:[]),
+      ...(nearSilence/n>.5?["More than half the file is near-silent."]:[]),...(dna.stereoCorrelation<0?["Potential mono cancellation from negative correlation."]:[])]};
+}
