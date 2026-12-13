@@ -36,6 +36,8 @@ export type FxSlot = {
   param1: number;    // primary control (normalized 0..1 or unit-specific)
   param2: number;    // secondary control (0..1)
   param3?: number;   // tertiary control (e.g. 3D azimuth -180..180 or width 0..200)
+  routingMode?: "serial" | "parallel";
+  parallelMix?: number;
 };
 
 export type FxModulationRoute = {
