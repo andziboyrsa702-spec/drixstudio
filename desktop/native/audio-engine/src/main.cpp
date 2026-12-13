@@ -37,6 +37,8 @@ class AudioEngine {
  public:
   AudioEngine() {
     for (auto& route : routes_) route.store(0.0F, std::memory_order_relaxed);
+    for (auto& gain : inputGains_) gain.store(1.0F, std::memory_order_relaxed);
+    for (auto& muted : inputMutes_) muted.store(false, std::memory_order_relaxed);
   }
 
   ~AudioEngine() { closeStream(); }
@@ -191,12 +193,36 @@ class AudioEngine {
     return {{"ok", true}, {"inputChannel", input}, {"outputChannel", output}, {"gain", gain}};
   }
 
+  json setChannelControl(const json& args) {
+    const auto input = args.value("inputChannel", kMaxChannels);
+    const auto gainDb = args.value("gainDb", 0.0F);
+    const auto muted = args.value("muted", false);
+    if (input >= inputChannelCount_.load(std::memory_order_acquire)) return error("Native graph input channel is outside the active stream.");
+    if (!std::isfinite(gainDb) || gainDb < -60.0F || gainDb > 12.0F) return error("Native graph input gain must be between -60 and +12 dB.");
+    inputGains_[input].store(std::pow(10.0F, gainDb / 20.0F), std::memory_order_release);
+    inputMutes_[input].store(muted, std::memory_order_release);
+    return {{ "ok", true }, { "node", "physical-input" }, { "inputChannel", input }, { "gainDb", gainDb }, { "muted", muted }};
+  }
+
+  json setMonitorMix(const json& args) {
+    const auto gainDb = args.value("gainDb", 0.0F);
+    const auto pan = args.value("pan", 0.0F);
+    const auto muted = args.value("muted", false);
+    if (!std::isfinite(gainDb) || gainDb < -24.0F || gainDb > 6.0F) return error("Monitor gain must be between -24 and +6 dB.");
+    if (!std::isfinite(pan) || pan < -1.0F || pan > 1.0F) return error("Monitor pan must be between -1 and +1.");
+    monitorGain_.store(std::pow(10.0F, gainDb / 20.0F), std::memory_order_release);
+    monitorPan_.store(pan, std::memory_order_release);
+    monitorMuted_.store(muted, std::memory_order_release);
+    return {{ "ok", true }, { "node", "monitor-output" }, { "gainDb", gainDb }, { "pan", pan }, { "muted", muted }};
+  }
+
   json metrics() const {
     const auto rate = sampleRate_.load(std::memory_order_relaxed);
     const auto latencyFrames = streamLatencyFrames_.load(std::memory_order_relaxed);
     return {
       {"ok", true},
       {"running", streamOpen_.load(std::memory_order_acquire)},
+      {"nativeGraph", {{"inputControlNodes", inputChannelCount_.load(std::memory_order_relaxed)}, {"monitorOutputNode", true}}},
       {"sampleRate", rate},
       {"bufferFrames", negotiatedBufferFrames_.load(std::memory_order_relaxed)},
       {"inputChannels", inputChannelCount_.load(std::memory_order_relaxed)},
@@ -257,10 +283,17 @@ class AudioEngine {
           for (unsigned int output = 0; output < outputs; ++output) {
             float mixed = 0.0F;
             for (unsigned int input = 0; input < inputs; ++input) {
-              const auto gain = self->routes_[input * kMaxChannels + output].load(std::memory_order_relaxed);
-              mixed += in[static_cast<std::size_t>(frame) * inputs + input] * gain;
+              const auto channelGain = self->inputGains_[input].load(std::memory_order_relaxed);
+              const auto channelMuted = self->inputMutes_[input].load(std::memory_order_relaxed);
+              const auto routeGain = self->routes_[input * kMaxChannels + output].load(std::memory_order_relaxed);
+              if (!channelMuted) mixed += in[static_cast<std::size_t>(frame) * inputs + input] * routeGain * channelGain;
             }
-            out[static_cast<std::size_t>(frame) * outputs + output] = std::clamp(mixed, -1.0F, 1.0F);
+            const auto monitorGain = self->monitorMuted_.load(std::memory_order_relaxed) ? 0.0F : self->monitorGain_.load(std::memory_order_relaxed);
+            const auto monitorPan = self->monitorPan_.load(std::memory_order_relaxed);
+            float panGain = 1.0F;
+            if (outputs >= 2 && output == 0) panGain = std::cos((monitorPan + 1.0F) * 0.78539816339F);
+            else if (outputs >= 2 && output == 1) panGain = std::sin((monitorPan + 1.0F) * 0.78539816339F);
+            out[static_cast<std::size_t>(frame) * outputs + output] = std::clamp(mixed * monitorGain * panGain, -1.0F, 1.0F);
           }
         }
       }
@@ -309,6 +342,11 @@ class AudioEngine {
   std::unique_ptr<RtAudio> audio_;
   std::mutex controlMutex_;
   std::array<std::atomic<float>, kMaxChannels * kMaxChannels> routes_{};
+  std::array<std::atomic<float>, kMaxChannels> inputGains_{};
+  std::array<std::atomic<bool>, kMaxChannels> inputMutes_{};
+  std::atomic<float> monitorGain_{1.0F};
+  std::atomic<float> monitorPan_{0.0F};
+  std::atomic<bool> monitorMuted_{false};
   std::atomic<unsigned int> inputChannelCount_{0};
   std::atomic<unsigned int> outputChannelCount_{0};
   std::atomic<unsigned int> sampleRate_{0};
@@ -355,6 +393,10 @@ int main(int argc, char** argv) {
         result = engine.closeStream();
       } else if (command == "set-routing") {
         result = engine.setRouting(args);
+      } else if (command == "set-channel-control") {
+        result = engine.setChannelControl(args);
+      } else if (command == "set-monitor-mix") {
+        result = engine.setMonitorMix(args);
       } else if (command == "get-metrics") {
         result = engine.metrics();
       } else if (command == "shutdown") {
