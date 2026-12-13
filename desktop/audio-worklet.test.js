@@ -59,6 +59,27 @@ test("live transient designer uses separate fast and body envelopes", () => {
   assert.ok(left.every(Number.isFinite));
 });
 
+test("live de-esser reduces sibilant-band energy while preserving unrelated low-mid energy", () => {
+  const Processor = processors.get("drix-live-dsp");
+  const processTone = (frequency) => {
+    const processor = new Processor({ processorOptions: {
+      dynamicEq: null,
+      transient: null,
+      gate: null,
+      deEsser: { enabled: true, frequency: 7000, thresholdDb: -28, reductionDb: 12 }
+    } });
+    const input = tone(frequency, 0.8, 24000);
+    const left = new Float32Array(input.length);
+    const right = new Float32Array(input.length);
+    processor.process([[input, input]], [[left, right]]);
+    return { input, left };
+  };
+  const sibilance = processTone(7000);
+  const lowMid = processTone(1000);
+  assert.ok(rms(sibilance.left, 6000) < rms(sibilance.input, 6000) * 0.55);
+  assert.ok(Math.abs(rms(lowMid.left, 6000) - rms(lowMid.input, 6000)) < 0.04);
+});
+
 test("live expander gate attenuates below-threshold signal and leaves healthy signal open", () => {
   const Processor = processors.get("drix-live-dsp");
   const processor = new Processor({ processorOptions: {
