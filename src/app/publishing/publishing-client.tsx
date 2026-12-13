@@ -144,7 +144,7 @@ export function PublishingClient({
                     {p.name}
                   </span>
                   <span className="rounded border border-[#333333] bg-[#272e3c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
-                    {p.configured ? "OAUTH CONFIGURED" : "MANUAL"}
+                    {connected ? "CONNECTED" : p.configured ? "OAUTH CONFIGURED" : "MANUAL"}
                   </span>
                 </div>
                 <p className="mt-2 text-[11.5px] text-[#8a8a8a]">{p.formatNotes}</p>
