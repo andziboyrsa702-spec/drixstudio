@@ -18,7 +18,7 @@ Professional video editing, podcast production, audio engineering, short-form re
 6. **Shorts Factory (`/shorts`)** — Full-recording transcription and explainable transcript-based highlight ranking, 5/10/20 candidate generation, persisted candidate review and autosave, editable diarized captions with SRT export, `9:16`/`4:5`/`1:1`/`16:9` reframing, per-clip brand watermark and music mix, and approved-only FFmpeg worker rendering.
 7. **Brand Library (`/brand`)** — Transparent PNG/WebP logo management with alpha checkerboard verification, brand palette profiles, watermark placement and broadcast lower-third preview.
 8. **Media Library (`/media`)** — Drag-and-drop multi-file uploader with validation and cancellation, Grid/List views, search & filtering, inline Video/Audio/Alpha-Image preview inspector, asset rename and deletion.
-9. **Publishing Centre (`/publishing`)** — Validated MP4 master deliverables, official OAuth environment readiness status (YouTube, TikTok, Instagram, Facebook — zero simulated uploads) and downloadable release metadata kits.
+9. **Publishing Centre (`/publishing`)** — Validated MP4 master deliverables and release metadata. Direct publishing is not production-ready: the OAuth callback currently fails closed and provider account linking/publishing requires completion and credentials.
 10. **Templates (`/templates`)** — One-click creation of pre-configured production sequences.
 11. **Team Workspace (`/team`)** — Project ownership, RLS role permissions matrix (`Owner`, `Editor`, `Viewer`) and pipeline activity feed.
 12. **Settings (`/settings`)** — Operator profile editing (`profiles`) and infrastructure diagnostics.
