@@ -1,6 +1,28 @@
 /* DRIX live PCM processing worklets.
  * Runs sample-domain envelope following and linked-stereo dynamic EQ off the UI thread.
  */
+function drixMakeBiquad(type, frequency, q) {
+  const w0 = 2 * Math.PI * Math.max(20, Math.min(sampleRate * 0.45, frequency)) / sampleRate;
+  const cosine = Math.cos(w0);
+  const alpha = Math.sin(w0) / (2 * Math.max(0.2, q));
+  let b0, b1, b2;
+  if (type === "highpass") {
+    b0 = (1 + cosine) / 2; b1 = -(1 + cosine); b2 = (1 + cosine) / 2;
+  } else {
+    b0 = (1 - cosine) / 2; b1 = 1 - cosine; b2 = (1 - cosine) / 2;
+  }
+  const a0 = 1 + alpha;
+  return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: (-2 * cosine) / a0, a2: (1 - alpha) / a0 };
+}
+function drixFilterSample(input, state, coefficients) {
+  const y = coefficients.b0 * input + coefficients.b1 * state.x1 + coefficients.b2 * state.x2
+    - coefficients.a1 * state.y1 - coefficients.a2 * state.y2;
+  state.x2 = state.x1; state.x1 = input;
+  state.y2 = state.y1; state.y1 = y;
+  return y;
+}
+function drixFilterState() { return { x1: 0, x2: 0, y1: 0, y2: 0 }; }
+
 class DrixLiveDspProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -32,6 +54,15 @@ class DrixLiveDspProcessor extends AudioWorkletProcessor {
     this.gateEnvelope = 0;
     this.gateAttack = Math.exp(-1 / (sampleRate * 0.005));
     this.gateRelease = Math.exp(-1 / (sampleRate * 0.1));
+    this.deEsser = p.deEsser || null;
+    const essFrequency = Math.max(2000, Math.min(sampleRate * 0.4, Number(this.deEsser?.frequency ?? 6800)));
+    this.essHigh = drixMakeBiquad("highpass", essFrequency * 0.72, 0.8);
+    this.essLow = drixMakeBiquad("lowpass", Math.min(sampleRate * 0.45, essFrequency * 1.45), 0.8);
+    this.essLeftHigh = drixFilterState(); this.essLeftLow = drixFilterState();
+    this.essRightHigh = drixFilterState(); this.essRightLow = drixFilterState();
+    this.essEnvelope = 0;
+    this.essAttack = Math.exp(-1 / (sampleRate * 0.005));
+    this.essRelease = Math.exp(-1 / (sampleRate * 0.1));
   }
   bandSample(x, state) {
     const y = state.b0 * x + state.b1 * state.zL[0] + state.b2 * state.zL[1]
@@ -92,6 +123,19 @@ class DrixLiveDspProcessor extends AudioWorkletProcessor {
         const wet = mix * parallelMix;
         l *= 1 + (gain - 1) * wet;
         r *= 1 + (gain - 1) * wet;
+      }
+      if (this.deEsser?.enabled && Number(this.deEsser.reductionDb) > 0) {
+        const essL = drixFilterSample(drixFilterSample(l, this.essLeftHigh, this.essHigh), this.essLeftLow, this.essLow);
+        const essR = drixFilterSample(drixFilterSample(r, this.essRightHigh, this.essHigh), this.essRightLow, this.essLow);
+        const essLevel = Math.max(Math.abs(essL), Math.abs(essR));
+        const essCoeff = essLevel > this.essEnvelope ? this.essAttack : this.essRelease;
+        this.essEnvelope = essCoeff * this.essEnvelope + (1 - essCoeff) * essLevel;
+        const thresholdDb = Math.max(-60, Math.min(0, Number(this.deEsser.thresholdDb ?? -28)));
+        const reductionDb = Math.max(0, Math.min(18, Number(this.deEsser.reductionDb)));
+        const essMix = Math.max(0, Math.min(1, (db(this.essEnvelope) - thresholdDb) / 18)) * reductionDb;
+        const essGain = amp(-essMix);
+        l = l - essL + essL * essGain;
+        r = r - essR + essR * essGain;
       }
       if (this.gate?.enabled) {
         const detector = Math.max(Math.abs(l), Math.abs(r));
