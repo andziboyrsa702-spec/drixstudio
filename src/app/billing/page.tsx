@@ -178,7 +178,7 @@ export default async function BillingPage() {
                     tier={plan.id}
                     planName={plan.name}
                     isCurrent={isCurrent}
-                    stripeConfigured={canStartCheckout}
+                    stripeConfigured={stripeConfigured} hasActiveSubscription={subscriptionIsActive}
                   />
                 </div>
               );
