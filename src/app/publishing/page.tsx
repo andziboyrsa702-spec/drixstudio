@@ -64,6 +64,7 @@ export default async function PublishingPage() {
       id: "instagram",
       name: "Instagram Reels",
       configured: false,
+      planAllowed: false,
       requiredEnv: "Direct API publishing is not enabled yet; use manual upload.",
       uploadUrl: "https://business.facebook.com/latest/home",
       formatNotes: "9:16 Reels or 4:5 Feed Portrait MP4, 30/60 fps."
