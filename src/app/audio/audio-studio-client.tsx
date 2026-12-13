@@ -78,6 +78,7 @@ type TrackGroup = "Vocals" | "Dialogue" | "Music" | "SFX" | "Master";
 type DawTrack = {
   id: string;
   assetId?: string;
+  localAudioKey?: string;
   name: string;
   group: TrackGroup;
   buffer: AudioBuffer;
@@ -207,6 +208,50 @@ type SavedCustomPreset = {
 
 const CUSTOM_PRESETS_KEY = "drix_daw_custom_presets_v1";
 const WORKSPACE_STATE_KEY = "drix_daw_workspace_v2";
+const LOCAL_AUDIO_DB_NAME = "drix-audio-workspace";
+const LOCAL_AUDIO_STORE = "pcm-assets";
+
+function openLocalAudioDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(LOCAL_AUDIO_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(LOCAL_AUDIO_STORE)) db.createObjectStore(LOCAL_AUDIO_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Could not open local audio storage."));
+  });
+}
+
+async function saveLocalAudioBlob(key: string, blob: Blob): Promise<void> {
+  const db = await openLocalAudioDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(LOCAL_AUDIO_STORE, "readwrite");
+    tx.objectStore(LOCAL_AUDIO_STORE).put(blob, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Could not save local audio."));
+    tx.onabort = () => reject(tx.error ?? new Error("Local audio save was aborted."));
+  });
+  db.close();
+}
+
+async function loadLocalAudioBlob(key: string): Promise<Blob | null> {
+  const db = await openLocalAudioDatabase();
+  const result = await new Promise<Blob | null>((resolve, reject) => {
+    const tx = db.transaction(LOCAL_AUDIO_STORE, "readonly");
+    const request = tx.objectStore(LOCAL_AUDIO_STORE).get(key);
+    request.onsuccess = () => resolve(request.result instanceof Blob ? request.result : null);
+    request.onerror = () => reject(request.error ?? new Error("Could not restore local audio."));
+  });
+  db.close();
+  return result;
+}
+
+function audioBufferToPcmWav(buffer: AudioBuffer): Blob {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel).slice());
+  return new Blob([encodeWavWithFormat(channels, buffer.sampleRate, 24)], { type: "audio/wav" });
+}
+
 
 const DEFAULT_DYNAMICS: DynamicsSettings = {
   compEnabled: false,
