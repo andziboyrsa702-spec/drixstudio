@@ -2676,7 +2676,7 @@ export function AudioStudioClient({
                 {eqBands.map((band, i) => (
                   <div
                     key={band.id}
-                    className={`studio-card space-y-2.5 rounded-md p-3 ${
+                    className={`studio-card space-y-3 rounded-xl border bg-[#0b1420] p-3.5 transition-all duration-300 ${
                       band.enabled ? "opacity-100" : "opacity-45"
                     }`}
                   >
@@ -3088,7 +3088,7 @@ export function AudioStudioClient({
                   <div
                     key={slot.id}
                     className={`studio-card space-y-2.5 rounded-md p-3 ${
-                      slot.enabled ? "border-[#3a3a3a]" : "opacity-55"
+                      slot.enabled ? "border-[#34718d] shadow-[0_0_24px_rgba(50,180,220,.09)]" : "border-[#263b52] opacity-85"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -3233,6 +3233,28 @@ export function AudioStudioClient({
                         </>
                       )}
                     </div>
+                    {slot.type === "spectral_orbit" && (
+                      <label className="block space-y-1">
+                        <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                          <span>Orbit Radius</span>
+                          <span className="font-mono text-white">{Math.round(slot.param3 ?? 110)}%</span>
+                        </div>
+                        <input type="range" min={20} max={220} value={slot.param3 ?? 110}
+                          onChange={e => setFxRack(prev => prev.map((s, i) => i === idx ? { ...s, param3: Number(e.target.value) } : s))}
+                          className="studio-slider w-full" />
+                      </label>
+                    )}
+                    {slot.type === "spatial_3d" && (
+                      <label className="block space-y-1">
+                        <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                          <span>Elevation</span>
+                          <span className="font-mono text-white">{Math.round((slot.param1 - 0.5) * 180)}°</span>
+                        </div>
+                        <input type="range" min={0} max={100} value={Math.round(slot.param1 * 100)}
+                          onChange={e => setFxRack(prev => prev.map((s, i) => i === idx ? { ...s, param1: Number(e.target.value) / 100 } : s))}
+                          className="studio-slider w-full" />
+                      </label>
+                    )}
                   </div>
                 ))}
               </div>
