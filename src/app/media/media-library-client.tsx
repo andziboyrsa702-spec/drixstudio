@@ -153,12 +153,11 @@ export function MediaLibraryClient({
     const media = document.createElement(file.type.startsWith("video/") ? "video" : "audio");
     media.preload = "metadata";
     return new Promise(resolve => {
-      let timeout: number | undefined;
       let settled = false;
       const finish = (duration: number | null) => {
         if (settled) return;
         settled = true;
-        if (timeout !== undefined) window.clearTimeout(timeout);
+        window.clearTimeout(timeout);
         media.onloadedmetadata = null;
         media.onerror = null;
         media.removeAttribute("src");
@@ -166,9 +165,9 @@ export function MediaLibraryClient({
         URL.revokeObjectURL(objectUrl);
         resolve(duration && Number.isFinite(duration) && duration > 0 ? Math.round(duration * 1000) : null);
       };
+      const timeout = window.setTimeout(() => finish(null), 10_000);
       media.onloadedmetadata = () => finish(media.duration);
       media.onerror = () => finish(null);
-      timeout = window.setTimeout(() => finish(null), 10_000);
       media.src = objectUrl;
     });
   }
