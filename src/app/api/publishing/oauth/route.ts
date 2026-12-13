@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptPublishingSecret, encryptPublishingSecret } from "@/lib/publishing-crypto";
+import { getEntitlements } from "@/lib/entitlements";
+import { resolvePlanTier } from "@/lib/entitlement-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,6 +74,13 @@ export async function GET(request: Request) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return callbackError(cookieName, "Sign in again before completing YouTube account linking.", 401);
+    const { data: subscription, error: subscriptionError } = await supabase
+      .from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle();
+    if (subscriptionError) return callbackError(cookieName, "Could not verify your publishing entitlement.", 500);
+    if (!getEntitlements(resolvePlanTier(subscription)).capabilities.directPublishing) {
+      return callbackError(cookieName, "YouTube direct publishing requires an active Creator, Professional or Studio subscription.", 403);
+    }
     const returnedState = requestUrl.searchParams.get("state");
     if (!oauthCookie || !user || oauthCookie.userId !== user.id || returnedState !== oauthCookie.state) {
       return callbackError(cookieName, "YouTube OAuth state or signed-in account validation failed. Restart the connection process.", 400);
@@ -180,6 +189,12 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in to connect a publishing account." }, { status: 401 });
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle();
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify your publishing entitlement." }, { status: 500 });
+  if (!getEntitlements(resolvePlanTier(subscription)).capabilities.directPublishing) {
+    return NextResponse.json({ error: "YouTube direct publishing requires an active Creator, Professional or Studio subscription." }, { status: 403 });
+  }
 
   const platform = requestUrl.searchParams.get("platform") ?? "";
   if (platform !== "youtube") {
