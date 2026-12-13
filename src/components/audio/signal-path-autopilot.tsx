@@ -1,0 +1,33 @@
+"use client";
+import {useMemo,useState} from "react";
+import {analyzeAudioBuffer} from "@/lib/audio-intelligence";
+type Track={id:string;name:string;buffer:AudioBuffer;volume:number;pan:number;muted:boolean;route:string};
+type PlanItem={track:Track;peakDbfs:number;currentPeakDbfs:number;gainDb:number;nextVolume:number;path:string[]};
+export function SignalPathAutopilot({tracks,onApply}:{tracks:Track[];onApply:(trackId:string,volume:number)=>void}){
+ const [approved,setApproved]=useState<Record<string,boolean>>({});
+ const plan=useMemo<PlanItem[]>(()=>tracks.map(track=>{
+  const report=analyzeAudioBuffer(track.buffer);
+  const faderDb=track.volume>0?20*Math.log10(track.volume):-160;
+  const currentPeakDbfs=report.peakDbfs+faderDb;
+  const gainDb=track.muted||track.volume<=0||report.peakDbfs<=-150?0:Math.max(-12,Math.min(6,-6-currentPeakDbfs));
+  const nextVolume=Math.max(0,Math.min(2,track.volume*Math.pow(10,gainDb/20)));
+  return {track,peakDbfs:report.peakDbfs,currentPeakDbfs,gainDb,nextVolume,path:["Source: "+track.name,"Track channel","Route: "+track.route,"Master output"]};
+ }),[tracks]);
+ const actionable=plan.filter(item=>Math.abs(item.gainDb)>=0.25&&Math.abs(item.nextVolume-item.track.volume)>0.0001);
+ const selected=actionable.filter(item=>approved[item.track.id]!==false);
+ const apply=()=>{for(const item of selected)onApply(item.track.id,item.nextVolume);};
+ return <section className="mt-4 space-y-3 rounded-md border border-[#39424f] bg-[#111821] p-4" aria-label="Signal path autopilot">
+  <div><h3 className="text-[12px] font-semibold tracking-wide text-[#e6eaf0]">DRIX SIGNAL-PATH AUTOPILOT</h3><p className="mt-1 text-[10px] text-[#8491a3]">Build a measurable plan · preview each channel · approve before applying</p></div>
+  <div className="grid grid-cols-3 gap-2"><div className="rounded border border-[#303b49] bg-[#0b1118] p-2"><div className="text-[8px] text-[#8491a3]">Tracks scanned</div><div className="text-lg text-white">{plan.length}</div></div><div className="rounded border border-[#303b49] bg-[#0b1118] p-2"><div className="text-[8px] text-[#8491a3]">Fader actions</div><div className="text-lg text-white">{actionable.length}</div></div><div className="rounded border border-[#303b49] bg-[#0b1118] p-2"><div className="text-[8px] text-[#8491a3]">Approved</div><div className="text-lg text-white">{selected.length}</div></div></div>
+  {plan.length?<div className="space-y-2">{plan.map(item=>{
+   const canApply=Math.abs(item.gainDb)>=0.25&&Math.abs(item.nextVolume-item.track.volume)>0.0001;
+   return <div key={item.track.id} className="rounded border border-[#303b49] bg-[#0b1118] p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-[10px] font-semibold text-[#e6eaf0]">{item.track.name}</div>{canApply?<label className="flex items-center gap-2 text-[9px] text-[#e8ca8d]"><input type="checkbox" checked={approved[item.track.id]!==false} onChange={event=>setApproved(current=>({...current,[item.track.id]:event.target.checked}))}/> Include action</label>:<span className="text-[8px] text-[#8491a3]">No fader change proposed</span>}</div>
+    <div className="mt-2 flex flex-wrap gap-1 text-[8px] text-[#9aa6b8]">{item.path.map((node,index)=><span key={node} className="rounded border border-[#394657] bg-[#151e29] px-2 py-1">{node}{index<item.path.length-1?" →":""}</span>)}</div>
+    <div className="mt-2 text-[9px] text-[#aab4c2]">Measured source peak {item.peakDbfs.toFixed(1)} dBFS · current post-fader peak estimate {item.currentPeakDbfs.toFixed(1)} dBFS · {canApply?"proposed fader "+(item.gainDb>=0?"+":"")+item.gainDb.toFixed(1)+" dB":"no action"}</div>
+   </div>;
+  })}</div>:<p className="text-[10px] text-[#aab4c2]">Load tracks to build a signal-path plan.</p>}
+  <button type="button" disabled={!selected.length} onClick={apply} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Approve & apply {selected.length} fader action(s)</button>
+  <p className="text-[9px] leading-relaxed text-[#718096]">This automation currently controls the DAW track-fader stage only. The graph shows each track&apos;s route label, but native bus, insert, hardware and VST3 nodes are not yet writable through the shared native graph. It never changes routing or plugins silently.</p>
+ </section>;
+}
