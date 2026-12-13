@@ -31,7 +31,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
-import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
+import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";\nimport { RecordingSuite } from "@/components/audio/recording-suite";
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
 import { SonicField3D } from "@/components/audio/sonic-field-3d";
 import { FxEffectVisual } from "@/components/audio/fx-effect-visual";
@@ -3924,6 +3924,10 @@ export function AudioStudioClient({
           )}
         </div>
       </div>
+      <RecordingSuite onRecorded={(blob, name) => {
+        const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "DRIX Take"}-${Date.now()}.wav`, { type: "audio/wav" });
+        void handleImportLocalFile(file);
+      }} />
       <NativeAudioEnginePanel />
       <SonicField3D tracks={tracks} />
       <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
