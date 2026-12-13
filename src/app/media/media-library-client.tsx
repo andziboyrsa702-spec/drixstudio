@@ -147,6 +147,26 @@ export function MediaLibraryClient({
     });
   }, [assets, search, typeFilter, projectFilter, folderFilter]);
 
+  async function readMediaDurationMs(file: File): Promise<number | null> {
+    if (!file.type.startsWith("audio/") && !file.type.startsWith("video/")) return null;
+    const objectUrl = URL.createObjectURL(file);
+    const media = document.createElement(file.type.startsWith("video/") ? "video" : "audio");
+    media.preload = "metadata";
+    return new Promise(resolve => {
+      const finish = (duration: number | null) => {
+        media.onloadedmetadata = null;
+        media.onerror = null;
+        media.removeAttribute("src");
+        media.load();
+        URL.revokeObjectURL(objectUrl);
+        resolve(duration && Number.isFinite(duration) && duration > 0 ? Math.round(duration * 1000) : null);
+      };
+      media.onloadedmetadata = () => finish(media.duration);
+      media.onerror = () => finish(null);
+      media.src = objectUrl;
+    });
+  }
+
   async function uploadSingleObject(
     file: File,
     objectPath: string,
@@ -252,6 +272,7 @@ export function MediaLibraryClient({
       );
 
       try {
+        const durationMs = await readMediaDurationMs(file);
         const objectPath = `${targetProjectId}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
         await uploadSingleObject(
           file,
@@ -275,6 +296,7 @@ export function MediaLibraryClient({
             media_type: detectMediaType(file.type),
             mime_type: file.type,
             size_bytes: file.size,
+            duration_ms: durationMs,
             metadata: { folder: targetFolder }
           })
           .select(
@@ -334,6 +356,7 @@ export function MediaLibraryClient({
     setBannerMessage("");
     try {
       const supabase = createClient();
+      const durationMs = await readMediaDurationMs(file);
       const newPath = `${asset.project_id}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
       const controller = new AbortController();
       await uploadSingleObject(file, newPath, () => {}, controller.signal);
@@ -345,7 +368,8 @@ export function MediaLibraryClient({
           original_filename: file.name,
           media_type: detectMediaType(file.type),
           mime_type: file.type,
-          size_bytes: file.size
+          size_bytes: file.size,
+          duration_ms: durationMs
         })
         .eq("id", asset.id);
       if (dbError) {
