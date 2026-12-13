@@ -58,6 +58,13 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   const channelsRef = useRef(channels);
   channelsRef.current = channels;
 
+  const applyRemoteMonitorMix = useCallback((mix: RemoteMonitorMix) => {
+    remoteMixRef.current = mix;
+    const now = contextRef.current?.currentTime ?? 0;
+    remoteGainRef.current?.gain.setTargetAtTime(mix.muted ? 0 : Math.pow(10, mix.gainDb / 20), now, 0.02);
+    remotePannerRef.current?.pan.setTargetAtTime(mix.pan, now, 0.02);
+  }, []);
+
   const recordIncident = useCallback((summary: string, source: string) => {
     setIncidents(current => {
       if (current.some(item => item.summary === summary && !item.acknowledgedAt)) return current;
@@ -460,12 +467,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
           })}
         </div>
       </div>
-      <RemoteMusicianMonitor onLocalMix={mix => {
-        remoteMixRef.current = mix;
-        const now = contextRef.current?.currentTime ?? 0;
-        remoteGainRef.current?.gain.setTargetAtTime(mix.muted ? 0 : Math.pow(10, mix.gainDb / 20), now, 0.02);
-        remotePannerRef.current?.pan.setTargetAtTime(mix.pan, now, 0.02);
-      }} />
+      <RemoteMusicianMonitor onLocalMix={applyRemoteMonitorMix} />
       <div className="border-t border-[#303a48] bg-[#10161e] px-4 py-2 text-[9px] leading-relaxed text-[#8491a3]">
         Hardware note: connect microphones and instruments through an audio interface or USB input. Device selection and available channels are supplied by the operating system. Phantom power, analogue preamp gain, ASIO/CoreAudio channel mapping and hardware routing must be controlled on compatible interface hardware; this browser-based console does not pretend to switch those controls.
       </div>
