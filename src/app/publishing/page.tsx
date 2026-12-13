@@ -8,7 +8,7 @@ export default async function PublishingPage() {
   const { supabase, user, displayName } = await requireStudioUser();
 
   const [{ data: projects }, { data: jobs }, { data: subscription }] = await Promise.all([
-    supabase.from("projects").select("id, name"),
+    supabase.from("projects").select("id, name").eq("owner_id", user.id),
     supabase
       .from("render_jobs")
       .select("id, project_id, output_bucket, output_path, output_size_bytes, created_at")
@@ -22,7 +22,7 @@ export default async function PublishingPage() {
   const projectMap = new Map((projects ?? []).map(p => [p.id, p.name]));
 
   const exportsList: ReadyExportItem[] = await Promise.all(
-    (jobs ?? []).map(async job => {
+    (jobs ?? []).filter(job => projectMap.has(job.project_id)).map(async job => {
       let downloadUrl: string | null = null;
       if (job.output_path) {
         const { data } = await supabase.storage
