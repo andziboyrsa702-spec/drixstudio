@@ -6,16 +6,23 @@ export function SonicField3D({tracks}:{tracks:Track[]}){
  const selected=tracks[0];
  const spectrum=useMemo(()=>{
   if(!selected?.buffer)return [];
-  const data=selected.buffer.getChannelData(0),bins=72,result:number[]=[];
+  const data=selected.buffer.getChannelData(0),sr=selected.buffer.sampleRate,bins=72,size=512,result:number[]=[];
+  const windows=Math.max(1,Math.min(6,Math.floor(data.length/size)));
   for(let b=0;b<bins;b++){
-   const start=Math.floor(Math.pow(b/bins,2)*Math.max(1,data.length-1));
-   const end=Math.max(start+1,Math.floor(Math.pow((b+1)/bins,2)*data.length));
-   let energy=0,peak=0;
-   for(let i=start;i<Math.min(end,data.length);i+=Math.max(1,Math.floor((end-start)/120))){const v=data[i]||0;energy+=v*v;peak=Math.max(peak,Math.abs(v));}
-   result.push(Math.min(1,Math.sqrt(energy/Math.max(1,Math.ceil((end-start)/Math.max(1,Math.floor((end-start)/120)))))*3.2+peak*.12));
+   const frequency=20*Math.pow(Math.max(1,(sr*.48)/20),b/(bins-1));
+   const omega=2*Math.PI*frequency/sr,coefficient=2*Math.cos(omega);
+   let magnitude=0;
+   for(let window=0;window<windows;window++){
+    const offset=Math.floor(window*(Math.max(0,data.length-size))/Math.max(1,windows-1));
+    let s1=0,s2=0;
+    for(let i=0;i<size;i++){const sample=data[offset+i]||0;const s0=sample+coefficient*s1-s2;s2=s1;s1=s0;}
+    const power=Math.max(0,s1*s1+s2*s2-coefficient*s1*s2);
+    magnitude+=Math.sqrt(power)/size;
+   }
+   result.push(Math.min(1,magnitude/windows*7));
   }
   return result;
- },[selected?.id,selected?.buffer]);
+ },[selected?.id,selected?.buffer]);[selected?.id,selected?.buffer]);
  useEffect(()=>{
   const canvas=canvasRef.current;if(!canvas)return;
   const ctx=canvas.getContext("2d");if(!ctx)return;
