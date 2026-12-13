@@ -4,17 +4,24 @@ import { StudioShell } from "@/components/studio-shell";
 import { ENTITLEMENTS, getEntitlements, type PlanTier } from "@/lib/entitlements";
 import { formatBytes } from "@/lib/timecode";
 import { UpgradeButton } from "./upgrade-button";
+import { BillingPortalButton } from "./portal-button";
 
 export default async function BillingPage() {
   const { supabase, user, displayName } = await requireStudioUser();
 
-  const [{ data: projects }, { data: media }, { data: jobs }] = await Promise.all([
+  const [{ data: projects }, { data: media }, { data: jobs }, { data: subscription }] = await Promise.all([
     supabase.from("projects").select("id"),
     supabase.from("media_assets").select("size_bytes"),
-    supabase.from("render_jobs").select("id, status, output_size_bytes")
+    supabase.from("render_jobs").select("id, status, output_size_bytes"),
+    supabase.from("subscriptions").select("plan_tier, status, stripe_customer_id, current_period_end").eq("user_id", user.id).maybeSingle()
   ]);
 
-  const currentTier: PlanTier = "starter";
+  const subscriptionIsActive = subscription?.status === "active" || subscription?.status === "trialing";
+  const allowedTiers: PlanTier[] = ["starter", "creator", "professional", "studio"];
+  const storedTier = allowedTiers.includes(subscription?.plan_tier as PlanTier)
+    ? subscription?.plan_tier as PlanTier
+    : "starter";
+  const currentTier: PlanTier = subscriptionIsActive ? storedTier : "starter";
   const activePlan = getEntitlements(currentTier);
 
   const projectCount = projects?.length ?? 0;
@@ -24,7 +31,14 @@ export default async function BillingPage() {
   const storagePct = Math.min(100, Math.round((totalBytes / activePlan.limits.storageBytes) * 100));
   const completedRenders = (jobs ?? []).filter(j => j.status === "succeeded").length;
 
-  const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
+  const stripeConfigured = Boolean(
+    process.env.STRIPE_SECRET_KEY &&
+    process.env.STRIPE_WEBHOOK_SECRET &&
+    process.env.STRIPE_PRICE_ID_CREATOR &&
+    process.env.STRIPE_PRICE_ID_PROFESSIONAL &&
+    process.env.STRIPE_PRICE_ID_STUDIO
+  );
+  const canStartCheckout = stripeConfigured && !subscriptionIsActive;
 
   return (
     <StudioShell
@@ -96,9 +110,17 @@ export default async function BillingPage() {
             <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#222834] px-2.5 py-1 font-mono text-[10px] text-[#9a9a9a]">
               <CreditCard className="h-3.5 w-3.5 text-[#f2f2f2]" />
               {stripeConfigured
-                ? "STRIPE CHECKOUT CONNECTED"
-                : "SET STRIPE_SECRET_KEY TO ENABLE CHECKOUT"}
+                ? "STRIPE BILLING CONFIGURED"
+                : "BILLING SETUP INCOMPLETE"}
             </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {subscriptionIsActive && subscription?.current_period_end && (
+                <span className="text-[10px] text-[#8a8a8a]">
+                  Renews / ends {new Date(subscription.current_period_end).toLocaleDateString()}
+                </span>
+              )}
+              <BillingPortalButton enabled={Boolean(stripeConfigured && subscription?.stripe_customer_id)} />
+            </div>
           </div>
 
           <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4">
@@ -156,7 +178,7 @@ export default async function BillingPage() {
                     tier={plan.id}
                     planName={plan.name}
                     isCurrent={isCurrent}
-                    stripeConfigured={stripeConfigured}
+                    stripeConfigured={canStartCheckout}
                   />
                 </div>
               );
