@@ -74,6 +74,22 @@ test("live expander gate attenuates below-threshold signal and leaves healthy si
   assert.ok(left.every(Number.isFinite));
 });
 
+test("live lookahead limiter delays by its lookahead window and respects the sample-peak ceiling", () => {
+  const Processor = processors.get("drix-lookahead-limiter");
+  assert.ok(Processor);
+  const processor = new Processor({ processorOptions: { ceilingDb: -1, lookAheadMs: 5, releaseMs: 80 } });
+  const input = new Float32Array(1200).fill(1.5);
+  const left = new Float32Array(input.length);
+  const right = new Float32Array(input.length);
+  processor.process([[input, input]], [[left, right]]);
+  const delayFrames = 240;
+  assert.ok(left.slice(0, delayFrames).every(value => value === 0));
+  const ceiling = Math.pow(10, -1 / 20);
+  const peak = Math.max(...left.slice(delayFrames).map(Math.abs));
+  assert.ok(peak <= ceiling + 1e-5);
+  assert.ok(peak > ceiling * 0.98);
+});
+
 test("PCM capture worklet emits stereo float chunks and never monitors the microphone", () => {
   const Processor = processors.get("drix-pcm-recorder");
   const processor = new Processor({});
