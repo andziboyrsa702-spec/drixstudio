@@ -30,6 +30,8 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   const [devices, setDevices] = useState<InputDevice[]>([]);
   const [channels, setChannels] = useState<ChannelConfig[]>(() => Array.from({ length: 8 }, (_, i) => makeChannel(i)));
   const [meters, setMeters] = useState<Record<string, number>>({});
+  const [rescueAlerts, setRescueAlerts] = useState<string[]>([]);
+  const silenceFramesRef = useRef<Record<string, number>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("Connect an audio input to create a live channel.");
   const [refreshing, setRefreshing] = useState(false);
@@ -141,6 +143,8 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
     }
     setChannels(current => current.map(channel => channel.id === id ? { ...channel, connected: false, recording: false } : channel));
     setMeters(current => { const next = { ...current }; delete next[id]; return next; });
+    delete silenceFramesRef.current[id];
+    setRescueAlerts(current => current.filter(alert => !alert.startsWith(`${channelsRef.current.find(channel => channel.id === id)?.name || "Input"}:`)));
   }, []);
 
   const connectChannel = useCallback(async (channel: ChannelConfig) => {
@@ -232,8 +236,19 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
         let peak = 0;
         for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
         next[id] = Math.min(1, peak);
+        silenceFramesRef.current[id] = peak < 0.001 ? (silenceFramesRef.current[id] || 0) + 1 : 0;
       }
-      if (tick % 4 === 0) setMeters(next);
+      if (tick % 4 === 0) {
+        setMeters(next);
+        const alerts: string[] = [];
+        for (const channel of channelsRef.current) {
+          if (!channel.connected) continue;
+          const peak = next[channel.id] || 0;
+          if (peak >= 0.98) alerts.push(`${channel.name}: peak is within 0.2 dB of full scale; check preamp gain.`);
+          if ((silenceFramesRef.current[channel.id] || 0) >= 120) alerts.push(`${channel.name}: sustained near-silence detected; check cable, source and input selection.`);
+        }
+        setRescueAlerts(alerts);
+      }
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -314,6 +329,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
         {notice} {devices.length > 0 ? <span className="ml-1 text-[#6fc69a]">{devices.length} device(s) detected</span> : null}
       </div>
       {error ? <div role="alert" className="border-b border-[#6d3038] bg-[#351b21] px-4 py-2 text-[11px] text-[#ffc6cb]">{error}</div> : null}
+      {rescueAlerts.length > 0 ? <div role="status" aria-live="polite" className="border-b border-[#725b31] bg-[#302718] px-4 py-2"><div className="mb-1 text-[9px] font-semibold tracking-wide text-[#f0c979]">DRIX LIVE RESCUE · ATTENTION REQUIRED</div><ul className="space-y-1">{rescueAlerts.map(alert => <li key={alert} className="text-[10px] text-[#f2dfb5]">{alert}</li>)}</ul><p className="mt-1 text-[9px] text-[#bba77d]">Alerts only: DRIX will not change gain, mute channels or switch devices automatically.</p></div> : <div className="border-b border-[#303a48] bg-[#10161e] px-4 py-1.5 text-[9px] text-[#8fae9a]">DRIX LIVE RESCUE · Monitoring connected inputs for near-full-scale peaks and sustained silence.</div>}
       <div className="overflow-x-auto bg-[#0a0e13] p-2">
         <div className="flex min-w-max items-stretch gap-2">
           {channels.map((channel, index) => {
