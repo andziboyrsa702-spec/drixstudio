@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { COLOR_PRESETS, DEFAULT_CLIP_AUDIO, DEFAULT_COLOR_GRADE } from "@/lib/types";
+import { canUserEditProject } from "@/lib/server-project-access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
   const clipId = typeof body.clipId === "string" ? body.clipId : "";
   if (!UUID.test(projectId) || !UUID.test(clipId)) {
     return NextResponse.json({ error: "Valid project and candidate IDs are required." }, { status: 400 });
+  }
+  if (!(await canUserEditProject(supabase, user.id, projectId))) {
+    return NextResponse.json({ error: "Project owner or editor access is required to render Shorts." }, { status: 403 });
   }
 
   const { data: clip, error: clipError } = await supabase
