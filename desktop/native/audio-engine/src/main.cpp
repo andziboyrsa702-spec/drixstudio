@@ -305,8 +305,9 @@ class AudioEngine {
               const auto routeGain = self->routes_[input * kMaxChannels + output].load(std::memory_order_relaxed);
               if (!channelMuted) mixed += in[static_cast<std::size_t>(frame) * inputs + input] * routeGain * channelGain;
             }
-            const auto monitorGain = self->monitorMuted_.load(std::memory_order_relaxed) ? 0.0F : self->monitorGain_.load(std::memory_order_relaxed);
-            const auto monitorPan = self->monitorPan_.load(std::memory_order_relaxed);
+            const bool isMainMonitorPair = output < 2;
+            const auto monitorGain = isMainMonitorPair ? (self->monitorMuted_.load(std::memory_order_relaxed) ? 0.0F : self->monitorGain_.load(std::memory_order_relaxed)) : 1.0F;
+            const auto monitorPan = isMainMonitorPair ? self->monitorPan_.load(std::memory_order_relaxed) : 0.0F;
             const auto outputGain = self->outputGains_[output].load(std::memory_order_relaxed);
             const auto outputMuted = self->outputMutes_[output].load(std::memory_order_relaxed);
             float panGain = 1.0F;
