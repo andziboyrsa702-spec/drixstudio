@@ -311,6 +311,23 @@ export function AudioStudioClient({
   const [selectedAssetId, setSelectedAssetId] = useState(
     () => assets.find(a => a.project_id === initialProjectId)?.id ?? assets[0]?.id ?? ""
   );
+  const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedAudioOutputId, setSelectedAudioOutputId] = useState("default");
+  const audioOutputDeviceIdRef = useRef("default");
+  const supportsAudioOutputSelection = typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype;
+  useEffect(() => { audioOutputDeviceIdRef.current = selectedAudioOutputId; }, [selectedAudioOutputId]);
+  useEffect(() => {
+    const refresh = async () => {
+      try {
+        const devices = await navigator.mediaDevices?.enumerateDevices();
+        setAudioOutputDevices((devices ?? []).filter(device => device.kind === "audiooutput"));
+      } catch { setAudioOutputDevices([]); }
+    };
+    void refresh();
+    navigator.mediaDevices?.addEventListener?.("devicechange", refresh);
+    return () => navigator.mediaDevices?.removeEventListener?.("devicechange", refresh);
+  }, []);
+
   const [tracks, setTracks] = useState<DawTrack[]>([]);
   const [trackLevels, setTrackLevels] = useState<Record<string, { left: number; right: number; leftRms: number; rightRms: number; leftHold: number; rightHold: number }>>({});
   const [channelProcessing, setChannelProcessing] = useState<Record<string, ChannelProcessingSettings>>({});
@@ -742,6 +759,12 @@ export function AudioStudioClient({
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       audioCtxRef.current = new AC();
+      const sinkContext = audioCtxRef.current as AudioContext & { setSinkId?: (deviceId: string) => Promise<void> };
+      if (audioOutputDeviceIdRef.current !== "default" && sinkContext.setSinkId) {
+        void sinkContext.setSinkId(audioOutputDeviceIdRef.current).catch(() => {
+          setStatus("Could not select the requested audio output; using the browser's current output.");
+        });
+      }
     }
     if (audioCtxRef.current.state === "suspended") {
       void audioCtxRef.current.resume();
@@ -856,6 +879,26 @@ export function AudioStudioClient({
       setStatus(`Import failed: ${err instanceof Error ? err.message : "Invalid audio file"}`);
     } finally {
       setLoadingAsset(false);
+    }
+  }
+
+  async function handleAudioOutputChange(deviceId: string) {
+    setSelectedAudioOutputId(deviceId);
+    audioOutputDeviceIdRef.current = deviceId;
+    const context = audioCtxRef.current as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (!context) {
+      setStatus(deviceId === "default" ? "Audio will use the system default output." : "Audio output selected for the next playback session.");
+      return;
+    }
+    if (!context.setSinkId) {
+      setStatus("This Chromium runtime does not support per-app audio output selection; choose the output in Windows sound settings.");
+      return;
+    }
+    try {
+      await context.setSinkId(deviceId);
+      setStatus(deviceId === "default" ? "Audio output returned to the system default device." : "Audio output changed successfully.");
+    } catch (err) {
+      setStatus(`Could not change audio output: ${err instanceof Error ? err.message : "Device unavailable"}`);
     }
   }
 
@@ -2216,6 +2259,21 @@ export function AudioStudioClient({
             <Mic className="h-3.5 w-3.5" />
             {recordingMic ? `REC ${formatDuration(recSeconds)}` : "Record Mic"}
           </button>
+          <label className="flex h-8 items-center gap-1.5 rounded border border-[#343d4f] bg-[#151921] px-2 text-[9px] text-[#aeb8c8]">
+            OUTPUT
+            <select
+              aria-label="Audio Studio output device"
+              value={selectedAudioOutputId}
+              onChange={event => void handleAudioOutputChange(event.target.value)}
+              disabled={!supportsAudioOutputSelection}
+              className="max-w-[150px] bg-transparent text-[10px] text-white outline-none disabled:opacity-60"
+            >
+              <option value="default">System default</option>
+              {audioOutputDevices.map((device, index) => (
+                <option key={device.deviceId || index} value={device.deviceId}>{device.label || `Audio Output ${index + 1}`}</option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={handleSplitActiveTrack}
