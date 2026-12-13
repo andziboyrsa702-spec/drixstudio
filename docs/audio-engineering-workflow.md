@@ -7,6 +7,7 @@ This document records the operational audio path currently present on `main`. It
 ### Track ingest and editing
 - Local audio files are decoded through the browser's Web Audio decoder. Actual codec support depends on the installed browser/Electron Chromium build and the input container/codec.
 - Tracks hold decoded PCM buffers and expose trim, split, move/offset, fades, clip gain, mute/solo, pan, mono handling and track grouping.
+- Local imports are preserved in IndexedDB (original file bytes); microphone takes are preserved as 24-bit PCM WAV. Workspace metadata restores those local tracks after navigation/reload when browser storage remains available.
 - Playback and seek rebuild the scheduled buffer-source graph at the selected timeline position.
 - Track-level channel inserts and FX racks are separate from the master processing graph.
 
