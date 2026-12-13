@@ -39,7 +39,7 @@ export function UpgradeButton({
     <div className="mt-5 space-y-1.5">
       <button
         type="button"
-        disabled={isCurrent || !stripeConfigured || busy}
+        disabled={isCurrent || hasActiveSubscription || !stripeConfigured || busy}
         onClick={() => void startCheckout()}
         className={`h-8 w-full rounded-md text-[12px] font-medium transition-colors ${
           isCurrent
@@ -51,11 +51,13 @@ export function UpgradeButton({
       >
         {isCurrent
           ? "Current plan"
-          : busy
-            ? "Redirecting…"
-            : stripeConfigured
-              ? `Upgrade to ${planName}`
-              : "Set STRIPE_SECRET_KEY"}
+          : hasActiveSubscription
+            ? "Manage current plan above"
+            : busy
+              ? "Redirecting…"
+              : stripeConfigured
+                ? `Upgrade to ${planName}`
+                : "Billing setup incomplete"}
       </button>
       {error && <p className="text-[11px] text-[#f0a5a5]">{error}</p>}
     </div>
