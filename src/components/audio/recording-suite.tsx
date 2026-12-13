@@ -58,6 +58,10 @@ export function RecordingSuite({ onRecorded }: Props) {
   }, []);
 
   useEffect(() => {
+    takesRef.current = takes;
+  }, [takes]);
+
+  useEffect(() => {
     void refreshDevices();
     navigator.mediaDevices?.addEventListener?.("devicechange", refreshDevices);
     return () => {
@@ -67,9 +71,10 @@ export function RecordingSuite({ onRecorded }: Props) {
       try { sourceRef.current?.disconnect(); workletRef.current?.disconnect(); monitorGainRef.current?.disconnect(); } catch { /* already stopped */ }
       streamRef.current?.getTracks().forEach(track => track.stop());
       if (contextRef.current && contextRef.current.state !== "closed") void contextRef.current.close();
-      takes.forEach(take => URL.revokeObjectURL(take.url));
+      takesRef.current.forEach(take => URL.revokeObjectURL(take.url));
+      takesRef.current = [];
     };
-  }, [refreshDevices, takes]);
+  }, [refreshDevices]);
 
   const stopAndSave = useCallback(async () => {
     if (!recordingRef.current) return;
@@ -90,23 +95,29 @@ export function RecordingSuite({ onRecorded }: Props) {
     let cursor = 0;
     for (const chunk of chunks) { left.set(chunk.left, cursor); right.set(chunk.right, cursor); cursor += chunk.left.length; }
     const blob = encodePcm24(left, right, sampleRate);
-    const name = inputName.trim() || `Take ${takes.length + 1}`;
+    const name = inputName.trim() || `Take ${takesRef.current.length + 1}`;
     const take: Take = { id: crypto.randomUUID(), name, blob, url: URL.createObjectURL(blob), seconds: total / sampleRate, sampleRate };
     setTakes(previous => [...previous, take]);
     onRecorded(blob, name);
     setMessage(`Captured ${name} · stereo 24-bit PCM · ${sampleRate.toLocaleString()} Hz.`);
     if (context && context.state !== "closed") await context.close();
     contextRef.current = null; streamRef.current = null; sourceRef.current = null; workletRef.current = null; monitorGainRef.current = null;
-  }, [inputName, onRecorded, takes.length]);
+  }, [inputName, onRecorded]);
 
   const beginCapture = useCallback(async () => {
+    let pendingStream: MediaStream | null = null;
+    let pendingContext: AudioContext | null = null;
     try {
       const constraints: MediaTrackConstraints = {
         echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }
       };
       if (deviceId !== "default") constraints.deviceId = { exact: deviceId };
       const stream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+      pendingStream = stream;
+      streamRef.current = stream;
       const context = new AudioContext({ sampleRate: 48000 });
+      pendingContext = context;
+      contextRef.current = context;
       await context.audioWorklet.addModule("/audio/drix-live-dsp.js");
       await context.resume();
       const source = context.createMediaStreamSource(stream);
@@ -119,16 +130,27 @@ export function RecordingSuite({ onRecorded }: Props) {
       };
       source.connect(recorder); recorder.connect(silent); silent.connect(context.destination);
       if (monitor) { source.connect(monitorGain); monitorGain.connect(context.destination); }
-      streamRef.current = stream; contextRef.current = context; sourceRef.current = source; workletRef.current = recorder; monitorGainRef.current = monitorGain;
+      sourceRef.current = source; workletRef.current = recorder; monitorGainRef.current = monitorGain;
       chunksRef.current = []; recordingRef.current = true; setRecording(true); setSeconds(0);
       timerRef.current = setInterval(() => setSeconds(value => value + 1), 1000);
       setMessage("Recording input directly to PCM. Use headphones if input monitoring is enabled.");
       await refreshDevices();
     } catch (error) {
-      streamRef.current?.getTracks().forEach(track => track.stop());
+      try { sourceRef.current?.disconnect(); workletRef.current?.disconnect(); monitorGainRef.current?.disconnect(); } catch { /* partial graph */ }
+      pendingStream?.getTracks().forEach(track => track.stop());
+      if (pendingContext && pendingContext.state !== "closed") await pendingContext.close().catch(() => undefined);
+      streamRef.current = null; contextRef.current = null; sourceRef.current = null; workletRef.current = null; monitorGainRef.current = null;
       setMessage(`Could not start recording: ${error instanceof Error ? error.message : "Microphone permission or device error"}`);
     }
   }, [deviceId, monitor, refreshDevices]);
+
+  const removeTake = (id: string) => {
+    setTakes(current => {
+      const removed = current.find(take => take.id === id);
+      if (removed) URL.revokeObjectURL(removed.url);
+      return current.filter(take => take.id !== id);
+    });
+  };
 
   const startRecording = () => {
     if (recording || countdown > 0) return;
@@ -179,7 +201,7 @@ export function RecordingSuite({ onRecorded }: Props) {
               <span className="w-5 font-mono text-[9px] text-[#7e8da1]">{String(index + 1).padStart(2,"0")}</span><div className="min-w-0 flex-1"><div className="truncate text-[10px] text-white">{take.name}</div><div className="text-[9px] text-[#7f8da0]">{take.seconds.toFixed(1)}s · {take.sampleRate.toLocaleString()} Hz · 24-bit WAV</div></div>
               <audio controls preload="none" src={take.url} className="h-7 w-28"/>
               <a href={take.url} download={`${take.name.replace(/[^a-z0-9-_ ]/gi,"").trim() || "DRIX-Take"}.wav`} aria-label={`Download ${take.name}`} className="rounded p-1.5 text-[#aeb8c8] hover:text-white"><Download size={13}/></a>
-              <button type="button" onClick={() => setTakes(current => current.filter(item => item.id !== take.id))} aria-label={`Remove ${take.name}`} className="rounded p-1.5 text-[#aeb8c8] hover:text-[#ef858b]"><Trash2 size={13}/></button>
+              <button type="button" onClick={() => removeTake(take.id)} aria-label={`Remove ${take.name}`} className="rounded p-1.5 text-[#aeb8c8] hover:text-[#ef858b]"><Trash2 size={13}/></button>
             </div>)}
           </div>}
         </div>
