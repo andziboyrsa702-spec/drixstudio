@@ -3212,7 +3212,7 @@ export function AudioStudioClient({
                           </label>
                           <label className="space-y-1">
                             <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
-                              <span>{slot.type === "saturation" || slot.type === "distortion" ? "Drive" : slot.type === "exciter" ? "Harmonic Amount" : slot.type === "reverb" || slot.type === "convolution" ? "Decay Time" : slot.type === "delay" || slot.type === "echo" ? "Delay Time" : slot.type === "chorus" || slot.type === "flanger" || slot.type === "phaser" || slot.type === "tremolo" ? "Modulation Rate" : slot.type === "spectral_orbit" ? "Orbit Speed" : "Effect Depth"}</span>
+                              <span>{slot.type === "saturation" || slot.type === "distortion" ? "Drive" : slot.type === "exciter" ? "Harmonic Amount" : slot.type === "reverb" || slot.type === "convolution" ? "Decay Time" : slot.type === "delay" || slot.type === "echo" ? "Delay Time" : slot.type === "chorus" || slot.type === "flanger" || slot.type === "phaser" || slot.type === "tremolo" ? "Modulation Rate" : slot.type === "spectral_orbit" ? "Orbit Speed" : slot.type === "vibrato" ? "Vibrato Rate" : slot.type === "micro_pitch" ? "Detune Rate" : "Effect Depth"}</span>
                               <span className="font-mono text-white">{Math.round(slot.param1 * 100)}%</span>
                             </div>
                             <input
@@ -3231,6 +3231,22 @@ export function AudioStudioClient({
                             />
                           </label>
                         </>
+                      )}
+                      {!["stereo_width", "spatial_3d", "saturation", "distortion"].includes(slot.type) && (
+                        <label className="col-span-2 space-y-1">
+                          <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                            <span>{slot.type === "exciter" ? "Harmonic Brightness" : slot.type === "chorus" || slot.type === "flanger" ? "Modulation Depth" : slot.type === "phaser" ? "Sweep Depth" : slot.type === "tremolo" ? "Amplitude Depth" : slot.type === "delay" || slot.type === "echo" ? "Feedback" : slot.type === "reverb" || slot.type === "convolution" ? "High-Frequency Damping" : slot.type === "spectral_orbit" ? "Spatial Depth" : slot.type === "vibrato" ? "Pitch Depth" : slot.type === "micro_pitch" ? "Detune Amount" : "Character"}</span>
+                            <span className="font-mono text-white">{Math.round(slot.param2 * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={Math.round(slot.param2 * 100)}
+                            onChange={e => setFxRack(prev => prev.map((s, i) => i === idx ? { ...s, param2: Number(e.target.value) / 100 } : s))}
+                            className="studio-slider w-full"
+                          />
+                        </label>
                       )}
                     </div>
                     {slot.type === "spectral_orbit" && (
