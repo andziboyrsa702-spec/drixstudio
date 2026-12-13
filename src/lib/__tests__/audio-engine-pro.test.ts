@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getPitchMotionSettings, buildFxChain, type FxSlot } from "../audio-dsp-engine.ts";
 import {
   analyzeStereoPcm,
   estimateTruePeakDb,
@@ -82,4 +83,51 @@ test("LUFS normalization is bounded and final output is peak limited", () => {
   const metrics = analyzeStereoPcm(mastered.left, mastered.right, mastered.sampleRate);
   assert.ok(metrics.truePeakDb <= -0.8);
   assert.ok(metrics.lufs > -18 && metrics.lufs < -10);
+});
+
+test("pitch-motion settings stay bounded and keep delay modulation positive", () => {
+  const vibrato: FxSlot = { id: "v", type: "vibrato", label: "Vibrato", enabled: true, mix: 0.5, param1: 0.4, param2: 0.7 };
+  const microPitch: FxSlot = { id: "m", type: "micro_pitch", label: "Micro Pitch", enabled: true, mix: 0.6, param1: 0.3, param2: 0.8 };
+  const a = getPitchMotionSettings(vibrato);
+  const b = getPitchMotionSettings(microPitch);
+  assert.ok(a.rateHz >= 0.2 && a.rateHz <= 8);
+  assert.ok(b.rateHz >= 0.08 && b.rateHz <= 1);
+  assert.ok(a.baseDelaySeconds > a.depthSeconds);
+  assert.ok(b.baseDelaySeconds > b.depthSeconds);
+  assert.equal(a.mix, 0.5);
+  assert.equal(b.mix, 0.6);
+});
+
+test("vibrato and micro-pitch build live Web Audio node graphs with running LFOs", () => {
+  const started: number[] = [];
+  const nodes: Array<{ kind: string; connect: () => void }> = [];
+  const makeNode = (kind: string) => {
+    const node = {
+      kind,
+      gain: { value: 0 },
+      delayTime: { value: 0 },
+      frequency: { value: 0 },
+      pan: { value: 0 },
+      connect: (_destination: unknown) => { nodes.push({ kind, connect: () => undefined }); },
+      start: (time = 0) => { started.push(time); }
+    };
+    return node;
+  };
+  const context = {
+    createGain: () => makeNode("gain"),
+    createDelay: () => makeNode("delay"),
+    createOscillator: () => makeNode("oscillator"),
+    createStereoPanner: () => makeNode("panner")
+  } as unknown as BaseAudioContext;
+  const source = makeNode("source") as unknown as AudioNode;
+  const vibrato: FxSlot = { id: "v", type: "vibrato", label: "Vibrato", enabled: true, mix: 0.5, param1: 0.4, param2: 0.7 };
+  const microPitch: FxSlot = { id: "m", type: "micro_pitch", label: "Micro Pitch", enabled: true, mix: 0.6, param1: 0.3, param2: 0.8 };
+  buildFxChain(context, source, [vibrato], 1.25);
+  assert.equal(started.length, 1);
+  assert.equal(started[0], 1.25);
+  started.length = 0;
+  buildFxChain(context, source, [microPitch], 2.5);
+  assert.equal(started.length, 2);
+  assert.ok(started.every(time => time === 2.5));
+  assert.ok(nodes.length > 0);
 });
