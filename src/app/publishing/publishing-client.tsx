@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   CheckCircle2,
@@ -31,6 +31,7 @@ type PlatformStatus = {
   uploadUrl: string;
   formatNotes: string;
 };
+type ConnectedAccount = { platform: string; accountId: string; accountName: string; expiresAt: string | null };
 
 export function PublishingClient({
   exportsList,
@@ -48,6 +49,20 @@ export function PublishingClient({
   const [scheduleAt, setScheduleAt] = useState("");
   const [copied, setCopied] = useState(false);
   const [capturedThumbUrl, setCapturedThumbUrl] = useState<string | null>(null);
+  const [connections, setConnections] = useState<ConnectedAccount[]>([]);
+  const [connectionLoadError, setConnectionLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/publishing/connections", { cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("Connected account status is unavailable.");
+        return response.json() as Promise<{ connections?: ConnectedAccount[] }>;
+      })
+      .then(data => { if (active) setConnections(data.connections ?? []); })
+      .catch(() => { if (active) setConnectionLoadError("Could not refresh connected account status."); });
+    return () => { active = false; };
+  }, []);
 
   const selectedExport =
     exportsList.find(e => e.id === selectedExportId) ?? exportsList[0] ?? null;
@@ -115,7 +130,9 @@ export function PublishingClient({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {platforms.map(p => (
+          {platforms.map(p => {
+            const connected = connections.find(item => item.platform === p.id);
+            return (
             <div
               key={p.id}
               className="flex flex-col justify-between rounded-md border border-[#2c3442] bg-[#202530] p-3.5"
@@ -131,7 +148,8 @@ export function PublishingClient({
                   </span>
                 </div>
                 <p className="mt-2 text-[11.5px] text-[#8a8a8a]">{p.formatNotes}</p>
-                {!p.configured && (
+                {connected && <p className="mt-2 text-[10px] text-emerald-300">Connected as {connected.accountName}</p>}
+                {!connected && !p.configured && (
                   <p className="mt-2 font-mono text-[10px] text-[#707070]">
                     Env: {p.requiredEnv}
                   </p>
@@ -143,7 +161,7 @@ export function PublishingClient({
                     href={`/api/publishing/oauth?platform=${p.id}`}
                     className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#b83b44] text-[11px] font-medium text-white hover:bg-[#ca4a53]"
                   >
-                    Connect YouTube
+                    {connected ? "Reconnect YouTube" : "Connect YouTube"}
                   </a>
                 )}
                 <a
@@ -156,8 +174,10 @@ export function PublishingClient({
                 </a>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
+        {connectionLoadError && <p className="mt-2 text-[10px] text-amber-300">{connectionLoadError}</p>}
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
