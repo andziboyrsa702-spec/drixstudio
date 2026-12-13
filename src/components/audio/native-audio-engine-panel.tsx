@@ -278,7 +278,7 @@ export function NativeAudioEnginePanel() {
         {!metrics.running ? "Hardware health monitor is waiting for an active physical stream." : hardwareWarning ? "DRIX detected stream timing or xrun warnings. Inspect the interface, driver, buffer size and system load." : "No xrun or callback-clock warning has been reported in the current stream."}
       </p>
       <p className="rounded border border-[#303b49] bg-[#10151c] px-3 py-2 text-[10px] text-[#aab4c2]" role="status">{message}</p>
-      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver&apos;s reported stream latency, not a guaranteed end-to-end measurement. Clock jitter/drift are estimates from the driver callback stream-time sequence, not an independent hardware clock calibration. Physical loopback and clock-sync testing are still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
+      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver&apos;s reported stream latency, not a guaranteed end-to-end measurement. Physical loopback testing is still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
     </section>
   );
 }
