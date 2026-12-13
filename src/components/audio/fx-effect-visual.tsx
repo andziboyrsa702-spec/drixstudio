@@ -16,6 +16,8 @@ const EFFECT_INFO: Record<FxSlot["type"], { family: string; description: string;
   stereo_width: { family: "STEREO IMAGE", description: "Adjusts the side information relative to the centre to change perceived stereo width.", signal: "MID  +  SCALED SIDE" },
   spatial_3d: { family: "SPATIAL", description: "Positions the signal around the listener using an HRTF binaural panner.", signal: "AZIMUTH  /  DISTANCE  /  BINAURAL OUTPUT" },
   spectral_orbit: { family: "SPATIAL / SPECTRAL", description: "Splits the sound into low, mid and high regions and moves each band on a separate spatial orbit.", signal: "LOW ORBIT  ·  MID ORBIT  ·  HIGH ORBIT" },
+  vibrato: { family: "PITCH / MODULATION", description: "Uses a continuously moving delay to create controlled pitch variation. Rate sets the movement speed; depth sets how far the pitch moves.", signal: "PITCH MODULATION  /  RATE  /  DEPTH" },
+  micro_pitch: { family: "STEREO / PITCH", description: "Creates two subtly detuned, counter-moving voices and spreads them across the stereo field for added dimension.", signal: "LEFT DETUNE  /  RIGHT DETUNE" },
   tremolo: { family: "MODULATION", description: "Applies periodic volume movement for rhythmic amplitude modulation.", signal: "AMPLITUDE  ×  LFO" },
   vibrato: { family: "PITCH / MODULATION", description: "Applies periodic pitch movement to create a subtle or pronounced wavering tone.", signal: "PITCH  ×  LFO" },
   transient: { family: "DYNAMICS", description: "Shapes the attack and sustain envelope to change punch and perceived impact.", signal: "ATTACK  /  SUSTAIN ENVELOPE" }
@@ -39,6 +41,8 @@ function curveFor(type: FxSlot["type"], amount: number) {
       y = 0.5 + Math.sin(x * Math.PI * 8) * (0.12 + amount * 0.18);
     } else if (type === "tremolo" || type === "chorus" || type === "flanger" || type === "spectral_orbit") {
       y = 0.5 + Math.sin(x * Math.PI * (type === "spectral_orbit" ? 4 : 6)) * (0.1 + amount * 0.3);
+    } else if (type === "vibrato" || type === "micro_pitch") {
+      y = 0.5 + Math.sin(x * Math.PI * (type === "micro_pitch" ? 5.2 : 7.5)) * (0.12 + amount * 0.3);
     } else if (type === "exciter") {
       y = 0.12 + Math.pow(x, 1.8 + amount * 2) * 0.78;
     }
@@ -52,6 +56,7 @@ function EffectGraphic({ slot }: { slot: FxSlot }) {
   const path = curveFor(slot.type, amount);
   const isEcho = slot.type === "delay" || slot.type === "echo";
   const isSpatial = slot.type === "spatial_3d" || slot.type === "spectral_orbit";
+  const isPitch = slot.type === "vibrato" || slot.type === "micro_pitch";
   return (
     <div className="relative overflow-hidden rounded-lg border border-[#263b52] bg-[radial-gradient(ellipse_at_50%_100%,#142e46_0%,#091522_68%)]">
       <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(rgba(105,165,210,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(105,165,210,.12) 1px,transparent 1px)", backgroundSize: "22px 22px" }} />
@@ -65,6 +70,13 @@ function EffectGraphic({ slot }: { slot: FxSlot }) {
           <g>
             <path d="M14 78 L14 23 L42 23 L42 78 L90 78 L90 39 L118 39 L118 78 L166 78 L166 52 L194 52 L194 78 L242 78 L242 62 L270 62 L270 78" fill="none" stroke="#6bdcff" strokeWidth="2.4" filter={`url(#fx-glow-${slot.id})`} />
             <path d="M14 78 L14 23 L42 23 L42 78 L90 78 L90 39 L118 39 L118 78 L166 78 L166 52 L194 52 L194 78 L242 78 L242 62 L270 62 L270 78 L14 78Z" fill={`url(#fx-fill-${slot.id})`} />
+          </g>
+        ) : isPitch ? (
+          <g>
+            <path d="M14 49 C36 14 58 14 80 49 S124 84 146 49 S190 14 212 49 S256 84 286 49" fill="none" stroke="#66dfff" strokeWidth="2.3" filter={"url(#fx-glow-" + slot.id + ")"} />
+            <path d="M14 49 C36 84 58 84 80 49 S124 14 146 49 S190 84 212 49 S256 14 286 49" fill="none" stroke="#b39cff" strokeWidth="1.8" strokeOpacity=".9" />
+            <path d="M14 49H286" stroke="#8bb4d3" strokeOpacity=".35" strokeDasharray="3 5"/>
+            <circle cx={150 + Math.sin(amount * Math.PI * 2) * 95} cy="49" r="4" fill="#f2fcff"><animate attributeName="r" values="3;5;3" dur="1.6s" repeatCount="indefinite"/></circle>
           </g>
         ) : isSpatial ? (
           <g>
@@ -82,8 +94,8 @@ function EffectGraphic({ slot }: { slot: FxSlot }) {
             <circle cx={14 + amount * 272} cy="49" r="3.5" fill="#f2fcff"><animate attributeName="opacity" values=".45;1;.45" dur="1.4s" repeatCount="indefinite"/></circle>
           </g>
         )}
-        <text x="14" y="94" fill="#7e9db9" fontSize="7" letterSpacing="1.2">{isEcho ? "DIRECT" : isSpatial ? "SPATIAL FIELD" : "INPUT"}</text>
-        <text x="286" y="94" fill="#7e9db9" fontSize="7" textAnchor="end" letterSpacing="1.2">{isEcho ? "REPEATS" : isSpatial ? "MOVEMENT" : "RESPONSE"}</text>
+        <text x="14" y="94" fill="#7e9db9" fontSize="7" letterSpacing="1.2">{isEcho ? "DIRECT" : isPitch ? "PITCH MOVEMENT" : isSpatial ? "SPATIAL FIELD" : "INPUT"}</text>
+        <text x="286" y="94" fill="#7e9db9" fontSize="7" textAnchor="end" letterSpacing="1.2">{isEcho ? "REPEATS" : isPitch ? "DETUNE" : isSpatial ? "MOVEMENT" : "RESPONSE"}</text>
       </svg>
       <div className="absolute right-2 top-2 rounded border border-[#34546d] bg-[#081522]/85 px-1.5 py-0.5 font-mono text-[8px] tracking-widest text-[#9bdfff]">{slot.enabled ? "PROCESSING" : "STANDBY"}</div>
     </div>
