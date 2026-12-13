@@ -92,7 +92,9 @@ class DrixLiveDspProcessor extends AudioWorkletProcessor {
   }
 }
 class DrixPcmRecorderProcessor extends AudioWorkletProcessor {
-  process(inputs) {
+  process(inputs, outputs) {
+    const output = outputs[0];
+    if (output) for (const channel of output) channel.fill(0);
     const input = inputs[0];
     if (!input || !input[0]) return true;
     const left = new Float32Array(input[0]);
