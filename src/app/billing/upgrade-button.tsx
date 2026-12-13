@@ -7,12 +7,14 @@ export function UpgradeButton({
   tier,
   planName,
   isCurrent,
-  stripeConfigured
+  stripeConfigured,
+  hasActiveSubscription
 }: {
   tier: PlanTier;
   planName: string;
   isCurrent: boolean;
   stripeConfigured: boolean;
+  hasActiveSubscription: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
