@@ -704,7 +704,8 @@ export function buildFxChain(
     const target = modulationTargets.get(`${route.targetSlotId}:${route.targetParam}`);
     if (!target) continue;
     const depth = ctx.createGain();
-    depth.gain.value = Math.max(0, Math.min(0.5, route.amount));
+    const routeScale = route.targetParam === "rate" ? 0.25 : route.targetParam === "time" ? 0.005 : route.targetParam === "depth" ? 0.0015 : route.targetParam === "feedback" ? 0.1 : 0.08;
+    depth.gain.value = Math.max(0, Math.min(1, route.amount)) * routeScale;
     if (route.source === "lfo") {
       const oscillator = ctx.createOscillator();
       oscillator.type = "sine";
