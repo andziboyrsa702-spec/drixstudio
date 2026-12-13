@@ -2,6 +2,11 @@
 alter table public.subscriptions
   add column if not exists stripe_event_created bigint not null default 0;
 
+create unique index if not exists subscriptions_stripe_customer_unique
+  on public.subscriptions(stripe_customer_id) where stripe_customer_id is not null;
+create unique index if not exists subscriptions_stripe_subscription_unique
+  on public.subscriptions(stripe_subscription_id) where stripe_subscription_id is not null;
+
 create table if not exists public.stripe_webhook_events (
   event_id text primary key,
   event_type text not null,
@@ -79,7 +84,7 @@ begin
     p_period_end, p_event_created, now()
   )
   on conflict (user_id) do update set
-    plan_tier = excluded.plan_tier,
+    plan_tier = case when excluded.status in ('past_due', 'cancelled') then 'starter' else excluded.plan_tier end,
     status = excluded.status,
     stripe_customer_id = excluded.stripe_customer_id,
     stripe_subscription_id = excluded.stripe_subscription_id,
