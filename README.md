@@ -26,7 +26,7 @@ Professional video editing, podcast production, audio engineering, short-form re
 
 ## Local Setup
 
-1. Install Node.js 22.12 or newer (required by the current Electron rebuild toolchain).
+1. Install Node.js 22.13 or newer (required by the current Electron rebuild toolchain).
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local` and configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 4. Push database migrations (`001`–`012`) via Supabase CLI:
