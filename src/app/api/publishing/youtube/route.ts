@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptPublishingSecret, encryptPublishingSecret } from "@/lib/publishing-crypto";
+import { getEntitlements } from "@/lib/entitlements";
+import { resolvePlanTier } from "@/lib/entitlement-access";
+import { canUserEditProject } from "@/lib/server-project-access";
 
 export const runtime = "nodejs";
 
@@ -39,6 +42,16 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in before publishing." }, { status: 401 });
 
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_tier, status")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify publishing entitlement." }, { status: 500 });
+  if (!getEntitlements(resolvePlanTier(subscription)).capabilities.directPublishing) {
+    return NextResponse.json({ error: "Direct publishing requires an active Creator, Professional or Studio subscription." }, { status: 403 });
+  }
+
   let body: { exportId?: unknown; title?: unknown; description?: unknown; visibility?: unknown };
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 }); }
@@ -60,12 +73,17 @@ export async function POST(request: Request) {
   if (job.status !== "succeeded" || !job.output_path || job.output_mime_type !== "video/mp4") {
     return NextResponse.json({ error: "Only completed MP4 exports can be published." }, { status: 409 });
   }
+  if (!(await canUserEditProject(supabase, user.id, job.project_id))) {
+    return NextResponse.json({ error: "Project owner or editor access is required to publish this export." }, { status: 403 });
+  }
   const size = Number(job.output_size_bytes ?? 0);
   if (!Number.isSafeInteger(size) || size < 1 || size > 2_000_000_000) {
     return NextResponse.json({ error: "Export size is invalid or exceeds the supported 2 GB upload limit." }, { status: 413 });
   }
 
-  const admin = createAdminClient();
+  let admin: ReturnType<typeof createAdminClient>;
+  try { admin = createAdminClient(); }
+  catch { return NextResponse.json({ error: "Publishing token storage is not configured." }, { status: 503 }); }
   const { data: connection, error: connectionError } = await admin
     .from("social_connections")
     .select("id, token_ciphertext, token_iv, token_tag, expires_at")
