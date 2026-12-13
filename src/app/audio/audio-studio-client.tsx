@@ -321,7 +321,7 @@ export function AudioStudioClient({
     const refresh = async () => {
       try {
         const devices = await navigator.mediaDevices?.enumerateDevices();
-        setAudioOutputDevices((devices ?? []).filter(device => device.kind === "audiooutput"));
+        setAudioOutputDevices((devices ?? []).filter(device => device.kind === "audiooutput" && device.deviceId !== "default"));
       } catch { setAudioOutputDevices([]); }
     };
     void refresh();
