@@ -18,7 +18,7 @@ type AudioGraph = {
   recordDestination: MediaStreamAudioDestinationNode;
 };
 
-type Voice = { oscillators: OscillatorNode[]; gain: GainNode };
+type Voice = { sources: AudioScheduledSourceNode[]; gain: GainNode };
 
 const NOTES = [
   { name: "C", midi: 60 }, { name: "C♯", midi: 61 }, { name: "D", midi: 62 },
@@ -50,6 +50,9 @@ function midiFrequency(midi: number): number {
 
 export function SoundDesignLab() {
   const [waveform, setWaveform] = useState<Waveform>("sawtooth");
+  const [engineMode, setEngineMode] = useState<"synth" | "sampler">("synth");
+  const [sampleName, setSampleName] = useState("");
+  const sampleBufferRef = useRef<AudioBuffer | null>(null);
   const [cutoff, setCutoff] = useState(8200);
   const [resonance, setResonance] = useState(0.8);
   const [attack, setAttack] = useState(18);
@@ -141,29 +144,41 @@ export function SoundDesignLab() {
   const startNote = useCallback(async (midi: number) => {
     const graph = await ensureGraph();
     if (voicesRef.current.has(midi)) return;
+    if (engineMode === "sampler" && !sampleBufferRef.current) return;
     const now = graph.context.currentTime;
     const gain = graph.context.createGain();
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(0.22, now + Math.max(0.005, attack / 1000));
     gain.connect(graph.filter);
-    const oscillator = graph.context.createOscillator();
-    oscillator.type = waveform;
-    oscillator.frequency.value = midiFrequency(midi);
-    oscillator.detune.value = -detune;
-    const second = graph.context.createOscillator();
-    second.type = waveform;
-    second.frequency.value = midiFrequency(midi);
-    second.detune.value = detune;
-    const voiceGain = graph.context.createGain();
-    voiceGain.gain.value = 0.48;
-    oscillator.connect(voiceGain);
-    second.connect(voiceGain);
-    voiceGain.connect(gain);
-    oscillator.start(now);
-    second.start(now);
-    voicesRef.current.set(midi, { oscillators: [oscillator, second], gain });
+    const sources: AudioScheduledSourceNode[] = [];
+    if (engineMode === "sampler" && sampleBufferRef.current) {
+      const sample = graph.context.createBufferSource();
+      sample.buffer = sampleBufferRef.current;
+      sample.playbackRate.value = midiFrequency(midi) / midiFrequency(60);
+      sample.connect(gain);
+      sample.start(now);
+      sources.push(sample);
+    } else {
+      const oscillator = graph.context.createOscillator();
+      oscillator.type = waveform;
+      oscillator.frequency.value = midiFrequency(midi);
+      oscillator.detune.value = -detune;
+      const second = graph.context.createOscillator();
+      second.type = waveform;
+      second.frequency.value = midiFrequency(midi);
+      second.detune.value = detune;
+      const voiceGain = graph.context.createGain();
+      voiceGain.gain.value = 0.48;
+      oscillator.connect(voiceGain);
+      second.connect(voiceGain);
+      voiceGain.connect(gain);
+      oscillator.start(now);
+      second.start(now);
+      sources.push(oscillator, second);
+    }
+    voicesRef.current.set(midi, { sources, gain });
     setPlayingNotes(current => current.includes(midi) ? current : [...current, midi]);
-  }, [attack, detune, ensureGraph, waveform]);
+  }, [attack, detune, engineMode, ensureGraph, waveform]);
 
   const stopNote = useCallback((midi: number) => {
     const graph = graphRef.current;
@@ -173,7 +188,7 @@ export function SoundDesignLab() {
     voice.gain.gain.cancelScheduledValues(now);
     voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
     voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.03, release / 1000));
-    voice.oscillators.forEach(oscillator => oscillator.stop(now + Math.max(0.04, release / 1000) + 0.02));
+    voice.sources.forEach(source => source.stop(now + Math.max(0.04, release / 1000) + 0.02));
     voicesRef.current.delete(midi);
     setPlayingNotes(current => current.filter(note => note !== midi));
   }, [release]);
@@ -317,8 +332,8 @@ export function SoundDesignLab() {
 
   useEffect(() => () => {
     recorderRef.current?.stop();
-    voicesRef.current.forEach(voice => voice.oscillators.forEach(oscillator => {
-      try { oscillator.stop(); } catch { /* already stopped */ }
+    voicesRef.current.forEach(voice => voice.sources.forEach(source => {
+      try { source.stop(); } catch { /* already stopped */ }
     }));
     graphRef.current?.context.close();
   }, []);
@@ -332,6 +347,13 @@ export function SoundDesignLab() {
             <div className="flex items-center gap-2 text-[10px] text-[#8f9bae]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/>{playingNotes.length} VOICES ACTIVE</div>
           </div>
           <div className="grid gap-4 p-4 md:grid-cols-2">
+            <label className="space-y-2 text-xs text-[#aab6c8]">Instrument mode
+              <select value={engineMode} onChange={event => setEngineMode(event.target.value as "synth" | "sampler")} className="w-full rounded border border-[#344154] bg-[#171f2b] px-3 py-2 text-sm text-white"><option value="synth">Dual oscillator synthesizer</option><option value="sampler">Single-sample keyboard sampler</option></select>
+            </label>
+            <label className="space-y-2 text-xs text-[#aab6c8]">Load a sample (C4 root note)
+              <input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.ogg" onChange={async event => { const file = event.target.files?.[0]; if (!file) return; const graph = await ensureGraph(); try { sampleBufferRef.current = await graph.context.decodeAudioData(await file.arrayBuffer()); setSampleName(file.name); setEngineMode("sampler"); } catch { setSampleName("Could not decode this audio file"); sampleBufferRef.current = null; } }} className="block w-full text-[10px] text-[#8f9bad] file:mr-2 file:rounded file:border-0 file:bg-[#303b4b] file:px-2 file:py-1.5 file:text-[10px] file:text-white"/>
+              <span className="block text-[10px] text-[#718096]">{sampleName || "Choose a sample to play it chromatically from C4."}</span>
+            </label>
             <label className="space-y-2 text-xs text-[#aab6c8]">Oscillator waveform
               <select value={waveform} onChange={event => setWaveform(event.target.value as Waveform)} className="w-full rounded border border-[#344154] bg-[#171f2b] px-3 py-2 text-sm text-white">
                 <option value="sawtooth">Sawtooth</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="sine">Sine</option>
@@ -378,7 +400,7 @@ export function SoundDesignLab() {
         <div className="space-y-4">
           <div className="rounded-xl border border-[#303b4b] bg-[#10151d] p-4">
             <div className="mb-3 flex items-center gap-2"><Music2 className="h-4 w-4 text-[#e87980]"/><div className="text-sm font-semibold text-white">INSTRUMENT ENGINE</div></div>
-            <p className="text-xs leading-5 text-[#8f9bad]">Two detuned oscillators per voice, polyphonic note allocation, filter shaping, amplitude envelope, LFO filter modulation, waveshaper saturation and feedback delay. The signal is generated live by the browser audio engine.</p>
+            <p className="text-xs leading-5 text-[#8f9bad]">Dual-oscillator polyphonic synthesis or a chromatic single-sample instrument, with per-note envelopes, filter shaping, LFO filter modulation, waveshaper saturation and feedback delay. The signal is generated live by the browser audio engine.</p>
             <div className="mt-4 grid grid-cols-2 gap-2 text-[10px]"><div className="rounded border border-[#293545] bg-[#151d28] p-2"><div className="text-[#7f8da1]">VOICE MODE</div><div className="mt-1 font-semibold text-white">Polyphonic</div></div><div className="rounded border border-[#293545] bg-[#151d28] p-2"><div className="text-[#7f8da1]">OUTPUT</div><div className="mt-1 font-semibold text-white">Live stereo</div></div></div>
           </div>
           <div className="rounded-xl border border-[#303b4b] bg-[#10151d] p-4">
