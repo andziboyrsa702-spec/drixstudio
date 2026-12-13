@@ -38,6 +38,19 @@ export type FxSlot = {
   param3?: number;   // tertiary control (e.g. 3D azimuth -180..180 or width 0..200)
 };
 
+export type FxModulationRoute = {
+  id: string;
+  enabled: boolean;
+  source: "lfo" | "envelope" | "audio";
+  targetSlotId: string;
+  targetParam: "mix" | "rate" | "depth" | "time" | "feedback";
+  amount: number;
+  rateHz: number;
+  attackMs: number;
+  decayMs: number;
+  releaseMs: number;
+};
+
 export type EqBandConfig = {
   id: string;
   label: string;
@@ -316,18 +329,27 @@ export function buildFxChain(
   ctx: BaseAudioContext,
   input: AudioNode,
   slots: FxSlot[],
-  startTime = 0
+  startTime = 0,
+  modulationRoutes: FxModulationRoute[] = []
 ): AudioNode {
   let current: AudioNode = input;
+  const modulationTargets = new Map<string, AudioParam>();
 
   for (const slot of slots) {
     if (!slot.enabled) continue;
+    const chainInput = current;
+    let slotMixTarget: AudioParam | undefined;
+    let slotRateTarget: AudioParam | undefined;
+    let slotDepthTarget: AudioParam | undefined;
+    let slotTimeTarget: AudioParam | undefined;
+    let slotFeedbackTarget: AudioParam | undefined;
 
     if (slot.type === "saturation" || slot.type === "distortion") {
       const dry = ctx.createGain();
       const wet = ctx.createGain();
       const shaper = ctx.createWaveShaper();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
       shaper.curve = buildSaturationCurve(slot.param1, slot.type === "distortion");
       shaper.oversample = "2x";
       dry.gain.value = 1 - slot.mix * 0.65;
@@ -347,6 +369,7 @@ export function buildFxChain(
       const shaper = ctx.createWaveShaper();
       shaper.curve = buildSaturationCurve(slot.param1 * 0.7, false);
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
       dry.gain.value = 1;
       wet.gain.value = slot.mix * 0.65;
       current.connect(dry);
@@ -364,6 +387,9 @@ export function buildFxChain(
       const lfoGain = ctx.createGain();
       const fb = ctx.createGain();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = lfoGain.gain;
 
       const isFlanger = slot.type === "flanger";
       delay.delayTime.value = isFlanger ? 0.004 : 0.018;
@@ -392,6 +418,9 @@ export function buildFxChain(
       const sum = ctx.createGain();
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = lfoGain.gain;
       lfo.frequency.value = 0.2 + slot.param1 * 3.0;
       lfoGain.gain.value = 400 + slot.param2 * 1400;
       lfo.start(startTime);
@@ -424,6 +453,10 @@ export function buildFxChain(
       const lfo = ctx.createOscillator();
       const depth = ctx.createGain();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = depth.gain;
+      slotTimeTarget = delay.delayTime;
       dry.gain.value = 1 - settings.mix;
       wet.gain.value = settings.mix;
       delay.delayTime.value = settings.baseDelaySeconds;
@@ -455,6 +488,10 @@ export function buildFxChain(
       const rightPan = ctx.createStereoPanner();
       const leftVoice = ctx.createGain();
       const rightVoice = ctx.createGain();
+      slotMixTarget = leftVoice.gain;
+      slotRateTarget = leftLfo.frequency;
+      slotDepthTarget = leftDepth.gain;
+      slotTimeTarget = leftDelay.delayTime;
       dry.gain.value = 1 - settings.mix * 0.65;
       wet.gain.value = 1;
       leftVoice.gain.value = settings.mix * 0.5;
@@ -492,6 +529,9 @@ export function buildFxChain(
       const lfo = ctx.createOscillator();
       const depthGain = ctx.createGain();
       const depth = Math.max(0, Math.min(0.85, slot.mix * slot.param2));
+      slotMixTarget = modGain.gain;
+      slotRateTarget = lfo.frequency;
+      slotDepthTarget = depthGain.gain;
       modGain.gain.value = 1 - depth * 0.5;
       lfo.frequency.value = 1 + slot.param1 * 11;
       depthGain.gain.value = depth * 0.5;
@@ -534,6 +574,7 @@ export function buildFxChain(
       const dry = ctx.createGain();
       const wet = ctx.createGain();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
       dry.gain.value = 1 - slot.mix * 0.55;
       wet.gain.value = slot.mix;
       current.connect(dry);
@@ -564,6 +605,8 @@ export function buildFxChain(
         xLfo.type = "sine"; zLfo.type = "sine";
         xLfo.frequency.value = orbitRate;
         zLfo.frequency.value = orbitRate * 0.73;
+        slotRateTarget = xLfo.frequency;
+        slotDepthTarget = xDepth.gain;
         xDepth.gain.value = orbitDepth;
         zDepth.gain.value = orbitDepth * 0.55;
         xBias.offset.value = Math.sin(band.phase) * band.radius;
@@ -597,6 +640,9 @@ export function buildFxChain(
       const fb = ctx.createGain();
       const tone = ctx.createBiquadFilter();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
+      slotTimeTarget = delay.delayTime;
+      slotFeedbackTarget = fb.gain;
 
       delay.delayTime.value = Math.max(0.04, 0.05 + slot.param1 * 0.75);
       fb.gain.value = Math.min(0.82, slot.param2 * 0.75);
@@ -620,6 +666,7 @@ export function buildFxChain(
       const wet = ctx.createGain();
       const conv = ctx.createConvolver();
       const sum = ctx.createGain();
+      slotMixTarget = wet.gain;
       conv.buffer = buildImpulseResponse(ctx, 0.6 + slot.param1 * 3.4, 2.2, slot.param2);
       dry.gain.value = 1 - slot.mix * 0.35;
       wet.gain.value = slot.mix * 0.95;
@@ -629,6 +676,53 @@ export function buildFxChain(
       dry.connect(sum);
       wet.connect(sum);
       current = sum;
+    }
+    if (slot.routingMode === "parallel" && current !== chainInput) {
+      const blend = ctx.createGain();
+      const dryBranch = ctx.createGain();
+      const processedBranch = ctx.createGain();
+      const parallelMix = Math.max(0, Math.min(1, slot.parallelMix ?? 0.5));
+      dryBranch.gain.value = 1 - parallelMix;
+      processedBranch.gain.value = parallelMix;
+      chainInput.connect(dryBranch);
+      current.connect(processedBranch);
+      dryBranch.connect(blend);
+      processedBranch.connect(blend);
+      current = blend;
+    }
+    if (slotMixTarget) modulationTargets.set(`${slot.id}:mix`, slotMixTarget);
+    if (slotRateTarget) modulationTargets.set(`${slot.id}:rate`, slotRateTarget);
+    if (slotDepthTarget) modulationTargets.set(`${slot.id}:depth`, slotDepthTarget);
+    if (slotTimeTarget) modulationTargets.set(`${slot.id}:time`, slotTimeTarget);
+    if (slotFeedbackTarget) modulationTargets.set(`${slot.id}:feedback`, slotFeedbackTarget);
+  }
+
+  for (const route of modulationRoutes) {
+    if (!route.enabled) continue;
+    const target = modulationTargets.get(`${route.targetSlotId}:${route.targetParam}`);
+    if (!target) continue;
+    const depth = ctx.createGain();
+    depth.gain.value = Math.max(0, Math.min(0.5, route.amount));
+    if (route.source === "lfo") {
+      const oscillator = ctx.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.value = Math.max(0.05, Math.min(20, route.rateHz));
+      oscillator.connect(depth);
+      depth.connect(target);
+      oscillator.start(startTime);
+    } else if (route.source === "envelope") {
+      const envelope = ctx.createConstantSource();
+      const attackEnd = startTime + Math.max(0.1, route.attackMs) / 1000;
+      const decayEnd = attackEnd + Math.max(0.1, route.decayMs) / 1000;
+      envelope.offset.setValueAtTime(0, startTime);
+      envelope.offset.linearRampToValueAtTime(1, attackEnd);
+      envelope.offset.setTargetAtTime(0, decayEnd, Math.max(0.005, route.releaseMs / 1000));
+      envelope.connect(depth);
+      depth.connect(target);
+      envelope.start(startTime);
+    } else {
+      input.connect(depth);
+      depth.connect(target);
     }
   }
 
