@@ -1385,8 +1385,13 @@ export function VideoEditor({
       videoRef.current.currentTime = localTime;
       setClipTime(localTime);
     }
-    if (musicAudioRef.current && primaryMusic) {
-      musicAudioRef.current.currentTime = safeTarget;
+    // Seek every music lane in its own source-time domain. A lane's media
+    // currentTime is relative to its clip, not the sequence's absolute clock.
+    for (const track of musicTracks) {
+      const audio = track.id === primaryMusic?.id ? musicAudioRef.current : musicAudioRefs.current[track.id];
+      if (!audio) continue;
+      const localTime = Math.max(0, Math.min(track.duration, safeTarget - track.startTime));
+      try { audio.currentTime = localTime; } catch { /* The media element will resync when seekable. */ }
     }
   }
 
