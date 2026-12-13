@@ -35,6 +35,7 @@ export default async function BillingPage() {
   const storagePct = Math.min(100, Math.round((totalBytes / activePlan.limits.storageBytes) * 100));
   const completedRenders = (jobs ?? []).filter(j => j.status === "succeeded").length;
   const renderSecondsUsed = (usage ?? []).filter(item => item.metric === "render_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+  const transcriptionSecondsUsed = (usage ?? []).filter(item => item.metric === "transcription_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
 
   const stripeConfigured = Boolean(
     process.env.STRIPE_SECRET_KEY &&
@@ -97,6 +98,9 @@ export default async function BillingPage() {
             </div>
             <div className="mt-2 font-mono text-[10px] text-[#707070]">
               {completedRenders} completed · {Math.ceil(renderSecondsUsed / 60)} / {activePlan.limits.renderMinutesPerMonth} render min used this month
+            </div>
+            <div className="mt-1 font-mono text-[10px] text-[#707070]">
+              {Math.ceil(transcriptionSecondsUsed / 60)} / {activePlan.limits.transcriptionMinutesPerMonth} transcription min used
             </div>
           </div>
         </section>
