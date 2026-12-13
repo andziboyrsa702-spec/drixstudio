@@ -13,9 +13,9 @@ export default async function BillingPage() {
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
   const [{ data: projects }, { data: media }, { data: jobs }, { data: subscription }, { data: usage }] = await Promise.all([
-    supabase.from("projects").select("id"),
-    supabase.from("media_assets").select("size_bytes"),
-    supabase.from("render_jobs").select("id, status, output_size_bytes"),
+    supabase.from("projects").select("id").eq("owner_id", user.id),
+    supabase.from("media_assets").select("size_bytes, project_id"),
+    supabase.from("render_jobs").select("id, project_id, status, output_size_bytes"),
     supabase.from("subscriptions").select("plan_tier, status, stripe_customer_id, current_period_end").eq("user_id", user.id).maybeSingle(),
     supabase.from("usage_records").select("metric, quantity").eq("user_id", user.id).gte("created_at", monthStart.toISOString())
   ]);
@@ -28,12 +28,14 @@ export default async function BillingPage() {
   const currentTier: PlanTier = subscriptionIsActive ? storedTier : "starter";
   const activePlan = getEntitlements(currentTier);
 
-  const projectCount = projects?.length ?? 0;
-  const mediaBytes = (media ?? []).reduce((sum, m) => sum + (m.size_bytes ?? 0), 0);
-  const exportBytes = (jobs ?? []).reduce((sum, j) => sum + (j.output_size_bytes ?? 0), 0);
+  const ownedProjectIds = new Set((projects ?? []).map(project => project.id));
+  const projectCount = ownedProjectIds.size;
+  const mediaBytes = (media ?? []).filter(item => ownedProjectIds.has(item.project_id)).reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+  const ownedJobs = (jobs ?? []).filter(job => ownedProjectIds.has(job.project_id));
+  const exportBytes = ownedJobs.reduce((sum, job) => sum + (job.output_size_bytes ?? 0), 0);
   const totalBytes = mediaBytes + exportBytes;
   const storagePct = Math.min(100, Math.round((totalBytes / activePlan.limits.storageBytes) * 100));
-  const completedRenders = (jobs ?? []).filter(j => j.status === "succeeded").length;
+  const completedRenders = ownedJobs.filter(job => job.status === "succeeded").length;
   const renderSecondsUsed = (usage ?? []).filter(item => item.metric === "render_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
   const transcriptionSecondsUsed = (usage ?? []).filter(item => item.metric === "transcription_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
 
