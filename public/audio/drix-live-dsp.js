@@ -122,5 +122,68 @@ class DrixPcmRecorderProcessor extends AudioWorkletProcessor {
     return true;
   }
 }
+class DrixLookaheadLimiterProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const p = options.processorOptions || {};
+    this.lookAheadFrames = Math.max(1, Math.min(2048, Math.round(sampleRate * Math.max(1, Math.min(20, p.lookAheadMs ?? 5)) / 1000)));
+    this.delayLeft = new Float32Array(this.lookAheadFrames);
+    this.delayRight = new Float32Array(this.lookAheadFrames);
+    this.writeIndex = 0;
+    this.frameIndex = 0;
+    this.queueCapacity = this.lookAheadFrames + 2;
+    this.queueValues = new Float32Array(this.queueCapacity);
+    this.queueIndices = new Float64Array(this.queueCapacity);
+    this.queueHead = 0;
+    this.queueTail = 0;
+    this.ceiling = Math.pow(10, Math.max(-12, Math.min(0, p.ceilingDb ?? -1)) / 20);
+    this.release = Math.exp(-1 / (sampleRate * Math.max(0.005, (p.releaseMs ?? 80) / 1000)));
+    this.gain = 1;
+  }
+  process(inputs, outputs) {
+    const input = inputs[0];
+    const output = outputs[0];
+    if (!output || output.length === 0) return true;
+    const leftIn = input?.[0];
+    const rightIn = input?.[1] || leftIn;
+    const leftOut = output[0];
+    const rightOut = output[1] || output[0];
+    if (!leftIn) {
+      for (const channel of output) channel.fill(0);
+      return true;
+    }
+    for (let i = 0; i < leftIn.length; i++) {
+      const l = Number.isFinite(leftIn[i]) ? leftIn[i] : 0;
+      const r = Number.isFinite(rightIn[i]) ? rightIn[i] : 0;
+      const delayedL = this.delayLeft[this.writeIndex];
+      const delayedR = this.delayRight[this.writeIndex];
+      this.delayLeft[this.writeIndex] = l;
+      this.delayRight[this.writeIndex] = r;
+      this.writeIndex = (this.writeIndex + 1) % this.lookAheadFrames;
+
+      const peak = Math.max(Math.abs(l), Math.abs(r));
+      while (this.queueTail > this.queueHead) {
+        const last = (this.queueTail - 1) % this.queueCapacity;
+        if (this.queueValues[last] > peak) break;
+        this.queueTail--;
+      }
+      const tailIndex = this.queueTail % this.queueCapacity;
+      this.queueValues[tailIndex] = peak;
+      this.queueIndices[tailIndex] = this.frameIndex;
+      this.queueTail++;
+      const oldest = this.frameIndex - this.lookAheadFrames;
+      while (this.queueTail > this.queueHead && this.queueIndices[this.queueHead % this.queueCapacity] < oldest) this.queueHead++;
+
+      const windowPeak = this.queueTail > this.queueHead ? this.queueValues[this.queueHead % this.queueCapacity] : 0;
+      const targetGain = windowPeak > this.ceiling ? this.ceiling / windowPeak : 1;
+      this.gain = targetGain < this.gain ? targetGain : this.release * this.gain + (1 - this.release) * targetGain;
+      leftOut[i] = delayedL * this.gain;
+      if (rightOut !== leftOut) rightOut[i] = delayedR * this.gain;
+      this.frameIndex++;
+    }
+    return true;
+  }
+}
 registerProcessor("drix-live-dsp", DrixLiveDspProcessor);
+registerProcessor("drix-lookahead-limiter", DrixLookaheadLimiterProcessor);
 registerProcessor("drix-pcm-recorder", DrixPcmRecorderProcessor);
