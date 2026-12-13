@@ -50,7 +50,16 @@
           ]
         }
       ],
-      "artifactName": "DRIX-STUDIO-${version}-win-x64.${ext}"
+      "artifactName": "DRIX-STUDIO-${version}-win-x64.${ext}",
+      "extraResources": [
+        {
+          "from": "native/audio-engine/bin",
+          "to": "audio-engine",
+          "filter": [
+            "DRIX-Audio-Engine.exe"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -93,13 +102,6 @@
         "to": "ndi",
         "filter": [
           "**/*"
-        ]
-      },
-      {
-        "from": "native/audio-engine/bin",
-        "to": "audio-engine",
-        "filter": [
-          "DRIX-Audio-Engine.exe"
         ]
       }
     ],
