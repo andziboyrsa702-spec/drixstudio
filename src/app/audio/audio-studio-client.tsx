@@ -3378,7 +3378,7 @@ export function AudioStudioClient({
         </div>
       </div>
       <NativeAudioEnginePanel />
-      <AudioIntelligenceStudio tracks={tracks.map(track => ({ id: track.id, name: track.name, buffer: track.buffer }))} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
+      <AudioIntelligenceStudio tracks={tracks.map(track => ({ id: track.id, name: track.name, buffer: track.buffer, volume: track.volume }))} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
       <LiveInputConsole onRecorded={(blob, name) => {
         const extension = blob.type.includes("ogg") ? "ogg" : "webm";
         const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
