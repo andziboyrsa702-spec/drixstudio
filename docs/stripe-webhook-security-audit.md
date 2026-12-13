@@ -39,4 +39,4 @@ The following controls are therefore NOT implemented or not verifiable:
 
 ## Release decision
 
-Do not treat checkout success as an active subscription. Until a verified webhook and authoritative entitlement persistence exist, paid plan activation is a release blocker. This audit deliberately does not add a placeholder webhook that returns success without securely processing billing events.
+Do not treat checkout success as an active subscription. Paid plan activation remains disabled until the webhook code and migration are deployed, Stripe test-mode events pass, the three Price IDs and webhook signing secret are configured, and subscription state is verified end-to-end. The success redirect is never treated as payment proof.
