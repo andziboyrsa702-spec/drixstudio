@@ -21,6 +21,7 @@ export type FxModuleType =
   | "exciter"
   | "stereo_width"
   | "spatial_3d"
+  | "spectral_orbit"
   | "tremolo"
   | "vibrato"
   | "transient";
@@ -127,6 +128,7 @@ export const DEFAULT_FX_RACK: FxSlot[] = [
   { id: "fx-trem", type: "tremolo", label: "Optical Tremolo", enabled: false, mix: 0.35, param1: 0.4, param2: 0.5 },
   { id: "fx-width", type: "stereo_width", label: "Stereo Imager", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 100 },
   { id: "fx-spatial", type: "spatial_3d", label: "3D Sound Direction", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 0 },
+  { id: "fx-orbit", type: "spectral_orbit", label: "Spectral Orbit Engine", enabled: false, mix: 0.35, param1: 0.28, param2: 0.55, param3: 110 },
   { id: "fx-delay", type: "delay", label: "Studio Delay / Echo", enabled: false, mix: 0.22, param1: 0.32, param2: 0.38 },
   { id: "fx-reverb", type: "reverb", label: "Convolution Reverb", enabled: false, mix: 0.2, param1: 0.45, param2: 0.5 }
 ];
@@ -429,6 +431,54 @@ export function buildFxChain(
         sideGainPos.connect(merger, 0, 1);
         current = merger;
       }
+    } else if (slot.type === "spectral_orbit") {
+      // DRIX Spectral Orbit: low/mid/high bands travel on independent HRTF paths.
+      // This is not a conventional stereo widener: each band has its own orbit,
+      // phase offset, distance and modulation rate.
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const sum = ctx.createGain();
+      dry.gain.value = 1 - slot.mix * 0.55;
+      wet.gain.value = slot.mix;
+      current.connect(dry);
+      const bands = [
+        { type: "lowpass" as BiquadFilterType, freq: 240, rate: 0.11, phase: 0, radius: 1.8 },
+        { type: "bandpass" as BiquadFilterType, freq: 1500, rate: 0.17, phase: 2.1, radius: 2.8 },
+        { type: "highpass" as BiquadFilterType, freq: 5200, rate: 0.23, phase: 4.2, radius: 3.8 }
+      ];
+      for (const band of bands) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = band.type;
+        filter.frequency.value = band.freq;
+        filter.Q.value = band.type === "bandpass" ? 0.8 : 0.707;
+        const panner = ctx.createPanner();
+        panner.panningModel = "HRTF";
+        panner.distanceModel = "inverse";
+        panner.refDistance = 1;
+        panner.maxDistance = 12;
+        panner.rolloffFactor = 0.25 + slot.param2 * 0.7;
+        const orbitRate = band.rate * (0.35 + slot.param1 * 3.2);
+        const orbitDepth = (0.25 + slot.param2 * 3.2) * Math.max(0.1, slot.param3 / 110);
+        const xLfo = ctx.createOscillator();
+        const zLfo = ctx.createOscillator();
+        const xDepth = ctx.createGain();
+        const zDepth = ctx.createGain();
+        const xBias = ctx.createConstantSource();
+        const zBias = ctx.createConstantSource();
+        xLfo.type = "sine"; zLfo.type = "sine";
+        xLfo.frequency.value = orbitRate;
+        zLfo.frequency.value = orbitRate * 0.73;
+        xDepth.gain.value = orbitDepth;
+        zDepth.gain.value = orbitDepth * 0.55;
+        xBias.offset.value = Math.sin(band.phase) * band.radius;
+        zBias.offset.value = -Math.cos(band.phase) * band.radius;
+        xLfo.connect(xDepth); xDepth.connect(panner.positionX); xBias.connect(panner.positionX);
+        zLfo.connect(zDepth); zDepth.connect(panner.positionZ); zBias.connect(panner.positionZ);
+        xLfo.start(startTime); zLfo.start(startTime); xBias.start(startTime); zBias.start(startTime);
+        current.connect(filter); filter.connect(panner); panner.connect(wet);
+      }
+      dry.connect(sum); wet.connect(sum);
+      current = sum;
     } else if (slot.type === "spatial_3d") {
       // True HRTF 3D Sound Direction Panner (Azimuth -180..+180 deg, Elevation/Distance)
       if (typeof ctx.createPanner === "function") {
