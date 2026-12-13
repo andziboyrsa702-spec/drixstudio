@@ -458,7 +458,7 @@ export function buildFxChain(
         panner.maxDistance = 12;
         panner.rolloffFactor = 0.25 + slot.param2 * 0.7;
         const orbitRate = band.rate * (0.35 + slot.param1 * 3.2);
-        const orbitDepth = (0.25 + slot.param2 * 3.2) * Math.max(0.1, slot.param3 / 110);
+        const orbitDepth = (0.25 + slot.param2 * 3.2) * Math.max(0.1, (slot.param3 ?? 110) / 110);
         const xLfo = ctx.createOscillator();
         const zLfo = ctx.createOscillator();
         const xDepth = ctx.createGain();
