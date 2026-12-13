@@ -13,6 +13,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in to manage billing." }, { status: 401 });
   }
 
+  const { data: currentSubscription, error: subscriptionLookupError } = await supabase
+    .from("subscriptions")
+    .select("stripe_customer_id, status")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (subscriptionLookupError) {
+    return NextResponse.json({ error: "Could not verify the current subscription state." }, { status: 500 });
+  }
+  if (currentSubscription && (currentSubscription.status === "active" || currentSubscription.status === "trialing")) {
+    return NextResponse.json({ error: "An active subscription already exists. Use subscription management instead of creating another checkout." }, { status: 409 });
+  }
+
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   if (!stripeKey) {
     return NextResponse.json(
@@ -45,7 +57,9 @@ export async function POST(request: Request) {
     mode: "subscription",
     success_url: `${SITE_URL}/billing?checkout=success`,
     cancel_url: `${SITE_URL}/billing?checkout=cancelled`,
-    customer_email: user.email || "",
+    ...(currentSubscription?.stripe_customer_id
+      ? { customer: currentSubscription.stripe_customer_id }
+      : { customer_email: user.email || "" }),
     client_reference_id: user.id,
     "line_items[0][quantity]": "1",
     "line_items[0][price]": priceId,
