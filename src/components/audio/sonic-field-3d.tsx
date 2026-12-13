@@ -22,7 +22,7 @@ export function SonicField3D({tracks}:{tracks:Track[]}){
    result.push(Math.min(1,magnitude/windows*7));
   }
   return result;
- },[selected?.id,selected?.buffer]);[selected?.id,selected?.buffer]);
+ },[selected?.id,selected?.buffer]);
  useEffect(()=>{
   const canvas=canvasRef.current;if(!canvas)return;
   const ctx=canvas.getContext("2d");if(!ctx)return;
