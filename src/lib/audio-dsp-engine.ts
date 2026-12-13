@@ -22,6 +22,8 @@ export type FxModuleType =
   | "stereo_width"
   | "spatial_3d"
   | "spectral_orbit"
+  | "vibrato"
+  | "micro_pitch"
   | "tremolo"
   | "vibrato"
   | "transient";
@@ -129,6 +131,8 @@ export const DEFAULT_FX_RACK: FxSlot[] = [
   { id: "fx-width", type: "stereo_width", label: "Stereo Imager", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 100 },
   { id: "fx-spatial", type: "spatial_3d", label: "3D Sound Direction", enabled: false, mix: 1, param1: 0.5, param2: 0.5, param3: 0 },
   { id: "fx-orbit", type: "spectral_orbit", label: "Spectral Orbit Engine", enabled: false, mix: 0.35, param1: 0.28, param2: 0.55, param3: 110 },
+  { id: "fx-vibrato", type: "vibrato", label: "Pitch Motion Vibrato", enabled: false, mix: 0.2, param1: 0.25, param2: 0.3 },
+  { id: "fx-micro-pitch", type: "micro_pitch", label: "Micro Pitch Dimension", enabled: false, mix: 0.22, param1: 0.3, param2: 0.35 },
   { id: "fx-delay", type: "delay", label: "Studio Delay / Echo", enabled: false, mix: 0.22, param1: 0.32, param2: 0.38 },
   { id: "fx-reverb", type: "reverb", label: "Convolution Reverb", enabled: false, mix: 0.2, param1: 0.45, param2: 0.5 }
 ];
@@ -284,6 +288,26 @@ export function encodeWavWithFormat(
   return buffer;
 }
 
+export type PitchMotionSettings = {
+  rateHz: number;
+  depthSeconds: number;
+  baseDelaySeconds: number;
+  mix: number;
+};
+
+export function getPitchMotionSettings(slot: FxSlot): PitchMotionSettings {
+  const rate = Math.max(0, Math.min(1, slot.param1));
+  const depth = Math.max(0, Math.min(1, slot.param2));
+  const isMicroPitch = slot.type === "micro_pitch";
+  const depthSeconds = isMicroPitch ? 0.002 + depth * 0.014 : 0.001 + depth * 0.009;
+  return {
+    rateHz: isMicroPitch ? 0.08 + rate * 0.92 : 0.2 + rate * 7.8,
+    depthSeconds,
+    baseDelaySeconds: depthSeconds + (isMicroPitch ? 0.022 : 0.014),
+    mix: Math.max(0, Math.min(1, slot.mix))
+  };
+}
+
 /**
  * Connects a chain of enabled FX modules between inputNode and outputNode on any BaseAudioContext
  * (works identically for live AudioContext playback AND OfflineAudioContext WAV mastering!).
@@ -388,6 +412,78 @@ export function buildFxChain(
       wet.gain.value = slot.mix * 0.9;
       current.connect(dry);
       stage.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "vibrato") {
+      // Pitch Motion Vibrato: modulated delay creates continuous, controllable pitch movement.
+      const settings = getPitchMotionSettings(slot);
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const delay = ctx.createDelay(0.06);
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      const sum = ctx.createGain();
+      dry.gain.value = 1 - settings.mix;
+      wet.gain.value = settings.mix;
+      delay.delayTime.value = settings.baseDelaySeconds;
+      lfo.type = "sine";
+      lfo.frequency.value = settings.rateHz;
+      depth.gain.value = settings.depthSeconds;
+      lfo.connect(depth);
+      depth.connect(delay.delayTime);
+      lfo.start(startTime);
+      current.connect(dry);
+      current.connect(delay);
+      delay.connect(wet);
+      dry.connect(sum);
+      wet.connect(sum);
+      current = sum;
+    } else if (slot.type === "micro_pitch") {
+      // Micro Pitch Dimension: two counter-modulated delay voices create a stereo detuned halo.
+      const settings = getPitchMotionSettings(slot);
+      const dry = ctx.createGain();
+      const wet = ctx.createGain();
+      const sum = ctx.createGain();
+      const leftDelay = ctx.createDelay(0.08);
+      const rightDelay = ctx.createDelay(0.08);
+      const leftLfo = ctx.createOscillator();
+      const rightLfo = ctx.createOscillator();
+      const leftDepth = ctx.createGain();
+      const rightDepth = ctx.createGain();
+      const leftPan = ctx.createStereoPanner();
+      const rightPan = ctx.createStereoPanner();
+      const leftVoice = ctx.createGain();
+      const rightVoice = ctx.createGain();
+      dry.gain.value = 1 - settings.mix * 0.65;
+      wet.gain.value = 1;
+      leftVoice.gain.value = settings.mix * 0.5;
+      rightVoice.gain.value = settings.mix * 0.5;
+      leftDelay.delayTime.value = settings.baseDelaySeconds;
+      rightDelay.delayTime.value = settings.baseDelaySeconds;
+      leftLfo.type = "sine";
+      rightLfo.type = "sine";
+      leftLfo.frequency.value = settings.rateHz;
+      rightLfo.frequency.value = settings.rateHz * 1.013;
+      leftDepth.gain.value = settings.depthSeconds;
+      rightDepth.gain.value = -settings.depthSeconds;
+      leftPan.pan.value = -0.82;
+      rightPan.pan.value = 0.82;
+      leftLfo.connect(leftDepth);
+      rightLfo.connect(rightDepth);
+      leftDepth.connect(leftDelay.delayTime);
+      rightDepth.connect(rightDelay.delayTime);
+      leftLfo.start(startTime);
+      rightLfo.start(startTime);
+      current.connect(dry);
+      current.connect(leftDelay);
+      current.connect(rightDelay);
+      leftDelay.connect(leftPan);
+      rightDelay.connect(rightPan);
+      leftPan.connect(leftVoice);
+      rightPan.connect(rightVoice);
+      leftVoice.connect(wet);
+      rightVoice.connect(wet);
       dry.connect(sum);
       wet.connect(sum);
       current = sum;
