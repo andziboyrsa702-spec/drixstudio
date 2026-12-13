@@ -34,18 +34,25 @@ export async function POST(request: Request) {
   }
 
   const plan = ENTITLEMENTS[tier];
+  const priceId = process.env[`STRIPE_PRICE_ID_${tier.toUpperCase()}`];
+  if (!priceId) {
+    return NextResponse.json(
+      { error: `Stripe price is not configured for the ${plan.name} plan. Configure STRIPE_PRICE_ID_${tier.toUpperCase()} before enabling checkout.` },
+      { status: 503 }
+    );
+  }
   const params = new URLSearchParams({
     mode: "subscription",
     success_url: `${SITE_URL}/billing?checkout=success`,
     cancel_url: `${SITE_URL}/billing?checkout=cancelled`,
     customer_email: user.email || "",
+    client_reference_id: user.id,
     "line_items[0][quantity]": "1",
-    "line_items[0][price_data][currency]": "usd",
-    "line_items[0][price_data][unit_amount]": String(plan.monthlyUsd * 100),
-    "line_items[0][price_data][recurring][interval]": "month",
-    "line_items[0][price_data][product_data][name]": `DRIX STUDIO — ${plan.name}`,
+    "line_items[0][price]": priceId,
     "metadata[user_id]": user.id,
-    "metadata[plan_tier]": tier
+    "metadata[plan_tier]": tier,
+    "subscription_data[metadata][user_id]": user.id,
+    "subscription_data[metadata][plan_tier]": tier
   });
 
   const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
