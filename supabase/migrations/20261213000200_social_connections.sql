@@ -19,5 +19,6 @@ create index if not exists social_connections_user_platform_idx
   on public.social_connections(user_id, platform);
 
 alter table public.social_connections enable row level security;
+grant usage on schema public to service_role;
 revoke all on table public.social_connections from anon, authenticated;
 grant select, insert, update, delete on table public.social_connections to service_role;
