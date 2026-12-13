@@ -376,9 +376,15 @@ export function AudioStudioClient({
   const startOffsetRef = useRef(0);
   const rafRef = useRef(0);
 
-  const micRecorderRef = useRef<MediaRecorder | null>(null);
+  const micRecorderRef = useRef<AudioWorkletNode | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
-  const micChunksRef = useRef<Blob[]>([]);
+  const micContextRef = useRef<AudioContext | null>(null);
+  const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const micSilentGainRef = useRef<GainNode | null>(null);
+  const micChunksRef = useRef<Array<{ left: Float32Array; right: Float32Array }>>([]);
+  const dspWorkletContextRef = useRef<AudioContext | null>(null);
+  const dspWorkletLoadRef = useRef<Promise<boolean> | null>(null);
+  const workletReadyRef = useRef(false);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const eqDragRef = useRef<number | null>(null);
@@ -779,47 +785,96 @@ export function AudioStudioClient({
     }
   }
 
+  async function ensureAudioWorklet(ctx: AudioContext): Promise<boolean> {
+    if (!ctx.audioWorklet || typeof AudioWorkletNode === "undefined") return false;
+    if (dspWorkletContextRef.current !== ctx) {
+      dspWorkletContextRef.current = ctx;
+      dspWorkletLoadRef.current = ctx.audioWorklet
+        .addModule("/audio/drix-live-dsp.js")
+        .then(() => true)
+        .catch(() => false);
+    }
+    return (await dspWorkletLoadRef.current) ?? false;
+  }
+
   async function handleToggleMicRecording() {
     if (recordingMic) {
-      micRecorderRef.current?.stop();
+      const node = micRecorderRef.current;
+      const source = micSourceRef.current;
+      const context = micContextRef.current;
+      node?.port.close();
+      try { node?.disconnect(); source?.disconnect(); micSilentGainRef.current?.disconnect(); } catch { /* already disconnected */ }
+      micStreamRef.current?.getTracks().forEach(track => track.stop());
+      micRecorderRef.current = null;
+      micSourceRef.current = null;
+      micSilentGainRef.current = null;
+      micStreamRef.current = null;
       if (recTimerRef.current) clearInterval(recTimerRef.current);
       setRecordingMic(false);
+
+      const sampleRate = context?.sampleRate ?? 48000;
+      const chunks = micChunksRef.current;
+      micChunksRef.current = [];
+      const total = chunks.reduce((sum, chunk) => sum + chunk.left.length, 0);
+      if (total > 0) {
+        const left = new Float32Array(total);
+        const right = new Float32Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          left.set(chunk.left, offset);
+          right.set(chunk.right, offset);
+          offset += chunk.left.length;
+        }
+        const wav = encodeWavWithFormat([left, right], sampleRate, 24);
+        try {
+          const decoded = await getAudioContext().decodeAudioData(wav.slice(0));
+          appendBufferAsTrack(`Vocal Take ${tracks.length + 1}`, decoded, "Vocals");
+          setStatus(`Recorded lossless ${sampleRate} Hz / 24-bit PCM vocal take.`);
+        } catch (err) {
+          setStatus(`Could not decode the recorded PCM take: ${err instanceof Error ? err.message : "Decode error"}`);
+        }
+      }
+      if (context && context.state !== "closed") await context.close();
+      micContextRef.current = null;
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-          sampleRate: 48000
-        }
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
       });
+      const context = new AudioContext({ sampleRate: 48000 });
+      const loaded = await ensureAudioWorklet(context);
+      if (!loaded) throw new Error("This browser does not support the DRIX PCM recording worklet.");
+      await context.resume();
+      const source = context.createMediaStreamSource(stream);
+      const recorder = new AudioWorkletNode(context, "drix-pcm-recorder", {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2
+      });
+      const silent = context.createGain();
+      silent.gain.value = 0;
+      source.connect(recorder);
+      recorder.connect(silent);
+      silent.connect(context.destination);
+      recorder.port.onmessage = event => {
+        const data = event.data as { left?: Float32Array; right?: Float32Array };
+        if (data.left && data.right) micChunksRef.current.push({ left: data.left, right: data.right });
+      };
       micStreamRef.current = stream;
-      micChunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+      micContextRef.current = context;
+      micSourceRef.current = source;
       micRecorderRef.current = recorder;
-      recorder.ondataavailable = e => {
-        if (e.data.size > 0) micChunksRef.current.push(e.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach(t => t.stop());
-        const blob = new Blob(micChunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        try {
-          const ctx = getAudioContext();
-          const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
-          appendBufferAsTrack(`Vocal Take ${tracks.length + 1}`, decoded, "Vocals");
-        } catch {
-          setStatus("Could not decode recorded microphone take.");
-        }
-      };
-      recorder.start(250);
+      micSilentGainRef.current = silent;
+      micChunksRef.current = [];
       setRecSeconds(0);
       setRecordingMic(true);
-      setStatus("Recording live microphone into multitrack DAW…");
+      setStatus("Recording uncompressed stereo PCM from the selected microphone input…");
       recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
     } catch (err) {
-      setStatus(`Microphone access failed: ${err instanceof Error ? err.message : "Permission denied"}`);
+      micStreamRef.current?.getTracks().forEach(track => track.stop());
+      if (micContextRef.current && micContextRef.current.state !== "closed") await micContextRef.current.close();
+      micStreamRef.current = null;
+      micContextRef.current = null;
+      setStatus(`Microphone recording failed: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
   }
 
@@ -837,6 +892,7 @@ export function AudioStudioClient({
     ) => {
       const hasActiveEq = !eqBypass && eqBands.some(b => b.enabled && (!soloEqBandId || b.id === soloEqBandId) && (b.type === "highpass" || b.type === "lowpass" || Math.abs(b.gain) > 0.05));
       const hasActiveDyn =
+        dynamicEq.enabled ||
         dynamics.compEnabled ||
         (dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) ||
         dynamics.humRemoval !== "off" ||
@@ -1012,6 +1068,39 @@ export function AudioStudioClient({
       // 4. Chainable / Reorderable Pro FX Rack (incl. Stereo Imager & 3D Sound Direction)
       node = buildFxChain(ctx, node, fxRack, startTime, fxModulation.enabled ? [fxModulation] : []);
 
+      // Sample-domain dynamic EQ and transient shaping run in an AudioWorklet on the live
+      // master path. Offline rendering uses the same envelope model in audio-engine-pro.ts.
+      const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
+      if (captureRefs && workletReadyRef.current && (dynamicEq.enabled || transientSlot)) {
+        const dynamicBands = eqBands
+          .filter(band => dynamicEq.enabled && !eqBypass && band.enabled && band.type === "peaking" && (!soloEqBandId || band.id === soloEqBandId))
+          .map(band => ({ frequency: band.freq, q: band.q }));
+        const liveDsp = new AudioWorkletNode(ctx as AudioContext, "drix-live-dsp", {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+          processorOptions: {
+            dynamicEq: {
+              enabled: dynamicEq.enabled && dynamicBands.length > 0,
+              bands: dynamicBands,
+              thresholdDb: dynamicEq.thresholdDb,
+              rangeDb: dynamicEq.rangeDb,
+              attackMs: dynamicEq.attackMs,
+              releaseMs: dynamicEq.releaseMs
+            },
+            transient: transientSlot ? {
+              enabled: true,
+              attackDb: (transientSlot.param1 * 24) - 12,
+              sustainDb: (transientSlot.param2 * 24) - 12,
+              attackMs: 2,
+              releaseMs: 120
+            } : null
+          }
+        });
+        node.connect(liveDsp);
+        node = liveDsp;
+      }
+
       // 5. Master Bus (Glue Compressor + True-Peak Limiter + Master Gain)
       if (mastering.masterComp) {
         const mComp = ctx.createDynamicsCompressor();
@@ -1043,7 +1132,7 @@ export function AudioStudioClient({
       node.connect(destination);
       if (captureRefs) dspTailRef.current = node;
     },
-    [bypassAll, dynamics, eqBands, eqBypass, soloEqBandId, formantShift, fxRack, fxModulation, mastering]
+    [bypassAll, dynamicEq, dynamics, eqBands, eqBypass, soloEqBandId, formantShift, fxRack, fxModulation, mastering]
   );
 
   // Real-time Metering, RTA Spectrum, & Stereo Goniometer Loop (throttled React state to prevent audio cutting)
@@ -1294,6 +1383,10 @@ export function AudioStudioClient({
     const ctx = getAudioContext();
     if (ctx.state === "suspended") {
       await ctx.resume();
+    }
+    workletReadyRef.current = await ensureAudioWorklet(ctx);
+    if (!workletReadyRef.current && (dynamicEq.enabled || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
+      setStatus("Live dynamic EQ/transient processing is unavailable in this runtime; offline WAV rendering still applies those processors.");
     }
     const anySolo = tracks.some(t => t.solo);
     const mixBus = ctx.createGain();
@@ -1741,9 +1834,10 @@ export function AudioStudioClient({
       reverbSendPre.connect(reverbInput); reverbSendPost.connect(reverbInput);
       const route = trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group);
       pan.connect(route === "master" ? mixBus : (groupBuses.get(route) ?? mixBus));
-      const timelineOffset = singleTrack ? singleTrack.offset : 0;
-      scheduleTrackAutomation(automationGain.gain, trackAutomation[track.id]?.volume ?? [], timelineOffset, 0, track.volume, 0, 2);
-      scheduleTrackAutomation(pan.pan, trackAutomation[track.id]?.pan ?? [], timelineOffset, 0, track.mono ? 0 : track.pan, -1, 1);
+      const timelineOffset = track.offset;
+      const contextStart = singleTrack ? 0 : track.offset;
+      scheduleTrackAutomation(automationGain.gain, trackAutomation[track.id]?.volume ?? [], timelineOffset, contextStart, track.volume, 0, 2);
+      scheduleTrackAutomation(pan.pan, trackAutomation[track.id]?.pan ?? [], timelineOffset, contextStart, track.mono ? 0 : track.pan, -1, 1);
 
       const startAt = singleTrack ? 0 : track.offset;
       const len = Math.max(0.05, track.trimEnd - track.trimStart);
@@ -1768,9 +1862,18 @@ export function AudioStudioClient({
         { attackDb: (transientSlot.param1 * 24) - 12, sustainDb: (transientSlot.param2 * 24) - 12, attackMs: 2, releaseMs: 120 }
       );
       const mix = Math.max(0, Math.min(1, transientSlot.mix));
+      const parallelMix = transientSlot.routingMode === "parallel"
+        ? Math.max(0, Math.min(1, transientSlot.parallelMix ?? 0.5))
+        : 1;
       channels = [
-        Float32Array.from(channels[0], (sample, index) => sample * (1 - mix) + shaped.left[index] * mix),
-        Float32Array.from(channels[1], (sample, index) => sample * (1 - mix) + shaped.right[index] * mix)
+        Float32Array.from(channels[0], (sample, index) => {
+          const processed = sample * (1 - mix) + shaped.left[index] * mix;
+          return sample * (1 - parallelMix) + processed * parallelMix;
+        }),
+        Float32Array.from(channels[1], (sample, index) => {
+          const processed = sample * (1 - mix) + shaped.right[index] * mix;
+          return sample * (1 - parallelMix) + processed * parallelMix;
+        })
       ];
     }
     // Gate and de-esser are evaluated on the rendered stereo program, using linked detection.
