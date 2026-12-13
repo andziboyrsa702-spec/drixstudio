@@ -25,6 +25,9 @@ type EngineMetrics = {
   outputUnderflows?: number;
   callbackOverruns?: number;
   maxCallbackDurationUs?: number;
+  maxStreamClockJitterUs?: number;
+  streamClockDiscontinuities?: number;
+  streamClockDriftPpmEstimate?: number;
 };
 
 export function NativeAudioEnginePanel() {
@@ -254,14 +257,17 @@ export function NativeAudioEnginePanel() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
         <Metric label="Driver latency" value={metrics.reportedStreamLatencyMs !== undefined ? `${metrics.reportedStreamLatencyMs.toFixed(2)} ms` : "—"}/>
         <Metric label="Callbacks" value={metrics.callbacks?.toLocaleString() ?? "—"}/>
         <Metric label="Callback overruns" value={metrics.callbackOverruns?.toLocaleString() ?? "—"}/>
         <Metric label="Input / output xruns" value={`${metrics.inputOverflows ?? 0} / ${metrics.outputUnderflows ?? 0}`}/>
+        <Metric label="Max stream-clock jitter" value={metrics.maxStreamClockJitterUs !== undefined ? `${metrics.maxStreamClockJitterUs.toLocaleString()} μs` : "—"}/>
+        <Metric label="Clock discontinuities" value={metrics.streamClockDiscontinuities?.toLocaleString() ?? "—"}/>
+        <Metric label="Clock drift estimate" value={metrics.streamClockDriftPpmEstimate !== undefined ? `${metrics.streamClockDriftPpmEstimate.toFixed(1)} ppm` : "—"}/>
       </div>
       <p className="rounded border border-[#303b49] bg-[#10151c] px-3 py-2 text-[10px] text-[#aab4c2]" role="status">{message}</p>
-      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver's reported stream latency, not a guaranteed end-to-end measurement. Physical loopback testing is still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
+      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver's reported stream latency, not a guaranteed end-to-end measurement. Clock jitter/drift are estimates from the driver callback stream-time sequence, not an independent hardware clock calibration. Physical loopback and clock-sync testing are still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
     </section>
   );
 }
