@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Mic, Pause, Play, RefreshCw, Square, Trash2 } from "lucide-react";
+import { Download, Mic, Square, Trash2 } from "lucide-react";
 
 type Take = { id: string; name: string; blob: Blob; url: string; seconds: number; sampleRate: number };
 
@@ -46,7 +46,7 @@ export function RecordingSuite({ onRecorded }: Props) {
   const workletRef = useRef<AudioWorkletNode | null>(null);
   const monitorGainRef = useRef<GainNode | null>(null);
   const chunksRef = useRef<Array<{ left: Float32Array; right: Float32Array }>>([]);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);\n  const takesRef = useRef<Take[]>([]);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordingRef = useRef(false);
 
