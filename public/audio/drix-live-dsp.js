@@ -83,7 +83,11 @@ class DrixLiveDspProcessor extends AudioWorkletProcessor {
         this.bodyEnvelope = bodyCoeff * this.bodyEnvelope + (1 - bodyCoeff) * detector;
         const share = Math.max(0, Math.min(1, (this.fastEnvelope - this.bodyEnvelope * 0.85) / Math.max(1e-9, this.fastEnvelope)));
         const gain = amp(attackDb * share + sustainDb * (1 - share));
-        l *= gain; r *= gain;
+        const mix = Math.max(0, Math.min(1, Number(this.transient.mix ?? 1)));
+        const parallelMix = Math.max(0, Math.min(1, Number(this.transient.parallelMix ?? 1)));
+        const wet = mix * parallelMix;
+        l *= 1 + (gain - 1) * wet;
+        r *= 1 + (gain - 1) * wet;
       }
       leftOut[i] = l;
       if (rightOut !== leftOut) rightOut[i] = r;
