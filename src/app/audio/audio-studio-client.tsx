@@ -526,10 +526,9 @@ export function AudioStudioClient({
   // Auto-restore saved Audio Studio workspace (EQ, Dynamics, FX, Auto-Tune, Master & project tracks)
   useEffect(() => {
     if (restoredWorkspaceRef.current) return;
-    restoredWorkspaceRef.current = true;
     try {
       const raw = localStorage.getItem(WORKSPACE_STATE_KEY);
-      if (!raw) return;
+      if (!raw) { restoredWorkspaceRef.current = true; return; }
       const saved = JSON.parse(raw) as {
         rackTab?: RackTab;
         arrangementMarkers?: { id: string; name: string; time: number }[];
@@ -572,6 +571,10 @@ export function AudioStudioClient({
           clipGainDb?: number; fadeInSec?: number; fadeOutSec?: number;
         }[];
       };
+      // Wait for project media metadata when this workspace references server assets.
+      // Local-only sessions can restore immediately from IndexedDB without project assets.
+      if (assets.length === 0 && saved.savedTracks?.some(track => track.assetId && !track.localAudioKey)) return;
+      restoredWorkspaceRef.current = true;
       if (saved.rackTab) setRackTab(saved.rackTab);
       if (saved.arrangementMarkers) setArrangementMarkers(saved.arrangementMarkers);
       if (saved.channelProcessing) setChannelProcessing(saved.channelProcessing);
@@ -651,6 +654,7 @@ export function AudioStudioClient({
         })();
       }
     } catch {
+      restoredWorkspaceRef.current = true;
       // ignore invalid saved state
     }
   }, [assets]);
