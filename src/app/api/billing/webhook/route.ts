@@ -41,7 +41,7 @@ async function resolveUserId(admin: ReturnType<typeof createAdminClient>, subscr
   return asString(data?.user_id);
 }
 
-async function applySubscription(admin: ReturnType<typeof createAdminClient>, subscription: StripeObject, eventCreated: number, fallbackUserId?: string | null) {
+async function applySubscription(admin: ReturnType<typeof createAdminClient>, subscription: StripeObject, eventCreated: number, fallbackUserId?: string | null, forcedStatus?: "active" | "past_due" | "cancelled" | "trialing") {
   const subscriptionId = asString(subscription.id);
   const customerId = asString(subscription.customer);
   if (!subscriptionId || !customerId) throw new Error("Stripe subscription is missing its canonical identifiers.");
@@ -60,7 +60,7 @@ async function applySubscription(admin: ReturnType<typeof createAdminClient>, su
   const result = await admin.rpc("apply_stripe_subscription_event", {
     p_user_id: userId,
     p_plan_tier: planTier,
-    p_status: stripeSubscriptionStatus(asString(subscription.status) ?? "canceled"),
+    p_status: forcedStatus ?? stripeSubscriptionStatus(asString(subscription.status) ?? "canceled"),
     p_customer_id: customerId,
     p_subscription_id: subscriptionId,
     p_period_end: periodEndIso,
@@ -120,14 +120,17 @@ export async function POST(request: Request) {
       }
     } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
       await applySubscription(admin, object, event.created);
-    } else if (event.type === "invoice.payment_failed") {
+    } else if (event.type === "invoice.payment_failed" || event.type === "invoice.payment_succeeded") {
       const subscriptionId = asString(object.subscription);
       if (subscriptionId) {
         const subscription = await fetchStripeSubscription(subscriptionId);
-        await applySubscription(admin, subscription, event.created);
-        const update = await admin.from("subscriptions").update({ status: "past_due", stripe_event_created: event.created, updated_at: new Date().toISOString() })
-          .eq("stripe_subscription_id", subscriptionId).lt("stripe_event_created", event.created);
-        if (update.error) throw new Error("Could not persist failed-invoice status.");
+        await applySubscription(
+          admin,
+          subscription,
+          event.created,
+          null,
+          event.type === "invoice.payment_failed" ? "past_due" : undefined
+        );
       }
     }
 
