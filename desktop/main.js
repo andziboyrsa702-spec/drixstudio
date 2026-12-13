@@ -433,7 +433,7 @@ handleTrustedIpc("drix:update-preferences", async (_event, updates) => {
 handleTrustedIpc("drix:audio-engine-status", async () => ({ ok: true, ...audioEngine.getStatus() }));
 handleTrustedIpc("drix:audio-engine-start", async () => audioEngine.start());
 handleTrustedIpc("drix:audio-engine-command", async (_event, command, args = {}) => {
-  const allowed = new Set(["list-devices", "open-stream", "close-stream", "set-routing", "set-channel", "load-plugin", "unload-plugin", "get-metrics"]);
+  const allowed = new Set(["list-devices", "open-stream", "close-stream", "set-routing", "set-channel", "set-channel-control", "set-monitor-mix", "set-output-control", "load-plugin", "unload-plugin", "get-metrics"]);
   if (typeof command !== "string" || !allowed.has(command)) return { ok: false, error: "Unsupported native audio engine command." };
   if (!args || typeof args !== "object" || Array.isArray(args)) return { ok: false, error: "Invalid native audio engine command arguments." };
   if (JSON.stringify(args).length > 16384) return { ok: false, error: "Native audio engine command payload is too large." };
