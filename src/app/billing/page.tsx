@@ -36,9 +36,9 @@ export default async function BillingPage() {
     process.env.STRIPE_WEBHOOK_SECRET &&
     process.env.STRIPE_PRICE_ID_CREATOR &&
     process.env.STRIPE_PRICE_ID_PROFESSIONAL &&
-    process.env.STRIPE_PRICE_ID_STUDIO
+    process.env.STRIPE_PRICE_ID_STUDIO &&
+    (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
   );
-  const canStartCheckout = stripeConfigured && !subscriptionIsActive;
 
   return (
     <StudioShell
