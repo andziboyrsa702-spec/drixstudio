@@ -1888,7 +1888,7 @@ export function AudioStudioClient({
 
     const rendered = await offline.startRendering();
     let channels: Float32Array<ArrayBufferLike>[] = [rendered.getChannelData(0), rendered.getChannelData(1)];
-    const dynamicBands = eqBands.filter(band => band.enabled && band.type === "peaking").map(band => ({ frequency: band.freq, q: band.q, enabled: true }));
+    const dynamicBands = eqBands.filter(band => !eqBypass && band.enabled && band.type === "peaking" && (!soloEqBandId || band.id === soloEqBandId)).map(band => ({ frequency: band.freq, q: band.q, enabled: true }));
     if (dynamicEq.enabled && dynamicBands.length) {
       const shaped = processStereoDynamicEq(
         { left: channels[0], right: channels[1], sampleRate: exportSampleRate },
