@@ -19,7 +19,7 @@ This document records the operational audio path currently present on `main`. It
 ### Live processing
 - Channel EQ and compressor inserts use Web Audio filter/compressor nodes.
 - The master processing graph includes the six-band EQ, dynamics, reorderable FX rack, modulation routes, master glue compressor and master gain.
-- A dedicated AudioWorklet now applies linked-stereo dynamic EQ, envelope-following transient shaping and an expander gate to the live master signal when enabled.
+- A dedicated AudioWorklet now applies linked-stereo dynamic EQ, envelope-following transient shaping, dynamic de-essing and an expander gate to the live master signal when enabled.
 - The live master limiter is a 5 ms lookahead sample-peak limiter in AudioWorklet. It is not advertised as a true-peak limiter; inter-sample peak compliance is checked by the offline mastering path.
 - Sidechain detector updates and track automation scheduling still have main-thread/Web Audio scheduling limits; this is not yet a sample-accurate automation engine.
 
@@ -48,6 +48,6 @@ The C++/RtAudio engine currently provides a Windows WASAPI physical-input/output
 
 ## Validation added in this pass
 
-- AudioWorklet regression tests cover linked dynamic EQ, transient envelope shaping, below-threshold gate attenuation, lookahead limiter ceiling/delay and silent PCM capture output.
+- AudioWorklet regression tests cover linked dynamic EQ, transient envelope shaping, sibilance-selective de-essing, below-threshold gate attenuation, lookahead limiter ceiling/delay and silent PCM capture output.
 - Existing TypeScript, lint, DSP tests and packaging checks remain in CI.
 - Browser microphone permission, real speakers/headphones, audio interfaces and driver behavior cannot be certified by GitHub CI; they require an on-device acceptance run.
