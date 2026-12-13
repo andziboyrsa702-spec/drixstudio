@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getEntitlements } from "@/lib/entitlements";
+import { resolvePlanTier } from "@/lib/entitlement-access";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,6 +30,24 @@ export async function POST(request: Request) {
   if (!UUID.test(projectId) || !EMAIL.test(email) || email.length > 320 || !role) return NextResponse.json({ error: "Enter a valid email, project and editor/viewer role." }, { status: 400 });
   const { data: project } = await supabase.from("projects").select("id, name, owner_id").eq("id", projectId).maybeSingle();
   if (!project || project.owner_id !== user.id) return NextResponse.json({ error: "Only the project owner can invite collaborators." }, { status: 403 });
+
+  const [{ data: subscription, error: subscriptionError }, { data: members, error: membersError }, { data: pending, error: pendingError }] = await Promise.all([
+    supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+    supabase.from("project_members").select("user_id").eq("project_id", projectId),
+    supabase.from("project_invitations").select("id, invited_email").eq("project_id", projectId).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())
+  ]);
+  if (subscriptionError || membersError || pendingError) {
+    return NextResponse.json({ error: "Could not verify the project's team-seat allowance." }, { status: 500 });
+  }
+  if ((pending ?? []).some(invitation => invitation.invited_email.toLowerCase() === email)) {
+    return NextResponse.json({ error: "A pending invitation already exists for this email address." }, { status: 409 });
+  }
+  const entitlements = getEntitlements(resolvePlanTier(subscription));
+  const currentSeats = new Set([user.id, ...(members ?? []).map(member => member.user_id)]).size;
+  if (currentSeats + (pending ?? []).length >= entitlements.limits.teamSeats) {
+    return NextResponse.json({ error: `This project has reached its ${entitlements.limits.teamSeats}-seat plan limit. Upgrade the owner account to invite more collaborators.` }, { status: 409 });
+  }
+
   const token = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
