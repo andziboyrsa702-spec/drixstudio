@@ -65,11 +65,12 @@ export function NativeAudioEnginePanel() {
     const nextDevices = Array.isArray(result.devices) ? result.devices as NativeDevice[] : [];
     setApis(nextApis);
     setDevices(nextDevices);
-    setApi(current => nextApis.some(item => item.id === current) ? current : (nextApis[0]?.id || "wasapi"));
-    setInputDeviceId(current => current || String(nextDevices.find(item => item.inputChannels > 0)?.id ?? ""));
-    setOutputDeviceId(current => current || String(nextDevices.find(item => item.outputChannels > 0)?.id ?? ""));
+    const selectedApi = nextApis.some(item => item.id === api) ? api : (nextApis[0]?.id || "wasapi");
+    setApi(selectedApi);
+    setInputDeviceId(String(nextDevices.find(item => item.api === selectedApi && item.inputChannels > 0)?.id ?? ""));
+    setOutputDeviceId(String(nextDevices.find(item => item.api === selectedApi && item.outputChannels > 0)?.id ?? ""));
     setMessage(`Found ${nextDevices.length} device(s) across ${nextApis.length} audio API(s).`);
-  }, []);
+  }, [api]);
 
   const refreshMetrics = useCallback(async () => {
     const desktop = apiClient();
