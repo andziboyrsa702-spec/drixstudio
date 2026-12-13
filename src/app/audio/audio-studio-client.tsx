@@ -313,10 +313,11 @@ export function AudioStudioClient({
   );
   const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedAudioOutputId, setSelectedAudioOutputId] = useState("default");
+  const [supportsAudioOutputSelection, setSupportsAudioOutputSelection] = useState(false);
   const audioOutputDeviceIdRef = useRef("default");
-  const supportsAudioOutputSelection = typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype;
   useEffect(() => { audioOutputDeviceIdRef.current = selectedAudioOutputId; }, [selectedAudioOutputId]);
   useEffect(() => {
+    setSupportsAudioOutputSelection(typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype);
     const refresh = async () => {
       try {
         const devices = await navigator.mediaDevices?.enumerateDevices();
