@@ -34,15 +34,17 @@ export function estimateTimelineRenderSeconds(value: unknown): number | null {
 export function resolveTimelineResolution(value: unknown): Resolution {
   if (!Array.isArray(value)) return "1080p";
   let selected: Resolution = "720p";
+  let foundResolution = false;
   for (const entry of value) {
     if (!entry || typeof entry !== "object") continue;
     const meta = (entry as { sequenceMeta?: { resolution?: unknown } }).sequenceMeta;
     const resolution = meta?.resolution;
     if (typeof resolution === "string" && RESOLUTION_ORDER.includes(resolution as Resolution)) {
-      if (RESOLUTION_ORDER.indexOf(resolution as Resolution) > RESOLUTION_ORDER.indexOf(selected)) {
+      if (!foundResolution || RESOLUTION_ORDER.indexOf(resolution as Resolution) > RESOLUTION_ORDER.indexOf(selected)) {
         selected = resolution as Resolution;
       }
+      foundResolution = true;
     }
   }
-  return selected === "720p" ? "1080p" : selected;
+  return foundResolution ? selected : "1080p";
 }
