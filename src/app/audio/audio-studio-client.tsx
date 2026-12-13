@@ -1086,6 +1086,23 @@ export function AudioStudioClient({
       // 4. Chainable / Reorderable Pro FX Rack (incl. Stereo Imager & 3D Sound Direction)
       node = buildFxChain(ctx, node, fxRack, startTime, fxModulation.enabled ? [fxModulation] : []);
 
+      // 5. Master Bus (Glue Compressor + Lookahead Peak Limiter + Master Gain)
+      if (mastering.masterComp) {
+        const mComp = ctx.createDynamicsCompressor();
+        mComp.threshold.value = -10;
+        mComp.ratio.value = 2.0;
+        mComp.attack.value = 0.015;
+        mComp.release.value = 0.2;
+        mComp.knee.value = 6;
+        node.connect(mComp);
+        node = mComp;
+      }
+      if (Math.abs(mastering.masterGainDb) > 0.05) {
+        const mg = ctx.createGain();
+        mg.gain.value = Math.pow(10, mastering.masterGainDb / 20);
+        node.connect(mg);
+        node = mg;
+      }
       // Sample-domain dynamic EQ and transient shaping run in an AudioWorklet on the live
       // master path. Offline rendering uses the same envelope model in audio-engine-pro.ts.
       const transientSlot = fxRack.find(slot => slot.type === "transient" && slot.enabled);
@@ -1128,23 +1145,6 @@ export function AudioStudioClient({
         node = liveDsp;
       }
 
-      // 5. Master Bus (Glue Compressor + Lookahead Peak Limiter + Master Gain)
-      if (mastering.masterComp) {
-        const mComp = ctx.createDynamicsCompressor();
-        mComp.threshold.value = -10;
-        mComp.ratio.value = 2.0;
-        mComp.attack.value = 0.015;
-        mComp.release.value = 0.2;
-        mComp.knee.value = 6;
-        node.connect(mComp);
-        node = mComp;
-      }
-      if (Math.abs(mastering.masterGainDb) > 0.05) {
-        const mg = ctx.createGain();
-        mg.gain.value = Math.pow(10, mastering.masterGainDb / 20);
-        node.connect(mg);
-        node = mg;
-      }
       if (mastering.masterLimiter) {
         if (captureRefs && workletReadyRef.current) {
           const limiter = new AudioWorkletNode(ctx as AudioContext, "drix-lookahead-limiter", {
