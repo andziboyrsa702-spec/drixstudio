@@ -10,9 +10,10 @@ const {
 } = require("electron");
 const http = require("node:http");
 const https = require("node:https");
+const net = require("node:net");
 const path = require("node:path");
 const fs = require("node:fs");
-const { spawn } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 let autoUpdater = null;
 try { ({ autoUpdater } = require("electron-updater")); } catch { /* updater is optional in development */ }
 const {
@@ -30,7 +31,8 @@ const {
 } = require("./rtmp-retry");
 
 const DEFAULT_PORT = Number(process.env.DRIX_PORT || 4000);
-const TARGET_URL = process.env.DRIX_STUDIO_URL || `http://127.0.0.1:${DEFAULT_PORT}`;
+let activeServerPort = DEFAULT_PORT;
+let activeTargetUrl = process.env.DRIX_STUDIO_URL || `http://127.0.0.1:${DEFAULT_PORT}`;
 
 let mainWindow = null;
 let serverProcess = null;
@@ -126,13 +128,46 @@ function configureAutoUpdates() {
   if (readDesktopState().preferences.checkForUpdates) void autoUpdater.checkForUpdates().catch(() => {});
 }
 
-function pingUrl(urlStr) {
+function canBindPort(port, host = "127.0.0.1") {
+  return new Promise(resolve => {
+    const tester = net.createServer();
+    tester.unref();
+    tester.once("error", () => resolve(false));
+    tester.listen(port, host, () => {
+      const addr = tester.address();
+      const boundPort = typeof addr === "object" && addr ? addr.port : port;
+      tester.close(() => resolve(boundPort));
+    });
+  });
+}
+
+async function findAvailablePort(candidates) {
+  for (const candidate of candidates) {
+    const bound = await canBindPort(candidate, "127.0.0.1");
+    if (typeof bound === "number" && bound > 0) return bound;
+  }
+  return 0;
+}
+
+function pingUrl(urlStr, verifyDrixBody = false) {
   return new Promise(resolve => {
     try {
-      const client = urlStr.startsWith("https:") ? https : http;
-      const req = client.get(urlStr, res => {
-        res.resume();
-        resolve(res.statusCode >= 200 && res.statusCode < 500);
+      const probeTarget = verifyDrixBody ? `${urlStr.replace(/\/+$/, "")}/login` : urlStr;
+      const client = probeTarget.startsWith("https:") ? https : http;
+      const req = client.get(probeTarget, res => {
+        if (!verifyDrixBody) {
+          res.resume();
+          resolve(res.statusCode >= 200 && res.statusCode < 500);
+          return;
+        }
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", chunk => {
+          if (body.length < 16384) body += chunk;
+        });
+        res.on("end", () => {
+          resolve(res.statusCode >= 200 && res.statusCode < 500 && /DRIX/i.test(body));
+        });
       });
       req.on("error", () => resolve(false));
       req.setTimeout(1200, () => {
@@ -143,6 +178,29 @@ function pingUrl(urlStr) {
       resolve(false);
     }
   });
+}
+
+async function resolveLaunchTarget() {
+  if (process.env.DRIX_STUDIO_URL) {
+    activeTargetUrl = process.env.DRIX_STUDIO_URL;
+    return { alreadyUp: await pingUrl(activeTargetUrl) };
+  }
+
+  for (const host of ["127.0.0.1", "localhost"]) {
+    const candidateUrl = `http://${host}:${DEFAULT_PORT}`;
+    if (await pingUrl(candidateUrl, true)) {
+      activeServerPort = DEFAULT_PORT;
+      activeTargetUrl = candidateUrl;
+      return { alreadyUp: true };
+    }
+  }
+
+  const chosenPort = await findAvailablePort([DEFAULT_PORT, 4010, 4020, 4100, 43110, 0]);
+  if (chosenPort > 0) {
+    activeServerPort = chosenPort;
+    activeTargetUrl = `http://127.0.0.1:${chosenPort}`;
+  }
+  return { alreadyUp: false };
 }
 
 async function waitForServer(urlStr, timeoutMs = 20000) {
@@ -191,7 +249,7 @@ function startLocalStudioServerIfAvailable() {
         ...publicEnv,
         ELECTRON_RUN_AS_NODE: "1",
         NODE_ENV: "production",
-        PORT: String(DEFAULT_PORT),
+        PORT: String(activeServerPort),
         HOSTNAME: "127.0.0.1"
       },
       stdio: ["ignore", "ignore", "pipe"],
@@ -224,7 +282,7 @@ function startLocalStudioServerIfAvailable() {
     return;
   }
 
-  serverProcess = spawn(process.execPath, [nextBin, "start", "-p", String(DEFAULT_PORT)], {
+  serverProcess = spawn(process.execPath, [nextBin, "start", "-p", String(activeServerPort)], {
     cwd: repoRoot,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
     stdio: "ignore",
@@ -235,7 +293,7 @@ function startLocalStudioServerIfAvailable() {
 function buildStudioMenu(win) {
   const go = route => {
     if (!win || win.isDestroyed()) return;
-    const base = TARGET_URL.replace(/\/+$/, "");
+    const base = activeTargetUrl.replace(/\/+$/, "");
     void win.loadURL(`${base}${route}`);
   };
 
@@ -249,7 +307,7 @@ function buildStudioMenu(win) {
         { label: "Open Local Workspace Folder…", click: () => void chooseWorkspaceFolder() },
         { label: "Recent Projects", submenu: (() => {
           const recent = readDesktopState().recentProjects;
-          return recent.length ? recent.map(project => ({ label: project.name, toolTip: project.route, click: () => { if (/^\/editor\/[a-zA-Z0-9_-]+$/.test(project.route)) void win.loadURL(TARGET_URL.replace(/\/+$/, "") + project.route); } })) : [{ label: "No recent projects yet", enabled: false }];
+          return recent.length ? recent.map(project => ({ label: project.name, toolTip: project.route, click: () => { if (/^\/editor\/[a-zA-Z0-9_-]+$/.test(project.route)) void win.loadURL(activeTargetUrl.replace(/\/+$/, "") + project.route); } })) : [{ label: "No recent projects yet", enabled: false }];
         })() },
         { label: "Recent Workspace Folders", submenu: (() => {
           const recent = readDesktopState().recentWorkspaces;
@@ -321,7 +379,7 @@ function isTrustedIpcSender(event) {
   const frame = event?.senderFrame;
   return !!frame &&
     frame === event.sender?.mainFrame &&
-    isTrustedIpcFrame(frame.url, true, TARGET_URL);
+    isTrustedIpcFrame(frame.url, true, activeTargetUrl);
 }
 
 function handleTrustedIpc(channel, handler) {
@@ -343,7 +401,7 @@ handleTrustedIpc("drix:choose-workspace", async () => chooseWorkspaceFolder());
 handleTrustedIpc("drix:open-recent-project", async (_event, route) => {
   if (typeof route !== "string" || !/^\/editor\/[a-zA-Z0-9_-]+$/.test(route)) return { ok: false, error: "Invalid recent project route." };
   if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: "Desktop window is unavailable." };
-  await mainWindow.loadURL(TARGET_URL.replace(/\/+$/, "") + route);
+  await mainWindow.loadURL(activeTargetUrl.replace(/\/+$/, "") + route);
   return { ok: true };
 });
 handleTrustedIpc("drix:choose-media", async () => {
@@ -380,6 +438,7 @@ async function runFirstLaunchSetup() {
 }
 
 async function createMainWindow() {
+  const launchTarget = await resolveLaunchTarget();
   const appIconPath = path.join(__dirname, "icon.png");
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -392,7 +451,7 @@ async function createMainWindow() {
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      additionalArguments: [`--drix-trusted-origin=${new URL(TARGET_URL).origin}`],
+      additionalArguments: [`--drix-trusted-origin=${new URL(activeTargetUrl).origin}`],
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false
@@ -434,13 +493,13 @@ async function createMainWindow() {
   session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
     const sourceUrl = requestingOrigin || webContents?.getURL?.() || "";
     return allowedPermissions.includes(permission) &&
-      isAllowedMediaPermission(permission, sourceUrl, TARGET_URL);
+      isAllowedMediaPermission(permission, sourceUrl, activeTargetUrl);
   });
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const sourceUrl = details?.requestingUrl || webContents?.getURL?.() || "";
     callback(
       allowedPermissions.includes(permission) &&
-      isAllowedMediaPermission(permission, sourceUrl, TARGET_URL)
+      isAllowedMediaPermission(permission, sourceUrl, activeTargetUrl)
     );
   });
 
@@ -448,7 +507,7 @@ async function createMainWindow() {
   if (typeof session.defaultSession.setDisplayMediaRequestHandler === "function") {
     session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
       const requestingUrl = request?.frame?.url || mainWindow?.webContents.getURL?.() || "";
-      if (!isTrustedAppUrl(requestingUrl, TARGET_URL)) {
+      if (!isTrustedAppUrl(requestingUrl, activeTargetUrl)) {
         callback({});
         return;
       }
@@ -495,7 +554,7 @@ async function createMainWindow() {
 
   // Open external links (Google/Microsoft OAuth or social URLs) cleanly
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isTrustedAppUrl(url, TARGET_URL) || isAllowedAuthUrl(url, supabaseUrl)) {
+    if (isTrustedAppUrl(url, activeTargetUrl) || isAllowedAuthUrl(url, supabaseUrl)) {
       return { action: "allow" };
     }
     if (isSafeExternalUrl(url)) void shell.openExternal(url);
@@ -505,7 +564,7 @@ async function createMainWindow() {
   // Keep remote pages out of the privileged renderer. OAuth navigation is
   // allowed only for the configured Supabase project and known identity hosts.
   const guardNavigation = (event, url) => {
-    if (!isAllowedAppNavigation(url, TARGET_URL, supabaseUrl)) {
+    if (!isAllowedAppNavigation(url, activeTargetUrl, supabaseUrl)) {
       event.preventDefault();
     }
   };
@@ -515,21 +574,20 @@ async function createMainWindow() {
   await mainWindow.loadFile(path.join(__dirname, "splash.html"));
   mainWindow.show();
 
-  const alreadyUp = await pingUrl(TARGET_URL);
-  if (!alreadyUp) {
+  if (!launchTarget.alreadyUp) {
     startLocalStudioServerIfAvailable();
   }
 
-  const ready = await waitForServer(TARGET_URL, 25000);
+  const ready = await waitForServer(activeTargetUrl, 25000);
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (ready) {
       await session.defaultSession.clearCache();
-      await mainWindow.loadURL(TARGET_URL);
+      await mainWindow.loadURL(activeTargetUrl);
     } else {
       await mainWindow.loadFile(path.join(__dirname, "splash.html"), {
         query: {
           offline: "1",
-          target: TARGET_URL,
+          target: activeTargetUrl,
           detail: lastServerError || "Timed out waiting for workspace server."
         }
       });
@@ -1146,14 +1204,26 @@ handleTrustedIpc("drix:stop-rtsp-bridge", async () => {
   return { ok: true };
 });
 
-app.whenReady().then(async () => {
-  app.setAppUserModelId("com.drixstudio.desktop");
-  await runFirstLaunchSetup();
-  void createMainWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) void createMainWindow();
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
   });
-});
+
+  app.whenReady().then(async () => {
+    app.setAppUserModelId("com.drixstudio.desktop");
+    await runFirstLaunchSetup();
+    void createMainWindow();
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) void createMainWindow();
+    });
+  });
+}
 
 app.on("before-quit", () => {
   if (ndiProcess) {
@@ -1177,11 +1247,20 @@ app.on("before-quit", () => {
     }
   }
   if (serverProcess) {
+    const pid = serverProcess.pid;
     try {
       serverProcess.kill("SIGTERM");
     } catch {
       // ignore
     }
+    if (process.platform === "win32" && pid) {
+      try {
+        execFile("taskkill", ["/pid", String(pid), "/t", "/f"], { windowsHide: true });
+      } catch {
+        // ignore
+      }
+    }
+    serverProcess = null;
   }
 });
 
