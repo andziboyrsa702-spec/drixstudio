@@ -18,7 +18,7 @@ Audit baseline: `main` at `d6751e82cfa5524007c9f81be900d46eccc76c4a`, reviewed 1
 ### P0 — account, payment and security correctness
 
 1. **Stripe billing lifecycle:** main has checkout creation and subscription schema, but no signed webhook processor. The `production/overall-gap-closure` branch adds signature verification, timestamp tolerance, durable event claims, configured Price ID mapping, canonical subscription retrieval and monotonic subscription updates. It still requires migration deployment, Stripe test-mode delivery and secret configuration.
-2. **Social OAuth:** current callback validates state then returns 501; it does not exchange codes or persist provider tokens. YouTube upload code therefore cannot be used end-to-end from a newly connected account.
+2. **Social OAuth:** YouTube is implemented on this branch with PKCE, session-bound state, channel identity verification and encrypted refresh-token storage. TikTok, Instagram and Facebook OAuth/publishing remain unavailable. YouTube still needs deployed secrets, migration and provider acceptance tests.
 3. **Security integration:** Electron IPC hardening and desktop acceptance changes remain in open PRs, and the PR stack must be rebased/integrated without losing newer main changes. Admin/service-role ownership checks, role matrices, upload limits, rate limits and negative cross-account tests need continuous coverage.
 4. **Production configuration:** provider credentials, signing keys, Supabase migration state, allowed origins, storage policies and deployed environment settings must be verified in staging; source code alone cannot prove these are correct.
 
@@ -28,7 +28,7 @@ Audit baseline: `main` at `d6751e82cfa5524007c9f81be900d46eccc76c4a`, reviewed 1
 2. **Live broadcast:** improve backup-source recovery, device-loss handling, per-output monitor routing, clock/latency diagnostics and broadcast incident recovery. Gapless failover and network audio monitoring must be tested, not inferred from control messages.
 3. **Video editor:** validate preview/export parity for all transforms, keyframes, transitions, clip-local audio timing, layered compositing, captions and project save/restore. Rotation keyframe parity, transition overlap handles and some zoom-out transform parity are documented follow-ups.
 4. **Publishing:** implement provider-specific YouTube, TikTok, Instagram and Facebook OAuth code exchange, PKCE/state validation where supported, encrypted token persistence, account identity verification, upload APIs, provider status polling and retry-safe publishing jobs. Do not show a connected/ready badge until the actual provider flow succeeds.
-5. **Billing entitlements:** connect verified subscription state to server-side feature/usage enforcement. The checkout redirect must never grant access; paid features remain gated until webhook test events and database state are verified.
+5. **Billing entitlements:** verified subscription state now drives the Billing page, customer portal and project-count/export-resolution checks in project creation. Full enforcement of storage, render minutes, transcription minutes, team seats and paid feature gates remains incomplete. The checkout redirect must never grant access; paid features remain gated until webhook test events and database state are verified.
 
 ### P2 — scale, resilience and operations
 
