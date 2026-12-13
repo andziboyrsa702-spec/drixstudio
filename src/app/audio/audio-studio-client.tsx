@@ -901,6 +901,7 @@ export function AudioStudioClient({
       const hasActiveDyn =
         dynamicEq.enabled ||
         dynamics.compEnabled ||
+        dynamics.gateEnabled ||
         (dynamics.deEsserEnabled && dynamics.deEsserAmount > 0) ||
         dynamics.humRemoval !== "off" ||
         dynamics.plosiveFilter ||
@@ -1105,7 +1106,12 @@ export function AudioStudioClient({
               parallelMix: transientSlot.routingMode === "parallel"
                 ? Math.max(0, Math.min(1, transientSlot.parallelMix ?? 0.5))
                 : 1
-            } : null
+            } : null,
+            gate: {
+              enabled: dynamics.gateEnabled,
+              thresholdDb: dynamics.gateThreshold,
+              rangeDb: -48
+            }
           }
         });
         node.connect(liveDsp);
@@ -1396,8 +1402,8 @@ export function AudioStudioClient({
       await ctx.resume();
     }
     workletReadyRef.current = await ensureAudioWorklet(ctx);
-    if (!workletReadyRef.current && (dynamicEq.enabled || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
-      setStatus("Live dynamic EQ/transient processing is unavailable in this runtime; offline WAV rendering still applies those processors.");
+    if (!workletReadyRef.current && (dynamicEq.enabled || dynamics.gateEnabled || fxRack.some(slot => slot.type === "transient" && slot.enabled))) {
+      setStatus("Live dynamic EQ, gate and transient processing are unavailable in this runtime; offline WAV rendering still applies those processors.");
     }
     const anySolo = tracks.some(t => t.solo);
     const mixBus = ctx.createGain();
