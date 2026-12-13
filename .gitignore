@@ -11,3 +11,7 @@ dist
 .test-build/
 desktop/server/
 desktop/dist/
+
+# Native Windows audio engine build outputs
+/desktop/native/audio-engine/build*/
+/desktop/native/audio-engine/bin/
