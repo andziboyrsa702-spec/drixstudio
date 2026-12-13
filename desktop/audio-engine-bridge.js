@@ -72,7 +72,7 @@ function createAudioEngineBridge({ app, onStatus = () => {} }) {
       return {
         ok: false,
         unavailable: true,
-        error: "Native audio engine is not installed. Build desktop/native/audio-engine with the required audio and VST3 SDKs."
+        error: "Native audio engine executable is not included in this milestone yet. The existing Web Audio console remains available."
       };
     }
     return await new Promise(resolve => {
