@@ -140,11 +140,15 @@ export function RemoteMusicianMonitor({ onLocalMix }: Props) {
       setStatus("Invite format is invalid."); return;
     }
     const [roomId, inviteId, secret] = parts;
-    const tokenHash = await hashSecret(secret);
-    const result = await supabase.from("audio_monitor_members").insert({
-      room_id: roomId, user_id: userId, role: "musician", invite_id: inviteId, invite_token_hash: tokenHash
-    });
-    if (result.error && !result.error.message.toLowerCase().includes("duplicate")) { setStatus(result.error.message); return; }
+    const existing = await supabase.from("audio_monitor_members").select("room_id").eq("room_id", roomId).eq("user_id", userId).maybeSingle();
+    if (existing.error) { setStatus(existing.error.message); return; }
+    if (!existing.data) {
+      const tokenHash = await hashSecret(secret);
+      const result = await supabase.from("audio_monitor_members").insert({
+        room_id: roomId, user_id: userId, role: "musician", invite_id: inviteId, invite_token_hash: tokenHash
+      });
+      if (result.error) { setStatus(result.error.message); return; }
+    }
     setJoinToken("");
     await loadRooms(userId);
     setSelectedRoomId(roomId);
