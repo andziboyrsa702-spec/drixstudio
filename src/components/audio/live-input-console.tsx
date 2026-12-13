@@ -24,7 +24,6 @@ const makeChannel = (index: number): ChannelConfig => ({
   solo: false, gain: 1, pan: 0, hpf: 80, low: 0, mid: 0, midFreq: 1000,
   high: 0, comp: false, threshold: -18
 });
-const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name: string) => void }) {
   const [devices, setDevices] = useState<InputDevice[]>([]);
