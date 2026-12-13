@@ -103,7 +103,7 @@ export function processMultibandTransient(pcm:StereoPcm,settings:{lowAttackDb?:n
     const x=[pcm.left[i],pcm.right[i]],bands:[[number,number],[number,number],[number,number]]=[[0,0],[0,0],[0,0]];
     for(let ch=0;ch<2;ch++){low[ch]+=lowAlpha*(x[ch]-low[ch]);const highPassed=x[ch]-low[ch];midLow[ch]+=midAlpha*(highPassed-midLow[ch]);
       bands[0][ch]=low[ch];bands[1][ch]=midLow[ch];bands[2][ch]=highPassed-midLow[ch];}
-    let out=[0,0];
+    const out=[0,0];
     for(let band=0;band<3;band++){const detector=Math.max(Math.abs(bands[band][0]),Math.abs(bands[band][1]));
       const fc=detector>fast[band]?fastA:fastR,bc=detector>body[band]?bodyA:bodyR;
       fast[band]=fc*fast[band]+(1-fc)*detector;body[band]=bc*body[band]+(1-bc)*detector;
