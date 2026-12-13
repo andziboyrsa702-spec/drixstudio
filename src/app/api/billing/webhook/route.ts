@@ -52,8 +52,8 @@ async function applySubscription(admin: ReturnType<typeof createAdminClient>, su
 
   const priceTier = stripePriceTier(getPriceId(subscription));
   const metadataTier = asString(metadata?.plan_tier);
-  const planTier = priceTier ?? (metadataTier === "creator" || metadataTier === "professional" || metadataTier === "studio" ? metadataTier : null);
-  if (!planTier) throw new Error("Stripe subscription price is not mapped to a configured DRIX plan.");
+  const planTier = priceTier;
+  if (!planTier || metadataTier !== planTier) throw new Error("Stripe subscription price and account plan metadata do not match configured DRIX plans.");
 
   const periodEnd = asNumber(subscription.current_period_end);
   const periodEndIso = periodEnd ? new Date(periodEnd * 1000).toISOString() : null;
