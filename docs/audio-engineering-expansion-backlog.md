@@ -156,3 +156,21 @@ The first implementation on `audio/live-input-console-foundation` adds a browser
 - Every new route must be checked for feedback loops, clipping, unintended monitoring and channel isolation.
 - Offline export must match the configured processing and routing, or clearly report unsupported live-only features.
 - Validate on real interfaces and headphones; browser simulation is not hardware acceptance testing.
+
+## Current implementation status (PR #27)
+
+Implemented in the live-input console:
+- Eight initial software input strips, expandable to sixteen.
+- OS-exposed input-device selection and per-channel connect/disconnect.
+- Input peak meters, monitor enable, mute/solo, channel level and pan.
+- High-pass filtering, three-band EQ and compressor controls.
+- Main L/R, Group A and Group B software buses with assignable channels and bus-level controls.
+- Processed per-channel recording into the existing Audio Studio import workflow.
+
+Not yet implemented by this milestone:
+- Native ASIO/CoreAudio/JACK backends and true multi-channel interface pin mapping.
+- Physical preamp gain, phantom power, pad and impedance control.
+- DAW-wide shared buses, independent hardware outputs, cue/headphone mixes and external inserts.
+- Native plugin hosting and control-surface integration.
+
+The current browser-based input console is a functional first software mixer layer, not a replacement for a native digital mixing engine or a claim of full X-Air-class hardware control.
