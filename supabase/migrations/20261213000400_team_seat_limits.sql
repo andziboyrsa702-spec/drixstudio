@@ -44,7 +44,7 @@ begin
     raise exception 'Project no longer exists';
   end if;
 
-  perform pg_advisory_xact_lock(hashtext(invitation.project_id::text), hashtext('project_team_seats'));
+  perform pg_advisory_xact_lock(hashtext(project_owner::text), hashtext('workspace_team_seats'));
 
   select case
     when s.status in ('active','trialing') and s.plan_tier = 'creator' then 2
@@ -58,27 +58,41 @@ begin
   if seat_limit is null then seat_limit := 1; end if;
 
   select exists (
-    select 1 from public.project_members
-    where project_id = invitation.project_id and user_id = (select auth.uid())
+    select 1
+    from public.project_members pm
+    join public.projects p on p.id = pm.project_id
+    where p.owner_id = project_owner and pm.user_id = (select auth.uid())
   ) into already_member;
 
   select count(*)::integer into current_seats
   from (
-    select user_id from public.project_members where project_id = invitation.project_id
+    select distinct pm.user_id
+    from public.project_members pm
+    join public.projects p on p.id = pm.project_id
+    where p.owner_id = project_owner
     union
     select project_owner
   ) seats;
 
-  select count(*)::integer into pending_seats
-  from public.project_invitations
-  where project_id = invitation.project_id
-    and id <> invitation.id
-    and accepted_at is null
-    and revoked_at is null
-    and expires_at > now();
+  select count(distinct lower(pi.invited_email))::integer into pending_seats
+  from public.project_invitations pi
+  join public.projects p on p.id = pi.project_id
+  where p.owner_id = project_owner
+    and pi.id <> invitation.id
+    and pi.accepted_at is null
+    and pi.revoked_at is null
+    and pi.expires_at > now()
+    and not exists (
+      select 1
+      from auth.users au
+      join public.project_members pm on pm.user_id = au.id
+      join public.projects member_project on member_project.id = pm.project_id
+      where member_project.owner_id = project_owner
+        and lower(au.email) = lower(pi.invited_email)
+    );
 
   if not already_member and current_seats + pending_seats + 1 > seat_limit then
-    raise exception 'The project owner has reached the team-seat limit for the current plan';
+    raise exception 'The workspace owner has reached the team-seat limit for the current plan';
   end if;
 
   update public.project_invitations
