@@ -9,11 +9,15 @@ import { BillingPortalButton } from "./portal-button";
 export default async function BillingPage() {
   const { supabase, user, displayName } = await requireStudioUser();
 
-  const [{ data: projects }, { data: media }, { data: jobs }, { data: subscription }] = await Promise.all([
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [{ data: projects }, { data: media }, { data: jobs }, { data: subscription }, { data: usage }] = await Promise.all([
     supabase.from("projects").select("id"),
     supabase.from("media_assets").select("size_bytes"),
     supabase.from("render_jobs").select("id, status, output_size_bytes"),
-    supabase.from("subscriptions").select("plan_tier, status, stripe_customer_id, current_period_end").eq("user_id", user.id).maybeSingle()
+    supabase.from("subscriptions").select("plan_tier, status, stripe_customer_id, current_period_end").eq("user_id", user.id).maybeSingle(),
+    supabase.from("usage_records").select("metric, quantity").eq("user_id", user.id).gte("created_at", monthStart.toISOString())
   ]);
 
   const subscriptionIsActive = subscription?.status === "active" || subscription?.status === "trialing";
@@ -30,6 +34,7 @@ export default async function BillingPage() {
   const totalBytes = mediaBytes + exportBytes;
   const storagePct = Math.min(100, Math.round((totalBytes / activePlan.limits.storageBytes) * 100));
   const completedRenders = (jobs ?? []).filter(j => j.status === "succeeded").length;
+  const renderSecondsUsed = (usage ?? []).filter(item => item.metric === "render_seconds").reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
 
   const stripeConfigured = Boolean(
     process.env.STRIPE_SECRET_KEY &&
@@ -91,7 +96,7 @@ export default async function BillingPage() {
               {jobs?.length ?? 0}
             </div>
             <div className="mt-2 font-mono text-[10px] text-[#707070]">
-              {completedRenders} completed · {activePlan.limits.renderMinutesPerMonth} min/mo allowance
+              {completedRenders} completed · {Math.ceil(renderSecondsUsed / 60)} / {activePlan.limits.renderMinutesPerMonth} render min used this month
             </div>
           </div>
         </section>
