@@ -1,11 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "DRIX STUDIO", template: "%s · DRIX STUDIO" },
   applicationName: "DRIX STUDIO",
   category: "video",
-  themeColor: "#090a0d",
   icons: {
     icon: [{ url: "/brand/drix-studio-icon.png", type: "image/png", sizes: "128x128" }],
     shortcut: ["/brand/drix-studio-icon.png"],
@@ -13,6 +12,11 @@ export const metadata: Metadata = {
   },
   description:
     "DRIX STUDIO is a creative production workspace for video editing, audio engineering, podcast production, live production, branding and delivery."
+};
+
+export const viewport: Viewport = {
+  themeColor: "#090a0d",
+  colorScheme: "dark"
 };
 
 export default function RootLayout({
