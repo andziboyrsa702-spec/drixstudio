@@ -1498,6 +1498,28 @@ export function AudioStudioClient({
                 g.strokeRect(i * barW + 0.5, h - inHeight, Math.max(1, barW - 1), inHeight);
               }
 
+              // Refresh the response filters from the current controls on every animation frame.
+              // The original snapshot made the white response curve lag behind dragged EQ nodes.
+              let responseFilterIndex = 0;
+              for (const band of eqBands) {
+                if (!band.enabled || eqBypass || (soloEqBandId && band.id !== soloEqBandId)) continue;
+                const stages = (band.type === "highpass" || band.type === "lowpass")
+                  ? Math.max(1, Math.min(3, Math.round((band.slope ?? 12) / 12)))
+                  : 1;
+                for (let stage = 0; stage < stages; stage++) {
+                  const filter = responseFilters[responseFilterIndex++];
+                  if (!filter) continue;
+                  filter.type = band.type;
+                  filter.frequency.setTargetAtTime(band.freq, ctx.currentTime, 0.008);
+                  filter.gain.setTargetAtTime(band.gain, ctx.currentTime, 0.008);
+                  filter.Q.setTargetAtTime(
+                    (band.type === "highpass" || band.type === "lowpass") && stages > 1 ? 0.707 : band.q,
+                    ctx.currentTime,
+                    0.008
+                  );
+                }
+              }
+
               // Exact Web Audio filter response, summed in dB across the active EQ stages.
               responseDb.fill(0);
               for (const filter of responseFilters) {
