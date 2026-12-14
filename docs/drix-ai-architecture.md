@@ -11,7 +11,7 @@ GROQ_API_KEY=
 GROQ_MODEL=llama-3.3-70b-versatile
 GROQ_TRANSCRIPTION_MODEL=whisper-large-v3-turbo
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 Do not prefix provider keys with `NEXT_PUBLIC_`. The Settings → AI Providers panel reports whether each key is present; it never reads or displays the key itself. Restart the server after changing environment variables.
