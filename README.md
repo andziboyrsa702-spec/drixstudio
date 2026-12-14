@@ -44,6 +44,6 @@ Professional video editing, podcast production, audio engineering, short-form re
 ## Outstanding External Integrations (Require Credentials)
 
 - **Direct Social API Publishing:** Configure `YOUTUBE_CLIENT_ID`/`SECRET`, `TIKTOK_CLIENT_KEY`/`SECRET`, `META_APP_ID`/`SECRET`.
-- **Automated Cloud Speech-to-Text & Diarization:** Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` on backend worker endpoints.
+- **DRIX AI Core:** Configure `GROQ_API_KEY` and `GEMINI_API_KEY` server-side. Groq powers cloud transcription and fast assistant tasks; Gemini handles visual/editorial reasoning. See `docs/drix-ai-architecture.md`.
 - **Stripe billing:** The production-readiness branch adds signed webhook processing and server-configured price mapping. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_CREATOR`, `STRIPE_PRICE_ID_PROFESSIONAL`, and `STRIPE_PRICE_ID_STUDIO`; apply the new migration and complete Stripe test-mode delivery before enabling paid plans.
 - **Large media uploads:** TUS resumable uploads are already integrated for files at or above 18 MB, with a 2 GB per-file limit. Larger cinema originals need a separately designed multipart/object-storage workflow.
