@@ -3205,18 +3205,6 @@ export function AudioStudioClient({
                       {[{label:"FREQ",value:Math.max(0,Math.min(1,(Math.log10(band.freq/20)/3)))},{label:"GAIN",value:(band.gain+15)/30},{label:"Q",value:(band.q-.3)/5.7}].map((dial,j)=><div key={dial.label} className="flex flex-col items-center gap-1"><div className="relative h-10 w-10 rounded-full border-[3px] border-[#777b7c] bg-[radial-gradient(circle_at_35%_25%,#777d80,#272d31_62%,#090c0e)] shadow-[inset_0_2px_4px_#fff5,0_2px_4px_#000]"><span className="absolute left-1/2 top-[3px] h-3 w-[2px] origin-[50%_17px] bg-[#e7c98d]" style={{transform:`translateX(-50%) rotate(${-135+dial.value*270}deg)`}} /></div><span className="font-mono text-[7px] font-bold tracking-widest text-[#d2c7b1]">{dial.label}</span></div>)}
                     </div>
                     <div className="flex items-center justify-between text-[8px] font-mono text-[#e5d9c4]"><span>ANALOG PARAMETRIC MODULE</span><span>NO. {String(i+1).padStart(2,"0")}</span></div>
-                      <button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-[#343d4f] px-1.5 py-0.5 text-[9px] font-semibold text-[#c8ced8] hover:border-[#b83b44]">{soloEqBandId === band.id ? "SOLO" : "S"}</button>
-                      <input
-                        type="checkbox"
-                        checked={band.enabled}
-                        onChange={e =>
-                          setEqBands(prev =>
-                            prev.map((b, idx) => (idx === i ? { ...b, enabled: e.target.checked } : b))
-                          )
-                        }
-                        className="accent-[#ca4a53]"
-                      />
-                    </div>
                     <label className="block space-y-1">
                       <span className="text-[10px] text-[#888]">Filter type</span>
                       <select value={band.type} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, type: e.target.value as BiquadFilterType } : b))} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-[10px] text-white"><option value="peaking">Bell</option><option value="lowshelf">Low shelf</option><option value="highshelf">High shelf</option><option value="highpass">High-pass</option><option value="lowpass">Low-pass</option></select>
@@ -3232,12 +3220,12 @@ export function AudioStudioClient({
                         min={0}
                         max={1000}
                         step={1}
-                        value={Math.round(Math.log10(band.freq / 20) / 3 * 1000)}
+                        value={Math.round(Math.log(band.freq / (band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40)) / Math.log((band.type === "highpass" ? 300 : 20000) / (band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40)) * 1000)}
                         onChange={e => {
                           const minHz = band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40;
                           const maxHz = band.type === "highpass" ? 300 : 20000;
-                          const hz = 20 * Math.pow(1000, Number(e.target.value) / 1000);
-                          setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, freq: Math.max(minHz, Math.min(maxHz, hz)) } : b));
+                          const hz = minHz * Math.pow(maxHz / minHz, Number(e.target.value) / 1000);
+                          setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, freq: hz } : b));
                         }}
                         className="studio-slider w-full"
                       />
