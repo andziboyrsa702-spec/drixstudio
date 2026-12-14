@@ -61,6 +61,20 @@ jobs:
           $package.version = "$($parts[0]).$($parts[1]).$patch"
           $package | ConvertTo-Json -Depth 100 | Set-Content desktop/package.json -Encoding utf8
           Write-Host "Publishing DRIX STUDIO Desktop $($package.version)"
+          $tag = "v$($package.version)"
+          $existingTag = git ls-remote --tags origin "refs/tags/$tag"
+          if ($LASTEXITCODE -eq 0 -and $existingTag) {
+            git fetch origin "refs/tags/$tag:refs/tags/$tag"
+            $tagCommit = git rev-list -n 1 $tag
+            $headCommit = git rev-parse HEAD
+            if ($tagCommit -ne $headCommit) { throw "Release tag $tag already points to a different commit." }
+          } else {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a $tag -m "DRIX STUDIO Desktop $($package.version)"
+            git push origin $tag
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Could not create or verify release tag $tag." }
 
       - name: Install workspace dependencies
         if: steps.current.outputs.is_current == 'true'
