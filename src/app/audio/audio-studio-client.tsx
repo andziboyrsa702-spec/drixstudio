@@ -2163,6 +2163,7 @@ export function AudioStudioClient({
       const dur = Math.max(0.1, track.trimEnd - track.trimStart);
       const sampleRate = track.buffer.sampleRate;
       const offline = new OfflineAudioContext(2, Math.ceil(dur * sampleRate), sampleRate);
+      const offlineWorkletReady = await ensureAudioWorklet(offline);
       const src = offline.createBufferSource();
       src.buffer = track.buffer;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
