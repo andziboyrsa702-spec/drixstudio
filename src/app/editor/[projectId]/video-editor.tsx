@@ -176,10 +176,10 @@ const SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }
 ];
 
 const ASPECT_CLASS: Record<AspectRatio, string> = {
-  "16:9": "aspect-video max-w-full",
-  "9:16": "aspect-[9/16] h-full max-h-[380px]",
-  "4:5": "aspect-[4/5] h-full max-h-[380px]",
-  "1:1": "aspect-square h-full max-h-[380px]"
+  "16:9": "aspect-video h-auto max-h-full w-full max-w-full",
+  "9:16": "aspect-[9/16] h-full max-h-full w-auto max-w-full",
+  "4:5": "aspect-[4/5] h-full max-h-full w-auto max-w-full",
+  "1:1": "aspect-square h-full max-h-full w-auto max-w-full"
 };
 
 async function probeVideoDuration(url: string): Promise<number> {
@@ -268,7 +268,7 @@ export function VideoEditor({
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [autosaveEnabled, setAutosaveEnabled] = useState(true);
   const [timelineZoom, setTimelineZoom] = useState(1);
-  const [timelineHeight, setTimelineHeight] = useState(328);
+  const [timelineHeight, setTimelineHeight] = useState(260);
   const [trackState, setTrackState] = useState({
     v3Visible: true,
     v3Locked: false,
@@ -2268,7 +2268,7 @@ export function VideoEditor({
       </header>
 
       {/* Upper 3-Column Docking Workspace */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-[3px] bg-[#111111] p-[3px] lg:grid-cols-[276px_minmax(0,1fr)_316px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-[3px] bg-[#111111] p-[3px] lg:grid-cols-[220px_minmax(0,1fr)_260px]">
         {/* Left: Adobe Bin + CapCut & Canva Creative Drawer */}
         <aside className="flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d]">
           <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2">
@@ -3013,7 +3013,7 @@ export function VideoEditor({
 
           <div
             ref={monitorBoxRef}
-            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0a0a0a] p-2"
+            className="program-monitor-box relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0a0a0a] p-2"
           >
             <div
               style={{
@@ -3028,7 +3028,7 @@ export function VideoEditor({
                       ? `linear-gradient(135deg, ${canvasBackdrop.color}, ${canvasBackdrop.gradientEnd})`
                       : "#000000"
               }}
-              className={`relative flex items-center justify-center overflow-hidden transition-transform duration-150 ${ASPECT_CLASS[aspectRatio]} w-full`}
+              className={`program-monitor-frame relative flex items-center justify-center overflow-hidden transition-transform duration-150 ${ASPECT_CLASS[aspectRatio]}`}
             >
               {/* CapCut Blur Fill Backdrop Video */}
               {selected?.url && canvasBackdrop.mode === "blur" && (
