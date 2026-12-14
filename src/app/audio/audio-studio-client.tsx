@@ -3765,37 +3765,40 @@ export function AudioStudioClient({
                 ))}
               </div>
 
-              {/* Interactive 3D Sound Direction Radar */}
+              {/* HRTF source position shown as a projected 3D coordinate view */}
               <div className="studio-card flex flex-col items-center justify-between rounded-md p-4">
                 <div className="w-full text-center">
-                  <div className="text-[12px] font-medium text-white">3D Sound Direction Radar</div>
-                  <div className="text-[10.5px] text-[#7e7e7e]">HRTF Binaural Spatial Positioning</div>
+                  <div className="text-[12px] font-medium text-white">3D HRTF Source Position</div>
+                  <div className="text-[10.5px] text-[#7e7e7e]">Projected azimuth · elevation · distance</div>
                 </div>
-                <div className="studio-well relative my-4 h-44 w-44 rounded-full border border-[#374053]">
-                  <div className="absolute inset-4 rounded-full border border-[#272e3b]" />
-                  <div className="absolute inset-10 rounded-full border border-[#1a1a1a]" />
-                  <div className="absolute inset-y-0 left-1/2 w-px bg-[#1f1f1f]" />
-                  <div className="absolute inset-x-0 top-1/2 h-px bg-[#1f1f1f]" />
-                  <span className="absolute top-1 left-1/2 -translate-x-1/2 font-mono text-[9px] text-[#777]">FRONT</span>
-                  <span className="absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[9px] text-[#777]">REAR</span>
-                  <span className="absolute left-1.5 top-1/2 -translate-y-1/2 font-mono text-[9px] text-[#777]">L</span>
-                  <span className="absolute right-1.5 top-1/2 -translate-y-1/2 font-mono text-[9px] text-[#777]">R</span>
-                  {(() => {
-                    const az = ((spatialSlot?.param3 ?? 0) * Math.PI) / 180;
-                    const r = 18 + (spatialSlot?.param2 ?? 0.4) * 56;
-                    const x = 88 + Math.sin(az) * r;
-                    const y = 88 - Math.cos(az) * r;
-                    return (
-                      <div
-                        className="absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#0a0a0a] bg-[#f2f2f2] shadow"
-                        style={{ left: `${x}px`, top: `${y}px` }}
-                      />
-                    );
-                  })()}
-                </div>
-                <div className="font-mono text-[11px] text-[#a0a0a0]">
-                  Azimuth: <strong className="text-white">{Math.round(spatialSlot?.param3 ?? 0)}°</strong> ·{" "}
-                  {spatialSlot?.enabled ? "HRTF ACTIVE" : "ENABLE 3D DIRECTION"}
+                {(() => {
+                  const azimuth = ((spatialSlot?.param3 ?? 0) * Math.PI) / 180;
+                  const elevation = ((spatialSlot?.param1 ?? 0.5) - 0.5) * 2.5;
+                  const distance = 1 + (spatialSlot?.param2 ?? 0.4) * 4;
+                  const normalizedDistance = distance / 5;
+                  const x = 100 + Math.sin(azimuth) * normalizedDistance * 66;
+                  const y = 80 - Math.sin(elevation) * 43 + Math.cos(azimuth) * normalizedDistance * 16;
+                  const depth = Math.cos(azimuth);
+                  return (
+                    <svg viewBox="0 0 200 160" role="img" aria-label={`HRTF source at ${Math.round(spatialSlot?.param3 ?? 0)} degrees azimuth and ${Math.round(elevation * 57.2958)} degrees elevation`} className="my-3 h-44 w-full max-w-[230px]">
+                      <ellipse cx="100" cy="80" rx="76" ry="25" fill="none" stroke="#374053" strokeWidth="1"/>
+                      <ellipse cx="100" cy="80" rx="52" ry="17" fill="none" stroke="#272e3b" strokeWidth="1"/>
+                      <ellipse cx="100" cy="80" rx="27" ry="9" fill="none" stroke="#272e3b" strokeWidth="1"/>
+                      <path d="M24 80 H176 M100 18 V142 M39 42 L161 118 M39 118 L161 42" stroke="#252e3b" strokeWidth="1"/>
+                      <path d="M100 80 L100 25" stroke="#64748b" strokeDasharray="3 3"/>
+                      <path d={`M100 80 L${x} ${y}`} stroke={spatialSlot?.enabled ? "#68c9ff" : "#7f8998"} strokeWidth="1.5" strokeDasharray="4 3"/>
+                      <circle cx="100" cy="80" r="3" fill="#64748b"/>
+                      <circle cx={x} cy={y} r={4 + normalizedDistance * 3} fill={spatialSlot?.enabled ? "#9edcff" : "#a1a1aa"} stroke="#07111c" strokeWidth="2"/>
+                      <text x="100" y="12" textAnchor="middle" fill="#94a3b8" fontSize="8">UP</text>
+                      <text x="100" y="155" textAnchor="middle" fill="#94a3b8" fontSize="8">DOWN</text>
+                      <text x="9" y="83" fill="#94a3b8" fontSize="8">L</text>
+                      <text x="184" y="83" fill="#94a3b8" fontSize="8">R</text>
+                    </svg>
+                  );
+                })()}
+                <div className="text-center font-mono text-[10px] text-[#a0a0a0]">
+                  <div>Azimuth {Math.round(spatialSlot?.param3 ?? 0)}° · Elevation {Math.round(((spatialSlot?.param1 ?? 0.5) - 0.5) * 143.24)}°</div>
+                  <div className="mt-1">{spatialSlot?.enabled ? "HRTF PROCESSOR ENABLED" : "HRTF PROCESSOR DISABLED"} · Position preview</div>
                 </div>
               </div>
             </div>
@@ -3949,7 +3952,7 @@ export function AudioStudioClient({
         void handleImportLocalFile(file);
       }} />
       <NativeAudioEnginePanel />
-      <SonicField3D tracks={tracks} />
+      <SonicField3D tracks={tracks} analyser={analyserLRef.current} isPlaying={playing} />
       <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
       <SignalPathAutopilot tracks={signalPathTracks} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
       <Vst3SubstitutionPanel />
