@@ -1,4 +1,4 @@
-import { processMasterTone, processMasterCompressor, processMasterSaturation, processMasterWidth, processMasterLimiter } from "./mastering-suite.js";
+import { processMasterTone, processMasterCompressor, processMasterSaturation, processMasterWidth, processMasterLimiter, type MasterPcm, type MasterRackSettings } from "./mastering-suite.js";
 export type MasterHardwareAlgorithm="eq"|"compressor"|"saturation"|"width"|"limiter"|"softclip";
 export type MasterHardwarePlugin={id:string;name:string;family:string;algorithm:MasterHardwareAlgorithm;description:string;skin:"ivory"|"graphite"|"bronze"|"blue"};
 export type MasterHardwareSlot={id:string;pluginId:string;enabled:boolean;amount:number;outputDb:number};
@@ -8,10 +8,10 @@ export const DEFAULT_MASTER_HARDWARE:MasterHardwareSlot[]=[];
 export function createMasterHardwareSlot(pluginId:string,index:number):MasterHardwareSlot{return{id:`master-insert-${pluginId}-${index}`,pluginId,enabled:true,amount:35,outputDb:0};}
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const db=(v:number)=>Math.pow(10,v/20);
-function softClip(p:{left:Float32Array;right:Float32Array;sampleRate:number},amount:number){const drive=1+amount/12,norm=Math.tanh(drive),f=(a:Float32Array)=>Float32Array.from(a,x=>Math.tanh(x*drive)/norm);return{...p,left:f(p.left),right:f(p.right)};}
-export function processMasterHardwareRack(input:{left:Float32Array;right:Float32Array;sampleRate:number},slots:MasterHardwareSlot[]):{left:Float32Array;right:Float32Array;sampleRate:number}{
+function softClip(p:MasterPcm,amount:number){const drive=1+amount/12,norm=Math.tanh(drive),f=(a:Float32Array)=>Float32Array.from(a,x=>Math.tanh(x*drive)/norm);return{...p,left:f(p.left),right:f(p.right)};}
+export function processMasterHardwareRack(input:MasterPcm,slots:MasterHardwareSlot[]):MasterPcm{
  let out=input;
- for(const slot of slots){if(!slot.enabled)continue;const plugin=MASTER_HARDWARE_LIBRARY.find(x=>x.id===slot.pluginId);if(!plugin)continue;const a=clamp(slot.amount,0,100),s:any={lowShelfDb:0,bellDb:0,airDb:0,compThresholdDb:-18,compRatio:2,compAttackMs:15,compReleaseMs:120,compMakeupDb:0,saturationDrive:0,saturationMix:0,stereoWidth:100,limiterCeilingDb:-1,compEnabled:true,limiterEnabled:true};
+ for(const slot of slots){if(!slot.enabled)continue;const plugin=MASTER_HARDWARE_LIBRARY.find(x=>x.id===slot.pluginId);if(!plugin)continue;const a=clamp(slot.amount,0,100),s:MasterRackSettings={lowShelfDb:0,bellDb:0,airDb:0,compThresholdDb:-18,compRatio:2,compAttackMs:15,compReleaseMs:120,compMakeupDb:0,saturationDrive:0,saturationMix:0,stereoWidth:100,limiterCeilingDb:-1,compEnabled:true,limiterEnabled:true};
  switch(plugin.algorithm){
  case"eq":s.lowShelfDb=(a-50)*.12;s.bellDb=(a-50)*.1;s.airDb=(a-50)*.1;out=processMasterTone(out,s);break;
  case"compressor":s.compThresholdDb=-8-a*.34;s.compRatio=1+a*.09;s.compAttackMs=1+a*.5;s.compReleaseMs=30+a*5;out=processMasterCompressor(out,s);break;
