@@ -6,9 +6,9 @@ export const metadata: Metadata = {
   applicationName: "DRIX STUDIO",
   category: "video",
   icons: {
-    icon: [{ url: "/brand/drix-studio-icon.png", type: "image/png", sizes: "128x128" }],
-    shortcut: ["/brand/drix-studio-icon.png"],
-    apple: [{ url: "/brand/drix-studio-icon.png", sizes: "128x128", type: "image/png" }]
+    icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }, { url: "/favicon.ico", type: "image/x-icon" }],
+    shortcut: ["/favicon.ico"],
+    apple: [{ url: "/apple-icon.png", sizes: "512x512", type: "image/png" }]
   },
   description:
     "DRIX STUDIO is a creative production workspace for video editing, audio engineering, podcast production, live production, branding and delivery."

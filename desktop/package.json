@@ -61,7 +61,8 @@
             "DRIX-Audio-Engine.exe"
           ]
         }
-      ]
+      ],
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": false,

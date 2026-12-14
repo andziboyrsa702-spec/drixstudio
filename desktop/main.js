@@ -457,7 +457,7 @@ async function runFirstLaunchSetup() {
 
 async function createMainWindow() {
   const launchTarget = await resolveLaunchTarget();
-  const appIconPath = path.join(__dirname, "icon.png");
+  const appIconPath = path.join(__dirname, "icon.ico");
   mainWindow = new BrowserWindow({
     width: 1480,
     height: 900,

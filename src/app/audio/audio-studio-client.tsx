@@ -2324,6 +2324,10 @@ export function AudioStudioClient({
       {/* TOP HARDWARE TRANSPORT & INGEST CONSOLE */}
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2f3747] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-2 flex shrink-0 items-center gap-2 border-r border-[#343d4f] pr-3">
+            <img src="/brand/drix-studio-icon.png" alt="DRIX STUDIO" width={34} height={34} draggable={false} className="h-[34px] w-[34px] object-contain" />
+            <span className="hidden font-mono text-[10px] font-bold tracking-[0.18em] text-[#f2f4f7] sm:inline">DRIX <span className="font-normal text-[#8b96a9]">STUDIO</span></span>
+          </div>
           <button
             type="button"
             onClick={() => void handleTogglePlay()}
