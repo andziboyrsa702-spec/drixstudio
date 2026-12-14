@@ -199,6 +199,7 @@ type MasteringSettings = {
 };
 
 type RackTab = "eq" | "dynamics" | "pitch" | "fx" | "master";
+type AudioWorkspace = "session" | "recording" | "editing" | "processing" | "mixing" | "mastering" | "analysis";
 
 type SavedCustomPreset = {
   name: string;
@@ -348,6 +349,7 @@ export function AudioStudioClient({
   const meterHoldRef = useRef<Record<string, { left: number; right: number }>>({});
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [rackTab, setRackTab] = useState<RackTab>("eq");
+  const [activeWorkspace, setActiveWorkspace] = useState<AudioWorkspace>("session");
   const [bypassAll, setBypassAll] = useState(false);
 
   // DSP Rack States (100% clean flat passthrough by default — no auto-applied effects)
@@ -2305,7 +2307,7 @@ export function AudioStudioClient({
           </button>
           <button
             type="button"
-            onClick={() => setRackTab("pitch")}
+            onClick={() => { setActiveWorkspace("processing"); setRackTab("pitch"); }}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               rackTab === "pitch"
                 ? "border-[#ca4a53] bg-[#b83b44] text-white hover:bg-[#ca4a53]"
@@ -2435,6 +2437,42 @@ export function AudioStudioClient({
         </div>
       </div>
 
+      <nav aria-label="Audio Engineering workspaces" className="studio-panel sticky top-0 z-30 rounded-md border border-[#39424f] bg-[#111720]/95 p-2 shadow-xl backdrop-blur">
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Choose an audio workflow">
+          {([
+            ["session", "Session", Layers, "Tracks, arrangement and project overview"],
+            ["recording", "Recording", Mic, "Capture vocals and live inputs"],
+            ["editing", "Editing", Scissors, "Comping, clip trims, fades and markers"],
+            ["processing", "Processing", Sliders, "EQ, dynamics, pitch correction and effects"],
+            ["mixing", "Mixing", AudioLines, "Channel strips, routing, buses and automation"],
+            ["mastering", "Mastering", Disc, "Final loudness, limiting and delivery"],
+            ["analysis", "Analysis", Activity, "Spectrum, spatial view and mix intelligence"]
+          ] as const).map(([id, label, Icon]) => (
+            <button key={id} type="button" role="tab" aria-selected={activeWorkspace === id}
+              onClick={() => {
+                setActiveWorkspace(id);
+                if (id === "mastering") setRackTab("master");
+                if (id === "processing" && rackTab === "master") setRackTab("eq");
+              }}
+              className={`inline-flex min-h-9 items-center gap-2 rounded px-3 text-[11px] font-semibold transition-colors ${activeWorkspace === id ? "bg-[#b83b44] text-white shadow" : "text-[#aeb8c8] hover:bg-[#222c39] hover:text-white"}`}>
+              <Icon className="h-3.5 w-3.5" />{label}
+            </button>
+          ))}
+        </div>
+        <p className="px-2 pt-2 text-[10px] text-[#8794a7]" aria-live="polite">
+          {({
+            session: "Session · Manage your project, tracks and arrangement.",
+            recording: "Recording · Capture new takes and monitor incoming audio.",
+            editing: "Editing · Shape clips, comp vocal takes and organise sections.",
+            processing: "Processing · Shape tone, dynamics, pitch and effects.",
+            mixing: "Mixing · Balance channels, route signals and automate the mix.",
+            mastering: "Mastering · Prepare the final master and export deliverables.",
+            analysis: "Analysis · Inspect the signal and get technical mix feedback."
+          } as Record<AudioWorkspace, string>)[activeWorkspace]}
+        </p>
+      </nav>
+
+      <div data-audio-workspaces="session editing" className={activeWorkspace === "session" || activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
       {/* MULTITRACK ARRANGE WORKSTATION */}
       <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="flex items-center justify-between border-b border-[#2a313f] bg-[#1c212a] px-3.5 py-2">
@@ -2795,6 +2833,8 @@ export function AudioStudioClient({
       </div>
 
 
+      </div>
+      <div data-audio-workspaces="editing" className={activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
       <section className="studio-panel overflow-hidden rounded-md border border-[#39424f]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-3">
           <div><div className="text-[13px] font-semibold text-white">Production Workstation</div><div className="text-[10px] text-[#8490a2]">Arrangement · Vocal Comping · Clip Envelopes · Reference · Inserts · Stem Delivery</div></div>
@@ -2820,6 +2860,8 @@ export function AudioStudioClient({
           </div>
         </div>
       </section>
+      </div>
+      <div data-audio-workspaces="processing mastering" className={activeWorkspace === "processing" || activeWorkspace === "mastering" ? "space-y-4" : "hidden"}>
       {/* PRO DSP CONSOLE RACK TABS */}
       <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
@@ -3947,21 +3989,30 @@ export function AudioStudioClient({
           )}
         </div>
       </div>
+      </div>
+      <div data-audio-workspaces="recording" className={activeWorkspace === "recording" ? "space-y-4" : "hidden"}>
       <RecordingSuite onRecorded={(blob, name) => {
         const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "DRIX Take"}-${Date.now()}.wav`, { type: "audio/wav" });
         void handleImportLocalFile(file);
       }} />
       <NativeAudioEnginePanel />
+      </div>
+      <div data-audio-workspaces="analysis" className={activeWorkspace === "analysis" ? "space-y-4" : "hidden"}>
       <SonicField3D tracks={tracks} analyser={analyserLRef.current} isPlaying={playing} />
       <AudioIntelligenceStudio tracks={intelligenceTracks} onApplyGain={(trackId, gainDb) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume: Math.max(0, Math.min(2, track.volume * Math.pow(10, gainDb / 20))) } : track))} />
       <SignalPathAutopilot tracks={signalPathTracks} onApply={(trackId, volume) => setTracks(current => current.map(track => track.id === trackId ? { ...track, volume } : track))} />
+      </div>
+      <div data-audio-workspaces="processing" className={activeWorkspace === "processing" ? "space-y-4" : "hidden"}>
       <Vst3SubstitutionPanel />
+      </div>
+      <div data-audio-workspaces="recording" className={activeWorkspace === "recording" ? "space-y-4" : "hidden"}>
       <LiveInputConsole onRecorded={(blob, name) => {
         const extension = blob.type.includes("ogg") ? "ogg" : "webm";
         const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
         void handleImportLocalFile(file);
       }} />
-
+      </div>
+      <div data-audio-workspaces="mixing" className={activeWorkspace === "mixing" ? "space-y-4" : "hidden"}>
       {/* PROFESSIONAL MIXING CONSOLE — Studio One / Cubase Pro channel-strip architecture */}
       <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-[#39424f]" aria-label="Professional audio mixer">
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-2.5">
@@ -4505,6 +4556,7 @@ export function AudioStudioClient({
           );
         })()}
       </section>
+      </div>
 
     </div>
   );
