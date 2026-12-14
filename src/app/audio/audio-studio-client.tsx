@@ -3139,7 +3139,7 @@ export function AudioStudioClient({
                     return (
                       <g key={band.id}>
                         {band.type === "peaking" && (
-                          <ellipse cx={x} cy={y} rx={Math.max(12, Math.min(130, 112 / Math.sqrt(Math.max(0.3, band.q))))} ry={Math.max(8, Math.min(34, 28 / Math.sqrt(Math.max(0.3, band.q)))} fill={color} fillOpacity={band.enabled ? 0.055 : 0.015} stroke={color} strokeOpacity={band.enabled ? 0.32 : 0.1} strokeDasharray="4 5" />
+                          <ellipse cx={x} cy={y} rx={Math.max(12, Math.min(130, 112 / Math.sqrt(Math.max(0.3, band.q))))} ry={Math.max(8, Math.min(34, 28 / Math.sqrt(Math.max(0.3, band.q))))} fill={color} fillOpacity={band.enabled ? 0.055 : 0.015} stroke={color} strokeOpacity={band.enabled ? 0.32 : 0.1} strokeDasharray="4 5" />
                         )}
                         <circle
                           cx={x}
