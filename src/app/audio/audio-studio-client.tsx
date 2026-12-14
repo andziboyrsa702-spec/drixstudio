@@ -2166,7 +2166,7 @@ export function AudioStudioClient({
       const src = offline.createBufferSource();
       src.buffer = track.buffer;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
-      const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
+      const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0, [], offlineWorkletReady);
       const fade = offline.createGain();
       const fadeIn = Math.min(track.fadeInSec, dur / 2);
       const fadeOut = Math.min(track.fadeOutSec, dur / 2);
