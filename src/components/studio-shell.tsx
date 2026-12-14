@@ -85,11 +85,14 @@ const SIDEBAR_KEY = "drix_sidebar_collapsed_v1";
 export function DrixWordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[#c91522] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M8 6.5V17.5L17.5 12L8 6.5Z" fill="currentColor" />
-        </svg>
-      </span>
+      <img
+        src="/brand/drix-studio-icon.png"
+        alt=""
+        width={30}
+        height={30}
+        draggable={false}
+        className="h-[30px] w-[30px] shrink-0 object-contain"
+      />
       {!compact && (
         <span className="text-[13px] font-semibold tracking-[0.16em] text-[#f1f5f9]">
           DRIX <span className="font-normal text-[#8b96a9]">STUDIO</span>

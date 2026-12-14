@@ -40,7 +40,8 @@
       "rtmp-retry.js",
       "splash.html",
       "package.json",
-      "audio-engine-bridge.js"
+      "audio-engine-bridge.js",
+      "icon.png"
     ],
     "win": {
       "target": [
