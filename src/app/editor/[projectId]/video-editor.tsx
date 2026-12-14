@@ -1251,6 +1251,69 @@ export function VideoEditor({
     commit(next, selected.id, "Reordered clips");
   }
 
+  function slipSelectedSource(frames: number) {
+    if (!selected || isTrackLocked(selected.trackId)) return;
+    const delta = frames / fps;
+    const sourceEnd = selected.duration > 0 ? selected.duration : selected.trimEnd;
+    const nextIn = selected.trimStart + delta;
+    const nextOut = selected.trimEnd + delta;
+    if (nextIn < 0 || nextOut > sourceEnd || nextOut - nextIn < 0.1) {
+      setStatus("Slip edit reached the source media boundary.");
+      return;
+    }
+    commit(clips.map(clip => clip.id === selected.id
+      ? { ...clip, trimStart: Number(nextIn.toFixed(4)), trimEnd: Number(nextOut.toFixed(4)) }
+      : clip), selected.id, `Slipped source by ${frames} frames; timeline placement unchanged`);
+    const nextLocalTime = Math.max(nextIn, Math.min(nextOut, clipTime + delta));
+    setClipTime(nextLocalTime);
+    if (videoRef.current) videoRef.current.currentTime = nextLocalTime;
+  }
+
+  function rollSelectedEdit(frames: number) {
+    if (!selected || isTrackLocked(selected.trackId)) return;
+    const ordered = clips.filter(clip => clip.trackId === selected.trackId)
+      .slice().sort((a, b) => a.startTime - b.startTime);
+    const index = ordered.findIndex(clip => clip.id === selected.id);
+    const nextClip = ordered[index + 1];
+    if (!nextClip || isTrackLocked(nextClip.trackId)) {
+      setStatus("Roll edit needs an adjacent following clip on the same unlocked track.");
+      return;
+    }
+    const selectedSpeed = Math.max(0.01, selected.speed || 1);
+    const nextSpeed = Math.max(0.01, nextClip.speed || 1);
+    const selectedEnd = selected.startTime + (selected.trimEnd - selected.trimStart) / selectedSpeed;
+    const nextDelta = frames / fps;
+    const tolerance = Math.max(0.08, 1 / fps);
+    if (Math.abs(nextClip.startTime - selectedEnd) > tolerance) {
+      setStatus("Roll edit requires two adjacent clips with no gap or overlap.");
+      return;
+    }
+    const sourceDelta = nextDelta * selectedSpeed;
+    const followingSourceDelta = nextDelta * nextSpeed;
+    const selectedSourceEnd = selected.duration > 0 ? selected.duration : selected.trimEnd;
+    if (selected.trimEnd + sourceDelta > selectedSourceEnd ||
+        nextClip.trimStart + followingSourceDelta < 0 ||
+        nextClip.trimEnd - (nextClip.trimStart + followingSourceDelta) < 0.1 ||
+        selected.trimEnd + sourceDelta - selected.trimStart < 0.1) {
+      setStatus("Roll edit reached a source-media boundary.");
+      return;
+    }
+    const next = clips.map(clip => {
+      if (clip.id === selected.id) {
+        return { ...clip, trimEnd: Number((clip.trimEnd + sourceDelta).toFixed(4)) };
+      }
+      if (clip.id === nextClip.id) {
+        return {
+          ...clip,
+          startTime: Number((clip.startTime + nextDelta).toFixed(4)),
+          trimStart: Number((clip.trimStart + followingSourceDelta).toFixed(4))
+        };
+      }
+      return clip;
+    });
+    commit(next, selected.id, `Rolled edit by ${frames} frame${Math.abs(frames) === 1 ? "" : "s"}; sequence end preserved`);
+  }
+
   function dropClipOnTrack(e: React.DragEvent<HTMLDivElement>, trackId: "V1" | "V2" | "V3") {
     e.preventDefault();
     const clipId = e.dataTransfer.getData("text/plain");
@@ -5180,6 +5243,28 @@ export function VideoEditor({
                       </button>
                     </div>
                   )}
+                </section>
+
+                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-white">Precision slip & roll editing</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                      Slip changes the selected source in/out while keeping its timeline position and duration. Roll moves a shared edit point between adjacent clips while preserving the sequence end.
+                    </p>
+                  </div>
+                  <div className="rounded bg-[#10151c] px-2 py-2">
+                    <div className="text-[10px] text-[#929cab]">Selected source range</div>
+                    <div className="mt-1 font-mono text-[11px] text-white">
+                      {selected ? `${formatTimecode(selected.trimStart, fps)} – ${formatTimecode(selected.trimEnd, fps)}` : "Select a clip"}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => slipSelectedSource(-10)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Slip −10 frames</button>
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => slipSelectedSource(10)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Slip +10 frames</button>
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => rollSelectedEdit(-1)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Roll −1 frame</button>
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => rollSelectedEdit(1)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Roll +1 frame</button>
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-[#7f8b9d]">Slip is bounded by source duration. Roll is enabled only when a following clip is directly adjacent on the same track; use Undo to reverse any edit.</p>
                 </section>
 
                 <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
