@@ -1330,6 +1330,8 @@ export function AudioStudioClient({
       const responseDb = new Float32Array(320);
       const responseMagnitude = new Float32Array(320);
       const responsePhase = new Float32Array(320);
+      const rtaSmooth = new Float32Array(96);
+      const rtaPeak = new Float32Array(96);
       for (let i = 0; i < responseHz.length; i++) responseHz[i] = 20 * Math.pow(1000, i / (responseHz.length - 1));
       const responseFilters = eqBands.filter(band => band.enabled && !eqBypass && (!soloEqBandId || band.id === soloEqBandId)).flatMap(band => {
         const stages = (band.type === "highpass" || band.type === "lowpass") ? Math.max(1, Math.min(3, Math.round((band.slope ?? 12) / 12))) : 1;
@@ -1469,33 +1471,38 @@ export function AudioStudioClient({
               g.fillStyle = "#080808";
               g.fillRect(0, 0, w, h);
 
-              // Subtle frequency grid
-              g.strokeStyle = "#1b1b1b";
+              // Calibrated log-frequency grid with amplitude reference lines.
+              g.strokeStyle = "#29313a";
               g.lineWidth = 1;
-              for (let x = 1; x < 8; x++) {
-                g.beginPath();
-                g.moveTo((w / 8) * x, 0);
-                g.lineTo((w / 8) * x, h);
-                g.stroke();
-              }
-              g.beginPath();
-              g.moveTo(0, h / 2);
-              g.lineTo(w, h / 2);
-              g.stroke();
+              for (let x = 1; x < 8; x++) { g.beginPath(); g.moveTo((w / 8) * x, 0); g.lineTo((w / 8) * x, h); g.stroke(); }
+              for (let y = 1; y < 6; y++) { g.beginPath(); g.moveTo(0, (h / 6) * y); g.lineTo(w, (h / 6) * y); g.stroke(); }
 
-              // Pre-processing input spectrum (outline) and post-processing output spectrum (filled).
+              // 96 logarithmic analysis bands with fast attack, smoothed release and a decaying peak trace.
               const barW = w / 96;
+              const maxHz = Math.min(20000, ctx.sampleRate * 0.5);
               for (let i = 0; i < 96; i++) {
-                const idx = Math.min(freqBins.length - 1, Math.floor(Math.pow(i / 96, 1.55) * freqBins.length));
-                const outMag = freqBins[idx] / 255;
-                const inMag = inputFreqBins[idx] / 255;
-                const outHeight = outMag * (h - 10);
+                const loHz = 20 * Math.pow(maxHz / 20, i / 96);
+                const hiHz = 20 * Math.pow(maxHz / 20, (i + 1) / 96);
+                const loBin = Math.max(1, Math.floor(loHz * anL.fftSize / ctx.sampleRate));
+                const hiBin = Math.max(loBin, Math.min(freqBins.length - 1, Math.ceil(hiHz * anL.fftSize / ctx.sampleRate)));
+                let outMag = 0;
+                let inMag = 0;
+                for (let bin = loBin; bin <= hiBin; bin++) { outMag = Math.max(outMag, freqBins[bin] / 255); inMag = Math.max(inMag, inputFreqBins[bin] / 255); }
+                rtaSmooth[i] += (outMag - rtaSmooth[i]) * (outMag > rtaSmooth[i] ? 0.72 : 0.16);
+                rtaPeak[i] = Math.max(rtaSmooth[i], rtaPeak[i] * 0.996);
+                const outHeight = rtaSmooth[i] * (h - 10);
                 const inHeight = inMag * (h - 10);
-                g.fillStyle = outMag > 0.85 ? "rgba(229,72,77,0.72)" : "rgba(235,235,235,0.32)";
-                g.fillRect(i * barW, h - outHeight, Math.max(1, barW - 1), outHeight);
-                g.strokeStyle = "rgba(90,170,210,0.85)";
+                const x = i * barW;
+                const gradient = g.createLinearGradient(0, h - outHeight, 0, h);
+                gradient.addColorStop(0, rtaSmooth[i] > 0.86 ? "rgba(238,88,82,0.86)" : "rgba(205,177,120,0.74)");
+                gradient.addColorStop(1, "rgba(205,177,120,0.08)");
+                g.fillStyle = gradient;
+                g.fillRect(x, h - outHeight, Math.max(1, barW - 1), outHeight);
+                g.strokeStyle = "rgba(94,174,216,0.72)";
                 g.lineWidth = 1;
-                g.strokeRect(i * barW + 0.5, h - inHeight, Math.max(1, barW - 1), inHeight);
+                g.beginPath(); g.moveTo(x + barW * 0.5, h - inHeight); g.lineTo(x + barW * 0.5, h); g.stroke();
+                g.fillStyle = "#f0d39b";
+                g.fillRect(x, h - rtaPeak[i] * (h - 10), Math.max(1, barW - 1), 1.5);
               }
 
               // Refresh the response filters from the current controls on every animation frame.
