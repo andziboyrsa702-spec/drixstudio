@@ -1,5 +1,5 @@
 import test from "node:test";
-import { DEFAULT_EQ_BANDS, EQ_PRESETS } from "../audio-dsp-engine.ts";
+import { DEFAULT_EQ_BANDS, EQ_PRESETS, normalizeEqBands } from "../audio-dsp-engine.ts";
 import assert from "node:assert/strict";
 import {
   analyzeSonicDna, inspectMixGuardian, reduceNoiseFromProfile, repairShortClicks,
@@ -80,4 +80,9 @@ test("parametric EQ ships seven independent hardware bands in every factory pres
     assert.equal(new Set(preset.bands.map(b=>b.id)).size,7);
     assert.ok(preset.bands.some(b=>b.id==="high_mid"));
   }
+  const legacy = DEFAULT_EQ_BANDS.filter(b => b.id !== "high_mid").map(b => ({ ...b, gain: 2 }));
+  const migrated = normalizeEqBands(legacy);
+  assert.equal(migrated.length,7);
+  assert.equal(migrated.find(b => b.id === "low_mid")?.gain,2);
+  assert.ok(migrated.some(b => b.id === "high_mid"));
 });
