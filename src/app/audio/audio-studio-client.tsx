@@ -1324,8 +1324,8 @@ export function AudioStudioClient({
   // Real-time Metering, RTA Spectrum, & Stereo Goniometer Loop (throttled React state to prevent audio cutting)
   const startTelemetryLoop = useCallback(
     (ctx: AudioContext, duration: number) => {
-      const freqBins = new Uint8Array(256);
-      const inputFreqBins = new Uint8Array(256);
+      const freqBins = new Uint8Array(1024);
+      const inputFreqBins = new Uint8Array(1024);
       const responseHz = new Float32Array(320);
       const responseDb = new Float32Array(320);
       const responseMagnitude = new Float32Array(320);
@@ -1672,8 +1672,8 @@ export function AudioStudioClient({
       const analyserL = ctx.createAnalyser();
       const analyserR = ctx.createAnalyser();
       const meterSilence = ctx.createGain();
-      analyserL.fftSize = 256;
-      analyserR.fftSize = 256;
+      analyserL.fftSize = 2048;
+      analyserR.fftSize = 2048;
       meterSilence.gain.value = 0;
 
       const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 120;
