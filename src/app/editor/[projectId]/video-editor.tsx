@@ -269,6 +269,8 @@ export function VideoEditor({
   const [sceneScanBusy, setSceneScanBusy] = useState(false);
   const [sceneScanError, setSceneScanError] = useState("");
   const [intelligenceReport, setIntelligenceReport] = useState<IntelligenceReport | null>(null);
+  const [aiSceneSummary, setAiSceneSummary] = useState("");
+  const [aiSceneBusy, setAiSceneBusy] = useState(false);
   const [reframeTarget, setReframeTarget] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [safeGuides, setSafeGuides] = useState(false);
@@ -1109,7 +1111,7 @@ export function VideoEditor({
       setSceneAnalysis(result);
       const measuredLuma = result.samples.length ? result.samples.reduce((sum, frame) => sum + frame.meanLuma, 0) / result.samples.length : 0;
       const measuredContrast = result.samples.length ? result.samples.reduce((sum, frame) => sum + frame.contrast, 0) / result.samples.length : 0;
-      setIntelligenceReport(analyzeEditorialIntelligence({
+      const report = analyzeEditorialIntelligence({
         frames: result.samples,
         captions: captions.map(cue => ({ start: cue.start, end: cue.end, text: cue.text })),
         clips: [{
@@ -1120,8 +1122,39 @@ export function VideoEditor({
           meanLuma: measuredLuma,
           contrast: measuredContrast
         }]
-      }));
-      setStatus(`Scene analysis complete · ${result.cuts.length} candidate cuts · intelligence report ready`);
+      });
+      setIntelligenceReport(report);
+      setAiSceneBusy(true);
+      try {
+        const aiResponse = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            task: "scene-understanding",
+            prompt: "Interpret these measured video-analysis results for an editor. Give a concise report with (1) what the measurements support, (2) what an editor should inspect next, and (3) what cannot be concluded without visual frame recognition. Do not invent objects, people, actions, locations, mood or story.\n\n" + JSON.stringify({
+              clip: selected.name,
+              durationSeconds: Math.max(0, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)),
+              candidateCutTimesSeconds: result.cuts,
+              sampledFrames: result.samples.slice(0, 24).map(frame => ({
+                time: Number(frame.time.toFixed(2)),
+                meanLuma: Number(frame.meanLuma.toFixed(3)),
+                contrast: Number(frame.contrast.toFixed(3)),
+                clippedPercent: Number(frame.clippedPercent.toFixed(2)),
+                sceneChange: Number(frame.sceneChange.toFixed(3))
+              })),
+              localFindings: report.findings.map(finding => finding.title)
+            })
+          })
+        });
+        const aiData = await aiResponse.json();
+        if (!aiResponse.ok) throw new Error(aiData.error || "AI interpretation unavailable.");
+        setAiSceneSummary(`${aiData.provider} · ${aiData.model}\n${aiData.text}`);
+      } catch (aiError) {
+        setAiSceneSummary(aiError instanceof Error ? aiError.message : "AI interpretation unavailable. Local analysis is still available.");
+      } finally {
+        setAiSceneBusy(false);
+      }
+      setStatus(`Scene analysis complete · ${result.cuts.length} candidate cuts · DRIX AI review ready`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Scene analysis failed.";
       setSceneScanError(message);
@@ -5276,6 +5309,14 @@ export function VideoEditor({
                         <div className="text-[9px] uppercase text-[#7f8b9d]">Motion variation</div>
                         <div className="mt-1 text-[12px] font-semibold capitalize text-white">{intelligenceReport.motionProfile.stability}</div>
                       </div>
+                    </div>
+                    <div className="rounded border border-[#303a49] bg-[#10151c] p-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#aab8ca]">DRIX AI scene review</span>
+                        <span className="text-[9px] text-[#8fa8c6]">{aiSceneBusy ? "Analysing…" : aiSceneSummary ? "Provider response" : "Awaiting review"}</span>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-[10.5px] leading-relaxed text-[#c2ccda]">{aiSceneSummary || (aiSceneBusy ? "Groq/Gemini is reviewing the measured scene data…" : "Run scene analysis to request an AI interpretation.")}</p>
+                      <p className="mt-1 text-[9px] leading-relaxed text-[#78869a]">AI commentary is based on sampled measurements and cut candidates, not direct semantic recognition of the footage.</p>
                     </div>
                     {intelligenceReport.frameDna && (
                       <div className="grid grid-cols-3 gap-1.5 text-center">
