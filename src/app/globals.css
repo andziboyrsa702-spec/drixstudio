@@ -1,42 +1,40 @@
-@import url("https://api.fontshare.com/v2/css?f[]=clash-grotesk@400,500,600,700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @theme inline {
-  /* Approved DRIX STUDIO type system: SF Pro, Clash Grotesk, Poppins and DM Sans only. */
-  --font-sans: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans";
-  --font-mono: "DM Sans", "SF Pro Text";
-  --font-clash: "Clash Grotesk", "DM Sans";
-  --font-poppins: "Poppins", "DM Sans";
+  /* System-first type avoids blocking startup on third-party font CDNs. */
+  --font-sans: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-clash: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-poppins: Inter, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 :root {
-  --font-drix-interface: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "DM Sans";
-  --font-drix-display: "Clash Grotesk", "DM Sans";
-  --font-drix-label: "Poppins", "DM Sans";
-  --font-drix-data: "DM Sans", "SF Pro Text";
+  --font-drix-interface: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-drix-display: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-drix-label: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-drix-data: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
 :root {
   color-scheme: dark;
-  /* DRIX STUDIO — Precision Slate-Graphite Pro-App Design System */
-  --canvas: #13161b;
-  --rail: #181c22;
-  --surface: #1d2129;
-  --elevated: #242a34;
-  --hover: #2c3340;
-  --active: #263144;
-  --well: #0d0f13;
-  --hairline: #282e38;
-  --hairline-strong: #363e4c;
-  --ink-primary: #eef1f6;
-  --ink-secondary: #98a2b3;
-  --ink-muted: #697386;
-  --accent: #c4474f;
-  --accent-solid: #a9343d;
-  --accent-hover: #d4575f;
-  --accent-soft: rgba(196, 71, 79, 0.13);
-  --signal-playhead: #ef4444;
+  /* DRIX STUDIO global identity: black, graphite, white and restrained signal red. */
+  --canvas: #090a0d;
+  --rail: #101216;
+  --surface: #171a20;
+  --elevated: #22262e;
+  --hover: #2b303a;
+  --active: #321b20;
+  --well: #060709;
+  --hairline: #262a32;
+  --hairline-strong: #3a404b;
+  --ink-primary: #f5f6f8;
+  --ink-secondary: #a5abb6;
+  --ink-muted: #747d8b;
+  --accent: #ed1c2b;
+  --accent-solid: #c91522;
+  --accent-hover: #ff3947;
+  --accent-soft: rgba(237, 28, 43, 0.14);
+  --signal-playhead: #ed1c2b;
   --signal-nominal: #22c55e;
 }
 
@@ -726,3 +724,13 @@ html, body { font-size: 15px; }
   .video-workstation > header { min-height: 42px; }
   .video-workstation > div.grid { grid-template-columns: minmax(0,1fr); }
 }
+
+
+/* Launch-grade rendering defaults: keep motion purposeful and long documents cheap to scroll. */
+html { color-scheme: dark; text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+body { min-height: 100vh; overscroll-behavior-y: contain; }
+img, video, canvas, svg { max-width: 100%; }
+:where(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
+:where(.studio-panel, .studio-card, .studio-well) { min-width: 0; }
+@media (hover: hover) and (pointer: fine) { :where(button, a) { touch-action: manipulation; } }
+@media (prefers-reduced-motion: no-preference) { :where(a, button) { transition-duration: 100ms; } }
