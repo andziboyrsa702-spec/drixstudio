@@ -29,7 +29,7 @@ test("automatic main-branch desktop release publishes an NSIS installer for elec
   assert.match(packageJson.scripts["dist:win-release"], /electron-builder --win nsis --x64 --publish always/);
   assert.match(workflow, /workflow_run:/);
   assert.match(workflow, /Ensure this is still the latest main commit/);
-  assert.match(workflow, /steps\\.current\\.outputs\\.is_current/);
+  assert.match(workflow, /steps\.current\.outputs\.is_current/);
   assert.match(workflow, /head_branch == 'main'/);
   assert.match(workflow, /conclusion == 'success'/);
   assert.match(workflow, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
