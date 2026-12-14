@@ -70,6 +70,7 @@ export const DEFAULT_EQ_BANDS: EqBandConfig[] = [
   { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 420, gain: 0, q: 1.2, enabled: false },
   { id: "presence", label: "Presence", type: "peaking", freq: 2800, gain: 0, q: 1.1, enabled: false },
   { id: "air", label: "High Shelf", type: "highshelf", freq: 10000, gain: 0, q: 0.71, enabled: false },
+  { id: "high_mid", label: "High-Mid", type: "peaking", freq: 6500, gain: 0, q: 1.1, enabled: false },
   { id: "lpf", label: "LPF", type: "lowpass", freq: 18500, gain: 0, q: 0.71, enabled: false }
 ];
 
@@ -86,6 +87,7 @@ export const EQ_PRESETS: Record<string, { label: string; bands: EqBandConfig[] }
       { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 360, gain: -2.8, q: 1.4, enabled: true },
       { id: "presence", label: "Presence", type: "peaking", freq: 3200, gain: 2.6, q: 1.1, enabled: true },
       { id: "air", label: "High Shelf", type: "highshelf", freq: 10500, gain: 1.8, q: 0.71, enabled: true },
+      { id: "high_mid", label: "High-Mid", type: "peaking", freq: 6500, gain: 0, q: 1.1, enabled: false },
       { id: "lpf", label: "LPF", type: "lowpass", freq: 18000, gain: 0, q: 0.71, enabled: false }
     ]
   },
@@ -97,6 +99,7 @@ export const EQ_PRESETS: Record<string, { label: string; bands: EqBandConfig[] }
       { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 450, gain: -3.2, q: 1.5, enabled: true },
       { id: "presence", label: "Presence", type: "peaking", freq: 2600, gain: 3.4, q: 1.0, enabled: true },
       { id: "air", label: "High Shelf", type: "highshelf", freq: 9500, gain: 1.5, q: 0.71, enabled: true },
+      { id: "high_mid", label: "High-Mid", type: "peaking", freq: 6500, gain: 0, q: 1.1, enabled: false },
       { id: "lpf", label: "LPF", type: "lowpass", freq: 16500, gain: 0, q: 0.71, enabled: true }
     ]
   },
@@ -108,6 +111,7 @@ export const EQ_PRESETS: Record<string, { label: string; bands: EqBandConfig[] }
       { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 310, gain: -1.8, q: 1.3, enabled: true },
       { id: "presence", label: "Presence", type: "peaking", freq: 2400, gain: 1.8, q: 1.0, enabled: true },
       { id: "air", label: "High Shelf", type: "highshelf", freq: 11500, gain: 2.4, q: 0.71, enabled: true },
+      { id: "high_mid", label: "High-Mid", type: "peaking", freq: 6500, gain: 0, q: 1.1, enabled: false },
       { id: "lpf", label: "LPF", type: "lowpass", freq: 19000, gain: 0, q: 0.71, enabled: false }
     ]
   },
@@ -119,6 +123,7 @@ export const EQ_PRESETS: Record<string, { label: string; bands: EqBandConfig[] }
       { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 480, gain: -2.5, q: 1.6, enabled: true },
       { id: "presence", label: "Presence", type: "peaking", freq: 3800, gain: 3.5, q: 1.2, enabled: true },
       { id: "air", label: "High Shelf", type: "highshelf", freq: 12000, gain: 3.8, q: 0.71, enabled: true },
+      { id: "high_mid", label: "High-Mid", type: "peaking", freq: 6500, gain: 0, q: 1.1, enabled: false },
       { id: "lpf", label: "LPF", type: "lowpass", freq: 19500, gain: 0, q: 0.71, enabled: false }
     ]
   },
@@ -130,6 +135,7 @@ export const EQ_PRESETS: Record<string, { label: string; bands: EqBandConfig[] }
       { id: "low_mid", label: "Low-Mid", type: "peaking", freq: 320, gain: -1.2, q: 1.1, enabled: true },
       { id: "presence", label: "Presence", type: "peaking", freq: 3000, gain: 1.4, q: 0.9, enabled: true },
       { id: "air", label: "High Shelf", type: "highshelf", freq: 11000, gain: 2.2, q: 0.71, enabled: true },
+      { id: "high_mid", label: "High-Mid", type: "peaking", freq: 6500, gain: 0, q: 1.1, enabled: false },
       { id: "lpf", label: "LPF", type: "lowpass", freq: 20000, gain: 0, q: 0.71, enabled: false }
     ]
   }
