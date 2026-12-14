@@ -7,7 +7,7 @@ Audit date: 14 December 2026. Scope: current `main` video editor source plus the
 | Capability | Current implementation | Boundary |
 |---|---|---|
 | Multitrack editing | V1/V2/V3 video lanes, caption lane, A1/A2/A3 audio lanes, drag placement, trim handles, track visibility/locking | Three video lanes are not an unlimited track graph. |
-| Core editing | Split, duplicate, delete/ripple delete, move/nudge, trim, undo/redo, frame stepping, freeze-frame beat | Some advanced slip/slide/roll edit semantics are not verified. |
+| Core editing | Split, duplicate, delete/ripple delete, move/nudge, trim, undo/redo, frame stepping, freeze-frame beat, source slip edits and adjacent roll edits | Dedicated slip/roll controls are frame-stepped; full trim monitor and drag-based roll/slip tools are not implemented. |
 | Playback and preview | Program monitor, sequence playhead, overlays, captions, multiple active video layers, monitor zoom and aspect presets | Browser codec/CORS behavior varies by source. |
 | Motion and speed | Transform, opacity, rotation, flip, keyframe transform, speed curves and speed presets | No general Bezier keyframe graph or arbitrary effect-parameter animation. |
 | Transitions and effects | Cross dissolve, dip-to-black/white, slide, zoom, effect presets, blur, grain, glow, vignette and chromatic effects | Not an After Effects-style node compositor or third-party effect host. |
@@ -38,9 +38,9 @@ These items must remain labelled as gaps until their full implementation and acc
 12. Native GPU accelerated decode/encode and hardware-specific codec validation.
 13. Third-party video effect/plugin hosting and Adobe interchange/project compatibility.
 14. Built-in team review, frame-accurate comments, shared production locks and collaborative version history.
-15. Broadcast-grade HDR colour management, scopes, legal-range checking and calibrated output validation.
+15. Broadcast-grade HDR colour management, scopes, legal-range checking and calibrated output validation.\n16. Dedicated slide edits, dynamic trim monitor, drag-based slip/roll controls and full professional keyboard trim modes.
 
-## New implementation in this increment
+## New implementation in this increment\n\n- Added frame-stepped source slip editing. It changes a selected clip's source in/out points while preserving its timeline placement and duration, and refuses to cross source-media boundaries.\n- Added adjacent roll editing. It adjusts the outgoing and incoming source points together, shifts the next clip's timeline start by the corresponding frame amount, and preserves the sequence end. The operation requires directly adjacent clips on the same unlocked track and participates in the existing undo/redo history.
 
 - Added `src/lib/video-intelligence.ts` with a browser-side video frame sampler, luminance histogram scene-change detector and sampled exposure/clipping measurements.
 - Frame metadata/seek listeners are registered before load/seek operations to avoid missing fast media events; timeouts and decoder errors return actionable UI errors.
