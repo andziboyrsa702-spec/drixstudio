@@ -3209,7 +3209,7 @@ export function AudioStudioClient({
                       <div className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full border border-black/70 ${band.enabled ? "bg-[#8de0a0] shadow-[0_0_7px_#65e58a]" : "bg-[#45494b]"}`} /><button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-[#aaa28f] bg-[#242a2e] px-1.5 py-0.5 text-[8px] font-bold text-[#f2ead9]">{soloEqBandId === band.id ? "SOLO" : "S"}</button><input aria-label={band.label+" power"} type="checkbox" checked={band.enabled} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, enabled: e.target.checked } : b))} className="accent-[#d5ad68]" /></div>
                     </div>
                     <div className="mb-2 flex items-center justify-around rounded border border-black/50 bg-[#0a0d10] py-2">
-                      {[{label:"FREQ",value:Math.max(0,Math.min(1,(Math.log10(band.freq/20)/3)))},{label:"GAIN",value:(band.gain+15)/30},{label:"Q",value:(band.q-.3)/5.7}].map((dial,j)=><div key={dial.label} className="flex flex-col items-center gap-1"><div className="relative h-10 w-10 rounded-full border-[3px] border-[#777b7c] bg-[radial-gradient(circle_at_35%_25%,#777d80,#272d31_62%,#090c0e)] shadow-[inset_0_2px_4px_#fff5,0_2px_4px_#000]"><span className="absolute left-1/2 top-[3px] h-3 w-[2px] origin-[50%_17px] bg-[#e7c98d]" style={{transform:`translateX(-50%) rotate(${-135+dial.value*270}deg)`}} /></div><span className="font-mono text-[7px] font-bold tracking-widest text-[#d2c7b1]">{dial.label}</span></div>)}
+                      {[{label:"FREQ",value:Math.max(0,Math.min(1,(Math.log10(band.freq/20)/3)))},{label:"GAIN",value:(band.gain+15)/30},{label:"Q",value:(band.q-.3)/7.7}].map((dial,j)=><div key={dial.label} className="flex flex-col items-center gap-1"><div className="relative h-10 w-10 rounded-full border-[3px] border-[#777b7c] bg-[radial-gradient(circle_at_35%_25%,#777d80,#272d31_62%,#090c0e)] shadow-[inset_0_2px_4px_#fff5,0_2px_4px_#000]"><span className="absolute left-1/2 top-[3px] h-3 w-[2px] origin-[50%_17px] bg-[#e7c98d]" style={{transform:`translateX(-50%) rotate(${-135+dial.value*270}deg)`}} /></div><span className="font-mono text-[7px] font-bold tracking-widest text-[#d2c7b1]">{dial.label}</span></div>)}
                     </div>
                     <div className="flex items-center justify-between text-[8px] font-mono text-[#e5d9c4]"><span>ANALOG PARAMETRIC MODULE</span><span>NO. {String(i+1).padStart(2,"0")}</span></div>
                     <label className="block space-y-1">
@@ -3220,7 +3220,7 @@ export function AudioStudioClient({
                     <label className="block space-y-1">
                       <div className="flex justify-between text-[10px] text-[#888]">
                         <span>Freq</span>
-                        <span className="font-mono text-[#e0e0e0]">{Math.round(band.freq)} Hz</span>
+                        <input aria-label={band.label+" frequency in Hz"} type="number" min={band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40} max={band.type === "highpass" ? 300 : 20000} step={1} value={Math.round(band.freq)} onChange={e => { const minHz = band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40; const maxHz = band.type === "highpass" ? 300 : 20000; const hz = Number(e.target.value); if (Number.isFinite(hz)) setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, freq: Math.max(minHz, Math.min(maxHz, hz)) } : b)); }} className="w-20 rounded border border-[#4a5058] bg-[#101519] px-1 py-0.5 text-right font-mono text-[10px] text-[#e0e0e0]" />
                       </div>
                       <input
                         type="range"
@@ -3268,7 +3268,7 @@ export function AudioStudioClient({
                       <input
                         type="range"
                         min={0.3}
-                        max={6}
+                        max={8}
                         step={0.1}
                         value={band.q}
                         onChange={e =>
