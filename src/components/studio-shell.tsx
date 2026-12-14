@@ -232,9 +232,9 @@ export function StudioShell({
                     href={item.href}
                     title={item.label}
                     onClick={() => setMobileOpen(false)}
-                    className={`relative flex items-center rounded-[5px] transition-colors ${
+                    className={`relative flex min-h-9 items-center rounded-[5px] transition-colors ${
                       isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-[7px]"
-                    } text-[13px] font-medium ${
+                    } text-[14px] font-medium ${
                       active
                         ? "bg-[#2b2428] text-white"
                         : "text-[#98a2b3] hover:bg-[#20252e] hover:text-[#edf1f7]"
@@ -362,7 +362,7 @@ export function StudioShell({
           </div>
         </header>
 
-        <main className="flex-1 px-5 py-5 sm:px-7 sm:py-6">{children}</main>
+        <main className="flex-1 px-4 py-4 sm:px-5 sm:py-5">{children}</main>
 
         {/* Pro-App Persistent Bottom Status Bar */}
         <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#242a34] bg-[#161920] px-5 text-[11px] text-[#778296] sm:px-7">
