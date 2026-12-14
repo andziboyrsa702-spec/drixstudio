@@ -11,6 +11,7 @@ import {
   parseProjectDescription
 } from "../types.ts";
 import { synthesizeSfxWav } from "../sfx-generator.ts";
+import { analyzeEditorialIntelligence, parseEditPilotIntent } from "../video-intelligence-pro.ts";
 import {
   exportToSRT,
   exportToVTT,
@@ -259,4 +260,39 @@ test("speed curves, blur effects, and synthesized WAV SFX produce valid values",
   assert.ok(blob.size > 44);
   const head = new TextDecoder().decode(new Uint8Array(await blob.slice(0, 4).arrayBuffer()));
   assert.equal(head, "RIFF");
+});
+
+
+test("DRIX editorial intelligence reports measurable frame, motion and dialogue cues", () => {
+  const report = analyzeEditorialIntelligence({
+    frames: [
+      { time: 0.5, meanLuma: 0.42, contrast: 0.22, clippedPercent: 1, sceneChange: 0 },
+      { time: 1.0, meanLuma: 0.45, contrast: 0.24, clippedPercent: 2, sceneChange: 0.08 },
+      { time: 1.5, meanLuma: 0.91, contrast: 0.38, clippedPercent: 28, sceneChange: 0.72 }
+    ],
+    captions: [{ start: 0, end: 2, text: "Hurry, we need to go now" }],
+    clips: [
+      { id: "a", name: "A", startTime: 0, duration: 2, meanLuma: 0.2, contrast: 0.1 },
+      { id: "b", name: "B", startTime: 2, duration: 2, meanLuma: 0.8, contrast: 0.4 }
+    ]
+  });
+  assert.equal(report.sceneLabels.length, 3);
+  assert.equal(report.motionProfile.peaks.length, 1);
+  assert.equal(report.motionProfile.stability, "mixed");
+  assert.ok(report.continuityScore !== null && report.continuityScore < 100);
+  assert.equal(report.emotionFlow[0].label, "High-energy / urgent dialogue");
+  assert.ok(report.findings.some(item => item.feature === "continuity-brain"));
+  assert.ok(report.findings.some(item => item.title.includes("clipping")));
+  assert.equal(report.capabilityStatus.length, 10);
+  assert.equal(report.directorScore >= 0 && report.directorScore <= 100, true);
+});
+
+test("EditPilot intent parser only returns non-destructive review intents", () => {
+  assert.deepEqual(parseEditPilotIntent("analyze scene changes"), {
+    intent: "analyze-scenes",
+    destructive: false
+  });
+  assert.equal(parseEditPilotIntent("check continuity and colour").intent, "review-continuity");
+  assert.equal(parseEditPilotIntent("review captions and dialogue pacing").intent, "review-dialogue");
+  assert.equal(parseEditPilotIntent("delete every clip").intent, "unknown");
 });
