@@ -3906,65 +3906,49 @@ export function AudioStudioClient({
                 </div>
               </div>
 
-              {/* Master Bus Controls */}
-              <div className="studio-card space-y-3.5 rounded-md p-4">
-                <div className="border-b border-[#2c3442] pb-2 text-[12.5px] font-medium text-white">
-                  Master Bus Dynamics & Loudness Target
+              {/* DRIX analog-style mastering hardware: every control is bound to the existing master signal chain. */}
+              <div className="overflow-hidden rounded-sm border-[5px] border-[#45464a] bg-[#b9b8b1] text-[#171717] shadow-[inset_0_0_0_2px_#e5e3d9,0_12px_28px_#0009]">
+                <div className="flex items-center justify-between border-b border-[#77766f] bg-gradient-to-r from-[#25282d] via-[#42444a] to-[#202329] px-3 py-2 font-mono text-[9px] tracking-[0.16em] text-[#f2d7a1]">
+                  <span>DRIX MASTERING · WHITE 2A LEVELING AMPLIFIER</span>
+                  <span className="text-[#a9e2c0]">MASTER INSERT</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 text-[11.5px]">
-                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
-                    <span className="text-[#c0c0c0]">Master Glue Comp</span>
-                    <input
-                      type="checkbox"
-                      checked={mastering.masterComp}
-                      onChange={e => setMastering(m => ({ ...m, masterComp: e.target.checked }))}
-                      className="accent-[#ca4a53]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[#181c24] px-2.5 py-2">
-                    <span className="text-[#c0c0c0]">Lookahead Peak Limiter</span>
-                    <input
-                      type="checkbox"
-                      checked={mastering.masterLimiter}
-                      onChange={e => setMastering(m => ({ ...m, masterLimiter: e.target.checked }))}
-                      className="accent-[#ca4a53]"
-                    />
-                  </label>
+                <div className="grid gap-3 p-3 md:grid-cols-[1fr_1.2fr_1fr] md:items-center">
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="text-[9px] font-bold tracking-[0.16em] text-[#30302d]">INPUT / OUTPUT</div>
+                    <div className="flex h-24 w-full flex-col justify-center gap-2 rounded border border-[#696961] bg-[#d2d0c6] p-2 shadow-inner">
+                      {[
+                        { label: "LEFT", value: liveMetrics.peakDb },
+                        { label: "RIGHT", value: liveMetrics.peakDb }
+                      ].map(meter => <div key={meter.label}><div className="mb-1 flex justify-between font-mono text-[8px] text-[#393a36]"><span>{meter.label}</span><span>{meter.value.toFixed(1)} dBFS</span></div><div className="h-2 overflow-hidden rounded-sm border border-[#55564e] bg-[#262923]"><div className="h-full bg-gradient-to-r from-[#6d9b43] via-[#d5b84c] to-[#b84737]" style={{ width: `${Math.max(0, Math.min(100, (meter.value + 60) / 60 * 100))}%` }}/></div></div>)}
+                    </div>
+                    <span className="font-mono text-[8px] text-[#34342f]">LIVE SAMPLE PEAK · STEREO LINKED</span>
+                  </div>
+                  <div className="flex flex-col items-center">
+                    <div className="mb-2 text-[9px] font-bold tracking-[0.16em] text-[#30302d]">MASTER VU / PEAK METER</div>
+                    <div className="relative w-full max-w-[300px] rounded-md border-[7px] border-[#292a2d] bg-[#e5d7a5] p-2 shadow-[inset_0_0_12px_#5e4c2c]">
+                      <svg viewBox="0 0 300 112" role="img" aria-label={`Live master peak meter: ${liveMetrics.peakDb.toFixed(1)} dBFS`} className="w-full">
+                        <path d="M22 91 A128 78 0 0 1 278 91" fill="none" stroke="#4a4437" strokeWidth="3"/>
+                        {Array.from({length: 21},(_,i)=>{const angle=(-180+i*9)*Math.PI/180;const x1=150+Math.cos(angle)*108;const y1=91+Math.sin(angle)*62;const x2=150+Math.cos(angle)*118;const y2=91+Math.sin(angle)*72;return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#494335" strokeWidth={i%5===0?2:1}/>;})}
+                        <text x="26" y="104" fill="#4c4639" fontSize="9">-60</text><text x="140" y="18" fill="#4c4639" fontSize="9">-18</text><text x="262" y="104" fill="#9d3028" fontSize="9">0 dBFS</text>
+                        <line x1="150" y1="91" x2={150+Math.cos((-180+Math.max(0,Math.min(60,(liveMetrics.peakDb+60)))*3)*Math.PI/180)*102} y2={91+Math.sin((-180+Math.max(0,Math.min(60,(liveMetrics.peakDb+60)))*3)*Math.PI/180)*102} stroke="#b52f28" strokeWidth="3" strokeLinecap="round"/>
+                        <circle cx="150" cy="91" r="7" fill="#35332e"/><text x="150" y="49" textAnchor="middle" fill="#4a463a" fontSize="9" fontWeight="bold">DRIX ANALOG METER</text>
+                      </svg>
+                    </div>
+                    <div className="mt-2 font-mono text-[10px] font-bold text-[#282823]">{liveMetrics.peakDb.toFixed(1)} dBFS <span className="ml-2 text-[8px] font-normal">TRUE PEAK {liveMetrics.truePeakDb.toFixed(1)} dBTP</span></div>
+                  </div>
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="text-[9px] font-bold tracking-[0.16em] text-[#30302d]">PROCESSOR STATUS</div>
+                    <label className="flex w-full items-center justify-between rounded border border-[#77766d] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>GLUE COMPRESSOR</span><input type="checkbox" checked={mastering.masterComp} onChange={e=>setMastering(m=>({...m,masterComp:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
+                    <label className="flex w-full items-center justify-between rounded border border-[#77766d] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>LOOKAHEAD LIMITER</span><input type="checkbox" checked={mastering.masterLimiter} onChange={e=>setMastering(m=>({...m,masterLimiter:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
+                    <div className={`h-3 w-3 rounded-full border border-[#702a24] ${mastering.masterLimiter?"bg-[#f04438] shadow-[0_0_10px_#f04438]":"bg-[#4b514d]"}`} aria-label={mastering.masterLimiter?"Limiter active":"Limiter bypassed"}/>
+                    <span className="font-mono text-[8px] text-[#35352f]">{mastering.masterLimiter?"LIMITER ACTIVE":"LIMITER BYPASSED"}</span>
+                  </div>
                 </div>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px] text-[#909090]">
-                    <span>Limiter Ceiling</span>
-                    <span className="font-mono text-white">{mastering.limiterCeilingDb.toFixed(1)} dBFS</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-6}
-                    max={-0.1}
-                    step={0.1}
-                    value={mastering.limiterCeilingDb}
-                    onChange={e => setMastering(m => ({ ...m, limiterCeilingDb: Number(e.target.value) }))}
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px] text-[#909090]">
-                    <span>Master Output Trim</span>
-                    <span className="font-mono text-white">
-                      {mastering.masterGainDb > 0 ? `+${mastering.masterGainDb.toFixed(1)}` : mastering.masterGainDb.toFixed(1)} dB
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-12}
-                    max={12}
-                    step={0.5}
-                    value={mastering.masterGainDb}
-                    onChange={e => setMastering(m => ({ ...m, masterGainDb: Number(e.target.value) }))}
-                    className="studio-slider w-full"
-                  />
-                </label>
+                <div className="grid gap-3 border-t border-[#77766f] bg-gradient-to-b from-[#d0cec4] to-[#aaa99f] p-3 sm:grid-cols-2">
+                  <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>OUTPUT GAIN</span><strong>{mastering.masterGainDb>0?"+":""}{mastering.masterGainDb.toFixed(1)} dB</strong></span><input aria-label="Master hardware output gain" type="range" min={-12} max={12} step={0.5} value={mastering.masterGainDb} onChange={e=>setMastering(m=>({...m,masterGainDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
+                  <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>PEAK CEILING</span><strong>{mastering.limiterCeilingDb.toFixed(1)} dBFS</strong></span><input aria-label="Master hardware limiter ceiling" type="range" min={-6} max={-0.1} step={0.1} value={mastering.limiterCeilingDb} onChange={e=>setMastering(m=>({...m,limiterCeilingDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
+                </div>
+                <div className="flex items-center justify-between border-t border-[#77766f] bg-[#202329] px-3 py-2 font-mono text-[8px] tracking-wider text-[#c4c7c8]"><span>DRIX STUDIO · ANALOG-INSPIRED MASTER BUS</span><span>LUFS {liveMetrics.lufs.toFixed(1)} · PHASE {liveMetrics.phase.toFixed(2)}</span></div>
               </div>
 
               {/* Hi-Res Mastering Export */}
