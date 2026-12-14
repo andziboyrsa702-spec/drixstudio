@@ -446,7 +446,7 @@ export function AudioStudioClient({
   const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const micSilentGainRef = useRef<GainNode | null>(null);
   const micChunksRef = useRef<Array<{ left: Float32Array; right: Float32Array }>>([]);
-  const dspWorkletContextRef = useRef<AudioContext | null>(null);
+  const dspWorkletContextRef = useRef<BaseAudioContext | null>(null);
   const dspWorkletLoadRef = useRef<Promise<boolean> | null>(null);
   const workletReadyRef = useRef(false);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -904,7 +904,7 @@ export function AudioStudioClient({
     }
   }
 
-  async function ensureAudioWorklet(ctx: AudioContext): Promise<boolean> {
+  async function ensureAudioWorklet(ctx: BaseAudioContext): Promise<boolean> {
     if (!ctx.audioWorklet || typeof AudioWorkletNode === "undefined") return false;
     if (dspWorkletContextRef.current !== ctx) {
       dspWorkletContextRef.current = ctx;
@@ -1024,7 +1024,8 @@ export function AudioStudioClient({
       sourceBus: AudioNode,
       destination: AudioNode,
       startTime: number,
-      captureRefs: boolean
+      captureRefs: boolean,
+      transientWorkletReady = false
     ) => {
       const hasActiveEq = !eqBypass && eqBands.some(b => b.enabled && (!soloEqBandId || b.id === soloEqBandId) && (b.type === "highpass" || b.type === "lowpass" || Math.abs(b.gain) > 0.05));
       const hasActiveDyn =
@@ -1203,7 +1204,7 @@ export function AudioStudioClient({
       }
 
       // 4. Chainable / Reorderable Pro FX Rack (incl. Stereo Imager & 3D Sound Direction)
-      node = buildFxChain(ctx, node, fxRack, startTime, fxModulation.enabled ? [fxModulation] : []);
+      node = buildFxChain(ctx, node, fxRack, startTime, fxModulation.enabled ? [fxModulation] : [], transientWorkletReady);
 
       // 5. Master Bus (Glue Compressor + Lookahead Peak Limiter + Master Gain)
       if (mastering.masterComp) {
@@ -1633,7 +1634,7 @@ export function AudioStudioClient({
       const inserts = { low, mid, high, compressor };
       configureChannelInsertNodes(inserts, channelProcessing[track.id], ctx.currentTime);
       src.connect(low); low.connect(mid); mid.connect(high); high.connect(compressor);
-      const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime);
+      const channelFxOutput = buildFxChain(ctx, compressor, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, ctx.currentTime, [], workletReadyRef.current);
       channelFxOutput.connect(gain);
       const clipEnvelope = ctx.createGain();
       clipEnvelope.gain.value = Math.pow(10, track.clipGainDb / 20);
@@ -1837,11 +1838,27 @@ export function AudioStudioClient({
     setEqBands(EQ_PRESETS.flat.bands.map(b => ({ ...b })));
     setActiveEqPreset("flat");
     setDynamics({ ...DEFAULT_DYNAMICS });
-    setFxRack(DEFAULT_FX_RACK.map(s => ({ ...s, enabled: false })));
+    const dryRack = () => DEFAULT_FX_RACK.map(slot => ({ ...slot, enabled: false }));
+    setFxRack(dryRack());
+    setChannelFxRacks(previous => Object.fromEntries(
+      [...new Set([...tracks.map(track => track.id), ...Object.keys(previous)])].map(trackId => [trackId, dryRack()])
+    ));
+    setChannelProcessing(previous => Object.fromEntries(
+      [...new Set([...tracks.map(track => track.id), ...Object.keys(previous)])].map(trackId => [trackId, { ...DEFAULT_CHANNEL_PROCESSING }])
+    ));
+    setChannelSends(previous => Object.fromEntries(
+      [...new Set([...tracks.map(track => track.id), ...Object.keys(previous)])].map(trackId => [trackId, { ...DEFAULT_SEND }])
+    ));
+    setAuxReturnSettings({ ...DEFAULT_AUX_RETURNS });
+    setSidechainSettings({});
+    setDynamicEq({ enabled: false, thresholdDb: -24, rangeDb: 6, attackMs: 8, releaseMs: 160 });
+    setFxModulation(previous => ({ ...previous, enabled: false }));
+    setEqBypass(false);
+    setSoloEqBandId(null);
     setMastering({ ...DEFAULT_MASTERING });
     setFormantShift(0);
     setBypassAll(false);
-    setStatus("All EQ, Dynamics, FX, and Master processors reset to pure dry passthrough.");
+    setStatus("All master and per-track EQ, dynamics, inserts, modulation and FX sends reset. Volume/pan automation and audio clips were preserved.");
   }
 
   // Apply real non-blocking chunked pitch correction to active track (never freezes UI)
@@ -1950,8 +1967,9 @@ export function AudioStudioClient({
 
     const frameCount = Math.ceil(dur * exportSampleRate);
     const offline = new OfflineAudioContext(2, frameCount, exportSampleRate);
+    const offlineWorkletReady = await ensureAudioWorklet(offline);
     const mixBus = offline.createGain();
-    buildProcessingGraph(offline, mixBus, offline.destination, 0, false);
+    buildProcessingGraph(offline, mixBus, offline.destination, 0, false, offlineWorkletReady);
     const groupBuses = new Map<string, GainNode>();
     for (const group of AUDIO_GROUPS) {
       const bus = offline.createGain();
@@ -1979,7 +1997,7 @@ export function AudioStudioClient({
       const pan = offline.createStereoPanner();
       pan.pan.value = track.mono ? 0 : track.pan;
       const channelInput = connectChannelProcessing(offline, src, channelProcessing[track.id]);
-      const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0);
+      const fxOutput = buildFxChain(offline, channelInput, channelFxRacks[track.id] ?? DEFAULT_FX_RACK, 0, [], offlineWorkletReady);
       const clipEnvelope = offline.createGain();
       const clipGain = Math.pow(10, track.clipGainDb / 20);
       const fadeIn = Math.min(track.fadeInSec, Math.max(0.05, track.trimEnd-track.trimStart)/2);
