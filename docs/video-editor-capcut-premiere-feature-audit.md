@@ -24,7 +24,7 @@ Audit date: 14 December 2026. Scope: current `main` video editor source plus the
 
 These items must remain labelled as gaps until their full implementation and acceptance tests exist:
 
-1. Full multicamera sequence with synchronized source angles, angle viewer, live angle switching and recorded switch edits.
+1. Full multicamera sequence with synchronized source angles, angle viewer, automatic sync and dedicated live angle switching. A manual V2/V3-to-V1 program cut action now exists, but source synchronization and an angle viewer do not.
 2. Proxy media generation, proxy attachment/relinking, resolution switching and proxy-aware export.
 3. Motion-compensated stabilization and rolling-shutter correction.
 4. Semantic AI subject tracking, face tracking, object removal and automatic subject-aware reframing.
@@ -47,6 +47,7 @@ These items must remain labelled as gaps until their full implementation and acc
 - Added a Pro Tools inspector tab to the existing Video Editor.
 - Added a reviewable scene-boundary list and an action that splits the selected clip at detected source-time boundaries while preserving its clip settings and timeline placement.
 - Added centered aspect-ratio crop presets for the selected clip.
+- Added manual multi-angle program cuts: a selected V2/V3 camera clip can be cut onto V1 at the playhead, preserving the outgoing V1 segment and its remaining tail.
 - Added explicit UI copy describing heuristic limitations and native/service integration gaps.
 
 ## Acceptance requirements before calling the editor production-complete
