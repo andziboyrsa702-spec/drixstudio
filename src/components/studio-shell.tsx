@@ -85,7 +85,7 @@ const SIDEBAR_KEY = "drix_sidebar_collapsed_v1";
 export function DrixWordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[#b83b44] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[#c91522] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M8 6.5V17.5L17.5 12L8 6.5Z" fill="currentColor" />
         </svg>
@@ -170,9 +170,9 @@ export function StudioShell({
   };
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col border-r border-[#282e38] bg-[#181c22]">
+    <div className="flex h-full flex-col border-r border-[#282e38] bg-[#101216]">
       <div
-        className={`flex h-13 items-center border-b border-[#242a34] ${
+        className={`flex h-13 items-center border-b border-[#20242b] ${
           isCompact ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
@@ -201,7 +201,7 @@ export function StudioShell({
       </div>
 
       {isCompact && (
-        <div className="flex justify-center border-b border-[#242a34] py-2">
+        <div className="flex justify-center border-b border-[#20242b] py-2">
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -241,11 +241,11 @@ export function StudioShell({
                     }`}
                   >
                     {active && !isCompact && (
-                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#c4474f]" />
+                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#ed1c2b]" />
                     )}
                     <Icon
                       className={`h-[15px] w-[15px] shrink-0 ${
-                        active ? "text-[#d46a70]" : "text-[#6e788a]"
+                        active ? "text-[#ff3947]" : "text-[#6e788a]"
                       }`}
                     />
                     {!isCompact && <span className="truncate">{item.label}</span>}
@@ -257,7 +257,7 @@ export function StudioShell({
         ))}
       </div>
 
-      <div className="border-t border-[#242a34] bg-[#15181e] p-2.5">
+      <div className="border-t border-[#20242b] bg-[#111318] p-2.5">
         <div
           className={`flex items-center rounded-[5px] ${
             isCompact ? "justify-center py-1" : "gap-2.5 px-2 py-1.5"
@@ -266,7 +266,7 @@ export function StudioShell({
           <Link
             href="/settings"
             title={`${displayName || "Producer"} · Account Settings`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#3b414b] bg-[#252a32] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#c4474f]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#3b414b] bg-[#252a32] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#ed1c2b]"
           >
             {initials || "D"}
           </Link>
@@ -296,7 +296,7 @@ export function StudioShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#13161b] text-[#eef1f6]">
+    <div className="flex min-h-screen bg-[#090a0d] text-[#eef1f6]">
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <aside
@@ -352,9 +352,9 @@ export function StudioShell({
               className="studio-keycap hidden h-8 items-center gap-2 rounded-[5px] px-2.5 text-[12px] text-[#98a2b3] hover:text-white sm:inline-flex cursor-pointer"
               title="Open Command Palette (Ctrl+K)"
             >
-              <Search className="h-3.5 w-3.5 text-[#d46a70]" />
+              <Search className="h-3.5 w-3.5 text-[#ff3947]" />
               <span>Command</span>
-              <kbd className="rounded border border-[#384152] bg-[#15181e] px-1 font-mono text-[10px] text-[#8d98ac]">
+              <kbd className="rounded border border-[#384152] bg-[#111318] px-1 font-mono text-[10px] text-[#8d98ac]">
                 ⌘K
               </kbd>
             </button>
@@ -365,7 +365,7 @@ export function StudioShell({
         <main className="flex-1 px-4 py-4 sm:px-5 sm:py-5">{children}</main>
 
         {/* Pro-App Persistent Bottom Status Bar */}
-        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#242a34] bg-[#161920] px-5 text-[11px] text-[#778296] sm:px-7">
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#20242b] bg-[#161920] px-5 text-[11px] text-[#778296] sm:px-7">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#9aa5b8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
