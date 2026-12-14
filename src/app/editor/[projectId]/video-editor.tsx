@@ -5245,8 +5245,8 @@ export function VideoEditor({
                 </div>
               </div>
 
-              {/* V1 Primary Header with Dual Blue Source-Patching Badges (46px) */}
-              <div className="flex h-[46px] items-center justify-between border-b-2 border-[#333333] px-1.5">
+              {/* V1 Primary Header with Dual Blue Source-Patching Badges (68px) */}
+              <div className="flex h-[68px] items-center justify-between border-b-2 border-[#333333] px-1.5">
                 <div className="flex items-center gap-1">
                   <span className="flex h-7 w-6 items-center justify-center rounded-[1px] bg-[#1e74b8] font-mono text-[9.5px] font-semibold text-white">
                     V1
@@ -5515,11 +5515,11 @@ export function VideoEditor({
                 )}
               </div>
 
-              {/* V1: Primary Video Layer — Crisp 14px Top Header + 28px Edge-to-Edge Filmstrip (46px) */}
+              {/* V1: Primary Video Layer — Larger 18px Header + 44px Filmstrip (68px) */}
               <div
                 data-video-track="V1"
                 style={{ opacity: trackState.v1Visible ? 1 : 0.42 }}
-                className="relative h-[46px] border-b-2 border-[#333333] px-1"
+                className="relative h-[68px] border-b-2 border-[#333333] px-1"
                 onDragOver={e => { if (!trackState.v1Locked) e.preventDefault(); }}
                 onDrop={e => dropClipOnTrack(e, "V1")}
                 aria-label="Video track 1"
@@ -5540,10 +5540,10 @@ export function VideoEditor({
                       onDragStart={e => { if (trackState.v1Locked) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
                       style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "2px", position: "absolute" }}
                       aria-label={`Timeline clip ${clip.name}. Drag to another video track to change its layer.`}
-                      className={`group flex h-[40px] cursor-grab flex-col overflow-hidden rounded-[2px] border text-left select-none ${isSel ? "border-white" : "border-[#4b7fb3]"}`}
+                      className={`group flex h-[62px] cursor-grab flex-col overflow-hidden rounded-[2px] border text-left select-none ${isSel ? "border-white" : "border-[#4b7fb3]"}`}
                     >
                       {/* Thin 14px Pro NLE Clip Header Bar */}
-                      <div className={`relative z-10 flex h-[14px] shrink-0 items-center justify-between gap-1 px-1.5 text-[9px] font-medium ${isSel ? "bg-[#5a96d6] text-[#0d1117]" : "bg-[#3f72a8] text-[#eef6ff]"}`}>
+                      <div className={`relative z-10 flex h-[18px] shrink-0 items-center justify-between gap-1 px-1.5 text-[10px] font-medium ${isSel ? "bg-[#5a96d6] text-[#0d1117]" : "bg-[#3f72a8] text-[#eef6ff]"}`}>
                         <div className="flex min-w-0 items-center gap-1">
                           <span className="rounded-[1px] bg-[#2e8555] px-0.5 font-mono text-[7.5px] font-bold text-white">fx</span>
                           <span className="truncate">{clip.name}</span>
