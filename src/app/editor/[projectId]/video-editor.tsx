@@ -1160,6 +1160,59 @@ export function VideoEditor({
     setStatus(`Applied centered ${reframeTarget} crop to ${selected.name}; adjust position for subject framing.`);
   }
 
+  function cutSelectedAngleToProgram() {
+    if (!selected || selected.trackId === "V1" || isTrackLocked("V1") || isTrackLocked(selected.trackId)) return;
+    const angleDuration = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+    const angleEnd = selected.startTime + angleDuration;
+    if (sequenceTime < selected.startTime || sequenceTime >= angleEnd - 0.05) {
+      setStatus("Move the playhead inside the selected V2/V3 camera angle before cutting it to V1.");
+      return;
+    }
+    const currentProgram = clips.find(clip => {
+      if (clip.trackId !== "V1") return false;
+      const end = clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
+      return sequenceTime >= clip.startTime && sequenceTime < end;
+    });
+    const nextProgramStart = clips
+      .filter(clip => clip.trackId === "V1" && clip.startTime > sequenceTime)
+      .reduce<number | null>((nearest, clip) => nearest === null || clip.startTime < nearest ? clip.startTime : nearest, null);
+    const programEnd = currentProgram
+      ? currentProgram.startTime + Math.max(0.1, (currentProgram.trimEnd - currentProgram.trimStart) / (currentProgram.speed || 1))
+      : nextProgramStart ?? angleEnd;
+    const switchEnd = Math.min(angleEnd, programEnd);
+    if (switchEnd <= sequenceTime + 0.05) {
+      setStatus("The selected camera angle has no usable duration at the playhead.");
+      return;
+    }
+    const next = clips.filter(clip => clip.id !== currentProgram?.id);
+    if (currentProgram && sequenceTime > currentProgram.startTime + 0.05) {
+      const beforeSourceEnd = currentProgram.trimStart + (sequenceTime - currentProgram.startTime) * (currentProgram.speed || 1);
+      next.push({ ...currentProgram, id: crypto.randomUUID(), trimEnd: Number(beforeSourceEnd.toFixed(3)) });
+    }
+    const angleSourceStart = selected.trimStart + (sequenceTime - selected.startTime) * (selected.speed || 1);
+    const angleSourceEnd = angleSourceStart + (switchEnd - sequenceTime) * (selected.speed || 1);
+    const programAngle: TimelineClip = {
+      ...selected,
+      id: crypto.randomUUID(),
+      trackId: "V1",
+      name: `${selected.name} · Camera cut`,
+      startTime: Number(sequenceTime.toFixed(3)),
+      trimStart: Number(angleSourceStart.toFixed(3)),
+      trimEnd: Number(Math.min(selected.trimEnd, angleSourceEnd).toFixed(3))
+    };
+    next.push(programAngle);
+    if (currentProgram && switchEnd < programEnd - 0.05) {
+      const remainderSourceStart = currentProgram.trimStart + (switchEnd - currentProgram.startTime) * (currentProgram.speed || 1);
+      next.push({
+        ...currentProgram,
+        id: crypto.randomUUID(),
+        startTime: Number(switchEnd.toFixed(3)),
+        trimStart: Number(remainderSourceStart.toFixed(3))
+      });
+    }
+    commit(next, programAngle.id, `Cut ${selected.name} to the V1 program at ${formatTimecode(sequenceTime, fps)}`);
+  }
+
   function duplicateSelected() {
     if (!selected || isTrackLocked(selected.trackId)) return;
     const idx = clips.findIndex(c => c.id === selected.id);
@@ -5126,6 +5179,33 @@ export function VideoEditor({
                         Apply detected cuts to timeline
                       </button>
                     </div>
+                  )}
+                </section>
+
+                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-white">Multi-angle program cutting</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                      Place synchronized camera sources on V2/V3, select an angle and cut it into the V1 program at the playhead. This is a manual angle switch; source synchronization and audio matching remain your responsibility.
+                    </p>
+                  </div>
+                  {selected && selected.trackId !== "V1" ? (
+                    <>
+                      <div className="flex items-center justify-between rounded bg-[#10151c] px-2 py-2 text-[10.5px]">
+                        <span className="text-[#929cab]">Selected angle</span>
+                        <span className="max-w-[65%] truncate font-medium text-white">{selected.name} · {selected.trackId}</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isTrackLocked("V1") || isTrackLocked(selected.trackId) || sequenceTime < selected.startTime || sequenceTime >= selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1))}
+                        onClick={cutSelectedAngleToProgram}
+                        className="h-9 w-full rounded border border-[#3978b7] bg-[#17395b] text-[11.5px] font-semibold text-white hover:bg-[#204b75] disabled:opacity-40"
+                      >
+                        Cut selected camera to V1 at playhead
+                      </button>
+                    </>
+                  ) : (
+                    <p className="rounded bg-[#10151c] px-2 py-2 text-[10.5px] text-[#929cab]">Select a camera clip on V2 or V3 and position the playhead inside it.</p>
                   )}
                 </section>
 
