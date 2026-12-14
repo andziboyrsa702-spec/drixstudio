@@ -599,7 +599,8 @@ async function createMainWindow() {
   const ready = await waitForServer(activeTargetUrl, 25000);
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (ready) {
-      await session.defaultSession.clearCache();
+      // Keep the warm HTTP/code cache between launches instead of forcing a full
+      // asset re-download and recompilation on every desktop startup.
       await mainWindow.loadURL(activeTargetUrl);
     } else {
       await mainWindow.loadFile(path.join(__dirname, "splash.html"), {
