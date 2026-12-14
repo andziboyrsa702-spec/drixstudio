@@ -679,3 +679,50 @@ input[type="range"].studio-slider:disabled {
   .audio-workstation .studio-channel-strip { width: 148px; }
   .audio-workstation .studio-master-strip { width: 172px; }
 }
+
+
+/* DRIX readability + larger editor canvas: improve legibility without changing media pixels. */
+html, body { font-size: 15px; }
+.video-workstation { font-size: 14px; }
+.video-workstation > header {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+.video-workstation > header nav { font-size: 13px; gap: 18px; }
+.video-workstation .program-monitor-box { min-height: 0; padding: 12px; }
+.video-workstation .program-monitor-frame {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-height: 100%;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 8px 28px rgba(0,0,0,.35);
+}
+.video-workstation aside > div:first-child,
+.video-workstation section > div:first-child {
+  min-height: 36px;
+}
+.video-workstation aside button,
+.video-workstation section button {
+  line-height: 1.35;
+}
+.video-workstation aside input:not([type="range"]),
+.video-workstation aside select,
+.video-workstation section input:not([type="range"]),
+.video-workstation section select,
+.video-workstation aside textarea {
+  min-height: 32px;
+  font-size: 13px;
+}
+.video-workstation .video-timeline {
+  min-height: 220px;
+}
+@media (max-width: 1100px) {
+  .video-workstation > div.grid {
+    grid-template-columns: 190px minmax(0, 1fr) 230px;
+  }
+  .video-workstation .program-monitor-box { padding: 6px; }
+}
+@media (max-width: 900px) {
+  .video-workstation > header { min-height: 42px; }
+  .video-workstation > div.grid { grid-template-columns: minmax(0,1fr); }
+}
