@@ -104,6 +104,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Failed to stream media for transcription." }, { status: 502 });
     }
     const blob = await mediaRes.blob();
+    if (blob.size > 100 * 1024 * 1024) {
+      await releaseReservation();
+      return NextResponse.json({ error: "Groq Whisper accepts files up to 100 MB. Compress or split this media and try again." }, { status: 413 });
+    }
     const form = new FormData();
     form.append("file", blob, asset.original_filename || "audio.mp4");
     form.append("model", process.env.GROQ_TRANSCRIPTION_MODEL || "whisper-large-v3-turbo");
