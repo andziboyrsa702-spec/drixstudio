@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DRIX STUDIO",
+  title: { default: "DRIX STUDIO", template: "%s · DRIX STUDIO" },
+  applicationName: "DRIX STUDIO",
+  category: "video",
+  themeColor: "#090a0d",
   description:
-    "Video editing, podcast production, audio mastering, short-form reframing and publishing studio."
+    "DRIX STUDIO is a creative production workspace for video editing, audio engineering, podcast production, live production, branding and delivery."
 };
 
 export default function RootLayout({
