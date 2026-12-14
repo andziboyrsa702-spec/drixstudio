@@ -31,12 +31,27 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      - name: Ensure this is still the latest main commit
+        id: current
+        shell: pwsh
+        run: |
+          $expected = "${{ github.event.workflow_run.head_sha || github.sha }}"
+          $current = gh api repos/${{ github.repository }}/commits/main --jq .sha
+          if ($current -ne $expected) {
+            Write-Host "Skipping stale desktop build $expected; main is now $current."
+            "is_current=false" >> $env:GITHUB_OUTPUT
+          } else {
+            "is_current=true" >> $env:GITHUB_OUTPUT
+          }
+
       - name: Set up Node.js
+        if: steps.current.outputs.is_current == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22.13.0
 
       - name: Assign a unique monotonically increasing desktop version
+        if: steps.current.outputs.is_current == 'true'
         shell: pwsh
         run: |
           $package = Get-Content desktop/package.json -Raw | ConvertFrom-Json
@@ -48,18 +63,23 @@ jobs:
           Write-Host "Publishing DRIX STUDIO Desktop $($package.version)"
 
       - name: Install workspace dependencies
+        if: steps.current.outputs.is_current == 'true'
         run: npm install
 
       - name: Install desktop dependencies
+        if: steps.current.outputs.is_current == 'true'
         run: npm install --prefix desktop
 
       - name: Build standalone Next.js application
+        if: steps.current.outputs.is_current == 'true'
         run: npm run build
 
       - name: Prepare standalone desktop payload
+        if: steps.current.outputs.is_current == 'true'
         run: npm run desktop:prepare
 
       - name: Validate Electron entry points
+        if: steps.current.outputs.is_current == 'true'
         run: |
           node --check desktop/main.js
           node --check desktop/preload.js
@@ -67,9 +87,11 @@ jobs:
           node --check desktop/scripts/prepare-standalone.js
 
       - name: Build and publish NSIS installer and updater metadata
+        if: steps.current.outputs.is_current == 'true'
         run: npm --prefix desktop run dist:win-release
 
       - name: Preserve release build artifacts in Actions
+        if: steps.current.outputs.is_current == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: drix-studio-windows-${{ github.run_number }}
