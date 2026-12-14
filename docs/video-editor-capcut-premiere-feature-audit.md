@@ -1,0 +1,62 @@
+# DRIX STUDIO video editor — CapCut / Premiere feature audit
+
+Audit date: 14 December 2026. Scope: current `main` video editor source plus the DRIX scene-analysis increment. This is a source audit, not a full production acceptance test.
+
+## Implemented in the editor
+
+| Capability | Current implementation | Boundary |
+|---|---|---|
+| Multitrack editing | V1/V2/V3 video lanes, caption lane, A1/A2/A3 audio lanes, drag placement, trim handles, track visibility/locking | Three video lanes are not an unlimited track graph. |
+| Core editing | Split, duplicate, delete/ripple delete, move/nudge, trim, undo/redo, frame stepping, freeze-frame beat | Some advanced slip/slide/roll edit semantics are not verified. |
+| Playback and preview | Program monitor, sequence playhead, overlays, captions, multiple active video layers, monitor zoom and aspect presets | Browser codec/CORS behavior varies by source. |
+| Motion and speed | Transform, opacity, rotation, flip, keyframe transform, speed curves and speed presets | No general Bezier keyframe graph or arbitrary effect-parameter animation. |
+| Transitions and effects | Cross dissolve, dip-to-black/white, slide, zoom, effect presets, blur, grain, glow, vignette and chromatic effects | Not an After Effects-style node compositor or third-party effect host. |
+| Colour | Exposure/contrast/saturation/temperature/tint/highlights/shadows, color presets, .cube import workflow and live RGB/luma scope | Full 32-bit float/HDR-managed finishing and validated display calibration are not established. |
+| Keying and graphics | Chroma-key controls, image overlays, text layers, canvas shapes, lower thirds, title styles and safe guides | No semantic subject/object tracking or full roto brush. |
+| Captions | Manual caption cues, subtitle import/export (SRT/VTT), caption styling and timeline caption lane | Automatic speech recognition and translation are not confirmed by this source audit. |
+| Audio | Source audio controls, music/stem tracks, waveform analysis, fades, mute, audio extraction to WAV, built-in SFX and silence analysis/auto-cut | This is not a replacement for the dedicated DRIX audio-engineering workstation. |
+| Project workflow | Autosave, manual save, undo/redo, markers, version snapshots, project restore and asset library | Version snapshots are limited and are not a collaborative source-control system. |
+| Export | Local browser render for supported linear timelines, cloud FFmpeg render jobs, 720p/1080p/1440p/4K choices and frame-rate choices | Local render has documented arrangement limits; cloud render availability depends on deployment/worker configuration. |
+| Scene intelligence (new) | Downscaled frame luminance-histogram analysis, candidate scene boundaries, split-at-detected-scenes action and sampled exposure/clipping screening | Heuristic editorial assistance, not semantic AI; review suggested cuts. |
+| Reframing (new) | Centered crop application for 16:9, 9:16, 4:5 and 1:1 using the selected clip transform | Does not detect or track faces/subjects; adjust framing manually. |
+
+## Not yet delivered as complete CapCut / Premiere parity
+
+These items must remain labelled as gaps until their full implementation and acceptance tests exist:
+
+1. Full multicamera sequence with synchronized source angles, angle viewer, live angle switching and recorded switch edits.
+2. Proxy media generation, proxy attachment/relinking, resolution switching and proxy-aware export.
+3. Motion-compensated stabilization and rolling-shutter correction.
+4. Semantic AI subject tracking, face tracking, object removal and automatic subject-aware reframing.
+5. Full speech-to-text transcription, word-level transcript editing, multilingual translation and caption timing QA.
+6. Generative video/image/audio creation and AI avatar workflows.
+7. Advanced rotoscoping, object masks, planar tracking and compositing.
+8. Full professional keyframe graph with Bezier handles, easing curves, motion paths and effect parameter automation.
+9. Slip, slide, roll and trim-monitor editing with professional keyboard-driven trim modes.
+10. Full multichannel audio mapping, surround monitoring and immersive delivery.
+11. Render queue batching, render-region previews, resumable exports and complete render parity for every layered effect.
+12. Native GPU accelerated decode/encode and hardware-specific codec validation.
+13. Third-party video effect/plugin hosting and Adobe interchange/project compatibility.
+14. Built-in team review, frame-accurate comments, shared production locks and collaborative version history.
+15. Broadcast-grade HDR colour management, scopes, legal-range checking and calibrated output validation.
+
+## New implementation in this increment
+
+- Added `src/lib/video-intelligence.ts` with a browser-side video frame sampler, luminance histogram scene-change detector and sampled exposure/clipping measurements.
+- Added a Pro Tools inspector tab to the existing Video Editor.
+- Added a reviewable scene-boundary list and an action that splits the selected clip at detected source-time boundaries while preserving its clip settings and timeline placement.
+- Added centered aspect-ratio crop presets for the selected clip.
+- Added explicit UI copy describing heuristic limitations and native/service integration gaps.
+
+## Acceptance requirements before calling the editor production-complete
+
+- Run typecheck, lint, unit tests and production build.
+- Test scene detection on local files and CORS-enabled remote media, plus unsupported-codec and seek-error paths.
+- Verify that scene splits preserve source trims, speed, track, start-time placement, audio settings, effects, colour and keyframes; then save, reload, undo and redo.
+- Compare monitor output against local/cloud exports for every effect, transform, caption, overlay and transition.
+- Validate 4K/HDR/codec behavior on supported Windows desktop hardware.
+- Build and test multicam, proxy, stabilization, semantic AI and collaborative workflows as separate real implementations rather than UI-only placeholders.
+
+## Engineering honesty
+
+A feature name, panel, or settings control is not proof of a working processing engine. Do not describe scene histogram comparison as semantic AI, centered cropping as subject tracking, browser rendering as native GPU rendering, or multiple visible tracks as a complete multicamera editor.
