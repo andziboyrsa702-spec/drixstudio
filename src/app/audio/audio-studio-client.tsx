@@ -3040,31 +3040,7 @@ export function AudioStudioClient({
                 </button>
               </div>
 
-              <div
-                className="studio-well relative overflow-hidden rounded border border-[#2c3442] p-2"
-                onPointerMove={e => {
-                  const bandIndex = eqDragRef.current;
-                  if (bandIndex === null) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                  const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-                  const freq = 20 * Math.pow(1000, x);
-                  const gain = Math.max(-15, Math.min(15, (0.5 - y) * 30));
-                  setEqBands(prev => prev.map((band, index) => index === bandIndex
-                    ? { ...band, freq, gain: band.type === "highpass" || band.type === "lowpass" ? band.gain : gain }
-                    : band
-                  ));
-                  setActiveEqPreset("custom");
-                }}
-                onPointerUp={e => {
-                  eqDragRef.current = null;
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-                }}
-                onPointerCancel={e => {
-                  eqDragRef.current = null;
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-                }}
-              >
+              <div className="studio-well relative overflow-hidden rounded border border-[#2c3442] p-2">
                 <canvas ref={rtaCanvasRef} width={960} height={250} className="h-[250px] w-full" />
                 <div className="absolute bottom-2 right-3 flex items-center gap-3 rounded bg-[#080808]/80 px-2 py-1 text-[9px] uppercase tracking-wider">
                   <span className="flex items-center gap-1 text-[#7dbbd7]"><i className="h-2 w-2 border border-[#7dbbd7]" /> Input</span>
@@ -3076,6 +3052,31 @@ export function AudioStudioClient({
                   className="absolute inset-2 h-[calc(100%-16px)] w-[calc(100%-16px)] touch-none overflow-visible"
                   role="group"
                   aria-label="Parametric EQ control graph. Drag a band point horizontally to change frequency and vertically to change gain."
+                  onPointerMove={e => {
+                    const bandIndex = eqDragRef.current;
+                    if (bandIndex === null) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    if (!rect.width || !rect.height) return;
+                    // Use the SVG's own viewport, not the padded card around it.
+                    // This keeps the pointer mapped to the same 960x250 viewBox as the EQ nodes.
+                    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+                    const freq = 20 * Math.pow(1000, x);
+                    const gain = Math.max(-15, Math.min(15, (0.5 - y) * 30));
+                    setEqBands(prev => prev.map((band, index) => index === bandIndex
+                      ? { ...band, freq, gain: band.type === "highpass" || band.type === "lowpass" ? band.gain : gain }
+                      : band
+                    ));
+                    setActiveEqPreset("custom");
+                  }}
+                  onPointerUp={e => {
+                    eqDragRef.current = null;
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                  }}
+                  onPointerCancel={e => {
+                    eqDragRef.current = null;
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                  }}
                 >
                   {[20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 20000].map(freq => {
                     const x = (Math.log10(freq / 20) / 3) * 960;
