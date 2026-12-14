@@ -42,6 +42,7 @@ import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-pane
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics, processStereoDynamicEq, processStereoTransientDesigner } from "@/lib/audio-engine-pro";
 import { processMasterRack } from "@/lib/mastering-suite";
+import { MASTER_HARDWARE_LIBRARY, DEFAULT_MASTER_HARDWARE, createMasterHardwareSlot, processMasterHardwareRack, type MasterHardwareSlot } from "@/lib/master-hardware";
 import {
   applyPitchCorrectionAsync,
   detectPitchAutocorrelation,
@@ -196,6 +197,7 @@ type MasteringSettings = {
   masterLimiter: boolean;
   limiterCeilingDb: number;
   lowShelfDb: number; bellDb: number; airDb: number; compThresholdDb: number; compRatio: number; compAttackMs: number; compReleaseMs: number; compMakeupDb: number; saturationDrive: number; saturationMix: number; stereoWidth: number;
+  hardwareRack: MasterHardwareSlot[];
   masterGainDb: number;
   targetLufs: number;
 };
@@ -284,7 +286,7 @@ const DEFAULT_MASTERING: MasteringSettings = {
   limiterCeilingDb: -1.0,
   masterGainDb: 0,
   targetLufs: -14,
-  lowShelfDb: 0, bellDb: 0, airDb: 0, compThresholdDb: -18, compRatio: 2, compAttackMs: 15, compReleaseMs: 120, compMakeupDb: 0, saturationDrive: 0, saturationMix: 0, stereoWidth: 100
+  lowShelfDb: 0, bellDb: 0, airDb: 0, compThresholdDb: -18, compRatio: 2, compAttackMs: 15, compReleaseMs: 120, compMakeupDb: 0, saturationDrive: 0, saturationMix: 0, stereoWidth: 100, hardwareRack: DEFAULT_MASTER_HARDWARE
 };
 
 function computePeaks(buffer: AudioBuffer, bars = 180): number[] {
@@ -2116,7 +2118,8 @@ export function AudioStudioClient({
       channels = [cleaned.left, cleaned.right];
     }
     const masterRackOutput = processMasterRack({ left: channels[0], right: channels[1], sampleRate: exportSampleRate }, { ...mastering, compEnabled: mastering.masterComp, limiterEnabled: mastering.masterLimiter });
-    channels = [masterRackOutput.left, masterRackOutput.right];
+    const hardwareOutput = processMasterHardwareRack(masterRackOutput, mastering.hardwareRack);
+    channels = [hardwareOutput.left, hardwareOutput.right];
     // Target loudness is applied only when the Master Limiter is enabled; no hidden auto-normalization.
     if (mastering.masterLimiter) {
       const mastered = normalizeToLufs(
@@ -3954,6 +3957,13 @@ export function AudioStudioClient({
                   <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>PEAK CEILING</span><strong>{mastering.limiterCeilingDb.toFixed(1)} dBFS</strong></span><input aria-label="Master hardware limiter ceiling" type="range" min={-6} max={-0.1} step={0.1} value={mastering.limiterCeilingDb} onChange={e=>setMastering(m=>({...m,limiterCeilingDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
                 </div>
                 <div className="border-t border-[#77766f] bg-[#202329] p-3 text-[#e3e7ed]"><div className="mb-3 flex justify-between font-mono text-[9px] tracking-widest"><span>DRIX MASTER RACK · REAL OFFLINE DSP</span><span>EXPORT SIGNAL PATH</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{([{label:"LOW SHELF",key:"lowShelfDb",min:-12,max:12,step:.5,unit:"dB"},{label:"PRESENCE BELL",key:"bellDb",min:-12,max:12,step:.5,unit:"dB"},{label:"AIR SHELF",key:"airDb",min:-12,max:12,step:.5,unit:"dB"},{label:"COMP THRESHOLD",key:"compThresholdDb",min:-48,max:0,step:1,unit:"dB"},{label:"COMP RATIO",key:"compRatio",min:1,max:12,step:.1,unit:":1"},{label:"ATTACK",key:"compAttackMs",min:.1,max:100,step:.1,unit:"ms"},{label:"RELEASE",key:"compReleaseMs",min:5,max:500,step:1,unit:"ms"},{label:"MAKEUP",key:"compMakeupDb",min:0,max:18,step:.5,unit:"dB"},{label:"TAPE DRIVE",key:"saturationDrive",min:0,max:1,step:.01,unit:""},{label:"TAPE MIX",key:"saturationMix",min:0,max:1,step:.01,unit:""},{label:"STEREO WIDTH",key:"stereoWidth",min:0,max:200,step:1,unit:"%"}] as const).map(x=><label key={x.key} className="space-y-1"><span className="flex justify-between font-mono text-[8px] text-[#aeb8c4]"><span>{x.label}</span><b className="text-white">{mastering[x.key].toFixed(x.step<1?1:0)} {x.unit}</b></span><input aria-label={x.label} type="range" min={x.min} max={x.max} step={x.step} value={mastering[x.key]} onChange={e=>setMastering(m=>({...m,[x.key]:Number(e.target.value)}))} className="w-full accent-[#c28a3c]"/></label>)}</div><p className="mt-3 font-mono text-[8px] text-[#aeb8c4]">PROCESS ORDER: TONE → LINKED COMPRESSOR → TAPE SATURATION → MID/SIDE WIDTH → PEAK LIMITER. Applies during master WAV render; original tracks remain untouched.</p></div>
+
+                <section className="border-t-[5px] border-[#3a3b3f] bg-[#171a20] p-3 text-[#e8e9ec] shadow-[inset_0_1px_0_#555]">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="font-mono text-[11px] font-bold tracking-[.2em] text-[#e5c78d]">DRIX HARDWARE INSERT BAY</div><div className="mt-1 text-[9px] text-[#9da6b2]">56 original processor models · individual inserts · offline master signal path</div></div><div className="rounded border border-[#4a505a] bg-[#252a32] px-2 py-1 font-mono text-[9px] text-[#d7b978]">{mastering.hardwareRack.length} INSERTS LOADED</div></div>
+                  <div className="mb-3 flex flex-wrap gap-2"><select aria-label="Select mastering hardware processor" id="drix-master-hardware-select" className="min-w-[220px] flex-1 rounded border border-[#5a606a] bg-[#252a32] px-3 py-2 text-[10px] text-white"><option value="">Choose a hardware processor to insert…</option>{MASTER_HARDWARE_LIBRARY.map(p=><option key={p.id} value={p.id}>{p.name} · {p.family.toUpperCase()}</option>)}</select><button type="button" onClick={()=>{const el=document.getElementById("drix-master-hardware-select") as HTMLSelectElement|null;const id=el?.value;if(!id)return;setMastering(m=>({...m,hardwareRack:[...m.hardwareRack,createMasterHardwareSlot(id,m.hardwareRack.length+1)]}));el.value="";}} className="rounded border border-[#a67c43] bg-gradient-to-b from-[#b68c50] to-[#75512b] px-4 py-2 font-mono text-[9px] font-bold text-[#171717] hover:brightness-110">+ INSERT PROCESSOR</button></div>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{mastering.hardwareRack.map((slot,index)=>{const plugin=MASTER_HARDWARE_LIBRARY.find(p=>p.id===slot.pluginId);if(!plugin)return null;const face=plugin.skin==="ivory"?"from-[#dedbd0] to-[#aaa99f] text-[#24231f]":plugin.skin==="bronze"?"from-[#70513a] to-[#30251f] text-[#f2dfbd]":plugin.skin==="blue"?"from-[#354c62] to-[#172535] text-[#e1e9f2]":"from-[#42464d] to-[#171a20] text-[#f1f2f4]";return <article key={slot.id} className={`overflow-hidden rounded border-[3px] border-[#55585c] bg-gradient-to-b ${face} shadow-[inset_0_1px_3px_#ffffff55,0_5px_12px_#0008]`}><header className="flex items-center justify-between border-b border-black/30 bg-black/20 px-3 py-2"><div><div className="font-mono text-[9px] font-black tracking-widest">{plugin.name}</div><div className="text-[7px] uppercase tracking-[.18em] opacity-70">{plugin.family} · INSERT {index+1}</div></div><button type="button" onClick={()=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.filter(x=>x.id!==slot.id)}))} className="rounded border border-current/30 px-2 py-1 text-[8px]">REMOVE</button></header><div className="grid grid-cols-[1fr_1fr] gap-2 p-3"><div className="flex flex-col items-center"><div className="grid h-16 w-16 place-items-center rounded-full border-[5px] border-[#777] bg-[radial-gradient(circle_at_35%_30%,#777,#252525_65%,#111)] shadow-[0_3px_5px_#0009,inset_0_2px_4px_#ffffff55]"><div className="h-6 w-[2px] -translate-y-3 rotate-[35deg] bg-[#e8d7b5]"/></div><div className="mt-2 font-mono text-[8px] font-bold">DRIVE / DEPTH</div><div className="text-[10px] font-black">{slot.amount.toFixed(0)}%</div></div><div className="flex flex-col justify-center gap-2"><label className="flex items-center justify-between text-[8px] font-bold"><span>POWER / BYPASS</span><input type="checkbox" checked={slot.enabled} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,enabled:e.target.checked}:x)}))}/></label><label className="space-y-1 text-[8px]"><span className="flex justify-between"><span>OUTPUT</span><b>{slot.outputDb.toFixed(1)} dB</b></span><input aria-label={plugin.name+" output gain"} type="range" min={-12} max={12} step={.5} value={slot.outputDb} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,outputDb:Number(e.target.value)}:x)}))} className="w-full accent-[#b88643]"/></label></div></div><div className="border-t border-black/20 px-3 pb-2 text-[8px] opacity-75">{plugin.description}</div><div className="flex items-center justify-between border-t border-black/30 bg-black/20 px-3 py-2 font-mono text-[7px]"><span>{slot.enabled?"PROCESSOR ACTIVE":"HARDWARE BYPASSED"}</span><span>DRIX · {plugin.id.toUpperCase()}</span></div></article>})}</div>
+                  <div className="mt-3 border-t border-[#3d444e] pt-2 font-mono text-[8px] text-[#8994a2]">SIGNAL ORDER: MAIN MASTER PROCESSORS → HARDWARE INSERTS IN DISPLAY ORDER → WAV ENCODER. Disabled inserts are skipped. Changes apply to offline master export.</div>
+                </section>
                 <div className="flex items-center justify-between border-t border-[#77766f] bg-[#202329] px-3 py-2 font-mono text-[8px] tracking-wider text-[#c4c7c8]"><span>DRIX STUDIO · ANALOG-INSPIRED MASTER BUS</span><span>LUFS {liveMetrics.lufs.toFixed(1)} · PHASE {liveMetrics.phase.toFixed(2)}</span></div>
               </div>
 
