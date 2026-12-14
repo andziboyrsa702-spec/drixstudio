@@ -26,7 +26,7 @@ export type DrixAiResult = {
 };
 
 const GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile";
-const GEMINI_DEFAULT_MODEL = "gemini-2.5-flash";
+const GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
 
 const GEMINI_FIRST_TASKS = new Set<DrixAiTask>([
   "scene-understanding",
