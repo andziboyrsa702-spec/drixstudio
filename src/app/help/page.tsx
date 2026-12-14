@@ -111,6 +111,7 @@ export default async function HelpPage() {
           <div className="mt-5 flex flex-wrap gap-2">
             <Link href="/projects?new=1" className="rounded-md bg-[#b83b44] px-4 py-2 text-sm font-medium text-white hover:bg-[#ca4a53]">Create a project</Link>
             <Link href="/media" className="rounded-md border border-[#414958] px-4 py-2 text-sm text-[#e5e7eb] hover:bg-white/5">Open Media Library</Link>
+            <Link href="/help/complete-guide" className="rounded-md border border-[#6a3038] px-4 py-2 text-sm text-[#ff9aa1] hover:bg-[#321b20]">Open Complete Help Centre</Link>
           </div>
         </header>
         <HelpGuideSearch sections={sections} />
