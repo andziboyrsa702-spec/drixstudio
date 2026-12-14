@@ -11,7 +11,8 @@
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     body { display: grid; place-items: center; background: #000000; }
     .frame { width: min(440px, 90vw); text-align: center; padding: 34px 26px; }
-    .mark { width: 62px; height: 62px; margin: 0 auto 24px; display: grid; place-items: center; border: 1px solid #68424c; border-radius: 18px; background: #ed1c2b; box-shadow: 0 12px 40px #ed1c2b25; font-size: 26px; font-weight: 800; letter-spacing: -.08em; }
+    .mark { width: 76px; height: 76px; margin: 0 auto 22px; display: grid; place-items: center; }
+    .mark img { width: 76px; height: 76px; object-fit: contain; display: block; }
     .brand { font-size: 22px; font-weight: 750; letter-spacing: .2em; }
     .tagline { margin-top: 10px; color: #9299a8; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
     .track { width: 230px; height: 3px; margin: 34px auto 14px; overflow: hidden; border-radius: 10px; background: #252a35; }
@@ -26,7 +27,7 @@
 </head>
 <body>
   <main class="frame" aria-label="DRIX STUDIO is starting">
-    <div class="mark" aria-hidden="true">D</div>
+    <div class="mark" aria-hidden="true"><img src="icon.png" alt="DRIX STUDIO" width="76" height="76"></div>
     <div class="brand">DRIX STUDIO</div>
     <div class="tagline">Video · Audio · Live Production</div>
     <div id="track" class="track" aria-hidden="true"></div>

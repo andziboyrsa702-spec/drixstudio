@@ -17,12 +17,18 @@ export default async function EditorPage({ params }: Props) {
 
   if (!project) notFound();
 
-  const [{ data: media }, { data: session }, { data: allProjects }, { data: preferenceRow }] = await Promise.all([
+  const [{ data: media }, { data: sharedLogos }, { data: session }, { data: allProjects }, { data: preferenceRow }] = await Promise.all([
     supabase
       .from("media_assets")
       .select("id, original_filename, media_type, mime_type, object_path, size_bytes")
       .eq("project_id", projectId)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("media_assets")
+      .select("id, original_filename, media_type, mime_type, object_path, size_bytes")
+      .eq("media_type", "image")
+      .order("created_at", { ascending: false })
+      .limit(150),
     supabase.from("edit_sessions").select("timeline").eq("project_id", projectId).maybeSingle(),
     supabase
       .from("projects")
@@ -32,8 +38,15 @@ export default async function EditorPage({ params }: Props) {
     supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle()
   ]);
 
+  const seenAssetIds = new Set<string>();
+  const combinedMedia = [...(media ?? []), ...(sharedLogos ?? [])].filter(asset => {
+    if (seenAssetIds.has(asset.id)) return false;
+    seenAssetIds.add(asset.id);
+    return true;
+  });
+
   const assets = await Promise.all(
-    (media ?? []).map(async a => {
+    combinedMedia.map(async a => {
       const { data } = await supabase.storage
         .from("project-media")
         .createSignedUrl(a.object_path, 3600);

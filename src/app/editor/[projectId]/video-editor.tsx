@@ -1888,11 +1888,12 @@ export function VideoEditor({
         .upload(objectPath, file, { contentType: file.type, upsert: false });
       if (upErr) throw new Error(upErr.message);
 
-      const mType = file.type.startsWith("video/")
+      const lowerName = file.name.toLowerCase();
+      const mType = file.type.startsWith("video/") || /\.(mp4|mov|mkv|webm|m4v)$/.test(lowerName)
         ? "video"
-        : file.type.startsWith("audio/")
+        : file.type.startsWith("audio/") || /\.(mp3|wav|aac|m4a|flac|ogg)$/.test(lowerName)
           ? "audio"
-          : file.type.startsWith("image/")
+          : file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/.test(lowerName)
             ? "image"
             : "other";
 

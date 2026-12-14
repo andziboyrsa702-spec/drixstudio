@@ -41,7 +41,8 @@
       "splash.html",
       "package.json",
       "audio-engine-bridge.js",
-      "icon.png"
+      "icon.png",
+      "icon.ico"
     ],
     "win": {
       "target": [
