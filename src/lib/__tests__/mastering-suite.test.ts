@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DEFAULT_MASTER_RACK,processMasterCompressor,processMasterLimiter,processMasterRack,processMasterSaturation,processMasterTone,processMasterWidth} from "../mastering-suite.js";
+const pcm=(l:number[],r=l)=>({left:Float32Array.from(l),right:Float32Array.from(r),sampleRate:48000});
+test("master tone EQ changes audio and preserves source",()=>{const p=pcm([.5,.2,-.2,.1]);const old=Array.from(p.left);const o=processMasterTone(p,{...DEFAULT_MASTER_RACK,lowShelfDb:6});assert.notDeepEqual(Array.from(o.left),old);assert.deepEqual(Array.from(p.left),old);});
+test("linked compressor reduces peaks while preserving stereo ratio",()=>{const p=pcm(Array(4800).fill(.8),Array(4800).fill(.4));const o=processMasterCompressor(p,{...DEFAULT_MASTER_RACK,compThresholdDb:-18,compRatio:4,compAttackMs:1});assert.ok(Math.max(...o.left)<.8);assert.ok(Math.abs(o.left[3000]/o.right[3000]-2)<.02);});
+test("saturation dry and wet paths differ",()=>{const p=pcm([.2,.5,.9]);assert.deepEqual(Array.from(processMasterSaturation(p,1,0).left),Array.from(p.left));assert.notDeepEqual(Array.from(processMasterSaturation(p,1,1).left),Array.from(p.left));});
+test("mid-side width mono fold and unity are correct",()=>{const p=pcm([.8,.4],[-.2,.2]);const m=processMasterWidth(p,0),u=processMasterWidth(p,100);assert.equal(m.left[0],m.right[0]);assert.equal(u.left[0],p.left[0]);assert.equal(u.right[0],p.right[0]);});
+test("linked limiter stays below ceiling",()=>{const p=pcm([1.2,-.9,.4],[.8,-1.1,.2]);const o=processMasterLimiter(p,-6),ceiling=Math.pow(10,-6/20);assert.ok(Math.max(...o.left.map(Math.abs),...o.right.map(Math.abs))<=ceiling+1e-5);});
+test("master rack serially processes without mutating input",()=>{const p=pcm([.2,.4,.8,.5],[-.1,.2,.3,.1]),before=Array.from(p.left);const o=processMasterRack(p,{...DEFAULT_MASTER_RACK,lowShelfDb:2,compRatio:3,saturationDrive:.4,saturationMix:.5,stereoWidth:130,limiterCeilingDb:-3});assert.notDeepEqual(Array.from(o.left),before);assert.deepEqual(Array.from(p.left),before);assert.ok([...o.left,...o.right].every(Number.isFinite));});

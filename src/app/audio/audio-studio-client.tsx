@@ -41,6 +41,7 @@ import { SignalPathAutopilot } from "@/components/audio/signal-path-autopilot";
 import { Vst3SubstitutionPanel } from "@/components/audio/vst3-substitution-panel";
 import { formatDuration } from "@/lib/timecode";
 import { normalizeToLufs, processStereoDynamics, processStereoDynamicEq, processStereoTransientDesigner } from "@/lib/audio-engine-pro";
+import { processMasterRack } from "@/lib/mastering-suite";
 import {
   applyPitchCorrectionAsync,
   detectPitchAutocorrelation,
@@ -194,6 +195,7 @@ type MasteringSettings = {
   masterComp: boolean;
   masterLimiter: boolean;
   limiterCeilingDb: number;
+  lowShelfDb: number; bellDb: number; airDb: number; compThresholdDb: number; compRatio: number; compAttackMs: number; compReleaseMs: number; compMakeupDb: number; saturationDrive: number; saturationMix: number; stereoWidth: number;
   masterGainDb: number;
   targetLufs: number;
 };
@@ -281,7 +283,8 @@ const DEFAULT_MASTERING: MasteringSettings = {
   masterLimiter: false,
   limiterCeilingDb: -1.0,
   masterGainDb: 0,
-  targetLufs: -14
+  targetLufs: -14,
+  lowShelfDb: 0, bellDb: 0, airDb: 0, compThresholdDb: -18, compRatio: 2, compAttackMs: 15, compReleaseMs: 120, compMakeupDb: 0, saturationDrive: 0, saturationMix: 0, stereoWidth: 100
 };
 
 function computePeaks(buffer: AudioBuffer, bars = 180): number[] {
@@ -2112,6 +2115,8 @@ export function AudioStudioClient({
       );
       channels = [cleaned.left, cleaned.right];
     }
+    const masterRackOutput = processMasterRack({ left: channels[0], right: channels[1], sampleRate: exportSampleRate }, mastering);
+    channels = [masterRackOutput.left, masterRackOutput.right];
     // Target loudness is applied only when the Master Limiter is enabled; no hidden auto-normalization.
     if (mastering.masterLimiter) {
       const mastered = normalizeToLufs(
@@ -3948,6 +3953,7 @@ export function AudioStudioClient({
                   <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>OUTPUT GAIN</span><strong>{mastering.masterGainDb>0?"+":""}{mastering.masterGainDb.toFixed(1)} dB</strong></span><input aria-label="Master hardware output gain" type="range" min={-12} max={12} step={0.5} value={mastering.masterGainDb} onChange={e=>setMastering(m=>({...m,masterGainDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
                   <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>PEAK CEILING</span><strong>{mastering.limiterCeilingDb.toFixed(1)} dBFS</strong></span><input aria-label="Master hardware limiter ceiling" type="range" min={-6} max={-0.1} step={0.1} value={mastering.limiterCeilingDb} onChange={e=>setMastering(m=>({...m,limiterCeilingDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
                 </div>
+                <div className="border-t border-[#77766f] bg-[#202329] p-3 text-[#e3e7ed]"><div className="mb-3 flex justify-between font-mono text-[9px] tracking-widest"><span>DRIX MASTER RACK · REAL OFFLINE DSP</span><span>EXPORT SIGNAL PATH</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{([{label:"LOW SHELF",key:"lowShelfDb",min:-12,max:12,step:.5,unit:"dB"},{label:"PRESENCE BELL",key:"bellDb",min:-12,max:12,step:.5,unit:"dB"},{label:"AIR SHELF",key:"airDb",min:-12,max:12,step:.5,unit:"dB"},{label:"COMP THRESHOLD",key:"compThresholdDb",min:-48,max:0,step:1,unit:"dB"},{label:"COMP RATIO",key:"compRatio",min:1,max:12,step:.1,unit:":1"},{label:"ATTACK",key:"compAttackMs",min:.1,max:100,step:.1,unit:"ms"},{label:"RELEASE",key:"compReleaseMs",min:5,max:500,step:1,unit:"ms"},{label:"MAKEUP",key:"compMakeupDb",min:0,max:18,step:.5,unit:"dB"},{label:"TAPE DRIVE",key:"saturationDrive",min:0,max:1,step:.01,unit:""},{label:"TAPE MIX",key:"saturationMix",min:0,max:1,step:.01,unit:""},{label:"STEREO WIDTH",key:"stereoWidth",min:0,max:200,step:1,unit:"%"}] as const).map(x=><label key={x.key} className="space-y-1"><span className="flex justify-between font-mono text-[8px] text-[#aeb8c4]"><span>{x.label}</span><b className="text-white">{mastering[x.key].toFixed(x.step<1?1:0)} {x.unit}</b></span><input aria-label={x.label} type="range" min={x.min} max={x.max} step={x.step} value={mastering[x.key]} onChange={e=>setMastering(m=>({...m,[x.key]:Number(e.target.value)}))} className="w-full accent-[#c28a3c]"/></label>)}</div><p className="mt-3 font-mono text-[8px] text-[#aeb8c4]">PROCESS ORDER: TONE → LINKED COMPRESSOR → TAPE SATURATION → MID/SIDE WIDTH → PEAK LIMITER. Applies during master WAV render; original tracks remain untouched.</p></div>
                 <div className="flex items-center justify-between border-t border-[#77766f] bg-[#202329] px-3 py-2 font-mono text-[8px] tracking-wider text-[#c4c7c8]"><span>DRIX STUDIO · ANALOG-INSPIRED MASTER BUS</span><span>LUFS {liveMetrics.lufs.toFixed(1)} · PHASE {liveMetrics.phase.toFixed(2)}</span></div>
               </div>
 
