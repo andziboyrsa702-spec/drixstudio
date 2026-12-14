@@ -101,6 +101,7 @@ import { renderSequenceLocally } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
 import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
+import { detectVideoScenes, type VideoSceneAnalysis } from "@/lib/video-intelligence";
 
 type EditorAsset = {
   id: string;
@@ -140,7 +141,7 @@ type ExportJobState = {
   errorMessage?: string | null;
 };
 
-type InspectorTab = "video" | "color" | "audio" | "overlay" | "captions" | "autocut" | "deliver";
+type InspectorTab = "video" | "color" | "audio" | "overlay" | "captions" | "autocut" | "deliver" | "pro";
 type MediaTab = "video" | "audio" | "image";
 type BinSection = "media" | "text" | "effects" | "transitions" | "canvas";
 
@@ -262,6 +263,11 @@ export function VideoEditor({
   const [activeTool, setActiveTool] = useState<"select" | "razor">("select");
   const scrubbingMiniBarRef = useRef(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("color");
+  const [sceneAnalysis, setSceneAnalysis] = useState<VideoSceneAnalysis | null>(null);
+  const [sceneAnalysisClipId, setSceneAnalysisClipId] = useState("");
+  const [sceneScanBusy, setSceneScanBusy] = useState(false);
+  const [sceneScanError, setSceneScanError] = useState("");
+  const [reframeTarget, setReframeTarget] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [safeGuides, setSafeGuides] = useState(false);
   const [compareGrade, setCompareGrade] = useState(false);
@@ -1087,6 +1093,71 @@ export function VideoEditor({
     const next = [...clips];
     next.splice(idx, 1, left, right);
     commit(next, right.id, "Split clip at playhead");
+  }
+
+  async function analyzeSelectedScenes() {
+    if (!selected || sceneScanBusy) return;
+    setSceneScanBusy(true);
+    setSceneScanError("");
+    setSceneAnalysis(null);
+    setSceneAnalysisClipId(selected.id);
+    setStatus("Analyzing video frames for scene changes…");
+    try {
+      const result = await detectVideoScenes(selected.url, { sampleInterval: 0.5, threshold: 0.42, minSceneDuration: 1.2 });
+      setSceneAnalysis(result);
+      setStatus(`Scene analysis complete · ${result.cuts.length} candidate cuts`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Scene analysis failed.";
+      setSceneScanError(message);
+      setStatus("Scene analysis could not complete");
+    } finally {
+      setSceneScanBusy(false);
+    }
+  }
+
+  function splitSelectedAtDetectedScenes() {
+    if (!selected || !sceneAnalysis || sceneAnalysisClipId !== selected.id || isTrackLocked(selected.trackId)) return;
+    const cuts = sceneAnalysis.cuts
+      .filter(time => time > selected.trimStart + 0.12 && time < selected.trimEnd - 0.12)
+      .sort((a, b) => a - b);
+    if (!cuts.length) {
+      setStatus("No usable scene boundaries were detected inside this clip.");
+      return;
+    }
+    const boundaries = [selected.trimStart, ...cuts, selected.trimEnd];
+    const segments: TimelineClip[] = boundaries.slice(0, -1).map((start, index) => ({
+      ...selected,
+      id: crypto.randomUUID(),
+      trimStart: Number(start.toFixed(3)),
+      trimEnd: Number(boundaries[index + 1].toFixed(3)),
+      startTime: Number((selected.startTime + (start - selected.trimStart) / (selected.speed || 1)).toFixed(3))
+    }));
+    const selectedIndex = clips.findIndex(clip => clip.id === selected.id);
+    if (selectedIndex < 0) return;
+    const next = [...clips];
+    next.splice(selectedIndex, 1, ...segments);
+    commit(next, segments[0]?.id ?? selected.id, `Split ${selected.name} at ${cuts.length} detected scene changes`);
+  }
+
+  function applyCenterCropReframe() {
+    if (!selected || !videoRef.current || isTrackLocked(selected.trackId)) return;
+    const sourceAspect = videoRef.current.videoWidth / Math.max(1, videoRef.current.videoHeight);
+    const targetDimensions: Record<AspectRatio, number> = {
+      "16:9": 16 / 9,
+      "9:16": 9 / 16,
+      "4:5": 4 / 5,
+      "1:1": 1
+    };
+    const targetAspect = targetDimensions[reframeTarget];
+    const cropScale = Math.min(400, Math.max(100, (sourceAspect > targetAspect
+      ? sourceAspect / targetAspect
+      : targetAspect / sourceAspect) * 100));
+    updateSelectedClip({
+      transform: { ...selected.transform, scale: Number(cropScale.toFixed(1)) }
+    });
+    setAspectRatio(reframeTarget);
+    setDirty(true);
+    setStatus(`Applied centered ${reframeTarget} crop to ${selected.name}; adjust position for subject framing.`);
   }
 
   function duplicateSelected() {
@@ -3450,6 +3521,7 @@ export function VideoEditor({
                 { id: "audio", label: "Audio" },
                 { id: "captions", label: "Captions" },
                 { id: "autocut", label: "Cut" },
+                { id: "pro", label: "Pro Tools" },
                 { id: "deliver", label: "Export" }
               ] as const
             ).map(t => (
@@ -4997,6 +5069,125 @@ export function VideoEditor({
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+            {inspectorTab === "pro" && (
+              <div className="space-y-4">
+                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-white">DRIX Scene Intelligence</h3>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                        Scans downscaled frames and flags likely hard scene changes. This is local frame analysis, not semantic AI; review every proposed cut.
+                      </p>
+                    </div>
+                    <span className="rounded border border-[#38506a] px-1.5 py-0.5 text-[9px] font-mono text-[#8fc4ff]">FRAME ANALYSIS</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!selected || sceneScanBusy}
+                    onClick={() => void analyzeSelectedScenes()}
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded border border-[#3978b7] bg-[#17395b] text-[11.5px] font-semibold text-white hover:bg-[#204b75] disabled:opacity-40"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {sceneScanBusy ? "Analyzing frames…" : "Analyze selected clip"}
+                  </button>
+                  {sceneScanError && <p role="alert" className="text-[11px] text-[#f0a5a5]">{sceneScanError}</p>}
+                  {sceneAnalysis && sceneAnalysisClipId === selected?.id && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded border border-[#303a49] bg-[#10151c] p-2">
+                          <div className="text-[9px] uppercase tracking-wide text-[#7f8b9d]">Candidate cuts</div>
+                          <div className="mt-1 font-mono text-xl text-white">{sceneAnalysis.cuts.length}</div>
+                        </div>
+                        <div className="rounded border border-[#303a49] bg-[#10151c] p-2">
+                          <div className="text-[9px] uppercase tracking-wide text-[#7f8b9d]">Frames sampled</div>
+                          <div className="mt-1 font-mono text-xl text-white">{sceneAnalysis.samples.length}</div>
+                        </div>
+                      </div>
+                      <div className="max-h-36 space-y-1 overflow-y-auto">
+                        {sceneAnalysis.cuts.length ? sceneAnalysis.cuts.map(time => (
+                          <button
+                            key={time}
+                            type="button"
+                            onClick={() => seekToSequenceTime(selected.startTime + Math.max(0, time - selected.trimStart) / (selected.speed || 1))}
+                            className="flex w-full items-center justify-between rounded bg-[#222a35] px-2 py-1.5 text-left text-[10.5px] text-[#d8e2ef] hover:bg-[#2c394a]"
+                          >
+                            <span>Scene boundary</span><span className="font-mono">{formatTimecode(time, fps)}</span>
+                          </button>
+                        )) : <p className="text-[10.5px] text-[#8d98a8]">No candidate cuts found. Try a lower threshold by reviewing the source manually.</p>}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!selected || !sceneAnalysis.cuts.length || isTrackLocked(selected.trackId)}
+                        onClick={splitSelectedAtDetectedScenes}
+                        className="h-9 w-full rounded bg-[#2d8cff] px-3 text-[11.5px] font-semibold text-white hover:bg-[#459aff] disabled:opacity-40"
+                      >
+                        Apply detected cuts to timeline
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-white">Social & delivery reframing</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                      Creates a centered crop for a delivery ratio. This does not track a face or move the crop automatically; fine-tune X/Y in Effects.
+                    </p>
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="text-[10.5px] text-[#aab4c2]">Target frame</span>
+                    <select
+                      value={reframeTarget}
+                      onChange={event => setReframeTarget(event.target.value as AspectRatio)}
+                      className="h-9 w-full rounded border border-[#3a4554] bg-[#10151c] px-2 text-[11.5px] text-white"
+                    >
+                      <option value="16:9">16:9 · Widescreen</option>
+                      <option value="9:16">9:16 · Vertical</option>
+                      <option value="4:5">4:5 · Portrait</option>
+                      <option value="1:1">1:1 · Square</option>
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!selected || !videoRef.current || isTrackLocked(selected.trackId)}
+                    onClick={applyCenterCropReframe}
+                    className="h-9 w-full rounded border border-[#3a78b7] bg-[#1c3b59] text-[11.5px] font-semibold text-white hover:bg-[#254d73] disabled:opacity-40"
+                  >
+                    Apply centered crop to selected clip
+                  </button>
+                </section>
+
+                {sceneAnalysis && sceneAnalysisClipId === selected?.id && sceneAnalysis.samples.length > 0 && (
+                  <section className="space-y-2 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                    <h3 className="text-[12px] font-semibold text-white">Shot exposure screening</h3>
+                    <p className="text-[10.5px] leading-relaxed text-[#929cab]">Measured from sampled frames. Use the Color scopes and visual review before making grading decisions.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded bg-[#10151c] p-2">
+                        <div className="text-[9px] text-[#7f8b9d]">Average luma</div>
+                        <div className="font-mono text-[14px] text-white">
+                          {(sceneAnalysis.samples.reduce((sum, sample) => sum + sample.meanLuma, 0) / sceneAnalysis.samples.length * 100).toFixed(1)}%
+                        </div>
+                      </div>
+                      <div className="rounded bg-[#10151c] p-2">
+                        <div className="text-[9px] text-[#7f8b9d]">Clipped pixels</div>
+                        <div className="font-mono text-[14px] text-white">
+                          {(sceneAnalysis.samples.reduce((sum, sample) => sum + sample.clippedPercent, 0) / sceneAnalysis.samples.length).toFixed(2)}%
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                <section className="space-y-2 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                  <h3 className="text-[12px] font-semibold text-white">Professional workflow status</h3>
+                  <ul className="space-y-1.5 text-[10.5px] leading-relaxed text-[#aab4c2]">
+                    <li>Available here: multitrack editing, keyframes, LUT import, colour scopes, captions, audio lanes, markers, versions, local rendering and cloud render jobs.</li>
+                    <li>Requires additional native or service integration: hardware-accelerated proxy generation, full multicamera angle switching, semantic AI object tracking, generative video, and shared team review.</li>
+                    <li>Browser scene analysis requires media that permits frame access; cross-origin media without CORS permission cannot be analyzed.</li>
+                  </ul>
+                </section>
               </div>
             )}
           </div>
