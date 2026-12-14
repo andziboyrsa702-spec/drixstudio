@@ -2115,7 +2115,7 @@ export function AudioStudioClient({
       );
       channels = [cleaned.left, cleaned.right];
     }
-    const masterRackOutput = processMasterRack({ left: channels[0], right: channels[1], sampleRate: exportSampleRate }, mastering);
+    const masterRackOutput = processMasterRack({ left: channels[0], right: channels[1], sampleRate: exportSampleRate }, { ...mastering, limiterEnabled: mastering.masterLimiter });
     channels = [masterRackOutput.left, masterRackOutput.right];
     // Target loudness is applied only when the Master Limiter is enabled; no hidden auto-normalization.
     if (mastering.masterLimiter) {
