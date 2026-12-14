@@ -30,7 +30,7 @@ Approved clips are rendered on the existing worker using the same timeline inter
 
 ## Operational requirements
 
-- Configure `DEEPGRAM_API_KEY` or `OPENAI_API_KEY` server-side to enable speech analysis. Without either, the UI falls back to browser audio-energy analysis.
+- Configure `GROQ_API_KEY` server-side to enable Groq Whisper speech transcription. Without it, the UI falls back to browser audio-energy analysis. The application AI gateway can use Gemini for editorial reasoning.
 - The FFmpeg worker must be running and connected to the same Supabase project for queued exports to complete.
 - Apply `supabase/migrations/20261212111723_shorts_factory_production.sql`, `supabase/migrations/20261212111911_shorts_factory_constraints.sql` and `supabase/migrations/20261212112213_shorts_factory_policy_tuning.sql` before deploying the updated UI. The migrations create `short_clips`, enable RLS, limit writes to project owners/editors through separate insert/update/delete policies, bind source assets to the same project and cap clip duration at 180 seconds.
 - The Supabase migration has been applied to the connected DRIX project and the table, indexes, RLS flag, four action-specific policies and database constraints were verified. The Supabase performance advisor returned no Shorts Factory findings after policy tuning.
