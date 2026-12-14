@@ -22,3 +22,15 @@ test("Electron package includes every local runtime module required by main.js",
     );
   }
 });
+
+
+test("automatic main-branch desktop release publishes an NSIS installer for electron-updater", () => {
+  const workflow = fs.readFileSync(path.join(desktopDir, ".github", "workflows", "desktop-release.yml"), "utf8");
+  assert.match(packageJson.scripts["dist:win-release"], /electron-builder --win nsis --x64 --publish always/);
+  assert.match(workflow, /workflow_run:/);
+  assert.match(workflow, /head_branch == 'main'/);
+  assert.match(workflow, /conclusion == 'success'/);
+  assert.match(workflow, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
+  assert.match(workflow, /npm --prefix desktop run dist:win-release/);
+  assert.match(workflow, /1000 \+ Number\(process\.env\.GITHUB_RUN_NUMBER\)/);
+});
