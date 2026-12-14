@@ -1,4 +1,5 @@
 import test from "node:test";
+import { DEFAULT_EQ_BANDS, EQ_PRESETS } from "../audio-dsp-engine.ts";
 import assert from "node:assert/strict";
 import {
   analyzeSonicDna, inspectMixGuardian, reduceNoiseFromProfile, repairShortClicks,
@@ -67,4 +68,16 @@ test("Performance DNA and export quality inspection return bounded diagnostics",
 test("resonance scan returns finite frequency candidates",()=>{
   const pcm=tone(1000,.5);const candidates=detectResonanceCandidates(pcm,100,8000,32);
   assert.ok(candidates.every(x=>Number.isFinite(x.frequencyHz)&&x.frequencyHz>0));
+});
+
+
+test("parametric EQ ships seven independent hardware bands in every factory preset",()=>{
+  assert.equal(DEFAULT_EQ_BANDS.length,7);
+  assert.equal(new Set(DEFAULT_EQ_BANDS.map(b=>b.id)).size,7);
+  assert.ok(DEFAULT_EQ_BANDS.some(b=>b.id==="high_mid"));
+  for(const preset of Object.values(EQ_PRESETS)){
+    assert.equal(preset.bands.length,7);
+    assert.equal(new Set(preset.bands.map(b=>b.id)).size,7);
+    assert.ok(preset.bands.some(b=>b.id==="high_mid"));
+  }
 });
