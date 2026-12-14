@@ -76,7 +76,7 @@ export async function detectVideoScenes(
   url: string,
   options: { sampleInterval?: number; threshold?: number; minSceneDuration?: number } = {}
 ): Promise<VideoSceneAnalysis> {
-  const sampleInterval = Math.max(0.25, Math.min(2, options.sampleInterval ?? 0.5));
+  let sampleInterval = Math.max(0.25, Math.min(2, options.sampleInterval ?? 0.5));
   const threshold = Math.max(0.15, Math.min(0.85, options.threshold ?? 0.42));
   const minSceneDuration = Math.max(0.5, options.minSceneDuration ?? 1.2);
   const video = document.createElement("video");
@@ -93,6 +93,8 @@ export async function detectVideoScenes(
     if (duration < 0.5 || video.videoWidth < 2 || video.videoHeight < 2) {
       throw new Error("This clip is too short or has no readable video frames.");
     }
+    // Bound work on long-form footage so analysis does not seek through thousands of frames.
+    sampleInterval = Math.max(sampleInterval, duration / 1800);
     const canvas = document.createElement("canvas");
     canvas.width = 64;
     canvas.height = Math.max(16, Math.round(64 * video.videoHeight / video.videoWidth));
