@@ -65,6 +65,82 @@ export type EqBandConfig = {
 };
 
 /** Preserve older saved sessions while adding any EQ bands introduced by newer versions. */
+
+/** RBJ cookbook biquad response used to draw the same cascaded EQ shape as the audio filters. */
+function eqBiquadMagnitudeDb(band: EqBandConfig, frequencyHz: number, sampleRate = 48000): number {
+  const f = Math.max(10, Math.min(sampleRate * 0.49, band.freq));
+  const q = Math.max(0.3, Math.min(8, band.q || 0.707));
+  const w = 2 * Math.PI * frequencyHz / sampleRate;
+  const w0 = 2 * Math.PI * f / sampleRate;
+  const cos = Math.cos(w0), sin = Math.sin(w0);
+  const A = Math.pow(10, Math.max(-24, Math.min(24, band.gain)) / 40);
+  let b0 = 1, b1 = 0, b2 = 0, a0 = 1, a1 = 0, a2 = 0;
+  if (band.type === "peaking") {
+    const alpha = sin / (2 * q);
+    b0 = 1 + alpha * A; b1 = -2 * cos; b2 = 1 - alpha * A;
+    a0 = 1 + alpha / A; a1 = -2 * cos; a2 = 1 - alpha / A;
+  } else if (band.type === "lowpass" || band.type === "highpass") {
+    const alpha = sin / (2 * Math.max(0.1, band.q || 0.707));
+    if (band.type === "lowpass") {
+      b0 = (1 - cos) / 2; b1 = 1 - cos; b2 = (1 - cos) / 2;
+    } else {
+      b0 = (1 + cos) / 2; b1 = -(1 + cos); b2 = (1 + cos) / 2;
+    }
+    a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha;
+  } else {
+    const shelfSlope = 1;
+    const alpha = sin / 2 * Math.sqrt((A + 1 / A) * (1 / shelfSlope - 1) + 2);
+    const beta = 2 * Math.sqrt(A) * alpha;
+    if (band.type === "lowshelf") {
+      b0 = A * ((A + 1) - (A - 1) * cos + beta);
+      b1 = 2 * A * ((A - 1) - (A + 1) * cos);
+      b2 = A * ((A + 1) - (A - 1) * cos - beta);
+      a0 = (A + 1) + (A - 1) * cos + beta;
+      a1 = -2 * ((A - 1) + (A + 1) * cos);
+      a2 = (A + 1) + (A - 1) * cos - beta;
+    } else {
+      b0 = A * ((A + 1) + (A - 1) * cos + beta);
+      b1 = -2 * A * ((A - 1) + (A + 1) * cos);
+      b2 = A * ((A + 1) + (A - 1) * cos - beta);
+      a0 = (A + 1) - (A - 1) * cos + beta;
+      a1 = 2 * ((A - 1) - (A + 1) * cos);
+      a2 = (A + 1) - (A - 1) * cos - beta;
+    }
+  }
+  const c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+  const numerator = Math.hypot(b0 + b1 * c1 + b2 * c2, -b1 * s1 - b2 * s2);
+  const denominator = Math.hypot(a0 + a1 * c1 + a2 * c2, -a1 * s1 - a2 * s2);
+  return 20 * Math.log10(Math.max(1e-9, numerator / Math.max(1e-9, denominator)));
+}
+
+/** Returns the summed logarithmic-frequency response path for the enabled EQ bands. */
+export function buildEqResponsePath(
+  bands: EqBandConfig[],
+  bypass = false,
+  soloBandId: string | null = null,
+  width = 960,
+  height = 250
+): string {
+  const active = bypass ? [] : bands.filter(b => b.enabled && (!soloBandId || b.id === soloBandId));
+  const points = 192;
+  const commands: string[] = [];
+  for (let i = 0; i <= points; i++) {
+    const xNorm = i / points;
+    const frequency = 20 * Math.pow(1000, xNorm);
+    let db = 0;
+    for (const band of active) {
+      const stageDb = eqBiquadMagnitudeDb(band, frequency);
+      const stages = band.type === "highpass" || band.type === "lowpass"
+        ? Math.max(1, Math.min(3, Math.round((band.slope ?? 12) / 12)))
+        : 1;
+      db += stageDb * stages;
+    }
+    const y = ((15 - Math.max(-15, Math.min(15, db))) / 30) * height;
+    commands.push(`${i === 0 ? "M" : "L"} ${(xNorm * width).toFixed(2)} ${y.toFixed(2)}`);
+  }
+  return commands.join(" ");
+}
+
 export function normalizeEqBands(bands: EqBandConfig[]): EqBandConfig[] {
   const normalized = bands.map(band => ({ ...band }));
   for (const defaultBand of DEFAULT_EQ_BANDS) {

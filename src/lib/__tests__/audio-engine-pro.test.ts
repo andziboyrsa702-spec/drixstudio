@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPitchMotionSettings, buildFxChain, type FxSlot } from "../audio-dsp-engine.ts";
+import { getPitchMotionSettings, buildEqResponsePath, buildFxChain, DEFAULT_EQ_BANDS, type FxSlot } from "../audio-dsp-engine.ts";
 import {
   analyzeStereoPcm,
   estimateTruePeakDb,
@@ -310,4 +310,17 @@ test("stereo width and 3D spatial effects honor their wet mix", () => {
     mix: 0.5, param1: 0.5, param2: 0.5, param3: 90
   }]);
   assert.ok(gainNodes >= beforeSpatial + 3, "3D panning should have dry, wet and sum gain stages");
+});
+
+test("parametric EQ response curve follows enabled filters, gain, Q and bypass", () => {
+  const flat = buildEqResponsePath(DEFAULT_EQ_BANDS);
+  assert.match(flat, /^M 0\.00 125\.00/);
+  const boosted = DEFAULT_EQ_BANDS.map(b => b.id === "presence" ? { ...b, enabled: true, gain: 8, freq: 3000, q: 1.2 } : b);
+  const boostPath = buildEqResponsePath(boosted);
+  assert.notEqual(boostPath, flat);
+  assert.equal(buildEqResponsePath(boosted, true), flat);
+  assert.equal(buildEqResponsePath(boosted, false, "missing"), flat);
+  const highpass = DEFAULT_EQ_BANDS.map(b => b.id === "hpf" ? { ...b, enabled: true, freq: 120 } : b);
+  assert.notEqual(buildEqResponsePath(highpass), flat);
+  assert.notEqual(buildEqResponsePath(boosted, false, "presence"), flat);
 });

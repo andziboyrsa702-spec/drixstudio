@@ -52,6 +52,7 @@ import {
   type ScaleType
 } from "@/lib/pitch-dsp";
 import {
+  buildEqResponsePath,
   buildFxChain,
   buildImpulseResponse,
   DEFAULT_EQ_BANDS,
@@ -3126,6 +3127,8 @@ export function AudioStudioClient({
                       </g>
                     );
                   })}
+                  <path d={buildEqResponsePath(eqBands, eqBypass, soloEqBandId)} fill="none" stroke="#e6c27a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" opacity={eqBypass ? 0.28 : 0.98} />
+                  <path d={`${buildEqResponsePath(eqBands, eqBypass, soloEqBandId)} L 960 125 L 0 125 Z`} fill="#e6c27a" fillOpacity="0.075" stroke="none" />
                   {eqBands.map((band, index) => {
                     const x = (Math.log10(Math.max(20, Math.min(20000, band.freq)) / 20) / 3) * 960;
                     // Exact alignment to the 250px SVG viewBox (-15 dB to +15 dB, 0 dB at y=125)
