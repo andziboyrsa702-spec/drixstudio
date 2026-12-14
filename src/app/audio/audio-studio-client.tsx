@@ -3138,6 +3138,9 @@ export function AudioStudioClient({
                     const color = bandColors[index % bandColors.length];
                     return (
                       <g key={band.id}>
+                        {band.type === "peaking" && (
+                          <ellipse cx={x} cy={y} rx={Math.max(12, Math.min(130, 112 / Math.sqrt(Math.max(0.3, band.q))))} ry={Math.max(8, Math.min(34, 28 / Math.sqrt(Math.max(0.3, band.q)))} fill={color} fillOpacity={band.enabled ? 0.055 : 0.015} stroke={color} strokeOpacity={band.enabled ? 0.32 : 0.1} strokeDasharray="4 5" />
+                        )}
                         <circle
                           cx={x}
                           cy={y}
@@ -3213,7 +3216,11 @@ export function AudioStudioClient({
                       <div className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full border border-black/70 ${band.enabled ? "bg-[#8de0a0] shadow-[0_0_7px_#65e58a]" : "bg-[#45494b]"}`} /><button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-[#aaa28f] bg-[#242a2e] px-1.5 py-0.5 text-[8px] font-bold text-[#f2ead9]">{soloEqBandId === band.id ? "SOLO" : "S"}</button><input aria-label={band.label+" power"} type="checkbox" checked={band.enabled} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, enabled: e.target.checked } : b))} className="accent-[#d5ad68]" /></div>
                     </div>
                     <div className="mb-2 flex items-center justify-around rounded border border-black/50 bg-[#0a0d10] py-2">
-                      {[{label:"FREQ",value:Math.max(0,Math.min(1,(Math.log10(band.freq/20)/3)))},{label:"GAIN",value:(band.gain+15)/30},{label:"Q",value:(band.q-.3)/7.7}].map((dial,j)=><div key={dial.label} className="flex flex-col items-center gap-1"><div className="relative h-10 w-10 rounded-full border-[3px] border-[#777b7c] bg-[radial-gradient(circle_at_35%_25%,#777d80,#272d31_62%,#090c0e)] shadow-[inset_0_2px_4px_#fff5,0_2px_4px_#000]"><span className="absolute left-1/2 top-[3px] h-3 w-[2px] origin-[50%_17px] bg-[#e7c98d]" style={{transform:`translateX(-50%) rotate(${-135+dial.value*270}deg)`}} /></div><span className="font-mono text-[7px] font-bold tracking-widest text-[#d2c7b1]">{dial.label}</span></div>)}
+                      {[
+                        {label:"FREQ",value:Math.max(0,Math.min(1,Math.log(band.freq/(band.type==="highpass"?20:band.type==="lowpass"?4000:40))/Math.log((band.type==="highpass"?300:20000)/(band.type==="highpass"?20:band.type==="lowpass"?4000:40)))),min:band.type==="highpass"?20:band.type==="lowpass"?4000:40,max:band.type==="highpass"?300:20000,step:1,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,freq:v}:b))},
+                        {label:"GAIN",value:(band.gain+15)/30,min:-15,max:15,step:0.1,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,gain:v}:b))},
+                        {label:"Q",value:(band.q-.3)/7.7,min:0.3,max:8,step:0.05,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,q:v}:b))}
+                      ].map(dial=><label key={dial.label} className="flex flex-col items-center gap-1"><span className="relative block h-10 w-10 rounded-full border-[3px] border-[#777b7c] bg-[radial-gradient(circle_at_35%_25%,#777d80,#272d31_62%,#090c0e)] shadow-[inset_0_2px_4px_#fff5,0_2px_4px_#000]"><span className="pointer-events-none absolute left-1/2 top-[3px] h-3 w-[2px] origin-[50%_17px] bg-[#e7c98d]" style={{transform:`translateX(-50%) rotate(${-135+dial.value*270}deg)`}}/><input type="range" aria-label={band.label+" "+dial.label+" rotary control"} min={dial.min} max={dial.max} step={dial.step} value={dial.label==="FREQ"?band.freq:dial.label==="GAIN"?band.gain:band.q} onChange={e=>dial.onChange(Number(e.target.value))} className="absolute inset-0 h-10 w-10 cursor-ew-resize opacity-0" /></span><span className="font-mono text-[7px] font-bold tracking-widest text-[#d2c7b1]">{dial.label}</span></label>)}
                     </div>
                     <div className="flex items-center justify-between text-[8px] font-mono text-[#e5d9c4]"><span>ANALOG PARAMETRIC MODULE</span><span>NO. {String(i+1).padStart(2,"0")}</span></div>
                     <label className="block space-y-1">
