@@ -352,6 +352,8 @@ export function AudioStudioClient({
   const [activeWorkspace, setActiveWorkspace] = useState<AudioWorkspace>("session");
   const [djDeckAId, setDjDeckAId] = useState("");
   const [djDeckBId, setDjDeckBId] = useState("");
+  const [djCrossfade, setDjCrossfade] = useState(0);
+  const djBaseGainRef = useRef<Record<string, number>>({});
   useEffect(() => {
     if (!tracks.length) {
       setDjDeckAId("");
@@ -1918,6 +1920,28 @@ export function AudioStudioClient({
   }
 
   // Track operations
+  function applyDjCrossfade(value: number) {
+    const position = Math.max(-1, Math.min(1, value));
+    setDjCrossfade(position);
+    const deckA = tracks.find(track => track.id === djDeckAId);
+    const deckB = tracks.find(track => track.id === djDeckBId);
+    if (deckA && !Number.isFinite(djBaseGainRef.current[deckA.id])) djBaseGainRef.current[deckA.id] = deckA.volume;
+    if (deckB && !Number.isFinite(djBaseGainRef.current[deckB.id])) djBaseGainRef.current[deckB.id] = deckB.volume;
+    const blend = (position + 1) / 2;
+    const gainA = Math.cos(blend * Math.PI / 2);
+    const gainB = Math.sin(blend * Math.PI / 2);
+    if (deckA) updateTrack(deckA.id, { volume: (djBaseGainRef.current[deckA.id] ?? deckA.volume) * gainA });
+    if (deckB && deckB.id !== deckA?.id) updateTrack(deckB.id, { volume: (djBaseGainRef.current[deckB.id] ?? deckB.volume) * gainB });
+  }
+
+  function updateDjDeckGain(track: DawTrack, value: number) {
+    const base = Math.max(0, Math.min(2, value));
+    djBaseGainRef.current[track.id] = base;
+    const blend = (djCrossfade + 1) / 2;
+    const multiplier = track.id === djDeckAId ? Math.cos(blend * Math.PI / 2) : track.id === djDeckBId ? Math.sin(blend * Math.PI / 2) : 1;
+    updateTrack(track.id, { volume: base * multiplier });
+  }
+
   function updateTrack(id: string, patch: Partial<DawTrack>) {
     setTracks(prev => prev.map(t => (t.id === id ? { ...t, ...patch } : t)));
   }
@@ -4040,7 +4064,7 @@ export function AudioStudioClient({
               const level = track ? trackLevels[track.id] : undefined;
               const channel = track ? { ...DEFAULT_CHANNEL_PROCESSING, ...(channelProcessing[track.id] ?? {}) } : DEFAULT_CHANNEL_PROCESSING;
               return (
-                <div key={deck} className="min-w-0 bg-[#10141a] p-3" style={{ borderTop: `3px solid ${accent}` }}>
+                <div key={deck} className={`min-w-0 bg-[#10141a] p-3 ${deck === "A" ? "xl:col-start-1 xl:row-start-1" : "xl:col-start-3 xl:row-start-1"}`} style={{ borderTop: `3px solid ${accent}` }}>
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-bold tracking-[0.18em]" style={{ color: accent }}>DECK {deck} · {side}</span>
                     <span className="font-mono text-[9px] text-[#8490a0]">{track ? formatDuration(track.buffer.duration) : "--:--"}</span>
@@ -4066,7 +4090,7 @@ export function AudioStudioClient({
                   {track && <div className="mt-3 grid grid-cols-[1fr_1fr_1fr] gap-2 rounded-sm border border-[#2c3541] bg-[#0b0f15] p-2">
                     {([["LOW", "lowGainDb"], ["MID", "midGainDb"], ["HIGH", "highGainDb"]] as const).map(([label, key]) => <label key={key} className="min-w-0 text-center"><span className="block font-mono text-[8px] tracking-wider text-[#8794a6]">{label}</span><input aria-label={`Deck ${deck} ${label} EQ`} type="range" min={-12} max={12} step={0.5} value={channel[key]} onChange={event => setChannelProcessing(previous => ({ ...previous, [track.id]: { ...DEFAULT_CHANNEL_PROCESSING, ...previous[track.id], eqEnabled: true, [key]: Number(event.target.value) } }))} className="studio-slider mt-1 w-full"/><span className="font-mono text-[8px] text-[#cbd5e1]">{channel[key].toFixed(1)} dB</span></label>)}
                   </div>}
-                  {track && <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2"><label className="min-w-0 text-[9px] text-[#8d99a9]">CHANNEL GAIN <input aria-label={`Deck ${deck} channel gain`} type="range" min={0} max={200} value={Math.round(track.volume * 100)} onChange={event => updateTrack(track.id, { volume: Number(event.target.value) / 100 })} className="studio-slider mt-1 w-full"/></label><span className="font-mono text-[10px] text-white">{track.volume > 0 ? (20 * Math.log10(track.volume)).toFixed(1) : "-∞"} dB</span></div>}
+                  {track && <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2"><label className="min-w-0 text-[9px] text-[#8d99a9]">CHANNEL GAIN <input aria-label={`Deck ${deck} channel gain`} type="range" min={0} max={200} value={Math.round(track.volume * 100)} onChange={event => updateDjDeckGain(track, Number(event.target.value) / 100)} className="studio-slider mt-1 w-full"/></label><span className="font-mono text-[10px] text-white">{track.volume > 0 ? (20 * Math.log10(track.volume)).toFixed(1) : "-∞"} dB</span></div>}
                 </div>
               );
             })}
@@ -4076,6 +4100,7 @@ export function AudioStudioClient({
                 {[{ label: "DECK A", track: tracks.find(item => item.id === djDeckAId) }, { label: "DECK B", track: tracks.find(item => item.id === djDeckBId) }].map(({ label, track }) => <div key={label} className="rounded-sm border border-[#303946] bg-[#141a22] p-2 text-center"><div className="font-mono text-[8px] text-[#8491a2]">{label}</div><div className="mt-1 truncate text-[10px] font-semibold text-white">{track?.name ?? "EMPTY"}</div><div className="mt-2 flex h-16 items-end justify-center gap-1">{[0,1].map(side => <div key={side} className="relative h-full w-3 overflow-hidden rounded-sm bg-[#080b10]"><span className="absolute bottom-0 left-0 right-0" style={{ height: `${Math.max(0, Math.min(100, (side === 0 ? (track ? trackLevels[track.id]?.left ?? 0 : 0) : (track ? trackLevels[track.id]?.right ?? 0 : 0)) * 100))}%`, background: label === "DECK A" ? "#e64d65" : "#4fdb58" }}/></div>)}</div></div>)}
               </div>
               <div className="w-full rounded-sm border border-[#303946] bg-[#141a22] p-2 text-center"><div className="font-mono text-[8px] tracking-widest text-[#8b97a8]">MASTER OUTPUT</div><div className="mt-1 text-[18px] font-bold text-white">{liveMetrics.peakDb.toFixed(1)} <span className="text-[9px] font-normal text-[#9aa6b8]">dBFS</span></div><div className={`mt-1 font-mono text-[9px] ${liveMetrics.clipping ? "text-[#ff6972]" : "text-[#66d6a0]"}`}>{liveMetrics.clipping ? "CLIPPING · CHECK LEVELS" : "SIGNAL NOMINAL"}</div><div className="mt-1 font-mono text-[8px] text-[#8793a3]">{liveMetrics.lufs.toFixed(1)} LUFS · {liveMetrics.phase.toFixed(2)} PHASE</div></div>
+              <div className="w-full rounded-sm border border-[#303946] bg-[#141a22] p-2"><div className="mb-1 flex items-center justify-between font-mono text-[8px] tracking-widest text-[#8b97a8]"><span>CROSSFADER · A / B</span><span>{djCrossfade === 0 ? "CENTER" : djCrossfade < 0 ? `A ${Math.round(-djCrossfade * 100)}%` : `B ${Math.round(djCrossfade * 100)}%`}</span></div><input aria-label="DJ crossfader A to B" type="range" min={-1} max={1} step={0.01} value={djCrossfade} onChange={event => applyDjCrossfade(Number(event.target.value))} className="studio-slider w-full"/><div className="flex justify-between font-mono text-[8px] text-[#778496]"><span>DECK A</span><span>CENTER</span><span>DECK B</span></div></div>
               <div className="grid w-full grid-cols-2 gap-2"><button type="button" onClick={() => void handleTogglePlay()} disabled={!tracks.length} className="h-9 rounded-sm border border-[#55c8ce] bg-[#36aeb5] font-mono text-[10px] font-bold text-[#071114] disabled:opacity-40">{playing ? "PAUSE MIX" : "PLAY MIX"}</button><button type="button" onClick={() => { stopPlayback(); setPlayhead(0); }} className="h-9 rounded-sm border border-[#3b4655] bg-[#202833] font-mono text-[10px] font-bold text-[#dce4ee]">STOP / RESET</button></div>
               <div className="w-full text-center font-mono text-[8px] leading-relaxed text-[#6f7c8d]">Deck focus, EQ and channel gain control the selected source channels. Transport controls the current multitrack mix.</div>
             </div>
