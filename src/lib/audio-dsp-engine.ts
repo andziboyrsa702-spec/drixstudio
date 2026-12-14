@@ -332,7 +332,8 @@ export function buildFxChain(
   input: AudioNode,
   slots: FxSlot[],
   startTime = 0,
-  modulationRoutes: FxModulationRoute[] = []
+  modulationRoutes: FxModulationRoute[] = [],
+  transientWorkletReady = false
 ): AudioNode {
   let current: AudioNode = input;
   const modulationTargets = new Map<string, AudioParam>();
@@ -544,7 +545,8 @@ export function buildFxChain(
       current = modGain;
     } else if (slot.type === "stereo_width") {
       // Mid-Side Stereo Width Processor (0% = Mono, 100% = Normal, 200% = Wide)
-      const width = Math.max(0, Math.min(2, (slot.param3 ?? 100) / 100));
+      const targetWidth = Math.max(0, Math.min(2, (slot.param3 ?? 100) / 100));
+      const width = 1 + (targetWidth - 1) * Math.max(0, Math.min(1, slot.mix));
       if (Math.abs(width - 1) > 0.02) {
         const splitter = ctx.createChannelSplitter(2);
         const merger = ctx.createChannelMerger(2);
@@ -621,9 +623,13 @@ export function buildFxChain(
       dry.connect(sum); wet.connect(sum);
       current = sum;
     } else if (slot.type === "spatial_3d") {
-      // True HRTF 3D Sound Direction Panner (Azimuth -180..+180 deg, Elevation/Distance)
+      // HRTF 3D direction with a real dry/wet blend.
       if (typeof ctx.createPanner === "function") {
+        const dry = ctx.createGain();
+        const wet = ctx.createGain();
+        const sum = ctx.createGain();
         const panner = ctx.createPanner();
+        slotMixTarget = wet.gain;
         panner.panningModel = "HRTF";
         panner.distanceModel = "inverse";
         const azRad = ((slot.param3 ?? 0) * Math.PI) / 180;
@@ -632,9 +638,37 @@ export function buildFxChain(
         panner.positionX.value = Math.sin(azRad) * radius;
         panner.positionY.value = elev;
         panner.positionZ.value = -Math.cos(azRad) * radius;
+        const mix = Math.max(0, Math.min(1, slot.mix));
+        dry.gain.value = 1 - mix;
+        wet.gain.value = mix;
+        current.connect(dry);
         current.connect(panner);
-        current = panner;
+        panner.connect(wet);
+        dry.connect(sum);
+        wet.connect(sum);
+        current = sum;
       }
+    } else if (slot.type === "transient" && transientWorkletReady && typeof AudioWorkletNode !== "undefined") {
+      const processor = new AudioWorkletNode(ctx as AudioContext, "drix-live-dsp", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        processorOptions: {
+          transient: {
+            enabled: true,
+            attackDb: (slot.param1 * 24) - 12,
+            sustainDb: (slot.param2 * 24) - 12,
+            attackMs: 2,
+            releaseMs: 120,
+            mix: Math.max(0, Math.min(1, slot.mix)),
+            parallelMix: slot.routingMode === "parallel"
+              ? Math.max(0, Math.min(1, slot.parallelMix ?? 0.5))
+              : 1
+          }
+        }
+      });
+      current.connect(processor);
+      current = processor;
     } else if (slot.type === "delay" || slot.type === "echo") {
       const dry = ctx.createGain();
       const wet = ctx.createGain();
