@@ -42,16 +42,11 @@ export async function POST(request: Request) {
     .from("projects").select("owner_id").eq("id", projectId).maybeSingle();
   if (projectError || !project) return NextResponse.json({ error: "Project not found or access denied." }, { status: 404 });
 
-  const deepgramKey = process.env.DEEPGRAM_API_KEY;
-  const openaiKey = process.env.OPENAI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
 
-  if (!deepgramKey && !openaiKey) {
+  if (!groqKey) {
     return NextResponse.json(
-      {
-        error:
-          "Cloud transcription provider is not configured. Set DEEPGRAM_API_KEY (recommended for speaker diarization) or OPENAI_API_KEY in your server environment, or import an .SRT/.VTT file directly.",
-        missingCredentials: ["DEEPGRAM_API_KEY", "OPENAI_API_KEY"]
-      },
+      { error: "Groq transcription is not configured. Add GROQ_API_KEY to your server environment.", missingCredentials: ["GROQ_API_KEY"] },
       { status: 503 }
     );
   }
@@ -103,44 +98,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (deepgramKey) {
-      const dgRes = await fetch(
-        "https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&diarize=true&utterances=true&punctuate=true",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Token ${deepgramKey}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ url: signed.signedUrl })
-        }
-      );
-      if (!dgRes.ok) {
-        const detail = (await dgRes.text()).slice(0, 300);
-        await releaseReservation();
-        return NextResponse.json({ error: `Deepgram error: ${detail}` }, { status: 502 });
-      }
-      const dgJson = (await dgRes.json()) as {
-        results?: {
-          utterances?: Array<{
-            start: number;
-            end: number;
-            speaker?: number;
-            transcript: string;
-          }>;
-        };
-      };
-      const utterances: Utterance[] = (dgJson.results?.utterances ?? []).map((u, i) => ({
-        id: `dg-${i}-${Date.now()}`,
-        start: Number(u.start.toFixed(2)),
-        end: Number(u.end.toFixed(2)),
-        speaker: typeof u.speaker === "number" ? `Speaker ${u.speaker + 1}` : "Speaker",
-        text: u.transcript.trim()
-      }));
-      return NextResponse.json({ provider: "deepgram", captions: utterances });
-    }
-
-    // Fallback: OpenAI Whisper API
     const mediaRes = await fetch(signed.signedUrl);
     if (!mediaRes.ok) {
       await releaseReservation();
@@ -149,30 +106,31 @@ export async function POST(request: Request) {
     const blob = await mediaRes.blob();
     const form = new FormData();
     form.append("file", blob, asset.original_filename || "audio.mp4");
-    form.append("model", "whisper-1");
+    form.append("model", process.env.GROQ_TRANSCRIPTION_MODEL || "whisper-large-v3-turbo");
     form.append("response_format", "verbose_json");
+    form.append("timestamp_granularities[]", "segment");
 
-    const oaiRes = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+    const groqRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
       method: "POST",
-      headers: { Authorization: `Bearer ${openaiKey}` },
+      headers: { Authorization: `Bearer ${groqKey}` },
       body: form
     });
-    if (!oaiRes.ok) {
-      const detail = (await oaiRes.text()).slice(0, 300);
+    if (!groqRes.ok) {
+      const detail = (await groqRes.text()).slice(0, 300);
       await releaseReservation();
-      return NextResponse.json({ error: `OpenAI Whisper error: ${detail}` }, { status: 502 });
+      return NextResponse.json({ error: `Groq transcription error: ${detail}` }, { status: 502 });
     }
-    const oaiJson = (await oaiRes.json()) as {
+    const groqJson = await groqRes.json() as {
       segments?: Array<{ start: number; end: number; text: string }>;
     };
-    const captions: Utterance[] = (oaiJson.segments ?? []).map((s, i) => ({
-      id: `oai-${i}-${Date.now()}`,
-      start: Number(s.start.toFixed(2)),
-      end: Number(s.end.toFixed(2)),
+    const captions: Utterance[] = (groqJson.segments ?? []).map((segment, i) => ({
+      id: `groq-${i}-${Date.now()}`,
+      start: Number(segment.start.toFixed(2)),
+      end: Number(segment.end.toFixed(2)),
       speaker: "Speaker",
-      text: s.text.trim()
+      text: segment.text.trim()
     }));
-    return NextResponse.json({ provider: "openai", captions });
+    return NextResponse.json({ provider: "groq", model: process.env.GROQ_TRANSCRIPTION_MODEL || "whisper-large-v3-turbo", captions });
   } catch (err) {
     await releaseReservation();
     return NextResponse.json(
