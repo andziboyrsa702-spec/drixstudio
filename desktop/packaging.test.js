@@ -35,7 +35,7 @@ test("automatic main-branch desktop release publishes an NSIS installer for elec
   assert.match(workflow, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
   assert.match(workflow, /npm --prefix desktop run dist:win-release/);
   assert.match(workflow, /1000 \+ \[int\]\$env:GITHUB_RUN_NUMBER/);
-  assert.match(workflow, /git tag -a \\$tag/);
-  assert.match(workflow, /git push origin \\$tag/);
-  assert.match(workflow, /Release tag \\$tag already points to a different commit/);
+  assert.ok(workflow.includes("git tag -a $tag"));
+  assert.ok(workflow.includes("git push origin $tag"));
+  assert.ok(workflow.includes("Release tag $tag already points to a different commit"));
 });
