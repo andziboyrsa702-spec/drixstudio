@@ -19,7 +19,8 @@
     "dist:all": "npm run build:audio-engine:win && electron-builder --win portable nsis --mac dmg zip --linux AppImage deb",
     "build:audio-engine:win": "cmake -S native/audio-engine -B native/audio-engine/build -A x64 -DDRIX_ENABLE_WASAPI=ON -DDRIX_ENABLE_ASIO=OFF && cmake --build native/audio-engine/build --config Release",
     "build:audio-engine:win:asio": "cmake -S native/audio-engine -B native/audio-engine/build-asio -A x64 -DDRIX_ENABLE_WASAPI=ON -DDRIX_ENABLE_ASIO=ON && cmake --build native/audio-engine/build-asio --config Release",
-    "dist:win:asio": "npm run build:audio-engine:win:asio && electron-builder --win portable --x64"
+    "dist:win:asio": "npm run build:audio-engine:win:asio && electron-builder --win portable --x64",
+    "dist:win-release": "npm run build:audio-engine:win && electron-builder --win nsis --x64 --publish always"
   },
   "devDependencies": {
     "electron": "^35.1.5",
