@@ -102,6 +102,7 @@ import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
 import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
 import { detectVideoScenes, type VideoSceneAnalysis } from "@/lib/video-intelligence";
+import { analyzeEditorialIntelligence, type IntelligenceReport } from "@/lib/video-intelligence-pro";
 
 type EditorAsset = {
   id: string;
@@ -267,6 +268,7 @@ export function VideoEditor({
   const [sceneAnalysisClipId, setSceneAnalysisClipId] = useState("");
   const [sceneScanBusy, setSceneScanBusy] = useState(false);
   const [sceneScanError, setSceneScanError] = useState("");
+  const [intelligenceReport, setIntelligenceReport] = useState<IntelligenceReport | null>(null);
   const [reframeTarget, setReframeTarget] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [safeGuides, setSafeGuides] = useState(false);
@@ -1105,7 +1107,21 @@ export function VideoEditor({
     try {
       const result = await detectVideoScenes(selected.url, { sampleInterval: 0.5, threshold: 0.42, minSceneDuration: 1.2 });
       setSceneAnalysis(result);
-      setStatus(`Scene analysis complete · ${result.cuts.length} candidate cuts`);
+      const measuredLuma = result.samples.length ? result.samples.reduce((sum, frame) => sum + frame.meanLuma, 0) / result.samples.length : 0;
+      const measuredContrast = result.samples.length ? result.samples.reduce((sum, frame) => sum + frame.contrast, 0) / result.samples.length : 0;
+      setIntelligenceReport(analyzeEditorialIntelligence({
+        frames: result.samples,
+        captions: captions.map(cue => ({ start: cue.start, end: cue.end, text: cue.text })),
+        clips: [{
+          id: selected.id,
+          name: selected.name,
+          startTime: selected.startTime,
+          duration: Math.max(0, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)),
+          meanLuma: measuredLuma,
+          contrast: measuredContrast
+        }]
+      }));
+      setStatus(`Scene analysis complete · ${result.cuts.length} candidate cuts · intelligence report ready`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Scene analysis failed.";
       setSceneScanError(message);
@@ -5245,6 +5261,57 @@ export function VideoEditor({
                   )}
                 </section>
 
+                {intelligenceReport && sceneAnalysisClipId === selected?.id && (
+                  <section className="space-y-3 rounded-md border border-[#3b4b61] bg-[#151c27] p-3">
+                    <div>
+                      <h3 className="text-[13px] font-semibold text-white">DRIX Editorial Intelligence · 10 systems</h3>
+                      <p className="mt-1 text-[10.5px] leading-relaxed text-[#929cab]">Measured frame findings and capability status. Assistive scores are not a substitute for trained semantic, optical-flow or segmentation models.</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded bg-[#10151c] p-2">
+                        <div className="text-[9px] uppercase text-[#7f8b9d]">Director quality score</div>
+                        <div className="mt-1 font-mono text-xl text-white">{intelligenceReport.directorScore}/100</div>
+                      </div>
+                      <div className="rounded bg-[#10151c] p-2">
+                        <div className="text-[9px] uppercase text-[#7f8b9d]">Motion variation</div>
+                        <div className="mt-1 text-[12px] font-semibold capitalize text-white">{intelligenceReport.motionProfile.stability}</div>
+                      </div>
+                    </div>
+                    {intelligenceReport.frameDna && (
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        <div className="rounded bg-[#10151c] p-2"><div className="text-[9px] text-[#8290a3]">Mean luma</div><div className="font-mono text-[11px] text-white">{intelligenceReport.frameDna.meanLuma.toFixed(3)}</div></div>
+                        <div className="rounded bg-[#10151c] p-2"><div className="text-[9px] text-[#8290a3]">Contrast</div><div className="font-mono text-[11px] text-white">{intelligenceReport.frameDna.contrast.toFixed(3)}</div></div>
+                        <div className="rounded bg-[#10151c] p-2"><div className="text-[9px] text-[#8290a3]">Clipped</div><div className="font-mono text-[11px] text-white">{intelligenceReport.frameDna.clippedPercent.toFixed(1)}%</div></div>
+                      </div>
+                    )}
+                    {intelligenceReport.findings.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-[#aab8ca]">Review findings</div>
+                        {intelligenceReport.findings.slice(0, 8).map(finding => (
+                          <div key={finding.id} className="rounded border border-[#303a49] bg-[#10151c] p-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10.5px] font-medium text-white">{finding.title}</span>
+                              <span className="text-[9px] uppercase text-[#8fa8c6]">{finding.severity}</span>
+                            </div>
+                            <p className="mt-1 text-[10px] leading-relaxed text-[#929cab]">{finding.detail}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#aab8ca]">Feature implementation status</div>
+                      {intelligenceReport.capabilityStatus.map(item => (
+                        <div key={item.name} className="flex items-start gap-2 rounded bg-[#10151c] px-2 py-1.5">
+                          <span className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.status === "active" ? "bg-[#58c58b]" : item.status === "assistive" ? "bg-[#d5ad59]" : "bg-[#77869b]"}`} />
+                          <div className="min-w-0">
+                            <div className="text-[10.5px] font-medium text-[#e0e7f0]">{item.name}</div>
+                            <div className="text-[9.5px] leading-relaxed text-[#8995a5]">{item.detail}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
                   <div>
                     <h3 className="text-[13px] font-semibold text-white">Precision slip & roll editing</h3>
