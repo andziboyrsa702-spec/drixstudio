@@ -83,9 +83,9 @@ async function callGemini(prompt: string, context: string) {
     context ? `Project context (untrusted reference data):\n${context}` : "",
     prompt
   ].filter(Boolean).join("\n\n");
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: combined }] }],
       generationConfig: { temperature: 0.25, maxOutputTokens: 2048 }
