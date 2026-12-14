@@ -60,6 +60,7 @@ import {
   EQ_PRESETS,
   measureAudioMetrics,
   measureStereoMeter,
+  normalizeEqBands,
   type EqBandConfig,
   type ExportSampleRate,
   type FxSlot,
@@ -624,7 +625,7 @@ export function AudioStudioClient({
       if (saved.trackAutomation) setTrackAutomation(saved.trackAutomation);
       if (saved.sidechainSettings) setSidechainSettings(saved.sidechainSettings);
       if (saved.auxReturnSettings) setAuxReturnSettings({ ...DEFAULT_AUX_RETURNS, ...saved.auxReturnSettings });
-      if (saved.eqBands?.length) setEqBands(saved.eqBands);
+      if (saved.eqBands?.length) setEqBands(normalizeEqBands(saved.eqBands));
       if (saved.activeEqPreset) setActiveEqPreset(saved.activeEqPreset);
       if (typeof saved.eqBypass === "boolean") setEqBypass(saved.eqBypass);
       if (saved.soloEqBandId) setSoloEqBandId(saved.soloEqBandId);
@@ -3046,7 +3047,7 @@ export function AudioStudioClient({
                       type="button"
                       onClick={() => {
                         setActiveEqPreset(cp.name);
-                        setEqBands(cp.eqBands.map(b => ({ ...b })));
+                        setEqBands(normalizeEqBands(cp.eqBands));
                         setFxRack(cp.fxRack.map(f => ({ ...f })));
                         setDynamics({ ...cp.dynamics });
                         setStatus(`Loaded custom preset "${cp.name}"`);
