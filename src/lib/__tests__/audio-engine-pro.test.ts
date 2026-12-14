@@ -214,3 +214,100 @@ test("FX modulation matrix connects LFO, envelope and audio sources to real FX p
   assert.ok(started.every(time => time === 3.5));
   assert.ok(connections >= 15); // Includes the parallel dry/wet split and all modulation links.
 });
+
+
+test("every declared FX module builds a connected processing graph", () => {
+  let connections = 0;
+  let starts = 0;
+  const parameter = () => ({
+    value: 0,
+    setValueAtTime: () => undefined,
+    linearRampToValueAtTime: () => undefined,
+    setTargetAtTime: () => undefined,
+    cancelScheduledValues: () => undefined
+  });
+  const node = () => ({
+    gain: parameter(), delayTime: parameter(), frequency: parameter(), pan: parameter(),
+    Q: parameter(), positionX: parameter(), positionY: parameter(), positionZ: parameter(),
+    offset: parameter(), type: "lowpass", panningModel: "equalpower", distanceModel: "inverse",
+    refDistance: 1, maxDistance: 10000, rolloffFactor: 1, curve: null, oversample: "none",
+    connect: () => { connections++; },
+    start: () => { starts++; }
+  });
+  const context = {
+    sampleRate: 48000,
+    createGain: node,
+    createDelay: node,
+    createOscillator: node,
+    createStereoPanner: node,
+    createBiquadFilter: node,
+    createWaveShaper: node,
+    createConvolver: () => ({ ...node(), buffer: null }),
+    createPanner: node,
+    createChannelSplitter: node,
+    createChannelMerger: node,
+    createConstantSource: node,
+    createBuffer: (_channels: number, length: number) => ({
+      getChannelData: () => new Float32Array(length)
+    })
+  } as unknown as BaseAudioContext;
+  const source = node() as unknown as AudioNode;
+  const types: FxSlot["type"][] = [
+    "reverb", "convolution", "delay", "echo", "chorus", "flanger", "phaser",
+    "saturation", "distortion", "exciter", "stereo_width", "spatial_3d",
+    "spectral_orbit", "vibrato", "micro_pitch", "tremolo", "transient"
+  ];
+  const fakeWorklet = class {
+    connect() { connections++; }
+    constructor(_ctx: BaseAudioContext, _name: string, _options: unknown) {}
+  };
+  const globalBag = globalThis as unknown as Record<string, unknown>;
+  const previousWorklet = globalBag.AudioWorkletNode;
+  globalBag.AudioWorkletNode = fakeWorklet;
+  try {
+    for (const type of types) {
+      const before = connections;
+      const slot: FxSlot = {
+        id: type, type, label: type, enabled: true, mix: 0.65,
+        param1: 0.45, param2: 0.6, param3: type === "stereo_width" ? 180 : 35
+      };
+      const output = buildFxChain(context, source, [slot], 0, [], true);
+      assert.ok(output, `missing output for ${type}`);
+      assert.ok(connections > before, `${type} did not connect any processing nodes`);
+    }
+  } finally {
+    if (previousWorklet === undefined) delete globalBag.AudioWorkletNode;
+    else globalBag.AudioWorkletNode = previousWorklet;
+  }
+  assert.ok(starts >= 10, "modulated effects should start their LFO or modulation sources");
+});
+
+test("stereo width and 3D spatial effects honor their wet mix", () => {
+  let gainNodes = 0;
+  const param = () => ({ value: 0 });
+  const makeNode = () => ({
+    gain: param(), delayTime: param(), frequency: param(), pan: param(),
+    positionX: param(), positionY: param(), positionZ: param(),
+    connect: () => undefined, start: () => undefined
+  });
+  const context = {
+    sampleRate: 48000,
+    createGain: () => { gainNodes++; return makeNode(); },
+    createChannelSplitter: makeNode,
+    createChannelMerger: makeNode,
+    createPanner: () => ({ ...makeNode(), panningModel: "", distanceModel: "" })
+  } as unknown as BaseAudioContext;
+  const source = makeNode() as unknown as AudioNode;
+  const beforeWidth = gainNodes;
+  buildFxChain(context, source, [{
+    id: "width", type: "stereo_width", label: "Width", enabled: true,
+    mix: 0.5, param1: 0.5, param2: 0.5, param3: 200
+  }]);
+  assert.ok(gainNodes > beforeWidth, "stereo width should create a blended processing path");
+  const beforeSpatial = gainNodes;
+  buildFxChain(context, source, [{
+    id: "spatial", type: "spatial_3d", label: "Spatial", enabled: true,
+    mix: 0.5, param1: 0.5, param2: 0.5, param3: 90
+  }]);
+  assert.ok(gainNodes >= beforeSpatial + 3, "3D panning should have dry, wet and sum gain stages");
+});
