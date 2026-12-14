@@ -1,3 +1,4 @@
+import { processMasterTone, processMasterCompressor, processMasterSaturation, processMasterWidth, processMasterLimiter } from "./mastering-suite.js";
 export type MasterHardwareAlgorithm="eq"|"compressor"|"saturation"|"width"|"limiter"|"softclip";
 export type MasterHardwarePlugin={id:string;name:string;family:string;algorithm:MasterHardwareAlgorithm;description:string;skin:"ivory"|"graphite"|"bronze"|"blue"};
 export type MasterHardwareSlot={id:string;pluginId:string;enabled:boolean;amount:number;outputDb:number};
