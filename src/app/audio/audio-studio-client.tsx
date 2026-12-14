@@ -1036,7 +1036,7 @@ export function AudioStudioClient({
   }
 
   /**
-   * Builds the full professional signal path (Cleanup -> 6-band EQ -> Dynamics -> FX Chain -> Master Bus)
+   * Builds the full professional signal path (Cleanup -> 7-band EQ -> Dynamics -> FX Chain -> Master Bus)
    * on either live AudioContext or OfflineAudioContext.
    */
   const buildProcessingGraph = useCallback(
@@ -1140,7 +1140,7 @@ export function AudioStudioClient({
         node = formant;
       }
 
-      // 2. 6-Band Parametric Equalizer
+      // 2. 7-Band Parametric Equalizer
       for (const band of eqBands) {
         if (!band.enabled || eqBypass || (soloEqBandId && band.id !== soloEqBandId)) continue;
         const stages = (band.type === "highpass" || band.type === "lowpass") ? Math.max(1, Math.min(3, Math.round((band.slope ?? 12) / 12))) : 1;
@@ -2983,7 +2983,7 @@ export function AudioStudioClient({
         </div>
 
         <div className="p-4">
-          {/* TAB 1: 6-BAND PARAMETRIC EQ + REAL-TIME SPECTRUM RTA */}
+          {/* TAB 1: 7-BAND PARAMETRIC EQ + REAL-TIME SPECTRUM RTA */}
           {rackTab === "eq" && (
             <div className="space-y-4">
               <section className="studio-card space-y-3 rounded-md border border-[#2c4b61] bg-[#0c1824] p-3.5" aria-label="Dynamic EQ Matrix">
