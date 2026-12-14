@@ -43,6 +43,7 @@ These items must remain labelled as gaps until their full implementation and acc
 ## New implementation in this increment
 
 - Added `src/lib/video-intelligence.ts` with a browser-side video frame sampler, luminance histogram scene-change detector and sampled exposure/clipping measurements.
+- Frame metadata/seek listeners are registered before load/seek operations to avoid missing fast media events; timeouts and decoder errors return actionable UI errors.
 - Added a Pro Tools inspector tab to the existing Video Editor.
 - Added a reviewable scene-boundary list and an action that splits the selected clip at detected source-time boundaries while preserving its clip settings and timeline placement.
 - Added centered aspect-ratio crop presets for the selected clip.
