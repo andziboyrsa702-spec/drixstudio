@@ -33,6 +33,7 @@ export default function CookiesPage() {
         <footer className="flex gap-4 border-t border-[#2a313f] pt-6 text-[12.5px] text-[#888888]">
           <Link href="/legal/terms" className="hover:text-white">Terms &amp; Conditions</Link>
           <Link href="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
+          <Link href="/legal/policies" className="text-[#e47b83] hover:text-white">Full Policy Centre</Link>
         </footer>
       </div>
     </main>
