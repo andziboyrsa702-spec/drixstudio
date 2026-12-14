@@ -64,6 +64,15 @@ export type EqBandConfig = {
   slope?: 12 | 24 | 36;
 };
 
+/** Preserve older saved sessions while adding any EQ bands introduced by newer versions. */
+export function normalizeEqBands(bands: EqBandConfig[]): EqBandConfig[] {
+  const normalized = bands.map(band => ({ ...band }));
+  for (const defaultBand of DEFAULT_EQ_BANDS) {
+    if (!normalized.some(band => band.id === defaultBand.id)) normalized.push({ ...defaultBand });
+  }
+  return normalized;
+}
+
 export const DEFAULT_EQ_BANDS: EqBandConfig[] = [
   { id: "hpf", label: "HPF", type: "highpass", freq: 80, gain: 0, q: 0.71, enabled: false, slope: 12 },
   { id: "low_shelf", label: "Low Shelf", type: "lowshelf", freq: 140, gain: 0, q: 0.71, enabled: false },
