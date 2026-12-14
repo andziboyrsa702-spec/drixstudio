@@ -86,8 +86,9 @@ export async function detectVideoScenes(
   video.playsInline = true;
   video.src = url;
   try {
+    const metadataReady = waitForEvent(video, "loadedmetadata");
     video.load();
-    await waitForEvent(video, "loadedmetadata");
+    await metadataReady;
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     if (duration < 0.5 || video.videoWidth < 2 || video.videoHeight < 2) {
       throw new Error("This clip is too short or has no readable video frames.");
@@ -102,8 +103,9 @@ export async function detectVideoScenes(
     let previousHistogram: number[] | null = null;
     let lastCut = 0;
     for (let time = 0.1; time < duration - 0.05; time += sampleInterval) {
+      const frameReady = waitForEvent(video, "seeked");
       video.currentTime = time;
-      await waitForEvent(video, "seeked");
+      await frameReady;
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const metrics = frameMetrics(context.getImageData(0, 0, canvas.width, canvas.height).data);
       const sceneChange = previousHistogram ? histogramDistance(previousHistogram, metrics.histogram) : 0;
