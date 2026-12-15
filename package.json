@@ -14,8 +14,7 @@
     "desktop:prepare": "node desktop/scripts/prepare-standalone.js",
     "desktop:package": "npm run build && npm run desktop:prepare && npm --prefix desktop run dist:win",
     "desktop:release:win": "npm run build && npm run desktop:prepare && npm --prefix desktop run dist:win-installer",
-    "dev:marketing": "node scripts/run-marketing-dev.mjs",
-    "start:marketing": "next start --port 4001"
+    "dev:marketing": "node scripts/run-marketing-dev.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

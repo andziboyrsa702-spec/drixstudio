@@ -49,48 +49,17 @@ Professional video editing, podcast production, audio engineering, short-form re
 - **Large media uploads:** TUS resumable uploads are already integrated for files at or above 18 MB, with a 2 GB per-file limit. Larger cinema originals need a separately designed multipart/object-storage workflow.
 
 
-## Run the web app and marketing site on separate ports
 
-Both sites live in this same repository and share the same Next.js build.
+## Developer-only marketing preview
 
-### Development
+DRIX STUDIO is distributed as a desktop application. The Next.js renderer runs locally inside the Electron desktop app; it is not a customer-facing browser product.
 
-Open two terminals:
-
-```bash
-npm run dev
-```
-
-The application runs at http://localhost:4000.
-
-In the second terminal:
+The separate marketing preview server is for local developer review only:
 
 ```bash
 npm run dev:marketing
 ```
 
-The public marketing website runs at http://localhost:4001.
+Open http://localhost:4001 on the developer machine. Do not publish or deploy this preview as a browser-based studio.
 
-### Production
-
-Build once:
-
-```bash
-npm run build
-```
-
-Then run the two servers in separate terminals:
-
-```bash
-npm run start
-```
-
-Application: http://localhost:4000
-
-```bash
-npm run start:marketing
-```
-
-Marketing website: http://localhost:4001
-
-The marketing port always serves the public landing page at `/`, including when a signed-in user visits it. The application port retains the authenticated dashboard behavior.
+The desktop application remains the customer product and is built with the desktop packaging scripts above.
