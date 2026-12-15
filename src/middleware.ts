@@ -5,8 +5,13 @@ export async function middleware(request: NextRequest) {
   const forwardedHeaders = new Headers(request.headers);
   if (request.nextUrl.port === "4001") {
     forwardedHeaders.set("x-drix-site-mode", "marketing");
+    forwardedHeaders.delete("x-drix-app-mode");
+  } else if (request.nextUrl.port === "4000") {
+    forwardedHeaders.delete("x-drix-site-mode");
+    forwardedHeaders.set("x-drix-app-mode", "desktop");
   } else {
     forwardedHeaders.delete("x-drix-site-mode");
+    forwardedHeaders.delete("x-drix-app-mode");
   }
   return updateSession(request, forwardedHeaders);
 }
