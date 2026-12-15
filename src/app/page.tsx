@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -227,6 +228,7 @@ export default async function HomePage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
+    if (requestHeaders.get("x-drix-app-mode") === "desktop") redirect("/login");
     return <PublicStudioLanding />;
   }
 

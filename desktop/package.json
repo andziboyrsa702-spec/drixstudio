@@ -122,14 +122,18 @@
         "dmg",
         "zip"
       ],
-      "category": "public.app-category.video"
+      "category": "public.app-category.video",
+      "icon": "build/icons/icon.icns",
+      "artifactName": "DRIX-STUDIO-${version}-mac-${arch}.${ext}"
     },
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "category": "AudioVideo"
+      "category": "AudioVideo",
+      "icon": "icon.png",
+      "artifactName": "DRIX-STUDIO-${version}-linux-${arch}.${ext}"
     }
   },
   "dependencies": {
