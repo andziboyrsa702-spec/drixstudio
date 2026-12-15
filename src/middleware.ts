@@ -7,7 +7,7 @@ export async function middleware(request: NextRequest) {
     forwardedHeaders.set("x-drix-site-mode", "marketing");
     forwardedHeaders.delete("x-drix-app-mode");
   } else if (request.nextUrl.port) {
-    // Dedicated local workspace ports: web app (3000) and isolated desktop app (43110+).
+    // Dedicated local workspace ports: web app (4003) and isolated desktop app (43110+).
     forwardedHeaders.delete("x-drix-site-mode");
     forwardedHeaders.set("x-drix-app-mode", "desktop");
   } else {
