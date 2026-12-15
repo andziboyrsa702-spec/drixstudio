@@ -36,122 +36,49 @@ type RenderJobRow = {
 function ProductWindow({ mode }: { mode: "video" | "audio" | "podcast" }) {
   const isVideo = mode === "video";
   const isAudio = mode === "audio";
-  const title = isVideo ? "VIDEO EDITOR" : isAudio ? "AUDIO ENGINEERING" : "PODCAST STUDIO";
+  const title = isVideo ? "DESKTOP WORKSPACE" : isAudio ? "AUDIO ENGINEERING · MIXING" : "PODCAST STUDIO";
+  const screenshot = isVideo
+    ? "/screenshots/workspace-overview.webp"
+    : isAudio
+      ? "/screenshots/audio-mixing.webp"
+      : null;
+
+  if (!screenshot) {
+    return (
+      <div className="flex min-h-[300px] flex-col justify-center rounded-xl border border-[#3a404b] bg-[#101216] p-8 shadow-[0_30px_100px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center gap-3">
+          <img src="/brand/drix-studio-icon.png" alt="" width={28} height={28} />
+          <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#e7e9ed]">DRIX STUDIO / PODCAST STUDIO</span>
+        </div>
+        <h4 className="mt-8 text-2xl font-semibold tracking-tight text-white">Podcast production, inside the desktop suite.</h4>
+        <p className="mt-3 max-w-lg text-sm leading-6 text-[#9ba3af]">Multi-camera conversations, angle switching, split and picture-in-picture layouts, and production handoff. A genuine Podcast Studio screen capture will be added when one is supplied.</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="overflow-hidden rounded-xl border border-[#3a404b] bg-[#101216] shadow-[0_30px_100px_rgba(0,0,0,0.65)]">
+    <figure className="overflow-hidden rounded-xl border border-[#3a404b] bg-[#101216] shadow-[0_30px_100px_rgba(0,0,0,0.65)]">
       <div className="flex h-10 items-center justify-between border-b border-[#2b303a] bg-[#171a20] px-4">
         <div className="flex items-center gap-2">
           <img src="/brand/drix-studio-icon.png" alt="" width={18} height={18} />
           <span className="font-mono text-[9px] font-bold tracking-[0.2em] text-[#e7e9ed]">DRIX STUDIO</span>
           <span className="hidden text-[9px] text-[#687180] sm:inline">/ {title}</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#ed1c2b]" />
-          <span className="h-2 w-2 rounded-full bg-[#525966]" />
-          <span className="h-2 w-2 rounded-full bg-[#525966]" />
-        </div>
+        <span className="font-mono text-[8px] tracking-[0.12em] text-[#8992a0]">REAL INTERFACE CAPTURE</span>
       </div>
-      {isVideo ? (
-        <div className="grid min-h-[310px] grid-cols-[minmax(0,1fr)_145px] sm:grid-cols-[minmax(0,1fr)_190px]">
-          <div className="flex min-w-0 flex-col border-r border-[#2b303a]">
-            <div className="flex h-8 items-center justify-between border-b border-[#272d37] px-3 font-mono text-[8px] text-[#778191]">
-              <span>PROGRAM MONITOR</span><span>3840 × 2160 · 25 FPS</span>
-            </div>
-            <div className="relative flex min-h-[190px] flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_55%_38%,#55545a_0%,#282b31_38%,#0b0d11_78%)] p-5">
-              <div className="absolute inset-x-[16%] bottom-0 h-[65%] rounded-t-[48%] bg-gradient-to-b from-[#62646a] to-[#202329] opacity-70 blur-[1px]" />
-              <div className="absolute bottom-[12%] left-[22%] h-[52%] w-[22%] rounded-t-[45%] bg-gradient-to-b from-[#85858a] to-[#292c32]" />
-              <div className="absolute bottom-[12%] right-[20%] h-[58%] w-[24%] rounded-t-[48%] bg-gradient-to-b from-[#777980] to-[#252830]" />
-              <div className="absolute inset-4 border border-white/15" />
-              <div className="absolute bottom-7 left-7 border-l-2 border-[#ed1c2b] bg-black/60 px-3 py-2">
-                <div className="text-[8px] font-semibold tracking-[0.18em] text-white">INTERVIEW SEQUENCE</div>
-                <div className="mt-1 text-[7px] text-white/60">CAM 01 · PRIMARY ANGLE</div>
-              </div>
-              <span className="absolute right-5 top-5 rounded-sm border border-white/20 bg-black/40 px-2 py-1 font-mono text-[8px] text-white/70">SAFE TITLE</span>
-            </div>
-            <div className="flex h-8 items-center justify-between border-y border-[#2b303a] bg-[#171a20] px-3 font-mono text-[8px] text-[#8992a0]">
-              <span>00:01:24:12</span><span className="text-[#ed1c2b]">● PLAYBACK</span><span>FIT 100%</span>
-            </div>
-            <div className="space-y-2 bg-[#0d0f13] p-3">
-              <div className="flex items-center justify-between font-mono text-[8px] text-[#7e8795]"><span>SEQUENCE TIMELINE</span><span>V2 · V1 · A1 · A2 · CC</span></div>
-              {[
-                { label: "V2", width: "62%", color: "from-[#87424a] to-[#49252c]" },
-                { label: "V1", width: "88%", color: "from-[#536b85] to-[#293a4e]" },
-                { label: "A1", width: "76%", color: "from-[#3f7a69] to-[#234b41]" },
-                { label: "A2", width: "45%", color: "from-[#7b6b45] to-[#4a3c27]" }
-              ].map(track => (
-                <div key={track.label} className="flex h-5 items-center gap-2">
-                  <span className="w-4 font-mono text-[8px] text-[#737d8b]">{track.label}</span>
-                  <div className="relative h-full flex-1 rounded-sm bg-[#171b22]">
-                    <div style={{ width: track.width }} className={`h-full rounded-sm border border-white/10 bg-gradient-to-r ${track.color}`} />
-                    <div className="absolute left-[38%] top-0 h-full w-px bg-[#ed1c2b] shadow-[0_0_8px_#ed1c2b]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <aside className="space-y-3 bg-[#171a20] p-3">
-            <div className="font-mono text-[8px] tracking-wider text-[#8b95a4]">MEDIA POOL</div>
-            {["CAM_A001.MP4", "BROLL_04.MOV", "VOICE_TAKE.wav", "LOGO_ALPHA.png"].map((name, i) => (
-              <div key={name} className="flex items-center gap-2 rounded border border-[#2a303a] bg-[#20242c] p-2">
-                <span className={`h-7 w-8 rounded-sm ${i === 3 ? "bg-[#321b20]" : "bg-gradient-to-br from-[#59616c] to-[#252b34]"}`} />
-                <span className="truncate font-mono text-[7px] text-[#aab1bc]">{name}</span>
-              </div>
-            ))}
-            <div className="mt-4 border-t border-[#303641] pt-3">
-              <div className="font-mono text-[8px] text-[#8992a0]">TRANSFORM</div>
-              {["Scale", "Position X", "Position Y"].map((name, i) => (
-                <div key={name} className="mt-3">
-                  <div className="mb-1 flex justify-between text-[7px] text-[#87909d]"><span>{name}</span><span>{i === 0 ? "100%" : "0.0"}</span></div>
-                  <div className="h-1 rounded bg-[#090a0d]"><div className="h-full rounded bg-[#c91522]" style={{ width: i === 0 ? "58%" : "50%" }} /></div>
-                </div>
-              ))}
-            </div>
-          </aside>
-        </div>
-      ) : isAudio ? (
-        <div className="grid min-h-[310px] grid-cols-1 gap-0 md:grid-cols-[1fr_190px]">
-          <div className="border-b border-[#2b303a] p-3 md:border-b-0 md:border-r">
-            <div className="mb-2 flex items-center justify-between font-mono text-[8px] text-[#8992a0]"><span>PARAMETRIC EQ · REAL-TIME ANALYSER</span><span>48 kHz</span></div>
-            <div className="relative h-[190px] overflow-hidden rounded border border-[#303744] bg-[#080a0d]">
-              <svg viewBox="0 0 600 190" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-                {Array.from({ length: 11 }).map((_, i) => <line key={`v${i}`} x1={i * 60} y1="0" x2={i * 60} y2="190" stroke="#303744" strokeWidth="1" />)}
-                {Array.from({ length: 7 }).map((_, i) => <line key={`h${i}`} x1="0" y1={i * 31} x2="600" y2={i * 31} stroke="#303744" strokeWidth="1" />)}
-                <path d="M0 148 C35 148 42 142 68 138 S105 120 132 132 S170 118 195 112 S232 84 258 105 S298 126 325 90 S360 55 388 82 S420 118 450 88 S492 70 520 82 S560 112 600 93" fill="none" stroke="#ed1c2b" strokeWidth="3" />
-                <path d="M0 160 C45 152 50 146 90 148 S150 138 180 144 S235 122 270 134 S325 115 355 126 S420 108 455 125 S520 112 600 119 L600 190 L0 190Z" fill="url(#spectrumFill)" opacity=".45" />
-                <defs><linearGradient id="spectrumFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ed1c2b" stopOpacity=".5"/><stop offset="1" stopColor="#ed1c2b" stopOpacity="0"/></linearGradient></defs>
-                {[80, 185, 280, 375, 470].map((x, i) => <circle key={x} cx={x} cy={[132, 111, 103, 76, 88][i]} r="5" fill="#f5f6f8" stroke="#ed1c2b" strokeWidth="2" />)}
-              </svg>
-              <div className="absolute bottom-2 left-3 right-3 flex justify-between font-mono text-[7px] text-[#737d8b]"><span>20 Hz</span><span>100 Hz</span><span>1 kHz</span><span>10 kHz</span><span>20 kHz</span></div>
-            </div>
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              {["LOW","LOW MID","HIGH MID","HIGH"].map((band,i) => <div key={band} className="rounded border border-[#303744] bg-[#171a20] p-2"><div className="font-mono text-[7px] text-[#7d8796]">{band}</div><div className="mt-2 h-12 rounded-sm bg-[#0b0d11] p-1"><div className="mx-auto h-full w-3 rounded-sm border border-[#626b79] bg-gradient-to-b from-[#69717e] to-[#292e36]" /></div><div className="mt-1 text-center font-mono text-[8px] text-[#e1e4e9]">{["+1.2","-0.8","+2.1","-0.3"][i]} dB</div></div>)}
-            </div>
-          </div>
-          <aside className="grid grid-cols-2 gap-2 p-3 md:grid-cols-1">
-            {["INPUT","COMPRESSOR","STEREO","OUTPUT"].map((label,i) => <div key={label} className="rounded border border-[#303744] bg-gradient-to-b from-[#252a33] to-[#14171c] p-3 shadow-inner"><div className="font-mono text-[8px] tracking-widest text-[#9ca5b2]">{label}</div><div className="mt-2 flex items-center gap-2"><div className="h-7 w-7 rounded-full border-[3px] border-[#656d79] bg-[radial-gradient(circle_at_35%_30%,#858d98,#20242b_65%)] shadow-[0_3px_5px_#050607]" /><div className="min-w-0"><div className="font-mono text-[9px] text-white">{["-12.4 dB","3.0:1","120%","-0.2 dB"][i]}</div><div className="mt-1 h-1 w-16 rounded bg-[#090a0d]"><div className="h-full rounded bg-[#ed1c2b]" style={{width:[ "56%","68%","73%","48%"][i]}} /></div></div></div></div>)}
-          </aside>
-        </div>
-      ) : (
-        <div className="grid min-h-[310px] grid-cols-1 gap-3 p-4 md:grid-cols-[1.2fr_.8fr]">
-          <div className="relative flex min-h-[220px] items-center justify-center overflow-hidden rounded-lg border border-[#333b47] bg-[radial-gradient(ellipse_at_50%_35%,#62636a_0%,#242830_42%,#0c0e12_80%)]">
-            <div className="absolute bottom-0 left-[12%] h-[58%] w-[23%] rounded-t-[48%] bg-gradient-to-b from-[#a1a1a4] to-[#282b31]" />
-            <div className="absolute bottom-0 left-[40%] h-[70%] w-[24%] rounded-t-[48%] bg-gradient-to-b from-[#777b83] to-[#242830]" />
-            <div className="absolute bottom-0 right-[10%] h-[52%] w-[20%] rounded-t-[48%] bg-gradient-to-b from-[#999ba0] to-[#242830]" />
-            <div className="absolute left-3 top-3 rounded bg-black/50 px-2 py-1 font-mono text-[8px] text-white">CAM 01 · ACTIVE</div>
-            <div className="absolute bottom-3 left-3 border-l-2 border-[#ed1c2b] bg-black/60 px-3 py-2"><div className="text-[8px] font-semibold text-white">THE CONVERSATION</div><div className="text-[7px] text-white/60">HOST · GUEST · WIDE</div></div>
-          </div>
-          <div className="space-y-3">
-            <div className="font-mono text-[8px] tracking-wider text-[#87909d]">CAMERA SWITCHER</div>
-            {["CAM 01 · HOST","CAM 02 · GUEST","CAM 03 · WIDE"].map((cam,i)=><div key={cam} className={`flex items-center justify-between rounded border p-3 ${i===0?"border-[#a43a44] bg-[#321b20]":"border-[#303744] bg-[#20242c]"}`}><span className="font-mono text-[8px] text-[#d8dce2]">{cam}</span><span className={`h-2 w-2 rounded-full ${i===0?"bg-[#ed1c2b]":"bg-[#5c6674]"}`} /></div>)}
-            <div className="rounded border border-[#303744] bg-[#171a20] p-3"><div className="font-mono text-[8px] text-[#87909d]">LAYOUT</div><div className="mt-2 grid grid-cols-3 gap-2">{["CUT","2-UP","PIP"].map((x,i)=><div key={x} className={`rounded border py-2 text-center font-mono text-[8px] ${i===0?"border-[#a43a44] text-white":"border-[#303744] text-[#7d8796]"}`}>{x}</div>)}</div></div>
-          </div>
-        </div>
-      )}
-      <div className="flex items-center justify-between border-t border-[#2b303a] bg-[#171a20] px-4 py-2.5">
-        <span className="font-mono text-[8px] tracking-[0.16em] text-[#7d8796]">INTERFACE PREVIEW · DRIX STUDIO</span>
-        <span className="font-mono text-[8px] text-[#ed1c2b]">● SESSION READY</span>
-      </div>
-    </div>
+      <img
+        src={screenshot}
+        alt={isVideo ? "Actual DRIX STUDIO desktop workspace overview" : "Actual DRIX STUDIO Audio Engineering mixing interface"}
+        width={1100}
+        height={isVideo ? 580 : 565}
+        loading={isVideo ? "eager" : "lazy"}
+        className="block h-auto w-full"
+      />
+      <figcaption className="flex items-center justify-between border-t border-[#2b303a] bg-[#171a20] px-4 py-2.5">
+        <span className="font-mono text-[8px] tracking-[0.16em] text-[#7d8796]">{title}</span>
+        <span className="font-mono text-[8px] text-[#ed1c2b]">● DRIX STUDIO</span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -221,10 +148,10 @@ function PublicStudioLanding() {
         <div className="grid gap-12">
           <div className="grid items-center gap-8 lg:grid-cols-[.82fr_1.18fr]">
             <div className="order-2 lg:order-1"><ProductWindow mode="video" /></div>
-            <div className="order-1 lg:order-2 lg:pl-12"><span className="font-mono text-[9px] tracking-[.2em] text-[#ed1c2b]">01 / EDIT</span><h3 className="mt-3 text-[28px] font-semibold tracking-[-.035em] text-white">Shape the story on a real timeline.</h3><p className="mt-4 text-[14px] leading-7 text-[#9ba3af]">Organise source media, build multi-track sequences, trim and split clips, adjust framing and colour, synchronise captions, and send finished renders to the export queue.</p><ul className="mt-5 grid gap-2 text-[12px] text-[#c4c9d1] sm:grid-cols-2">{["Media pool and preview monitor","Multi-track video and audio","Transform and colour controls","Caption and subtitle export"].map(x=><li key={x} className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-[#ed1c2b]" />{x}</li>)}</ul><Link href="/editor" className="mt-7 inline-flex items-center gap-2 text-[12px] font-semibold text-white transition hover:text-[#ed1c2b]">Explore video editing <ArrowRight className="h-3.5 w-3.5" /></Link></div>
+            <div className="order-1 lg:order-2 lg:pl-12"><span className="font-mono text-[9px] tracking-[.2em] text-[#ed1c2b]">01 / EDIT</span><h3 className="mt-3 text-[28px] font-semibold tracking-[-.035em] text-white">Shape the story on a real timeline.</h3><p className="mt-4 text-[14px] leading-7 text-[#9ba3af]">Organise source media, build multi-track sequences, trim and split clips, adjust framing and colour, synchronise captions, and send finished renders to the export queue.</p><ul className="mt-5 grid gap-2 text-[12px] text-[#c4c9d1] sm:grid-cols-2">{["Media pool and preview monitor","Multi-track video and audio","Transform and colour controls","Caption and subtitle export"].map(x=><li key={x} className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-[#ed1c2b]" />{x}</li>)}</ul><Link href="#downloads" className="mt-7 inline-flex items-center gap-2 text-[12px] font-semibold text-white transition hover:text-[#ed1c2b]">Download desktop app <Download className="h-3.5 w-3.5" /></Link></div>
           </div>
           <div className="grid items-center gap-8 lg:grid-cols-[1.18fr_.82fr]">
-            <div className="lg:pr-12"><span className="font-mono text-[9px] tracking-[.2em] text-[#ed1c2b]">02 / SOUND</span><h3 className="mt-3 text-[28px] font-semibold tracking-[-.035em] text-white">Dial in every part of the mix.</h3><p className="mt-4 text-[14px] leading-7 text-[#9ba3af]">Work with waveform views, parametric equalisation, dynamics processing, level metering and an offline WAV master export path.</p><ul className="mt-5 grid gap-2 text-[12px] text-[#c4c9d1] sm:grid-cols-2">{["Parametric EQ and analyser","Compressor and gain controls","Live RMS and peak meters","48 kHz WAV master export"].map(x=><li key={x} className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-[#ed1c2b]" />{x}</li>)}</ul><Link href="/audio" className="mt-7 inline-flex items-center gap-2 text-[12px] font-semibold text-white transition hover:text-[#ed1c2b]">Explore audio engineering <ArrowRight className="h-3.5 w-3.5" /></Link></div>
+            <div className="lg:pr-12"><span className="font-mono text-[9px] tracking-[.2em] text-[#ed1c2b]">02 / SOUND</span><h3 className="mt-3 text-[28px] font-semibold tracking-[-.035em] text-white">Dial in every part of the mix.</h3><p className="mt-4 text-[14px] leading-7 text-[#9ba3af]">Work with waveform views, parametric equalisation, dynamics processing, level metering and an offline WAV master export path.</p><ul className="mt-5 grid gap-2 text-[12px] text-[#c4c9d1] sm:grid-cols-2">{["Parametric EQ and analyser","Compressor and gain controls","Live RMS and peak meters","48 kHz WAV master export"].map(x=><li key={x} className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-[#ed1c2b]" />{x}</li>)}</ul><Link href="#downloads" className="mt-7 inline-flex items-center gap-2 text-[12px] font-semibold text-white transition hover:text-[#ed1c2b]">Download desktop app <Download className="h-3.5 w-3.5" /></Link></div>
             <div><ProductWindow mode="audio" /></div>
           </div>
           <div className="grid items-center gap-8 lg:grid-cols-[.82fr_1.18fr]">
