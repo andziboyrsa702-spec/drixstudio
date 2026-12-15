@@ -47,3 +47,50 @@ Professional video editing, podcast production, audio engineering, short-form re
 - **DRIX AI Core:** Configure `GROQ_API_KEY` and `GEMINI_API_KEY` server-side. Groq powers cloud transcription and fast assistant tasks; Gemini handles visual/editorial reasoning. See `docs/drix-ai-architecture.md`.
 - **Stripe billing:** The production-readiness branch adds signed webhook processing and server-configured price mapping. Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_CREATOR`, `STRIPE_PRICE_ID_PROFESSIONAL`, and `STRIPE_PRICE_ID_STUDIO`; apply the new migration and complete Stripe test-mode delivery before enabling paid plans.
 - **Large media uploads:** TUS resumable uploads are already integrated for files at or above 18 MB, with a 2 GB per-file limit. Larger cinema originals need a separately designed multipart/object-storage workflow.
+
+
+## Run the web app and marketing site on separate ports
+
+Both sites live in this same repository and share the same Next.js build.
+
+### Development
+
+Open two terminals:
+
+```bash
+npm run dev
+```
+
+The application runs at http://localhost:4000.
+
+In the second terminal:
+
+```bash
+npm run dev:marketing
+```
+
+The public marketing website runs at http://localhost:4001.
+
+### Production
+
+Build once:
+
+```bash
+npm run build
+```
+
+Then run the two servers in separate terminals:
+
+```bash
+npm run start
+```
+
+Application: http://localhost:4000
+
+```bash
+npm run start:marketing
+```
+
+Marketing website: http://localhost:4001
+
+The marketing port always serves the public landing page at `/`, including when a signed-in user visits it. The application port retains the authenticated dashboard behavior.

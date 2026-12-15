@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -288,6 +289,11 @@ function PublicStudioLanding() {
 }
 
 export default async function HomePage() {
+  const requestHeaders = await headers();
+  if (requestHeaders.get("x-drix-site-mode") === "marketing") {
+    return <PublicStudioLanding />;
+  }
+
   const supabase = await createClient();
   const {
     data: { user }
