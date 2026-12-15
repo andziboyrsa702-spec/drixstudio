@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  distDir: process.env.DRIX_MARKETING_DEV === "1" ? ".next-marketing" : ".next",
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
