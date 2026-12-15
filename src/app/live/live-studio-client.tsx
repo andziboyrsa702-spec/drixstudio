@@ -205,20 +205,33 @@ export function LiveStudioClient({
   const netModeRef = useRef(netMode);
 
   useEffect(() => {
+    const applyIncomingTemplate = (template: unknown) => {
+      if (!validateLiveGraphicTemplate(template)) {
+        setStatus("Rejected an unsupported graphics template package.");
+        return;
+      }
+      const command: LiveGraphicCommand = { active: true, template, changedAt: Date.now() };
+      customGraphicPreviewRef.current = command;
+      setCustomGraphicPreview(command);
+      if (customGraphicProgramRef.current?.active && customGraphicProgramRef.current.template.id === template.id) {
+        const liveCmd: LiveGraphicCommand = {
+          active: true,
+          template,
+          changedAt: customGraphicProgramRef.current.changedAt
+        };
+        customGraphicProgramRef.current = liveCmd;
+        setCustomGraphicProgram(liveCmd);
+        setStatus(`Live graphic updated on air: ${template.name}.`);
+      } else {
+        setStatus(`Custom graphic ready in Preview: ${template.name}. Take it to Program when ready.`);
+      }
+    };
     const acceptHandoff = (raw: string | null) => {
       if (!raw) return;
       try {
         const parsed: unknown = JSON.parse(raw);
         if (!parsed || typeof parsed !== "object" || !("template" in parsed)) return;
-        const template = (parsed as { template: unknown }).template;
-        if (!validateLiveGraphicTemplate(template)) {
-          setStatus("Rejected an unsupported graphics template package.");
-          return;
-        }
-        const command: LiveGraphicCommand = { active: true, template, changedAt: Date.now() };
-        customGraphicPreviewRef.current = command;
-        setCustomGraphicPreview(command);
-        setStatus(`Custom graphic ready in Preview: ${template.name}. Take it to Program when ready.`);
+        applyIncomingTemplate((parsed as { template: unknown }).template);
       } catch {
         setStatus("Could not read the incoming graphics template.");
       }
@@ -228,19 +241,26 @@ export function LiveStudioClient({
     };
     const onHandoff = (event: Event) => {
       const detail = (event as CustomEvent<{ template: unknown }>).detail;
-      if (detail?.template && validateLiveGraphicTemplate(detail.template)) {
-        const command: LiveGraphicCommand = { active: true, template: detail.template, changedAt: Date.now() };
-        customGraphicPreviewRef.current = command;
-        setCustomGraphicPreview(command);
-        setStatus(`Custom graphic ready in Preview: ${detail.template.name}.`);
-      }
+      if (detail?.template) applyIncomingTemplate(detail.template);
     };
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel("drix-live-graphics");
+        channel.onmessage = (event: MessageEvent<{ template?: unknown }>) => {
+          if (event.data?.template) applyIncomingTemplate(event.data.template);
+        };
+      } catch {
+        channel = null;
+      }
+    }
     window.addEventListener("storage", onStorage);
     window.addEventListener("drix-live-graphic-handoff", onHandoff);
     acceptHandoff(localStorage.getItem("drix_live_graphic_handoff_v1"));
     return () => {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("drix-live-graphic-handoff", onHandoff);
+      try { channel?.close(); } catch { /* ignore */ }
     };
   }, []);
 

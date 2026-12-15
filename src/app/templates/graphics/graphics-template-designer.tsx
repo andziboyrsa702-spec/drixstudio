@@ -1,224 +1,603 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { Download, ImagePlus, Layers3, Palette, Save, Trash2, WandSparkles, FileUp, Radio } from "lucide-react";
-import { parseLiveGraphicTemplate, type LiveGraphicAnimation, type LiveGraphicTemplate } from "@/lib/live-graphic-template";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlignCenter,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  FileUp,
+  ImagePlus,
+  Layers3,
+  LayoutGrid,
+  Lock,
+  Palette,
+  Pause,
+  Play,
+  Plus,
+  Radio,
+  Redo2,
+  RotateCcw,
+  Save,
+  Search,
+  Shapes,
+  Trash2,
+  Type,
+  Undo2,
+  Unlock
+} from "lucide-react";
+import {
+  LIVE_GRAPHIC_CATALOG,
+  parseLiveGraphicTemplate,
+  renderLiveGraphicToPng,
+  type LiveGraphicAnimation,
+  type LiveGraphicCategory,
+  type LiveGraphicCustomLayer,
+  type LiveGraphicCustomLayerKind,
+  type LiveGraphicStylePreset,
+  type LiveGraphicTemplate,
+  type LiveGraphicVariant
+} from "@/lib/live-graphic-template";
+import { LiveGraphicCanvas, type CanvasBackdropMode } from "@/components/live-graphic-canvas";
 
-type Variant = "lower-third" | "full-screen" | "scoreboard" | "podcast" | "church" | "countdown";
-type GraphicDesign = {
+export type CloudBrandKit = {
   id: string;
   name: string;
-  category: "Church" | "News" | "Sports" | "Podcast" | "Corporate" | "Events";
-  variant: Variant;
-  eyebrow: string;
-  title: string;
-  subtitle: string;
-  brandLabel: string;
-  accent: string;
-  background: string;
-  foreground: string;
-  muted: string;
-  showLogo: boolean;
-  showEyebrow: boolean;
-  showSubtitle: boolean;
-  titleScale: number;
-  titleY: number;
-  logoDataUrl?: string;
-  fontFamily?: string;
-  animation?: LiveGraphicAnimation;
-  animationDurationMs?: number;
-  showTicker?: boolean;
-  tickerText?: string;
+  primaryColor: string;
+  accentColor: string;
+  surfaceColor: string;
+  textColor: string;
+  fontFamily: string;
+  lowerThirdTitle: string;
+  lowerThirdSubtitle: string;
 };
-type BrandKit = {
-  id: string; name: string; primaryColor: string; accentColor: string;
-  surfaceColor: string; textColor: string; fontFamily: string;
-  lowerThirdTitle: string; lowerThirdSubtitle: string;
+
+export type CloudBrandLogo = {
+  id: string;
+  name: string;
+  url: string;
 };
+
+type LeftToolTab = "templates" | "elements" | "layers" | "brand";
 
 const SAVED_KEY = "drix_graphic_templates_v1";
 const BRAND_KEY = "drix_brand_kits_v1";
-const STARTERS: GraphicDesign[] = [
-  { id:"news-prime", name:"Prime News Lower Third", category:"News", variant:"lower-third", eyebrow:"BREAKING NEWS", title:"Headline goes here", subtitle:"Reporter Name  ·  Johannesburg", brandLabel:"DRIX NEWS", accent:"#e5484d", background:"#101722", foreground:"#ffffff", muted:"#c2ccd8", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:100, titleY:760 },
-  { id:"church-worship", name:"Worship Service Title", category:"Church", variant:"church", eyebrow:"SUNDAY WORSHIP EXPERIENCE", title:"WELCOME TO WORSHIP", subtitle:"A place of faith, hope and love", brandLabel:"YOUR CHURCH", accent:"#d6b36a", background:"#11131b", foreground:"#fffaf0", muted:"#d5d0c5", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:100, titleY:570 },
-  { id:"sports-live", name:"Live Match Scoreboard", category:"Sports", variant:"scoreboard", eyebrow:"LIVE MATCH", title:"CITY UNITED  2 — 1  ROVERS", subtitle:"PREMIER DIVISION  ·  72:18", brandLabel:"DRIX SPORTS", accent:"#28c4b3", background:"#101923", foreground:"#ffffff", muted:"#c5d2df", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:100, titleY:540 },
-  { id:"podcast-guest", name:"Podcast Guest Introduction", category:"Podcast", variant:"podcast", eyebrow:"THE CONVERSATION", title:"ALEX MORGAN", subtitle:"Founder · Creative Director", brandLabel:"THE DRIX PODCAST", accent:"#ff784f", background:"#17151a", foreground:"#ffffff", muted:"#d2c8c5", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:100, titleY:760 },
-  { id:"corporate-keynote", name:"Corporate Keynote Opener", category:"Corporate", variant:"full-screen", eyebrow:"ANNUAL LEADERSHIP SUMMIT", title:"BUILDING WHAT'S NEXT", subtitle:"Ideas. People. Progress.", brandLabel:"YOUR ORGANISATION", accent:"#6f9cff", background:"#101827", foreground:"#ffffff", muted:"#c4d0e3", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:100, titleY:550 },
-  { id:"event-countdown", name:"Event Countdown", category:"Events", variant:"countdown", eyebrow:"WE GO LIVE IN", title:"05:00", subtitle:"Please take your seats", brandLabel:"LIVE EVENT", accent:"#e7b75b", background:"#15120e", foreground:"#fff8e9", muted:"#d8cdb9", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:100, titleY:550 },
-  { id:"church-scripture", name:"Scripture & Message Slide", category:"Church", variant:"full-screen", eyebrow:"TODAY'S SCRIPTURE  ·  JOHN 3:16", title:"FOR GOD SO LOVED THE WORLD", subtitle:"Sunday message · Pastor's name", brandLabel:"YOUR CHURCH", accent:"#c9a66b", background:"#171510", foreground:"#fffaf0", muted:"#d8cdbb", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:92, titleY:550 },
-  { id:"concert-title", name:"Concert Artist Title", category:"Events", variant:"lower-third", eyebrow:"LIVE PERFORMANCE", title:"ARTIST NAME", subtitle:"Main Stage  ·  Doors open 19:00", brandLabel:"FESTIVAL LIVE", accent:"#c37aff", background:"#17111f", foreground:"#ffffff", muted:"#d8c9e7", showLogo:true, showEyebrow:true, showSubtitle:true, titleScale:110, titleY:760 }
+const LIVE_HANDOFF_KEY = "drix_live_graphic_handoff_v1";
+const LIVE_BROADCAST_CHANNEL = "drix-live-graphics";
+
+const FONT_FAMILIES = [
+  { label: "Inter / Sans Pro", value: "Inter, system-ui, sans-serif" },
+  { label: "Manrope Studio", value: "Manrope, Inter, sans-serif" },
+  { label: "Editorial Serif", value: "Georgia, 'Times New Roman', serif" },
+  { label: "Broadcast Condensed", value: "Impact, 'Arial Narrow', sans-serif" },
+  { label: "IBM Plex Mono", value: "'IBM Plex Mono', Consolas, monospace" }
 ];
 
-function GraphicPreview({ design }: { design: GraphicDesign }) {
-  const lower = design.variant === "lower-third" || design.variant === "podcast";
-  return (
-    <svg viewBox="0 0 1920 1080" role="img" aria-label={design.name + " graphic preview"} className="block h-full w-full" fontFamily={design.fontFamily ?? "Arial, sans-serif"}>
-      <defs>
-        <linearGradient id="drix-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={design.background} />
-          <stop offset="100%" stopColor="#080b11" />
-        </linearGradient>
-        <linearGradient id="drix-accent" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor={design.accent} />
-          <stop offset="100%" stopColor={design.accent} stopOpacity=".35" />
-        </linearGradient>
-        <pattern id="drix-grid" width="72" height="72" patternUnits="userSpaceOnUse">
-          <path d="M72 0H0V72" fill="none" stroke="#ffffff" strokeOpacity=".045" strokeWidth="1"/>
-        </pattern>
-      </defs>
-      <rect width="1920" height="1080" fill="url(#drix-bg)" />
-      <rect width="1920" height="1080" fill="url(#drix-grid)" />
-      <circle cx="1600" cy="180" r="430" fill={design.accent} opacity=".07" />
-      <path d="M0 920L650 1080H0Z" fill={design.accent} opacity=".08" />
-      {design.showLogo && (
-        <g>
-          {design.logoDataUrl ? <image href={design.logoDataUrl} x="1510" y="62" width="300" height="112" preserveAspectRatio="xMidYMid meet" /> : (
-            <g>
-              <rect x="1510" y="62" width="8" height="46" rx="4" fill={design.accent}/>
-              <text x="1540" y="98" fill={design.foreground} fontSize="32" fontWeight="800" letterSpacing="4">{design.brandLabel.toUpperCase().slice(0,26)}</text>
-            </g>
-          )}
-        </g>
-      )}
-      {design.variant === "scoreboard" && (
-        <g>
-          <rect x="480" y="70" width="960" height="230" rx="22" fill="#080d14" fillOpacity=".94" stroke="#ffffff" strokeOpacity=".12"/>
-          <rect x="480" y="70" width="960" height="9" rx="4" fill={design.accent}/>
-          <text x="960" y="142" fill={design.accent} textAnchor="middle" fontSize="28" fontWeight="800" letterSpacing="6">{design.eyebrow}</text>
-          <text x="960" y="220" fill={design.foreground} textAnchor="middle" fontSize="54" fontWeight="900">{design.title.slice(0,34)}</text>
-          <text x="960" y="265" fill={design.muted} textAnchor="middle" fontSize="25">{design.subtitle}</text>
-        </g>
-      )}
-      {design.variant === "countdown" && (
-        <g textAnchor="middle">
-          {design.showEyebrow && <text x="960" y={design.titleY-180} fill={design.accent} fontSize="34" fontWeight="800" letterSpacing="10">{design.eyebrow}</text>}
-          <text x="960" y={design.titleY} fill={design.foreground} fontSize={250*design.titleScale/100} fontWeight="900" letterSpacing="-8">{design.title}</text>
-          <rect x="760" y={design.titleY+70} width="400" height="7" rx="4" fill="url(#drix-accent)"/>
-          {design.showSubtitle && <text x="960" y={design.titleY+145} fill={design.muted} fontSize="34">{design.subtitle}</text>}
-        </g>
-      )}
-      {design.variant === "church" && (
-        <g textAnchor="middle">
-          <path d="M500 320H1420" stroke={design.accent} strokeOpacity=".8" strokeWidth="3"/>
-          {design.showEyebrow && <text x="960" y="395" fill={design.accent} fontSize="28" fontWeight="700" letterSpacing="8">{design.eyebrow}</text>}
-          <text x="960" y={design.titleY} fill={design.foreground} fontSize={86*design.titleScale/100} fontWeight="800" letterSpacing="2">{design.title.slice(0,36)}</text>
-          {design.showSubtitle && <text x="960" y={design.titleY+82} fill={design.muted} fontSize="34">{design.subtitle}</text>}
-          <path d="M500 760H1420" stroke={design.accent} strokeOpacity=".8" strokeWidth="3"/>
-        </g>
-      )}
-      {design.variant === "full-screen" && (
-        <g>
-          <rect x="130" y="270" width="12" height="520" rx="6" fill="url(#drix-accent)"/>
-          {design.showEyebrow && <text x="205" y="420" fill={design.accent} fontSize="30" fontWeight="800" letterSpacing="7">{design.eyebrow}</text>}
-          <text x="200" y="570" fill={design.foreground} fontSize={94*design.titleScale/100} fontWeight="900" letterSpacing="-2">{design.title.slice(0,30)}</text>
-          {design.showSubtitle && <text x="205" y="650" fill={design.muted} fontSize="38">{design.subtitle}</text>}
-          <path d="M205 720H840" stroke={design.accent} strokeWidth="5"/>
-        </g>
-      )}
-      {lower && (
-        <g>
-          <rect x="92" y="760" width="1120" height="220" rx="14" fill="#070b12" fillOpacity=".93" stroke="#ffffff" strokeOpacity=".12"/>
-          <rect x="92" y="760" width="12" height="220" rx="6" fill="url(#drix-accent)"/>
-          {design.variant === "podcast" && <circle cx="225" cy="870" r="72" fill={design.accent} fillOpacity=".18" stroke={design.accent} strokeWidth="4"/>}
-          {design.variant === "podcast" && <text x="225" y="885" fill={design.foreground} fontSize="58" fontWeight="800" textAnchor="middle">{design.title.slice(0,1).toUpperCase()}</text>}
-          {design.showEyebrow && <text x={design.variant === "podcast" ? 340 : 150} y="830" fill={design.accent} fontSize="24" fontWeight="800" letterSpacing="5">{design.eyebrow}</text>}
-          <text x={design.variant === "podcast" ? 340 : 150} y="895" fill={design.foreground} fontSize={58*design.titleScale/100} fontWeight="900">{design.title.slice(0,28)}</text>
-          {design.showSubtitle && <text x={design.variant === "podcast" ? 340 : 150} y="940" fill={design.muted} fontSize="27">{design.subtitle.slice(0,64)}</text>}
-        </g>
-      )}
-      {design.showTicker && (
-        <g>
-          <defs><clipPath id="drix-ticker-clip"><rect x="170" y="1038" width="1750" height="42"/></clipPath></defs>
-          <rect x="0" y="1038" width="1920" height="42" fill="#070b12" fillOpacity=".96"/>
-          <rect x="0" y="1038" width="160" height="42" fill={design.accent}/>
-          <text x="80" y="1066" fill="#ffffff" fontSize="16" fontWeight="800" textAnchor="middle">UPDATES</text>
-          <g clipPath="url(#drix-ticker-clip)" style={{ animation: "drix-ticker-loop 16s linear infinite" }}>
-            <text x="180" y="1066" fill="#ffffff" fontSize="18" fontWeight="600">{design.tickerText ?? "LATEST UPDATES"}</text>
-            <text x="1140" y="1066" fill="#ffffff" fontSize="18" fontWeight="600">{design.tickerText ?? "LATEST UPDATES"}</text>
-          </g>
-        </g>
-      )}
-      <text x="96" y="1030" fill={design.muted} opacity=".65" fontSize="18" letterSpacing="4">DRIX STUDIO  /  GRAPHICS</text>
-    </svg>
-  );
+const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
+  "All",
+  "News",
+  "Church",
+  "Sports",
+  "Podcast",
+  "Corporate",
+  "Events",
+  "Saved"
+];
+
+function normalizeTemplate(raw: Partial<LiveGraphicTemplate>): LiveGraphicTemplate {
+  const base = LIVE_GRAPHIC_CATALOG[0];
+  return {
+    ...base,
+    ...raw,
+    schemaVersion: 1,
+    animation: raw.animation ?? "slide-up",
+    animationDurationMs: raw.animationDurationMs ?? 600,
+    showTicker: raw.showTicker ?? false,
+    tickerText: raw.tickerText ?? "",
+    customLayers: Array.isArray(raw.customLayers) ? raw.customLayers : []
+  };
 }
 
-export function GraphicsTemplateDesigner() {
-  const [design, setDesign] = useState<GraphicDesign>(STARTERS[0]);
-  const [saved, setSaved] = useState<GraphicDesign[]>([]);
-  const [kits, setKits] = useState<BrandKit[]>([]);
+function makeLayer(kind: LiveGraphicCustomLayerKind, accent: string, foreground: string): LiveGraphicCustomLayer {
+  const id = `layer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  if (kind === "live-badge") {
+    return {
+      id,
+      kind,
+      name: "LIVE Pulse Badge",
+      x: 92,
+      y: 62,
+      width: 176,
+      height: 48,
+      text: "LIVE",
+      fontSize: 22,
+      fontWeight: 800,
+      color: "#ffffff",
+      background: "#ed1c2b",
+      opacity: 100,
+      borderRadius: 999,
+      align: "center",
+      visible: true
+    };
+  }
+  if (kind === "pill") {
+    return {
+      id,
+      kind,
+      name: "Tag Pill",
+      x: 92,
+      y: 126,
+      width: 260,
+      height: 46,
+      text: "EXCLUSIVE",
+      fontSize: 20,
+      fontWeight: 800,
+      color: "#ffffff",
+      background: accent,
+      opacity: 95,
+      borderRadius: 999,
+      align: "center",
+      visible: true
+    };
+  }
+  if (kind === "rect") {
+    return {
+      id,
+      kind,
+      name: "Overlay Card",
+      x: 1320,
+      y: 740,
+      width: 500,
+      height: 170,
+      text: "",
+      fontSize: 24,
+      fontWeight: 700,
+      color: foreground,
+      background: "#0d121a",
+      opacity: 88,
+      borderRadius: 14,
+      align: "left",
+      visible: true
+    };
+  }
+  if (kind === "accent-bar") {
+    return {
+      id,
+      kind,
+      name: "Accent Bar",
+      x: 1320,
+      y: 740,
+      width: 10,
+      height: 170,
+      text: "",
+      fontSize: 20,
+      fontWeight: 700,
+      color: accent,
+      background: accent,
+      opacity: 100,
+      borderRadius: 6,
+      align: "left",
+      visible: true
+    };
+  }
+  if (kind === "divider") {
+    return {
+      id,
+      kind,
+      name: "Divider Line",
+      x: 660,
+      y: 540,
+      width: 600,
+      height: 4,
+      text: "",
+      fontSize: 18,
+      fontWeight: 600,
+      color: accent,
+      background: accent,
+      opacity: 90,
+      borderRadius: 2,
+      align: "left",
+      visible: true
+    };
+  }
+  return {
+    id,
+    kind: "text",
+    name: "Text Layer",
+    x: 660,
+    y: 480,
+    width: 640,
+    height: 76,
+    text: "Double-click or edit text",
+    fontSize: 44,
+    fontWeight: 800,
+    color: foreground,
+    background: "#000000",
+    opacity: 100,
+    borderRadius: 0,
+    align: "center",
+    visible: true
+  };
+}
+
+export function GraphicsTemplateDesigner({
+  cloudBrandKits = [],
+  cloudLogos = []
+}: {
+  cloudBrandKits?: CloudBrandKit[];
+  cloudLogos?: CloudBrandLogo[];
+}) {
+  const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
+  const [saved, setSaved] = useState<LiveGraphicTemplate[]>([]);
+  const [localKits, setLocalKits] = useState<CloudBrandKit[]>([]);
   const [activeKitId, setActiveKitId] = useState("");
-  const [category, setCategory] = useState("All");
-  const [status, setStatus] = useState("Choose a visual template, customise it, then save or export.");
+  const [toolTab, setToolTab] = useState<LeftToolTab>("templates");
+  const [category, setCategory] = useState<"All" | "Saved" | LiveGraphicCategory>("All");
+  const [search, setSearch] = useState("");
+  const [backdrop, setBackdrop] = useState<CanvasBackdropMode>("stage");
+  const [safeGuides, setSafeGuides] = useState(false);
+  const [previewActive, setPreviewActive] = useState(true);
+  const [animNonce, setAnimNonce] = useState(() => Date.now());
+  const [autoSyncLive, setAutoSyncLive] = useState(false);
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [snapGuideX, setSnapGuideX] = useState(false);
+  const [snapGuideY, setSnapGuideY] = useState(false);
+  const [historyPast, setHistoryPast] = useState<LiveGraphicTemplate[]>([]);
+  const [historyFuture, setHistoryFuture] = useState<LiveGraphicTemplate[]>([]);
+  const [status, setStatus] = useState("Select a live template or drag elements directly on the 1920×1080 canvas.");
   const [logoError, setLogoError] = useState("");
   const [importError, setImportError] = useState("");
-  const categories = ["All", "Church", "News", "Sports", "Podcast", "Corporate", "Events"];
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const broadcastRef = useRef<BroadcastChannel | null>(null);
+
+  const allKits = useMemo(() => {
+    const map = new Map<string, CloudBrandKit>();
+    for (const k of cloudBrandKits) map.set(k.id, k);
+    for (const k of localKits) if (!map.has(k.id)) map.set(k.id, k);
+    return Array.from(map.values());
+  }, [cloudBrandKits, localKits]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        broadcastRef.current = new BroadcastChannel(LIVE_BROADCAST_CHANNEL);
+      } catch {
+        broadcastRef.current = null;
+      }
+    }
+    return () => {
+      try {
+        broadcastRef.current?.close();
+      } catch {
+        // ignore
+      }
+      broadcastRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem(SAVED_KEY);
-      if (stored) setSaved(JSON.parse(stored) as GraphicDesign[]);
+      if (stored) {
+        const parsed = JSON.parse(stored) as Array<Partial<LiveGraphicTemplate>>;
+        setSaved(parsed.map(normalizeTemplate));
+      }
       const brandRaw = localStorage.getItem(BRAND_KEY);
       if (brandRaw) {
-        const parsed = JSON.parse(brandRaw) as BrandKit[];
-        setKits(parsed);
-        if (parsed[0]) setActiveKitId(parsed[0].id);
+        const parsed = JSON.parse(brandRaw) as CloudBrandKit[];
+        setLocalKits(parsed);
       }
       const handoffRaw = localStorage.getItem("drix_graphic_template_handoff_v1");
       if (handoffRaw) {
-        const handoff = JSON.parse(handoffRaw) as GraphicDesign;
+        const handoff = JSON.parse(handoffRaw) as Partial<LiveGraphicTemplate>;
         if (handoff && typeof handoff.title === "string" && typeof handoff.variant === "string") {
-          setDesign(handoff);
-          setStatus(`Opened brand-linked template: ${handoff.name}`);
+          setDesign(normalizeTemplate(handoff));
+          setAnimNonce(Date.now());
+          setStatus(`Loaded template: ${handoff.name || handoff.title}`);
         }
         localStorage.removeItem("drix_graphic_template_handoff_v1");
+      } else if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const tplId = params.get("template");
+        if (tplId) {
+          const found = LIVE_GRAPHIC_CATALOG.find(item => item.id === tplId);
+          if (found) {
+            setDesign({ ...found });
+            setAnimNonce(Date.now());
+            setStatus(`Loaded live template: ${found.name}`);
+          }
+        }
       }
-    } catch { setStatus("Some saved browser data could not be loaded."); }
+    } catch {
+      setStatus("Some saved browser data could not be loaded.");
+    }
   }, []);
 
-  const library = useMemo(() => [...saved, ...STARTERS], [saved]);
-  const visible = library.filter(item => category === "All" || item.category === category);
-  const update = (patch: Partial<GraphicDesign>) => setDesign(current => ({ ...current, ...patch }));
-  const packaged = (value: GraphicDesign): LiveGraphicTemplate => ({
-    ...value,
-    schemaVersion: 1,
-    animation: value.animation ?? "fade",
-    animationDurationMs: value.animationDurationMs ?? 650,
-    showTicker: value.showTicker ?? false,
-    tickerText: value.tickerText ?? "LATEST UPDATES  ·  LIVE COVERAGE  ·  THANK YOU FOR WATCHING"
-  });
+  const commitChange = useCallback((updater: (current: LiveGraphicTemplate) => LiveGraphicTemplate) => {
+    setDesign(current => {
+      const next = updater(current);
+      setHistoryPast(past => [...past.slice(-24), current]);
+      setHistoryFuture([]);
+      return next;
+    });
+  }, []);
+
+  const update = useCallback(
+    (patch: Partial<LiveGraphicTemplate>) => {
+      commitChange(current => ({ ...current, ...patch }));
+    },
+    [commitChange]
+  );
+
+  const undo = useCallback(() => {
+    setHistoryPast(past => {
+      if (!past.length) return past;
+      const previous = past[past.length - 1];
+      setHistoryFuture(future => [design, ...future.slice(0, 24)]);
+      setDesign(previous);
+      setStatus("Undid last change.");
+      return past.slice(0, -1);
+    });
+  }, [design]);
+
+  const redo = useCallback(() => {
+    setHistoryFuture(future => {
+      if (!future.length) return future;
+      const next = future[0];
+      setHistoryPast(past => [...past.slice(-24), design]);
+      setDesign(next);
+      setStatus("Redid change.");
+      return future.slice(1);
+    });
+  }, [design]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !isInput) {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+      if (e.key === "Delete" && selectedLayerId && !isInput) {
+        e.preventDefault();
+        commitChange(curr => ({
+          ...curr,
+          customLayers: (curr.customLayers ?? []).filter(l => l.id !== selectedLayerId)
+        }));
+        setSelectedLayerId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo, selectedLayerId, commitChange]);
+
+  const pushLiveUpdate = useCallback((tpl: LiveGraphicTemplate, openWindow: boolean) => {
+    const handoff = { template: tpl, nonce: Date.now() };
+    try {
+      localStorage.setItem(LIVE_HANDOFF_KEY, JSON.stringify(handoff));
+      broadcastRef.current?.postMessage(handoff);
+      window.dispatchEvent(new CustomEvent("drix-live-graphic-handoff", { detail: handoff }));
+      if (openWindow) {
+        window.open("/live?graphics=1", "drix-live-studio");
+        setStatus("Sent live template to Live Studio. Check Preview and click TAKE TO PGM.");
+      }
+    } catch {
+      setStatus("Could not sync template to Live Studio. Check browser storage space.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!autoSyncLive) return;
+    const timer = window.setTimeout(() => {
+      pushLiveUpdate(design, false);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [design, autoSyncLive, pushLiveUpdate]);
+
+  const layers = design.customLayers ?? [];
+  const selectedLayer = layers.find(l => l.id === selectedLayerId) ?? null;
+
+  const updateLayer = useCallback(
+    (id: string, patch: Partial<LiveGraphicCustomLayer>) => {
+      setDesign(curr => ({
+        ...curr,
+        customLayers: (curr.customLayers ?? []).map(l => (l.id === id ? { ...l, ...patch } : l))
+      }));
+    },
+    []
+  );
+
+  function addElement(kind: LiveGraphicCustomLayerKind) {
+    const layer = makeLayer(kind, design.accent, design.foreground);
+    commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), layer] }));
+    setSelectedLayerId(layer.id);
+    setStatus(`Added ${layer.name} — drag or resize directly on the canvas.`);
+  }
+
+  function duplicateLayer(id: string) {
+    const found = layers.find(l => l.id === id);
+    if (!found) return;
+    const copy: LiveGraphicCustomLayer = {
+      ...found,
+      id: `layer-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: `${found.name} Copy`,
+      x: Math.min(1820, found.x + 28),
+      y: Math.min(980, found.y + 28)
+    };
+    commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), copy] }));
+    setSelectedLayerId(copy.id);
+  }
+
+  function deleteLayer(id: string) {
+    commitChange(curr => ({
+      ...curr,
+      customLayers: (curr.customLayers ?? []).filter(l => l.id !== id)
+    }));
+    if (selectedLayerId === id) setSelectedLayerId(null);
+  }
+
+  function reorderLayer(id: string, direction: "up" | "down") {
+    const idx = layers.findIndex(l => l.id === id);
+    if (idx < 0) return;
+    const targetIdx = direction === "up" ? idx + 1 : idx - 1;
+    if (targetIdx < 0 || targetIdx >= layers.length) return;
+    const next = [...layers];
+    const [moved] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, moved);
+    commitChange(curr => ({ ...curr, customLayers: next }));
+  }
+
+  function startLayerDrag(e: React.PointerEvent, layer: LiveGraphicCustomLayer) {
+    if (layer.locked) return;
+    e.stopPropagation();
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origX = layer.x;
+    const origY = layer.y;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * 1920;
+      const dy = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * 1080;
+      let nx = Math.round(Math.max(-200, Math.min(1920 - 20, origX + dx)));
+      let ny = Math.round(Math.max(-100, Math.min(1080 - 20, origY + dy)));
+
+      // Magnetic center snap
+      const cx = nx + layer.width / 2;
+      const cy = ny + layer.height / 2;
+      if (Math.abs(cx - 960) < 22) {
+        nx = Math.round(960 - layer.width / 2);
+        setSnapGuideX(true);
+      } else {
+        setSnapGuideX(false);
+      }
+      if (Math.abs(cy - 540) < 20) {
+        ny = Math.round(540 - layer.height / 2);
+        setSnapGuideY(true);
+      } else {
+        setSnapGuideY(false);
+      }
+      updateLayer(layer.id, { x: nx, y: ny });
+    };
+
+    const onUp = () => {
+      setSnapGuideX(false);
+      setSnapGuideY(false);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  function startLayerResize(e: React.PointerEvent, layer: LiveGraphicCustomLayer) {
+    if (layer.locked) return;
+    e.stopPropagation();
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origW = layer.width;
+    const origH = layer.height;
+
+    const onMove = (ev: PointerEvent) => {
+      const dw = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * 1920;
+      const dh = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * 1080;
+      updateLayer(layer.id, {
+        width: Math.round(Math.max(32, Math.min(1880, origW + dw))),
+        height: Math.round(Math.max(4, Math.min(1040, origH + dh)))
+      });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  const visibleTemplates = useMemo(() => {
+    const base = category === "Saved" ? saved : [...saved, ...LIVE_GRAPHIC_CATALOG];
+    const q = search.trim().toLowerCase();
+    return base.filter(item => {
+      if (category !== "All" && category !== "Saved" && item.category !== category) return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.variant.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q)
+      );
+    });
+  }, [saved, category, search]);
 
   function applyBrandKit(id: string) {
-    const kit = kits.find(item => item.id === id);
+    const kit = allKits.find(item => item.id === id);
     if (!kit) return;
     setActiveKitId(id);
     update({
-      accent: kit.accentColor, background: kit.surfaceColor, foreground: kit.textColor,
-      muted: kit.primaryColor, brandLabel: kit.name, fontFamily: kit.fontFamily, title: design.title || kit.lowerThirdTitle,
+      accent: kit.accentColor,
+      background: kit.surfaceColor,
+      foreground: kit.textColor,
+      muted: kit.primaryColor,
+      brandLabel: kit.name,
+      fontFamily: kit.fontFamily,
+      title: design.title || kit.lowerThirdTitle,
       subtitle: design.subtitle || kit.lowerThirdSubtitle
     });
-    setStatus(`Applied brand kit: ${kit.name}`);
+    setStatus(`Applied Brand Kit: ${kit.name}`);
   }
 
   function saveDesign() {
-    const item = { ...design, id: `custom-${Date.now()}` };
-    const next = [item, ...saved.filter(entry => entry.id !== design.id)];
+    const item: LiveGraphicTemplate = {
+      ...design,
+      id: design.id.startsWith("custom-") ? design.id : `custom-${Date.now()}`
+    };
+    const next = [item, ...saved.filter(entry => entry.id !== item.id)];
     setSaved(next);
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); } catch { setStatus("Browser storage is full. Remove an older saved design or use a smaller logo."); return; }
-    setDesign(item);
-    setStatus(`Saved “${item.name}” to your graphics library.`);
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+      setDesign(item);
+      setStatus(`Saved “${item.name}” to your live templates library.`);
+    } catch {
+      setStatus("Browser storage is full. Remove an older saved design or use a smaller logo.");
+    }
   }
 
   function deleteSaved(id: string) {
     const next = saved.filter(item => item.id !== id);
     setSaved(next);
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)); } catch { setStatus("Could not update browser storage."); return; }
-    setStatus("Saved graphic template deleted.");
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+      setStatus("Saved template removed.");
+    } catch {
+      setStatus("Could not update browser storage.");
+    }
+  }
+
+  function exportTransparentPng() {
+    const dataUrl = renderLiveGraphicToPng(design, 1920, 1080, { transparent: backdrop === "alpha" || design.variant === "lower-third" || design.variant === "podcast" || design.variant === "scoreboard" });
+    if (!dataUrl) return;
+    const anchor = document.createElement("a");
+    anchor.href = dataUrl;
+    anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-live-graphic"}-1920x1080.png`;
+    anchor.click();
+    setStatus("Exported crisp 1920×1080 transparent broadcast PNG.");
   }
 
   function exportTemplatePackage() {
-    const packageData = { format: "drix-studio-graphic-template", version: 1, template: packaged(design) };
+    const packageData = { format: "drix-studio-graphic-template", version: 1, template: design };
     const blob = new Blob([JSON.stringify(packageData, null, 2)], { type: "application/vnd.drix.graphic-template+json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -226,47 +605,21 @@ export function GraphicsTemplateDesigner() {
     anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-template"}.drixgraphic.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-    setStatus("Editable DRIX template package exported with brand and animation settings.");
+    setStatus("Exported editable .drixgraphic.json package (layers, brand, motion & logo).");
   }
 
   async function importTemplatePackage(file?: File) {
     if (!file) return;
     try {
       const template = parseLiveGraphicTemplate(await file.text());
-      setDesign({ ...template });
+      setDesign(normalizeTemplate(template));
+      setSelectedLayerId(null);
       setImportError("");
+      setAnimNonce(Date.now());
       setStatus(`Imported editable template: ${template.name}`);
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Could not import this template package.");
     }
-  }
-
-  function sendToLiveStudio() {
-    const template = packaged(design);
-    const handoff = { template, nonce: Date.now() };
-    try {
-      localStorage.setItem("drix_live_graphic_handoff_v1", JSON.stringify(handoff));
-      window.open("/live?graphics=1", "drix-live-studio");
-      setStatus("Template sent to Live Studio. Check its Preview monitor, then TAKE TO PGM.");
-    } catch {
-      setStatus("Could not hand off the template. Check browser storage space and logo size.");
-    }
-  }
-
-  function exportSvg() {
-    const svg = document.querySelector("#drix-graphic-preview svg");
-    if (!svg) return;
-    const copy = svg.cloneNode(true) as SVGSVGElement;
-    copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    const source = new XMLSerializer().serializeToString(copy);
-    const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-graphic"}.svg`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    setStatus("SVG graphic exported.");
   }
 
   function uploadLogo(file?: File) {
@@ -280,98 +633,1100 @@ export function GraphicsTemplateDesigner() {
       const value = typeof reader.result === "string" ? reader.result : "";
       update({ logoDataUrl: value, showLogo: true });
       setLogoError("");
-      setStatus("Logo added to this design. Save the template to keep it in this browser.");
+      setStatus("Logo placed on canvas.");
     };
     reader.onerror = () => setLogoError("Could not read that image.");
     reader.readAsDataURL(file);
   }
 
+  function startCountdown(minutes: number) {
+    update({
+      variant: "countdown",
+      liveCountdownEndMs: Date.now() + minutes * 60 * 1000,
+      title: `${String(minutes).padStart(2, "0")}:00`
+    });
+    setStatus(`Live ${minutes}-minute countdown running.`);
+  }
+
+  function adjustScore(side: "home" | "away", delta: number) {
+    const nextHome = Math.max(0, (design.homeScore ?? 0) + (side === "home" ? delta : 0));
+    const nextAway = Math.max(0, (design.awayScore ?? 0) + (side === "away" ? delta : 0));
+    const homeName = design.homeTeam || "HOME";
+    const awayName = design.awayTeam || "AWAY";
+    update({
+      homeTeam: homeName,
+      awayTeam: awayName,
+      homeScore: nextHome,
+      awayScore: nextAway,
+      title: `${homeName}  ${nextHome} — ${nextAway}  ${awayName}`
+    });
+  }
+
   return (
-    <div className="mx-auto max-w-[1600px] space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2b3443] bg-[#171c25] p-4">
-        <div>
-          <div className="flex items-center gap-2 text-sm font-semibold text-white"><WandSparkles className="h-4 w-4 text-[#79a6ff]"/> Drix Graphics Studio</div>
-          <p className="mt-1 text-xs text-[#8e9aab]">Designed broadcast artwork · editable layers · reusable brand styling</p>
+    <div className="mx-auto max-w-[1720px] space-y-3">
+      {/* Studio Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#262b34] bg-[#14171d] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
+              <span className="h-2 w-2 rounded-full bg-[#ed1c2b]" />
+              DRIX Live Graphics &amp; Motion Studio
+            </div>
+            <p className="mt-0.5 text-[11px] text-[#8b95a5]">
+              Canva-style direct canvas layers · Adobe Essential Graphics live broadcast output · 1920×1080 transparent key
+            </p>
+          </div>
+          <div className="flex items-center gap-1 border-l border-[#262c36] pl-3">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={!historyPast.length}
+              title="Undo (Ctrl+Z)"
+              className="flex h-8 w-8 items-center justify-center rounded border border-[#2f3644] bg-[#1a1f28] text-[#c8d0dc] hover:text-white disabled:opacity-35 cursor-pointer"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={!historyFuture.length}
+              title="Redo (Ctrl+Shift+Z)"
+              className="flex h-8 w-8 items-center justify-center rounded border border-[#2f3644] bg-[#1a1f28] text-[#c8d0dc] hover:text-white disabled:opacity-35 cursor-pointer"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/brand" className="rounded-lg border border-[#3a4558] px-3 py-2 text-xs text-[#d8e0ed] hover:bg-[#252d3a]">Open Brand Kits</Link>
-          <button onClick={saveDesign} className="inline-flex items-center gap-2 rounded-lg bg-[#2563eb] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3978ed]"><Save className="h-3.5 w-3.5"/> Save Template</button>
-          <button onClick={exportSvg} className="inline-flex items-center gap-2 rounded-lg border border-[#3a4558] px-3 py-2 text-xs text-white hover:bg-[#252d3a]"><Download className="h-3.5 w-3.5"/> Export SVG</button>
-          <button onClick={exportTemplatePackage} className="inline-flex items-center gap-2 rounded-lg border border-[#3a4558] px-3 py-2 text-xs text-white hover:bg-[#252d3a]"><Download className="h-3.5 w-3.5"/> Export Template</button>
-          <button onClick={sendToLiveStudio} className="inline-flex items-center gap-2 rounded-lg bg-[#285f4c] px-3 py-2 text-xs font-semibold text-white hover:bg-[#33765d]"><Radio className="h-3.5 w-3.5"/> Send to Live</button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#232935]">
+            <FileUp className="h-3.5 w-3.5" /> Import
+            <input
+              type="file"
+              accept=".json,.drixgraphic.json,application/json"
+              className="hidden"
+              onChange={event => {
+                void importTemplatePackage(event.target.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={saveDesign}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-3 text-[11.5px] font-medium text-white hover:bg-[#252c38] cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" /> Save
+          </button>
+          <button
+            type="button"
+            onClick={exportTransparentPng}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-3 text-[11.5px] font-medium text-white hover:bg-[#252c38] cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" /> PNG (1080p)
+          </button>
+          <button
+            type="button"
+            onClick={exportTemplatePackage}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#252c38] cursor-pointer"
+          >
+            .drixgraphic
+          </button>
+          <button
+            type="button"
+            onClick={() => pushLiveUpdate(design, true)}
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+          >
+            <Radio className="h-3.5 w-3.5" /> Push to Live Studio
+          </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#303949] bg-[#141a23] p-3">
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#46536a] px-3 py-2 text-[11px] font-medium text-[#dce5f2] hover:bg-white/5"><FileUp className="h-3.5 w-3.5"/> Import .drixgraphic.json<input type="file" accept=".json,.drixgraphic.json,application/json" className="hidden" onChange={event => { void importTemplatePackage(event.target.files?.[0]); event.currentTarget.value = ""; }}/></label>
-        <span className="text-[10px] text-[#8794a7]">Packages preserve editable layers, brand identity, animation and supported logo assets.</span>
-        {importError && <span role="alert" className="text-[10px] text-[#ff8e8e]">{importError}</span>}
-      </div>
-      <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)_300px]">
-        <aside className="space-y-3 rounded-xl border border-[#2b3443] bg-[#171c25] p-3">
-          <div className="text-xs font-semibold text-white">Template Library <span className="ml-1 text-[#7e8a9b]">{visible.length}</span></div>
-          <div className="flex flex-wrap gap-1">
-            {categories.map(item => <button key={item} onClick={() => setCategory(item)} className={`rounded-md px-2 py-1 text-[10px] ${category === item ? "bg-[#2b4774] text-white" : "bg-[#202733] text-[#9ca8b9] hover:text-white"}`}>{item}</button>)}
-          </div>
-          <div className="max-h-[680px] space-y-2 overflow-y-auto pr-1">
-            {visible.map(item => (
-              <button key={item.id} onClick={() => { setDesign({ ...item }); setStatus(`Loaded ${item.name}`); }} className={`w-full rounded-lg border p-2 text-left ${design.id === item.id ? "border-[#4b8bf5] bg-[#202d42]" : "border-[#303a4b] bg-[#1d232d] hover:border-[#53647e]"}`}>
-                <div className="mb-2 aspect-video overflow-hidden rounded bg-[#0d121a]"><GraphicPreview design={item}/></div>
-                <div className="text-[11px] font-semibold text-white">{item.name}</div>
-                <div className="mt-0.5 text-[10px] text-[#8794a7]">{item.category} · 16:9</div>
-                {item.id.startsWith("custom-") && <span className="mt-1 inline-block text-[9px] text-[#86b3ff]">SAVED TEMPLATE</span>}
+      {importError && (
+        <div role="alert" className="rounded-md border border-[#6e2a30] bg-[#2a1215] px-3 py-2 text-[11.5px] text-[#ff9aa2]">
+          {importError}
+        </div>
+      )}
+
+      {/* Main 3-Zone Canva / Adobe Workspace */}
+      <div className="grid gap-3 xl:grid-cols-[310px_minmax(0,1fr)_320px]">
+        {/* Left: Tool Rail + Drawer */}
+        <aside className="flex min-h-[680px] overflow-hidden rounded-lg border border-[#262b34] bg-[#14171d]">
+          {/* Vertical Icon Rail */}
+          <div className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-[#242932] bg-[#101217] py-2.5">
+            {(
+              [
+                ["templates", "Templates", LayoutGrid],
+                ["elements", "Elements", Shapes],
+                ["layers", "Layers", Layers3],
+                ["brand", "Brand", Palette]
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setToolTab(id)}
+                className={`flex w-12 flex-col items-center gap-1 rounded-md py-2 text-[9.5px] font-medium cursor-pointer ${
+                  toolTab === id
+                    ? "bg-[#242934] text-white"
+                    : "text-[#7f8897] hover:bg-[#1a1e26] hover:text-[#d0d7e2]"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{label}</span>
               </button>
             ))}
           </div>
+
+          {/* Drawer Content */}
+          <div className="flex min-w-0 flex-1 flex-col p-3">
+            {toolTab === "templates" && (
+              <div className="flex min-h-0 flex-1 flex-col space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-white">Live Templates</span>
+                  <span className="font-mono text-[10px] text-[#7e8898]">{visibleTemplates.length}</span>
+                </div>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
+                  <input
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="Search live templates…"
+                    className="h-8 w-full rounded border border-[#2d3442] bg-[#0e1116] pl-8 pr-2.5 text-[11.5px] text-white"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {CATEGORIES.map(item => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setCategory(item)}
+                      className={`rounded px-2 py-1 text-[10px] font-medium cursor-pointer ${
+                        category === item
+                          ? "bg-[#c91522] text-white"
+                          : "bg-[#1d222c] text-[#9aa4b4] hover:text-white"
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+                <div className="max-h-[560px] flex-1 space-y-2 overflow-y-auto pr-1">
+                  {visibleTemplates.map(item => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setDesign({ ...item, customLayers: item.customLayers ? [...item.customLayers] : [] });
+                        setSelectedLayerId(null);
+                        setPreviewActive(true);
+                        setAnimNonce(Date.now());
+                        setStatus(`Loaded live template: ${item.name}`);
+                      }}
+                      className={`group w-full overflow-hidden rounded-md border text-left transition cursor-pointer ${
+                        design.id === item.id
+                          ? "border-[#ed1c2b] bg-[#1e222b]"
+                          : "border-[#2a303c] bg-[#181c23] hover:border-[#4b5568]"
+                      }`}
+                    >
+                      <div className="relative aspect-video w-full overflow-hidden bg-[#0a0c10]">
+                        <LiveGraphicCanvas template={item} width={384} height={216} backdrop="stage" />
+                        <span className="absolute right-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[#cfd7e3]">
+                          {item.variant}
+                        </span>
+                      </div>
+                      <div className="p-2">
+                        <div className="truncate text-[11.5px] font-semibold text-white">{item.name}</div>
+                        <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#838d9d]">
+                          <span>{item.category} · 1080p</span>
+                          {item.id.startsWith("custom-") && <span className="text-[#ed1c2b]">SAVED</span>}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                  {visibleTemplates.length === 0 && (
+                    <p className="py-8 text-center text-[11px] text-[#7c8594]">No matching live templates.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {toolTab === "elements" && (
+              <div className="space-y-3">
+                <div>
+                  <div className="text-[12px] font-semibold text-white">Add Live Canvas Elements</div>
+                  <p className="mt-1 text-[10.5px] text-[#8690a0]">
+                    Click any element to place it onto the 1920×1080 stage, then drag &amp; resize live.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {(
+                    [
+                      ["text", "Headline / Text Box", "Editable typography layer", Type],
+                      ["live-badge", "LIVE Pulsing Badge", "Animated red on-air dot & pill", Radio],
+                      ["pill", "Accent Tag Pill", "Category, Breaking or Sponsor badge", Plus],
+                      ["rect", "Broadcast Card / Box", "Rounded tinted backdrop container", Shapes],
+                      ["accent-bar", "Vertical Accent Spine", "Brand color bar beside text", Layers3],
+                      ["divider", "Horizontal Rule", "Clean separator line", AlignCenter]
+                    ] as const
+                  ).map(([kind, title, desc, Icon]) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => addElement(kind)}
+                      className="flex items-center gap-2.5 rounded-md border border-[#2d3442] bg-[#191d25] p-2.5 text-left hover:border-[#ed1c2b] hover:bg-[#202530] cursor-pointer"
+                    >
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#242a36] text-white">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11.5px] font-semibold text-white">{title}</div>
+                        <div className="text-[10px] text-[#848e9e]">{desc}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {toolTab === "layers" && (
+              <div className="flex min-h-0 flex-1 flex-col space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-white">Layer Stack</span>
+                  <span className="font-mono text-[10px] text-[#7e8898]">{layers.length} custom</span>
+                </div>
+                <div className="space-y-1.5 overflow-y-auto">
+                  {[...layers].reverse().map(layer => (
+                    <div
+                      key={layer.id}
+                      onClick={() => setSelectedLayerId(layer.id)}
+                      className={`flex items-center justify-between gap-1.5 rounded border px-2 py-1.5 text-[11px] cursor-pointer ${
+                        selectedLayerId === layer.id
+                          ? "border-[#ed1c2b] bg-[#221a1e] text-white"
+                          : "border-[#2a303c] bg-[#191d24] text-[#c7d0dc] hover:border-[#414a5c]"
+                      }`}
+                    >
+                      <span className="truncate font-medium">{layer.name}</span>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); updateLayer(layer.id, { visible: !layer.visible }); }}
+                          title={layer.visible ? "Hide layer" : "Show layer"}
+                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                        >
+                          {layer.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); updateLayer(layer.id, { locked: !layer.locked }); }}
+                          title={layer.locked ? "Unlock" : "Lock"}
+                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                        >
+                          {layer.locked ? <Lock className="h-3 w-3 text-[#f59e0b]" /> : <Unlock className="h-3 w-3" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "up"); }}
+                          title="Bring forward"
+                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "down"); }}
+                          title="Send backward"
+                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); duplicateLayer(layer.id); }}
+                          title="Duplicate"
+                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); deleteLayer(layer.id); }}
+                          title="Delete"
+                          className="p-1 text-[#95a0b0] hover:text-[#ef4444] cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {layers.length === 0 && (
+                    <div className="rounded border border-dashed border-[#303746] p-4 text-center text-[11px] text-[#7f8998]">
+                      No custom layers yet. Open <strong>Elements</strong> to add draggable text, badges, or cards.
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-auto border-t border-[#262d38] pt-3">
+                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">
+                    Base Broadcast Layers
+                  </div>
+                  <div className="space-y-1.5 text-[11px] text-[#c5cedb]">
+                    {(
+                      [
+                        ["showLogo", "Brand Logo / Bug"],
+                        ["showEyebrow", "Eyebrow / Tagline"],
+                        ["showSubtitle", "Subtitle / Meta"],
+                        ["showTicker", "Scrolling News Ticker"]
+                      ] as const
+                    ).map(([key, label]) => (
+                      <label key={key} className="flex items-center justify-between">
+                        <span>{label}</span>
+                        <input
+                          type="checkbox"
+                          checked={design[key]}
+                          onChange={e => update({ [key]: e.target.checked })}
+                          className="accent-[#ed1c2b]"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {toolTab === "brand" && (
+              <div className="space-y-3 overflow-y-auto">
+                <div>
+                  <div className="text-[12px] font-semibold text-white">Brand Kits &amp; Logos</div>
+                  <p className="mt-0.5 text-[10.5px] text-[#858f9f]">
+                    Apply saved brand palettes or drop your Brand Library logos directly on air.
+                  </p>
+                </div>
+
+                <label className="block space-y-1 text-[10.5px] text-[#9aa5b5]">
+                  <span>Saved Brand Kit</span>
+                  <select
+                    value={activeKitId}
+                    onChange={e => applyBrandKit(e.target.value)}
+                    className="h-8 w-full rounded border border-[#323a49] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  >
+                    <option value="">Choose a Brand Kit…</option>
+                    {allKits.map(kit => (
+                      <option key={kit.id} value={kit.id}>
+                        {kit.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#3f4a5d] bg-[#181c24] p-2.5 text-[11px] text-[#d2dae6] hover:border-[#ed1c2b]">
+                  <ImagePlus className="h-4 w-4 shrink-0" />
+                  <span>Upload logo (PNG/JPG/WebP)</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={e => uploadLogo(e.target.files?.[0])}
+                  />
+                </label>
+                {logoError && <p className="text-[10.5px] text-[#ff8e8e]">{logoError}</p>}
+                {design.logoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => update({ logoDataUrl: undefined })}
+                    className="text-[10.5px] text-[#f19a9a] hover:underline cursor-pointer"
+                  >
+                    Remove active logo from template
+                  </button>
+                )}
+
+                {cloudLogos.length > 0 && (
+                  <div className="space-y-2 border-t border-[#262c37] pt-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
+                      Your Brand Library Vault ({cloudLogos.length})
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {cloudLogos.map(logo => (
+                        <button
+                          key={logo.id}
+                          type="button"
+                          onClick={() => {
+                            update({ logoDataUrl: logo.url, showLogo: true });
+                            setStatus(`Applied Brand Library logo: ${logo.name}`);
+                          }}
+                          className={`overflow-hidden rounded border p-1.5 text-left cursor-pointer ${
+                            design.logoDataUrl === logo.url
+                              ? "border-[#ed1c2b] bg-[#22191d]"
+                              : "border-[#2c3340] bg-[#171b22] hover:border-[#4b566a]"
+                          }`}
+                        >
+                          <div className="checkerboard flex h-12 items-center justify-center rounded p-1">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={logo.url} alt={logo.name} className="max-h-full max-w-full object-contain" />
+                          </div>
+                          <div className="mt-1 truncate text-[9.5px] text-[#c5cedb]">{logo.name}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <Link href="/brand" className="block pt-1 text-[11px] text-[#9fc0ff] hover:underline">
+                  Manage Brand Library &amp; Kits ↗
+                </Link>
+              </div>
+            )}
+          </div>
         </aside>
 
-        <section className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><div className="text-sm font-semibold text-white">{design.name}</div><div className="text-[11px] text-[#8491a4]">1920 × 1080 · 16:9 · vector artwork</div></div>
-            <div className="text-[10px] text-[#8e9aab]">{status}</div>
+        {/* Center: Live Interactive 60fps Broadcast Stage */}
+        <section className="flex min-w-0 flex-col space-y-2.5">
+          {/* Stage Controls Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#262b34] bg-[#14171d] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[10.5px] font-medium text-[#8a94a4]">Backdrop:</span>
+              {(
+                [
+                  ["stage", "Live Cam"],
+                  ["alpha", "Alpha Key"],
+                  ["studio", "Studio"],
+                  ["dark", "Dark"]
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setBackdrop(mode)}
+                  className={`rounded px-2 py-1 text-[10.5px] font-medium cursor-pointer ${
+                    backdrop === mode
+                      ? "bg-[#2a3140] text-white"
+                      : "text-[#8b95a5] hover:bg-[#1d222c] hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setSafeGuides(v => !v)}
+                className={`ml-1 rounded border px-2 py-1 text-[10.5px] font-medium cursor-pointer ${
+                  safeGuides
+                    ? "border-[#3b9bff] bg-[#142942] text-[#8bc2ff]"
+                    : "border-[#2f3644] text-[#8b95a5] hover:text-white"
+                }`}
+              >
+                Safe Guides
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewActive(true);
+                  setAnimNonce(Date.now());
+                }}
+                className="inline-flex h-7 items-center gap-1 rounded border border-[#323a49] bg-[#1b2029] px-2.5 text-[11px] font-medium text-white hover:bg-[#262d39] cursor-pointer"
+              >
+                <Play className="h-3 w-3" /> Animate In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewActive(false);
+                  setAnimNonce(Date.now());
+                }}
+                className="inline-flex h-7 items-center gap-1 rounded border border-[#323a49] bg-[#1b2029] px-2.5 text-[11px] font-medium text-[#cfd7e3] hover:bg-[#262d39] cursor-pointer"
+              >
+                <Pause className="h-3 w-3" /> Animate Out
+              </button>
+              <label className="inline-flex items-center gap-1.5 rounded border border-[#323a49] bg-[#171c24] px-2.5 py-1 text-[10.5px] text-[#cfd7e3] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoSyncLive}
+                  onChange={e => {
+                    setAutoSyncLive(e.target.checked);
+                    if (e.target.checked) pushLiveUpdate(design, false);
+                  }}
+                  className="accent-[#ed1c2b]"
+                />
+                <span>Live Auto-Sync</span>
+              </label>
+            </div>
           </div>
-          <div id="drix-graphic-preview" className="overflow-hidden rounded-xl border border-[#3a4558] bg-[#0b1017] shadow-2xl">
-            <style>{`@keyframes drix-fade-in { from { opacity: 0; } to { opacity: 1; } } @keyframes drix-slide-up { from { opacity: 0; transform: translateY(5%); } to { opacity: 1; transform: translateY(0); } } @keyframes drix-slide-left { from { opacity: 0; transform: translateX(5%); } to { opacity: 1; transform: translateX(0); } } @keyframes drix-zoom-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } } @keyframes drix-ticker-loop { from { transform: translateX(0); } to { transform: translateX(-960px); } }`}</style>
-            <div key={`${design.id}-${design.animation ?? "fade"}-${design.animationDurationMs ?? 650}`} className="aspect-video w-full" style={{ animation: design.animation === "none" ? "none" : `drix-${design.animation === "slide-up" ? "slide-up" : design.animation === "slide-left" ? "slide-left" : design.animation === "zoom" ? "zoom-in" : "fade-in"} ${design.animationDurationMs ?? 650}ms ease-out both` }}><GraphicPreview design={design}/></div>
+
+          {/* 16:9 Live Interactive Canvas Container */}
+          <div
+            ref={stageRef}
+            onPointerDown={() => setSelectedLayerId(null)}
+            className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#323a49] bg-[#080a0e] shadow-2xl select-none"
+          >
+            <LiveGraphicCanvas
+              template={design}
+              animated
+              active={previewActive}
+              changedAt={animNonce}
+              backdrop={backdrop}
+              safeGuides={safeGuides}
+              width={1920}
+              height={1080}
+            />
+
+            {/* Magnetic Center Guides */}
+            {snapGuideX && (
+              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-px -translate-x-1/2 bg-[#2d8cff]" />
+            )}
+            {snapGuideY && (
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#2d8cff]" />
+            )}
+
+            {/* Direct Manipulation Handles for Custom Canvas Layers */}
+            {layers.map(layer => {
+              if (!layer.visible) return null;
+              const isSelected = selectedLayerId === layer.id;
+              return (
+                <div
+                  key={layer.id}
+                  onPointerDown={e => {
+                    setSelectedLayerId(layer.id);
+                    startLayerDrag(e, layer);
+                  }}
+                  style={{
+                    left: `${(layer.x / 1920) * 100}%`,
+                    top: `${(layer.y / 1080) * 100}%`,
+                    width: `${(layer.width / 1920) * 100}%`,
+                    height: `${(layer.height / 1080) * 100}%`
+                  }}
+                  className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${
+                    isSelected
+                      ? "ring-2 ring-[#2d8cff] bg-[#2d8cff]/10"
+                      : "hover:ring-1 hover:ring-white/45"
+                  }`}
+                >
+                  {isSelected && (
+                    <>
+                      <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-[#3a4252] bg-[#14171d]/95 px-1.5 py-0.5 shadow-lg">
+                        <button
+                          type="button"
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={() => updateLayer(layer.id, { x: Math.round(960 - layer.width / 2) })}
+                          title="Center horizontally"
+                          className="p-0.5 text-[#cfd7e3] hover:text-[#3b9bff] cursor-pointer"
+                        >
+                          <AlignCenter className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={() => duplicateLayer(layer.id)}
+                          title="Duplicate"
+                          className="p-0.5 text-[#cfd7e3] hover:text-white cursor-pointer"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={() => deleteLayer(layer.id)}
+                          title="Delete"
+                          className="p-0.5 text-[#cfd7e3] hover:text-[#ef4444] cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                      {!layer.locked && (
+                        <div
+                          onPointerDown={e => startLayerResize(e, layer)}
+                          title="Drag to resize"
+                          className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-full border-2 border-[#2d8cff] bg-white"
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#8592a5]"><Layers3 className="h-3.5 w-3.5"/> Editable design layers: background · brand mark · eyebrow · title · subtitle · accent elements</div>
+
+          {/* Live Telemetry & Quick Controls Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#262b34] bg-[#14171d] px-3 py-2 text-[11px] text-[#8d97a7]">
+            <span className="truncate">{status}</span>
+            <span className="font-mono text-[10px] text-[#757f8f]">
+              1920 × 1080 · 60fps Canvas Engine · {layers.length} custom layer{layers.length === 1 ? "" : "s"}
+            </span>
+          </div>
+
+          {/* Live Operator Dock (Countdown Timer or Sports Scorebug controls when applicable) */}
+          {design.variant === "countdown" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3a282c] bg-[#1a1416] px-4 py-3">
+              <div>
+                <div className="text-[12px] font-semibold text-white">Live Countdown Operator</div>
+                <div className="text-[10.5px] text-[#9aa4b4]">
+                  Timer ticks live on this canvas and stays synchronized when pushed to Live Studio.
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[3, 5, 10, 15].map(mins => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => startCountdown(mins)}
+                    className="rounded bg-[#c91522] px-3 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                  >
+                    Start {mins}:00
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => update({ liveCountdownEndMs: undefined, title: "05:00" })}
+                  className="inline-flex items-center gap-1 rounded border border-[#3c4556] bg-[#1b2029] px-2.5 py-1.5 text-[11px] text-[#cfd7e3] hover:text-white cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" /> Reset
+                </button>
+              </div>
+            </div>
+          )}
+
+          {design.variant === "scoreboard" && (
+            <div className="grid gap-3 rounded-lg border border-[#2a3444] bg-[#141922] p-3.5 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Home Team</div>
+                <input
+                  value={design.homeTeam ?? "HOME"}
+                  maxLength={24}
+                  onChange={e => update({ homeTeam: e.target.value })}
+                  className="h-8 w-full rounded border border-[#323c4e] bg-[#0e1218] px-2 text-[12px] font-semibold text-white"
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => adjustScore("home", -1)}
+                    className="h-7 flex-1 rounded border border-[#353f52] bg-[#1a202b] text-xs font-bold text-white hover:bg-[#252d3c] cursor-pointer"
+                  >
+                    −1
+                  </button>
+                  <span className="w-10 text-center font-mono text-[15px] font-bold text-white">
+                    {design.homeScore ?? 0}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => adjustScore("home", 1)}
+                    className="h-7 flex-1 rounded bg-[#c91522] text-xs font-bold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                  >
+                    +1
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Match Clock</div>
+                <input
+                  value={design.matchClock ?? "45:00"}
+                  maxLength={24}
+                  onChange={e => update({ matchClock: e.target.value })}
+                  className="h-8 w-full rounded border border-[#323c4e] bg-[#0e1218] px-2 font-mono text-[12px] text-white"
+                />
+                <div className="text-[10px] text-[#7e8a9c]">
+                  Enable <strong>Live Auto-Sync</strong> to update scores live on air instantly.
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Away Team</div>
+                <input
+                  value={design.awayTeam ?? "AWAY"}
+                  maxLength={24}
+                  onChange={e => update({ awayTeam: e.target.value })}
+                  className="h-8 w-full rounded border border-[#323c4e] bg-[#0e1218] px-2 text-[12px] font-semibold text-white"
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => adjustScore("away", -1)}
+                    className="h-7 flex-1 rounded border border-[#353f52] bg-[#1a202b] text-xs font-bold text-white hover:bg-[#252d3c] cursor-pointer"
+                  >
+                    −1
+                  </button>
+                  <span className="w-10 text-center font-mono text-[15px] font-bold text-white">
+                    {design.awayScore ?? 0}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => adjustScore("away", 1)}
+                    className="h-7 flex-1 rounded bg-[#2563eb] text-xs font-bold text-white hover:bg-[#3b82f6] cursor-pointer"
+                  >
+                    +1
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
-        <aside className="space-y-4 rounded-xl border border-[#2b3443] bg-[#171c25] p-4">
-          <div className="flex items-center gap-2 border-b border-[#2d3747] pb-3 text-xs font-semibold text-white"><Palette className="h-4 w-4"/> Design &amp; Brand Properties</div>
-          <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Template name<input value={design.name} onChange={e => update({ name:e.target.value })} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white"/></label>
-          <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Apply existing Brand Kit
-            <select value={activeKitId} onChange={e => applyBrandKit(e.target.value)} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white">
-              <option value="">Choose a saved Brand Kit</option>{kits.map(kit => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
-            </select>
-            {kits.length === 0 && <span className="block text-[9px] text-[#78869a]">Create a kit in Brand Library first. Brand kits are stored in this browser.</span>}
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {([["accent","Accent"],["background","Background"],["foreground","Main text"],["muted","Secondary text"]] as const).map(([key,label]) => <label key={key} className="space-y-1 text-[10px] text-[#9aa6b7]">{label}<input type="color" value={design[key]} onChange={e => update({ [key]:e.target.value })} className="h-9 w-full cursor-pointer rounded border border-[#354052] bg-[#10151d] p-1"/></label>)}
-          </div>
-          <div className="space-y-2 border-t border-[#2d3747] pt-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bae]">Motion &amp; timing</div>
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Entrance animation
-              <select value={design.animation ?? "fade"} onChange={e => update({ animation: e.target.value as LiveGraphicAnimation })} className="h-8 w-full rounded-md border border-[#354052] bg-[#10151d] px-2 text-xs text-white">
-                <option value="none">None</option><option value="fade">Fade</option><option value="slide-up">Slide up</option><option value="slide-left">Slide left</option><option value="zoom">Scale / zoom</option>
-              </select>
-            </label>
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Animation duration · {design.animationDurationMs ?? 650} ms<input type="range" min="150" max="2500" step="50" value={design.animationDurationMs ?? 650} onChange={e => update({ animationDurationMs:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
-            <label className="flex items-center justify-between text-[11px] text-[#c5cfdd]"><span>Scrolling ticker layer</span><input type="checkbox" checked={design.showTicker ?? false} onChange={e => update({ showTicker:e.target.checked })} className="accent-[#4387f5]"/></label>
-            {(design.showTicker ?? false) && <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Ticker message<input value={design.tickerText ?? ""} maxLength={240} onChange={e => update({ tickerText:e.target.value })} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white"/></label>}
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e9bae]">Graphic layers</div>
-            {([["showLogo","Brand mark"],["showEyebrow","Eyebrow"],["showSubtitle","Subtitle"]] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between text-[11px] text-[#c5cfdd]"><span>{label}</span><input type="checkbox" checked={design[key]} onChange={e => update({ [key]:e.target.checked })} className="accent-[#4387f5]"/></label>)}
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Brand label<input value={design.brandLabel} maxLength={26} onChange={e => update({ brandLabel:e.target.value })} className="h-8 w-full rounded-md border border-[#354052] bg-[#10151d] px-2 text-xs text-white"/></label>
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Eyebrow<input value={design.eyebrow} maxLength={48} onChange={e => update({ eyebrow:e.target.value })} className="h-8 w-full rounded-md border border-[#354052] bg-[#10151d] px-2 text-xs text-white"/></label>
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Main title<input value={design.title} maxLength={64} onChange={e => update({ title:e.target.value })} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white"/></label>
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Subtitle<input value={design.subtitle} maxLength={100} onChange={e => update({ subtitle:e.target.value })} className="h-9 w-full rounded-md border border-[#354052] bg-[#10151d] px-2.5 text-xs text-white"/></label>
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Title scale · {design.titleScale}%<input type="range" min="70" max="125" value={design.titleScale} onChange={e => update({ titleScale:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
-            <label className="block space-y-1 text-[10px] text-[#9aa6b7]">Title vertical position · {design.titleY}<input type="range" min="400" max="850" value={design.titleY} onChange={e => update({ titleY:Number(e.target.value) })} className="w-full accent-[#4387f5]"/></label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#43516a] p-2 text-[10px] text-[#c4cfde]"><ImagePlus className="h-4 w-4"/> Upload logo (PNG, JPG, WebP · max 700 KB)<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => uploadLogo(e.target.files?.[0])}/></label>
-            {logoError && <p className="text-[10px] text-[#ff8e8e]">{logoError}</p>}
-            {design.logoDataUrl && <button onClick={() => update({ logoDataUrl:undefined })} className="text-[10px] text-[#f19a9a]">Remove uploaded logo</button>}
-          </div>
-          {design.id.startsWith("custom-") && <button onClick={() => deleteSaved(design.id)} className="inline-flex items-center gap-2 text-[10px] text-[#f19a9a]"><Trash2 className="h-3.5 w-3.5"/> Delete saved template</button>}
+        {/* Right: Adobe Essential Graphics Inspector */}
+        <aside className="max-h-[780px] space-y-4 overflow-y-auto rounded-lg border border-[#262b34] bg-[#14171d] p-4">
+          {selectedLayer ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b border-[#262c37] pb-2.5">
+                <div>
+                  <div className="text-[12px] font-semibold text-white">Layer Inspector</div>
+                  <div className="text-[10px] text-[#848f9f]">{selectedLayer.kind}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLayerId(null)}
+                  className="rounded border border-[#333b4a] px-2 py-1 text-[10px] text-[#c5cedb] hover:text-white cursor-pointer"
+                >
+                  Template
+                </button>
+              </div>
+              <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
+                Layer name
+                <input
+                  value={selectedLayer.name}
+                  onChange={e => updateLayer(selectedLayer.id, { name: e.target.value })}
+                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                />
+              </label>
+              {(selectedLayer.kind === "text" || selectedLayer.kind === "pill" || selectedLayer.kind === "live-badge") && (
+                <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
+                  Text content
+                  <input
+                    value={selectedLayer.text}
+                    maxLength={240}
+                    onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  />
+                </label>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-[10px] text-[#98a3b3]">
+                  Text / Accent
+                  <input
+                    type="color"
+                    value={selectedLayer.color}
+                    onChange={e => updateLayer(selectedLayer.id, { color: e.target.value })}
+                    className="h-8 w-full cursor-pointer rounded border border-[#303846] bg-[#0e1116] p-1"
+                  />
+                </label>
+                <label className="space-y-1 text-[10px] text-[#98a3b3]">
+                  Fill / Box
+                  <input
+                    type="color"
+                    value={selectedLayer.background}
+                    onChange={e => updateLayer(selectedLayer.id, { background: e.target.value })}
+                    className="h-8 w-full cursor-pointer rounded border border-[#303846] bg-[#0e1116] p-1"
+                  />
+                </label>
+              </div>
+              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                Font size · {selectedLayer.fontSize}px
+                <input
+                  type="range"
+                  min={14}
+                  max={140}
+                  value={selectedLayer.fontSize}
+                  onChange={e => updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })}
+                  className="w-full accent-[#ed1c2b]"
+                />
+              </label>
+              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                Opacity · {selectedLayer.opacity}%
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  value={selectedLayer.opacity}
+                  onChange={e => updateLayer(selectedLayer.id, { opacity: Number(e.target.value) })}
+                  className="w-full accent-[#ed1c2b]"
+                />
+              </label>
+              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                Corner radius · {selectedLayer.borderRadius}px
+                <input
+                  type="range"
+                  min={0}
+                  max={60}
+                  value={Math.min(60, selectedLayer.borderRadius)}
+                  onChange={e => updateLayer(selectedLayer.id, { borderRadius: Number(e.target.value) })}
+                  className="w-full accent-[#ed1c2b]"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2 font-mono text-[10px] text-[#98a3b3]">
+                <label className="space-y-1">
+                  X
+                  <input
+                    type="number"
+                    value={selectedLayer.x}
+                    onChange={e => updateLayer(selectedLayer.id, { x: Number(e.target.value) })}
+                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                  />
+                </label>
+                <label className="space-y-1">
+                  Y
+                  <input
+                    type="number"
+                    value={selectedLayer.y}
+                    onChange={e => updateLayer(selectedLayer.id, { y: Number(e.target.value) })}
+                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                  />
+                </label>
+                <label className="space-y-1">
+                  Width
+                  <input
+                    type="number"
+                    value={selectedLayer.width}
+                    onChange={e => updateLayer(selectedLayer.id, { width: Math.max(8, Number(e.target.value)) })}
+                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                  />
+                </label>
+                <label className="space-y-1">
+                  Height
+                  <input
+                    type="number"
+                    value={selectedLayer.height}
+                    onChange={e => updateLayer(selectedLayer.id, { height: Math.max(2, Number(e.target.value)) })}
+                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={() => deleteLayer(selectedLayer.id)}
+                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#6e2a30] bg-[#2a1215] text-[11px] font-medium text-[#ff9aa2] hover:bg-[#38171b] cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete Selected Layer
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between border-b border-[#262c37] pb-2.5">
+                <span className="text-[12px] font-semibold text-white">Essential Graphics</span>
+                <span className="font-mono text-[10px] uppercase text-[#ed1c2b]">{design.variant}</span>
+              </div>
+
+              <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
+                Template Name
+                <input
+                  value={design.name}
+                  onChange={e => update({ name: e.target.value })}
+                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2.5 text-[12px] text-white"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-[10px] text-[#98a3b3]">
+                  Layout Format
+                  <select
+                    value={design.variant}
+                    onChange={e => update({ variant: e.target.value as LiveGraphicVariant })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                  >
+                    <option value="lower-third">Lower Third</option>
+                    <option value="full-screen">Full-Screen Slate</option>
+                    <option value="scoreboard">Live Scoreboard</option>
+                    <option value="podcast">Podcast Nameplate</option>
+                    <option value="church">Church / Sermon</option>
+                    <option value="countdown">Countdown Timer</option>
+                  </select>
+                </label>
+                <label className="space-y-1 text-[10px] text-[#98a3b3]">
+                  Visual Style
+                  <select
+                    value={design.stylePreset ?? "broadcast"}
+                    onChange={e => update({ stylePreset: e.target.value as LiveGraphicStylePreset })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                  >
+                    <option value="broadcast">Broadcast Pro</option>
+                    <option value="editorial">Editorial</option>
+                    <option value="glass">Frosted Glass</option>
+                    <option value="minimal">Minimal</option>
+                    <option value="sport">Sport Bold</option>
+                  </select>
+                </label>
+              </div>
+
+              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                Typography
+                <select
+                  value={design.fontFamily ?? FONT_FAMILIES[0].value}
+                  onChange={e => update({ fontFamily: e.target.value })}
+                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                >
+                  {FONT_FAMILIES.map(f => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* Editable Text Content */}
+              <div className="space-y-2 border-t border-[#262c37] pt-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">Live Text Fields</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1 text-[10px] text-[#98a3b3]">
+                    Live Badge
+                    <input
+                      value={design.badgeText ?? ""}
+                      maxLength={24}
+                      placeholder="LIVE / BREAKING"
+                      onChange={e => update({ badgeText: e.target.value })}
+                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    />
+                  </label>
+                  <label className="space-y-1 text-[10px] text-[#98a3b3]">
+                    Brand Bug
+                    <input
+                      value={design.brandLabel}
+                      maxLength={26}
+                      onChange={e => update({ brandLabel: e.target.value })}
+                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    />
+                  </label>
+                </div>
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Eyebrow / Kicker
+                  <input
+                    value={design.eyebrow}
+                    maxLength={64}
+                    onChange={e => update({ eyebrow: e.target.value })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  />
+                </label>
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Main Title
+                  <input
+                    value={design.title}
+                    maxLength={80}
+                    onChange={e => update({ title: e.target.value })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[12px] font-medium text-white"
+                  />
+                </label>
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Subtitle / Description
+                  <input
+                    value={design.subtitle}
+                    maxLength={120}
+                    onChange={e => update({ subtitle: e.target.value })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  />
+                </label>
+              </div>
+
+              {/* Colors */}
+              <div className="space-y-2 border-t border-[#262c37] pt-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">Palette</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["accent", "Accent"],
+                      ["background", "Surface"],
+                      ["foreground", "Title Text"],
+                      ["muted", "Subtitle"]
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="space-y-1 text-[10px] text-[#98a3b3]">
+                      {label}
+                      <input
+                        type="color"
+                        value={design[key]}
+                        onChange={e => update({ [key]: e.target.value })}
+                        className="h-8 w-full cursor-pointer rounded border border-[#303846] bg-[#0e1116] p-1"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Motion & Layout Sliders */}
+              <div className="space-y-2 border-t border-[#262c37] pt-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">Motion &amp; Placement</div>
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Entrance / Exit Transition
+                  <select
+                    value={design.animation}
+                    onChange={e => {
+                      update({ animation: e.target.value as LiveGraphicAnimation });
+                      setPreviewActive(true);
+                      setAnimNonce(Date.now());
+                    }}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  >
+                    <option value="none">Instant Cut</option>
+                    <option value="fade">Broadcast Dissolve</option>
+                    <option value="slide-up">Slide Up</option>
+                    <option value="slide-left">Slide In Left</option>
+                    <option value="zoom">Scale Zoom</option>
+                  </select>
+                </label>
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Duration · {design.animationDurationMs} ms
+                  <input
+                    type="range"
+                    min={150}
+                    max={2500}
+                    step={50}
+                    value={design.animationDurationMs}
+                    onChange={e => update({ animationDurationMs: Number(e.target.value) })}
+                    className="w-full accent-[#ed1c2b]"
+                  />
+                </label>
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Title Scale · {design.titleScale}%
+                  <input
+                    type="range"
+                    min={70}
+                    max={130}
+                    value={design.titleScale}
+                    onChange={e => update({ titleScale: Number(e.target.value) })}
+                    className="w-full accent-[#ed1c2b]"
+                  />
+                </label>
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Vertical Position · {design.titleY}
+                  <input
+                    type="range"
+                    min={320}
+                    max={820}
+                    value={design.titleY}
+                    onChange={e => update({ titleY: Number(e.target.value) })}
+                    className="w-full accent-[#ed1c2b]"
+                  />
+                </label>
+              </div>
+
+              {/* Ticker */}
+              <div className="space-y-2 border-t border-[#262c37] pt-3">
+                <label className="flex items-center justify-between text-[11px] font-medium text-[#d2dae6]">
+                  <span>Live Scrolling Ticker</span>
+                  <input
+                    type="checkbox"
+                    checked={design.showTicker}
+                    onChange={e => update({ showTicker: e.target.checked })}
+                    className="accent-[#ed1c2b]"
+                  />
+                </label>
+                {design.showTicker && (
+                  <input
+                    value={design.tickerText}
+                    maxLength={240}
+                    placeholder="Breaking ticker updates…"
+                    onChange={e => update({ tickerText: e.target.value })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  />
+                )}
+              </div>
+
+              {design.id.startsWith("custom-") && (
+                <button
+                  type="button"
+                  onClick={() => deleteSaved(design.id)}
+                  className="inline-flex items-center gap-1.5 pt-2 text-[11px] text-[#f19a9a] hover:underline cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete Saved Template
+                </button>
+              )}
+            </div>
+          )}
         </aside>
       </div>
     </div>

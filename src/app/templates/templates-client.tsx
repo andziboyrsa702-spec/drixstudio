@@ -5,9 +5,11 @@ import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import {
   AudioLines,
+  Download,
   Film,
   LayoutTemplate,
   Mic2,
+  Pencil,
   Plus,
   Radio,
   Scissors,
@@ -17,6 +19,13 @@ import {
   Video
 } from "lucide-react";
 import { createProject } from "@/app/auth/actions";
+import {
+  LIVE_GRAPHIC_CATALOG,
+  renderLiveGraphicToPng,
+  type LiveGraphicCategory,
+  type LiveGraphicTemplate
+} from "@/lib/live-graphic-template";
+import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 
 type TemplateCategory = "Video & Cinema" | "Podcast & Broadcast" | "Shorts & Social" | "Audio & Music" | "Custom";
 
@@ -36,6 +45,7 @@ type StudioTemplate = {
 
 const CUSTOM_TPL_KEY = "drix_custom_templates_v1";
 const FAV_TPL_KEY = "drix_fav_templates_v1";
+const SAVED_LIVE_KEY = "drix_graphic_templates_v1";
 
 const BUILTIN_TEMPLATES: StudioTemplate[] = [
   {
@@ -95,7 +105,7 @@ const BUILTIN_TEMPLATES: StudioTemplate[] = [
     fps: 30,
     aspectRatio: "16:9",
     launch: "audio",
-    description: "Multitrack DAW session with 6-band EQ, de-esser, Auto-Tune DSP, 3D spatial FX rack, and 24-bit/96 kHz WAV export.",
+    description: "Multitrack DAW session with 7-band EQ, de-esser, Auto-Tune DSP, 3D spatial FX rack, and 24-bit/96 kHz WAV export.",
     tracks: ["Lead Vocal", "Ad-Libs", "Instrumental Bed", "Master Bus"]
   },
   {
@@ -154,7 +164,7 @@ function LaunchButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-50 cursor-pointer"
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#c91522] text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer"
     >
       <Plus className="h-3.5 w-3.5" />
       {pending ? "Creating project…" : label}
@@ -163,13 +173,19 @@ function LaunchButton({ label }: { label: string }) {
 }
 
 export function TemplatesClient() {
+  const [viewMode, setViewMode] = useState<"live-graphics" | "sequences">("live-graphics");
+  const [liveCategory, setLiveCategory] = useState<"All" | "Saved" | LiveGraphicCategory>("All");
+  const [liveSearch, setLiveSearch] = useState("");
+  const [savedLiveTemplates, setSavedLiveTemplates] = useState<LiveGraphicTemplate[]>([]);
+  const [hoveredLiveId, setHoveredLiveId] = useState<string | null>(null);
+  const [liveFeedback, setLiveFeedback] = useState("");
+
   const [category, setCategory] = useState<"All" | "Favorites" | TemplateCategory>("All");
   const [query, setQuery] = useState("");
   const [customTemplates, setCustomTemplates] = useState<StudioTemplate[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [showBuilder, setShowBuilder] = useState(false);
 
-  // Custom template builder state
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newRes, setNewRes] = useState<StudioTemplate["resolution"]>("1080p");
@@ -183,10 +199,61 @@ export function TemplatesClient() {
       if (raw) setCustomTemplates(JSON.parse(raw) as StudioTemplate[]);
       const favRaw = localStorage.getItem(FAV_TPL_KEY);
       if (favRaw) setFavoriteIds(JSON.parse(favRaw) as string[]);
+      const savedLiveRaw = localStorage.getItem(SAVED_LIVE_KEY);
+      if (savedLiveRaw) setSavedLiveTemplates(JSON.parse(savedLiveRaw) as LiveGraphicTemplate[]);
     } catch {
       // ignore
     }
   }, []);
+
+  const allLiveTemplates = useMemo(
+    () => (liveCategory === "Saved" ? savedLiveTemplates : [...savedLiveTemplates, ...LIVE_GRAPHIC_CATALOG]),
+    [savedLiveTemplates, liveCategory]
+  );
+
+  const filteredLive = useMemo(() => {
+    const q = liveSearch.trim().toLowerCase();
+    return allLiveTemplates.filter(item => {
+      if (liveCategory !== "All" && liveCategory !== "Saved" && item.category !== liveCategory) return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.variant.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q)
+      );
+    });
+  }, [allLiveTemplates, liveCategory, liveSearch]);
+
+  function sendTemplateToLive(template: LiveGraphicTemplate) {
+    const handoff = { template, nonce: Date.now() };
+    try {
+      localStorage.setItem("drix_live_graphic_handoff_v1", JSON.stringify(handoff));
+      if (typeof BroadcastChannel !== "undefined") {
+        const ch = new BroadcastChannel("drix-live-graphics");
+        ch.postMessage(handoff);
+        ch.close();
+      }
+      window.open("/live?graphics=1", "drix-live-studio");
+      setLiveFeedback(`Sent “${template.name}” to Live Studio Preview.`);
+    } catch {
+      setLiveFeedback("Could not send template to Live Studio.");
+    }
+  }
+
+  function downloadTemplatePng(template: LiveGraphicTemplate) {
+    const transparent =
+      template.variant === "lower-third" ||
+      template.variant === "podcast" ||
+      template.variant === "scoreboard";
+    const dataUrl = renderLiveGraphicToPng(template, 1920, 1080, { transparent });
+    if (!dataUrl) return;
+    const anchor = document.createElement("a");
+    anchor.href = dataUrl;
+    anchor.download = `${template.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-1080p.png`;
+    anchor.click();
+    setLiveFeedback(`Downloaded 1920×1080 PNG for “${template.name}”.`);
+  }
 
   function toggleFavorite(id: string) {
     setFavoriteIds(prev => {
@@ -200,10 +267,7 @@ export function TemplatesClient() {
     });
   }
 
-  const allTemplates = useMemo(
-    () => [...customTemplates, ...BUILTIN_TEMPLATES],
-    [customTemplates]
-  );
+  const allTemplates = useMemo(() => [...customTemplates, ...BUILTIN_TEMPLATES], [customTemplates]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -268,228 +332,401 @@ export function TemplatesClient() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#35435a] bg-[linear-gradient(115deg,#182438,#171c25_58%,#252035)] p-5">
+    <div className="mx-auto max-w-[1520px] space-y-5">
+      {/* Studio Mode Switcher Banner */}
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#2a303c] bg-[#14171d] p-5">
         <div className="max-w-2xl">
-          <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8db5ff]">New · Visual broadcast design</div>
-          <h2 className="mt-1 text-lg font-semibold text-white">Build real on-air graphics</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#aab6c8]">Browse designed lower thirds, church titles, sports scoreboards, podcast identities and event openers. Apply a Brand Kit, edit the layers and export clean SVG artwork.</p>
+          <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#ed1c2b]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" />
+            DRIX LIVE GRAPHICS &amp; MOTION TEMPLATES
+          </div>
+          <h2 className="mt-1.5 text-[19px] font-semibold tracking-tight text-white">
+            Editable live templates — design on canvas, push straight to Live Studio
+          </h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[#96a0b0]">
+            Hover any broadcast template to preview live motion, customize layers directly on a 1920×1080 canvas like Canva or Adobe Essential Graphics, export transparent 1080p PNGs, or send directly on air.
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/templates/graphics" className="inline-flex h-9 items-center rounded-lg bg-[#2563eb] px-4 text-xs font-semibold text-white hover:bg-[#3978ed]">Open Graphics Studio</Link>
-          <Link href="/brand" className="inline-flex h-9 items-center rounded-lg border border-[#46536a] px-4 text-xs font-medium text-[#e1e8f3] hover:bg-white/5">Manage Brand Kits</Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/templates/graphics"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#c91522] px-4 text-[12px] font-semibold text-white hover:bg-[#ed1c2b]"
+          >
+            <Pencil className="h-3.5 w-3.5" /> Open Live Canvas Studio
+          </Link>
+          <Link
+            href="/brand"
+            className="inline-flex h-9 items-center rounded-md border border-[#363e4d] bg-[#1a1f28] px-4 text-[12px] font-medium text-[#dce3ee] hover:bg-[#232936]"
+          >
+            Brand Kits &amp; Logos
+          </Link>
         </div>
       </section>
 
-      {/* Top Filter & Builder Toolbar */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["All", "Favorites", "Video & Cinema", "Podcast & Broadcast", "Shorts & Social", "Audio & Music", "Custom"] as const).map(
-            cat => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                  category === cat
-                    ? "bg-[#2563eb] text-white hover:bg-[#3b82f6]"
-                    : "text-[#9a9a9a] hover:bg-[#2a3140] hover:text-white"
-                }`}
-              >
-                {cat}
-              </button>
-            )
-          )}
-        </div>
-
+      {/* Primary View Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252b35] pb-3">
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e6e6e]" />
-            <input
-              type="text"
-              placeholder="Search templates…"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              className="h-8 w-48 rounded-md border border-[#343d4f] bg-[#11141a] pl-8 pr-2.5 text-[12px] text-white"
-            />
-          </div>
           <button
             type="button"
-            onClick={() => setShowBuilder(v => !v)}
-            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium text-white cursor-pointer"
+            onClick={() => setViewMode("live-graphics")}
+            className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-[12.5px] font-semibold cursor-pointer ${
+              viewMode === "live-graphics"
+                ? "bg-[#242a35] text-white ring-1 ring-[#3d4657]"
+                : "text-[#8e98a8] hover:bg-[#1a1f28] hover:text-white"
+            }`}
           >
-            <Plus className="h-3.5 w-3.5" /> New Custom Template
+            <Radio className="h-3.5 w-3.5 text-[#ed1c2b]" />
+            Live Broadcast &amp; Motion Templates
+            <span className="rounded bg-[#11141a] px-1.5 py-0.5 font-mono text-[10px] text-[#cfd7e3]">
+              {LIVE_GRAPHIC_CATALOG.length + savedLiveTemplates.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("sequences")}
+            className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-[12.5px] font-semibold cursor-pointer ${
+              viewMode === "sequences"
+                ? "bg-[#242a35] text-white ring-1 ring-[#3d4657]"
+                : "text-[#8e98a8] hover:bg-[#1a1f28] hover:text-white"
+            }`}
+          >
+            <Film className="h-3.5 w-3.5 text-[#3b9bff]" />
+            Project &amp; Timeline Presets
+            <span className="rounded bg-[#11141a] px-1.5 py-0.5 font-mono text-[10px] text-[#cfd7e3]">
+              {allTemplates.length}
+            </span>
           </button>
         </div>
+        {liveFeedback && <span className="text-[11.5px] text-[#9fc0ff]">{liveFeedback}</span>}
       </div>
 
-      {/* Custom Template Builder */}
-      {showBuilder && (
-        <section className="studio-panel space-y-4 rounded-md border border-[#374053] p-5">
-          <div className="text-[14px] font-semibold text-white">Save Reusable Production Template</div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <input
-              type="text"
-              placeholder="Template name (e.g. Weekly Vlog 4K)"
-              value={newName}
-              onChange={e => setNewName(e.target.value)}
-              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white sm:col-span-2"
-            />
-            <select
-              value={newRes}
-              onChange={e => setNewRes(e.target.value as StudioTemplate["resolution"])}
-              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-            >
-              <option value="1080p">1080p FHD</option>
-              <option value="1440p">1440p QHD</option>
-              <option value="4k">4K UHD</option>
-            </select>
-            <select
-              value={newFps}
-              onChange={e => setNewFps(Number(e.target.value))}
-              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-            >
-              <option value={24}>24 fps</option>
-              <option value={30}>30 fps</option>
-              <option value={60}>60 fps</option>
-            </select>
-            <select
-              value={newAspect}
-              onChange={e => setNewAspect(e.target.value as StudioTemplate["aspectRatio"])}
-              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-            >
-              <option value="16:9">16:9 Widescreen</option>
-              <option value="9:16">9:16 Vertical</option>
-              <option value="4:5">4:5 Portrait</option>
-              <option value="1:1">1:1 Square</option>
-            </select>
-            <select
-              value={newLaunch}
-              onChange={e => setNewLaunch(e.target.value)}
-              className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-            >
-              <option value="editor">Open Video Editor</option>
-              <option value="audio">Open Audio DAW</option>
-              <option value="podcast">Open Podcast Studio</option>
-              <option value="shorts">Open Shorts Factory</option>
-            </select>
+      {/* VIEW 1: LIVE GRAPHICS & MOTION TEMPLATE GALLERY */}
+      {viewMode === "live-graphics" && (
+        <div className="space-y-4">
+          <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#282e39] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["All", "News", "Church", "Sports", "Podcast", "Corporate", "Events", "Saved"] as const).map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setLiveCategory(cat)}
+                  className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
+                    liveCategory === cat
+                      ? "bg-[#c91522] text-white"
+                      : "text-[#9ca6b6] hover:bg-[#232936] hover:text-white"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
+              <input
+                type="text"
+                placeholder="Search lower thirds, scoreboards, countdowns…"
+                value={liveSearch}
+                onChange={e => setLiveSearch(e.target.value)}
+                className="h-8 w-64 rounded-md border border-[#323a49] bg-[#0f1218] pl-8 pr-2.5 text-[12px] text-white"
+              />
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="text"
-              placeholder="Short description of workflow…"
-              value={newDesc}
-              onChange={e => setNewDesc(e.target.value)}
-              className="h-9 flex-1 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white"
-            />
-            <button
-              type="button"
-              onClick={handleSaveCustomTemplate}
-              className="h-9 rounded-md bg-[#2563eb] px-4 text-[12.5px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
-            >
-              Save Template
-            </button>
-          </div>
-        </section>
-      )}
 
-      {/* Template Grid */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.map(tpl => {
-          const Icon = iconFor(tpl);
-          const ratioBox =
-            tpl.aspectRatio === "9:16"
-              ? "h-12 w-7"
-              : tpl.aspectRatio === "4:5"
-                ? "h-11 w-9"
-                : tpl.aspectRatio === "1:1"
-                  ? "h-10 w-10"
-                  : "h-9 w-16";
-          return (
-            <article
-              key={tpl.id}
-              className="studio-card flex flex-col justify-between rounded-md p-5 transition-colors hover:border-[#3c3c3c]"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#394356] bg-[#252b38] text-white">
-                      <Icon className="h-4.5 w-4.5" />
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredLive.map(item => {
+              const isHovered = hoveredLiveId === item.id;
+              return (
+                <article
+                  key={item.id}
+                  onMouseEnter={() => setHoveredLiveId(item.id)}
+                  onMouseLeave={() => setHoveredLiveId(curr => (curr === item.id ? null : curr))}
+                  className="group flex flex-col overflow-hidden rounded-lg border border-[#2a303c] bg-[#151920] transition hover:border-[#4b566a]"
+                >
+                  {/* Real Live Canvas Rendered Preview */}
+                  <div className="relative aspect-video w-full overflow-hidden bg-[#0a0c10]">
+                    <LiveGraphicCanvas
+                      template={item}
+                      animated={isHovered}
+                      changedAt={isHovered ? Date.now() - 10 : 0}
+                      backdrop="stage"
+                      width={640}
+                      height={360}
+                    />
+                    <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                      <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#e5eaf2]">
+                        {item.category}
+                      </span>
+                      <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#a7b2c3]">
+                        {item.variant}
+                      </span>
                     </div>
-                    <div>
-                      <span className="text-[11px] font-medium text-[#808080]">{tpl.category}</span>
-                      <h2 className="text-[15px] font-semibold text-white">{tpl.name}</h2>
-                    </div>
+                    <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] text-[#9eb4d4]">
+                      1920×1080 · {item.animation}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => toggleFavorite(tpl.id)}
-                      title={favoriteIds.includes(tpl.id) ? "Remove from Favorites" : "Save to Favorites"}
-                      className={`rounded p-1 cursor-pointer ${
-                        favoriteIds.includes(tpl.id) ? "text-[#f2f2f2]" : "text-[#585858] hover:text-[#b5b5b5]"
-                      }`}
-                    >
-                      <Star className={`h-3.5 w-3.5 ${favoriteIds.includes(tpl.id) ? "fill-current" : ""}`} />
-                    </button>
-                    <div
-                      title={`Aspect Ratio ${tpl.aspectRatio}`}
-                      className={`studio-well flex items-center justify-center rounded border border-[#3b4559] font-mono text-[9px] text-[#999] ${ratioBox}`}
-                    >
-                      {tpl.aspectRatio}
+
+                  {/* Metadata + Instant Actions */}
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-white">{item.name}</h3>
+                      <p className="mt-1 truncate text-[11.5px] text-[#8d97a7]">
+                        {item.title} — {item.subtitle}
+                      </p>
                     </div>
-                    {tpl.isCustom && (
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#252b36] pt-3">
+                      <Link
+                        href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
+                        className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-[#242b38] px-3 text-[11.5px] font-semibold text-white hover:bg-[#313a4b]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Customize Live
+                      </Link>
                       <button
                         type="button"
-                        onClick={() => deleteCustomTemplate(tpl.id)}
-                        className="rounded p-1 text-[#757575] hover:text-[#e5484d] cursor-pointer"
-                        title="Delete custom template"
+                        onClick={() => sendTemplateToLive(item)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                        title="Send directly to Live Studio Preview"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Radio className="h-3.5 w-3.5" /> Live
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => downloadTemplatePng(item)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#343d4d] bg-[#1a1f28] text-[#cfd7e3] hover:text-white cursor-pointer"
+                        title="Download 1920×1080 PNG overlay"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </article>
+              );
+            })}
+          </div>
+          {filteredLive.length === 0 && (
+            <div className="rounded-lg border border-dashed border-[#303746] p-10 text-center text-[12.5px] text-[#848e9e]">
+              No live templates match your filter. Open the{" "}
+              <Link href="/templates/graphics" className="text-[#9fc0ff] underline">
+                Live Canvas Studio
+              </Link>{" "}
+              to build and save your own.
+            </div>
+          )}
+        </div>
+      )}
 
-                <p className="mt-3 text-[12.5px] leading-relaxed text-[#8f8f8f]">
-                  {tpl.description}
-                </p>
+      {/* VIEW 2: PROJECT & SEQUENCE TEMPLATES */}
+      {viewMode === "sequences" && (
+        <div className="space-y-4">
+          <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["All", "Favorites", "Video & Cinema", "Podcast & Broadcast", "Shorts & Social", "Audio & Music", "Custom"] as const).map(
+                cat => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
+                      category === cat
+                        ? "bg-[#c91522] text-white"
+                        : "text-[#9a9a9a] hover:bg-[#2a3140] hover:text-white"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                )
+              )}
+            </div>
 
-                <div className="mt-3.5 flex flex-wrap gap-1.5">
-                  <span className="rounded border border-[#343d4f] bg-[#1b2028] px-2 py-0.5 font-mono text-[10px] text-[#d4d4d4]">
-                    {tpl.resolution.toUpperCase()} · {tpl.fps} FPS
-                  </span>
-                  {tpl.tracks.map(tr => (
-                    <span
-                      key={tr}
-                      className="rounded border border-[#2c3442] bg-[#202530] px-2 py-0.5 text-[10.5px] text-[#969696]"
-                    >
-                      {tr}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <form action={createProject} className="mt-5 space-y-2 border-t border-[#2a313f] pt-4">
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e6e6e]" />
                 <input
-                  name="name"
-                  defaultValue={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
-                  required
-                  maxLength={120}
-                  className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2.5 text-[12px] text-white"
+                  type="text"
+                  placeholder="Search sequences…"
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  className="h-8 w-48 rounded-md border border-[#343d4f] bg-[#11141a] pl-8 pr-2.5 text-[12px] text-white"
                 />
-                <input type="hidden" name="description" value={tpl.description} />
-                <input type="hidden" name="project_type" value={tpl.type} />
-                <input type="hidden" name="resolution" value={tpl.resolution} />
-                <input type="hidden" name="fps" value={String(tpl.fps)} />
-                <input type="hidden" name="aspect_ratio" value={tpl.aspectRatio} />
-                <input type="hidden" name="launch" value={tpl.launch} />
-                <LaunchButton label="Use Template & Launch" />
-              </form>
-            </article>
-          );
-        })}
-      </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBuilder(v => !v)}
+                className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12px] font-medium text-white cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> New Custom Preset
+              </button>
+            </div>
+          </div>
+
+          {showBuilder && (
+            <section className="studio-panel space-y-4 rounded-md border border-[#374053] p-5">
+              <div className="text-[14px] font-semibold text-white">Save Reusable Production Sequence Preset</div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                <input
+                  type="text"
+                  placeholder="Template name (e.g. Weekly Vlog 4K)"
+                  value={newName}
+                  onChange={e => setNewName(e.target.value)}
+                  className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white sm:col-span-2"
+                />
+                <select
+                  value={newRes}
+                  onChange={e => setNewRes(e.target.value as StudioTemplate["resolution"])}
+                  className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
+                >
+                  <option value="1080p">1080p FHD</option>
+                  <option value="1440p">1440p QHD</option>
+                  <option value="4k">4K UHD</option>
+                </select>
+                <select
+                  value={newFps}
+                  onChange={e => setNewFps(Number(e.target.value))}
+                  className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
+                >
+                  <option value={24}>24 fps</option>
+                  <option value={30}>30 fps</option>
+                  <option value={60}>60 fps</option>
+                </select>
+                <select
+                  value={newAspect}
+                  onChange={e => setNewAspect(e.target.value as StudioTemplate["aspectRatio"])}
+                  className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
+                >
+                  <option value="16:9">16:9 Widescreen</option>
+                  <option value="9:16">9:16 Vertical</option>
+                  <option value="4:5">4:5 Portrait</option>
+                  <option value="1:1">1:1 Square</option>
+                </select>
+                <select
+                  value={newLaunch}
+                  onChange={e => setNewLaunch(e.target.value)}
+                  className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
+                >
+                  <option value="editor">Open Video Editor</option>
+                  <option value="audio">Open Audio DAW</option>
+                  <option value="podcast">Open Podcast Studio</option>
+                  <option value="shorts">Open Shorts Factory</option>
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  type="text"
+                  placeholder="Short description of workflow…"
+                  value={newDesc}
+                  onChange={e => setNewDesc(e.target.value)}
+                  className="h-9 flex-1 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveCustomTemplate}
+                  className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
+                >
+                  Save Preset
+                </button>
+              </div>
+            </section>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filtered.map(tpl => {
+              const Icon = iconFor(tpl);
+              return (
+                <article
+                  key={tpl.id}
+                  className="studio-card flex flex-col justify-between overflow-hidden rounded-lg border border-[#2b3240] bg-[#151920] transition-colors hover:border-[#495468]"
+                >
+                  {/* Visual Sequence Composition Schematic */}
+                  <div className="border-b border-[#252b36] bg-[#0e1116] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded border border-[#333c4d] bg-[#1a202a] text-white">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <div>
+                          <div className="text-[10px] font-medium text-[#8690a0]">{tpl.category}</div>
+                          <h2 className="text-[14px] font-semibold text-white">{tpl.name}</h2>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorite(tpl.id)}
+                          title={favoriteIds.includes(tpl.id) ? "Remove from Favorites" : "Save to Favorites"}
+                          className={`rounded p-1 cursor-pointer ${
+                            favoriteIds.includes(tpl.id) ? "text-[#f59e0b]" : "text-[#586070] hover:text-[#cfd7e3]"
+                          }`}
+                        >
+                          <Star className={`h-3.5 w-3.5 ${favoriteIds.includes(tpl.id) ? "fill-current" : ""}`} />
+                        </button>
+                        {tpl.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => deleteCustomTemplate(tpl.id)}
+                            className="rounded p-1 text-[#757575] hover:text-[#ed1c2b] cursor-pointer"
+                            title="Delete custom template"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Visual mini timeline track lanes */}
+                    <div className="mt-3 space-y-1 rounded border border-[#232934] bg-[#0a0d12] p-2">
+                      <div className="flex items-center justify-between font-mono text-[9px] text-[#7c8798]">
+                        <span>{tpl.resolution.toUpperCase()} · {tpl.fps} FPS</span>
+                        <span>{tpl.aspectRatio}</span>
+                      </div>
+                      {tpl.tracks.slice(0, 4).map((track, idx) => (
+                        <div key={track} className="flex items-center gap-1.5">
+                          <span className="w-20 truncate font-mono text-[8.5px] text-[#8892a2]">{track}</span>
+                          <div className="h-2.5 flex-1 overflow-hidden rounded-[2px] bg-[#151a22]">
+                            <div
+                              className="h-full rounded-[2px]"
+                              style={{
+                                width: `${65 + ((idx * 17) % 32)}%`,
+                                marginLeft: `${(idx * 7) % 16}%`,
+                                background:
+                                  idx === 0
+                                    ? "#2d8cff"
+                                    : idx === 1
+                                      ? "#22a06b"
+                                      : idx === 2
+                                        ? "#c98b2e"
+                                        : "#8c5ee3"
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <p className="text-[12px] leading-relaxed text-[#949eaf]">{tpl.description}</p>
+                    <form action={createProject} className="mt-4 space-y-2 border-t border-[#252b36] pt-3">
+                      <input
+                        name="name"
+                        defaultValue={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
+                        required
+                        maxLength={120}
+                        className="h-8 w-full rounded-md border border-[#323a4b] bg-[#0f1218] px-2.5 text-[12px] text-white"
+                      />
+                      <input type="hidden" name="description" value={tpl.description} />
+                      <input type="hidden" name="project_type" value={tpl.type} />
+                      <input type="hidden" name="resolution" value={tpl.resolution} />
+                      <input type="hidden" name="fps" value={String(tpl.fps)} />
+                      <input type="hidden" name="aspect_ratio" value={tpl.aspectRatio} />
+                      <input type="hidden" name="launch" value={tpl.launch} />
+                      <LaunchButton label="Use Template & Launch" />
+                    </form>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

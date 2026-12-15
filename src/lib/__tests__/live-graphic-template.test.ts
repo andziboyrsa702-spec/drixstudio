@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { drawLiveGraphicTemplate, parseLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand, type LiveGraphicTemplate } from "../live-graphic-template.js";
+import {
+  drawLiveGraphicTemplate,
+  formatCountdownRemaining,
+  LIVE_GRAPHIC_CATALOG,
+  parseLiveGraphicTemplate,
+  validateLiveGraphicTemplate,
+  type LiveGraphicCommand,
+  type LiveGraphicTemplate
+} from "../live-graphic-template.js";
 
 const template: LiveGraphicTemplate = {
   schemaVersion: 1,
@@ -75,4 +83,45 @@ test("live graphic draw lifecycle includes the exit animation window", () => {
   assert.equal(drawLiveGraphicTemplate(context, exiting, 1920, 1080, 2_700), false);
   assert.ok(calls.includes("save"));
   assert.ok(calls.includes("restore"));
+});
+
+test("curated live graphic catalog templates validate cleanly and support custom layers & live countdown", () => {
+  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 16);
+  for (const item of LIVE_GRAPHIC_CATALOG) {
+    assert.equal(validateLiveGraphicTemplate(item), true, `Catalog template failed validation: ${item.id}`);
+  }
+  const withLayer: LiveGraphicTemplate = {
+    ...template,
+    badgeText: "LIVE",
+    customLayers: [
+      {
+        id: "layer-1",
+        kind: "live-badge",
+        name: "On Air Pill",
+        x: 96,
+        y: 64,
+        width: 170,
+        height: 46,
+        text: "ON AIR",
+        fontSize: 20,
+        fontWeight: 800,
+        color: "#ffffff",
+        background: "#ed1c2b",
+        opacity: 100,
+        borderRadius: 999,
+        align: "center",
+        visible: true
+      }
+    ]
+  };
+  assert.equal(validateLiveGraphicTemplate(withLayer), true);
+  assert.equal(
+    validateLiveGraphicTemplate({
+      ...withLayer,
+      customLayers: [{ ...withLayer.customLayers![0], color: "javascript:bad" }]
+    }),
+    false
+  );
+  assert.equal(formatCountdownRemaining(65_000, 0, "05:00"), "01:05");
+  assert.equal(formatCountdownRemaining(0, 10_000, "05:00"), "05:00");
 });
