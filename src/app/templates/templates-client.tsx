@@ -22,6 +22,7 @@ import { createProject } from "@/app/auth/actions";
 import {
   LIVE_GRAPHIC_CATALOG,
   renderLiveGraphicToPng,
+  type LiveGraphicAspectRatio,
   type LiveGraphicCategory,
   type LiveGraphicTemplate
 } from "@/lib/live-graphic-template";
@@ -175,6 +176,7 @@ function LaunchButton({ label }: { label: string }) {
 export function TemplatesClient() {
   const [viewMode, setViewMode] = useState<"live-graphics" | "sequences">("live-graphics");
   const [liveCategory, setLiveCategory] = useState<"All" | "Saved" | LiveGraphicCategory>("All");
+  const [liveRatioFilter, setLiveRatioFilter] = useState<"All" | LiveGraphicAspectRatio>("All");
   const [liveSearch, setLiveSearch] = useState("");
   const [savedLiveTemplates, setSavedLiveTemplates] = useState<LiveGraphicTemplate[]>([]);
   const [hoveredLiveId, setHoveredLiveId] = useState<string | null>(null);
@@ -215,15 +217,18 @@ export function TemplatesClient() {
     const q = liveSearch.trim().toLowerCase();
     return allLiveTemplates.filter(item => {
       if (liveCategory !== "All" && liveCategory !== "Saved" && item.category !== liveCategory) return false;
+      const itemRatio = item.aspectRatio ?? "16:9";
+      if (liveRatioFilter !== "All" && itemRatio !== liveRatioFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         item.variant.toLowerCase().includes(q) ||
+        (item.archetype ?? "").toLowerCase().includes(q) ||
         item.title.toLowerCase().includes(q)
       );
     });
-  }, [allLiveTemplates, liveCategory, liveSearch]);
+  }, [allLiveTemplates, liveCategory, liveRatioFilter, liveSearch]);
 
   function sendTemplateToLive(template: LiveGraphicTemplate) {
     const handoff = { template, nonce: Date.now() };
@@ -243,16 +248,19 @@ export function TemplatesClient() {
 
   function downloadTemplatePng(template: LiveGraphicTemplate) {
     const transparent =
-      template.variant === "lower-third" ||
-      template.variant === "podcast" ||
-      template.variant === "scoreboard";
-    const dataUrl = renderLiveGraphicToPng(template, 1920, 1080, { transparent });
+      template.archetype === "broadcast-desk" ||
+      template.archetype === "worship-lyrics" ||
+      template.archetype === "podcast-studio" ||
+      template.archetype === "podcast-dual-frame" ||
+      template.archetype === "sports-espn" ||
+      template.archetype === "qa-spotlight";
+    const dataUrl = renderLiveGraphicToPng(template, undefined, undefined, { transparent });
     if (!dataUrl) return;
     const anchor = document.createElement("a");
     anchor.href = dataUrl;
-    anchor.download = `${template.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-1080p.png`;
+    anchor.download = `${template.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
     anchor.click();
-    setLiveFeedback(`Downloaded 1920×1080 PNG for “${template.name}”.`);
+    setLiveFeedback(`Downloaded crisp PNG for “${template.name}”.`);
   }
 
   function toggleFavorite(id: string) {
@@ -405,7 +413,7 @@ export function TemplatesClient() {
         <div className="space-y-4">
           <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#282e39] px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              {(["All", "News", "Church", "Sports", "Podcast", "Corporate", "Events", "Saved"] as const).map(cat => (
+              {(["All", "News", "Church", "Sports", "Podcast", "Corporate", "Events", "Social", "Saved"] as const).map(cat => (
                 <button
                   key={cat}
                   type="button"
@@ -420,15 +428,31 @@ export function TemplatesClient() {
                 </button>
               ))}
             </div>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
-              <input
-                type="text"
-                placeholder="Search lower thirds, scoreboards, countdowns…"
-                value={liveSearch}
-                onChange={e => setLiveSearch(e.target.value)}
-                className="h-8 w-64 rounded-md border border-[#323a49] bg-[#0f1218] pl-8 pr-2.5 text-[12px] text-white"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 rounded-md border border-[#2d3544] bg-[#0f1218] p-0.5">
+                {(["All", "16:9", "9:16", "4:5", "1:1"] as const).map(ratio => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    onClick={() => setLiveRatioFilter(ratio)}
+                    className={`rounded px-2 py-1 font-mono text-[10px] font-medium cursor-pointer ${
+                      liveRatioFilter === ratio ? "bg-[#242c3b] text-white" : "text-[#848f9f] hover:text-white"
+                    }`}
+                  >
+                    {ratio}
+                  </button>
+                ))}
+              </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
+                <input
+                  type="text"
+                  placeholder="Search 32+ live templates…"
+                  value={liveSearch}
+                  onChange={e => setLiveSearch(e.target.value)}
+                  className="h-8 w-60 rounded-md border border-[#323a49] bg-[#0f1218] pl-8 pr-2.5 text-[12px] text-white"
+                />
+              </div>
             </div>
           </div>
 
@@ -443,25 +467,24 @@ export function TemplatesClient() {
                   className="group flex flex-col overflow-hidden rounded-lg border border-[#2a303c] bg-[#151920] transition hover:border-[#4b566a]"
                 >
                   {/* Real Live Canvas Rendered Preview */}
-                  <div className="relative aspect-video w-full overflow-hidden bg-[#0a0c10]">
+                  <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0c10]">
                     <LiveGraphicCanvas
                       template={item}
                       animated={isHovered}
                       changedAt={isHovered ? Date.now() - 10 : 0}
-                      backdrop="stage"
-                      width={640}
-                      height={360}
+                      backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
+                      scale={0.34}
                     />
                     <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
                       <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#e5eaf2]">
                         {item.category}
                       </span>
                       <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#a7b2c3]">
-                        {item.variant}
+                        {item.aspectRatio ?? "16:9"}
                       </span>
                     </div>
                     <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] text-[#9eb4d4]">
-                      1920×1080 · {item.animation}
+                      {item.animation}
                     </span>
                   </div>
 

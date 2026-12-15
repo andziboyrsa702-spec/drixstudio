@@ -31,10 +31,14 @@ import {
   Unlock
 } from "lucide-react";
 import {
+  DESIGNER_COLOR_PALETTES,
+  getAspectDimensions,
   LIVE_GRAPHIC_CATALOG,
   parseLiveGraphicTemplate,
   renderLiveGraphicToPng,
   type LiveGraphicAnimation,
+  type LiveGraphicArchetype,
+  type LiveGraphicAspectRatio,
   type LiveGraphicCategory,
   type LiveGraphicCustomLayer,
   type LiveGraphicCustomLayerKind,
@@ -85,7 +89,25 @@ const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
   "Podcast",
   "Corporate",
   "Events",
+  "Social",
   "Saved"
+];
+
+const ARCHETYPE_OPTIONS: Array<{ value: LiveGraphicArchetype; label: string }> = [
+  { value: "broadcast-desk", label: "Broadcast News Desk (Skewed + Clock)" },
+  { value: "editorial-magazine", label: "Editorial Magazine / Keynote" },
+  { value: "sports-espn", label: "Sports Pro Scorebug (Dual-Team)" },
+  { value: "sports-versus", label: "Matchup VS Promo (45° Split)" },
+  { value: "worship-cinematic", label: "Cinematic Worship & Bokeh Frame" },
+  { value: "worship-lyrics", label: "Worship Lyrics Scrim (ProPresenter)" },
+  { value: "podcast-studio", label: "Podcast Glass Card + Live EQ" },
+  { value: "podcast-dual-frame", label: "Dual-Camera Podcast Frame (Alpha)" },
+  { value: "countdown-orbital", label: "Orbital Ring Live Countdown" },
+  { value: "social-editorial", label: "Canva Social Promo Card" },
+  { value: "social-quote", label: "Editorial Pull-Quote Card" },
+  { value: "qa-spotlight", label: "Audience Q&A Live Spotlight" },
+  { value: "schedule-agenda", label: "3-Slot Live Schedule / Agenda" },
+  { value: "youtube-impact", label: "YouTube High-Impact Cover" }
 ];
 
 function normalizeTemplate(raw: Partial<LiveGraphicTemplate>): LiveGraphicTemplate {
@@ -454,6 +476,8 @@ export function GraphicsTemplateDesigner({
     commitChange(curr => ({ ...curr, customLayers: next }));
   }
 
+  const stageDims = getAspectDimensions(design.aspectRatio);
+
   function startLayerDrag(e: React.PointerEvent, layer: LiveGraphicCustomLayer) {
     if (layer.locked) return;
     e.stopPropagation();
@@ -467,22 +491,22 @@ export function GraphicsTemplateDesigner({
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 
     const onMove = (ev: PointerEvent) => {
-      const dx = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * 1920;
-      const dy = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * 1080;
-      let nx = Math.round(Math.max(-200, Math.min(1920 - 20, origX + dx)));
-      let ny = Math.round(Math.max(-100, Math.min(1080 - 20, origY + dy)));
+      const dx = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * stageDims.width;
+      const dy = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * stageDims.height;
+      let nx = Math.round(Math.max(-200, Math.min(stageDims.width - 20, origX + dx)));
+      let ny = Math.round(Math.max(-100, Math.min(stageDims.height - 20, origY + dy)));
 
       // Magnetic center snap
       const cx = nx + layer.width / 2;
       const cy = ny + layer.height / 2;
-      if (Math.abs(cx - 960) < 22) {
-        nx = Math.round(960 - layer.width / 2);
+      if (Math.abs(cx - stageDims.width / 2) < 22) {
+        nx = Math.round(stageDims.width / 2 - layer.width / 2);
         setSnapGuideX(true);
       } else {
         setSnapGuideX(false);
       }
-      if (Math.abs(cy - 540) < 20) {
-        ny = Math.round(540 - layer.height / 2);
+      if (Math.abs(cy - stageDims.height / 2) < 20) {
+        ny = Math.round(stageDims.height / 2 - layer.height / 2);
         setSnapGuideY(true);
       } else {
         setSnapGuideY(false);
@@ -512,11 +536,11 @@ export function GraphicsTemplateDesigner({
     const origH = layer.height;
 
     const onMove = (ev: PointerEvent) => {
-      const dw = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * 1920;
-      const dh = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * 1080;
+      const dw = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * stageDims.width;
+      const dh = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * stageDims.height;
       updateLayer(layer.id, {
-        width: Math.round(Math.max(32, Math.min(1880, origW + dw))),
-        height: Math.round(Math.max(4, Math.min(1040, origH + dh)))
+        width: Math.round(Math.max(32, Math.min(stageDims.width - 20, origW + dw))),
+        height: Math.round(Math.max(4, Math.min(stageDims.height - 20, origH + dh)))
       });
     };
     const onUp = () => {
@@ -587,13 +611,21 @@ export function GraphicsTemplateDesigner({
   }
 
   function exportTransparentPng() {
-    const dataUrl = renderLiveGraphicToPng(design, 1920, 1080, { transparent: backdrop === "alpha" || design.variant === "lower-third" || design.variant === "podcast" || design.variant === "scoreboard" });
+    const isOverlay =
+      backdrop === "alpha" ||
+      design.archetype === "broadcast-desk" ||
+      design.archetype === "worship-lyrics" ||
+      design.archetype === "podcast-studio" ||
+      design.archetype === "podcast-dual-frame" ||
+      design.archetype === "sports-espn" ||
+      design.archetype === "qa-spotlight";
+    const dataUrl = renderLiveGraphicToPng(design, stageDims.width, stageDims.height, { transparent: isOverlay });
     if (!dataUrl) return;
     const anchor = document.createElement("a");
     anchor.href = dataUrl;
-    anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-live-graphic"}-1920x1080.png`;
+    anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-live-graphic"}-${stageDims.width}x${stageDims.height}.png`;
     anchor.click();
-    setStatus("Exported crisp 1920×1080 transparent broadcast PNG.");
+    setStatus(`Exported crisp ${stageDims.width}×${stageDims.height} PNG.`);
   }
 
   function exportTemplatePackage() {
@@ -639,13 +671,32 @@ export function GraphicsTemplateDesigner({
     reader.readAsDataURL(file);
   }
 
+  function uploadBackgroundPhoto(file?: File) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 1_300_000) {
+      setLogoError("Choose a PNG, JPG or WebP background image under 1.3 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = typeof reader.result === "string" ? reader.result : "";
+      update({ backgroundImageDataUrl: value, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 52 });
+      setLogoError("");
+      setStatus("Custom background photo applied to template.");
+    };
+    reader.onerror = () => setLogoError("Could not read that background image.");
+    reader.readAsDataURL(file);
+  }
+
   function startCountdown(minutes: number) {
     update({
       variant: "countdown",
+      archetype: "countdown-orbital",
       liveCountdownEndMs: Date.now() + minutes * 60 * 1000,
+      liveCountdownTotalSec: minutes * 60,
       title: `${String(minutes).padStart(2, "0")}:00`
     });
-    setStatus(`Live ${minutes}-minute countdown running.`);
+    setStatus(`Live ${minutes}-minute orbital countdown running.`);
   }
 
   function adjustScore(side: "home" | "away", delta: number) {
@@ -829,10 +880,14 @@ export function GraphicsTemplateDesigner({
                           : "border-[#2a303c] bg-[#181c23] hover:border-[#4b5568]"
                       }`}
                     >
-                      <div className="relative aspect-video w-full overflow-hidden bg-[#0a0c10]">
-                        <LiveGraphicCanvas template={item} width={384} height={216} backdrop="stage" />
+                      <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0c10]">
+                        <LiveGraphicCanvas
+                          template={item}
+                          scale={0.22}
+                          backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
+                        />
                         <span className="absolute right-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[#cfd7e3]">
-                          {item.variant}
+                          {item.aspectRatio ?? "16:9"}
                         </span>
                       </div>
                       <div className="p-2">
@@ -1040,6 +1095,77 @@ export function GraphicsTemplateDesigner({
                   </button>
                 )}
 
+                  <div className="space-y-2 border-t border-[#262c37] pt-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
+                      Designer Color Palettes (1-Click)
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {DESIGNER_COLOR_PALETTES.map(pal => (
+                        <button
+                          key={pal.id}
+                          type="button"
+                          onClick={() => {
+                            update({
+                              accent: pal.accent,
+                              accentSecondary: pal.accentSecondary,
+                              background: pal.background,
+                              foreground: pal.foreground,
+                              muted: pal.muted
+                            });
+                            setStatus(`Applied palette: ${pal.name}`);
+                          }}
+                          className="rounded border border-[#2c3340] bg-[#171b22] p-1.5 text-left hover:border-[#ed1c2b] cursor-pointer"
+                        >
+                          <div className="flex h-3.5 overflow-hidden rounded-[2px]">
+                            <span className="flex-1" style={{ background: pal.background }} />
+                            <span className="flex-1" style={{ background: pal.accent }} />
+                            <span className="flex-1" style={{ background: pal.accentSecondary }} />
+                            <span className="flex-1" style={{ background: pal.foreground }} />
+                          </div>
+                          <div className="mt-1 truncate text-[9.5px] font-medium text-[#cfd7e3]">{pal.name}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#262c37] pt-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
+                      Background Photo &amp; Scrim
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#3f4a5d] bg-[#181c24] p-2 text-[10.5px] text-[#d2dae6] hover:border-[#ed1c2b]">
+                      <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+                      <span>Upload background photo</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={e => uploadBackgroundPhoto(e.target.files?.[0])}
+                      />
+                    </label>
+                    {design.backgroundImageDataUrl && (
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] text-[#98a3b3]">
+                          Dark scrim · {design.backgroundScrimOpacity ?? 52}%
+                          <input
+                            type="range"
+                            min={0}
+                            max={90}
+                            value={design.backgroundScrimOpacity ?? 52}
+                            onChange={e => update({ backgroundScrimOpacity: Number(e.target.value) })}
+                            className="w-full accent-[#ed1c2b]"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => update({ backgroundImageDataUrl: undefined })}
+                          className="text-[10px] text-[#f19a9a] hover:underline cursor-pointer"
+                        >
+                          Remove background photo
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
                 {cloudLogos.length > 0 && (
                   <div className="space-y-2 border-t border-[#262c37] pt-3">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
@@ -1047,17 +1173,12 @@ export function GraphicsTemplateDesigner({
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {cloudLogos.map(logo => (
-                        <button
+                        <div
                           key={logo.id}
-                          type="button"
-                          onClick={() => {
-                            update({ logoDataUrl: logo.url, showLogo: true });
-                            setStatus(`Applied Brand Library logo: ${logo.name}`);
-                          }}
-                          className={`overflow-hidden rounded border p-1.5 text-left cursor-pointer ${
+                          className={`overflow-hidden rounded border p-1.5 text-left ${
                             design.logoDataUrl === logo.url
                               ? "border-[#ed1c2b] bg-[#22191d]"
-                              : "border-[#2c3340] bg-[#171b22] hover:border-[#4b566a]"
+                              : "border-[#2c3340] bg-[#171b22]"
                           }`}
                         >
                           <div className="checkerboard flex h-12 items-center justify-center rounded p-1">
@@ -1065,7 +1186,29 @@ export function GraphicsTemplateDesigner({
                             <img src={logo.url} alt={logo.name} className="max-h-full max-w-full object-contain" />
                           </div>
                           <div className="mt-1 truncate text-[9.5px] text-[#c5cedb]">{logo.name}</div>
-                        </button>
+                          <div className="mt-1 flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                update({ logoDataUrl: logo.url, showLogo: true });
+                                setStatus(`Applied logo: ${logo.name}`);
+                              }}
+                              className="flex-1 rounded bg-[#242b38] py-0.5 text-[9px] text-white hover:bg-[#323c4e] cursor-pointer"
+                            >
+                              Logo
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                update({ backgroundImageDataUrl: logo.url, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 52 });
+                                setStatus(`Applied photo backdrop: ${logo.name}`);
+                              }}
+                              className="flex-1 rounded bg-[#1d232e] py-0.5 text-[9px] text-[#cfd7e3] hover:text-white cursor-pointer"
+                            >
+                              BG
+                            </button>
+                          </div>
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -1104,6 +1247,21 @@ export function GraphicsTemplateDesigner({
                   }`}
                 >
                   {label}
+                </button>
+              ))}
+              <div className="mx-1 h-4 w-px bg-[#2c3340]" />
+              {(["16:9", "9:16", "4:5", "1:1"] as LiveGraphicAspectRatio[]).map(ratio => (
+                <button
+                  key={ratio}
+                  type="button"
+                  onClick={() => update({ aspectRatio: ratio })}
+                  className={`rounded px-1.5 py-1 font-mono text-[10px] font-semibold cursor-pointer ${
+                    (design.aspectRatio ?? "16:9") === ratio
+                      ? "bg-[#c91522] text-white"
+                      : "text-[#8b95a5] hover:bg-[#1d222c] hover:text-white"
+                  }`}
+                >
+                  {ratio}
                 </button>
               ))}
               <button
@@ -1155,22 +1313,32 @@ export function GraphicsTemplateDesigner({
             </div>
           </div>
 
-          {/* 16:9 Live Interactive Canvas Container */}
-          <div
-            ref={stageRef}
-            onPointerDown={() => setSelectedLayerId(null)}
-            className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#323a49] bg-[#080a0e] shadow-2xl select-none"
-          >
-            <LiveGraphicCanvas
-              template={design}
-              animated
-              active={previewActive}
-              changedAt={animNonce}
-              backdrop={backdrop}
-              safeGuides={safeGuides}
-              width={1920}
-              height={1080}
-            />
+          {/* Adaptive Aspect-Ratio Live Interactive Canvas Container */}
+          <div className="flex items-center justify-center rounded-lg border border-[#242a35] bg-[#07090d] p-2">
+            <div
+              ref={stageRef}
+              onPointerDown={() => setSelectedLayerId(null)}
+              style={{ aspectRatio: `${stageDims.width} / ${stageDims.height}` }}
+              className={`relative w-full overflow-hidden rounded-md border border-[#323a49] bg-[#080a0e] shadow-2xl select-none ${
+                design.aspectRatio === "9:16"
+                  ? "max-w-[360px]"
+                  : design.aspectRatio === "4:5"
+                    ? "max-w-[500px]"
+                    : design.aspectRatio === "1:1"
+                      ? "max-w-[600px]"
+                      : ""
+              }`}
+            >
+              <LiveGraphicCanvas
+                template={design}
+                animated
+                active={previewActive}
+                changedAt={animNonce}
+                backdrop={backdrop}
+                safeGuides={safeGuides}
+                width={stageDims.width}
+                height={stageDims.height}
+              />
 
             {/* Magnetic Center Guides */}
             {snapGuideX && (
@@ -1192,10 +1360,10 @@ export function GraphicsTemplateDesigner({
                     startLayerDrag(e, layer);
                   }}
                   style={{
-                    left: `${(layer.x / 1920) * 100}%`,
-                    top: `${(layer.y / 1080) * 100}%`,
-                    width: `${(layer.width / 1920) * 100}%`,
-                    height: `${(layer.height / 1080) * 100}%`
+                    left: `${(layer.x / stageDims.width) * 100}%`,
+                    top: `${(layer.y / stageDims.height) * 100}%`,
+                    width: `${(layer.width / stageDims.width) * 100}%`,
+                    height: `${(layer.height / stageDims.height) * 100}%`
                   }}
                   className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${
                     isSelected
@@ -1209,7 +1377,7 @@ export function GraphicsTemplateDesigner({
                         <button
                           type="button"
                           onPointerDown={e => e.stopPropagation()}
-                          onClick={() => updateLayer(layer.id, { x: Math.round(960 - layer.width / 2) })}
+                          onClick={() => updateLayer(layer.id, { x: Math.round(stageDims.width / 2 - layer.width / 2) })}
                           title="Center horizontally"
                           className="p-0.5 text-[#cfd7e3] hover:text-[#3b9bff] cursor-pointer"
                         >
@@ -1246,13 +1414,14 @@ export function GraphicsTemplateDesigner({
                 </div>
               );
             })}
+            </div>
           </div>
 
           {/* Live Telemetry & Quick Controls Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#262b34] bg-[#14171d] px-3 py-2 text-[11px] text-[#8d97a7]">
             <span className="truncate">{status}</span>
             <span className="font-mono text-[10px] text-[#757f8f]">
-              1920 × 1080 · 60fps Canvas Engine · {layers.length} custom layer{layers.length === 1 ? "" : "s"}
+              {stageDims.width} × {stageDims.height} ({design.aspectRatio ?? "16:9"}) · 60fps Engine · {layers.length} custom layer{layers.length === 1 ? "" : "s"}
             </span>
           </div>
 
@@ -1287,7 +1456,7 @@ export function GraphicsTemplateDesigner({
             </div>
           )}
 
-          {design.variant === "scoreboard" && (
+          {(design.variant === "scoreboard" || design.archetype === "sports-versus" || design.archetype === "podcast-dual-frame") && (
             <div className="grid gap-3 rounded-lg border border-[#2a3444] bg-[#141922] p-3.5 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Home Team</div>
@@ -1512,6 +1681,21 @@ export function GraphicsTemplateDesigner({
                 />
               </label>
 
+              <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
+                Visual Design Engine
+                <select
+                  value={design.archetype ?? "broadcast-desk"}
+                  onChange={e => update({ archetype: e.target.value as LiveGraphicArchetype })}
+                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                >
+                  {ARCHETYPE_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 text-[10px] text-[#98a3b3]">
                   Layout Format
@@ -1618,7 +1802,8 @@ export function GraphicsTemplateDesigner({
                 <div className="grid grid-cols-2 gap-2">
                   {(
                     [
-                      ["accent", "Accent"],
+                      ["accent", "Primary / Home"],
+                      ["accentSecondary", "Secondary / Away"],
                       ["background", "Surface"],
                       ["foreground", "Title Text"],
                       ["muted", "Subtitle"]
@@ -1628,7 +1813,7 @@ export function GraphicsTemplateDesigner({
                       {label}
                       <input
                         type="color"
-                        value={design[key]}
+                        value={key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key]}
                         onChange={e => update({ [key]: e.target.value })}
                         className="h-8 w-full cursor-pointer rounded border border-[#303846] bg-[#0e1116] p-1"
                       />

@@ -86,7 +86,7 @@ test("live graphic draw lifecycle includes the exit animation window", () => {
 });
 
 test("curated live graphic catalog templates validate cleanly and support custom layers & live countdown", () => {
-  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 16);
+  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 30);
   for (const item of LIVE_GRAPHIC_CATALOG) {
     assert.equal(validateLiveGraphicTemplate(item), true, `Catalog template failed validation: ${item.id}`);
   }
