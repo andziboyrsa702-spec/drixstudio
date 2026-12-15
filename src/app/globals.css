@@ -687,13 +687,40 @@ html, body { font-size: 15px; }
   padding-inline: 14px;
 }
 .video-workstation > header nav { font-size: 13px; gap: 18px; }
-.video-workstation .program-monitor-box { min-height: 0; padding: 12px; }
+.video-workstation .program-monitor-box {
+  min-height: 0;
+  padding: 4px;
+  container-type: size;
+}
+.video-workstation .program-monitor-box:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  background: #000000;
+}
 .video-workstation .program-monitor-frame {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
   min-width: 0;
+  max-width: 100%;
   max-height: 100%;
   box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 8px 28px rgba(0,0,0,.35);
+}
+.video-workstation .program-monitor-frame[data-aspect="16:9"] {
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: min(100cqh, calc(100cqw * 9 / 16));
+}
+.video-workstation .program-monitor-frame[data-aspect="9:16"] {
+  width: min(100cqw, calc(100cqh * 9 / 16));
+  height: min(100cqh, calc(100cqw * 16 / 9));
+}
+.video-workstation .program-monitor-frame[data-aspect="4:5"] {
+  width: min(100cqw, calc(100cqh * 4 / 5));
+  height: min(100cqh, calc(100cqw * 5 / 4));
+}
+.video-workstation .program-monitor-frame[data-aspect="1:1"] {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
 }
 .video-workstation aside > div:first-child,
 .video-workstation section > div:first-child {
@@ -715,10 +742,10 @@ html, body { font-size: 15px; }
   min-height: 220px;
 }
 @media (max-width: 1100px) {
-  .video-workstation > div.grid {
+  .video-workstation > div.grid:not([data-monitor-expanded="true"]) {
     grid-template-columns: 190px minmax(0, 1fr) 230px;
   }
-  .video-workstation .program-monitor-box { padding: 6px; }
+  .video-workstation .program-monitor-box { padding: 4px; }
 }
 @media (max-width: 900px) {
   .video-workstation > header { min-height: 42px; }

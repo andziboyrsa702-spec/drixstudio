@@ -5,6 +5,7 @@ const {
   dialog,
   desktopCapturer,
   ipcMain,
+  nativeImage,
   session,
   shell
 } = require("electron");
@@ -457,14 +458,25 @@ async function runFirstLaunchSetup() {
 
 async function createMainWindow() {
   const launchTarget = await resolveLaunchTarget();
-  const appIconPath = path.join(__dirname, "icon.ico");
+  const iconIcoPath = path.join(__dirname, "icon.ico");
+  const iconPngPath = path.join(__dirname, "icon.png");
+  let appIcon = null;
+  for (const candidate of [iconIcoPath, iconPngPath]) {
+    if (fs.existsSync(candidate)) {
+      const img = nativeImage.createFromPath(candidate);
+      if (img && !img.isEmpty()) {
+        appIcon = img;
+        break;
+      }
+    }
+  }
   mainWindow = new BrowserWindow({
     width: 1480,
     height: 900,
     minWidth: 1180,
     minHeight: 720,
     title: "DRIX STUDIO",
-    ...(fs.existsSync(appIconPath) ? { icon: appIconPath } : {}),
+    ...(appIcon ? { icon: appIcon } : {}),
     backgroundColor: "#0a0a0a",
     show: false,
     webPreferences: {
@@ -475,6 +487,9 @@ async function createMainWindow() {
       backgroundThrottling: false
     }
   });
+  if (appIcon && typeof mainWindow.setIcon === "function") {
+    mainWindow.setIcon(appIcon);
+  }
 
   buildStudioMenu(mainWindow);
 
@@ -590,6 +605,7 @@ async function createMainWindow() {
   mainWindow.webContents.on("will-redirect", guardNavigation);
 
   await mainWindow.loadFile(path.join(__dirname, "splash.html"));
+  mainWindow.maximize();
   mainWindow.show();
 
   if (!launchTarget.alreadyUp) {

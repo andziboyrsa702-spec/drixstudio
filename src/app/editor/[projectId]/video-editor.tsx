@@ -261,6 +261,16 @@ export function VideoEditor({
   const [mediaViewMode, setMediaViewMode] = useState<"grid" | "list">("grid");
   const [mediaSearch, setMediaSearch] = useState("");
   const [monitorZoom, setMonitorZoom] = useState<"fit" | "50" | "100" | "150">("fit");
+  const [monitorExpanded, setMonitorExpanded] = useState(false);
+  const [isMonitorFullscreen, setIsMonitorFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsMonitorFullscreen(document.fullscreenElement === monitorBoxRef.current);
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
   const [activeTool, setActiveTool] = useState<"select" | "razor">("select");
   const scrubbingMiniBarRef = useRef(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("color");
@@ -2505,9 +2515,14 @@ export function VideoEditor({
       </header>
 
       {/* Upper 3-Column Docking Workspace */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-[3px] bg-[#111111] p-[3px] lg:grid-cols-[220px_minmax(0,1fr)_260px]">
+      <div
+        data-monitor-expanded={monitorExpanded ? "true" : undefined}
+        className={`grid min-h-0 flex-1 grid-cols-1 gap-[3px] bg-[#111111] p-[3px] ${
+          monitorExpanded ? "" : "lg:grid-cols-[220px_minmax(0,1fr)_260px]"
+        }`}
+      >
         {/* Left: Adobe Bin + CapCut & Canva Creative Drawer */}
-        <aside className="flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d]">
+        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded ? "hidden" : ""}`}>
           <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2">
             <div className="flex items-center gap-2 overflow-x-auto text-[10.5px]">
               {(
@@ -3239,9 +3254,27 @@ export function VideoEditor({
               </button>
               <button
                 type="button"
-                onClick={() => void monitorBoxRef.current?.requestFullscreen?.()}
-                title="Fullscreen Monitor"
-                className="p-0.5 text-[#7c7c7c] hover:text-white cursor-pointer"
+                onClick={() => setMonitorExpanded(v => !v)}
+                title={monitorExpanded ? "Restore Side Panels & Timeline" : "Expand Monitor Workspace"}
+                className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
+                  monitorExpanded ? "text-[#3b9bff]" : "text-[#7c7c7c] hover:text-white"
+                }`}
+              >
+                {monitorExpanded ? "Dock" : "Expand"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (document.fullscreenElement) {
+                    void document.exitFullscreen?.();
+                  } else {
+                    void monitorBoxRef.current?.requestFullscreen?.();
+                  }
+                }}
+                title={isMonitorFullscreen ? "Exit Fullscreen Monitor" : "Fullscreen Monitor"}
+                className={`p-0.5 cursor-pointer ${
+                  isMonitorFullscreen ? "text-[#3b9bff]" : "text-[#7c7c7c] hover:text-white"
+                }`}
               >
                 <Maximize2 className="h-3 w-3" />
               </button>
@@ -3250,9 +3283,14 @@ export function VideoEditor({
 
           <div
             ref={monitorBoxRef}
-            className="program-monitor-box relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0a0a0a] p-2"
+            onDoubleClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen?.();
+              else void monitorBoxRef.current?.requestFullscreen?.();
+            }}
+            className="program-monitor-box relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0a0a0a] p-1"
           >
             <div
+              data-aspect={aspectRatio}
               style={{
                 transform:
                   monitorZoom === "fit"
@@ -3482,6 +3520,27 @@ export function VideoEditor({
                 </>
               )}
             </div>
+            {isMonitorFullscreen && (
+              <div className="absolute bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/15 bg-black/75 px-4 py-2 text-[12px] text-white backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  className="rounded px-2 py-0.5 font-medium hover:bg-white/15 cursor-pointer"
+                >
+                  {playing ? "Pause" : "Play"}
+                </button>
+                <span className="font-mono text-[11px] text-[#9ec5ff]">
+                  {formatTimecode(sequenceTime, fps)} / {formatTimecode(sequenceDuration, fps)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void document.exitFullscreen?.()}
+                  className="rounded bg-white/15 px-2.5 py-0.5 font-medium hover:bg-white/25 cursor-pointer"
+                >
+                  Exit Fullscreen
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Program Monitor Controls: Blue Timecode + Tick Scrubber + Clean Transport */}
@@ -3677,7 +3736,7 @@ export function VideoEditor({
         </section>
 
         {/* Right: Clean Text-Tabbed Precision Inspector */}
-        <aside className="flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d]">
+        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded ? "hidden" : ""}`}>
           <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-b border-[#2a2a2a] bg-[#212121] px-2 text-[10.5px]">
             {(
               [
@@ -5470,7 +5529,9 @@ export function VideoEditor({
 
       {/* Bottom Multi-Track Timeline Dock (Left Tool Strip + Blue-Framed Active Timeline + Right Stereo Meter) */}
       <section
-        className="video-timeline flex shrink-0 gap-[3px] bg-[#111111] px-[3px] pb-[3px]"
+        className={`video-timeline flex shrink-0 gap-[3px] bg-[#111111] px-[3px] pb-[3px] ${
+          monitorExpanded ? "hidden" : ""
+        }`}
         style={{ height: `${timelineHeight}px` }}
       >
         {/* Left Docked Vertical NLE Tool Strip */}
