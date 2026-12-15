@@ -83,6 +83,16 @@ export function parseProjectDescription(raw: string | null | undefined): {
   }
 }
 
+export type BlendMode =
+  | "normal"
+  | "screen"
+  | "multiply"
+  | "overlay"
+  | "lighten"
+  | "darken"
+  | "hard-light"
+  | "difference";
+
 export type ClipTransform = {
   scale: number;
   x: number;
@@ -90,6 +100,127 @@ export type ClipTransform = {
   rotation: number;
   opacity: number;
   flipH: boolean;
+  flipV?: boolean;
+  blendMode?: BlendMode;
+};
+
+export type ClipAnimationIn =
+  | "none"
+  | "fade-in"
+  | "zoom-in"
+  | "zoom-out"
+  | "slide-left"
+  | "slide-right"
+  | "slide-up"
+  | "slide-down"
+  | "swing-in"
+  | "bounce-in"
+  | "spin-in";
+
+export type ClipAnimationOut =
+  | "none"
+  | "fade-out"
+  | "zoom-out"
+  | "slide-left"
+  | "slide-right"
+  | "slide-up"
+  | "slide-down"
+  | "spin-out";
+
+export type ClipAnimationCombo =
+  | "none"
+  | "pendulum"
+  | "wobble"
+  | "pulse-beat"
+  | "bounce-loop"
+  | "zoom-pulse"
+  | "float-drift";
+
+export type ClipAnimation = {
+  in: ClipAnimationIn;
+  out: ClipAnimationOut;
+  combo: ClipAnimationCombo;
+  inDuration: number;  // 0.2..2.0s
+  outDuration: number; // 0.2..2.0s
+};
+
+export const DEFAULT_CLIP_ANIMATION: ClipAnimation = {
+  in: "none",
+  out: "none",
+  combo: "none",
+  inDuration: 0.5,
+  outDuration: 0.5
+};
+
+export type MaskShapeKind =
+  | "none"
+  | "split"
+  | "filmstrip"
+  | "circle"
+  | "rectangle"
+  | "heart"
+  | "star"
+  | "diamond";
+
+export type ClipMask = {
+  kind: MaskShapeKind;
+  x: number;        // 0..100
+  y: number;        // 0..100
+  scale: number;    // 15..120
+  rotation: number; // -180..180
+  feather: number;  // 0..50
+  invert: boolean;
+};
+
+export const DEFAULT_CLIP_MASK: ClipMask = {
+  kind: "none",
+  x: 50,
+  y: 50,
+  scale: 75,
+  rotation: 0,
+  feather: 0,
+  invert: false
+};
+
+export type VoiceEffectPreset =
+  | "none"
+  | "studio-mic"
+  | "podcast-deep"
+  | "chipmunk"
+  | "deep-voice"
+  | "robot"
+  | "echo-hall"
+  | "megaphone"
+  | "lo-fi-radio";
+
+export type CaptionStylePreset =
+  | "classic-box"
+  | "hormozi-pop"
+  | "mrbeast-punch"
+  | "karaoke-neon"
+  | "highlight-pill"
+  | "minimal-clean"
+  | "netflix-sub"
+  | "comic-bounce"
+  | "editorial-serif"
+  | "typewriter-mono";
+
+export type StickerLayer = {
+  id: string;
+  stickerId: string;
+  label: string;
+  glyph: string;
+  badgeText?: string;
+  bgColor?: string;
+  textColor?: string;
+  x: number;        // 0..100
+  y: number;        // 0..100
+  scale: number;    // 30..250
+  rotation: number; // -180..180
+  opacity: number;  // 0..100
+  animation: "none" | "pop" | "bounce" | "pulse" | "spin" | "wiggle";
+  startTime: number;
+  endTime: number;
 };
 
 export type ClipChromaKey = {
@@ -133,6 +264,10 @@ export type ClipAudioSettings = {
   muted: boolean;
   fadeIn: number;      // seconds
   fadeOut: number;     // seconds
+  voiceEffect?: VoiceEffectPreset;
+  reduceNoise?: boolean;
+  normalizeLoudness?: boolean;
+  keepPitch?: boolean;
 };
 
 export type CaptionCue = {
@@ -178,8 +313,33 @@ export type TransitionKind =
   | "cross-dissolve"
   | "dip-to-black"
   | "dip-to-white"
+  | "burn-flash"
+  | "film-burn"
+  | "zoom-in"
+  | "zoom-out"
+  | "whip-pan-left"
+  | "whip-pan-right"
+  | "whip-pan-up"
+  | "whip-pan-down"
+  | "spin-cw"
+  | "spin-ccw"
+  | "camera-shake"
   | "slide-left"
-  | "zoom-in";
+  | "slide-right"
+  | "slide-up"
+  | "slide-down"
+  | "wipe-left"
+  | "wipe-right"
+  | "split-horizontal"
+  | "split-vertical"
+  | "glitch-rgb"
+  | "glitch-slice"
+  | "blur-dissolve"
+  | "radial-blur"
+  | "pixelate-pop"
+  | "circle-iris"
+  | "diamond-wipe"
+  | "clock-wipe";
 
 export type SpeedCurvePreset =
   | "normal"
@@ -187,7 +347,19 @@ export type SpeedCurvePreset =
   | "hero"
   | "bullet"
   | "jump-cut"
-  | "flash-in";
+  | "flash-in"
+  | "flash-out"
+  | "velocity"
+  | "slow-mo-smooth";
+
+export type ClipEffectMotion =
+  | "none"
+  | "shake"
+  | "strobe"
+  | "heartbeat"
+  | "glitch-jitter"
+  | "vhs-scan"
+  | "mirror-split";
 
 export type ClipEffects = {
   vignette: number;   // 0..100
@@ -195,6 +367,9 @@ export type ClipEffects = {
   grain: number;      // 0..100
   glow: number;       // 0..100
   chromatic: number;  // 0..100
+  skinSmooth?: number; // 0..100 beauty retouch
+  filterIntensity?: number; // 0..100
+  motion?: ClipEffectMotion;
   preset: string;
 };
 
@@ -204,6 +379,9 @@ export const DEFAULT_CLIP_EFFECTS: ClipEffects = {
   grain: 0,
   glow: 0,
   chromatic: 0,
+  skinSmooth: 0,
+  filterIntensity: 100,
+  motion: "none",
   preset: "None"
 };
 
@@ -286,11 +464,15 @@ export type SequenceMeta = {
     background: boolean;
     uppercase: boolean;
     accentColor: string;
+    preset?: CaptionStylePreset;
+    highlightColor?: string;
+    karaokeWordHighlight?: boolean;
   };
   markers?: TimelineMarker[];
   overlays?: OverlayLayer[];
   textLayers?: TextLayer[];
   canvasShapes?: CanvasShape[];
+  stickers?: StickerLayer[];
   templateOverlays?: VideoTemplateOverlay[];
   canvasBackdrop?: CanvasBackdrop;
   musicTracks?: AudioTrackClip[];
@@ -314,7 +496,11 @@ export type SavedTimelineItem = {
   label?: string;
   speed?: number;
   speedCurve?: SpeedCurvePreset;
+  reversed?: boolean;
   transitionIn?: TransitionKind;
+  transitionDuration?: number;
+  animation?: Partial<ClipAnimation>;
+  mask?: Partial<ClipMask>;
   transform?: Partial<ClipTransform>;
   chromaKey?: Partial<ClipChromaKey>;
   keyframes?: Partial<ClipKeyframes>;
@@ -371,7 +557,22 @@ export const COLOR_PRESETS: Record<string, Omit<ClipColorGrade, "preset">> = {
   "Cinema Warm": { exposure: 4, contrast: 14, saturation: 8, temperature: 18, tint: -2, highlights: -6, shadows: 8 },
   "Broadcast Crisp": { exposure: 6, contrast: 12, saturation: 6, temperature: -4, tint: 0, highlights: 4, shadows: 4 },
   "Documentary Matte": { exposure: -4, contrast: -8, saturation: -14, temperature: 6, tint: 2, highlights: -12, shadows: 14 },
-  "Studio Monochrome": { exposure: 2, contrast: 22, saturation: -100, temperature: 0, tint: 0, highlights: 6, shadows: -6 }
+  "Studio Monochrome": { exposure: 2, contrast: 22, saturation: -100, temperature: 0, tint: 0, highlights: 6, shadows: -6 },
+  "Teal & Orange": { exposure: 2, contrast: 20, saturation: 18, temperature: 16, tint: -14, highlights: 10, shadows: -12 },
+  "Kodak Portra": { exposure: 6, contrast: 4, saturation: 10, temperature: 14, tint: 6, highlights: -8, shadows: 12 },
+  "Fuji Velvia": { exposure: 3, contrast: 18, saturation: 30, temperature: -4, tint: 4, highlights: 8, shadows: -6 },
+  "Cyberpunk Neon": { exposure: -2, contrast: 28, saturation: 36, temperature: -26, tint: 24, highlights: 14, shadows: -18 },
+  "Golden Hour": { exposure: 8, contrast: 10, saturation: 20, temperature: 32, tint: 4, highlights: 12, shadows: 10 },
+  "Moody Dark": { exposure: -14, contrast: 24, saturation: -18, temperature: -10, tint: -4, highlights: -16, shadows: -20 },
+  "Crisp Pastel": { exposure: 12, contrast: -10, saturation: 12, temperature: 6, tint: 8, highlights: 10, shadows: 18 },
+  "Vintage 1978": { exposure: -2, contrast: -6, saturation: -20, temperature: 24, tint: 10, highlights: -14, shadows: 16 },
+  "Tokyo Night": { exposure: -8, contrast: 26, saturation: 22, temperature: -30, tint: 14, highlights: 16, shadows: -14 },
+  "Paris Cream": { exposure: 10, contrast: -4, saturation: -8, temperature: 12, tint: 4, highlights: -4, shadows: 14 },
+  "Desert Sand": { exposure: 5, contrast: 12, saturation: -10, temperature: 28, tint: -6, highlights: 6, shadows: 6 },
+  "Emerald Forest": { exposure: -4, contrast: 16, saturation: 14, temperature: -14, tint: -22, highlights: -4, shadows: -8 },
+  "Silver Gelatin": { exposure: 0, contrast: 36, saturation: -100, temperature: 0, tint: 0, highlights: 14, shadows: -14 },
+  "Sunset Glow": { exposure: 6, contrast: 14, saturation: 26, temperature: 36, tint: 12, highlights: 14, shadows: 4 },
+  "Bleach Bypass": { exposure: -4, contrast: 34, saturation: -46, temperature: -6, tint: -4, highlights: 18, shadows: -16 }
 };
 
 export function evaluateSpeedCurve(preset: SpeedCurvePreset | undefined, progress: number): number {
@@ -390,22 +591,37 @@ export function evaluateSpeedCurve(preset: SpeedCurvePreset | undefined, progres
       return p < 0.35 ? 1.6 : p < 0.5 ? 0.6 : p < 0.8 ? 1.8 : 0.75;
     case "flash-in":
       return p < 0.18 ? 2.8 : 1.0;
+    case "flash-out":
+      return p > 0.82 ? 2.8 : 1.0;
+    case "velocity":
+      // Signature CapCut edit velocity ramp: snappy beat burst -> silky 0.4x slow-mo -> beat burst
+      return p < 0.14 ? 3.2 : p < 0.52 ? 0.42 : p < 0.66 ? 2.6 : p < 0.88 ? 0.48 : 2.8;
+    case "slow-mo-smooth":
+      return p < 0.15 ? 1.0 - p * 3.5 : p > 0.85 ? 0.475 + (p - 0.85) * 3.5 : 0.475;
     default:
       return 1.0;
   }
 }
 
 export function buildVideoFilterCss(grade: ClipColorGrade, effects?: ClipEffects): string {
+  const intensity = Math.max(0, Math.min(1, (effects?.filterIntensity ?? 100) / 100));
+  const skinSoft = effects?.skinSmooth ? Math.max(0, Math.min(1, effects.skinSmooth / 100)) : 0;
   const glowBoost = effects?.glow ? effects.glow * 0.0025 : 0;
   const brightness = Math.max(
     0.2,
-    1 + grade.exposure / 100 + grade.highlights * 0.0015 + grade.shadows * 0.0015 + glowBoost
+    1 + ((grade.exposure / 100 + grade.highlights * 0.0015 + grade.shadows * 0.0015) * intensity) + glowBoost + skinSoft * 0.06
   );
-  const contrast = Math.max(0.2, 1 + grade.contrast / 100 + (effects?.glow ? effects.glow * 0.0015 : 0));
-  const saturate = Math.max(0, 1 + grade.saturation / 100 + (effects?.chromatic ? effects.chromatic * 0.004 : 0));
-  const sepia = grade.temperature > 0 ? Math.min(0.45, (grade.temperature / 100) * 0.4) : 0;
-  const hueRotate = (grade.temperature < 0 ? grade.temperature * 0.25 : 0) + grade.tint * 0.35;
-  const blurPx = effects?.blur ? Math.max(0, effects.blur) : 0;
+  const contrast = Math.max(
+    0.2,
+    1 + (grade.contrast / 100) * intensity + (effects?.glow ? effects.glow * 0.0015 : 0) - skinSoft * 0.08
+  );
+  const saturate = Math.max(
+    0,
+    1 + (grade.saturation / 100) * intensity + (effects?.chromatic ? effects.chromatic * 0.004 : 0) + skinSoft * 0.05
+  );
+  const sepia = grade.temperature > 0 ? Math.min(0.45, (grade.temperature / 100) * 0.4 * intensity) : 0;
+  const hueRotate = ((grade.temperature < 0 ? grade.temperature * 0.25 : 0) + grade.tint * 0.35) * intensity;
+  const blurPx = (effects?.blur ? Math.max(0, effects.blur) : 0) + skinSoft * 0.55;
   const blurPart = blurPx > 0 ? ` blur(${blurPx.toFixed(1)}px)` : "";
   return `brightness(${brightness.toFixed(3)}) contrast(${contrast.toFixed(3)}) saturate(${saturate.toFixed(3)}) sepia(${sepia.toFixed(3)}) hue-rotate(${hueRotate.toFixed(1)}deg)${blurPart}`;
 }

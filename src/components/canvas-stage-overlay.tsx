@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlignCenter, Copy, Trash2 } from "lucide-react";
-import type { CanvasShape, OverlayLayer, TextLayer, VideoTemplateOverlay } from "@/lib/types";
+import type { CanvasShape, OverlayLayer, StickerLayer, TextLayer, VideoTemplateOverlay } from "@/lib/types";
 import { buildCssForTextEffect, ensureCanvaFontLoaded } from "@/lib/canva-fonts-textures";
+import { evaluateStickerAnimation } from "@/lib/capcut-engine";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 
 export type SelectedCanvasItem =
   | { kind: "text"; id: string }
   | { kind: "shape"; id: string }
+  | { kind: "sticker"; id: string }
   | { kind: "template"; id: string }
   | { kind: "logo" }
   | null;
@@ -17,6 +19,7 @@ type CanvasStageOverlayProps = {
   sequenceTime: number;
   textLayers: TextLayer[];
   canvasShapes: CanvasShape[];
+  stickers?: StickerLayer[];
   templateOverlays?: VideoTemplateOverlay[];
   activeOverlay: OverlayLayer | null;
   activeOverlayUrl: string | null;
@@ -29,6 +32,9 @@ type CanvasStageOverlayProps = {
   onUpdateShape: (id: string, patch: Partial<CanvasShape>) => void;
   onDuplicateShape: (id: string) => void;
   onDeleteShape: (id: string) => void;
+  onUpdateSticker?: (id: string, patch: Partial<StickerLayer>) => void;
+  onDuplicateSticker?: (id: string) => void;
+  onDeleteSticker?: (id: string) => void;
   onUpdateOverlay: (patch: Partial<OverlayLayer>) => void;
   onDeleteOverlay: () => void;
 };
@@ -42,6 +48,7 @@ export function CanvasStageOverlay({
   sequenceTime,
   textLayers,
   canvasShapes,
+  stickers = [],
   templateOverlays = [],
   activeOverlay,
   activeOverlayUrl,
@@ -54,6 +61,9 @@ export function CanvasStageOverlay({
   onUpdateShape,
   onDuplicateShape,
   onDeleteShape,
+  onUpdateSticker,
+  onDuplicateSticker,
+  onDeleteSticker,
   onUpdateOverlay,
   onDeleteOverlay
 }: CanvasStageOverlayProps) {
@@ -74,6 +84,9 @@ export function CanvasStageOverlay({
     : [];
   const visibleTexts = showV2
     ? textLayers.filter(t => sequenceTime >= t.startTime && sequenceTime <= t.endTime)
+    : [];
+  const visibleStickers = showV2
+    ? stickers.filter(st => sequenceTime >= st.startTime && sequenceTime <= st.endTime)
     : [];
 
   function startDrag(
@@ -418,6 +431,96 @@ export function CanvasStageOverlay({
                     startResize(e, layer.scale, 50, 220, scale => onUpdateText(layer.id, { scale }))
                   }
                   title="Drag to scale text"
+                  className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#2d8cff] bg-white"
+                />
+              </>
+            )}
+          </div>
+        );
+      })}
+      {/* Animated CapCut Stickers & Creator CTA Badges */}
+      {visibleStickers.map(stk => {
+        const isSelected = selectedItem?.kind === "sticker" && selectedItem.id === stk.id;
+        const anim = evaluateStickerAnimation(stk.animation, Math.max(0, sequenceTime - stk.startTime));
+        return (
+          <div
+            key={stk.id}
+            onPointerDown={e => {
+              onSelectItem({ kind: "sticker", id: stk.id });
+              if (onUpdateSticker) {
+                startDrag(e, stk.x, stk.y, (x, y) => onUpdateSticker(stk.id, { x, y }));
+              }
+            }}
+            style={{
+              left: `${stk.x}%`,
+              top: `${stk.y}%`,
+              opacity: (stk.opacity ?? 100) / 100,
+              transform: `translate(-50%, calc(-50% + ${anim.dyPx.toFixed(1)}px)) scale(${((stk.scale || 100) / 100) * anim.scale}) rotate(${(stk.rotation || 0) + anim.rotDeg}deg)`
+            }}
+            className={`absolute cursor-move select-none ${
+              isSelected ? "ring-1.5 ring-[#2d8cff] rounded-md" : "hover:ring-1 hover:ring-white/35 rounded-md"
+            }`}
+          >
+            {stk.badgeText ? (
+              <div
+                style={{
+                  backgroundColor: stk.bgColor || "#ed1c2b",
+                  color: stk.textColor || "#ffffff"
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-extrabold tracking-wide shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+              >
+                <span className="text-[14px] leading-none">{stk.glyph}</span>
+                <span>{stk.badgeText}</span>
+              </div>
+            ) : (
+              <div
+                style={{ color: stk.textColor || "#ffffff" }}
+                className="px-1 text-[42px] leading-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
+              >
+                {stk.glyph}
+              </div>
+            )}
+
+            {isSelected && onUpdateSticker && (
+              <>
+                <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-[#3a3a3a] bg-[#181818]/95 px-1 py-0.5 shadow-lg">
+                  <button
+                    type="button"
+                    onPointerDown={e => e.stopPropagation()}
+                    onClick={() => onUpdateSticker(stk.id, { x: 50, y: 50 })}
+                    title="Center sticker"
+                    className="p-0.5 text-[#c8c8c8] hover:text-[#3b9bff] cursor-pointer"
+                  >
+                    <AlignCenter className="h-3 w-3" />
+                  </button>
+                  {onDuplicateSticker && (
+                    <button
+                      type="button"
+                      onPointerDown={e => e.stopPropagation()}
+                      onClick={() => onDuplicateSticker(stk.id)}
+                      title="Duplicate sticker"
+                      className="p-0.5 text-[#c8c8c8] hover:text-white cursor-pointer"
+                    >
+                      <Copy className="h-3 w-3" />
+                    </button>
+                  )}
+                  {onDeleteSticker && (
+                    <button
+                      type="button"
+                      onPointerDown={e => e.stopPropagation()}
+                      onClick={() => onDeleteSticker(stk.id)}
+                      title="Delete sticker"
+                      className="p-0.5 text-[#c8c8c8] hover:text-[#ef4444] cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+                <div
+                  onPointerDown={e =>
+                    startResize(e, stk.scale, 35, 240, scale => onUpdateSticker(stk.id, { scale }))
+                  }
+                  title="Drag to scale sticker"
                   className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#2d8cff] bg-white"
                 />
               </>

@@ -1,0 +1,1279 @@
+/**
+ * DRIX STUDIO — CapCut Pro Video Editing Engine
+ * Powers 31 transitions, 26 In/Out/Combo clip animations, 24 video effects,
+ * 20 color filters, 8 interactive masks, 10 viral karaoke caption presets,
+ * 36 creator stickers, 12 real synthesized SFX WAVs, 9 voice effects,
+ * and real client-side Auto tools (Auto Beat Sync, Auto Color, Auto Reframe,
+ * Auto Viral Caption Chunker, Auto Velocity).
+ */
+
+import type {
+  BlendMode,
+  CaptionCue,
+  CaptionStylePreset,
+  ClipAnimation,
+  ClipAnimationCombo,
+  ClipAnimationIn,
+  ClipAnimationOut,
+  ClipColorGrade,
+  ClipEffectMotion,
+  ClipEffects,
+  ClipMask,
+  MaskShapeKind,
+  SpeedCurvePreset,
+  StickerLayer,
+  TransitionKind,
+  VoiceEffectPreset
+} from "./types";
+
+// ── 1. 31 CATEGORIZED CAPCUT TRANSITIONS ───────────────────────────────────
+export type TransitionCategory =
+  | "Basic"
+  | "Camera"
+  | "Slide & Wipe"
+  | "Glitch & Blur"
+  | "Mask & Shape";
+
+export type CapCutTransitionDef = {
+  id: TransitionKind;
+  label: string;
+  short: string;
+  category: TransitionCategory;
+  desc: string;
+};
+
+export const CAPCUT_TRANSITIONS: CapCutTransitionDef[] = [
+  // Basic / Light
+  { id: "none", label: "None (Cut)", short: "CUT", category: "Basic", desc: "Instant hard edit" },
+  { id: "cross-dissolve", label: "Mix Dissolve", short: "MIX", category: "Basic", desc: "Smooth frame crossfade" },
+  { id: "dip-to-black", label: "Black Fade", short: "BLK", category: "Basic", desc: "Editorial fade through black" },
+  { id: "dip-to-white", label: "White Flash", short: "WHT", category: "Basic", desc: "CapCut punchy white flash" },
+  { id: "burn-flash", label: "Light Leak Flash", short: "LEAK", category: "Basic", desc: "Warm golden exposure flash" },
+  { id: "film-burn", label: "Film Burn", short: "BURN", category: "Basic", desc: "35mm orange/amber light burn" },
+
+  // Camera / Motion
+  { id: "zoom-in", label: "Pull In", short: "Z-IN", category: "Camera", desc: "Fast dynamic punch-in zoom" },
+  { id: "zoom-out", label: "Pull Out", short: "Z-OUT", category: "Camera", desc: "Dramatic zoom-out reveal" },
+  { id: "whip-pan-left", label: "Whip Pan Left", short: "WHP-L", category: "Camera", desc: "High-speed swish pan left + blur" },
+  { id: "whip-pan-right", label: "Whip Pan Right", short: "WHP-R", category: "Camera", desc: "High-speed swish pan right + blur" },
+  { id: "whip-pan-up", label: "Whip Up", short: "WHP-U", category: "Camera", desc: "Vertical speed-whip upwards" },
+  { id: "whip-pan-down", label: "Whip Down", short: "WHP-D", category: "Camera", desc: "Vertical speed-whip drop" },
+  { id: "spin-cw", label: "Spin CW", short: "SPIN+", category: "Camera", desc: "Clockwise rotational whip entry" },
+  { id: "spin-ccw", label: "Spin CCW", short: "SPIN-", category: "Camera", desc: "Counter-clockwise spin reveal" },
+  { id: "camera-shake", label: "Shake Impact", short: "SHK", category: "Camera", desc: "Bass-hit kinetic camera jolt" },
+
+  // Slide & Wipe
+  { id: "slide-left", label: "Slide Left", short: "SLD-L", category: "Slide & Wipe", desc: "Clean slide entry from right" },
+  { id: "slide-right", label: "Slide Right", short: "SLD-R", category: "Slide & Wipe", desc: "Clean slide entry from left" },
+  { id: "slide-up", label: "Slide Up", short: "SLD-U", category: "Slide & Wipe", desc: "Slide upward into frame" },
+  { id: "slide-down", label: "Slide Down", short: "SLD-D", category: "Slide & Wipe", desc: "Slide downward into frame" },
+  { id: "wipe-left", label: "Linear Wipe L", short: "WIP-L", category: "Slide & Wipe", desc: "Razor edge reveal left-to-right" },
+  { id: "wipe-right", label: "Linear Wipe R", short: "WIP-R", category: "Slide & Wipe", desc: "Razor edge reveal right-to-left" },
+  { id: "split-horizontal", label: "Split Open", short: "SPL-H", category: "Slide & Wipe", desc: "Center horizontal curtain reveal" },
+  { id: "split-vertical", label: "Curtain Split", short: "SPL-V", category: "Slide & Wipe", desc: "Vertical twin-door reveal" },
+
+  // Glitch & Blur
+  { id: "glitch-rgb", label: "RGB Glitch", short: "GLCH", category: "Glitch & Blur", desc: "Chromatic RGB split impact" },
+  { id: "glitch-slice", label: "Digital Slice", short: "SLCE", category: "Glitch & Blur", desc: "Jittered cyberpunk slice entry" },
+  { id: "blur-dissolve", label: "Blur Dissolve", short: "BLUR", category: "Glitch & Blur", desc: "Defocus rack-focus transition" },
+  { id: "radial-blur", label: "Zoom Blur", short: "ZBLR", category: "Glitch & Blur", desc: "Hyper-zoom speed blur snap" },
+  { id: "pixelate-pop", label: "Flash Pop", short: "POP", category: "Glitch & Blur", desc: "Strobe contrast pop entry" },
+
+  // Mask & Shape
+  { id: "circle-iris", label: "Circle Iris", short: "IRIS", category: "Mask & Shape", desc: "Circular lens iris reveal" },
+  { id: "diamond-wipe", label: "Diamond Reveal", short: "DMND", category: "Mask & Shape", desc: "Expanding diamond geometric wipe" },
+  { id: "clock-wipe", label: "Spotlight Wipe", short: "SPOT", category: "Mask & Shape", desc: "Diagonal corner sweep reveal" }
+];
+
+export type TransitionFrameState = {
+  translateXPct: number;
+  translateYPct: number;
+  scale: number;
+  rotateDeg: number;
+  opacity: number;
+  blurPx: number;
+  flashColor: string | null;
+  flashAlpha: number;
+  glitchPx: number;
+  clipPathCss: string | null;
+  /** Normalized progress 0..1 */
+  progress: number;
+};
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+}
+
+function easeOutBack(t: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  const x = Math.max(0, Math.min(1, t));
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+export function evaluateTransitionState(kind: TransitionKind | undefined, rawProgress: number): TransitionFrameState {
+  const p = Math.max(0, Math.min(1, rawProgress));
+  const base: TransitionFrameState = {
+    translateXPct: 0,
+    translateYPct: 0,
+    scale: 1,
+    rotateDeg: 0,
+    opacity: 1,
+    blurPx: 0,
+    flashColor: null,
+    flashAlpha: 0,
+    glitchPx: 0,
+    clipPathCss: null,
+    progress: p
+  };
+  if (!kind || kind === "none" || p >= 1) return base;
+
+  const e = easeOutCubic(p);
+  const inv = 1 - e;
+
+  switch (kind) {
+    case "cross-dissolve":
+      return { ...base, opacity: e };
+    case "dip-to-black":
+      return { ...base, opacity: e, flashColor: "#000000", flashAlpha: inv * 0.85 };
+    case "dip-to-white":
+      return { ...base, flashColor: "#ffffff", flashAlpha: Math.pow(1 - p, 1.5) };
+    case "burn-flash":
+      return { ...base, scale: 1 + inv * 0.08, flashColor: "#ffcf6e", flashAlpha: Math.sin(p * Math.PI) * 0.88 };
+    case "film-burn":
+      return { ...base, opacity: Math.min(1, p * 1.4), flashColor: "#ff5c1a", flashAlpha: Math.sin(p * Math.PI) * 0.78 };
+    case "zoom-in":
+      return { ...base, scale: 0.72 + 0.28 * e, opacity: Math.min(1, p * 2.2), blurPx: inv * 6 };
+    case "zoom-out":
+      return { ...base, scale: 1.48 - 0.48 * e, opacity: Math.min(1, p * 2.2), blurPx: inv * 6 };
+    case "whip-pan-left":
+      return { ...base, translateXPct: inv * 100, blurPx: inv * 14 };
+    case "whip-pan-right":
+      return { ...base, translateXPct: -inv * 100, blurPx: inv * 14 };
+    case "whip-pan-up":
+      return { ...base, translateYPct: inv * 100, blurPx: inv * 14 };
+    case "whip-pan-down":
+      return { ...base, translateYPct: -inv * 100, blurPx: inv * 14 };
+    case "spin-cw":
+      return { ...base, rotateDeg: -inv * 90, scale: 0.65 + 0.35 * e, opacity: Math.min(1, p * 2.4), blurPx: inv * 8 };
+    case "spin-ccw":
+      return { ...base, rotateDeg: inv * 90, scale: 0.65 + 0.35 * e, opacity: Math.min(1, p * 2.4), blurPx: inv * 8 };
+    case "camera-shake": {
+      const decay = 1 - p;
+      const sx = Math.sin(p * 42) * 5.5 * decay;
+      const sy = Math.cos(p * 37) * 4.5 * decay;
+      const rot = Math.sin(p * 29) * 3.5 * decay;
+      return { ...base, translateXPct: sx, translateYPct: sy, rotateDeg: rot, scale: 1 + decay * 0.14 };
+    }
+    case "slide-left":
+      return { ...base, translateXPct: inv * 100 };
+    case "slide-right":
+      return { ...base, translateXPct: -inv * 100 };
+    case "slide-up":
+      return { ...base, translateYPct: inv * 100 };
+    case "slide-down":
+      return { ...base, translateYPct: -inv * 100 };
+    case "wipe-left":
+      return { ...base, clipPathCss: `inset(0 ${(inv * 100).toFixed(1)}% 0 0)` };
+    case "wipe-right":
+      return { ...base, clipPathCss: `inset(0 0 0 ${(inv * 100).toFixed(1)}%)` };
+    case "split-horizontal":
+      return { ...base, clipPathCss: `inset(${(inv * 50).toFixed(1)}% 0 ${(inv * 50).toFixed(1)}% 0)` };
+    case "split-vertical":
+      return { ...base, clipPathCss: `inset(0 ${(inv * 50).toFixed(1)}% 0 ${(inv * 50).toFixed(1)}%)` };
+    case "glitch-rgb":
+      return {
+        ...base,
+        translateXPct: Math.sin(p * 55) * 4 * (1 - p),
+        glitchPx: Math.round((1 - p) * 14),
+        scale: 1 + (1 - p) * 0.06
+      };
+    case "glitch-slice": {
+      const band = Math.sin(p * 70) * 8 * (1 - p);
+      return {
+        ...base,
+        translateXPct: band,
+        glitchPx: Math.round((1 - p) * 18),
+        opacity: p < 0.18 ? 0.55 : 1
+      };
+    }
+    case "blur-dissolve":
+      return { ...base, opacity: e, blurPx: inv * 18 };
+    case "radial-blur":
+      return { ...base, scale: 1.38 - 0.38 * e, blurPx: inv * 16, opacity: Math.min(1, p * 2.5) };
+    case "pixelate-pop":
+      return {
+        ...base,
+        scale: 0.88 + 0.12 * easeOutBack(p),
+        flashColor: "#ffffff",
+        flashAlpha: p < 0.25 ? (1 - p * 4) * 0.65 : 0,
+        blurPx: p < 0.35 ? (1 - p / 0.35) * 7 : 0
+      };
+    case "circle-iris":
+      return { ...base, clipPathCss: `circle(${(e * 78).toFixed(1)}% at 50% 50%)` };
+    case "diamond-wipe": {
+      const d = e * 100;
+      return {
+        ...base,
+        clipPathCss: `polygon(50% ${(50 - d).toFixed(1)}%, ${(50 + d).toFixed(1)}% 50%, 50% ${(50 + d).toFixed(1)}%, ${(50 - d).toFixed(1)}% 50%)`
+      };
+    }
+    case "clock-wipe": {
+      const sweep = e * 200;
+      return {
+        ...base,
+        clipPathCss: `polygon(0 0, ${Math.min(100, sweep).toFixed(1)}% 0, ${Math.max(0, sweep - 100).toFixed(1)}% 100%, 0 100%)`
+      };
+    }
+    default:
+      return base;
+  }
+}
+
+// ── 2. 26 CLIP ANIMATIONS (IN / OUT / COMBO) ───────────────────────────────
+export const CAPCUT_ANIMATIONS_IN: Array<{ id: ClipAnimationIn; label: string }> = [
+  { id: "none", label: "None" },
+  { id: "fade-in", label: "Fade In" },
+  { id: "zoom-in", label: "Zoom In" },
+  { id: "zoom-out", label: "Zoom Out" },
+  { id: "slide-left", label: "Slide Left" },
+  { id: "slide-right", label: "Slide Right" },
+  { id: "slide-up", label: "Slide Up" },
+  { id: "slide-down", label: "Slide Down" },
+  { id: "swing-in", label: "Swing In" },
+  { id: "bounce-in", label: "Bounce Pop" },
+  { id: "spin-in", label: "Spin In" }
+];
+
+export const CAPCUT_ANIMATIONS_OUT: Array<{ id: ClipAnimationOut; label: string }> = [
+  { id: "none", label: "None" },
+  { id: "fade-out", label: "Fade Out" },
+  { id: "zoom-out", label: "Zoom Out" },
+  { id: "slide-left", label: "Slide Left" },
+  { id: "slide-right", label: "Slide Right" },
+  { id: "slide-up", label: "Slide Up" },
+  { id: "slide-down", label: "Slide Down" },
+  { id: "spin-out", label: "Spin Out" }
+];
+
+export const CAPCUT_ANIMATIONS_COMBO: Array<{ id: ClipAnimationCombo; label: string }> = [
+  { id: "none", label: "None" },
+  { id: "pendulum", label: "Pendulum" },
+  { id: "wobble", label: "Wobble Beat" },
+  { id: "pulse-beat", label: "Pulse Beat" },
+  { id: "bounce-loop", label: "Bounce Loop" },
+  { id: "zoom-pulse", label: "Zoom Breathe" },
+  { id: "float-drift", label: "Float Drift" }
+];
+
+export type ClipAnimationState = {
+  translateXPct: number;
+  translateYPct: number;
+  scale: number;
+  rotateDeg: number;
+  opacity: number;
+};
+
+export function evaluateClipAnimationState(
+  anim: ClipAnimation | undefined,
+  elapsedSec: number,
+  clipDurationSec: number
+): ClipAnimationState {
+  const out: ClipAnimationState = { translateXPct: 0, translateYPct: 0, scale: 1, rotateDeg: 0, opacity: 1 };
+  if (!anim) return out;
+  const dur = Math.max(0.1, clipDurationSec);
+  const t = Math.max(0, Math.min(dur, elapsedSec));
+
+  // In animation
+  if (anim.in && anim.in !== "none") {
+    const inDur = Math.max(0.15, Math.min(dur, anim.inDuration || 0.5));
+    if (t < inDur) {
+      const p = t / inDur;
+      const e = easeOutCubic(p);
+      const inv = 1 - e;
+      switch (anim.in) {
+        case "fade-in":
+          out.opacity *= e;
+          break;
+        case "zoom-in":
+          out.scale *= 0.65 + 0.35 * e;
+          out.opacity *= Math.min(1, p * 2);
+          break;
+        case "zoom-out":
+          out.scale *= 1.35 - 0.35 * e;
+          out.opacity *= Math.min(1, p * 2);
+          break;
+        case "slide-left":
+          out.translateXPct += inv * 85;
+          break;
+        case "slide-right":
+          out.translateXPct -= inv * 85;
+          break;
+        case "slide-up":
+          out.translateYPct += inv * 85;
+          break;
+        case "slide-down":
+          out.translateYPct -= inv * 85;
+          break;
+        case "swing-in":
+          out.rotateDeg += Math.sin((1 - p) * Math.PI * 1.5) * 18 * (1 - p);
+          out.scale *= 0.85 + 0.15 * e;
+          break;
+        case "bounce-in":
+          out.scale *= easeOutBack(p);
+          break;
+        case "spin-in":
+          out.rotateDeg -= inv * 180;
+          out.scale *= 0.5 + 0.5 * e;
+          out.opacity *= Math.min(1, p * 2);
+          break;
+      }
+    }
+  }
+
+  // Out animation
+  if (anim.out && anim.out !== "none") {
+    const outDur = Math.max(0.15, Math.min(dur, anim.outDuration || 0.5));
+    const rem = dur - t;
+    if (rem < outDur) {
+      const p = 1 - rem / outDur; // 0 -> 1 leaving
+      const e = easeOutCubic(p);
+      switch (anim.out) {
+        case "fade-out":
+          out.opacity *= 1 - e;
+          break;
+        case "zoom-out":
+          out.scale *= 1 - 0.38 * e;
+          out.opacity *= 1 - e;
+          break;
+        case "slide-left":
+          out.translateXPct -= e * 100;
+          break;
+        case "slide-right":
+          out.translateXPct += e * 100;
+          break;
+        case "slide-up":
+          out.translateYPct -= e * 100;
+          break;
+        case "slide-down":
+          out.translateYPct += e * 100;
+          break;
+        case "spin-out":
+          out.rotateDeg += e * 180;
+          out.scale *= 1 - 0.5 * e;
+          out.opacity *= 1 - e;
+          break;
+      }
+    }
+  }
+
+  // Combo continuous animation
+  if (anim.combo && anim.combo !== "none") {
+    switch (anim.combo) {
+      case "pendulum":
+        out.rotateDeg += Math.sin(t * 3.4) * 5.5;
+        break;
+      case "wobble":
+        out.rotateDeg += Math.sin(t * 7.5) * 3.2;
+        out.translateXPct += Math.cos(t * 7.5) * 1.4;
+        break;
+      case "pulse-beat":
+        out.scale *= 1 + Math.pow(Math.abs(Math.sin(t * Math.PI * 2)), 4) * 0.08;
+        break;
+      case "bounce-loop":
+        out.translateYPct -= Math.abs(Math.sin(t * Math.PI * 2.2)) * 4.5;
+        break;
+      case "zoom-pulse":
+        out.scale *= 1.04 + Math.sin(t * 2.2) * 0.05;
+        break;
+      case "float-drift":
+        out.translateXPct += Math.sin(t * 1.3) * 2.2;
+        out.translateYPct += Math.cos(t * 1.7) * 2.2;
+        break;
+    }
+  }
+
+  return out;
+}
+
+// ── 3. 24 VIDEO EFFECTS + LIVE EFFECT MOTION ───────────────────────────────
+export type CapCutEffectPreset = {
+  name: string;
+  tag: "Reset" | "Trending" | "Retro" | "Glitch" | "Lens" | "Cinema" | "Beauty";
+  effects: ClipEffects;
+};
+
+export const CAPCUT_VIDEO_EFFECTS: CapCutEffectPreset[] = [
+  { name: "Clear / None", tag: "Reset", effects: { vignette: 0, blur: 0, grain: 0, glow: 0, chromatic: 0, skinSmooth: 0, filterIntensity: 100, motion: "none", preset: "None" } },
+  { name: "Dreamy Glow", tag: "Trending", effects: { vignette: 18, blur: 0.4, grain: 8, glow: 58, chromatic: 12, skinSmooth: 15, filterIntensity: 100, motion: "none", preset: "Dreamy Glow" } },
+  { name: "Camera Shake", tag: "Trending", effects: { vignette: 14, blur: 0, grain: 10, glow: 12, chromatic: 14, motion: "shake", preset: "Camera Shake" } },
+  { name: "Flash Strobe", tag: "Trending", effects: { vignette: 20, blur: 0, grain: 12, glow: 48, chromatic: 22, motion: "strobe", preset: "Flash Strobe" } },
+  { name: "Heartbeat Zoom", tag: "Trending", effects: { vignette: 32, blur: 0, grain: 8, glow: 28, chromatic: 10, motion: "heartbeat", preset: "Heartbeat Zoom" } },
+  { name: "Mirror Split", tag: "Trending", effects: { vignette: 10, blur: 0, grain: 0, glow: 18, chromatic: 26, motion: "mirror-split", preset: "Mirror Split" } },
+  { name: "Retro DV Film", tag: "Retro", effects: { vignette: 42, blur: 0.3, grain: 65, glow: 20, chromatic: 36, motion: "vhs-scan", preset: "Retro DV Film" } },
+  { name: "VHS Tape 1994", tag: "Retro", effects: { vignette: 48, blur: 0.6, grain: 82, glow: 18, chromatic: 62, motion: "vhs-scan", preset: "VHS Tape 1994" } },
+  { name: "90s Camcorder", tag: "Retro", effects: { vignette: 36, blur: 0.4, grain: 58, glow: 14, chromatic: 44, motion: "vhs-scan", preset: "90s Camcorder" } },
+  { name: "Warm Nostalgia", tag: "Retro", effects: { vignette: 34, blur: 0.2, grain: 42, glow: 34, chromatic: 8, motion: "none", preset: "Warm Nostalgia" } },
+  { name: "Cyberpunk Glitch", tag: "Glitch", effects: { vignette: 28, blur: 0, grain: 22, glow: 38, chromatic: 88, motion: "glitch-jitter", preset: "Cyberpunk Glitch" } },
+  { name: "Chromatic Shake", tag: "Glitch", effects: { vignette: 22, blur: 0.2, grain: 16, glow: 24, chromatic: 76, motion: "shake", preset: "Chromatic Shake" } },
+  { name: "Prism Vivid", tag: "Glitch", effects: { vignette: 12, blur: 0, grain: 0, glow: 30, chromatic: 78, motion: "none", preset: "Prism Vivid" } },
+  { name: "Neon Edge", tag: "Glitch", effects: { vignette: 40, blur: 0, grain: 14, glow: 72, chromatic: 82, motion: "none", preset: "Neon Edge" } },
+  { name: "Soft Lens Blur", tag: "Lens", effects: { vignette: 24, blur: 2.8, grain: 10, glow: 42, chromatic: 0, motion: "none", preset: "Soft Lens Blur" } },
+  { name: "Halo Focus", tag: "Lens", effects: { vignette: 44, blur: 1.6, grain: 6, glow: 64, chromatic: 6, motion: "none", preset: "Halo Focus" } },
+  { name: "Mini Tilt-Shift", tag: "Lens", effects: { vignette: 38, blur: 1.2, grain: 0, glow: 20, chromatic: 16, motion: "none", preset: "Mini Tilt-Shift" } },
+  { name: "Fisheye Halo", tag: "Lens", effects: { vignette: 78, blur: 0.3, grain: 12, glow: 22, chromatic: 28, motion: "none", preset: "Fisheye Halo" } },
+  { name: "Cinema Vignette", tag: "Cinema", effects: { vignette: 58, blur: 0, grain: 24, glow: 12, chromatic: 0, motion: "none", preset: "Cinema Vignette" } },
+  { name: "Halation Bloom", tag: "Cinema", effects: { vignette: 36, blur: 0.2, grain: 32, glow: 74, chromatic: 18, motion: "none", preset: "Halation Bloom" } },
+  { name: "Noir 35mm", tag: "Cinema", effects: { vignette: 66, blur: 0, grain: 54, glow: 8, chromatic: 0, motion: "none", preset: "Noir 35mm" } },
+  { name: "Thriller Cold", tag: "Cinema", effects: { vignette: 52, blur: 0.1, grain: 28, glow: 14, chromatic: 20, motion: "none", preset: "Thriller Cold" } },
+  { name: "Portrait Soft", tag: "Beauty", effects: { vignette: 16, blur: 0, grain: 0, glow: 36, chromatic: 0, skinSmooth: 55, motion: "none", preset: "Portrait Soft" } },
+  { name: "Angelic Retouch", tag: "Beauty", effects: { vignette: 12, blur: 0, grain: 0, glow: 52, chromatic: 4, skinSmooth: 80, motion: "none", preset: "Angelic Retouch" } }
+];
+
+export function evaluateEffectMotion(
+  motion: ClipEffectMotion | undefined,
+  timeSec: number
+): { dxPct: number; dyPct: number; rotDeg: number; scale: number; flashAlpha: number } {
+  if (!motion || motion === "none") return { dxPct: 0, dyPct: 0, rotDeg: 0, scale: 1, flashAlpha: 0 };
+  switch (motion) {
+    case "shake":
+      return {
+        dxPct: Math.sin(timeSec * 28) * 1.4,
+        dyPct: Math.cos(timeSec * 33) * 1.1,
+        rotDeg: Math.sin(timeSec * 22) * 0.9,
+        scale: 1.04,
+        flashAlpha: 0
+      };
+    case "strobe":
+      return {
+        dxPct: 0,
+        dyPct: 0,
+        rotDeg: 0,
+        scale: 1,
+        flashAlpha: Math.sin(timeSec * Math.PI * 10) > 0.72 ? 0.34 : 0
+      };
+    case "heartbeat": {
+      const beat = Math.pow(Math.max(0, Math.sin(timeSec * Math.PI * 2.2)), 6);
+      return { dxPct: 0, dyPct: 0, rotDeg: 0, scale: 1 + beat * 0.09, flashAlpha: beat * 0.08 };
+    }
+    case "glitch-jitter": {
+      const hit = Math.sin(timeSec * 19) > 0.78 ? 1 : 0;
+      return {
+        dxPct: hit * Math.sin(timeSec * 97) * 2.8,
+        dyPct: hit * Math.cos(timeSec * 83) * 0.8,
+        rotDeg: 0,
+        scale: 1 + hit * 0.02,
+        flashAlpha: 0
+      };
+    }
+    default:
+      return { dxPct: 0, dyPct: 0, rotDeg: 0, scale: 1, flashAlpha: 0 };
+  }
+}
+
+// ── 4. 20 CAPCUT FILTERS CATALOG ───────────────────────────────────────────
+export type CapCutFilterDef = {
+  name: string;
+  category: "Neutral" | "Cinema" | "Portrait" | "Vintage" | "Vivid" | "Moody" | "B&W";
+  swatch: string;
+};
+
+export const CAPCUT_FILTERS: CapCutFilterDef[] = [
+  { name: "Rec.709 Neutral", category: "Neutral", swatch: "#6b7280" },
+  { name: "Broadcast Crisp", category: "Neutral", swatch: "#60a5fa" },
+  { name: "Cinema Warm", category: "Cinema", swatch: "#d97706" },
+  { name: "Teal & Orange", category: "Cinema", swatch: "#0d9488" },
+  { name: "Bleach Bypass", category: "Cinema", swatch: "#94a3b8" },
+  { name: "Desert Sand", category: "Cinema", swatch: "#c2955d" },
+  { name: "Kodak Portra", category: "Portrait", swatch: "#e8a87c" },
+  { name: "Crisp Pastel", category: "Portrait", swatch: "#f9a8d4" },
+  { name: "Paris Cream", category: "Portrait", swatch: "#f3e2c7" },
+  { name: "Golden Hour", category: "Portrait", swatch: "#f59e0b" },
+  { name: "Documentary Matte", category: "Vintage", swatch: "#8b7d6b" },
+  { name: "Vintage 1978", category: "Vintage", swatch: "#b45309" },
+  { name: "Fuji Velvia", category: "Vivid", swatch: "#10b981" },
+  { name: "Cyberpunk Neon", category: "Vivid", swatch: "#a855f7" },
+  { name: "Sunset Glow", category: "Vivid", swatch: "#f97316" },
+  { name: "Emerald Forest", category: "Vivid", swatch: "#059669" },
+  { name: "Moody Dark", category: "Moody", swatch: "#334155" },
+  { name: "Tokyo Night", category: "Moody", swatch: "#3b82f6" },
+  { name: "Studio Monochrome", category: "B&W", swatch: "#52525b" },
+  { name: "Silver Gelatin", category: "B&W", swatch: "#d4d4d8" }
+];
+
+export const CAPCUT_SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }> = [
+  { id: "normal", label: "Constant", badge: "1.0×" },
+  { id: "velocity", label: "Velocity", badge: "CapCut Edit" },
+  { id: "montage", label: "Montage", badge: "Fast-Slow-Fast" },
+  { id: "hero", label: "Hero Moment", badge: "Slow Drop" },
+  { id: "bullet", label: "Bullet Time", badge: "Ultra Ramp" },
+  { id: "jump-cut", label: "Jump Beat", badge: "Pulse" },
+  { id: "flash-in", label: "Flash In", badge: "Snap In" },
+  { id: "flash-out", label: "Flash Out", badge: "Snap Out" },
+  { id: "slow-mo-smooth", label: "Smooth Slow-Mo", badge: "0.48×" }
+];
+
+export const CAPCUT_BLEND_MODES: Array<{ id: BlendMode; label: string }> = [
+  { id: "normal", label: "Normal" },
+  { id: "screen", label: "Screen" },
+  { id: "multiply", label: "Multiply" },
+  { id: "overlay", label: "Overlay" },
+  { id: "lighten", label: "Lighten" },
+  { id: "darken", label: "Darken" },
+  { id: "hard-light", label: "Hard Light" },
+  { id: "difference", label: "Difference" }
+];
+
+// ── 5. 8 CAPCUT VIDEO MASKS ────────────────────────────────────────────────
+export const CAPCUT_MASKS: Array<{ id: MaskShapeKind; label: string }> = [
+  { id: "none", label: "None" },
+  { id: "split", label: "Split" },
+  { id: "filmstrip", label: "Filmstrip" },
+  { id: "circle", label: "Circle" },
+  { id: "rectangle", label: "Rectangle" },
+  { id: "heart", label: "Heart" },
+  { id: "star", label: "Star" },
+  { id: "diamond", label: "Diamond" }
+];
+
+export function getMaskClipPathCss(mask: ClipMask | undefined): string | undefined {
+  if (!mask || mask.kind === "none") return undefined;
+  const cx = Math.max(0, Math.min(100, mask.x ?? 50));
+  const cy = Math.max(0, Math.min(100, mask.y ?? 50));
+  const s = Math.max(10, Math.min(120, mask.scale ?? 75));
+  const half = s / 2;
+
+  switch (mask.kind) {
+    case "split":
+      return mask.invert
+        ? `inset(${cy.toFixed(1)}% 0 0 0)`
+        : `inset(0 0 ${(100 - cy).toFixed(1)}% 0)`;
+    case "filmstrip": {
+      const top = Math.max(0, cy - half * 0.55);
+      const bottom = Math.max(0, 100 - (cy + half * 0.55));
+      return `inset(${top.toFixed(1)}% 0 ${bottom.toFixed(1)}% 0)`;
+    }
+    case "circle":
+      return `circle(${(half * 0.95).toFixed(1)}% at ${cx.toFixed(1)}% ${cy.toFixed(1)}%)`;
+    case "rectangle": {
+      const top = Math.max(0, cy - half * 0.75);
+      const bottom = Math.max(0, 100 - (cy + half * 0.75));
+      const left = Math.max(0, cx - half * 0.85);
+      const right = Math.max(0, 100 - (cx + half * 0.85));
+      return `inset(${top.toFixed(1)}% ${right.toFixed(1)}% ${bottom.toFixed(1)}% ${left.toFixed(1)}% round ${Math.round((mask.feather ?? 0) * 0.5)}px)`;
+    }
+    case "diamond":
+      return `polygon(${cx}% ${Math.max(0, cy - half)}%, ${Math.min(100, cx + half)}% ${cy}%, ${cx}% ${Math.min(100, cy + half)}%, ${Math.max(0, cx - half)}% ${cy}%)`;
+    case "star": {
+      const pts: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = i % 2 === 0 ? half : half * 0.42;
+        const px = Math.max(0, Math.min(100, cx + Math.cos(angle) * r));
+        const py = Math.max(0, Math.min(100, cy + Math.sin(angle) * r));
+        pts.push(`${px.toFixed(1)}% ${py.toFixed(1)}%`);
+      }
+      return `polygon(${pts.join(", ")})`;
+    }
+    case "heart": {
+      const pts: string[] = [];
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(a), 3);
+        const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+        const px = Math.max(0, Math.min(100, cx + (hx / 18) * half));
+        const py = Math.max(0, Math.min(100, cy + (hy / 18) * half));
+        pts.push(`${px.toFixed(1)}% ${py.toFixed(1)}%`);
+      }
+      return `polygon(${pts.join(", ")})`;
+    }
+    default:
+      return undefined;
+  }
+}
+
+export function applyCanvasMaskPath(
+  ctx: CanvasRenderingContext2D,
+  mask: ClipMask | undefined,
+  width: number,
+  height: number
+): boolean {
+  if (!mask || mask.kind === "none") return false;
+  const cx = ((mask.x ?? 50) / 100) * width;
+  const cy = ((mask.y ?? 50) / 100) * height;
+  const r = (Math.min(width, height) * (mask.scale ?? 75)) / 200;
+
+  ctx.beginPath();
+  if (mask.invert) {
+    ctx.rect(0, 0, width, height);
+  }
+  switch (mask.kind) {
+    case "split":
+      if (mask.invert) ctx.rect(0, cy, width, height - cy);
+      else ctx.rect(0, 0, width, cy);
+      break;
+    case "filmstrip": {
+      const h = (height * (mask.scale ?? 75)) / 180;
+      ctx.rect(0, cy - h, width, h * 2);
+      break;
+    }
+    case "circle":
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      break;
+    case "rectangle": {
+      const rw = (width * (mask.scale ?? 75)) / 115;
+      const rh = (height * (mask.scale ?? 75)) / 130;
+      ctx.rect(cx - rw / 2, cy - rh / 2, rw, rh);
+      break;
+    }
+    case "diamond":
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+      break;
+    case "star":
+      for (let i = 0; i < 10; i++) {
+        const angle = (i * Math.PI) / 5 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.42;
+        const x = cx + Math.cos(angle) * rad;
+        const y = cy + Math.sin(angle) * rad;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      break;
+    case "heart":
+      for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(a), 3);
+        const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+        const x = cx + (hx / 17) * r;
+        const y = cy + (hy / 17) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      break;
+    default:
+      return false;
+  }
+  ctx.clip(mask.invert ? "evenodd" : "nonzero");
+  return true;
+}
+
+// ── 6. 10 VIRAL CAPCUT CAPTION STYLES + KARAOKE TIMING ─────────────────────
+export type CapCutCaptionStyleDef = {
+  id: CaptionStylePreset;
+  label: string;
+  desc: string;
+  fontFamily: string;
+  textColor: string;
+  highlightColor: string;
+  bgColor: string;
+  strokeColor: string;
+  uppercase: boolean;
+  karaoke: boolean;
+};
+
+export const CAPCUT_CAPTION_STYLES: CapCutCaptionStyleDef[] = [
+  { id: "hormozi-pop", label: "Hormozi Pop", desc: "Viral bold word-pop yellow/green", fontFamily: "'Montserrat', sans-serif", textColor: "#ffffff", highlightColor: "#facc15", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
+  { id: "mrbeast-punch", label: "MrBeast Impact", desc: "Thick outline creator impact", fontFamily: "'Bebas Neue', sans-serif", textColor: "#ffffff", highlightColor: "#38bdf8", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
+  { id: "karaoke-neon", label: "Karaoke Neon", desc: "Glowing neon cyan active word", fontFamily: "'Syne', sans-serif", textColor: "#e2e8f0", highlightColor: "#22d3ee", bgColor: "rgba(9,12,20,0.58)", strokeColor: "#0891b2", uppercase: true, karaoke: true },
+  { id: "highlight-pill", label: "Highlight Pill", desc: "CapCut active word pill badge", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "rgba(0,0,0,0.65)", strokeColor: "transparent", uppercase: false, karaoke: true },
+  { id: "comic-bounce", label: "Comic Pop", desc: "High-energy creator pop yellow", fontFamily: "'Montserrat', sans-serif", textColor: "#fef08a", highlightColor: "#fb7185", bgColor: "transparent", strokeColor: "#111827", uppercase: true, karaoke: true },
+  { id: "classic-box", label: "Classic Box", desc: "Clean broadcast dark box", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ffffff", bgColor: "rgba(0,0,0,0.82)", strokeColor: "transparent", uppercase: false, karaoke: false },
+  { id: "minimal-clean", label: "Minimal Drop", desc: "Subtle shadow sans captions", fontFamily: "'Space Grotesk', sans-serif", textColor: "#ffffff", highlightColor: "#93c5fd", bgColor: "transparent", strokeColor: "rgba(0,0,0,0.85)", uppercase: false, karaoke: true },
+  { id: "netflix-sub", label: "Cinema Sub", desc: "Film subtitle soft yellow", fontFamily: "'Inter', sans-serif", textColor: "#f8fafc", highlightColor: "#fde047", bgColor: "transparent", strokeColor: "#000000", uppercase: false, karaoke: false },
+  { id: "editorial-serif", label: "Editorial Serif", desc: "Luxury Cormorant magazine sub", fontFamily: "'Cormorant Garamond', serif", textColor: "#fffbeb", highlightColor: "#fbbf24", bgColor: "rgba(15,15,20,0.45)", strokeColor: "transparent", uppercase: false, karaoke: true },
+  { id: "typewriter-mono", label: "Docu Mono", desc: "Documentary IBM Plex Mono", fontFamily: "'IBM Plex Mono', monospace", textColor: "#f1f5f9", highlightColor: "#4ade80", bgColor: "rgba(10,14,18,0.85)", strokeColor: "transparent", uppercase: true, karaoke: true }
+];
+
+export function getActiveCaptionWordIndex(cue: CaptionCue, currentSec: number): number {
+  const words = cue.text.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return 0;
+  const span = Math.max(0.1, cue.end - cue.start);
+  const progress = Math.max(0, Math.min(0.9999, (currentSec - cue.start) / span));
+  return Math.floor(progress * words.length);
+}
+
+/** Splits long caption cues into punchy 2-4 word viral CapCut chunks. */
+export function splitCaptionsIntoViralChunks(cues: CaptionCue[], maxWordsPerCue = 3): CaptionCue[] {
+  const limit = Math.max(1, Math.min(8, Math.round(maxWordsPerCue)));
+  const result: CaptionCue[] = [];
+  for (const cue of cues) {
+    const words = cue.text.trim().split(/\s+/).filter(Boolean);
+    if (words.length <= limit) {
+      result.push(cue);
+      continue;
+    }
+    const chunkCount = Math.ceil(words.length / limit);
+    const totalDur = Math.max(0.2, cue.end - cue.start);
+    const step = totalDur / chunkCount;
+    for (let i = 0; i < chunkCount; i++) {
+      const slice = words.slice(i * limit, (i + 1) * limit).join(" ");
+      result.push({
+        id: `${cue.id}-chunk-${i}`,
+        speaker: cue.speaker,
+        start: Number((cue.start + i * step).toFixed(2)),
+        end: Number((cue.start + (i + 1) * step).toFixed(2)),
+        text: slice
+      });
+    }
+  }
+  return result;
+}
+
+// ── 7. 36 CAPCUT STICKERS & CREATOR BADGES ─────────────────────────────────
+export type StickerCategory = "Social & CTA" | "Reactions" | "Vlog & REC" | "Badges";
+
+export type CapCutStickerDef = {
+  id: string;
+  label: string;
+  category: StickerCategory;
+  glyph: string;
+  badgeText?: string;
+  bgColor?: string;
+  textColor?: string;
+  defaultAnimation: StickerLayer["animation"];
+};
+
+export const CAPCUT_STICKERS: CapCutStickerDef[] = [
+  // Social & CTA (10)
+  { id: "stk-subscribe", label: "Subscribe", category: "Social & CTA", glyph: "▶", badgeText: "SUBSCRIBE", bgColor: "#dc2626", textColor: "#ffffff", defaultAnimation: "pulse" },
+  { id: "stk-like", label: "Like", category: "Social & CTA", glyph: "👍", badgeText: "LIKE", bgColor: "#2563eb", textColor: "#ffffff", defaultAnimation: "bounce" },
+  { id: "stk-follow", label: "Follow", category: "Social & CTA", glyph: "+", badgeText: "FOLLOW", bgColor: "#e11d48", textColor: "#ffffff", defaultAnimation: "pop" },
+  { id: "stk-bell", label: "Notify Bell", category: "Social & CTA", glyph: "🔔", badgeText: "TURN ON", bgColor: "#f59e0b", textColor: "#111827", defaultAnimation: "wiggle" },
+  { id: "stk-link-bio", label: "Link in Bio", category: "Social & CTA", glyph: "🔗", badgeText: "LINK IN BIO", bgColor: "#111827", textColor: "#ffffff", defaultAnimation: "pop" },
+  { id: "stk-watch-end", label: "Watch Till End", category: "Social & CTA", glyph: "👀", badgeText: "WAIT FOR IT", bgColor: "#facc15", textColor: "#111827", defaultAnimation: "pulse" },
+  { id: "stk-new-vid", label: "New Video", category: "Social & CTA", glyph: "🎬", badgeText: "NEW VIDEO", bgColor: "#7c3aed", textColor: "#ffffff", defaultAnimation: "pop" },
+  { id: "stk-share", label: "Share", category: "Social & CTA", glyph: "↗", badgeText: "SHARE", bgColor: "#0ea5e9", textColor: "#ffffff", defaultAnimation: "bounce" },
+  { id: "stk-comment", label: "Comment", category: "Social & CTA", glyph: "💬", badgeText: "COMMENT", bgColor: "#10b981", textColor: "#ffffff", defaultAnimation: "pop" },
+  { id: "stk-verified", label: "Verified", category: "Social & CTA", glyph: "✓", badgeText: "VERIFIED", bgColor: "#1d9bf0", textColor: "#ffffff", defaultAnimation: "pop" },
+
+  // Reactions (10)
+  { id: "stk-fire", label: "Fire", category: "Reactions", glyph: "🔥", defaultAnimation: "pulse" },
+  { id: "stk-sparkle", label: "Sparkles", category: "Reactions", glyph: "✨", defaultAnimation: "pulse" },
+  { id: "stk-boom", label: "Boom", category: "Reactions", glyph: "💥", defaultAnimation: "pop" },
+  { id: "stk-100", label: "100%", category: "Reactions", glyph: "💯", defaultAnimation: "bounce" },
+  { id: "stk-crown", label: "Crown", category: "Reactions", glyph: "👑", defaultAnimation: "wiggle" },
+  { id: "stk-mindblown", label: "Mind Blown", category: "Reactions", glyph: "🤯", defaultAnimation: "pop" },
+  { id: "stk-lightning", label: "Zap", category: "Reactions", glyph: "⚡", defaultAnimation: "pulse" },
+  { id: "stk-star", label: "Gold Star", category: "Reactions", glyph: "⭐", defaultAnimation: "spin" },
+  { id: "stk-heart", label: "Heart", category: "Reactions", glyph: "❤️", defaultAnimation: "pulse" },
+  { id: "stk-clap", label: "Applause", category: "Reactions", glyph: "👏", defaultAnimation: "bounce" },
+
+  // Vlog & REC (8)
+  { id: "stk-rec", label: "REC Dot", category: "Vlog & REC", glyph: "●", badgeText: "REC", bgColor: "rgba(0,0,0,0.72)", textColor: "#ef4444", defaultAnimation: "pulse" },
+  { id: "stk-live", label: "LIVE Pill", category: "Vlog & REC", glyph: "●", badgeText: "LIVE", bgColor: "#ed1c2b", textColor: "#ffffff", defaultAnimation: "pulse" },
+  { id: "stk-play", label: "PLAY VCR", category: "Vlog & REC", glyph: "▶", badgeText: "PLAY", bgColor: "rgba(0,0,0,0.7)", textColor: "#4ade80", defaultAnimation: "none" },
+  { id: "stk-pov", label: "POV Tag", category: "Vlog & REC", glyph: "🎥", badgeText: "POV:", bgColor: "#ffffff", textColor: "#0f172a", defaultAnimation: "pop" },
+  { id: "stk-bts", label: "BTS Tag", category: "Vlog & REC", glyph: "🎞️", badgeText: "BEHIND THE SCENES", bgColor: "#18181b", textColor: "#f8fafc", defaultAnimation: "none" },
+  { id: "stk-part2", label: "Part 2", category: "Vlog & REC", glyph: "⏩", badgeText: "PART 2", bgColor: "#f97316", textColor: "#ffffff", defaultAnimation: "pop" },
+  { id: "stk-sound-on", label: "Sound On", category: "Vlog & REC", glyph: "🔊", badgeText: "SOUND ON", bgColor: "#111827", textColor: "#38bdf8", defaultAnimation: "wiggle" },
+  { id: "stk-countdown", label: "3-2-1", category: "Vlog & REC", glyph: "⏱️", badgeText: "3 · 2 · 1", bgColor: "#ef4444", textColor: "#ffffff", defaultAnimation: "pulse" },
+
+  // Badges & Arrows (8)
+  { id: "stk-arrow-r", label: "Arrow Right", category: "Badges", glyph: "➜", textColor: "#facc15", defaultAnimation: "bounce" },
+  { id: "stk-arrow-down", label: "Arrow Down", category: "Badges", glyph: "⬇", textColor: "#ef4444", defaultAnimation: "bounce" },
+  { id: "stk-check", label: "Checkmark", category: "Badges", glyph: "✅", defaultAnimation: "pop" },
+  { id: "stk-cross", label: "Wrong X", category: "Badges", glyph: "❌", defaultAnimation: "wiggle" },
+  { id: "stk-sale", label: "Hot Drop", category: "Badges", glyph: "🏷️", badgeText: "NEW DROP", bgColor: "#ef4444", textColor: "#ffffff", defaultAnimation: "wiggle" },
+  { id: "stk-tip", label: "Pro Tip", category: "Badges", glyph: "💡", badgeText: "PRO TIP", bgColor: "#eab308", textColor: "#111827", defaultAnimation: "pop" },
+  { id: "stk-warning", label: "Alert", category: "Badges", glyph: "⚠️", badgeText: "WATCH OUT", bgColor: "#f59e0b", textColor: "#111827", defaultAnimation: "wiggle" },
+  { id: "stk-trophy", label: "Winner", category: "Badges", glyph: "🏆", defaultAnimation: "bounce" }
+];
+
+export function evaluateStickerAnimation(
+  anim: StickerLayer["animation"],
+  elapsedSec: number
+): { scale: number; rotDeg: number; dyPx: number } {
+  const t = Math.max(0, elapsedSec);
+  switch (anim) {
+    case "pop":
+      return { scale: t < 0.3 ? easeOutBack(t / 0.3) : 1, rotDeg: 0, dyPx: 0 };
+    case "bounce":
+      return { scale: 1, rotDeg: 0, dyPx: -Math.abs(Math.sin(t * Math.PI * 2.5)) * 10 };
+    case "pulse":
+      return { scale: 1 + Math.sin(t * Math.PI * 3) * 0.08, rotDeg: 0, dyPx: 0 };
+    case "spin":
+      return { scale: 1, rotDeg: (t * 90) % 360, dyPx: 0 };
+    case "wiggle":
+      return { scale: 1, rotDeg: Math.sin(t * 14) * 9, dyPx: 0 };
+    default:
+      return { scale: 1, rotDeg: 0, dyPx: 0 };
+  }
+}
+
+// ── 8. 12 BUILT-IN CAPCUT SFX (REAL SYNTHESIZED WAV AUDIO) ─────────────────
+export type CapCutSfxId =
+  | "whoosh"
+  | "whip-pan"
+  | "pop-bubble"
+  | "camera-shutter"
+  | "bass-drop"
+  | "glitch-zap"
+  | "ding-bell"
+  | "riser-swoosh"
+  | "vinyl-scratch"
+  | "typewriter"
+  | "heartbeat"
+  | "cinematic-boom";
+
+export const CAPCUT_SFX_LIBRARY: Array<{ id: CapCutSfxId; label: string; category: string; durationSec: number }> = [
+  { id: "whoosh", label: "Transition Whoosh", category: "Transition", durationSec: 0.65 },
+  { id: "whip-pan", label: "Fast Whip Swish", category: "Transition", durationSec: 0.38 },
+  { id: "pop-bubble", label: "Caption Pop", category: "UI / Text", durationSec: 0.22 },
+  { id: "camera-shutter", label: "Camera Shutter", category: "Vlog", durationSec: 0.32 },
+  { id: "bass-drop", label: "808 Bass Drop", category: "Impact", durationSec: 1.3 },
+  { id: "cinematic-boom", label: "Cinema Boom", category: "Impact", durationSec: 1.6 },
+  { id: "glitch-zap", label: "Glitch Zap", category: "Glitch", durationSec: 0.45 },
+  { id: "ding-bell", label: "Notification Ding", category: "UI / Text", durationSec: 0.85 },
+  { id: "riser-swoosh", label: "Tension Riser", category: "Transition", durationSec: 1.5 },
+  { id: "vinyl-scratch", label: "Vinyl Record Stop", category: "Retro", durationSec: 0.72 },
+  { id: "typewriter", label: "Typewriter Click", category: "UI / Text", durationSec: 0.16 },
+  { id: "heartbeat", label: "Heartbeat Thump", category: "Drama", durationSec: 0.9 }
+];
+
+function encodeMonoFloatToWavBytes(samples: Float32Array, sampleRate: number): Uint8Array {
+  const numSamples = samples.length;
+  const dataBytes = numSamples * 2;
+  const buffer = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buffer);
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataBytes, true);
+  let offset = 44;
+  for (let i = 0; i < numSamples; i++) {
+    const clamped = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+    offset += 2;
+  }
+  return new Uint8Array(buffer);
+}
+
+/** Procedurally synthesizes real 16-bit PCM WAV bytes for any CapCut SFX preset. */
+export function generateCapCutSfxWav(sfxId: CapCutSfxId, sampleRate = 44100): Uint8Array {
+  const meta = CAPCUT_SFX_LIBRARY.find(s => s.id === sfxId) ?? CAPCUT_SFX_LIBRARY[0];
+  const length = Math.max(1024, Math.round(meta.durationSec * sampleRate));
+  const out = new Float32Array(length);
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed / 2147483647) * 2 - 1;
+  };
+
+  let lp = 0;
+  for (let i = 0; i < length; i++) {
+    const t = i / sampleRate;
+    const p = i / length;
+    let val = 0;
+    switch (sfxId) {
+      case "whoosh": {
+        const env = Math.sin(p * Math.PI);
+        const cutoff = 0.04 + env * 0.25;
+        lp += (rand() - lp) * cutoff;
+        val = lp * env * 0.9;
+        break;
+      }
+      case "whip-pan": {
+        const env = Math.pow(Math.sin(p * Math.PI), 0.7);
+        const freq = 220 + Math.sin(p * Math.PI) * 900;
+        lp += (rand() - lp) * 0.32;
+        val = (lp * 0.6 + Math.sin(2 * Math.PI * freq * t) * 0.25) * env;
+        break;
+      }
+      case "pop-bubble": {
+        const env = Math.exp(-t * 28);
+        const freq = 280 + p * 760;
+        val = Math.sin(2 * Math.PI * freq * t) * env * 0.85;
+        break;
+      }
+      case "camera-shutter": {
+        const click1 = t < 0.03 ? Math.exp(-t * 140) * rand() : 0;
+        const click2 = t > 0.09 && t < 0.14 ? Math.exp(-(t - 0.09) * 110) * rand() : 0;
+        val = (click1 + click2 * 0.8) * 0.9;
+        break;
+      }
+      case "bass-drop": {
+        const env = Math.exp(-t * 2.8);
+        const freq = 135 * Math.pow(0.28, p);
+        val = Math.tanh(Math.sin(2 * Math.PI * freq * t) * 1.8) * env * 0.9;
+        break;
+      }
+      case "cinematic-boom": {
+        const env = Math.exp(-t * 2.1);
+        const sub = Math.sin(2 * Math.PI * (68 - p * 34) * t);
+        lp += (rand() - lp) * 0.06;
+        val = (sub * 0.78 + lp * 0.45 * Math.exp(-t * 5)) * env;
+        break;
+      }
+      case "glitch-zap": {
+        const env = Math.exp(-t * 6.5);
+        const stepped = Math.floor(p * 18) % 3 === 0 ? 1100 : 340;
+        val = (Math.sign(Math.sin(2 * Math.PI * stepped * t)) * 0.35 + rand() * 0.45) * env;
+        break;
+      }
+      case "ding-bell": {
+        const env = Math.exp(-t * 4.5);
+        val = (Math.sin(2 * Math.PI * 1046.5 * t) * 0.6 + Math.sin(2 * Math.PI * 2093 * t) * 0.3 + Math.sin(2 * Math.PI * 3136 * t) * 0.15) * env;
+        break;
+      }
+      case "riser-swoosh": {
+        const env = Math.pow(p, 1.8) * (1 - Math.max(0, (p - 0.92) / 0.08));
+        const freq = 140 + Math.pow(p, 2) * 1800;
+        lp += (rand() - lp) * (0.04 + p * 0.35);
+        val = (lp * 0.55 + Math.sin(2 * Math.PI * freq * t) * 0.35) * env;
+        break;
+      }
+      case "vinyl-scratch": {
+        const env = 1 - p * 0.6;
+        const freq = 420 * Math.pow(0.12, p);
+        val = Math.sin(2 * Math.PI * freq * t + Math.sin(t * 24) * 1.4) * env * 0.72;
+        break;
+      }
+      case "typewriter": {
+        const env = Math.exp(-t * 85);
+        val = (rand() * 0.7 + Math.sin(2 * Math.PI * 1850 * t) * 0.3) * env;
+        break;
+      }
+      case "heartbeat": {
+        const thump1 = t < 0.2 ? Math.sin(2 * Math.PI * 58 * t) * Math.exp(-t * 16) : 0;
+        const thump2 = t > 0.28 && t < 0.52 ? Math.sin(2 * Math.PI * 52 * (t - 0.28)) * Math.exp(-(t - 0.28) * 14) * 0.78 : 0;
+        val = (thump1 + thump2) * 0.95;
+        break;
+      }
+    }
+    out[i] = Math.max(-1, Math.min(1, val));
+  }
+  return encodeMonoFloatToWavBytes(out, sampleRate);
+}
+
+// ── 9. CAPCUT VOICE EFFECTS & AUDIO ENHANCEMENT ────────────────────────────
+export const CAPCUT_VOICE_EFFECTS: Array<{
+  id: VoiceEffectPreset;
+  label: string;
+  desc: string;
+  playbackRateHint?: number;
+}> = [
+  { id: "none", label: "Natural", desc: "Original voice" },
+  { id: "studio-mic", label: "Studio Mic", desc: "Warm broadcast clarity + presence" },
+  { id: "podcast-deep", label: "Podcast Pro", desc: "Rich low-end radio voice" },
+  { id: "deep-voice", label: "Deep Voice", desc: "Cinematic sub-bass baritone" },
+  { id: "chipmunk", label: "Chipmunk", desc: "High-pitched bright toon" },
+  { id: "robot", label: "Robot Synth", desc: "Metallic ring-mod resonance" },
+  { id: "echo-hall", label: "Echo Hall", desc: "Spacious studio reverb delay" },
+  { id: "megaphone", label: "Megaphone", desc: "Focused midrange PA drive" },
+  { id: "lo-fi-radio", label: "Lo-Fi Radio", desc: "Vintage narrowband AM warmth" }
+];
+
+/** Wires real Web Audio API filters for CapCut Voice Effects + Noise Reduction into an AudioContext graph. */
+export function connectVoiceEffectChain(
+  audioCtx: AudioContext,
+  sourceNode: AudioNode,
+  destinationNode: AudioNode,
+  preset: VoiceEffectPreset | undefined,
+  reduceNoise = false
+): void {
+  let tail: AudioNode = sourceNode;
+
+  if (reduceNoise) {
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 95;
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 9500;
+    tail.connect(hp);
+    hp.connect(lp);
+    tail = lp;
+  }
+
+  switch (preset) {
+    case "studio-mic": {
+      const low = audioCtx.createBiquadFilter();
+      low.type = "lowshelf";
+      low.frequency.value = 180;
+      low.gain.value = 3.5;
+      const presence = audioCtx.createBiquadFilter();
+      presence.type = "peaking";
+      presence.frequency.value = 3400;
+      presence.gain.value = 4.5;
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.ratio.value = 3.5;
+      tail.connect(low);
+      low.connect(presence);
+      presence.connect(comp);
+      comp.connect(destinationNode);
+      return;
+    }
+    case "podcast-deep":
+    case "deep-voice": {
+      const bass = audioCtx.createBiquadFilter();
+      bass.type = "lowshelf";
+      bass.frequency.value = preset === "deep-voice" ? 260 : 210;
+      bass.gain.value = preset === "deep-voice" ? 11 : 6.5;
+      const treble = audioCtx.createBiquadFilter();
+      treble.type = "highshelf";
+      treble.frequency.value = 3200;
+      treble.gain.value = preset === "deep-voice" ? -7 : 2.5;
+      tail.connect(bass);
+      bass.connect(treble);
+      treble.connect(destinationNode);
+      return;
+    }
+    case "chipmunk": {
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 420;
+      const bright = audioCtx.createBiquadFilter();
+      bright.type = "highshelf";
+      bright.frequency.value = 2600;
+      bright.gain.value = 9;
+      tail.connect(hp);
+      hp.connect(bright);
+      bright.connect(destinationNode);
+      return;
+    }
+    case "megaphone":
+    case "lo-fi-radio": {
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = preset === "megaphone" ? 1550 : 1200;
+      bp.Q.value = preset === "megaphone" ? 2.2 : 1.4;
+      const gain = audioCtx.createGain();
+      gain.gain.value = preset === "megaphone" ? 2.1 : 1.5;
+      tail.connect(bp);
+      bp.connect(gain);
+      gain.connect(destinationNode);
+      return;
+    }
+    case "robot": {
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "peaking";
+      bp.frequency.value = 900;
+      bp.Q.value = 8;
+      bp.gain.value = 14;
+      const delay = audioCtx.createDelay(0.1);
+      delay.delayTime.value = 0.018;
+      const fb = audioCtx.createGain();
+      fb.gain.value = 0.65;
+      tail.connect(bp);
+      bp.connect(delay);
+      delay.connect(fb);
+      fb.connect(delay);
+      bp.connect(destinationNode);
+      delay.connect(destinationNode);
+      return;
+    }
+    case "echo-hall": {
+      const delay = audioCtx.createDelay(0.5);
+      delay.delayTime.value = 0.24;
+      const fb = audioCtx.createGain();
+      fb.gain.value = 0.36;
+      const wet = audioCtx.createGain();
+      wet.gain.value = 0.42;
+      tail.connect(destinationNode);
+      tail.connect(delay);
+      delay.connect(fb);
+      fb.connect(delay);
+      delay.connect(wet);
+      wet.connect(destinationNode);
+      return;
+    }
+    default:
+      tail.connect(destinationNode);
+  }
+}
+
+// ── 10. REAL AUTO TOOLS: BEAT SYNC, AUTO COLOR, AUTO REFRAME ───────────────
+export type BeatDetectionResult = {
+  beats: number[];
+  estimatedBpm: number;
+};
+
+/** Real audio energy-flux onset detector for CapCut Auto Beat Sync & Auto Cut to Beat. */
+export function detectAudioBeatsFromSamples(
+  samples: Float32Array,
+  sampleRate: number,
+  options?: { sensitivity?: number; minGapSec?: number }
+): BeatDetectionResult {
+  if (!samples.length || sampleRate <= 0) return { beats: [], estimatedBpm: 0 };
+  const sensitivity = Math.max(1.1, Math.min(2.6, options?.sensitivity ?? 1.48));
+  const minGapSec = Math.max(0.18, options?.minGapSec ?? 0.32);
+
+  const windowSize = Math.max(256, Math.round(sampleRate * 0.025)); // 25ms frames
+  const frameCount = Math.floor(samples.length / windowSize);
+  if (frameCount < 4) return { beats: [], estimatedBpm: 0 };
+
+  const energies = new Float32Array(frameCount);
+  for (let f = 0; f < frameCount; f++) {
+    let sum = 0;
+    const base = f * windowSize;
+    for (let i = 0; i < windowSize; i++) {
+      const s = samples[base + i];
+      sum += s * s;
+    }
+    energies[f] = Math.sqrt(sum / windowSize);
+  }
+
+  const beats: number[] = [];
+  const historyFrames = 24; // ~0.6s rolling local average
+  let lastBeatTime = -minGapSec;
+
+  for (let f = 2; f < frameCount - 1; f++) {
+    const start = Math.max(0, f - historyFrames);
+    let localSum = 0;
+    for (let h = start; h < f; h++) localSum += energies[h];
+    const localAvg = localSum / Math.max(1, f - start);
+    const e = energies[f];
+    const isPeak = e >= energies[f - 1] && e >= energies[f + 1];
+    const timeSec = (f * windowSize) / sampleRate;
+
+    if (isPeak && e > 0.025 && e > localAvg * sensitivity && timeSec - lastBeatTime >= minGapSec) {
+      beats.push(Number(timeSec.toFixed(2)));
+      lastBeatTime = timeSec;
+    }
+  }
+
+  let estimatedBpm = 0;
+  if (beats.length >= 2) {
+    const gaps: number[] = [];
+    for (let i = 1; i < beats.length; i++) {
+      const g = beats[i] - beats[i - 1];
+      if (g >= 0.25 && g <= 1.5) gaps.push(g);
+    }
+    if (gaps.length) {
+      gaps.sort((a, b) => a - b);
+      const medianGap = gaps[Math.floor(gaps.length / 2)];
+      estimatedBpm = Math.round(60 / medianGap);
+    }
+  }
+
+  return { beats, estimatedBpm };
+}
+
+/** Real pixel histogram analyzer for CapCut 1-Click Auto Adjust / Auto Enhance Color. */
+export function analyzeAutoColorFromPixels(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): ClipColorGrade {
+  const pixelCount = Math.max(1, width * height);
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let sumLuma = 0;
+  let sumSat = 0;
+  let minL = 255;
+  let maxL = 0;
+
+  const stride = Math.max(1, Math.floor(pixelCount / 4096));
+  let sampled = 0;
+  for (let p = 0; p < pixelCount; p += stride) {
+    const i = p * 4;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+
+    sumR += r;
+    sumG += g;
+    sumB += b;
+    sumLuma += luma;
+    sumSat += sat;
+    if (luma < minL) minL = luma;
+    if (luma > maxL) maxL = luma;
+    sampled++;
+  }
+
+  const n = Math.max(1, sampled);
+  const avgR = sumR / n;
+  const avgG = sumG / n;
+  const avgB = sumB / n;
+  const avgLuma = sumLuma / n;
+  const avgSat = sumSat / n;
+  const dynamicRange = maxL - minL;
+
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)));
+  // Target balanced exposure around luma ~122
+  const exposure = clamp((122 - avgLuma) * 0.42, -24, 28);
+  // Boost contrast if flat, relax if harsh
+  const contrast = clamp((195 - dynamicRange) * 0.22 + 8, -12, 26);
+  // Nudge saturation toward vivid creator clarity (~0.36)
+  const saturation = clamp((0.36 - avgSat) * 58, -10, 22);
+  // Neutralize warm/cool color cast (B vs R imbalance)
+  const temperature = clamp((avgB - avgR) * 0.35, -24, 24);
+  const tint = clamp(((avgR + avgB) / 2 - avgG) * 0.18, -12, 12);
+  const shadows = avgLuma < 105 ? clamp((105 - avgLuma) * 0.35, 0, 22) : 4;
+  const highlights = maxL > 240 ? -10 : 6;
+
+  return {
+    exposure,
+    contrast,
+    saturation,
+    temperature,
+    tint,
+    highlights,
+    shadows,
+    preset: "Auto Enhanced"
+  };
+}
+
+/** Real visual saliency / edge-energy center-of-mass tracker for CapCut Auto Reframe (9:16 / 4:5 / 1:1). */
+export function analyzeAutoReframeFromPixels(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): { xPct: number; yPct: number; recommendedScale: number } {
+  if (width < 4 || height < 4) return { xPct: 0, yPct: 0, recommendedScale: 100 };
+  let weightedX = 0;
+  let weightedY = 0;
+  let totalWeight = 0;
+
+  for (let y = 1; y < height - 1; y += 2) {
+    for (let x = 1; x < width - 1; x += 2) {
+      const idx = (y * width + x) * 4;
+      const rightIdx = (y * width + x + 1) * 4;
+      const downIdx = ((y + 1) * width + x) * 4;
+      const l = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      const lr = 0.299 * data[rightIdx] + 0.587 * data[rightIdx + 1] + 0.114 * data[rightIdx + 2];
+      const ld = 0.299 * data[downIdx] + 0.587 * data[downIdx + 1] + 0.114 * data[downIdx + 2];
+      const edge = Math.abs(l - lr) + Math.abs(l - ld);
+      // Slight skin-tone & central weighting to lock onto speakers/subjects
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const skinBoost = r > 90 && g > 40 && b > 20 && r > g && r > b ? 1.8 : 1;
+      const w = (edge + 4) * skinBoost;
+      weightedX += (x / width) * w;
+      weightedY += (y / height) * w;
+      totalWeight += w;
+    }
+  }
+
+  const centerX = totalWeight > 0 ? weightedX / totalWeight : 0.5;
+  const centerY = totalWeight > 0 ? weightedY / totalWeight : 0.5;
+  // Translate clip opposite to subject offset so subject moves to frame center
+  const xPct = Math.max(-28, Math.min(28, Math.round((0.5 - centerX) * 65)));
+  const yPct = Math.max(-18, Math.min(18, Math.round((0.5 - centerY) * 45)));
+  return { xPct, yPct, recommendedScale: 132 };
+}

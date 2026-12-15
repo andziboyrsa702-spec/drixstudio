@@ -49,7 +49,6 @@ import {
   Volume2,
   VolumeX,
   Wand2,
-  Zap,
   ZoomIn,
   ZoomOut
 } from "lucide-react";
@@ -57,6 +56,13 @@ import { createClient } from "@/lib/supabase/client";
 import { DrixWordmark } from "@/components/studio-shell";
 import { ColorWheel } from "@/components/color-wheel";
 import { CanvasStageOverlay, type SelectedCanvasItem } from "@/components/canvas-stage-overlay";
+import {
+  CapCutAutoSuitePanel,
+  CapCutClipControls,
+  CapCutEffectsFiltersBin,
+  CapCutStickersSfxBin,
+  CapCutTransitionsBin
+} from "@/components/capcut-panels";
 import { CanvaFontPicker } from "@/components/canva-font-picker";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 import { VideoBgRemovalCanvas } from "@/components/video-bg-removal-canvas";
@@ -79,8 +85,10 @@ import {
   COLOR_PRESETS,
   DEFAULT_CANVAS_BACKDROP,
   DEFAULT_CHROMA_KEY,
+  DEFAULT_CLIP_ANIMATION,
   DEFAULT_CLIP_AUDIO,
   DEFAULT_CLIP_EFFECTS,
+  DEFAULT_CLIP_MASK,
   DEFAULT_COLOR_GRADE,
   DEFAULT_KEYFRAMES,
   DEFAULT_TRANSFORM,
@@ -90,22 +98,44 @@ import {
   type CanvasBackdrop,
   type CanvasShape,
   type CaptionCue,
+  type CaptionStylePreset,
+  type ClipAnimation,
   type ClipAudioSettings,
   type ClipChromaKey,
   type ClipColorGrade,
   type ClipEffects,
   type ClipKeyframes,
+  type ClipMask,
   type ClipTransform,
   type OverlayLayer,
   type ProjectSpecs,
   type SavedTimelineItem,
   type SpeedCurvePreset,
+  type StickerLayer,
   type TextLayer,
   type TimelineMarker,
   type TimelineVersionSnapshot,
   type TransitionKind,
-  type VideoTemplateOverlay
+  type VideoTemplateOverlay,
+  type VoiceEffectPreset
 } from "@/lib/types";
+import {
+  CAPCUT_CAPTION_STYLES,
+  CAPCUT_TRANSITIONS,
+  CAPCUT_VOICE_EFFECTS,
+  analyzeAutoColorFromPixels,
+  analyzeAutoReframeFromPixels,
+  detectAudioBeatsFromSamples,
+  evaluateClipAnimationState,
+  evaluateEffectMotion,
+  evaluateTransitionState,
+  generateCapCutSfxWav,
+  getActiveCaptionWordIndex,
+  getMaskClipPathCss,
+  splitCaptionsIntoViralChunks,
+  type CapCutSfxId,
+  type CapCutStickerDef
+} from "@/lib/capcut-engine";
 import {
   exportToSRT,
   exportToVTT,
@@ -142,7 +172,11 @@ type TimelineClip = {
   duration: number;
   speed: number;
   speedCurve: SpeedCurvePreset;
+  reversed: boolean;
   transitionIn: TransitionKind;
+  transitionDuration: number;
+  animation: ClipAnimation;
+  mask: ClipMask;
   transform: ClipTransform;
   chromaKey: ClipChromaKey;
   keyframes: ClipKeyframes;
@@ -161,38 +195,7 @@ type ExportJobState = {
 
 type InspectorTab = "video" | "color" | "audio" | "overlay" | "captions" | "autocut" | "deliver" | "pro";
 type MediaTab = "video" | "audio" | "image";
-type BinSection = "media" | "templates" | "text" | "effects" | "transitions" | "canvas";
-
-const CAPCUT_EFFECT_PRESETS: Array<{
-  name: string;
-  tag: string;
-  effects: ClipEffects;
-}> = [
-  { name: "Clear / None", tag: "Reset", effects: { ...DEFAULT_CLIP_EFFECTS, preset: "None" } },
-  { name: "Dreamy Glow", tag: "CapCut", effects: { vignette: 18, blur: 0.4, grain: 8, glow: 55, chromatic: 12, preset: "Dreamy Glow" } },
-  { name: "Cinema Vignette", tag: "Film", effects: { vignette: 58, blur: 0, grain: 22, glow: 10, chromatic: 0, preset: "Cinema Vignette" } },
-  { name: "Retro DV Film", tag: "Retro", effects: { vignette: 42, blur: 0.3, grain: 65, glow: 20, chromatic: 36, preset: "Retro DV Film" } },
-  { name: "Prism Vivid", tag: "Color", effects: { vignette: 12, blur: 0, grain: 0, glow: 30, chromatic: 75, preset: "Prism Vivid" } },
-  { name: "Soft Lens Blur", tag: "Depth", effects: { vignette: 24, blur: 2.8, grain: 10, glow: 40, chromatic: 0, preset: "Soft Lens Blur" } }
-];
-
-const CAPCUT_TRANSITIONS: Array<{ id: TransitionKind; label: string; desc: string }> = [
-  { id: "none", label: "Cut", desc: "Instant hard edit" },
-  { id: "cross-dissolve", label: "Cross Dissolve", desc: "Smooth frame blend" },
-  { id: "dip-to-black", label: "Dip to Black", desc: "Editorial fade out/in" },
-  { id: "dip-to-white", label: "Flash White", desc: "CapCut white flash" },
-  { id: "slide-left", label: "Slide In", desc: "Horizontal wipe entry" },
-  { id: "zoom-in", label: "Pull Zoom", desc: "Dynamic punch-in ramp" }
-];
-
-const SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }> = [
-  { id: "normal", label: "Constant", badge: "1.0×" },
-  { id: "montage", label: "Montage", badge: "Fast-Slow-Fast" },
-  { id: "hero", label: "Hero Moment", badge: "Slow Drop" },
-  { id: "bullet", label: "Bullet Time", badge: "Ramp" },
-  { id: "jump-cut", label: "Jump Beat", badge: "Pulse" },
-  { id: "flash-in", label: "Flash In", badge: "Snap" }
-];
+type BinSection = "media" | "templates" | "text" | "stickers" | "effects" | "transitions" | "canvas";
 
 const ASPECT_CLASS: Record<AspectRatio, string> = {
   "16:9": "aspect-video h-auto max-h-full w-full max-w-full",
@@ -256,6 +259,7 @@ export function VideoEditor({
   const [overlays, setOverlays] = useState<OverlayLayer[]>([]);
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [canvasShapes, setCanvasShapes] = useState<CanvasShape[]>([]);
+  const [stickers, setStickers] = useState<StickerLayer[]>([]);
   const [templateOverlays, setTemplateOverlays] = useState<VideoTemplateOverlay[]>([]);
   const [templateBinCat, setTemplateBinCat] = useState<"All" | LiveGraphicCategory>("All");
   const [templateBinSearch, setTemplateBinSearch] = useState("");
@@ -267,14 +271,29 @@ export function VideoEditor({
   const [markers, setMarkers] = useState<TimelineMarker[]>([]);
   const [versions, setVersions] = useState<TimelineVersionSnapshot[]>([]);
   const [transcribing, setTranscribing] = useState(false);
+  const [analyzingBeats, setAnalyzingBeats] = useState(false);
+  const [detectedBeats, setDetectedBeats] = useState<number[]>([]);
+  const [estimatedBpm, setEstimatedBpm] = useState(0);
   const srtInputRef = useRef<HTMLInputElement>(null);
   const lutInputRef = useRef<HTMLInputElement>(null);
-  const [captionStyle, setCaptionStyle] = useState({
-    fontSize: 18,
-    position: "bottom" as "bottom" | "center" | "top",
+  const [captionStyle, setCaptionStyle] = useState<{
+    fontSize: number;
+    position: "bottom" | "center" | "top";
+    background: boolean;
+    uppercase: boolean;
+    accentColor: string;
+    preset: CaptionStylePreset;
+    highlightColor: string;
+    karaokeWordHighlight: boolean;
+  }>({
+    fontSize: 20,
+    position: "bottom",
     background: true,
-    uppercase: false,
-    accentColor: "#FFFFFF"
+    uppercase: true,
+    accentColor: "#FFFFFF",
+    preset: "hormozi-pop",
+    highlightColor: "#facc15",
+    karaokeWordHighlight: true
   });
 
   const [mediaTab, setMediaTab] = useState<MediaTab>("video");
@@ -386,7 +405,11 @@ export function VideoEditor({
           duration: Math.max(item.trimEnd || 0, 0),
           speed: item.speed ?? 1,
           speedCurve: item.speedCurve ?? "normal",
+          reversed: Boolean(item.reversed),
           transitionIn: item.transitionIn ?? "none",
+          transitionDuration: item.transitionDuration ?? 0.6,
+          animation: { ...DEFAULT_CLIP_ANIMATION, ...(item.animation ?? {}) },
+          mask: { ...DEFAULT_CLIP_MASK, ...(item.mask ?? {}) },
           transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
           chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
           keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
@@ -409,11 +432,20 @@ export function VideoEditor({
       if (meta.resolution) setExportRes(meta.resolution);
       if (meta.fps) setExportFps(meta.fps);
       if (Array.isArray(meta.captions)) setCaptions(meta.captions);
-      if (meta.captionStyle) setCaptionStyle(meta.captionStyle);
+      if (meta.captionStyle) {
+        setCaptionStyle(prev => ({
+          ...prev,
+          ...meta.captionStyle,
+          preset: meta.captionStyle?.preset ?? prev.preset,
+          highlightColor: meta.captionStyle?.highlightColor ?? prev.highlightColor,
+          karaokeWordHighlight: meta.captionStyle?.karaokeWordHighlight ?? prev.karaokeWordHighlight
+        }));
+      }
       if (Array.isArray(meta.markers)) setMarkers(meta.markers);
       if (Array.isArray(meta.overlays)) setOverlays(meta.overlays);
       if (Array.isArray(meta.textLayers)) setTextLayers(meta.textLayers);
       if (Array.isArray(meta.canvasShapes)) setCanvasShapes(meta.canvasShapes);
+      if (Array.isArray(meta.stickers)) setStickers(meta.stickers);
       if (Array.isArray(meta.templateOverlays)) setTemplateOverlays(meta.templateOverlays);
       if (meta.canvasBackdrop) setCanvasBackdrop({ ...DEFAULT_CANVAS_BACKDROP, ...meta.canvasBackdrop });
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
@@ -752,8 +784,45 @@ export function VideoEditor({
     const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
     const curveMult = evaluateSpeedCurve(selected.speedCurve, p);
-    video.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult));
+    const voiceRateBoost =
+      selected.audio.voiceEffect === "chipmunk"
+        ? 1.35
+        : selected.audio.voiceEffect === "deep-voice"
+          ? 0.82
+          : 1;
+    const videoWithPitch = video as HTMLVideoElement & { preservesPitch?: boolean };
+    if ("preservesPitch" in videoWithPitch) {
+      videoWithPitch.preservesPitch =
+        selected.audio.voiceEffect === "chipmunk" || selected.audio.voiceEffect === "deep-voice"
+          ? false
+          : selected.audio.keepPitch !== false;
+    }
+    video.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult * voiceRateBoost));
   }, [masterMuted, trackState.a1Muted, selected, playbackRate, clipTime]);
+
+  // Smooth Reverse Clip Playback (steps video backwards across [trimStart, trimEnd])
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !selected || !selected.reversed || !playing) return;
+    video.pause();
+    const minT = selected.trimStart;
+    const maxT = selected.trimEnd > selected.trimStart ? selected.trimEnd : video.duration || selected.duration || 1;
+    if (video.currentTime <= minT + 0.05) {
+      video.currentTime = maxT;
+    }
+    const timer = window.setInterval(() => {
+      const step = 0.04 * (selected.speed || 1) * playbackRate;
+      const next = video.currentTime - step;
+      if (next <= minT) {
+        video.currentTime = maxT;
+        setClipTime(maxT);
+      } else {
+        video.currentTime = next;
+        setClipTime(next);
+      }
+    }, 40);
+    return () => window.clearInterval(timer);
+  }, [selected, playing, playbackRate]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -870,7 +939,11 @@ export function VideoEditor({
       duration: probedDuration,
       speed: 1,
       speedCurve: "normal",
+      reversed: false,
       transitionIn: "none",
+      transitionDuration: 0.6,
+      animation: { ...DEFAULT_CLIP_ANIMATION },
+      mask: { ...DEFAULT_CLIP_MASK },
       transform: { ...DEFAULT_TRANSFORM },
       chromaKey: { ...DEFAULT_CHROMA_KEY },
       keyframes: { ...DEFAULT_KEYFRAMES },
@@ -909,6 +982,310 @@ export function VideoEditor({
     setMusicTracks(prev => [...prev, track]);
     setDirty(true);
     setStatus(`Generated SFX "${preset.name}" at ${formatTimecode(sequenceTime, fps)}`);
+  }
+
+  // ── CAPCUT PRO AUTO & CREATIVE HANDLERS ───────────────────────────────────
+  function handleAddCapCutSticker(def: CapCutStickerDef) {
+    const start = Number(sequenceTime.toFixed(2));
+    const end = Number(Math.max(start + 4, Math.min(sequenceDuration || start + 6, start + 4.5)).toFixed(2));
+    const item: StickerLayer = {
+      id: crypto.randomUUID(),
+      stickerId: def.id,
+      label: def.label,
+      glyph: def.glyph,
+      badgeText: def.badgeText,
+      bgColor: def.bgColor,
+      textColor: def.textColor,
+      x: 50,
+      y: def.badgeText ? 76 : 32,
+      scale: 100,
+      rotation: 0,
+      opacity: 100,
+      animation: def.defaultAnimation,
+      startTime: start,
+      endTime: end
+    };
+    setStickers(prev => [...prev, item]);
+    setSelectedCanvasItem({ kind: "sticker", id: item.id });
+    setDirty(true);
+    setStatus(`Added sticker "${def.label}" on stage`);
+  }
+
+  function handlePreviewCapCutSfx(sfxId: CapCutSfxId) {
+    const wavBytes = generateCapCutSfxWav(sfxId);
+    const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" });
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audio.onended = () => URL.revokeObjectURL(url);
+    void audio.play().catch(() => URL.revokeObjectURL(url));
+  }
+
+  function handleAddCapCutSfxToTimeline(sfxId: CapCutSfxId, label: string, durationSec: number) {
+    const wavBytes = generateCapCutSfxWav(sfxId);
+    const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" });
+    const url = URL.createObjectURL(blob);
+    const sfxAssetId = `capcut-sfx-${sfxId}-${crypto.randomUUID().slice(0, 8)}`;
+    const asset: EditorAsset = {
+      id: sfxAssetId,
+      name: `${label}.wav`,
+      type: "audio",
+      mimeType: "audio/wav",
+      sizeBytes: blob.size,
+      url
+    };
+    setAssets(prev => [asset, ...prev]);
+    const track: AudioTrackClip = {
+      id: crypto.randomUUID(),
+      assetId: sfxAssetId,
+      name: label,
+      trackId: musicTracks.some(t => (t.trackId ?? "A2") === "A2") ? "A3" : "A2",
+      startTime: Number(sequenceTime.toFixed(2)),
+      duration: durationSec,
+      volume: 0.78,
+      duckOnSpeech: false,
+      muted: false
+    };
+    setMusicTracks(prev => [...prev, track]);
+    setDirty(true);
+    setStatus(`Added CapCut SFX "${label}" at ${formatTimecode(sequenceTime, fps)}`);
+  }
+
+  function handleApplyTransitionToAll(kind: TransitionKind, duration: number) {
+    if (!clips.length) return;
+    const next = clips.map((c, idx) =>
+      idx === 0 ? { ...c, transitionDuration: duration } : { ...c, transitionIn: kind, transitionDuration: duration }
+    );
+    commit(next, selectedId, `Applied "${kind}" (${duration.toFixed(1)}s) to all clips`);
+  }
+
+  function sampleSelectedVideoPixels(): ImageData | null {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2) return null;
+    try {
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 90;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      return ctx.getImageData(0, 0, c.width, c.height);
+    } catch {
+      return null;
+    }
+  }
+
+  function handleAutoColorEnhance() {
+    if (!selected) return;
+    const pixels = sampleSelectedVideoPixels();
+    const autoGrade = pixels
+      ? analyzeAutoColorFromPixels(pixels.data, pixels.width, pixels.height)
+      : { ...COLOR_PRESETS["Broadcast Crisp"], preset: "Auto Enhanced" };
+    updateSelectedClip({ color: autoGrade });
+    setStatus(
+      `Auto Color enhanced (Exp ${autoGrade.exposure > 0 ? "+" : ""}${autoGrade.exposure}, Con ${autoGrade.contrast > 0 ? "+" : ""}${autoGrade.contrast}, Sat ${autoGrade.saturation > 0 ? "+" : ""}${autoGrade.saturation})`
+    );
+  }
+
+  function handleAutoReframe(targetAspect: AspectRatio) {
+    if (!selected) return;
+    const pixels = sampleSelectedVideoPixels();
+    const reframe = pixels
+      ? analyzeAutoReframeFromPixels(pixels.data, pixels.width, pixels.height)
+      : { xPct: 0, yPct: 0, recommendedScale: targetAspect === "16:9" ? 100 : 128 };
+    setAspectRatio(targetAspect);
+    updateSelectedClip({
+      transform: {
+        ...selected.transform,
+        x: targetAspect === "16:9" ? 0 : reframe.xPct,
+        y: targetAspect === "16:9" ? 0 : reframe.yPct,
+        scale: targetAspect === "16:9" ? 100 : reframe.recommendedScale
+      }
+    });
+    if (targetAspect !== "16:9") {
+      setCanvasBackdrop(prev => ({ ...prev, mode: "blur" }));
+    }
+    setDirty(true);
+    setStatus(`Auto Reframed to ${targetAspect} (subject centered at X:${reframe.xPct}%, Y:${reframe.yPct}%)`);
+  }
+
+  async function handleAutoBeatDetect() {
+    const sourceUrl = primaryMusicAsset?.url || selected?.url;
+    if (!sourceUrl) return;
+    setAnalyzingBeats(true);
+    setStatus("Analyzing audio transients for Auto Beat Sync…");
+    try {
+      const resp = await fetch(sourceUrl);
+      const arr = await resp.arrayBuffer();
+      const ctx = new AudioContext();
+      try {
+        const decoded = await ctx.decodeAudioData(arr);
+        const channel = decoded.getChannelData(0);
+        const res = detectAudioBeatsFromSamples(channel, decoded.sampleRate, { sensitivity: 1.45, minGapSec: 0.35 });
+        setDetectedBeats(res.beats);
+        setEstimatedBpm(res.estimatedBpm);
+        if (res.beats.length > 0) {
+          const beatMarks: TimelineMarker[] = res.beats.slice(0, 60).map((t, i) => ({
+            id: `beat-${i}-${Date.now()}`,
+            time: t,
+            label: `Beat ${i + 1}`,
+            color: "teal"
+          }));
+          setMarkers(prev => [...prev.filter(m => !m.label.startsWith("Beat ")), ...beatMarks]);
+          setDirty(true);
+          setStatus(`Auto Beat Sync detected ${res.beats.length} beats (~${res.estimatedBpm || 120} BPM)`);
+        } else {
+          setStatus("No strong rhythmic beats found in this audio track.");
+        }
+      } finally {
+        void ctx.close();
+      }
+    } catch (err) {
+      setStatus(`Auto Beat Sync error: ${err instanceof Error ? err.message : "Could not decode audio"}`);
+    } finally {
+      setAnalyzingBeats(false);
+    }
+  }
+
+  function handleAutoCutToBeats() {
+    if (!selected || detectedBeats.length === 0) return;
+    const idx = clips.findIndex(c => c.id === selected.id);
+    if (idx === -1) return;
+    const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 10;
+    const innerBeats = detectedBeats.filter(b => b > selected.trimStart + 0.35 && b < clipEnd - 0.35).slice(0, 24);
+    if (!innerBeats.length) {
+      setStatus("No detected beats fall inside the selected clip's trimmed range.");
+      return;
+    }
+    const boundaries = [selected.trimStart, ...innerBeats, clipEnd];
+    const beatTrans: TransitionKind[] = ["dip-to-white", "zoom-in", "whip-pan-left", "camera-shake", "burn-flash"];
+    let cursor = selected.startTime;
+    const segments: TimelineClip[] = boundaries.slice(0, -1).map((s, i) => {
+      const e = boundaries[i + 1];
+      const seg: TimelineClip = {
+        ...selected,
+        id: i === 0 ? selected.id : crypto.randomUUID(),
+        startTime: Number(cursor.toFixed(3)),
+        trimStart: Number(s.toFixed(3)),
+        trimEnd: Number(e.toFixed(3)),
+        name: `${selected.name} · Beat ${i + 1}`,
+        transitionIn: i === 0 ? selected.transitionIn : beatTrans[i % beatTrans.length],
+        transitionDuration: 0.3
+      };
+      cursor += Math.max(0.1, (e - s) / (selected.speed || 1));
+      return seg;
+    });
+    const next = [...clips];
+    next.splice(idx, 1, ...segments);
+    commit(next, segments[0].id, `Auto-cut clip into ${segments.length} beat-synced segments`);
+  }
+
+  function handleAutoVelocity() {
+    if (!selected) return;
+    updateSelectedClip({
+      speedCurve: "velocity",
+      transitionIn: selected.transitionIn === "none" ? "dip-to-white" : selected.transitionIn,
+      transitionDuration: 0.3
+    });
+    setStatus(`Applied CapCut Auto Velocity speed ramp to ${selected.name}`);
+  }
+
+  function handleAutoCutout() {
+    if (!selected) return;
+    updateSelectedClip({
+      chromaKey: {
+        ...selected.chromaKey,
+        enabled: true,
+        mode: "smart-auto",
+        similarity: 0.24,
+        blend: 0.14,
+        spillSuppression: 0.55
+      }
+    });
+    if (canvasBackdrop.mode === "black") {
+      setCanvasBackdrop(prev => ({
+        ...prev,
+        mode: "photo",
+        photoUrl: prev.photoUrl || STUDIO_TEMPLATE_PHOTOS[0]?.src
+      }));
+    }
+    setStatus("Auto Cutout background removal enabled — pick any studio backdrop in Canvas!");
+  }
+
+  function handleAutoDynamicZoom() {
+    if (!clips.length) return;
+    const next = clips.map((c, idx) => ({
+      ...c,
+      keyframes: {
+        enabled: true,
+        endScale: idx % 2 === 0 ? 112 : 100,
+        endX: 0,
+        endY: 0
+      },
+      transform: {
+        ...c.transform,
+        scale: idx % 2 === 0 ? 100 : 112
+      }
+    }));
+    commit(next, selectedId, `Applied CapCut Auto Dynamic Zoom across ${clips.length} clip(s)`);
+  }
+
+  function handleAutoVoiceEnhance() {
+    if (!selected) return;
+    updateSelectedClip({
+      audio: {
+        ...selected.audio,
+        voiceEffect: "studio-mic",
+        reduceNoise: true,
+        normalizeLoudness: true,
+        volume: Math.min(2, Math.max(1.12, selected.audio.volume))
+      }
+    });
+    setStatus("Applied Studio Mic Voice Enhance + Noise Reduction + Auto Loudness");
+  }
+
+  function handleSplitViralCaptions() {
+    if (!captions.length) return;
+    const chunked = splitCaptionsIntoViralChunks(captions, 3);
+    setCaptions(chunked);
+    setCaptionStyle(s => ({ ...s, preset: "hormozi-pop", karaokeWordHighlight: true, uppercase: true }));
+    setDirty(true);
+    setStatus(`Split captions into ${chunked.length} viral 3-word CapCut cues`);
+  }
+
+  function handleAutoViralEdit() {
+    if (!clips.length) return;
+    const pixels = sampleSelectedVideoPixels();
+    const autoGrade = pixels
+      ? analyzeAutoColorFromPixels(pixels.data, pixels.width, pixels.height)
+      : { ...COLOR_PRESETS["Broadcast Crisp"], preset: "Auto Enhanced" };
+    const viralTransitions: TransitionKind[] = ["whip-pan-left", "zoom-in", "dip-to-white", "burn-flash", "camera-shake"];
+    const next = clips.map((c, idx) => ({
+      ...c,
+      color: autoGrade,
+      transitionIn: idx === 0 ? c.transitionIn : viralTransitions[idx % viralTransitions.length],
+      transitionDuration: 0.35,
+      keyframes: {
+        enabled: true,
+        endScale: idx % 2 === 0 ? 111 : 100,
+        endX: 0,
+        endY: 0
+      },
+      transform: {
+        ...c.transform,
+        scale: idx % 2 === 0 ? 100 : 111
+      },
+      audio: {
+        ...c.audio,
+        voiceEffect: "studio-mic" as VoiceEffectPreset,
+        reduceNoise: true,
+        normalizeLoudness: true
+      }
+    }));
+    if (captions.length > 0) {
+      setCaptions(splitCaptionsIntoViralChunks(captions, 3));
+    }
+    setCaptionStyle(s => ({ ...s, preset: "hormozi-pop", karaokeWordHighlight: true, uppercase: true }));
+    commit(next, selectedId, "Applied 1-Click Auto Viral Edit (Color + Dynamic Zoom + Transitions + Studio Voice + Viral Captions)");
   }
 
   function addPresetTextLayer(preset: {
@@ -1539,7 +1916,11 @@ export function VideoEditor({
           duration: Math.max(c.trimEnd, 0),
           speed: 1,
           speedCurve: "normal" as const,
+          reversed: false,
           transitionIn: "none" as const,
+          transitionDuration: 0.6,
+          animation: { ...DEFAULT_CLIP_ANIMATION },
+          mask: { ...DEFAULT_CLIP_MASK },
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
@@ -1741,7 +2122,11 @@ export function VideoEditor({
         label: clip.name,
         speed: clip.speed,
         speedCurve: clip.speedCurve,
+        reversed: clip.reversed,
         transitionIn: clip.transitionIn,
+        transitionDuration: clip.transitionDuration,
+        animation: clip.animation,
+        mask: clip.mask,
         transform: clip.transform,
         chromaKey: clip.chromaKey,
         keyframes: clip.keyframes,
@@ -1760,6 +2145,7 @@ export function VideoEditor({
                 overlays,
                 textLayers,
                 canvasShapes,
+                stickers,
                 templateOverlays,
                 canvasBackdrop,
                 musicTracks,
@@ -1806,6 +2192,7 @@ export function VideoEditor({
     overlays,
     textLayers,
     canvasShapes,
+    stickers,
     templateOverlays,
     canvasBackdrop,
     musicTracks,
@@ -1864,7 +2251,11 @@ export function VideoEditor({
           trimEnd: c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 10,
           speed: c.speed,
           speedCurve: c.speedCurve,
+          reversed: c.reversed,
           transitionIn: c.transitionIn,
+          transitionDuration: c.transitionDuration,
+          animation: c.animation,
+          mask: c.mask,
           transform: c.transform,
           chromaKey: c.chromaKey,
           keyframes: c.keyframes,
@@ -1880,6 +2271,7 @@ export function VideoEditor({
             : null,
         textLayers,
         canvasShapes,
+        stickers,
         templateOverlays,
         canvasBackdrop,
         music:
@@ -1996,7 +2388,11 @@ export function VideoEditor({
           duration: 0,
           speed: 1,
           speedCurve: "normal" as const,
+          reversed: false,
           transitionIn: "none" as const,
+          transitionDuration: 0.6,
+          animation: { ...DEFAULT_CLIP_ANIMATION },
+          mask: { ...DEFAULT_CLIP_MASK },
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
@@ -2576,6 +2972,7 @@ export function VideoEditor({
                   { id: "media", label: "Media" },
                   { id: "templates", label: "Templates" },
                   { id: "text", label: "Text" },
+                  { id: "stickers", label: "Stickers" },
                   { id: "effects", label: "Effects" },
                   { id: "transitions", label: "Trans" },
                   { id: "canvas", label: "Canvas" }
@@ -2991,115 +3388,50 @@ export function VideoEditor({
             </div>
           )}
 
-          {/* CAPCUT VIDEO EFFECTS */}
-          {binSection === "effects" && (
-            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
-              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                <span>Visual Video Effects</span>
-                <span className="font-mono text-[9px] text-[#3b9bff]">
-                  {selected ? selected.effects.preset : "No clip"}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {CAPCUT_EFFECT_PRESETS.map(fx => {
-                  const active = selected?.effects.preset === fx.effects.preset;
-                  return (
-                    <button
-                      key={fx.name}
-                      type="button"
-                      disabled={!selected}
-                      onClick={() => {
-                        updateSelectedClip({ effects: { ...fx.effects } });
-                        setStatus(`Applied visual effect "${fx.name}"`);
-                      }}
-                      className={`flex flex-col justify-between rounded-[2px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
-                        active
-                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                          : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
-                      }`}
-                    >
-                      <span className="font-mono text-[8.5px] uppercase text-[#3b9bff]">{fx.tag}</span>
-                      <span className="mt-1 text-[11px] font-medium">{fx.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {selected && (
-                <div className="space-y-2 border-t border-[#262626] pt-2.5">
-                  {(
-                    [
-                      { key: "vignette", label: "Vignette", min: 0, max: 100, step: 1 },
-                      { key: "glow", label: "Dream Glow", min: 0, max: 100, step: 1 },
-                      { key: "blur", label: "Lens Blur", min: 0, max: 12, step: 0.2 },
-                      { key: "grain", label: "Film Grain", min: 0, max: 100, step: 1 }
-                    ] as const
-                  ).map(ctrl => (
-                    <label key={ctrl.key} className="block space-y-1">
-                      <div className="flex justify-between text-[10.5px]">
-                        <span className="text-[#969696]">{ctrl.label}</span>
-                        <span className="font-mono text-[#dcdcdc]">{selected.effects[ctrl.key]}</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={ctrl.min}
-                        max={ctrl.max}
-                        step={ctrl.step}
-                        value={selected.effects[ctrl.key]}
-                        onChange={e =>
-                          updateSelectedClip({
-                            effects: {
-                              ...selected.effects,
-                              preset: "Custom",
-                              [ctrl.key]: Number(e.target.value)
-                            }
-                          })
-                        }
-                        className="studio-slider w-full"
-                      />
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+          {/* CAPCUT STICKERS (36) + SYNTHESIZED SFX (12) */}
+          {binSection === "stickers" && (
+            <CapCutStickersSfxBin
+              onAddSticker={handleAddCapCutSticker}
+              onPreviewSfx={handlePreviewCapCutSfx}
+              onAddSfxToTimeline={handleAddCapCutSfxToTimeline}
+            />
           )}
 
-          {/* CAPCUT & NLE TRANSITIONS */}
+          {/* CAPCUT VIDEO EFFECTS (24) + FILTERS (20) + RETOUCH */}
+          {binSection === "effects" && (
+            <CapCutEffectsFiltersBin
+              hasSelected={Boolean(selected)}
+              effects={selected?.effects}
+              color={selected?.color}
+              onUpdateEffects={nextFx => {
+                updateSelectedClip({ effects: nextFx });
+                setStatus(`Updated visual effect: ${nextFx.preset}`);
+              }}
+              onApplyFilter={presetName => {
+                const preset = COLOR_PRESETS[presetName];
+                if (!preset) return;
+                updateSelectedClip({ color: { ...preset, preset: presetName } });
+                setStatus(`Applied filter "${presetName}"`);
+              }}
+            />
+          )}
+
+          {/* CAPCUT TRANSITIONS (31 CATEGORIZED + DURATION + APPLY ALL) */}
           {binSection === "transitions" && (
-            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
-              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                <span>Clip Entry Transitions</span>
-                <span className="font-mono text-[9px] text-[#3b9bff]">
-                  {selected ? selected.transitionIn : "No clip"}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5">
-                {CAPCUT_TRANSITIONS.map(tr => {
-                  const active = selected?.transitionIn === tr.id;
-                  return (
-                    <button
-                      key={tr.id}
-                      type="button"
-                      disabled={!selected}
-                      onClick={() => {
-                        updateSelectedClip({ transitionIn: tr.id });
-                        setStatus(`Applied transition "${tr.label}" to ${selected?.name}`);
-                      }}
-                      className={`flex items-center justify-between rounded-[2px] border px-2.5 py-2 text-left disabled:opacity-35 cursor-pointer ${
-                        active
-                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                          : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
-                      }`}
-                    >
-                      <div>
-                        <div className="text-[11.5px] font-medium">{tr.label}</div>
-                        <div className="text-[10px] text-[#7a7a7a]">{tr.desc}</div>
-                      </div>
-                      <Zap className={`h-3.5 w-3.5 ${active ? "text-[#3b9bff]" : "text-[#5a5a5a]"}`} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <CapCutTransitionsBin
+              selectedName={selected?.name}
+              transitionIn={selected?.transitionIn}
+              transitionDuration={selected?.transitionDuration ?? 0.6}
+              hasClips={clips.length > 0}
+              onSelectTransition={kind => {
+                updateSelectedClip({ transitionIn: kind });
+                setStatus(`Applied transition "${kind}" to ${selected?.name}`);
+              }}
+              onChangeDuration={sec => {
+                updateSelectedClip({ transitionDuration: sec });
+              }}
+              onApplyToAll={handleApplyTransitionToAll}
+            />
           )}
 
           {/* CANVA ELEMENTS + CAPCUT CANVAS BACKDROP */}
@@ -3491,47 +3823,93 @@ export function VideoEditor({
               )}
 
               {selected ? (
-                <>
-                  <video
-                    ref={videoRef}
-                    crossOrigin="anonymous"
-                    playsInline
-                    preload="metadata"
-                    className="absolute inset-0 h-full w-full object-contain"
-                    style={(() => {
-                      const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
-                      const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
-                      const sc = selected.keyframes.enabled
-                        ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
-                        : selected.transform.scale;
-                      const tx = selected.keyframes.enabled
-                        ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
-                        : selected.transform.x;
-                      const ty = selected.keyframes.enabled
-                        ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
-                        : selected.transform.y;
-                      const isVis =
-                        sequenceTime >= selected.startTime &&
-                        sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) &&
-                        (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible);
-                      return {
-                        zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
-                        filter: compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects),
-                        opacity: selected.chromaKey.enabled ? 0 : isVis ? selected.transform.opacity / 100 : 0,
-                        transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
-                      };
-                    })()}
-                  />
-                  {selected.chromaKey.enabled && (
-                    <VideoBgRemovalCanvas
-                      videoRef={videoRef}
-                      chromaKey={selected.chromaKey}
-                      filterCss={compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects)}
-                      transformCss={`translate(${selected.transform.x}%, ${selected.transform.y}%) scale(${selected.transform.scale / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`}
-                      opacity={selected.transform.opacity / 100}
-                    />
-                  )}
-                </>
+                (() => {
+                  const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+                  const elapsedInClip = Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1));
+                  const p = Math.max(0, Math.min(1, elapsedInClip / clipLen));
+                  const transDur = Math.max(0.15, selected.transitionDuration || 0.6);
+                  const transP = Math.max(0, Math.min(1, elapsedInClip / transDur));
+                  const tr = evaluateTransitionState(selected.transitionIn, transP);
+                  const an = evaluateClipAnimationState(selected.animation, elapsedInClip, clipLen);
+                  const mot = evaluateEffectMotion(selected.effects.motion, elapsedInClip);
+                  const baseSc = selected.keyframes.enabled
+                    ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
+                    : selected.transform.scale;
+                  const baseTx = selected.keyframes.enabled
+                    ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
+                    : selected.transform.x;
+                  const baseTy = selected.keyframes.enabled
+                    ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
+                    : selected.transform.y;
+                  const sc = baseSc * tr.scale * an.scale * mot.scale;
+                  const tx = baseTx + tr.translateXPct + an.translateXPct + mot.dxPct;
+                  const ty = baseTy + tr.translateYPct + an.translateYPct + mot.dyPct;
+                  const rot = (selected.transform.rotation || 0) + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
+                  const isVis =
+                    sequenceTime >= selected.startTime &&
+                    sequenceTime < selected.startTime + clipLen &&
+                    (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible);
+                  const effOpacity = (selected.transform.opacity / 100) * tr.opacity * an.opacity;
+                  const baseFilter = compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects);
+                  const fullFilter = tr.blurPx > 0.2 ? `${baseFilter === "none" ? "" : `${baseFilter} `}blur(${tr.blurPx.toFixed(1)}px)` : baseFilter;
+                  const maskClip = getMaskClipPathCss(selected.mask);
+                  const activeClipPath = tr.clipPathCss || maskClip;
+                  const transformCss = `translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%) scale(${(sc / 100).toFixed(3)}) rotate(${rot.toFixed(2)}deg) scaleX(${selected.transform.flipH ? -1 : 1}) scaleY(${selected.transform.flipV ? -1 : 1})`;
+                  const flashAlpha = Math.max(tr.flashAlpha, mot.flashAlpha);
+                  const flashColor = tr.flashAlpha >= mot.flashAlpha ? tr.flashColor || "#ffffff" : "#ffffff";
+                  return (
+                    <>
+                      <video
+                        ref={videoRef}
+                        crossOrigin="anonymous"
+                        playsInline
+                        preload="metadata"
+                        className="absolute inset-0 h-full w-full object-contain"
+                        style={{
+                          zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
+                          filter: fullFilter,
+                          opacity: selected.chromaKey.enabled ? 0 : isVis ? effOpacity : 0,
+                          transform: transformCss,
+                          clipPath: activeClipPath,
+                          mixBlendMode: (selected.transform.blendMode ?? "normal") as React.CSSProperties["mixBlendMode"]
+                        }}
+                      />
+                      {selected.chromaKey.enabled && (
+                        <VideoBgRemovalCanvas
+                          videoRef={videoRef}
+                          chromaKey={selected.chromaKey}
+                          filterCss={fullFilter}
+                          transformCss={transformCss}
+                          opacity={effOpacity}
+                        />
+                      )}
+                      {flashAlpha > 0.01 && (
+                        <div
+                          className="pointer-events-none absolute inset-0 z-15"
+                          style={{ backgroundColor: flashColor, opacity: Math.min(1, flashAlpha) }}
+                        />
+                      )}
+                      {tr.glitchPx > 1 && (
+                        <div
+                          className="pointer-events-none absolute inset-0 z-15"
+                          style={{
+                            background: "linear-gradient(90deg, rgba(255,0,90,0.28), transparent 25%, transparent 75%, rgba(0,220,255,0.28))",
+                            transform: `translateX(${tr.glitchPx}px)`,
+                            mixBlendMode: "screen"
+                          }}
+                        />
+                      )}
+                      {selected.effects.motion === "vhs-scan" && (
+                        <div
+                          className="pointer-events-none absolute inset-0 z-10 opacity-30"
+                          style={{
+                            backgroundImage: "repeating-linear-gradient(0deg, rgba(0,0,0,0.45) 0px, rgba(0,0,0,0.45) 1px, transparent 1px, transparent 3px)"
+                          }}
+                        />
+                      )}
+                    </>
+                  );
+                })()
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center text-[#666666]">
                   <Video className="h-7 w-7 text-[#333333]" />
@@ -3558,7 +3936,9 @@ export function VideoEditor({
                     zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
                     opacity: clip.transform.opacity / 100,
                     filter: buildVideoFilterCss(clip.color, clip.effects),
-                    transform: `translate(${clip.transform.x}%, ${clip.transform.y}%) scale(${clip.transform.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1})`
+                    clipPath: getMaskClipPathCss(clip.mask),
+                    mixBlendMode: (clip.transform.blendMode ?? "normal") as React.CSSProperties["mixBlendMode"],
+                    transform: `translate(${clip.transform.x}%, ${clip.transform.y}%) scale(${clip.transform.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1}) scaleY(${clip.transform.flipV ? -1 : 1})`
                   }}
                 />
               ))}
@@ -3627,6 +4007,7 @@ export function VideoEditor({
                 sequenceTime={sequenceTime}
                 textLayers={textLayers}
                 canvasShapes={canvasShapes}
+                stickers={stickers}
                 templateOverlays={templateOverlays}
                 activeOverlay={activeOverlay}
                 activeOverlayUrl={activeOverlayAsset?.url ?? null}
@@ -3670,6 +4051,23 @@ export function VideoEditor({
                   setSelectedCanvasItem(null);
                   setDirty(true);
                 }}
+                onUpdateSticker={(id, patch) => {
+                  setStickers(prev => prev.map(st => (st.id === id ? { ...st, ...patch } : st)));
+                  setDirty(true);
+                }}
+                onDuplicateSticker={id => {
+                  const found = stickers.find(st => st.id === id);
+                  if (!found) return;
+                  const copy: StickerLayer = { ...found, id: crypto.randomUUID(), y: Math.min(90, found.y + 6) };
+                  setStickers(prev => [...prev, copy]);
+                  setSelectedCanvasItem({ kind: "sticker", id: copy.id });
+                  setDirty(true);
+                }}
+                onDeleteSticker={id => {
+                  setStickers(prev => prev.filter(st => st.id !== id));
+                  setSelectedCanvasItem(null);
+                  setDirty(true);
+                }}
                 onUpdateOverlay={patch => {
                   if (!activeOverlay) return;
                   setOverlays([{ ...activeOverlay, ...patch }]);
@@ -3682,29 +4080,77 @@ export function VideoEditor({
                 }}
               />
 
-              {activeCaption && (
-                <div
-                  className={`pointer-events-none absolute inset-x-6 flex justify-center text-center ${
-                    captionStyle.position === "top"
-                      ? "top-5"
-                      : captionStyle.position === "center"
-                        ? "top-1/2 -translate-y-1/2"
-                        : "bottom-5"
-                  }`}
-                >
-                  <span
-                    className={`rounded px-3 py-1 font-medium leading-snug text-white ${
-                      captionStyle.background ? "bg-black/80" : "drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]"
-                    } ${captionStyle.uppercase ? "uppercase tracking-wide" : ""}`}
-                    style={{ fontSize: `${captionStyle.fontSize}px` }}
-                  >
-                    {activeCaption.speaker && (
-                      <span className="mr-1.5 text-[#cccccc]">{activeCaption.speaker}:</span>
-                    )}
-                    {activeCaption.text}
-                  </span>
-                </div>
-              )}
+              {activeCaption &&
+                (() => {
+                  const styleDef =
+                    CAPCUT_CAPTION_STYLES.find(s => s.id === captionStyle.preset) ?? CAPCUT_CAPTION_STYLES[0];
+                  const words = activeCaption.text.trim().split(/\s+/).filter(Boolean);
+                  const activeWordIdx = getActiveCaptionWordIndex(activeCaption, sequenceTime);
+                  const highlightColor = captionStyle.highlightColor || styleDef.highlightColor;
+                  const useKaraoke = captionStyle.karaokeWordHighlight ?? styleDef.karaoke;
+                  return (
+                    <div
+                      className={`pointer-events-none absolute inset-x-5 z-25 flex justify-center text-center ${
+                        captionStyle.position === "top"
+                          ? "top-5"
+                          : captionStyle.position === "center"
+                            ? "top-1/2 -translate-y-1/2"
+                            : "bottom-5"
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex flex-wrap items-center justify-center gap-x-1.5 rounded-md px-3 py-1 font-extrabold leading-tight ${
+                          captionStyle.uppercase || styleDef.uppercase ? "uppercase tracking-wide" : ""
+                        }`}
+                        style={{
+                          fontSize: `${captionStyle.fontSize}px`,
+                          fontFamily: styleDef.fontFamily,
+                          color: styleDef.textColor,
+                          backgroundColor:
+                            styleDef.bgColor !== "transparent"
+                              ? styleDef.bgColor
+                              : captionStyle.background && styleDef.id === "classic-box"
+                                ? "rgba(0,0,0,0.8)"
+                                : "transparent",
+                          textShadow:
+                            styleDef.strokeColor !== "transparent"
+                              ? `-2px -2px 0 ${styleDef.strokeColor}, 2px -2px 0 ${styleDef.strokeColor}, -2px 2px 0 ${styleDef.strokeColor}, 2px 2px 0 ${styleDef.strokeColor}, 0 4px 12px rgba(0,0,0,0.9)`
+                              : "0 2px 8px rgba(0,0,0,0.9)"
+                        }}
+                      >
+                        {activeCaption.speaker && (
+                          <span className="mr-1 text-[0.78em] opacity-75">{activeCaption.speaker}:</span>
+                        )}
+                        {useKaraoke && words.length > 0 ? (
+                          words.map((word, wi) => {
+                            const isActive = wi === activeWordIdx;
+                            return (
+                              <span
+                                key={`${word}-${wi}`}
+                                style={
+                                  isActive
+                                    ? styleDef.id === "highlight-pill"
+                                      ? { backgroundColor: highlightColor, color: "#ffffff", borderRadius: "5px", padding: "0 6px" }
+                                      : {
+                                          color: highlightColor,
+                                          transform: "scale(1.12)",
+                                          display: "inline-block",
+                                          filter: styleDef.id === "karaoke-neon" ? `drop-shadow(0 0 8px ${highlightColor})` : undefined
+                                        }
+                                    : undefined
+                                }
+                              >
+                                {word}
+                              </span>
+                            );
+                          })
+                        ) : (
+                          activeCaption.text
+                        )}
+                      </span>
+                    </div>
+                  );
+                })()}
 
               {safeGuides && (
                 <>
@@ -3938,7 +4384,7 @@ export function VideoEditor({
                 { id: "overlay", label: "Graphics" },
                 { id: "audio", label: "Audio" },
                 { id: "captions", label: "Captions" },
-                { id: "autocut", label: "Cut" },
+                { id: "autocut", label: "Auto AI" },
                 { id: "pro", label: "Pro Tools" },
                 { id: "deliver", label: "Export" }
               ] as const
@@ -4073,49 +4519,35 @@ export function VideoEditor({
                     </label>
                   </div>
 
-                  {/* CapCut-Style Speed Ramps / Curves */}
-                  <div className="space-y-1.5 border-t border-[#262626] pt-3">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-medium text-white">Speed Curve Ramp</span>
-                      <span className="font-mono text-[10px] text-[#3b9bff]">
-                        {SPEED_CURVES.find(s => s.id === selected.speedCurve)?.label ?? "Constant"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {SPEED_CURVES.map(sc => (
-                        <button
-                          key={sc.id}
-                          type="button"
-                          onClick={() => {
-                            updateSelectedClip({ speedCurve: sc.id });
-                            setStatus(`Applied speed curve: ${sc.label}`);
-                          }}
-                          className={`rounded-[2px] border px-1.5 py-1 text-left cursor-pointer ${
-                            selected.speedCurve === sc.id
-                              ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                              : "border-[#2a2a2a] bg-[#212121] text-[#b4b4b4] hover:border-[#444444]"
-                          }`}
-                        >
-                          <div className="truncate text-[10px] font-medium">{sc.label}</div>
-                          <div className="font-mono text-[8.5px] text-[#7a7a7a]">{sc.badge}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <label className="flex items-center justify-between rounded-md border border-[#2a313f] bg-[#202530] px-3 py-2 text-[12px]">
-                    <span className="text-[#b0b0b0]">Flip horizontal</span>
-                    <input
-                      type="checkbox"
-                      checked={selected.transform.flipH}
-                      onChange={e =>
-                        updateSelectedClip({
-                          transform: { ...selected.transform, flipH: e.target.checked }
-                        })
-                      }
-                      className="accent-[#ca4a53]"
-                    />
-                  </label>
+                  {/* CapCut Clip Controls: Reverse, Mirror/Flip V, Blend Mode, 9 Speed Curves, 26 Animations & 8 Masks */}
+                  <CapCutClipControls
+                    animation={selected.animation}
+                    mask={selected.mask}
+                    blendMode={selected.transform.blendMode}
+                    flipH={selected.transform.flipH}
+                    flipV={Boolean(selected.transform.flipV)}
+                    reversed={selected.reversed}
+                    speedCurve={selected.speedCurve}
+                    onUpdateAnimation={nextAnim => {
+                      updateSelectedClip({ animation: nextAnim });
+                      setStatus("Updated clip animation");
+                    }}
+                    onUpdateMask={nextMask => {
+                      updateSelectedClip({ mask: nextMask });
+                      setStatus(`Updated video mask: ${nextMask.kind}`);
+                    }}
+                    onUpdateTransform={patch => {
+                      updateSelectedClip({ transform: { ...selected.transform, ...patch } });
+                    }}
+                    onToggleReverse={() => {
+                      updateSelectedClip({ reversed: !selected.reversed });
+                      setStatus(!selected.reversed ? "Clip Reverse playback enabled" : "Clip Reverse playback disabled");
+                    }}
+                    onSelectSpeedCurve={curve => {
+                      updateSelectedClip({ speedCurve: curve });
+                      setStatus(`Applied speed curve: ${curve}`);
+                    }}
+                  />
 
                   {/* Motion Keyframes (Start -> End Interpolation) */}
                   <div className="space-y-2.5 border-t border-[#272e3b] pt-3.5">
@@ -4682,6 +5114,64 @@ export function VideoEditor({
                           className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2 font-mono text-[11.5px]"
                         />
                       </label>
+                    </div>
+
+                    {/* CapCut Voice Changer & Auto Voice Enhancer */}
+                    <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11.5px] font-medium text-white">CapCut Voice Effects</span>
+                        <button
+                          type="button"
+                          onClick={handleAutoVoiceEnhance}
+                          className="rounded bg-[#1e4633] px-2 py-0.5 text-[10px] font-medium text-[#86efac] hover:bg-[#255940] cursor-pointer"
+                        >
+                          Auto Enhance
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {CAPCUT_VOICE_EFFECTS.map(ve => (
+                          <button
+                            key={ve.id}
+                            type="button"
+                            onClick={() => {
+                              updateSelectedClip({ audio: { ...selected.audio, voiceEffect: ve.id } });
+                              setStatus(`Applied voice effect: ${ve.label}`);
+                            }}
+                            title={ve.desc}
+                            className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
+                              (selected.audio.voiceEffect ?? "none") === ve.id
+                                ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                                : "border-[#2e3746] bg-[#131822] text-[#aeb7c4] hover:text-white"
+                            }`}
+                          >
+                            {ve.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between text-[10.5px] text-[#b4bcc9]">
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selected.audio.reduceNoise)}
+                            onChange={e =>
+                              updateSelectedClip({ audio: { ...selected.audio, reduceNoise: e.target.checked } })
+                            }
+                            className="accent-[#2d8cff]"
+                          />
+                          <span>Reduce Noise</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selected.audio.normalizeLoudness)}
+                            onChange={e =>
+                              updateSelectedClip({ audio: { ...selected.audio, normalizeLoudness: e.target.checked } })
+                            }
+                            className="accent-[#2d8cff]"
+                          />
+                          <span>Auto Loudness</span>
+                        </label>
+                      </div>
                     </div>
 
                     <div className="space-y-2.5 rounded-md border border-[#2c3442] bg-[#1d222b] p-3">
@@ -5392,6 +5882,107 @@ export function VideoEditor({
                   ))}
                 </div>
 
+                {/* 10 Viral CapCut Auto-Caption Styles + Karaoke Word Highlight */}
+                <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-white">CapCut Viral Caption Styles</span>
+                    <span className="font-mono text-[9.5px] text-[#facc15]">{captionStyle.preset}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {CAPCUT_CAPTION_STYLES.map(cs => (
+                      <button
+                        key={cs.id}
+                        type="button"
+                        onClick={() => {
+                          setCaptionStyle(s => ({
+                            ...s,
+                            preset: cs.id,
+                            highlightColor: cs.highlightColor,
+                            uppercase: cs.uppercase,
+                            karaokeWordHighlight: cs.karaoke,
+                            background: cs.bgColor !== "transparent"
+                          }));
+                          setDirty(true);
+                        }}
+                        className={`rounded border px-2 py-1 text-left cursor-pointer ${
+                          captionStyle.preset === cs.id
+                            ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                            : "border-[#2e3746] bg-[#131822] text-[#b4bcc9] hover:border-[#4b566d]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate text-[10px] font-semibold">{cs.label}</span>
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/25"
+                            style={{ backgroundColor: cs.highlightColor }}
+                          />
+                        </div>
+                        <div className="truncate text-[8.5px] text-[#7c8799]">{cs.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1 text-[10.5px]">
+                    <label className="space-y-0.5">
+                      <div className="flex justify-between">
+                        <span className="text-[#8a93a2]">Font Size</span>
+                        <span className="font-mono">{captionStyle.fontSize}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={14}
+                        max={42}
+                        value={captionStyle.fontSize}
+                        onChange={e => {
+                          setCaptionStyle(s => ({ ...s, fontSize: Number(e.target.value) }));
+                          setDirty(true);
+                        }}
+                        className="studio-slider w-full"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-1 text-[#b4bcc9]">
+                      <span>Word Pop</span>
+                      <input
+                        type="color"
+                        value={captionStyle.highlightColor}
+                        onChange={e => {
+                          setCaptionStyle(s => ({ ...s, highlightColor: e.target.value }));
+                          setDirty(true);
+                        }}
+                        className="h-6 w-8 cursor-pointer border-0 bg-transparent"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#b4bcc9]">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={captionStyle.karaokeWordHighlight}
+                        onChange={e => setCaptionStyle(s => ({ ...s, karaokeWordHighlight: e.target.checked }))}
+                        className="accent-[#2d8cff]"
+                      />
+                      <span>Karaoke Word Highlight</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={captionStyle.uppercase}
+                        onChange={e => setCaptionStyle(s => ({ ...s, uppercase: e.target.checked }))}
+                        className="accent-[#2d8cff]"
+                      />
+                      <span>ALL CAPS</span>
+                    </label>
+                  </div>
+                  {captions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleSplitViralCaptions}
+                      className="h-7 w-full rounded border border-[#394b63] bg-[#172536] text-[10.5px] font-medium text-[#b9d9ff] hover:bg-[#1f334a] cursor-pointer"
+                    >
+                      Auto-Split into Viral 3-Word Captions
+                    </button>
+                  )}
+                </div>
+
                 <div className="space-y-2">
                   {captions.map(cue => (
                     <div
@@ -5467,9 +6058,47 @@ export function VideoEditor({
               </div>
             )}
 
-            {/* AUTOMATED SILENCE & FIRST-CUT ENGINE (SPEC SECTION 8) */}
+            {/* CAPCUT AUTO AI SUITE + AUTOMATED SILENCE & FIRST-CUT ENGINE */}
             {inspectorTab === "autocut" && (
               <div className="space-y-4">
+                <CapCutAutoSuitePanel
+                  hasSelected={Boolean(selected)}
+                  hasClips={clips.length > 0}
+                  transcribing={transcribing}
+                  analyzingBeats={analyzingBeats}
+                  beatCount={detectedBeats.length}
+                  estimatedBpm={estimatedBpm}
+                  analyzingScenes={sceneScanBusy}
+                  hasCaptions={captions.length > 0}
+                  voiceEffect={selected?.audio.voiceEffect ?? "none"}
+                  reduceNoise={Boolean(selected?.audio.reduceNoise)}
+                  normalizeLoudness={Boolean(selected?.audio.normalizeLoudness)}
+                  onAutoViralEdit={handleAutoViralEdit}
+                  onAutoCaptions={() => void runCloudTranscribe()}
+                  onSplitViralCaptions={handleSplitViralCaptions}
+                  onAutoBeatDetect={() => void handleAutoBeatDetect()}
+                  onAutoCutToBeats={handleAutoCutToBeats}
+                  onAutoVelocity={handleAutoVelocity}
+                  onAutoReframe={handleAutoReframe}
+                  onAutoCutout={handleAutoCutout}
+                  onAutoColorEnhance={handleAutoColorEnhance}
+                  onAutoSceneSplit={() => void analyzeSelectedScenes()}
+                  onAutoDynamicZoom={handleAutoDynamicZoom}
+                  onAutoVoiceEnhance={handleAutoVoiceEnhance}
+                  onSelectVoiceEffect={effect => {
+                    if (!selected) return;
+                    updateSelectedClip({ audio: { ...selected.audio, voiceEffect: effect } });
+                    setStatus(`Applied voice effect: ${effect}`);
+                  }}
+                  onToggleReduceNoise={val => {
+                    if (!selected) return;
+                    updateSelectedClip({ audio: { ...selected.audio, reduceNoise: val } });
+                  }}
+                  onToggleNormalize={val => {
+                    if (!selected) return;
+                    updateSelectedClip({ audio: { ...selected.audio, normalizeLoudness: val } });
+                  }}
+                />
                 <div className="border-b border-[#272e3b] pb-2.5">
                   <div className="text-[12.5px] font-medium text-white">Automated silence cut</div>
                   <p className="mt-0.5 text-[11px] text-[#757575]">
@@ -6554,11 +7183,18 @@ export function VideoEditor({
                           <span className="rounded-[1px] bg-[#2e8555] px-0.5 font-mono text-[7.5px] font-bold text-white">fx</span>
                           <span className="truncate">{clip.name}</span>
                         </div>
-                        {clip.transitionIn !== "none" && (
-                          <span className="shrink-0 rounded-[1px] bg-[#e2aa3b] px-1 font-mono text-[7.5px] font-bold text-[#141414]">
-                            {clip.transitionIn === "cross-dissolve" ? "DISS" : "DIP"}
-                          </span>
-                        )}
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          {clip.reversed && (
+                            <span className="rounded-[1px] bg-[#ed1c2b] px-1 font-mono text-[7px] font-bold text-white">
+                              REV
+                            </span>
+                          )}
+                          {clip.transitionIn !== "none" && (
+                            <span className="rounded-[1px] bg-[#e2aa3b] px-1 font-mono text-[7.5px] font-bold text-[#141414]">
+                              {CAPCUT_TRANSITIONS.find(t => t.id === clip.transitionIn)?.short ?? "TR"}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       {/* Bright Edge-to-Edge Filmstrip Frames (26px) */}
                       <div className="relative flex flex-1 overflow-hidden bg-[#10151b]">

@@ -1,0 +1,1147 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Activity,
+  AudioWaveform,
+  Captions,
+  Crop,
+  Film,
+  FlipHorizontal,
+  FlipVertical,
+  Layers,
+  Mic,
+  Play,
+  Plus,
+  Rewind,
+  Scissors,
+  Sparkles,
+  Volume2,
+  Wand2,
+  Zap
+} from "lucide-react";
+import {
+  COLOR_PRESETS,
+  DEFAULT_CLIP_ANIMATION,
+  DEFAULT_CLIP_MASK,
+  type AspectRatio,
+  type BlendMode,
+  type ClipAnimation,
+  type ClipColorGrade,
+  type ClipEffectMotion,
+  type ClipEffects,
+  type ClipMask,
+  type SpeedCurvePreset,
+  type TransitionKind,
+  type VoiceEffectPreset
+} from "@/lib/types";
+import {
+  CAPCUT_ANIMATIONS_COMBO,
+  CAPCUT_ANIMATIONS_IN,
+  CAPCUT_ANIMATIONS_OUT,
+  CAPCUT_BLEND_MODES,
+  CAPCUT_FILTERS,
+  CAPCUT_MASKS,
+  CAPCUT_SFX_LIBRARY,
+  CAPCUT_SPEED_CURVES,
+  CAPCUT_STICKERS,
+  CAPCUT_TRANSITIONS,
+  CAPCUT_VIDEO_EFFECTS,
+  CAPCUT_VOICE_EFFECTS,
+  type CapCutSfxId,
+  type CapCutStickerDef,
+  type StickerCategory,
+  type TransitionCategory
+} from "@/lib/capcut-engine";
+
+// ── 1. CAPCUT TRANSITIONS BIN (31 CATEGORIZED + DURATION + APPLY ALL) ──────
+export function CapCutTransitionsBin({
+  selectedName,
+  transitionIn,
+  transitionDuration,
+  hasClips,
+  onSelectTransition,
+  onChangeDuration,
+  onApplyToAll
+}: {
+  selectedName?: string;
+  transitionIn?: TransitionKind;
+  transitionDuration: number;
+  hasClips: boolean;
+  onSelectTransition: (kind: TransitionKind) => void;
+  onChangeDuration: (sec: number) => void;
+  onApplyToAll: (kind: TransitionKind, duration: number) => void;
+}) {
+  const [cat, setCat] = useState<"All" | TransitionCategory>("All");
+  const categories: Array<"All" | TransitionCategory> = [
+    "All",
+    "Basic",
+    "Camera",
+    "Slide & Wipe",
+    "Glitch & Blur",
+    "Mask & Shape"
+  ];
+  const items =
+    cat === "All" ? CAPCUT_TRANSITIONS : CAPCUT_TRANSITIONS.filter(t => t.category === cat);
+
+  return (
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
+      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+        <span>CapCut Transitions ({CAPCUT_TRANSITIONS.length})</span>
+        <span className="font-mono text-[9px] text-[#3b9bff]">
+          {selectedName ? (transitionIn ?? "none") : "No clip"}
+        </span>
+      </div>
+
+      {/* Category chips */}
+      <div className="flex flex-wrap gap-1">
+        {categories.map(c => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setCat(c)}
+            className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] cursor-pointer ${
+              cat === c
+                ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                : "border-[#2a2a2a] bg-[#212121] text-[#8d8d8d] hover:text-white"
+            }`}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+
+      {/* Duration & Apply All */}
+      {selectedName && (
+        <div className="space-y-1.5 rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2">
+          <label className="block space-y-1">
+            <div className="flex justify-between text-[10px]">
+              <span className="text-[#969696]">Transition Duration</span>
+              <span className="font-mono text-[#e4e4e4]">{transitionDuration.toFixed(1)}s</span>
+            </div>
+            <input
+              type="range"
+              min={0.2}
+              max={2.0}
+              step={0.1}
+              value={transitionDuration}
+              onChange={e => onChangeDuration(Number(e.target.value))}
+              className="studio-slider w-full"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={!hasClips || !transitionIn}
+            onClick={() => onApplyToAll(transitionIn ?? "cross-dissolve", transitionDuration)}
+            className="flex h-6 w-full items-center justify-center gap-1 rounded-[2px] border border-[#3a4b62] bg-[#1a2c40] text-[10px] font-medium text-[#b9d9ff] hover:bg-[#233b56] disabled:opacity-40 cursor-pointer"
+          >
+            <Zap className="h-3 w-3" /> Apply &quot;{transitionIn ?? "none"}&quot; to all clips
+          </button>
+        </div>
+      )}
+
+      {/* Transitions Grid */}
+      <div className="grid grid-cols-2 gap-1.5">
+        {items.map(tr => {
+          const active = transitionIn === tr.id;
+          return (
+            <button
+              key={tr.id}
+              type="button"
+              disabled={!selectedName}
+              onClick={() => onSelectTransition(tr.id)}
+              title={tr.desc}
+              className={`flex flex-col justify-between rounded-[2px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
+                active
+                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                  : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-mono text-[8px] uppercase text-[#3b9bff]">{tr.short}</span>
+                <Zap className={`h-2.5 w-2.5 ${active ? "text-[#3b9bff]" : "text-[#555]"}`} />
+              </div>
+              <span className="mt-1 truncate text-[10.5px] font-medium">{tr.label}</span>
+              <span className="truncate text-[9px] text-[#7a7a7a]">{tr.desc}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── 2. CAPCUT EFFECTS + 20 FILTERS + BEAUTY BIN ────────────────────────────
+export function CapCutEffectsFiltersBin({
+  hasSelected,
+  effects,
+  color,
+  onUpdateEffects,
+  onApplyFilter
+}: {
+  hasSelected: boolean;
+  effects?: ClipEffects;
+  color?: ClipColorGrade;
+  onUpdateEffects: (patch: ClipEffects) => void;
+  onApplyFilter: (presetName: string) => void;
+}) {
+  const [subTab, setSubTab] = useState<"effects" | "filters" | "beauty">("effects");
+  const [fxTag, setFxTag] = useState<string>("All");
+
+  const tags = ["All", "Trending", "Retro", "Glitch", "Lens", "Cinema", "Beauty"];
+  const visibleEffects =
+    fxTag === "All"
+      ? CAPCUT_VIDEO_EFFECTS
+      : CAPCUT_VIDEO_EFFECTS.filter(e => e.tag === fxTag || e.tag === "Reset");
+
+  return (
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
+      <div className="grid grid-cols-3 gap-1 rounded-[2px] border border-[#2a2a2a] bg-[#151515] p-0.5 text-[10px]">
+        {(
+          [
+            { id: "effects", label: `Effects (${CAPCUT_VIDEO_EFFECTS.length})` },
+            { id: "filters", label: `Filters (${CAPCUT_FILTERS.length})` },
+            { id: "beauty", label: "Retouch" }
+          ] as const
+        ).map(t => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSubTab(t.id)}
+            className={`rounded-[2px] py-1 font-medium cursor-pointer ${
+              subTab === t.id ? "bg-[#2d8cff] text-white" : "text-[#8e8e8e] hover:text-white"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {subTab === "effects" && (
+        <>
+          <div className="flex flex-wrap gap-1">
+            {tags.map(t => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setFxTag(t)}
+                className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] cursor-pointer ${
+                  fxTag === t
+                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                    : "border-[#2a2a2a] bg-[#212121] text-[#8d8d8d] hover:text-white"
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {visibleEffects.map(fx => {
+              const active = effects?.preset === fx.effects.preset;
+              return (
+                <button
+                  key={fx.name}
+                  type="button"
+                  disabled={!hasSelected}
+                  onClick={() => onUpdateEffects({ ...fx.effects })}
+                  className={`flex flex-col justify-between rounded-[2px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
+                    active
+                      ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                      : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
+                  }`}
+                >
+                  <span className="font-mono text-[8px] uppercase text-[#3b9bff]">{fx.tag}</span>
+                  <span className="mt-1 truncate text-[10.5px] font-medium">{fx.name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {hasSelected && effects && (
+            <div className="space-y-2 border-t border-[#262626] pt-2.5">
+              <div className="space-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                  Live Motion FX
+                </span>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      ["none", "Still"],
+                      ["shake", "Shake"],
+                      ["strobe", "Strobe"],
+                      ["heartbeat", "Heartbeat"],
+                      ["glitch-jitter", "Glitch"],
+                      ["vhs-scan", "VHS"],
+                      ["mirror-split", "Mirror"]
+                    ] as Array<[ClipEffectMotion, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => onUpdateEffects({ ...effects, preset: "Custom", motion: id })}
+                      className={`rounded-[2px] border py-1 text-[9.5px] cursor-pointer ${
+                        (effects.motion ?? "none") === id
+                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                          : "border-[#2c2c2c] bg-[#212121] text-[#9b9b9b] hover:text-white"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(
+                [
+                  { key: "vignette", label: "Vignette", min: 0, max: 100, step: 1 },
+                  { key: "glow", label: "Dream Glow", min: 0, max: 100, step: 1 },
+                  { key: "blur", label: "Lens Blur", min: 0, max: 12, step: 0.2 },
+                  { key: "grain", label: "Film Grain", min: 0, max: 100, step: 1 },
+                  { key: "chromatic", label: "RGB Split", min: 0, max: 100, step: 1 }
+                ] as const
+              ).map(ctrl => (
+                <label key={ctrl.key} className="block space-y-1">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-[#969696]">{ctrl.label}</span>
+                    <span className="font-mono text-[#dcdcdc]">{effects[ctrl.key]}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={ctrl.min}
+                    max={ctrl.max}
+                    step={ctrl.step}
+                    value={effects[ctrl.key]}
+                    onChange={e =>
+                      onUpdateEffects({
+                        ...effects,
+                        preset: "Custom",
+                        [ctrl.key]: Number(e.target.value)
+                      })
+                    }
+                    className="studio-slider w-full"
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {subTab === "filters" && (
+        <div className="space-y-2.5">
+          {hasSelected && effects && (
+            <label className="block space-y-1 rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2">
+              <div className="flex justify-between text-[10px]">
+                <span className="text-[#969696]">Filter Strength</span>
+                <span className="font-mono text-[#e4e4e4]">{effects.filterIntensity ?? 100}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={effects.filterIntensity ?? 100}
+                onChange={e =>
+                  onUpdateEffects({ ...effects, filterIntensity: Number(e.target.value) })
+                }
+                className="studio-slider w-full"
+              />
+            </label>
+          )}
+          <div className="grid grid-cols-2 gap-1.5">
+            {CAPCUT_FILTERS.map(f => {
+              const active = color?.preset === f.name;
+              const exists = f.name in COLOR_PRESETS;
+              return (
+                <button
+                  key={f.name}
+                  type="button"
+                  disabled={!hasSelected || !exists}
+                  onClick={() => onApplyFilter(f.name)}
+                  className={`flex items-center gap-2 rounded-[2px] border p-1.5 text-left disabled:opacity-35 cursor-pointer ${
+                    active
+                      ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                      : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444]"
+                  }`}
+                >
+                  <span
+                    className="h-6 w-4 shrink-0 rounded-[2px] border border-white/15"
+                    style={{ background: f.swatch }}
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-[10px] font-medium">{f.name}</div>
+                    <div className="font-mono text-[8px] uppercase text-[#7d8594]">{f.category}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {subTab === "beauty" && (
+        <div className="space-y-2.5">
+          <div className="rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2.5 text-[10.5px] text-[#9aa3b2]">
+            CapCut Portrait Retouch softens skin texture, lifts midtone brightness, and adds studio
+            soft-focus halo in real time &amp; export.
+          </div>
+          {hasSelected && effects ? (
+            <div className="space-y-2.5">
+              <label className="block space-y-1">
+                <div className="flex justify-between text-[10.5px]">
+                  <span className="text-[#969696]">Face / Skin Smooth</span>
+                  <span className="font-mono text-white">{effects.skinSmooth ?? 0}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={effects.skinSmooth ?? 0}
+                  onChange={e =>
+                    onUpdateEffects({
+                      ...effects,
+                      preset: "Portrait Retouch",
+                      skinSmooth: Number(e.target.value)
+                    })
+                  }
+                  className="studio-slider w-full"
+                />
+              </label>
+              <label className="block space-y-1">
+                <div className="flex justify-between text-[10.5px]">
+                  <span className="text-[#969696]">Portrait Glow</span>
+                  <span className="font-mono text-white">{effects.glow}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={effects.glow}
+                  onChange={e =>
+                    onUpdateEffects({ ...effects, preset: "Portrait Retouch", glow: Number(e.target.value) })
+                  }
+                  className="studio-slider w-full"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateEffects({ ...effects, preset: "Natural Beauty", skinSmooth: 45, glow: 28 })
+                  }
+                  className="h-7 rounded-[2px] border border-[#3a4b62] bg-[#1a2c40] text-[10px] font-medium text-white hover:bg-[#233b56] cursor-pointer"
+                >
+                  Natural Retouch
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateEffects({ ...effects, preset: "None", skinSmooth: 0, glow: 0 })
+                  }
+                  className="h-7 rounded-[2px] border border-[#2f2f2f] bg-[#212121] text-[10px] text-[#bbb] hover:text-white cursor-pointer"
+                >
+                  Reset Beauty
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="py-4 text-center text-[11px] text-[#777]">Select a clip to apply Retouch.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── 3. CAPCUT STICKERS (36) + SYNTHESIZED SFX (12) BIN ─────────────────────
+export function CapCutStickersSfxBin({
+  onAddSticker,
+  onPreviewSfx,
+  onAddSfxToTimeline
+}: {
+  onAddSticker: (sticker: CapCutStickerDef) => void;
+  onPreviewSfx: (sfxId: CapCutSfxId) => void;
+  onAddSfxToTimeline: (sfxId: CapCutSfxId, label: string, durationSec: number) => void;
+}) {
+  const [tab, setTab] = useState<"stickers" | "sfx">("stickers");
+  const [cat, setCat] = useState<"All" | StickerCategory>("All");
+  const cats: Array<"All" | StickerCategory> = ["All", "Social & CTA", "Reactions", "Vlog & REC", "Badges"];
+  const visibleStickers =
+    cat === "All" ? CAPCUT_STICKERS : CAPCUT_STICKERS.filter(s => s.category === cat);
+
+  return (
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
+      <div className="grid grid-cols-2 gap-1 rounded-[2px] border border-[#2a2a2a] bg-[#151515] p-0.5 text-[10px]">
+        <button
+          type="button"
+          onClick={() => setTab("stickers")}
+          className={`rounded-[2px] py-1 font-medium cursor-pointer ${
+            tab === "stickers" ? "bg-[#2d8cff] text-white" : "text-[#8e8e8e] hover:text-white"
+          }`}
+        >
+          Stickers ({CAPCUT_STICKERS.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("sfx")}
+          className={`rounded-[2px] py-1 font-medium cursor-pointer ${
+            tab === "sfx" ? "bg-[#2d8cff] text-white" : "text-[#8e8e8e] hover:text-white"
+          }`}
+        >
+          Sound FX ({CAPCUT_SFX_LIBRARY.length})
+        </button>
+      </div>
+
+      {tab === "stickers" && (
+        <>
+          <div className="flex flex-wrap gap-1">
+            {cats.map(c => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCat(c)}
+                className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] cursor-pointer ${
+                  cat === c
+                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                    : "border-[#2a2a2a] bg-[#212121] text-[#8d8d8d] hover:text-white"
+                }`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {visibleStickers.map(stk => (
+              <button
+                key={stk.id}
+                type="button"
+                onClick={() => onAddSticker(stk)}
+                className="flex flex-col items-center justify-center gap-1 rounded-[2px] border border-[#2a2a2a] bg-[#212121] p-2 text-center hover:border-[#2d8cff] hover:bg-[#1c2633] cursor-pointer"
+              >
+                {stk.badgeText ? (
+                  <span
+                    style={{ backgroundColor: stk.bgColor || "#ed1c2b", color: stk.textColor || "#fff" }}
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold"
+                  >
+                    <span>{stk.glyph}</span>
+                    <span className="truncate max-w-[68px]">{stk.badgeText}</span>
+                  </span>
+                ) : (
+                  <span className="text-[20px] leading-none">{stk.glyph}</span>
+                )}
+                <span className="truncate text-[9.5px] text-[#bdbdbd]">{stk.label}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {tab === "sfx" && (
+        <div className="space-y-1.5">
+          <div className="text-[10px] text-[#8e8e8e]">
+            Built-in CapCut Sound Effects — click ▶ to preview or + to drop onto A2 at playhead.
+          </div>
+          {CAPCUT_SFX_LIBRARY.map(sfx => (
+            <div
+              key={sfx.id}
+              className="flex items-center justify-between gap-1.5 rounded-[2px] border border-[#2a2a2a] bg-[#212121] px-2 py-1.5"
+            >
+              <div className="min-w-0">
+                <div className="truncate text-[10.5px] font-medium text-[#e5e5e5]">{sfx.label}</div>
+                <div className="font-mono text-[8.5px] text-[#7c8594]">
+                  {sfx.category} · {sfx.durationSec.toFixed(2)}s
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onPreviewSfx(sfx.id)}
+                  title="Preview sound effect"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#353535] bg-[#1a1a1a] text-[#ccc] hover:border-[#2d8cff] hover:text-white cursor-pointer"
+                >
+                  <Play className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAddSfxToTimeline(sfx.id, sfx.label, sfx.durationSec)}
+                  title="Add SFX to timeline at playhead"
+                  className="flex h-6 items-center gap-0.5 rounded-[2px] bg-[#2d8cff] px-1.5 text-[9.5px] font-medium text-white hover:bg-[#459aff] cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" /> Add
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── 4. CAPCUT CLIP CONTROLS (ANIMATIONS, MASKS, BLEND, REVERSE, CURVES) ────
+export function CapCutClipControls({
+  animation,
+  mask,
+  blendMode,
+  flipH,
+  flipV,
+  reversed,
+  speedCurve,
+  onUpdateAnimation,
+  onUpdateMask,
+  onUpdateTransform,
+  onToggleReverse,
+  onSelectSpeedCurve
+}: {
+  animation?: ClipAnimation;
+  mask?: ClipMask;
+  blendMode?: BlendMode;
+  flipH: boolean;
+  flipV: boolean;
+  reversed: boolean;
+  speedCurve: SpeedCurvePreset;
+  onUpdateAnimation: (next: ClipAnimation) => void;
+  onUpdateMask: (next: ClipMask) => void;
+  onUpdateTransform: (patch: { flipH?: boolean; flipV?: boolean; blendMode?: BlendMode }) => void;
+  onToggleReverse: () => void;
+  onSelectSpeedCurve: (curve: SpeedCurvePreset) => void;
+}) {
+  const [animTab, setAnimTab] = useState<"in" | "out" | "combo">("in");
+  const anim: ClipAnimation = { ...DEFAULT_CLIP_ANIMATION, ...animation };
+  const m: ClipMask = { ...DEFAULT_CLIP_MASK, ...mask };
+
+  return (
+    <div className="space-y-3.5 border-t border-[#272e3b] pt-3.5">
+      {/* Quick CapCut Clip Actions: Reverse, Flip H, Flip V, Blend Mode */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-[11px] font-medium text-white">
+          <span>Clip Actions &amp; Blend</span>
+          <span className="font-mono text-[9.5px] text-[#3b9bff]">{blendMode ?? "normal"}</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleReverse}
+            className={`flex h-7 items-center justify-center gap-1 rounded border text-[10.5px] cursor-pointer ${
+              reversed
+                ? "border-[#ed1c2b] bg-[#361b20] text-white"
+                : "border-[#323a4b] bg-[#1a1f29] text-[#c8cdd6] hover:border-[#4b566d]"
+            }`}
+          >
+            <Rewind className="h-3 w-3" /> {reversed ? "Reversed" : "Reverse"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onUpdateTransform({ flipH: !flipH })}
+            className={`flex h-7 items-center justify-center gap-1 rounded border text-[10.5px] cursor-pointer ${
+              flipH
+                ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                : "border-[#323a4b] bg-[#1a1f29] text-[#c8cdd6] hover:border-[#4b566d]"
+            }`}
+          >
+            <FlipHorizontal className="h-3 w-3" /> Mirror
+          </button>
+          <button
+            type="button"
+            onClick={() => onUpdateTransform({ flipV: !flipV })}
+            className={`flex h-7 items-center justify-center gap-1 rounded border text-[10.5px] cursor-pointer ${
+              flipV
+                ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                : "border-[#323a4b] bg-[#1a1f29] text-[#c8cdd6] hover:border-[#4b566d]"
+            }`}
+          >
+            <FlipVertical className="h-3 w-3" /> Flip V
+          </button>
+        </div>
+
+        <label className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-[#8a8a8a]">Overlay Blend Mode</span>
+          <select
+            value={blendMode ?? "normal"}
+            onChange={e => onUpdateTransform({ blendMode: e.target.value as BlendMode })}
+            className="h-7 rounded border border-[#323a4b] bg-[#11141a] px-2 text-[11px] text-white cursor-pointer"
+          >
+            {CAPCUT_BLEND_MODES.map(bm => (
+              <option key={bm.id} value={bm.id}>
+                {bm.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {/* CapCut Speed Curves (9 Curves incl. Velocity & Smooth Slow-Mo) */}
+      <div className="space-y-1.5 border-t border-[#272e3b] pt-3">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="font-medium text-white">Speed Curve (Velocity)</span>
+          <span className="font-mono text-[10px] text-[#3b9bff]">{speedCurve}</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {CAPCUT_SPEED_CURVES.map(sc => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => onSelectSpeedCurve(sc.id)}
+              className={`rounded border px-1.5 py-1 text-left cursor-pointer ${
+                speedCurve === sc.id
+                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                  : "border-[#2e3645] bg-[#181d26] text-[#aeb6c4] hover:border-[#4b566d]"
+              }`}
+            >
+              <div className="truncate text-[10px] font-medium">{sc.label}</div>
+              <div className="truncate font-mono text-[8px] text-[#7c8799]">{sc.badge}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* CapCut In / Out / Combo Animations */}
+      <div className="space-y-2 border-t border-[#272e3b] pt-3">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium text-white">Clip Animation</span>
+          <div className="flex gap-1 text-[9.5px]">
+            {(["in", "out", "combo"] as const).map(t => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setAnimTab(t)}
+                className={`rounded px-2 py-0.5 uppercase cursor-pointer ${
+                  animTab === t ? "bg-[#2d8cff] text-white" : "bg-[#1a1f29] text-[#8a93a2] hover:text-white"
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1">
+          {animTab === "in" &&
+            CAPCUT_ANIMATIONS_IN.map(a => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => onUpdateAnimation({ ...anim, in: a.id })}
+                className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
+                  anim.in === a.id
+                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                    : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+                }`}
+              >
+                {a.label}
+              </button>
+            ))}
+          {animTab === "out" &&
+            CAPCUT_ANIMATIONS_OUT.map(a => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => onUpdateAnimation({ ...anim, out: a.id })}
+                className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
+                  anim.out === a.id
+                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                    : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+                }`}
+              >
+                {a.label}
+              </button>
+            ))}
+          {animTab === "combo" &&
+            CAPCUT_ANIMATIONS_COMBO.map(a => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => onUpdateAnimation({ ...anim, combo: a.id })}
+                className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
+                  anim.combo === a.id
+                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                    : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+                }`}
+              >
+                {a.label}
+              </button>
+            ))}
+        </div>
+
+        {(animTab === "in" || animTab === "out") && (
+          <label className="block space-y-1">
+            <div className="flex justify-between text-[10px]">
+              <span className="text-[#8a8a8a]">{animTab === "in" ? "In" : "Out"} Duration</span>
+              <span className="font-mono text-white">
+                {(animTab === "in" ? anim.inDuration : anim.outDuration).toFixed(1)}s
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.2}
+              max={2.0}
+              step={0.1}
+              value={animTab === "in" ? anim.inDuration : anim.outDuration}
+              onChange={e =>
+                onUpdateAnimation(
+                  animTab === "in"
+                    ? { ...anim, inDuration: Number(e.target.value) }
+                    : { ...anim, outDuration: Number(e.target.value) }
+                )
+              }
+              className="studio-slider w-full"
+            />
+          </label>
+        )}
+      </div>
+
+      {/* CapCut Video Masks (8 Shapes + Scale/Position/Invert) */}
+      <div className="space-y-2 border-t border-[#272e3b] pt-3">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="font-medium text-white">Video Mask</span>
+          <span className="font-mono text-[10px] text-[#3b9bff]">{m.kind}</span>
+        </div>
+        <div className="grid grid-cols-4 gap-1">
+          {CAPCUT_MASKS.map(mk => (
+            <button
+              key={mk.id}
+              type="button"
+              onClick={() => onUpdateMask({ ...m, kind: mk.id })}
+              className={`truncate rounded border px-1 py-1 text-[9.5px] cursor-pointer ${
+                m.kind === mk.id
+                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                  : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+              }`}
+            >
+              {mk.label}
+            </button>
+          ))}
+        </div>
+        {m.kind !== "none" && (
+          <div className="space-y-1.5 rounded border border-[#2c3442] bg-[#171c24] p-2">
+            <label className="block space-y-0.5">
+              <div className="flex justify-between text-[10px]">
+                <span className="text-[#8a93a2]">Mask Size</span>
+                <span className="font-mono">{m.scale}%</span>
+              </div>
+              <input
+                type="range"
+                min={15}
+                max={120}
+                value={m.scale}
+                onChange={e => onUpdateMask({ ...m, scale: Number(e.target.value) })}
+                className="studio-slider w-full"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-0.5">
+                <div className="flex justify-between text-[9.5px]">
+                  <span className="text-[#8a93a2]">Pos X</span>
+                  <span className="font-mono">{m.x}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={m.x}
+                  onChange={e => onUpdateMask({ ...m, x: Number(e.target.value) })}
+                  className="studio-slider w-full"
+                />
+              </label>
+              <label className="block space-y-0.5">
+                <div className="flex justify-between text-[9.5px]">
+                  <span className="text-[#8a93a2]">Pos Y</span>
+                  <span className="font-mono">{m.y}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={m.y}
+                  onChange={e => onUpdateMask({ ...m, y: Number(e.target.value) })}
+                  className="studio-slider w-full"
+                />
+              </label>
+            </div>
+            <label className="flex items-center justify-between text-[10.5px] text-[#c2c9d4]">
+              <span>Invert Mask</span>
+              <input
+                type="checkbox"
+                checked={m.invert}
+                onChange={e => onUpdateMask({ ...m, invert: e.target.checked })}
+                className="accent-[#2d8cff]"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── 5. CAPCUT ALL-IN-ONE "AUTO" MAGIC SUITE ────────────────────────────────
+export function CapCutAutoSuitePanel({
+  hasSelected,
+  hasClips,
+  transcribing,
+  analyzingBeats,
+  beatCount,
+  estimatedBpm,
+  analyzingScenes,
+  hasCaptions,
+  voiceEffect,
+  reduceNoise,
+  normalizeLoudness,
+  onAutoViralEdit,
+  onAutoCaptions,
+  onSplitViralCaptions,
+  onAutoBeatDetect,
+  onAutoCutToBeats,
+  onAutoVelocity,
+  onAutoReframe,
+  onAutoCutout,
+  onAutoColorEnhance,
+  onAutoSceneSplit,
+  onAutoDynamicZoom,
+  onAutoVoiceEnhance,
+  onSelectVoiceEffect,
+  onToggleReduceNoise,
+  onToggleNormalize
+}: {
+  hasSelected: boolean;
+  hasClips: boolean;
+  transcribing: boolean;
+  analyzingBeats: boolean;
+  beatCount: number;
+  estimatedBpm: number;
+  analyzingScenes: boolean;
+  hasCaptions: boolean;
+  voiceEffect: VoiceEffectPreset;
+  reduceNoise: boolean;
+  normalizeLoudness: boolean;
+  onAutoViralEdit: () => void;
+  onAutoCaptions: () => void;
+  onSplitViralCaptions: () => void;
+  onAutoBeatDetect: () => void;
+  onAutoCutToBeats: () => void;
+  onAutoVelocity: () => void;
+  onAutoReframe: (aspect: AspectRatio) => void;
+  onAutoCutout: () => void;
+  onAutoColorEnhance: () => void;
+  onAutoSceneSplit: () => void;
+  onAutoDynamicZoom: () => void;
+  onAutoVoiceEnhance: () => void;
+  onSelectVoiceEffect: (effect: VoiceEffectPreset) => void;
+  onToggleReduceNoise: (val: boolean) => void;
+  onToggleNormalize: (val: boolean) => void;
+}) {
+  return (
+    <div className="space-y-3 border-b border-[#272e3b] pb-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-[12.5px] font-semibold text-white">CapCut Auto AI Suite</div>
+          <p className="text-[10.5px] text-[#838d9c]">
+            One-click automated CapCut editing tools (all undoable with Ctrl+Z).
+          </p>
+        </div>
+        <Sparkles className="h-4 w-4 text-[#2d8cff]" />
+      </div>
+
+      {/* 1-Click Auto Viral Edit Hero Action */}
+      <button
+        type="button"
+        disabled={!hasClips}
+        onClick={onAutoViralEdit}
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-gradient-to-r from-[#ed1c2b] to-[#2d8cff] px-3 text-[12px] font-semibold text-white shadow-lg hover:brightness-110 disabled:opacity-40 cursor-pointer"
+      >
+        <Wand2 className="h-4 w-4" /> 1-Click Auto Viral Edit
+      </button>
+
+      {/* Core Auto Tools Grid */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          disabled={!hasSelected || transcribing}
+          onClick={onAutoCaptions}
+          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+        >
+          <Captions className="h-3.5 w-3.5 shrink-0 text-[#38bdf8]" />
+          <span>{transcribing ? "Transcribing…" : "Auto Captions"}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!hasSelected}
+          onClick={onAutoCutout}
+          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+        >
+          <Layers className="h-3.5 w-3.5 shrink-0 text-[#a855f7]" />
+          <span>Auto Cutout BG</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!hasSelected}
+          onClick={onAutoColorEnhance}
+          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+        >
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#facc15]" />
+          <span>Auto Color</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!hasSelected}
+          onClick={onAutoVelocity}
+          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+        >
+          <Activity className="h-3.5 w-3.5 shrink-0 text-[#fb7185]" />
+          <span>Auto Velocity</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!hasClips}
+          onClick={onAutoDynamicZoom}
+          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+        >
+          <Film className="h-3.5 w-3.5 shrink-0 text-[#34d399]" />
+          <span>Auto Zoom Cut</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={!hasSelected || analyzingScenes}
+          onClick={onAutoSceneSplit}
+          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+        >
+          <Scissors className="h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
+          <span>{analyzingScenes ? "Scanning…" : "Auto Scene Cut"}</span>
+        </button>
+      </div>
+
+      {hasCaptions && (
+        <button
+          type="button"
+          onClick={onSplitViralCaptions}
+          className="flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#364459] bg-[#172334] text-[10.5px] font-medium text-[#b9d9ff] hover:bg-[#1f314a] cursor-pointer"
+        >
+          <Captions className="h-3 w-3" /> Auto-Split Captions into Viral 3-Word Chunks
+        </button>
+      )}
+
+      {/* Auto Beat Sync */}
+      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
+            <AudioWaveform className="h-3.5 w-3.5 text-[#38bdf8]" /> Auto Beat Sync
+          </span>
+          {beatCount > 0 && (
+            <span className="font-mono text-[9.5px] text-[#4ade80]">
+              {beatCount} beats{estimatedBpm ? ` · ~${estimatedBpm} BPM` : ""}
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            disabled={!hasClips || analyzingBeats}
+            onClick={onAutoBeatDetect}
+            className="h-7 rounded border border-[#3a4b62] bg-[#1d2c3f] text-[10.5px] font-medium text-white hover:bg-[#263b54] disabled:opacity-40 cursor-pointer"
+          >
+            {analyzingBeats ? "Detecting…" : "Auto Generate Beats"}
+          </button>
+          <button
+            type="button"
+            disabled={!hasSelected || beatCount === 0}
+            onClick={onAutoCutToBeats}
+            className="h-7 rounded bg-[#b83b44] text-[10.5px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
+          >
+            Auto Cut to Beats
+          </button>
+        </div>
+      </div>
+
+      {/* Auto Reframe */}
+      <div className="space-y-1.5 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
+          <Crop className="h-3.5 w-3.5 text-[#f59e0b]" /> Auto Reframe (Subject Center + Blur Fill)
+        </div>
+        <div className="grid grid-cols-4 gap-1">
+          {(
+            [
+              ["9:16", "9:16 TikTok"],
+              ["4:5", "4:5 IG"],
+              ["1:1", "1:1 Sq"],
+              ["16:9", "16:9 YT"]
+            ] as Array<[AspectRatio, string]>
+          ).map(([ar, label]) => (
+            <button
+              key={ar}
+              type="button"
+              disabled={!hasSelected}
+              onClick={() => onAutoReframe(ar)}
+              className="rounded border border-[#343f52] bg-[#141923] py-1 text-[9.5px] font-medium text-[#d8dfe9] hover:border-[#2d8cff] hover:text-white disabled:opacity-40 cursor-pointer"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Auto Voice Enhance + Voice Changer */}
+      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
+            <Mic className="h-3.5 w-3.5 text-[#34d399]" /> Auto Voice &amp; Voice FX
+          </span>
+          <button
+            type="button"
+            disabled={!hasSelected}
+            onClick={onAutoVoiceEnhance}
+            className="rounded bg-[#1e4633] px-2 py-0.5 text-[9.5px] font-medium text-[#86efac] hover:bg-[#255940] disabled:opacity-40 cursor-pointer"
+          >
+            Auto Enhance
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {CAPCUT_VOICE_EFFECTS.map(ve => (
+            <button
+              key={ve.id}
+              type="button"
+              disabled={!hasSelected}
+              onClick={() => onSelectVoiceEffect(ve.id)}
+              title={ve.desc}
+              className={`truncate rounded border px-1.5 py-1 text-[9.5px] cursor-pointer disabled:opacity-40 ${
+                voiceEffect === ve.id
+                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                  : "border-[#2d3645] bg-[#141923] text-[#adb6c4] hover:text-white"
+              }`}
+            >
+              {ve.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-[10px] text-[#b4bcc9]">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={reduceNoise}
+              disabled={!hasSelected}
+              onChange={e => onToggleReduceNoise(e.target.checked)}
+              className="accent-[#2d8cff]"
+            />
+            <span>Reduce Noise</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={normalizeLoudness}
+              disabled={!hasSelected}
+              onChange={e => onToggleNormalize(e.target.checked)}
+              className="accent-[#2d8cff]"
+            />
+            <Volume2 className="h-3 w-3 text-[#7f8a9c]" />
+            <span>Auto Loudness</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
