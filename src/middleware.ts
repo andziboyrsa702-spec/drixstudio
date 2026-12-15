@@ -6,7 +6,9 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.port === "4001") {
     forwardedHeaders.set("x-drix-site-mode", "marketing");
     forwardedHeaders.delete("x-drix-app-mode");
-  } else if (request.nextUrl.port === "4000") {
+  } else if (request.nextUrl.port) {
+    // Any explicitly ported local dev server is a desktop workspace, including
+    // Electron's fallback ports when the default 4000 port is already occupied.
     forwardedHeaders.delete("x-drix-site-mode");
     forwardedHeaders.set("x-drix-app-mode", "desktop");
   } else {
