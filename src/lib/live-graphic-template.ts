@@ -3,6 +3,8 @@ export type LiveGraphicVariant = "lower-third" | "full-screen" | "scoreboard" | 
 export type LiveGraphicCategory = "Church" | "News" | "Sports" | "Podcast" | "Corporate" | "Events" | "Social";
 export type LiveGraphicStylePreset = "broadcast" | "editorial" | "glass" | "minimal" | "sport";
 export type LiveGraphicAspectRatio = "16:9" | "9:16" | "4:5" | "1:1";
+export type LiveGraphicPhotoFilter = "none" | "cinematic" | "warm" | "editorial-bw" | "vivid" | "moody";
+export type LiveGraphicMood = "editorial-light" | "dark-cinema" | "broadcast-overlay" | "photo-poster";
 
 export type LiveGraphicArchetype =
   | "broadcast-desk"
@@ -18,12 +20,20 @@ export type LiveGraphicArchetype =
   | "social-quote"
   | "qa-spotlight"
   | "schedule-agenda"
-  | "youtube-impact";
+  | "youtube-impact"
+  | "split-editorial"
+  | "arch-poster"
+  | "podcast-cover"
+  | "swiss-poster"
+  | "story-spotlight"
+  | "movie-poster";
 
 export type LiveGraphicCustomLayerKind =
   | "text"
+  | "image"
   | "pill"
   | "rect"
+  | "circle"
   | "accent-bar"
   | "divider"
   | "live-badge";
@@ -39,8 +49,15 @@ export type LiveGraphicCustomLayer = {
   text: string;
   fontSize: number;
   fontWeight: number;
+  fontFamily?: string;
   color: string;
   background: string;
+  strokeColor?: string;
+  strokeWidth?: number;
+  shadow?: boolean;
+  uppercase?: boolean;
+  imageSrc?: string;
+  imageShape?: "rect" | "rounded" | "circle" | "arch";
   opacity: number;
   borderRadius: number;
   align: "left" | "center" | "right";
@@ -54,6 +71,7 @@ export type LiveGraphicTemplate = {
   name: string;
   category: LiveGraphicCategory;
   variant: LiveGraphicVariant;
+  mood?: LiveGraphicMood;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -72,8 +90,14 @@ export type LiveGraphicTemplate = {
   titleY: number;
   logoDataUrl?: string;
   backgroundImageDataUrl?: string;
+  featureImageDataUrl?: string;
   backgroundScrimOpacity?: number;
+  photoFilter?: LiveGraphicPhotoFilter;
+  photoBrightness?: number;
+  photoContrast?: number;
+  photoBlur?: number;
   fontFamily?: string;
+  bodyFontFamily?: string;
   animation: LiveGraphicAnimation;
   animationDurationMs: number;
   aspectRatio?: LiveGraphicAspectRatio;
@@ -106,17 +130,63 @@ export type DesignerColorPalette = {
   muted: string;
 };
 
+export type StudioTemplatePhoto = {
+  id: string;
+  name: string;
+  category: string;
+  src: string;
+  orientation: "landscape" | "portrait";
+};
+
+export type TemplateFontOption = {
+  id: string;
+  label: string;
+  value: string;
+  cssVar?: string;
+  fallback: string;
+  styleNote: string;
+};
+
+/** Curated self-hosted Google Display & Editorial fonts loaded via next/font/google in RootLayout */
+export const TEMPLATE_FONT_FAMILIES: TemplateFontOption[] = [
+  { id: "playfair", label: "Playfair Display (Luxury Serif)", value: "Playfair Display, Georgia, serif", cssVar: "--font-playfair", fallback: "Georgia, 'Times New Roman', serif", styleNote: "Vogue · Editorial · Gala" },
+  { id: "cormorant", label: "Cormorant Garamond (Fine Art)", value: "Cormorant Garamond, Georgia, serif", cssVar: "--font-cormorant", fallback: "Georgia, 'Times New Roman', serif", styleNote: "Worship · Kinfolk · Quotes" },
+  { id: "bebas", label: "Bebas Neue (Impact Condensed)", value: "Bebas Neue, Impact, sans-serif", cssVar: "--font-bebas", fallback: "Impact, 'Arial Narrow', sans-serif", styleNote: "Sports · YouTube · Posters" },
+  { id: "oswald", label: "Oswald (Broadcast Pro)", value: "Oswald, 'Arial Narrow', sans-serif", cssVar: "--font-oswald", fallback: "'Arial Narrow', Arial, sans-serif", styleNote: "News · Scorebugs · Headlines" },
+  { id: "syne", label: "Syne (Creative Display)", value: "Syne, Inter, sans-serif", cssVar: "--font-syne", fallback: "Inter, 'Segoe UI', sans-serif", styleNote: "Podcast · Music · Modern" },
+  { id: "montserrat", label: "Montserrat (Agency Sans)", value: "Montserrat, Inter, sans-serif", cssVar: "--font-montserrat", fallback: "Inter, 'Segoe UI', sans-serif", styleNote: "Corporate · Brand · Social" },
+  { id: "space", label: "Space Grotesk (Tech Modern)", value: "Space Grotesk, Inter, sans-serif", cssVar: "--font-space", fallback: "Inter, 'Segoe UI', sans-serif", styleNote: "Keynote · Tech · Esports" },
+  { id: "inter", label: "Inter / Helvetica Pro", value: "Inter, system-ui, sans-serif", fallback: "Inter, system-ui, Arial, sans-serif", styleNote: "Clean · Broadcast · UI" },
+  { id: "ibm-mono", label: "IBM Plex Mono (Studio Clock)", value: "IBM Plex Mono, Consolas, monospace", cssVar: "--font-ibm-mono", fallback: "Consolas, monospace", styleNote: "Timecode · Stats · Clocks" }
+];
+
+/** Built-in curated high-resolution studio photography library (local zero-latency assets in /public/templates/photos) */
+export const STUDIO_TEMPLATE_PHOTOS: StudioTemplatePhoto[] = [
+  { id: "luxury-travertine", name: "Sunlit Travertine & Olive", category: "Editorial", src: "/templates/photos/luxury-travertine.jpg", orientation: "landscape" },
+  { id: "editorial-ceramic", name: "Kinfolk Ceramic & Plinth", category: "Editorial", src: "/templates/photos/editorial-ceramic.jpg", orientation: "portrait" },
+  { id: "terracotta-arch", name: "Terracotta Studio Arch", category: "Social", src: "/templates/photos/terracotta-arch.jpg", orientation: "portrait" },
+  { id: "speaker-portrait", name: "Studio Host Portrait", category: "Podcast", src: "/templates/photos/speaker-portrait.jpg", orientation: "portrait" },
+  { id: "podcast-studio", name: "Walnut Broadcast Mic Desk", category: "Podcast", src: "/templates/photos/podcast-studio.jpg", orientation: "landscape" },
+  { id: "worship-sanctuary", name: "Golden Sanctuary Light", category: "Church", src: "/templates/photos/worship-sanctuary.jpg", orientation: "landscape" },
+  { id: "stadium-lights", name: "Night Stadium Floodlights", category: "Sports", src: "/templates/photos/stadium-lights.jpg", orientation: "landscape" },
+  { id: "arena-basketball", name: "Championship Hardwood Arena", category: "Sports", src: "/templates/photos/arena-basketball.jpg", orientation: "landscape" },
+  { id: "concert-stage", name: "Festival Main Stage Beams", category: "Events", src: "/templates/photos/concert-stage.jpg", orientation: "landscape" },
+  { id: "creator-cinema", name: "Cinema Camera Studio Desk", category: "Social", src: "/templates/photos/creator-cinema.jpg", orientation: "landscape" }
+];
+
 export const DESIGNER_COLOR_PALETTES: DesignerColorPalette[] = [
-  { id: "signal-crimson", name: "Signal Broadcast", accent: "#ed1c2b", accentSecondary: "#2d8cff", background: "#0b0e14", foreground: "#ffffff", muted: "#b7c1d1" },
-  { id: "obsidian-gold", name: "Obsidian & Gold", accent: "#d8b163", accentSecondary: "#8a6227", background: "#0e0f14", foreground: "#fffbf2", muted: "#d2cab8" },
-  { id: "midnight-cobalt", name: "Midnight Network", accent: "#2563eb", accentSecondary: "#06b6d4", background: "#08101e", foreground: "#f8fafc", muted: "#9db4d2" },
-  { id: "emerald-pitch", name: "Stadium Emerald", accent: "#10b981", accentSecondary: "#f59e0b", background: "#071310", foreground: "#ffffff", muted: "#b5d6c9" },
-  { id: "studio-terracotta", name: "Warm Podcast", accent: "#f97316", accentSecondary: "#fbbf24", background: "#141013", foreground: "#ffffff", muted: "#d5c6be" },
-  { id: "arctic-editorial", name: "Swiss Ivory & Ink", accent: "#e11d48", accentSecondary: "#0f172a", background: "#f4f1ea", foreground: "#111318", muted: "#4b5563" },
-  { id: "arena-electric", name: "Arena Hyper", accent: "#f43f5e", accentSecondary: "#3b82f6", background: "#0c0a16", foreground: "#ffffff", muted: "#c7c3dc" },
-  { id: "forest-luxury", name: "Emerald Velvet", accent: "#d4af37", accentSecondary: "#34d399", background: "#0a1612", foreground: "#faf8f2", muted: "#b7c9c0" },
-  { id: "cinema-amber", name: "Cinema Teal & Amber", accent: "#f59e0b", accentSecondary: "#0ea5e9", background: "#0c1317", foreground: "#f8fafc", muted: "#aebfc9" },
-  { id: "monochrome-pro", name: "Apple Graphite", accent: "#ffffff", accentSecondary: "#64748b", background: "#0c0d10", foreground: "#f8fafc", muted: "#9aa3b2" }
+  { id: "kinfolk-ivory", name: "Kinfolk Linen & Ink", accent: "#b85d3b", accentSecondary: "#6e7c68", background: "#f5f0e7", foreground: "#1b1815", muted: "#5c544b" },
+  { id: "vogue-cream", name: "Vogue Sand & Espresso", accent: "#8c5a3c", accentSecondary: "#2c241e", background: "#f7f3ec", foreground: "#1c1714", muted: "#685c52" },
+  { id: "sage-editorial", name: "Botanical Sage & Cream", accent: "#2d5a47", accentSecondary: "#c4944d", background: "#eff2ec", foreground: "#14221c", muted: "#4d6157" },
+  { id: "swiss-cobalt", name: "Swiss Paper & Cobalt", accent: "#1d4ed8", accentSecondary: "#e11d48", background: "#f4f5f7", foreground: "#0e1320", muted: "#4b5563" },
+  { id: "obsidian-gold", name: "Sanctuary Obsidian Gold", accent: "#d8b163", accentSecondary: "#8a6227", background: "#0e0f14", foreground: "#fffbf2", muted: "#d2cab8" },
+  { id: "signal-crimson", name: "Signal Broadcast Red", accent: "#ed1c2b", accentSecondary: "#2d8cff", background: "#0b0e14", foreground: "#ffffff", muted: "#b7c1d1" },
+  { id: "studio-terracotta", name: "Warm Podcast Amber", accent: "#f97316", accentSecondary: "#fbbf24", background: "#141013", foreground: "#ffffff", muted: "#d5c6be" },
+  { id: "emerald-pitch", name: "Stadium Emerald & Gold", accent: "#10b981", accentSecondary: "#f59e0b", background: "#071310", foreground: "#ffffff", muted: "#b5d6c9" },
+  { id: "midnight-cobalt", name: "Midnight Network Blue", accent: "#2563eb", accentSecondary: "#06b6d4", background: "#08101e", foreground: "#f8fafc", muted: "#9db4d2" },
+  { id: "velvet-burgundy", name: "Velvet Wine & Champagne", accent: "#e5c07b", accentSecondary: "#b84a62", background: "#1c0e14", foreground: "#fdf7ef", muted: "#d8c4c9" },
+  { id: "arena-electric", name: "Arena Electric Hyper", accent: "#f43f5e", accentSecondary: "#3b82f6", background: "#0c0a16", foreground: "#ffffff", muted: "#c7c3dc" },
+  { id: "monochrome-pro", name: "Apple Studio Graphite", accent: "#ffffff", accentSecondary: "#64748b", background: "#0c0d10", foreground: "#f8fafc", muted: "#9aa3b2" }
 ];
 
 export function getAspectDimensions(ratio?: LiveGraphicAspectRatio): { width: number; height: number } {
@@ -131,6 +201,8 @@ const variants = new Set<LiveGraphicVariant>(["lower-third", "full-screen", "sco
 const categories = new Set<LiveGraphicCategory>(["Church", "News", "Sports", "Podcast", "Corporate", "Events", "Social"]);
 const stylePresets = new Set<LiveGraphicStylePreset>(["broadcast", "editorial", "glass", "minimal", "sport"]);
 const aspectRatios = new Set<LiveGraphicAspectRatio>(["16:9", "9:16", "4:5", "1:1"]);
+const photoFilters = new Set<LiveGraphicPhotoFilter>(["none", "cinematic", "warm", "editorial-bw", "vivid", "moody"]);
+const moods = new Set<LiveGraphicMood>(["editorial-light", "dark-cinema", "broadcast-overlay", "photo-poster"]);
 const archetypes = new Set<LiveGraphicArchetype>([
   "broadcast-desk",
   "editorial-magazine",
@@ -145,17 +217,26 @@ const archetypes = new Set<LiveGraphicArchetype>([
   "social-quote",
   "qa-spotlight",
   "schedule-agenda",
-  "youtube-impact"
+  "youtube-impact",
+  "split-editorial",
+  "arch-poster",
+  "podcast-cover",
+  "swiss-poster",
+  "story-spotlight",
+  "movie-poster"
 ]);
-const layerKinds = new Set<LiveGraphicCustomLayerKind>(["text", "pill", "rect", "accent-bar", "divider", "live-badge"]);
+const layerKinds = new Set<LiveGraphicCustomLayerKind>(["text", "image", "pill", "rect", "circle", "accent-bar", "divider", "live-badge"]);
 const layerAligns = new Set<"left" | "center" | "right">(["left", "center", "right"]);
+const imageShapes = new Set(["rect", "rounded", "circle", "arch"]);
 const hex = /^#[0-9a-f]{6}$/i;
 
 function isSafeImageSrc(value: unknown): boolean {
   return (
     typeof value === "string" &&
     value.length <= 1_800_000 &&
-    (/^data:image\/(png|jpeg|webp);base64,/i.test(value) || /^https:\/\//i.test(value))
+    (/^data:image\/(png|jpeg|webp);base64,/i.test(value) ||
+      /^https:\/\//i.test(value) ||
+      /^\/templates\/photos\/[a-z0-9-]+\.(jpg|jpeg|png|webp)$/i.test(value))
   );
 }
 
@@ -172,8 +253,15 @@ function isValidCustomLayer(value: unknown): value is LiveGraphicCustomLayer {
   if (typeof layer.text !== "string" || layer.text.length > 260) return false;
   if (typeof layer.fontSize !== "number" || !Number.isFinite(layer.fontSize) || layer.fontSize < 10 || layer.fontSize > 260) return false;
   if (typeof layer.fontWeight !== "number" || !Number.isFinite(layer.fontWeight) || layer.fontWeight < 300 || layer.fontWeight > 900) return false;
+  if (typeof layer.fontFamily !== "undefined" && (typeof layer.fontFamily !== "string" || layer.fontFamily.length > 120)) return false;
   if (typeof layer.color !== "string" || !hex.test(layer.color)) return false;
   if (typeof layer.background !== "string" || !hex.test(layer.background)) return false;
+  if (typeof layer.strokeColor !== "undefined" && (typeof layer.strokeColor !== "string" || !hex.test(layer.strokeColor))) return false;
+  if (typeof layer.strokeWidth !== "undefined" && (typeof layer.strokeWidth !== "number" || layer.strokeWidth < 0 || layer.strokeWidth > 24)) return false;
+  if (typeof layer.shadow !== "undefined" && typeof layer.shadow !== "boolean") return false;
+  if (typeof layer.uppercase !== "undefined" && typeof layer.uppercase !== "boolean") return false;
+  if (typeof layer.imageSrc !== "undefined" && !isSafeImageSrc(layer.imageSrc)) return false;
+  if (typeof layer.imageShape !== "undefined" && !imageShapes.has(layer.imageShape as string)) return false;
   if (typeof layer.opacity !== "number" || !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 100) return false;
   if (typeof layer.borderRadius !== "number" || !Number.isFinite(layer.borderRadius) || layer.borderRadius < 0 || layer.borderRadius > 999) return false;
   if (!layerAligns.has(layer.align as "left" | "center" | "right")) return false;
@@ -191,15 +279,22 @@ export function validateLiveGraphicTemplate(value: unknown): value is LiveGraphi
   if (!animations.has(item.animation as LiveGraphicAnimation)) return false;
   if (![item.accent, item.background, item.foreground, item.muted].every(color => typeof color === "string" && hex.test(color))) return false;
   if (typeof item.accentSecondary !== "undefined" && (typeof item.accentSecondary !== "string" || !hex.test(item.accentSecondary))) return false;
+  if (typeof item.mood !== "undefined" && !moods.has(item.mood as LiveGraphicMood)) return false;
   if (typeof item.showLogo !== "boolean" || typeof item.showEyebrow !== "boolean" || typeof item.showSubtitle !== "boolean" || typeof item.showTicker !== "boolean") return false;
   if (typeof item.tickerText !== "string" || item.tickerText.length > 260) return false;
   if (typeof item.titleScale !== "number" || item.titleScale < 50 || item.titleScale > 150) return false;
   if (typeof item.titleY !== "number" || item.titleY < 250 || item.titleY > 1500) return false;
   if (typeof item.animationDurationMs !== "number" || item.animationDurationMs < 150 || item.animationDurationMs > 5000) return false;
   if (typeof item.fontFamily !== "undefined" && (typeof item.fontFamily !== "string" || item.fontFamily.length > 120)) return false;
+  if (typeof item.bodyFontFamily !== "undefined" && (typeof item.bodyFontFamily !== "string" || item.bodyFontFamily.length > 120)) return false;
   if (typeof item.logoDataUrl !== "undefined" && (!isSafeImageSrc(item.logoDataUrl) || (item.logoDataUrl as string).length > 950_000)) return false;
   if (typeof item.backgroundImageDataUrl !== "undefined" && !isSafeImageSrc(item.backgroundImageDataUrl)) return false;
+  if (typeof item.featureImageDataUrl !== "undefined" && !isSafeImageSrc(item.featureImageDataUrl)) return false;
   if (typeof item.backgroundScrimOpacity !== "undefined" && (typeof item.backgroundScrimOpacity !== "number" || item.backgroundScrimOpacity < 0 || item.backgroundScrimOpacity > 95)) return false;
+  if (typeof item.photoFilter !== "undefined" && !photoFilters.has(item.photoFilter as LiveGraphicPhotoFilter)) return false;
+  if (typeof item.photoBrightness !== "undefined" && (typeof item.photoBrightness !== "number" || item.photoBrightness < 40 || item.photoBrightness > 160)) return false;
+  if (typeof item.photoContrast !== "undefined" && (typeof item.photoContrast !== "number" || item.photoContrast < 40 || item.photoContrast > 160)) return false;
+  if (typeof item.photoBlur !== "undefined" && (typeof item.photoBlur !== "number" || item.photoBlur < 0 || item.photoBlur > 24)) return false;
   if (typeof item.aspectRatio !== "undefined" && !aspectRatios.has(item.aspectRatio as LiveGraphicAspectRatio)) return false;
   if (typeof item.stylePreset !== "undefined" && !stylePresets.has(item.stylePreset as LiveGraphicStylePreset)) return false;
   if (typeof item.archetype !== "undefined" && !archetypes.has(item.archetype as LiveGraphicArchetype)) return false;
@@ -228,16 +323,229 @@ export function parseLiveGraphicTemplate(source: string): LiveGraphicTemplate {
   return candidate;
 }
 
-/** 32 Art-Directed Studio Broadcast, Worship, Sports, Podcast, Corporate, Event & Social Live Templates */
+/** 36 Art-Directed Canva Pro & Adobe Essential Graphics Live Templates */
 export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
+  // ── FLAGSHIP SHOWCASE ROW (Diverse Light Luxury, Photo Cover, Worship, Sports, Podcast, YouTube) ──
+  {
+    schemaVersion: 1,
+    id: "editorial-kinfolk-split",
+    name: "Kinfolk Sunlit Editorial Launch",
+    category: "Corporate",
+    variant: "full-screen",
+    archetype: "split-editorial",
+    mood: "editorial-light",
+    stylePreset: "editorial",
+    badgeText: "NEW COLLECTION",
+    eyebrow: "SPRING STUDIO JOURNAL · ISSUE 04",
+    title: "Crafted for Modern Storytellers",
+    subtitle: "Minimalist visual identity, warm acoustic spaces, and timeless broadcast production.",
+    brandLabel: "ATELIER DRIX",
+    accent: "#b85d3b",
+    accentSecondary: "#6e7c68",
+    background: "#f5f0e7",
+    foreground: "#1b1815",
+    muted: "#5f574e",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    featureImageDataUrl: "/templates/photos/editorial-ceramic.jpg",
+    photoFilter: "warm",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 100,
+    titleY: 540,
+    animation: "fade",
+    animationDurationMs: 700
+  },
+  {
+    schemaVersion: 1,
+    id: "podcast-guest-portrait-cover",
+    name: "Executive Podcast Guest Cover (Portrait Frame)",
+    category: "Podcast",
+    variant: "podcast",
+    archetype: "podcast-cover",
+    mood: "photo-poster",
+    stylePreset: "editorial",
+    badgeText: "EPISODE 048",
+    eyebrow: "THE CREATIVE LEADERSHIP PODCAST",
+    title: "BUILDING MEDIA THAT LASTS",
+    subtitle: "Featuring Marcus Ndlovu  ·  Executive Producer & Founder",
+    brandLabel: "THE DRIX SHOW",
+    accent: "#f59e0b",
+    accentSecondary: "#ea580c",
+    background: "#0f0d0c",
+    foreground: "#fffaf2",
+    muted: "#d7cbbd",
+    fontFamily: "Syne, Inter, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/podcast-studio.jpg",
+    featureImageDataUrl: "/templates/photos/speaker-portrait.jpg",
+    backgroundScrimOpacity: 58,
+    photoFilter: "cinematic",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "NEW EPISODES EVERY THURSDAY ON YOUTUBE, SPOTIFY & APPLE PODCASTS",
+    titleScale: 98,
+    titleY: 540,
+    animation: "slide-up",
+    animationDurationMs: 620
+  },
+  {
+    schemaVersion: 1,
+    id: "church-worship",
+    name: "Sunday Worship Sanctuary Welcome",
+    category: "Church",
+    variant: "church",
+    archetype: "worship-cinematic",
+    mood: "photo-poster",
+    stylePreset: "editorial",
+    badgeText: "SUNDAY EXPERIENCE",
+    eyebrow: "WELCOME HOME · LIVE WORSHIP",
+    title: "GRACE & PRESENCE",
+    subtitle: "09:00 & 11:00 Services  ·  In-Person & Livestream Worldwide",
+    brandLabel: "GRACE CATHEDRAL",
+    accent: "#e2be76",
+    accentSecondary: "#9b7332",
+    background: "#120f0b",
+    foreground: "#fffaf0",
+    muted: "#e2d6c3",
+    fontFamily: "Cormorant Garamond, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/worship-sanctuary.jpg",
+    backgroundScrimOpacity: 44,
+    photoFilter: "warm",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "WELCOME TO SUNDAY WORSHIP · PRAYER ROOM OPEN · MIDWEEK ENCOUNTER WEDNESDAY 19:00",
+    titleScale: 108,
+    titleY: 520,
+    animation: "fade",
+    animationDurationMs: 900
+  },
+  {
+    schemaVersion: 1,
+    id: "sports-matchup-vs",
+    name: "Champions Night Stadium Matchday Poster",
+    category: "Sports",
+    variant: "full-screen",
+    archetype: "sports-versus",
+    mood: "photo-poster",
+    stylePreset: "sport",
+    badgeText: "LIVE TONIGHT",
+    eyebrow: "CHAMPIONSHIP FINAL · LIVE BROADCAST",
+    title: "CITY UTD VS ROVERS",
+    subtitle: "SATURDAY 20:00 CAT  ·  NATIONAL ARENA  ·  4K HDR FEED",
+    brandLabel: "DRIX SPORTS",
+    accent: "#ef4444",
+    accentSecondary: "#2563eb",
+    background: "#070b12",
+    foreground: "#ffffff",
+    muted: "#dce5f2",
+    fontFamily: "Bebas Neue, Impact, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/stadium-lights.jpg",
+    backgroundScrimOpacity: 48,
+    photoFilter: "vivid",
+    homeTeam: "CITY UNITED",
+    awayTeam: "METRO ROVERS",
+    homeScore: 0,
+    awayScore: 0,
+    matchClock: "KICKOFF 20:00",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 108,
+    titleY: 540,
+    animation: "zoom",
+    animationDurationMs: 500
+  },
+  {
+    schemaVersion: 1,
+    id: "social-youtube-impact",
+    name: "YouTube Cinema Filmmaker Cover",
+    category: "Social",
+    variant: "full-screen",
+    archetype: "youtube-impact",
+    mood: "photo-poster",
+    stylePreset: "sport",
+    badgeText: "4K STUDIO GUIDE",
+    eyebrow: "COMPLETE WORKFLOW BREAKDOWN",
+    title: "EDIT LIKE A PRO IN 10 MINS",
+    subtitle: "Color Grading · Broadcast Vocals · Multi-Cam Switching",
+    brandLabel: "DRIX CREATORS",
+    accent: "#f59e0b",
+    accentSecondary: "#ed1c2b",
+    background: "#0a0b10",
+    foreground: "#ffffff",
+    muted: "#e2e6ed",
+    fontFamily: "Bebas Neue, Impact, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/creator-cinema.jpg",
+    backgroundScrimOpacity: 28,
+    photoFilter: "cinematic",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 108,
+    titleY: 540,
+    animation: "zoom",
+    animationDurationMs: 450
+  },
+  {
+    schemaVersion: 1,
+    id: "social-arch-terracotta-reel",
+    name: "Sunlit Terracotta Vertical Story (9:16)",
+    category: "Social",
+    variant: "full-screen",
+    archetype: "story-spotlight",
+    aspectRatio: "9:16",
+    mood: "editorial-light",
+    stylePreset: "editorial",
+    badgeText: "NEW DROP",
+    eyebrow: "CREATIVE STUDIO · SEASON 04",
+    title: "The Art of Quiet Luxury",
+    subtitle: "Swipe up to explore our latest editorial film & sound design kit",
+    brandLabel: "@ATELIERDRIX",
+    accent: "#9c4727",
+    accentSecondary: "#c98b5b",
+    background: "#e7d4c0",
+    foreground: "#231914",
+    muted: "#584438",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/terracotta-arch.jpg",
+    backgroundScrimOpacity: 16,
+    photoFilter: "warm",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 104,
+    titleY: 540,
+    animation: "slide-up",
+    animationDurationMs: 560
+  },
+
   // ── NEWS & BROADCAST (5) ────────────────────────────────────────────────
   {
     schemaVersion: 1,
     id: "news-prime",
-    name: "Prime Breaking News Desk",
+    name: "Prime Breaking News Desk Lower-Third",
     category: "News",
     variant: "lower-third",
     archetype: "broadcast-desk",
+    mood: "broadcast-overlay",
     stylePreset: "broadcast",
     badgeText: "BREAKING",
     eyebrow: "LIVE STUDIO REPORT · JOHANNESBURG",
@@ -249,12 +557,14 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#0b0f17",
     foreground: "#ffffff",
     muted: "#c2ccd9",
+    fontFamily: "Oswald, 'Arial Narrow', sans-serif",
+    bodyFontFamily: "Inter, system-ui, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: true,
     tickerText: "BREAKING: MARKETS RALLY ON RATE DECISION  ·  LIVE PRESS BRIEFING AT 14:00 CAT  ·  FULL ANALYSIS ON DRIX NEWS 24",
-    titleScale: 100,
+    titleScale: 102,
     titleY: 755,
     animation: "slide-left",
     animationDurationMs: 520
@@ -266,6 +576,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "News",
     variant: "lower-third",
     archetype: "broadcast-desk",
+    mood: "broadcast-overlay",
     stylePreset: "editorial",
     badgeText: "MARKETS",
     eyebrow: "WALL STREET & JSE CLOSING BELL",
@@ -277,6 +588,8 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#07101f",
     foreground: "#f8fafc",
     muted: "#9bb3d1",
+    fontFamily: "Space Grotesk, Inter, sans-serif",
+    bodyFontFamily: "Inter, system-ui, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -290,10 +603,11 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   {
     schemaVersion: 1,
     id: "news-special-report",
-    name: "Special Report Full-Screen Opener",
+    name: "Swiss Special Report Opener",
     category: "News",
     variant: "full-screen",
-    archetype: "editorial-magazine",
+    archetype: "swiss-poster",
+    mood: "dark-cinema",
     stylePreset: "broadcast",
     badgeText: "SPECIAL REPORT",
     eyebrow: "DEVELOPING STORY · LIVE NETWORK COVERAGE",
@@ -301,16 +615,20 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     subtitle: "Real-time results, regional projections & studio panel analysis",
     brandLabel: "DRIX NETWORK",
     accent: "#dc2626",
-    accentSecondary: "#1d4ed8",
+    accentSecondary: "#2563eb",
     background: "#0b0d14",
     foreground: "#ffffff",
     muted: "#c6ceda",
+    fontFamily: "Bebas Neue, Impact, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    featureImageDataUrl: "/templates/photos/speaker-portrait.jpg",
+    photoFilter: "cinematic",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: true,
     tickerText: "POLLS CLOSING ACROSS KEY PROVINCES  ·  LIVE RESULTS DESK STANDING BY  ·  DRIX NETWORK COVERAGE",
-    titleScale: 100,
+    titleScale: 108,
     titleY: 540,
     animation: "zoom",
     animationDurationMs: 550
@@ -322,6 +640,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "News",
     variant: "lower-third",
     archetype: "broadcast-desk",
+    mood: "broadcast-overlay",
     stylePreset: "minimal",
     badgeText: "LIVE VIA SAT",
     eyebrow: "CAPE TOWN PARLIAMENT · ON LOCATION",
@@ -333,12 +652,14 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#0a111a",
     foreground: "#ffffff",
     muted: "#adc3d9",
+    fontFamily: "Montserrat, Inter, sans-serif",
+    bodyFontFamily: "Inter, system-ui, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: false,
     tickerText: "",
-    titleScale: 102,
+    titleScale: 100,
     titleY: 765,
     animation: "slide-left",
     animationDurationMs: 480
@@ -350,6 +671,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "News",
     variant: "full-screen",
     archetype: "schedule-agenda",
+    mood: "dark-cinema",
     stylePreset: "broadcast",
     badgeText: "TONIGHT AT 19:00",
     eyebrow: "DRIX EVENING EDITION · TOP STORIES",
@@ -361,46 +683,57 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#0b0e15",
     foreground: "#ffffff",
     muted: "#b5bfd0",
+    fontFamily: "Oswald, 'Arial Narrow', sans-serif",
+    bodyFontFamily: "Inter, system-ui, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/creator-cinema.jpg",
+    backgroundScrimOpacity: 74,
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: true,
     tickerText: "COMING UP ON THE EVENING EDITION  ·  SEND YOUR REPORTS TO NEWS@DRIXSTUDIO.COM",
-    titleScale: 96,
+    titleScale: 100,
     titleY: 420,
     animation: "fade",
     animationDurationMs: 650
   },
 
-  // ── CHURCH & MINISTRY (5) ───────────────────────────────────────────────
+  // ── CHURCH & MINISTRY (5 more) ──────────────────────────────────────────
   {
     schemaVersion: 1,
-    id: "church-worship",
-    name: "Sunday Worship Cinematic Welcome",
+    id: "church-arch-sunday-flyer",
+    name: "Sunday Gathering Travertine Arch Poster (4:5)",
     category: "Church",
     variant: "church",
-    archetype: "worship-cinematic",
+    archetype: "arch-poster",
+    aspectRatio: "4:5",
+    mood: "editorial-light",
     stylePreset: "editorial",
-    badgeText: "SUNDAY EXPERIENCE",
-    eyebrow: "WELCOME HOME · LIVE WORSHIP",
-    title: "GRACE & PRESENCE",
-    subtitle: "09:00 & 11:00 Services  ·  In-Person & Livestream Worldwide",
-    brandLabel: "GRACE CATHEDRAL",
-    accent: "#d8b163",
-    accentSecondary: "#8f6929",
-    background: "#0d0e14",
-    foreground: "#fffaf0",
-    muted: "#d5cbb9",
-    fontFamily: "Georgia, 'Times New Roman', serif",
+    badgeText: "THIS SUNDAY · 09:00",
+    eyebrow: "NEW SERMON SERIES",
+    title: "Walk in the Light",
+    subtitle: "Grace Cathedral Sanctuary  ·  Live Worship & Teaching",
+    brandLabel: "GRACE CHURCH",
+    accent: "#9b6d38",
+    accentSecondary: "#6f5d47",
+    background: "#f4efe6",
+    foreground: "#1d1813",
+    muted: "#62574a",
+    fontFamily: "Cormorant Garamond, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/luxury-travertine.jpg",
+    featureImageDataUrl: "/templates/photos/worship-sanctuary.jpg",
+    backgroundScrimOpacity: 14,
+    photoFilter: "warm",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: false,
-    tickerText: "WELCOME TO SUNDAY WORSHIP · PRAYER ROOM OPEN · MIDWEEK ENCOUNTER WEDNESDAY 19:00",
-    titleScale: 100,
+    tickerText: "",
+    titleScale: 106,
     titleY: 540,
     animation: "fade",
-    animationDurationMs: 900
+    animationDurationMs: 800
   },
   {
     schemaVersion: 1,
@@ -409,6 +742,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Church",
     variant: "lower-third",
     archetype: "worship-lyrics",
+    mood: "broadcast-overlay",
     stylePreset: "minimal",
     badgeText: "WORSHIP",
     eyebrow: "GREAT ARE YOU LORD · BRIDGE",
@@ -420,7 +754,8 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#090a0f",
     foreground: "#ffffff",
     muted: "#e2dccf",
-    fontFamily: "Inter, system-ui, sans-serif",
+    fontFamily: "Montserrat, Inter, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
     showLogo: false,
     showEyebrow: true,
     showSubtitle: true,
@@ -434,28 +769,33 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   {
     schemaVersion: 1,
     id: "church-scripture",
-    name: "Scripture & Sermon Gold Frame",
+    name: "Sunlit Travertine Scripture Verse Card",
     category: "Church",
     variant: "full-screen",
-    archetype: "worship-cinematic",
+    archetype: "social-quote",
+    mood: "editorial-light",
     stylePreset: "editorial",
     badgeText: "PSALM 23:1–3",
-    eyebrow: "TODAY'S SCRIPTURE READING",
-    title: "The Lord Is My Shepherd",
-    subtitle: "He refreshes my soul. He guides me along the right paths for His name's sake.",
+    eyebrow: "SUNDAY SCRIPTURE MEDITATION",
+    title: "The Lord is my shepherd; I lack nothing. He refreshes my soul.",
+    subtitle: "PSALM 23:1–3  ·  GRACE CATHEDRAL",
     brandLabel: "SUNDAY MESSAGE",
-    accent: "#d4ab5f",
-    accentSecondary: "#9b7332",
-    background: "#13100b",
-    foreground: "#fffaf0",
-    muted: "#d9ceba",
-    fontFamily: "Georgia, 'Times New Roman', serif",
+    accent: "#9b6d38",
+    accentSecondary: "#6e7c68",
+    background: "#f5f0e7",
+    foreground: "#1e1915",
+    muted: "#5f564c",
+    fontFamily: "Cormorant Garamond, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/luxury-travertine.jpg",
+    backgroundScrimOpacity: 16,
+    photoFilter: "warm",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: false,
     tickerText: "",
-    titleScale: 94,
+    titleScale: 102,
     titleY: 540,
     animation: "fade",
     animationDurationMs: 850
@@ -467,6 +807,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Church",
     variant: "lower-third",
     archetype: "podcast-studio",
+    mood: "broadcast-overlay",
     stylePreset: "glass",
     badgeText: "SERMON",
     eyebrow: "SENIOR PASTOR · SUNDAY TEACHING",
@@ -478,6 +819,8 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#101116",
     foreground: "#fffdf7",
     muted: "#cec5b4",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -495,17 +838,23 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Church",
     variant: "full-screen",
     archetype: "schedule-agenda",
+    mood: "photo-poster",
     stylePreset: "editorial",
     badgeText: "THIS WEEK",
     eyebrow: "CHURCH LIFE & UPCOMING GATHERINGS",
     title: "WEEKLY SCHEDULE",
     subtitle: "SUN 09:00|Family Worship & Kids Church|WED 19:00|Prayer & Bible Study Night|FRI 18:30|Youth Encounter Live",
     brandLabel: "GRACE FELLOWSHIP",
-    accent: "#d8b163",
+    accent: "#e2be76",
     accentSecondary: "#34d399",
     background: "#0f1117",
     foreground: "#fffaf0",
     muted: "#cfc7b7",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/worship-sanctuary.jpg",
+    backgroundScrimOpacity: 66,
+    photoFilter: "warm",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -525,6 +874,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Sports",
     variant: "scoreboard",
     archetype: "sports-espn",
+    mood: "broadcast-overlay",
     stylePreset: "sport",
     badgeText: "LIVE",
     eyebrow: "PREMIER DIVISION · MATCHDAY 24",
@@ -536,6 +886,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#09111a",
     foreground: "#ffffff",
     muted: "#bfd0df",
+    fontFamily: "Oswald, 'Arial Narrow', sans-serif",
     homeTeam: "CITY UTD",
     awayTeam: "ROVERS",
     homeScore: 2,
@@ -553,11 +904,46 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   },
   {
     schemaVersion: 1,
+    id: "sports-basketball-finals-poster",
+    name: "Hardwood Basketball Finals Hype Poster",
+    category: "Sports",
+    variant: "full-screen",
+    archetype: "movie-poster",
+    mood: "photo-poster",
+    stylePreset: "sport",
+    badgeText: "GAME 7 TONIGHT",
+    eyebrow: "CHAMPIONSHIP FINALS · LIVE ON DRIX ARENA",
+    title: "CROWN THE CHAMPION",
+    subtitle: "LIONS VS TITANS  ·  TIP-OFF 20:30 CAT  ·  COURTSIDE 4K",
+    brandLabel: "HOOPS LIVE",
+    accent: "#f97316",
+    accentSecondary: "#f59e0b",
+    background: "#120c0a",
+    foreground: "#ffffff",
+    muted: "#ebd8c8",
+    fontFamily: "Bebas Neue, Impact, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/arena-basketball.jpg",
+    backgroundScrimOpacity: 36,
+    photoFilter: "cinematic",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 112,
+    titleY: 540,
+    animation: "zoom",
+    animationDurationMs: 480
+  },
+  {
+    schemaVersion: 1,
     id: "sports-basketball-bug",
-    name: "Arena Basketball Finals Scoreboard",
+    name: "Arena Basketball Live Scoreboard",
     category: "Sports",
     variant: "scoreboard",
     archetype: "sports-espn",
+    mood: "broadcast-overlay",
     stylePreset: "sport",
     badgeText: "Q4 · BONUS",
     eyebrow: "CHAMPIONSHIP FINALS · GAME 5",
@@ -569,6 +955,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#120c0a",
     foreground: "#ffffff",
     muted: "#dfd0c2",
+    fontFamily: "Oswald, 'Arial Narrow', sans-serif",
     homeTeam: "LIONS",
     awayTeam: "TITANS",
     homeScore: 98,
@@ -586,44 +973,12 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   },
   {
     schemaVersion: 1,
-    id: "sports-matchup-vs",
-    name: "Championship Matchup VS Promo Slate",
-    category: "Sports",
-    variant: "full-screen",
-    archetype: "sports-versus",
-    stylePreset: "sport",
-    badgeText: "LIVE TONIGHT",
-    eyebrow: "CUP FINAL · LIVE BROADCAST",
-    title: "CITY UTD VS ROVERS",
-    subtitle: "SATURDAY 20:00 CAT  ·  NATIONAL STADIUM",
-    brandLabel: "DRIX SPORTS",
-    accent: "#ef4444",
-    accentSecondary: "#2563eb",
-    background: "#090b12",
-    foreground: "#ffffff",
-    muted: "#cbd5e1",
-    homeTeam: "CITY UNITED",
-    awayTeam: "METRO ROVERS",
-    homeScore: 0,
-    awayScore: 0,
-    matchClock: "KICKOFF 20:00",
-    showLogo: true,
-    showEyebrow: true,
-    showSubtitle: true,
-    showTicker: false,
-    tickerText: "",
-    titleScale: 100,
-    titleY: 540,
-    animation: "zoom",
-    animationDurationMs: 500
-  },
-  {
-    schemaVersion: 1,
     id: "sports-player-stat",
     name: "Player Stat & MVP Spotlight Bar",
     category: "Sports",
     variant: "lower-third",
     archetype: "broadcast-desk",
+    mood: "broadcast-overlay",
     stylePreset: "sport",
     badgeText: "MAN OF THE MATCH",
     eyebrow: "FORWARD · #10 · CITY UNITED",
@@ -635,12 +990,13 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#08140f",
     foreground: "#ffffff",
     muted: "#b8d7c5",
+    fontFamily: "Oswald, 'Arial Narrow', sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: false,
     tickerText: "",
-    titleScale: 102,
+    titleScale: 104,
     titleY: 755,
     animation: "slide-left",
     animationDurationMs: 440
@@ -652,6 +1008,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Sports",
     variant: "scoreboard",
     archetype: "sports-espn",
+    mood: "broadcast-overlay",
     stylePreset: "sport",
     badgeText: "BO5 · MAP 3",
     eyebrow: "PRO SERIES GRAND FINALS",
@@ -663,6 +1020,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#0c0916",
     foreground: "#ffffff",
     muted: "#d2c7e3",
+    fontFamily: "Space Grotesk, Inter, sans-serif",
     homeTeam: "NOVA",
     awayTeam: "APEX",
     homeScore: 2,
@@ -679,7 +1037,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     animationDurationMs: 420
   },
 
-  // ── PODCAST & TALK SHOWS (5) ────────────────────────────────────────────
+  // ── PODCAST & TALK SHOWS (5 more) ───────────────────────────────────────
   {
     schemaVersion: 1,
     id: "podcast-guest",
@@ -687,6 +1045,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Podcast",
     variant: "podcast",
     archetype: "podcast-studio",
+    mood: "broadcast-overlay",
     stylePreset: "glass",
     badgeText: "EP. 048",
     eyebrow: "THE CREATOR CONVERSATION",
@@ -698,6 +1057,8 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#131017",
     foreground: "#ffffff",
     muted: "#d5c8c2",
+    fontFamily: "Syne, Inter, sans-serif",
+    featureImageDataUrl: "/templates/photos/speaker-portrait.jpg",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -715,6 +1076,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Podcast",
     variant: "podcast",
     archetype: "podcast-dual-frame",
+    mood: "broadcast-overlay",
     stylePreset: "glass",
     badgeText: "LIVE STUDIO",
     eyebrow: "HOST CAM  |  GUEST CAM",
@@ -726,6 +1088,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#0d1017",
     foreground: "#ffffff",
     muted: "#b9c3d4",
+    fontFamily: "Montserrat, Inter, sans-serif",
     homeTeam: "HOST · LISA",
     awayTeam: "GUEST · ALEX",
     showLogo: true,
@@ -745,6 +1108,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Podcast",
     variant: "lower-third",
     archetype: "qa-spotlight",
+    mood: "broadcast-overlay",
     stylePreset: "glass",
     badgeText: "VIEWER Q&A",
     eyebrow: "@LERATO_MEDIA · YOUTUBE LIVE CHAT",
@@ -756,6 +1120,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#0b121d",
     foreground: "#ffffff",
     muted: "#bdd4e6",
+    fontFamily: "Montserrat, Inter, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -769,10 +1134,11 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   {
     schemaVersion: 1,
     id: "podcast-chapter-slate",
-    name: "Editorial Podcast Chapter Divider",
+    name: "Walnut Studio Podcast Chapter Slate",
     category: "Podcast",
     variant: "full-screen",
     archetype: "editorial-magazine",
+    mood: "photo-poster",
     stylePreset: "editorial",
     badgeText: "CHAPTER 02",
     eyebrow: "THE DRIX SHOW  ·  SEASON 4",
@@ -781,68 +1147,85 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     brandLabel: "DRIX PODCAST",
     accent: "#f59e0b",
     accentSecondary: "#ef4444",
-    background: "#12100c",
+    background: "#120f0c",
     foreground: "#ffffff",
-    muted: "#d6cbb8",
-    showLogo: true,
-    showEyebrow: true,
-    showSubtitle: true,
-    showTicker: false,
-    tickerText: "",
-    titleScale: 94,
-    titleY: 540,
-    animation: "fade",
-    animationDurationMs: 700
-  },
-  {
-    schemaVersion: 1,
-    id: "podcast-pull-quote",
-    name: "Viral Podcast Pull-Quote Card",
-    category: "Podcast",
-    variant: "full-screen",
-    archetype: "social-quote",
-    stylePreset: "editorial",
-    badgeText: "HIGHLIGHT",
-    eyebrow: "EPISODE 48 · KEY TAKEAWAY",
-    title: "Consistency beats equipment every single week.",
-    subtitle: "Alex Morgan  ·  Founder & Creative Director",
-    brandLabel: "THE DRIX SHOW",
-    accent: "#f97316",
-    accentSecondary: "#fbbf24",
-    background: "#121014",
-    foreground: "#ffffff",
-    muted: "#cfc4bd",
-    fontFamily: "Georgia, 'Times New Roman', serif",
+    muted: "#ddd0be",
+    fontFamily: "Syne, Inter, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/podcast-studio.jpg",
+    backgroundScrimOpacity: 36,
+    photoFilter: "cinematic",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: false,
     tickerText: "",
     titleScale: 92,
-    titleY: 520,
+    titleY: 540,
     animation: "fade",
     animationDurationMs: 700
   },
-
-  // ── CORPORATE & KEYNOTES (4) ────────────────────────────────────────────
   {
     schemaVersion: 1,
-    id: "corporate-keynote",
-    name: "Executive Keynote Magazine Opener",
+    id: "podcast-square-cover",
+    name: "Square Podcast Episode Cover (1:1 Spotify)",
+    category: "Podcast",
+    variant: "podcast",
+    archetype: "podcast-cover",
+    aspectRatio: "1:1",
+    mood: "photo-poster",
+    stylePreset: "editorial",
+    badgeText: "NEW EPISODE",
+    eyebrow: "SEASON 4 · EPISODE 48",
+    title: "THE ART OF SOUND",
+    subtitle: "Marcus Ndlovu  ·  DRIX Originals",
+    brandLabel: "DRIX PODCAST",
+    accent: "#f97316",
+    accentSecondary: "#fbbf24",
+    background: "#110e0d",
+    foreground: "#ffffff",
+    muted: "#dfd2c7",
+    fontFamily: "Bebas Neue, Impact, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/podcast-studio.jpg",
+    featureImageDataUrl: "/templates/photos/speaker-portrait.jpg",
+    backgroundScrimOpacity: 52,
+    photoFilter: "warm",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 106,
+    titleY: 540,
+    animation: "fade",
+    animationDurationMs: 650
+  },
+
+  // ── CORPORATE & KEYNOTES (4 more) ───────────────────────────────────────
+  {
+    schemaVersion: 1,
+    id: "corporate-swiss-summit",
+    name: "Swiss Paper & Cobalt Executive Summit",
     category: "Corporate",
     variant: "full-screen",
-    archetype: "editorial-magazine",
+    archetype: "swiss-poster",
+    mood: "editorial-light",
     stylePreset: "minimal",
     badgeText: "KEYNOTE 2026",
-    eyebrow: "ANNUAL LEADERSHIP SUMMIT",
+    eyebrow: "ANNUAL DESIGN & ENGINEERING SUMMIT",
     title: "DESIGNING WHAT'S NEXT",
     subtitle: "Product Craft · Global Infrastructure · Creative Freedom",
     brandLabel: "DRIX SUMMIT",
-    accent: "#3b82f6",
-    accentSecondary: "#06b6d4",
-    background: "#0a0f1a",
-    foreground: "#ffffff",
-    muted: "#b5c5dc",
+    accent: "#1d4ed8",
+    accentSecondary: "#e11d48",
+    background: "#f4f5f7",
+    foreground: "#0e1320",
+    muted: "#4b5563",
+    fontFamily: "Space Grotesk, Inter, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    featureImageDataUrl: "/templates/photos/creator-cinema.jpg",
+    photoFilter: "editorial-bw",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -860,17 +1243,22 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Corporate",
     variant: "full-screen",
     archetype: "schedule-agenda",
+    mood: "editorial-light",
     stylePreset: "minimal",
     badgeText: "LIVE AGENDA",
     eyebrow: "MAIN AUDITORIUM · DAY ONE",
     title: "TODAY'S SESSIONS",
     subtitle: "09:30|Opening Keynote & Live Demo|11:00|Engineering Panel Q&A|13:30|Creator Studio Showcase",
     brandLabel: "DRIX SUMMIT",
-    accent: "#3b82f6",
-    accentSecondary: "#10b981",
-    background: "#0b0f18",
-    foreground: "#ffffff",
-    muted: "#b2c0d4",
+    accent: "#1d4ed8",
+    accentSecondary: "#0f766e",
+    background: "#f5f3ee",
+    foreground: "#12151d",
+    muted: "#545d6d",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/luxury-travertine.jpg",
+    backgroundScrimOpacity: 24,
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -884,21 +1272,23 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   {
     schemaVersion: 1,
     id: "corporate-speaker-lower",
-    name: "Swiss Editorial Speaker Lower-Third",
+    name: "Executive Speaker Nameplate Lower-Third",
     category: "Corporate",
     variant: "lower-third",
     archetype: "podcast-studio",
+    mood: "broadcast-overlay",
     stylePreset: "minimal",
     badgeText: "KEYNOTE",
     eyebrow: "CHIEF PRODUCT OFFICER",
     title: "Naledi Khumalo",
     subtitle: "Q4 Architecture Roadmap & Live Studio Preview",
     brandLabel: "TOWN HALL LIVE",
-    accent: "#60a5fa",
-    accentSecondary: "#3b82f6",
+    accent: "#3b82f6",
+    accentSecondary: "#06b6d4",
     background: "#0c121e",
     foreground: "#f8fafc",
     muted: "#aebed4",
+    fontFamily: "Montserrat, Inter, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -916,6 +1306,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     category: "Corporate",
     variant: "lower-third",
     archetype: "broadcast-desk",
+    mood: "broadcast-overlay",
     stylePreset: "broadcast",
     badgeText: "LAUNCHING NOW",
     eyebrow: "AVAILABLE TODAY · DRIXSTUDIO.COM",
@@ -927,6 +1318,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#0f1014",
     foreground: "#ffffff",
     muted: "#c6cbd4",
+    fontFamily: "Space Grotesk, Inter, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -938,25 +1330,63 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     animationDurationMs: 540
   },
 
-  // ── EVENTS & MUSIC (4) ──────────────────────────────────────────────────
+  // ── EVENTS & MUSIC (5) ──────────────────────────────────────────────────
+  {
+    schemaVersion: 1,
+    id: "event-festival-poster",
+    name: "Live Music Festival Main Stage Poster",
+    category: "Events",
+    variant: "full-screen",
+    archetype: "movie-poster",
+    mood: "photo-poster",
+    stylePreset: "sport",
+    badgeText: "LIVE STREAM",
+    eyebrow: "CAPE TOWN ARENA · MAIN STAGE",
+    title: "MIDNIGHT SOUND FESTIVAL",
+    subtitle: "12 ARTISTS  ·  4K DOLBY AUDIO  ·  SATURDAY 19:00 CAT",
+    brandLabel: "FESTIVAL LIVE",
+    accent: "#f43f5e",
+    accentSecondary: "#f59e0b",
+    background: "#0b0710",
+    foreground: "#ffffff",
+    muted: "#e2d4e6",
+    fontFamily: "Bebas Neue, Impact, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/concert-stage.jpg",
+    backgroundScrimOpacity: 34,
+    photoFilter: "vivid",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 112,
+    titleY: 540,
+    animation: "zoom",
+    animationDurationMs: 550
+  },
   {
     schemaVersion: 1,
     id: "event-countdown",
-    name: "Orbital Ring Starting Soon Countdown",
+    name: "Orbital Ring Concert Countdown",
     category: "Events",
     variant: "countdown",
     archetype: "countdown-orbital",
+    mood: "photo-poster",
     stylePreset: "broadcast",
     badgeText: "STARTING SOON",
     eyebrow: "WE GO LIVE IN",
     title: "05:00",
-    subtitle: "Grab your headphones · Broadcast begins shortly",
+    subtitle: "Grab your headphones · 48 kHz live broadcast begins shortly",
     brandLabel: "DRIX LIVE",
-    accent: "#ed1c2b",
-    accentSecondary: "#3b82f6",
+    accent: "#f43f5e",
+    accentSecondary: "#f59e0b",
     background: "#0a0c10",
     foreground: "#ffffff",
-    muted: "#c5cbd6",
+    muted: "#d2d7e0",
+    fontFamily: "Oswald, 'Arial Narrow', sans-serif",
+    backgroundImageDataUrl: "/templates/photos/concert-stage.jpg",
+    backgroundScrimOpacity: 62,
     liveCountdownTotalSec: 300,
     showLogo: true,
     showEyebrow: true,
@@ -970,11 +1400,47 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   },
   {
     schemaVersion: 1,
+    id: "event-ivory-gala",
+    name: "Awards & Gala Luxury Travertine Slate",
+    category: "Events",
+    variant: "full-screen",
+    archetype: "arch-poster",
+    mood: "editorial-light",
+    stylePreset: "editorial",
+    badgeText: "AWARDS 2026",
+    eyebrow: "ANNUAL CREATIVE EXCELLENCE GALA",
+    title: "Best Production Studio",
+    subtitle: "Presented Live from Sandton Convention Hall  ·  Black Tie",
+    brandLabel: "CREATIVE AWARDS",
+    accent: "#9b6d38",
+    accentSecondary: "#b91c1c",
+    background: "#f4f0e8",
+    foreground: "#191512",
+    muted: "#5f554b",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/luxury-travertine.jpg",
+    featureImageDataUrl: "/templates/photos/editorial-ceramic.jpg",
+    backgroundScrimOpacity: 12,
+    photoFilter: "warm",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 100,
+    titleY: 540,
+    animation: "fade",
+    animationDurationMs: 800
+  },
+  {
+    schemaVersion: 1,
     id: "concert-title",
-    name: "Festival Main Stage Artist Overlay",
+    name: "Festival Main Stage Artist Lower-Third",
     category: "Events",
     variant: "lower-third",
     archetype: "podcast-studio",
+    mood: "broadcast-overlay",
     stylePreset: "sport",
     badgeText: "ON STAGE",
     eyebrow: "MAIN STAGE · LIVE PERFORMANCE",
@@ -986,93 +1452,39 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     background: "#140b18",
     foreground: "#ffffff",
     muted: "#e2c8dc",
+    fontFamily: "Syne, Inter, sans-serif",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: false,
     tickerText: "",
-    titleScale: 102,
+    titleScale: 100,
     titleY: 755,
     animation: "slide-left",
     animationDurationMs: 480
   },
   {
     schemaVersion: 1,
-    id: "event-ivory-gala",
-    name: "Awards & Gala Luxury Ivory Slate",
-    category: "Events",
-    variant: "full-screen",
-    archetype: "editorial-magazine",
-    stylePreset: "editorial",
-    badgeText: "AWARDS 2026",
-    eyebrow: "ANNUAL CREATIVE EXCELLENCE GALA",
-    title: "BEST PRODUCTION STUDIO",
-    subtitle: "Presented Live from Sandton Convention Hall",
-    brandLabel: "CREATIVE AWARDS",
-    accent: "#b91c1c",
-    accentSecondary: "#d97706",
-    background: "#f4f1ea",
-    foreground: "#121318",
-    muted: "#4b5563",
-    fontFamily: "Georgia, 'Times New Roman', serif",
-    showLogo: true,
-    showEyebrow: true,
-    showSubtitle: true,
-    showTicker: false,
-    tickerText: "",
-    titleScale: 96,
-    titleY: 540,
-    animation: "fade",
-    animationDurationMs: 800
-  },
-  {
-    schemaVersion: 1,
     id: "event-closing-slate",
-    name: "Broadcast Ending & Replay Slate",
+    name: "Cinematic Broadcast Ending & Replay Slate",
     category: "Events",
     variant: "church",
     archetype: "worship-cinematic",
+    mood: "dark-cinema",
     stylePreset: "minimal",
     badgeText: "THANK YOU",
     eyebrow: "END OF BROADCAST",
     title: "SEE YOU NEXT TIME",
     subtitle: "Full 4K replay available now · Follow @drixstudio",
     brandLabel: "DRIX STUDIO",
-    accent: "#ed1c2b",
-    accentSecondary: "#2563eb",
+    accent: "#e2be76",
+    accentSecondary: "#ed1c2b",
     background: "#0a0c10",
     foreground: "#ffffff",
-    muted: "#b8c0cd",
-    showLogo: true,
-    showEyebrow: true,
-    showSubtitle: true,
-    showTicker: false,
-    tickerText: "",
-    titleScale: 96,
-    titleY: 540,
-    animation: "fade",
-    animationDurationMs: 850
-  },
-
-  // ── SOCIAL & CREATORS (4) ───────────────────────────────────────────────
-  {
-    schemaVersion: 1,
-    id: "social-youtube-impact",
-    name: "YouTube High-Impact Intro / Thumbnail",
-    category: "Social",
-    variant: "full-screen",
-    archetype: "youtube-impact",
-    stylePreset: "sport",
-    badgeText: "4K STUDIO GUIDE",
-    eyebrow: "COMPLETE WORKFLOW BREAKDOWN",
-    title: "EDIT LIKE A PRO IN 10 MINS",
-    subtitle: "Color Grading · Vocal Mastering · Live Broadcast Switching",
-    brandLabel: "DRIX CREATORS",
-    accent: "#ed1c2b",
-    accentSecondary: "#f59e0b",
-    background: "#0a0b10",
-    foreground: "#ffffff",
-    muted: "#d1d5db",
+    muted: "#c9cfd9",
+    fontFamily: "Cormorant Garamond, Georgia, serif",
+    backgroundImageDataUrl: "/templates/photos/concert-stage.jpg",
+    backgroundScrimOpacity: 62,
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -1080,27 +1492,174 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
     tickerText: "",
     titleScale: 104,
     titleY: 540,
-    animation: "zoom",
-    animationDurationMs: 450
+    animation: "fade",
+    animationDurationMs: 850
+  },
+
+  // ── SOCIAL & CREATORS (6 more — 16:9, 9:16, 4:5, 1:1!) ─────────────────
+  {
+    schemaVersion: 1,
+    id: "social-45-portrait-creator",
+    name: "Instagram 4:5 Creator Portrait Feature",
+    category: "Social",
+    variant: "full-screen",
+    archetype: "story-spotlight",
+    aspectRatio: "4:5",
+    mood: "photo-poster",
+    stylePreset: "editorial",
+    badgeText: "CREATOR SERIES",
+    eyebrow: "BEHIND THE MICROPHONE · EP 12",
+    title: "Sound That Commands Attention",
+    subtitle: "How modern creators turn home studios into broadcast stages",
+    brandLabel: "@DRIXSTUDIO",
+    accent: "#f59e0b",
+    accentSecondary: "#ea580c",
+    background: "#0e1014",
+    foreground: "#ffffff",
+    muted: "#e2d9cd",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/speaker-portrait.jpg",
+    backgroundScrimOpacity: 24,
+    photoFilter: "cinematic",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 104,
+    titleY: 540,
+    animation: "slide-up",
+    animationDurationMs: 550
+  },
+  {
+    schemaVersion: 1,
+    id: "social-vertical-reel-concert",
+    name: "Vertical 9:16 Live Event Reel Promo",
+    category: "Social",
+    variant: "full-screen",
+    archetype: "story-spotlight",
+    aspectRatio: "9:16",
+    mood: "photo-poster",
+    stylePreset: "sport",
+    badgeText: "LIVE REEL",
+    eyebrow: "THIS FRIDAY · 20:00 CAT",
+    title: "FEEL THE LIVE ENERGY",
+    subtitle: "Tickets & 4K livestream passes available now · Link in bio",
+    brandLabel: "DRIX LIVE",
+    accent: "#f43f5e",
+    accentSecondary: "#f59e0b",
+    background: "#0c0a12",
+    foreground: "#ffffff",
+    muted: "#e5d7e3",
+    fontFamily: "Bebas Neue, Impact, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/concert-stage.jpg",
+    backgroundScrimOpacity: 26,
+    photoFilter: "vivid",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 112,
+    titleY: 540,
+    animation: "slide-up",
+    animationDurationMs: 500
+  },
+  {
+    schemaVersion: 1,
+    id: "social-45-kinfolk-split",
+    name: "Instagram 4:5 Minimalist Brand Split",
+    category: "Social",
+    variant: "full-screen",
+    archetype: "split-editorial",
+    aspectRatio: "4:5",
+    mood: "editorial-light",
+    stylePreset: "editorial",
+    badgeText: "STUDIO NOTE",
+    eyebrow: "DESIGN PRINCIPLES · 01",
+    title: "Less Noise, More Presence",
+    subtitle: "Intentional lighting, warm color grading, and honest sound design.",
+    brandLabel: "DRIX JOURNAL",
+    accent: "#b85d3b",
+    accentSecondary: "#2d5a47",
+    background: "#f5f0e7",
+    foreground: "#1a1714",
+    muted: "#5f564c",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    featureImageDataUrl: "/templates/photos/terracotta-arch.jpg",
+    photoFilter: "warm",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 100,
+    titleY: 540,
+    animation: "fade",
+    animationDurationMs: 650
+  },
+  {
+    schemaVersion: 1,
+    id: "social-square-quote",
+    name: "Square 1:1 Travertine Editorial Quote",
+    category: "Social",
+    variant: "full-screen",
+    archetype: "social-quote",
+    aspectRatio: "1:1",
+    mood: "editorial-light",
+    stylePreset: "editorial",
+    badgeText: "DAILY CRAFT",
+    eyebrow: "STUDIO PHILOSOPHY",
+    title: "Great sound makes good video feel unforgettable.",
+    subtitle: "DRIX Audio Engineering Lab",
+    brandLabel: "DRIX STUDIO",
+    accent: "#9c4727",
+    accentSecondary: "#6e7c68",
+    background: "#f4efe6",
+    foreground: "#1b1815",
+    muted: "#5e564c",
+    fontFamily: "Cormorant Garamond, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/luxury-travertine.jpg",
+    backgroundScrimOpacity: 14,
+    photoFilter: "warm",
+    showLogo: true,
+    showEyebrow: true,
+    showSubtitle: true,
+    showTicker: false,
+    tickerText: "",
+    titleScale: 100,
+    titleY: 520,
+    animation: "fade",
+    animationDurationMs: 650
   },
   {
     schemaVersion: 1,
     id: "social-promo-card",
-    name: "Creator Product & Episode Promo Card",
+    name: "Widescreen Documentary Episode Promo",
     category: "Social",
     variant: "full-screen",
     archetype: "social-editorial",
+    mood: "photo-poster",
     stylePreset: "glass",
     badgeText: "NEW RELEASE",
-    eyebrow: "STREAMING NOW ON ALL PLATFORMS",
+    eyebrow: "STREAMING NOW IN 4K HDR",
     title: "BEHIND THE STUDIO",
-    subtitle: "Watch the full documentary episode · Link in bio",
-    brandLabel: "DRIX ORIGINALS",
+    subtitle: "Watch the full documentary episode · Available on YouTube & DRIX",
+    brandLabel: "WATCH NOW",
     accent: "#2563eb",
     accentSecondary: "#06b6d4",
     background: "#090f1d",
     foreground: "#ffffff",
-    muted: "#b6c7df",
+    muted: "#c6d6ec",
+    fontFamily: "Syne, Inter, sans-serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    backgroundImageDataUrl: "/templates/photos/creator-cinema.jpg",
+    backgroundScrimOpacity: 44,
+    photoFilter: "cinematic",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
@@ -1113,77 +1672,135 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   },
   {
     schemaVersion: 1,
-    id: "social-vertical-reel",
-    name: "Vertical 9:16 Live Reel & TikTok Frame",
+    id: "social-916-podcast-clip",
+    name: "Vertical 9:16 Podcast Clip Cover",
     category: "Social",
-    variant: "full-screen",
-    archetype: "social-editorial",
+    variant: "podcast",
+    archetype: "arch-poster",
     aspectRatio: "9:16",
-    stylePreset: "glass",
-    badgeText: "LIVE REEL",
-    eyebrow: "CREATOR TIPS · PART 1",
-    title: "STUDIO SOUND IN 60 SECONDS",
-    subtitle: "Save this EQ & compression chain for your next vocal",
-    brandLabel: "@DRIXSTUDIO",
-    accent: "#ed1c2b",
+    mood: "dark-cinema",
+    stylePreset: "editorial",
+    badgeText: "CLIP · EP. 48",
+    eyebrow: "THE DRIX SHOW",
+    title: "Why Quality Wins Every Time",
+    subtitle: "Full episode streaming now on YouTube & Spotify",
+    brandLabel: "@DRIXSHOW",
+    accent: "#e2be76",
     accentSecondary: "#f97316",
-    background: "#0c0d12",
-    foreground: "#ffffff",
-    muted: "#c6cdd9",
+    background: "#121012",
+    foreground: "#fffaf2",
+    muted: "#d2c7bc",
+    fontFamily: "Playfair Display, Georgia, serif",
+    bodyFontFamily: "Montserrat, Inter, sans-serif",
+    featureImageDataUrl: "/templates/photos/speaker-portrait.jpg",
+    photoFilter: "cinematic",
     showLogo: true,
     showEyebrow: true,
     showSubtitle: true,
     showTicker: false,
     tickerText: "",
-    titleScale: 96,
+    titleScale: 102,
     titleY: 540,
     animation: "slide-up",
-    animationDurationMs: 500
-  },
-  {
-    schemaVersion: 1,
-    id: "social-square-quote",
-    name: "Square 1:1 Editorial Quote Post",
-    category: "Social",
-    variant: "full-screen",
-    archetype: "social-quote",
-    aspectRatio: "1:1",
-    stylePreset: "editorial",
-    badgeText: "DAILY CRAFT",
-    eyebrow: "STUDIO PHILOSOPHY",
-    title: "Great sound makes good video feel cinematic.",
-    subtitle: "DRIX Audio Engineering Lab",
-    brandLabel: "DRIX STUDIO",
-    accent: "#d8b163",
-    accentSecondary: "#ed1c2b",
-    background: "#101218",
-    foreground: "#fffaf0",
-    muted: "#cfc8ba",
-    fontFamily: "Georgia, 'Times New Roman', serif",
-    showLogo: true,
-    showEyebrow: true,
-    showSubtitle: true,
-    showTicker: false,
-    tickerText: "",
-    titleScale: 92,
-    titleY: 520,
-    animation: "fade",
-    animationDurationMs: 650
+    animationDurationMs: 520
   }
 ];
 
+// ── IMAGE CACHE WITH LIVE REPAINT SUBSCRIPTION ─────────────────────────────
 const imageCache = new Map<string, HTMLImageElement>();
+const imageListeners = new Set<() => void>();
+
+export function subscribeTemplateImages(listener: () => void): () => void {
+  imageListeners.add(listener);
+  return () => {
+    imageListeners.delete(listener);
+  };
+}
+
+function notifyImagesReady() {
+  imageListeners.forEach(fn => {
+    try {
+      fn();
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
 
 function getCachedImage(src: string): HTMLImageElement | null {
   let image = imageCache.get(src);
   if (!image && typeof Image !== "undefined") {
     image = new Image();
     image.crossOrigin = "anonymous";
-    image.onload = () => { /* next compositor frame paints decoded asset */ };
+    image.onload = () => notifyImagesReady();
     image.src = src;
     imageCache.set(src, image);
   }
   return image && image.complete && image.naturalWidth > 0 ? image : null;
+}
+
+// ── SELF-HOSTED NEXT/FONT CSS VARIABLE RESOLVER FOR 2D CANVAS ──────────────
+const resolvedFontCache = new Map<string, string>();
+
+export function resolveCanvasFont(fontFamily?: string): string {
+  const input = (fontFamily || "Inter, system-ui, sans-serif").trim();
+  if (typeof window === "undefined" || typeof document === "undefined") return input;
+  const cached = resolvedFontCache.get(input);
+  if (cached) return cached;
+
+  const lower = input.toLowerCase();
+  const match = TEMPLATE_FONT_FAMILIES.find(
+    f =>
+      f.cssVar &&
+      (lower.includes(f.id) ||
+        lower.includes(f.value.split(",")[0].trim().toLowerCase()))
+  );
+  if (match?.cssVar) {
+    try {
+      const computed = getComputedStyle(document.documentElement).getPropertyValue(match.cssVar).trim();
+      if (computed) {
+        const stack = `${computed}, ${match.fallback}`;
+        resolvedFontCache.set(input, stack);
+        return stack;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return input;
+}
+
+function buildCanvasPhotoFilter(template: LiveGraphicTemplate): string {
+  const parts: string[] = [];
+  const bright = template.photoBrightness ?? 100;
+  const contrast = template.photoContrast ?? 100;
+  const blur = template.photoBlur ?? 0;
+
+  if (template.photoFilter === "cinematic") {
+    parts.push(`contrast(${Math.round(contrast * 1.08)}%)`, `saturate(94%)`, `brightness(${Math.round(bright * 0.96)}%)`);
+  } else if (template.photoFilter === "warm") {
+    parts.push(`sepia(14%)`, `saturate(108%)`, `brightness(${Math.round(bright * 1.02)}%)`, `contrast(${contrast}%)`);
+  } else if (template.photoFilter === "editorial-bw") {
+    parts.push(`grayscale(100%)`, `contrast(${Math.round(contrast * 1.18)}%)`, `brightness(${bright}%)`);
+  } else if (template.photoFilter === "vivid") {
+    parts.push(`saturate(128%)`, `contrast(${Math.round(contrast * 1.08)}%)`, `brightness(${bright}%)`);
+  } else if (template.photoFilter === "moody") {
+    parts.push(`brightness(${Math.round(bright * 0.84)}%)`, `contrast(${Math.round(contrast * 1.14)}%)`, `saturate(86%)`);
+  } else {
+    if (bright !== 100) parts.push(`brightness(${bright}%)`);
+    if (contrast !== 100) parts.push(`contrast(${contrast}%)`);
+  }
+  if (blur > 0) parts.push(`blur(${blur}px)`);
+  return parts.length ? parts.join(" ") : "none";
+}
+
+function isLightHex(hexColor: string): boolean {
+  const clean = hexColor.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 148;
 }
 
 function drawLogo(ctx: CanvasRenderingContext2D, dataUrl: string, x: number, y: number, width: number, height: number) {
@@ -1196,16 +1813,58 @@ function drawLogo(ctx: CanvasRenderingContext2D, dataUrl: string, x: number, y: 
   }
 }
 
-function drawCoverPhoto(ctx: CanvasRenderingContext2D, src: string, width: number, height: number, scrimOpacity: number, tintColor: string) {
+function drawImageCoverInRect(
+  ctx: CanvasRenderingContext2D,
+  src: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  filterStr = "none",
+  focalY = 0.5
+): boolean {
   const image = getCachedImage(src);
   if (!image) return false;
   const ratio = Math.max(width / image.naturalWidth, height / image.naturalHeight);
   const w = image.naturalWidth * ratio;
   const h = image.naturalHeight * ratio;
-  ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
-  ctx.fillStyle = hexToRgba(tintColor, Math.max(0, Math.min(0.95, scrimOpacity / 100)));
-  ctx.fillRect(0, 0, width, height);
+  const dx = x + (width - w) / 2;
+  const dy = y + (height - h) * focalY;
+  ctx.save();
+  if ("filter" in ctx && filterStr !== "none") {
+    ctx.filter = filterStr;
+  }
+  ctx.drawImage(image, dx, dy, w, h);
+  ctx.restore();
   return true;
+}
+
+function drawCoverPhoto(
+  ctx: CanvasRenderingContext2D,
+  src: string,
+  width: number,
+  height: number,
+  scrimOpacity: number,
+  tintColor: string,
+  filterStr = "none"
+) {
+  const drawn = drawImageCoverInRect(ctx, src, 0, 0, width, height, filterStr, 0.45);
+  if (!drawn) return false;
+  if (scrimOpacity > 0) {
+    ctx.fillStyle = hexToRgba(tintColor, Math.max(0, Math.min(0.95, scrimOpacity / 100)));
+    ctx.fillRect(0, 0, width, height);
+  }
+  return true;
+}
+
+function drawArchPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  const r = Math.min(w / 2, h * 0.48);
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + r);
+  ctx.arc(x + w / 2, y + r, r, Math.PI, 0, false);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath?.();
 }
 
 function fittedText(ctx: CanvasRenderingContext2D, value: string, maxWidth: number) {
@@ -1278,26 +1937,30 @@ function fillAmbientBackdrop(
   secondary: string,
   template: LiveGraphicTemplate
 ) {
-  if (template.backgroundImageDataUrl && drawCoverPhoto(ctx, template.backgroundImageDataUrl, W, H, template.backgroundScrimOpacity ?? 55, bg)) {
+  const filterStr = buildCanvasPhotoFilter(template);
+  if (
+    template.backgroundImageDataUrl &&
+    drawCoverPhoto(ctx, template.backgroundImageDataUrl, W, H, template.backgroundScrimOpacity ?? 45, bg, filterStr)
+  ) {
     return;
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
+  const light = isLightHex(bg);
   if (typeof ctx.createRadialGradient === "function") {
     const g1 = ctx.createRadialGradient(W * 0.84, H * 0.16, 20, W * 0.84, H * 0.16, Math.max(W, H) * 0.56);
-    g1.addColorStop(0, hexToRgba(accent, 0.24));
+    g1.addColorStop(0, hexToRgba(accent, light ? 0.12 : 0.22));
     g1.addColorStop(1, hexToRgba(accent, 0));
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, W, H);
 
     const g2 = ctx.createRadialGradient(W * 0.14, H * 0.88, 20, W * 0.14, H * 0.88, Math.max(W, H) * 0.52);
-    g2.addColorStop(0, hexToRgba(secondary, 0.2));
+    g2.addColorStop(0, hexToRgba(secondary, light ? 0.1 : 0.18));
     g2.addColorStop(1, hexToRgba(secondary, 0));
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, W, H);
   }
-  // Subtle architectural grid texture
-  ctx.strokeStyle = hexToRgba(template.foreground, 0.035);
+  ctx.strokeStyle = hexToRgba(template.foreground, light ? 0.045 : 0.03);
   ctx.lineWidth = 1;
   const step = 96;
   for (let x = step; x < W; x += step) {
@@ -1318,29 +1981,28 @@ function drawGlassPlate(
   bg: string,
   alpha = 0.92
 ) {
+  const light = isLightHex(bg);
   ctx.save();
-  // Soft drop shadow layer
   drawRoundedRect(ctx, x, y + 10, w, h, radius);
-  ctx.fillStyle = "rgba(0,0,0,0.42)";
+  ctx.fillStyle = light ? "rgba(25,20,15,0.12)" : "rgba(0,0,0,0.42)";
   ctx.fill();
 
   drawRoundedRect(ctx, x, y, w, h, radius);
   ctx.fillStyle = hexToRgba(bg, alpha);
   ctx.fill();
 
-  // Top specular rim highlight (signature Apple / broadcast glass finish)
   if (typeof ctx.createLinearGradient === "function") {
     const sheen = ctx.createLinearGradient(x, y, x, y + h);
-    sheen.addColorStop(0, "rgba(255,255,255,0.11)");
+    sheen.addColorStop(0, light ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.11)");
     sheen.addColorStop(0.28, "rgba(255,255,255,0.02)");
-    sheen.addColorStop(1, "rgba(0,0,0,0.18)");
+    sheen.addColorStop(1, light ? "rgba(0,0,0,0.03)" : "rgba(0,0,0,0.18)");
     drawRoundedRect(ctx, x, y, w, h, radius);
     ctx.fillStyle = sheen;
     ctx.fill();
   }
 
   drawRoundedRect(ctx, x, y, w, h, radius);
-  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  ctx.strokeStyle = light ? "rgba(30,24,18,0.12)" : "rgba(255,255,255,0.16)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.restore();
@@ -1370,16 +2032,72 @@ export function formatCountdownRemaining(endMs: number | undefined, now: number,
 
 function drawCustomLayers(ctx: CanvasRenderingContext2D, template: LiveGraphicTemplate, now: number) {
   if (!template.customLayers?.length) return;
-  const fontFamily = template.fontFamily || "Inter, Arial, sans-serif";
+  const defaultFont = resolveCanvasFont(template.fontFamily);
   for (const layer of template.customLayers) {
     if (!layer.visible) continue;
     ctx.save();
     ctx.globalAlpha *= Math.max(0, Math.min(1, layer.opacity / 100));
+    const layerFont = layer.fontFamily ? resolveCanvasFont(layer.fontFamily) : defaultFont;
 
-    if (layer.kind === "rect" || layer.kind === "accent-bar") {
+    if (layer.kind === "image" && layer.imageSrc) {
+      ctx.save();
+      const shape = layer.imageShape ?? "rounded";
+      if (shape === "circle") {
+        const r = Math.min(layer.width, layer.height) / 2;
+        ctx.beginPath();
+        ctx.arc(layer.x + layer.width / 2, layer.y + layer.height / 2, r, 0, Math.PI * 2);
+        ctx.clip();
+      } else if (shape === "arch") {
+        drawArchPath(ctx, layer.x, layer.y, layer.width, layer.height);
+        ctx.clip();
+      } else {
+        drawRoundedRect(ctx, layer.x, layer.y, layer.width, layer.height, shape === "rect" ? 0 : layer.borderRadius || 16);
+        ctx.clip();
+      }
+      const drawn = drawImageCoverInRect(ctx, layer.imageSrc, layer.x, layer.y, layer.width, layer.height, "none", 0.35);
+      if (!drawn) {
+        ctx.fillStyle = layer.background;
+        ctx.fillRect(layer.x, layer.y, layer.width, layer.height);
+      }
+      ctx.restore();
+
+      if (layer.strokeWidth && layer.strokeWidth > 0) {
+        ctx.save();
+        ctx.strokeStyle = layer.strokeColor || layer.color;
+        ctx.lineWidth = layer.strokeWidth;
+        if (shape === "circle") {
+          ctx.beginPath();
+          ctx.arc(layer.x + layer.width / 2, layer.y + layer.height / 2, Math.min(layer.width, layer.height) / 2, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (shape === "arch") {
+          drawArchPath(ctx, layer.x, layer.y, layer.width, layer.height);
+          ctx.stroke();
+        } else {
+          drawRoundedRect(ctx, layer.x, layer.y, layer.width, layer.height, shape === "rect" ? 0 : layer.borderRadius || 16);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    } else if (layer.kind === "circle") {
+      const r = Math.min(layer.width, layer.height) / 2;
+      ctx.beginPath();
+      ctx.arc(layer.x + layer.width / 2, layer.y + layer.height / 2, r, 0, Math.PI * 2);
+      ctx.fillStyle = layer.background;
+      ctx.fill();
+      if (layer.strokeWidth && layer.strokeWidth > 0) {
+        ctx.strokeStyle = layer.strokeColor || layer.color;
+        ctx.lineWidth = layer.strokeWidth;
+        ctx.stroke();
+      }
+    } else if (layer.kind === "rect" || layer.kind === "accent-bar") {
       drawRoundedRect(ctx, layer.x, layer.y, layer.width, layer.height, layer.borderRadius);
       ctx.fillStyle = layer.background;
       ctx.fill();
+      if (layer.strokeWidth && layer.strokeWidth > 0) {
+        ctx.strokeStyle = layer.strokeColor || layer.color;
+        ctx.lineWidth = layer.strokeWidth;
+        ctx.stroke();
+      }
     } else if (layer.kind === "divider") {
       ctx.fillStyle = layer.color;
       ctx.fillRect(layer.x, layer.y, layer.width, Math.max(2, layer.height));
@@ -1398,18 +2116,29 @@ function drawCustomLayers(ctx: CanvasRenderingContext2D, template: LiveGraphicTe
         ctx.restore();
       }
       ctx.fillStyle = layer.color;
-      ctx.font = `${layer.fontWeight} ${layer.fontSize}px ${fontFamily}`;
+      ctx.font = `${layer.fontWeight} ${layer.fontSize}px ${layerFont}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const textOffsetX = layer.kind === "live-badge" ? 10 : 0;
-      ctx.fillText(fittedText(ctx, layer.text, Math.max(20, layer.width - 28)), layer.x + layer.width / 2 + textOffsetX, layer.y + layer.height / 2);
+      const txt = layer.uppercase ? layer.text.toUpperCase() : layer.text;
+      ctx.fillText(fittedText(ctx, txt, Math.max(20, layer.width - 28)), layer.x + layer.width / 2 + textOffsetX, layer.y + layer.height / 2);
     } else if (layer.kind === "text") {
-      ctx.fillStyle = layer.color;
-      ctx.font = `${layer.fontWeight} ${layer.fontSize}px ${fontFamily}`;
+      ctx.font = `${layer.fontWeight} ${layer.fontSize}px ${layerFont}`;
       ctx.textAlign = layer.align;
       ctx.textBaseline = "middle";
       const anchorX = layer.align === "center" ? layer.x + layer.width / 2 : layer.align === "right" ? layer.x + layer.width : layer.x;
-      ctx.fillText(fittedText(ctx, layer.text, layer.width), anchorX, layer.y + layer.height / 2);
+      const txt = fittedText(ctx, layer.uppercase ? layer.text.toUpperCase() : layer.text, layer.width);
+      if (layer.shadow) {
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillText(txt, anchorX + 3, layer.y + layer.height / 2 + 4);
+      }
+      if (layer.strokeWidth && layer.strokeWidth > 0) {
+        ctx.strokeStyle = layer.strokeColor || "#000000";
+        ctx.lineWidth = layer.strokeWidth;
+        ctx.strokeText?.(txt, anchorX, layer.y + layer.height / 2);
+      }
+      ctx.fillStyle = layer.color;
+      ctx.fillText(txt, anchorX, layer.y + layer.height / 2);
     }
 
     ctx.restore();
@@ -1442,10 +2171,13 @@ export function drawLiveGraphicTemplate(
   const H = designDims.height;
   const sx = width / W;
   const sy = height / H;
-  const fontFamily = template.fontFamily || "Inter, Arial, sans-serif";
-  const sansFont = "Inter, system-ui, Arial, sans-serif";
+  const fontFamily = resolveCanvasFont(template.fontFamily || "Inter, system-ui, sans-serif");
+  const sansFont = resolveCanvasFont(template.bodyFontFamily || "Montserrat, Inter, sans-serif");
+  const monoFont = resolveCanvasFont("IBM Plex Mono, Consolas, monospace");
   const secondary = template.accentSecondary || "#2d8cff";
   const archetype = resolveArchetype(template);
+  const filterStr = buildCanvasPhotoFilter(template);
+  const lightTheme = isLightHex(template.background);
 
   ctx.save();
   ctx.globalAlpha *= opacity;
@@ -1465,7 +2197,6 @@ export function drawLiveGraphicTemplate(
 
     drawGlassPlate(ctx, cardX, cardY, cardW, cardH, 10, template.background, 0.94);
 
-    // Dual-layer left geometric accent wedge
     drawSlantedBar(ctx, cardX - 4, cardY, 26, cardH, 10);
     ctx.fillStyle = template.accent;
     ctx.fill();
@@ -1473,7 +2204,6 @@ export function drawLiveGraphicTemplate(
     ctx.fillStyle = hexToRgba(secondary, 0.85);
     ctx.fill();
 
-    // Top skewed status ribbon + live pulsing dot + clock
     const badge = (template.badgeText || "LIVE").toUpperCase().slice(0, 18);
     drawSlantedBar(ctx, cardX + 36, cardY - 26, 214, 42, 12);
     ctx.fillStyle = template.accent;
@@ -1490,63 +2220,694 @@ export function drawLiveGraphicTemplate(
     ctx.font = `800 18px ${sansFont}`;
     ctx.fillText(badge, cardX + 82, cardY - 4);
 
-    // Live UTC/Local studio clock capsule next to badge
     const d = new Date(now);
     const clockStr = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
     drawSlantedBar(ctx, cardX + 256, cardY - 26, 136, 42, 12);
     ctx.fillStyle = "rgba(18,24,36,0.95)";
     ctx.fill();
     ctx.fillStyle = "#d4deec";
-    ctx.font = `700 17px 'IBM Plex Mono', monospace`;
+    ctx.font = `700 17px ${monoFont}`;
     ctx.textAlign = "center";
     ctx.fillText(clockStr, cardX + 324, cardY - 4);
     ctx.textAlign = "left";
 
-    // Content rows
     if (template.showEyebrow) {
       ctx.fillStyle = template.accent;
-      ctx.font = `800 22px ${sansFont}`;
+      ctx.font = `700 22px ${sansFont}`;
       ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), cardW - 120), cardX + 52, cardY + 54);
     }
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 ${(56 * template.titleScale) / 100}px ${fontFamily}`;
+    ctx.font = `800 ${(58 * template.titleScale) / 100}px ${fontFamily}`;
     ctx.fillText(fittedText(ctx, template.title, cardW - 110), cardX + 52, cardY + 114);
 
-    // Subtle bottom sub-bar separator
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillStyle = "rgba(255,255,255,0.09)";
     ctx.fillRect(cardX + 52, cardY + 154, cardW - 96, 1.5);
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
-      ctx.font = `600 25px ${sansFont}`;
+      ctx.font = `500 24px ${sansFont}`;
       ctx.fillText(fittedText(ctx, template.subtitle, cardW - 120), cardX + 52, cardY + 182);
     }
   }
 
-  // ── 2. EDITORIAL MAGAZINE / KEYNOTE (Apple / Vogue / Swiss Pro) ────────
+  // ── 2. CANVA / VOGUE 50/50 SPLIT-SCREEN EDITORIAL ──────────────────────
+  else if (archetype === "split-editorial") {
+    const isPortrait = H > W;
+    ctx.fillStyle = template.background;
+    ctx.fillRect(0, 0, W, H);
+
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/editorial-ceramic.jpg";
+    if (isPortrait) {
+      // Top 50% crisp editorial photo, bottom 50% luxury paper/editorial typography
+      const photoH = Math.round(H * 0.5);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, photoH);
+      ctx.clip();
+      drawImageCoverInRect(ctx, photoSrc, 0, 0, W, photoH, filterStr, 0.42);
+      ctx.restore();
+
+      // Thin architectural brass/accent hairline separating photo & editorial block
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(0, photoH, W, 6);
+
+      const pad = 76;
+      const bodyTop = photoH + 74;
+      if (template.badgeText?.trim()) {
+        drawRoundedRect(ctx, pad, bodyTop, 250, 42, 999);
+        ctx.fillStyle = hexToRgba(template.accent, 0.14);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(template.accent, 0.55);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 16px ${sansFont}`;
+        ctx.textAlign = "center";
+        ctx.fillText(template.badgeText.toUpperCase().slice(0, 20), pad + 125, bodyTop + 21);
+        ctx.textAlign = "left";
+      }
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `700 20px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - pad * 2), pad, bodyTop + 82);
+      }
+
+      const headSz = Math.round((78 * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 ${headSz}px ${fontFamily}`;
+      const lines = wrapLines(ctx, template.title, W - pad * 2, 3);
+      lines.forEach((line, i) => ctx.fillText(line, pad, bodyTop + 162 + i * (headSz * 1.12)));
+
+      if (template.showSubtitle) {
+        const subY = bodyTop + 162 + lines.length * (headSz * 1.12) + 26;
+        ctx.fillStyle = template.muted;
+        ctx.font = `400 28px ${sansFont}`;
+        const subLines = wrapLines(ctx, template.subtitle, W - pad * 2, 3);
+        subLines.forEach((line, i) => ctx.fillText(line, pad, subY + i * 40));
+      }
+
+      // Bottom editorial colophon rule + CTA
+      ctx.fillStyle = hexToRgba(template.foreground, 0.14);
+      ctx.fillRect(pad, H - 118, W - pad * 2, 1.5);
+      drawRoundedRect(ctx, pad, H - 92, 260, 50, 999);
+      ctx.fillStyle = template.foreground;
+      ctx.fill();
+      ctx.fillStyle = template.background;
+      ctx.font = `700 17px ${sansFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(template.brandLabel.toUpperCase().slice(0, 20), pad + 130, H - 67);
+      ctx.textAlign = "left";
+    } else {
+      // Landscape 16:9 / 1:1 — Left editorial panel (54%), Right full-bleed framed photograph (46%)
+      const splitX = Math.round(W * 0.54);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(splitX, 0, W - splitX, H);
+      ctx.clip();
+      drawImageCoverInRect(ctx, photoSrc, splitX, 0, W - splitX, H, filterStr, 0.45);
+      ctx.restore();
+
+      // Subtle architectural frame inset inside the editorial half
+      ctx.strokeStyle = hexToRgba(template.foreground, 0.12);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(52, 52, splitX - 104, H - 104);
+
+      const padX = 104;
+      const maxTextW = splitX - 180;
+
+      if (template.badgeText?.trim()) {
+        drawRoundedRect(ctx, padX, 118, 240, 42, 999);
+        ctx.fillStyle = hexToRgba(template.accent, 0.14);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(template.accent, 0.5);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 16px ${sansFont}`;
+        ctx.textAlign = "center";
+        ctx.fillText(template.badgeText.toUpperCase().slice(0, 20), padX + 120, 139);
+        ctx.textAlign = "left";
+      }
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 21px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), maxTextW), padX, 224);
+      }
+
+      const headSz = Math.round(((W < 1200 ? 64 : 88) * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 ${headSz}px ${fontFamily}`;
+      const lines = wrapLines(ctx, template.title, maxTextW, 3);
+      lines.forEach((line, i) => ctx.fillText(line, padX, 342 + i * (headSz * 1.12)));
+
+      const ruleY = 342 + lines.length * (headSz * 1.12) + 22;
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(padX, ruleY, 128, 4);
+
+      if (template.showSubtitle) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `400 28px ${sansFont}`;
+        const subLines = wrapLines(ctx, template.subtitle, maxTextW, 3);
+        subLines.forEach((line, i) => ctx.fillText(line, padX, ruleY + 52 + i * 42));
+      }
+
+      // Signature bottom CTA pill
+      drawRoundedRect(ctx, padX, H - 168, 290, 58, 999);
+      ctx.fillStyle = template.foreground;
+      ctx.fill();
+      ctx.fillStyle = template.background;
+      ctx.font = `700 18px ${sansFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(template.brandLabel.toUpperCase().slice(0, 22), padX + 145, H - 139);
+      ctx.textAlign = "left";
+
+      // Floating architectural caption card overlapping the seam (classic Canva Pro / Vogue touch!)
+      drawGlassPlate(ctx, splitX - 36, H - 164, 340, 96, 12, template.background, 0.94);
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(splitX - 36, H - 164, 6, 96);
+      ctx.fillStyle = template.muted;
+      ctx.font = `700 14px ${sansFont}`;
+      ctx.fillText("CURATED EDITION", splitX - 10, H - 130);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 22px ${fontFamily}`;
+      ctx.fillText(fittedText(ctx, template.brandLabel, 290), splitX - 10, H - 96);
+    }
+  }
+
+  // ── 3. KINFOLK / CANVA PRO ARCH PHOTO FRAME POSTER ─────────────────────
+  else if (archetype === "arch-poster") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
+    const isPortrait = H > W;
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/worship-sanctuary.jpg";
+
+    if (isPortrait) {
+      // Classic luxury arched window centered on upper-middle canvas with serif masthead & footer
+      const frameMargin = 48;
+      ctx.strokeStyle = hexToRgba(template.accent, 0.45);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(frameMargin, frameMargin, W - frameMargin * 2, H - frameMargin * 2);
+
+      ctx.textAlign = "center";
+      if (template.badgeText?.trim()) {
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 20px ${sansFont}`;
+        ctx.fillText(template.badgeText.toUpperCase().slice(0, 26), W / 2, 110);
+      }
+
+      // Centered Architectural Arch Photo Window
+      const archW = Math.round(W * 0.64);
+      const archH = Math.round(H * 0.48);
+      const archX = Math.round((W - archW) / 2);
+      const archY = 166;
+
+      // Subtle double offset arch line (luxury print stationery look)
+      ctx.save();
+      drawArchPath(ctx, archX - 14, archY - 14, archW + 28, archH + 28);
+      ctx.strokeStyle = hexToRgba(template.accent, 0.55);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      drawArchPath(ctx, archX, archY, archW, archH);
+      ctx.clip();
+      drawImageCoverInRect(ctx, photoSrc, archX, archY, archW, archH, filterStr, 0.3);
+      ctx.restore();
+
+      const textStart = archY + archH + 86;
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 22px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 180), W / 2, textStart);
+      }
+
+      const titleSz = Math.round((84 * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 ${titleSz}px ${fontFamily}`;
+      const lines = wrapLines(ctx, template.title, W - 180, 2);
+      lines.forEach((line, i) => ctx.fillText(line, W / 2, textStart + 82 + i * (titleSz * 1.1)));
+
+      if (template.showSubtitle) {
+        const subY = textStart + 82 + lines.length * (titleSz * 1.1) + 28;
+        ctx.fillStyle = template.muted;
+        ctx.font = `500 26px ${sansFont}`;
+        const subLines = wrapLines(ctx, template.subtitle, W - 200, 2);
+        subLines.forEach((line, i) => ctx.fillText(line, W / 2, subY + i * 38));
+      }
+
+      // Bottom ornamental gold/accent divider & brand label
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(W / 2 - 80, H - 122, 160, 3);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 20px ${sansFont}`;
+      ctx.fillText(template.brandLabel.toUpperCase(), W / 2, H - 86);
+      ctx.textAlign = "left";
+    } else {
+      // Landscape 16:9 / 1:1 Arch Poster: Right arched photo portal + Left luxury serif layout
+      const frameMargin = 48;
+      ctx.strokeStyle = hexToRgba(template.accent, 0.42);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(frameMargin, frameMargin, W - frameMargin * 2, H - frameMargin * 2);
+
+      const archW = Math.round(W * 0.34);
+      const archH = Math.round(H * 0.76);
+      const archX = W - archW - 116;
+      const archY = Math.round((H - archH) / 2);
+
+      ctx.save();
+      drawArchPath(ctx, archX - 16, archY - 16, archW + 32, archH + 32);
+      ctx.strokeStyle = hexToRgba(template.accent, 0.55);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      drawArchPath(ctx, archX, archY, archW, archH);
+      ctx.clip();
+      drawImageCoverInRect(ctx, photoSrc, archX, archY, archW, archH, filterStr, 0.35);
+      ctx.restore();
+
+      const leftX = 116;
+      const leftMaxW = archX - leftX - 84;
+      if (template.badgeText?.trim()) {
+        drawRoundedRect(ctx, leftX, 140, 250, 44, 999);
+        ctx.fillStyle = hexToRgba(template.accent, 0.16);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(template.accent, 0.6);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 17px ${sansFont}`;
+        ctx.textAlign = "center";
+        ctx.fillText(template.badgeText.toUpperCase().slice(0, 20), leftX + 125, 162);
+        ctx.textAlign = "left";
+      }
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 24px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), leftMaxW), leftX, 258);
+      }
+
+      const titleSz = Math.round((96 * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 ${titleSz}px ${fontFamily}`;
+      const lines = wrapLines(ctx, template.title, leftMaxW, 3);
+      lines.forEach((line, i) => ctx.fillText(line, leftX, 382 + i * (titleSz * 1.1)));
+
+      const ruleY = 382 + lines.length * (titleSz * 1.1) + 28;
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(leftX, ruleY, 140, 4);
+
+      if (template.showSubtitle) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `400 30px ${sansFont}`;
+        const subLines = wrapLines(ctx, template.subtitle, leftMaxW, 2);
+        subLines.forEach((line, i) => ctx.fillText(line, leftX, ruleY + 56 + i * 44));
+      }
+    }
+  }
+
+  // ── 4. PODCAST GUEST PORTRAIT COVER (Spotify / Apple Podcasts / YouTube) ──
+  else if (archetype === "podcast-cover") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
+
+    // Directional left dark vignette so typography is ultra-legible while right studio texture glows
+    if (typeof ctx.createLinearGradient === "function") {
+      const grad = ctx.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0, hexToRgba(template.background, 0.88));
+      grad.addColorStop(0.55, hexToRgba(template.background, 0.56));
+      grad.addColorStop(1, hexToRgba(template.background, 0.28));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    const portraitSrc = template.featureImageDataUrl || "/templates/photos/speaker-portrait.jpg";
+    const isSquare = Math.abs(W - H) < 80;
+
+    if (isSquare) {
+      // 1:1 Spotify / Apple Podcast Cover Art layout
+      const portSize = 440;
+      const px = W - portSize - 72;
+      const py = 72;
+      ctx.save();
+      drawRoundedRect(ctx, px, py, portSize, portSize, 28);
+      ctx.clip();
+      drawImageCoverInRect(ctx, portraitSrc, px, py, portSize, portSize, filterStr, 0.2);
+      ctx.restore();
+      drawRoundedRect(ctx, px, py, portSize, portSize, 28);
+      ctx.strokeStyle = hexToRgba(template.accent, 0.85);
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Episode pill top-left
+      if (template.badgeText?.trim()) {
+        drawRoundedRect(ctx, 72, 72, 230, 48, 999);
+        ctx.fillStyle = template.accent;
+        ctx.fill();
+        ctx.fillStyle = "#0e0c0a";
+        ctx.font = `800 18px ${sansFont}`;
+        ctx.textAlign = "center";
+        ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), 187, 96);
+        ctx.textAlign = "left";
+      }
+
+      // Live audio waveform bars on left-middle
+      for (let i = 0; i < 18; i++) {
+        const wave = 0.25 + 0.75 * Math.abs(Math.sin(now / 190 + i * 0.55));
+        const bh = Math.max(10, Math.round(wave * 66));
+        drawRoundedRect(ctx, 72 + i * 16, 280 - bh / 2, 8, bh, 4);
+        ctx.fillStyle = i % 3 === 0 ? template.accent : "rgba(255,255,255,0.65)";
+        ctx.fill();
+      }
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 24px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 144), 72, 586);
+      }
+      const headSz = Math.round((102 * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 ${headSz}px ${fontFamily}`;
+      const lines = wrapLines(ctx, template.title, W - 144, 2);
+      lines.forEach((line, i) => ctx.fillText(line, 72, 686 + i * (headSz * 1.04)));
+
+      if (template.showSubtitle) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `500 28px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.subtitle, W - 144), 72, H - 110);
+      }
+    } else {
+      // 16:9 Widescreen Podcast Guest Portrait Feature Cover
+      const portW = 540;
+      const portH = 680;
+      const portX = W - portW - 110;
+      const portY = Math.round((H - portH) / 2);
+
+      // Decorative layered accent offset frame behind guest portrait
+      drawRoundedRect(ctx, portX + 20, portY + 20, portW, portH, 28);
+      ctx.fillStyle = hexToRgba(template.accent, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(template.accent, 0.65);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Clipped Guest Portrait
+      ctx.save();
+      drawRoundedRect(ctx, portX, portY, portW, portH, 28);
+      ctx.clip();
+      drawImageCoverInRect(ctx, portraitSrc, portX, portY, portW, portH, filterStr, 0.22);
+      ctx.restore();
+      drawRoundedRect(ctx, portX, portY, portW, portH, 28);
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Floating live audio EQ pill at bottom of portrait
+      drawGlassPlate(ctx, portX + 24, portY + portH - 86, portW - 48, 62, 14, "#0f0d0c", 0.88);
+      for (let i = 0; i < 24; i++) {
+        const wave = 0.25 + 0.75 * Math.abs(Math.sin(now / 180 + i * 0.55) * Math.cos(now / 340 - i * 0.25));
+        const bh = Math.max(8, Math.round(wave * 34));
+        drawRoundedRect(ctx, portX + 54 + i * 18, portY + portH - 55 - bh / 2, 7, bh, 4);
+        ctx.fillStyle = i % 4 === 0 ? template.accent : "rgba(255,255,255,0.72)";
+        ctx.fill();
+      }
+
+      // Left editorial column
+      const lx = 112;
+      const maxW = portX - lx - 72;
+
+      if (template.badgeText?.trim()) {
+        drawRoundedRect(ctx, lx, 168, 224, 46, 999);
+        ctx.fillStyle = template.accent;
+        ctx.fill();
+        ctx.fillStyle = "#110e0c";
+        ctx.font = `800 18px ${sansFont}`;
+        ctx.textAlign = "center";
+        ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), lx + 112, 191);
+        ctx.textAlign = "left";
+      }
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 24px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), maxW), lx, 282);
+      }
+
+      const headSz = Math.round((88 * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 ${headSz}px ${fontFamily}`;
+      const lines = wrapLines(ctx, template.title, maxW, 3);
+      lines.forEach((line, i) => ctx.fillText(line, lx, 396 + i * (headSz * 1.12)));
+
+      const subY = 396 + lines.length * (headSz * 1.12) + 34;
+      if (template.showSubtitle) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `500 30px ${sansFont}`;
+        const subLines = wrapLines(ctx, template.subtitle, maxW, 2);
+        subLines.forEach((line, i) => ctx.fillText(line, lx, subY + i * 44));
+      }
+
+      // Platform streaming strip
+      ctx.fillStyle = hexToRgba(template.foreground, 0.16);
+      ctx.fillRect(lx, H - 156, 460, 1.5);
+      ctx.fillStyle = template.muted;
+      ctx.font = `700 17px ${sansFont}`;
+      ctx.fillText("YOUTUBE  ·  SPOTIFY  ·  APPLE PODCASTS", lx, H - 120);
+    }
+  }
+
+  // ── 5. SWISS BRUTALIST / ADOBE EXPRESS MODERNIST POSTER ────────────────
+  else if (archetype === "swiss-poster") {
+    ctx.fillStyle = template.background;
+    ctx.fillRect(0, 0, W, H);
+
+    // Architectural Swiss grid lines
+    ctx.strokeStyle = hexToRgba(template.foreground, 0.12);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(56, 56, W - 112, H - 112);
+    ctx.beginPath();
+    ctx.moveTo(56, 176);
+    ctx.lineTo(W - 56, 176);
+    ctx.moveTo(56, H - 176);
+    ctx.lineTo(W - 56, H - 176);
+    ctx.moveTo(W * 0.62, 176);
+    ctx.lineTo(W * 0.62, H - 176);
+    ctx.stroke();
+
+    // Top Swiss masthead strip
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(56, 56, 260, 120);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 22px ${sansFont}`;
+    ctx.textAlign = "center";
+    ctx.fillText((template.badgeText || "EDITION 01").toUpperCase().slice(0, 16), 186, 116);
+    ctx.textAlign = "left";
+
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 24px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 620), 356, 116);
+    }
+
+    // Left massive Swiss display typography
+    const headSz = Math.round(((W < 1200 ? 84 : 114) * template.titleScale) / 100);
+    ctx.fillStyle = template.foreground;
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title.toUpperCase(), W * 0.62 - 148, 3);
+    lines.forEach((line, i) => ctx.fillText(line, 100, 326 + i * (headSz * 1.06)));
+
+    // Right column framed duotone / B&W photograph
+    const photoX = Math.round(W * 0.62) + 32;
+    const photoY = 208;
+    const photoW = W - photoX - 88;
+    const photoH = H - 416;
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/creator-cinema.jpg";
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(photoX, photoY, photoW, photoH);
+    ctx.clip();
+    drawImageCoverInRect(ctx, photoSrc, photoX, photoY, photoW, photoH, filterStr, 0.35);
+    ctx.restore();
+
+    // Bottom Swiss footer bar
+    if (template.showSubtitle) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `500 28px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.subtitle, W * 0.62 - 120), 100, H - 116);
+    }
+    ctx.fillStyle = secondary;
+    ctx.fillRect(W - 320, H - 146, 232, 60);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `700 18px ${monoFont}`;
+    ctx.textAlign = "center";
+    ctx.fillText("LIVE · 2026", W - 204, H - 116);
+    ctx.textAlign = "left";
+  }
+
+  // ── 6. VERTICAL 9:16 & 4:5 FULL-BLEED EDITORIAL STORY SPOTLIGHT ────────
+  else if (archetype === "story-spotlight") {
+    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "/templates/photos/terracotta-arch.jpg";
+    drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 18, template.background, filterStr);
+
+    // Silky editorial bottom-up vignette so upper photography stays luminous & crisp
+    if (typeof ctx.createLinearGradient === "function") {
+      const grad = ctx.createLinearGradient(0, H * 0.36, 0, H);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(0.55, hexToRgba(template.background, lightTheme ? 0.55 : 0.62));
+      grad.addColorStop(1, hexToRgba(template.background, lightTheme ? 0.94 : 0.96));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, H * 0.36, W, H * 0.64);
+    }
+
+    // Top Instagram/TikTok-style sleek progress hairline bars
+    const segW = (W - 144) / 3;
+    for (let i = 0; i < 3; i++) {
+      drawRoundedRect(ctx, 64 + i * (segW + 8), 52, segW, 4, 2);
+      ctx.fillStyle = i === 0 ? template.foreground : hexToRgba(template.foreground, 0.3);
+      ctx.fill();
+    }
+
+    // Top pill badge
+    if (template.badgeText?.trim()) {
+      drawRoundedRect(ctx, 64, 96, 224, 46, 999);
+      ctx.fillStyle = template.accent;
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `700 18px ${sansFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), 176, 119);
+      ctx.textAlign = "left";
+    }
+
+    // Bottom editorial stack
+    const baseBottom = H - 150;
+    const headSz = Math.round(((H > 1500 ? 104 : 88) * template.titleScale) / 100);
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title, W - 140, 3);
+    const titleBlockH = lines.length * (headSz * 1.08);
+    const titleStartY = baseBottom - 160 - titleBlockH;
+
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 24px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 140), 70, titleStartY - 46);
+    }
+
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    lines.forEach((line, i) => {
+      const ly = titleStartY + i * (headSz * 1.08);
+      if (!lightTheme) {
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillText(line, 73, ly + 4);
+      }
+      ctx.fillStyle = template.foreground;
+      ctx.fillText(line, 70, ly);
+    });
+
+    if (template.showSubtitle) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `500 30px ${sansFont}`;
+      const subLines = wrapLines(ctx, template.subtitle, W - 140, 2);
+      subLines.forEach((line, i) => ctx.fillText(line, 70, titleStartY + titleBlockH + 22 + i * 42));
+    }
+
+    // Tactile frosted bottom CTA bar
+    drawRoundedRect(ctx, 70, H - 118, W - 140, 68, 999);
+    ctx.fillStyle = template.foreground;
+    ctx.fill();
+    ctx.fillStyle = template.background;
+    ctx.font = `700 22px ${sansFont}`;
+    ctx.textAlign = "center";
+    ctx.fillText(template.brandLabel.toUpperCase().slice(0, 26), W / 2, H - 84);
+    ctx.textAlign = "left";
+  }
+
+  // ── 7. CINEMA / NETFLIX / CONCERT DRAMATIC MOVIE POSTER ────────────────
+  else if (archetype === "movie-poster") {
+    const photoSrc = template.backgroundImageDataUrl || "/templates/photos/concert-stage.jpg";
+    drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 30, template.background, filterStr);
+
+    if (typeof ctx.createLinearGradient === "function") {
+      const topFade = ctx.createLinearGradient(0, 0, 0, H * 0.35);
+      topFade.addColorStop(0, hexToRgba(template.background, 0.72));
+      topFade.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = topFade;
+      ctx.fillRect(0, 0, W, H * 0.35);
+
+      const botFade = ctx.createLinearGradient(0, H * 0.38, 0, H);
+      botFade.addColorStop(0, "rgba(0,0,0,0)");
+      botFade.addColorStop(0.55, hexToRgba(template.background, 0.7));
+      botFade.addColorStop(1, hexToRgba(template.background, 0.96));
+      ctx.fillStyle = botFade;
+      ctx.fillRect(0, H * 0.38, W, H * 0.62);
+    }
+
+    ctx.textAlign = "center";
+    if (template.badgeText?.trim()) {
+      drawRoundedRect(ctx, W / 2 - 140, 82, 280, 44, 6);
+      ctx.fillStyle = template.accent;
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 18px ${sansFont}`;
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 20), W / 2, 104);
+    }
+
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 26px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 260), W / 2, H * 0.56);
+    }
+
+    const heroSz = Math.round(((W < 1200 ? 110 : 148) * template.titleScale) / 100);
+    ctx.font = `800 ${heroSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title.toUpperCase(), W - 220, 2);
+    lines.forEach((line, i) => {
+      const ly = H * 0.68 + i * (heroSz * 1.0);
+      ctx.fillStyle = "rgba(0,0,0,0.6)";
+      ctx.fillText(line, W / 2 + 4, ly + 8);
+      ctx.fillStyle = template.foreground;
+      ctx.fillText(line, W / 2, ly);
+    });
+
+    // Cinema accent rule
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(W / 2 - 160, H - 168, 320, 4);
+
+    if (template.showSubtitle) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `600 26px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.subtitle.toUpperCase(), W - 220), W / 2, H - 118);
+    }
+    ctx.textAlign = "left";
+  }
+
+  // ── 8. EDITORIAL MAGAZINE / CHAPTER SLATE ──────────────────────────────
   else if (archetype === "editorial-magazine") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
-    // Architectural framing hairlines
-    ctx.strokeStyle = hexToRgba(template.foreground, 0.12);
+    // Directional left fade when using a studio photograph so right side shines
+    if (template.backgroundImageDataUrl && typeof ctx.createLinearGradient === "function") {
+      const fade = ctx.createLinearGradient(0, 0, W * 0.72, 0);
+      fade.addColorStop(0, hexToRgba(template.background, 0.88));
+      fade.addColorStop(0.65, hexToRgba(template.background, 0.45));
+      fade.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.strokeStyle = hexToRgba(template.foreground, 0.14);
     ctx.lineWidth = 1.5;
     ctx.strokeRect(72, 72, W - 144, H - 144);
 
-    // Ghost oversized watermark typography in background
-    ctx.save();
-    ctx.fillStyle = hexToRgba(template.foreground, 0.045);
-    ctx.font = `900 ${Math.round(W * 0.145)}px ${fontFamily}`;
-    ctx.fillText(template.brandLabel.toUpperCase().slice(0, 12), 96, H * 0.8);
-    ctx.restore();
-
-    // Left vertical editorial spine
-    drawRoundedRect(ctx, 118, H * 0.22, 10, H * 0.56, 5);
+    drawRoundedRect(ctx, 118, H * 0.22, 9, H * 0.54, 5);
     ctx.fillStyle = template.accent;
     ctx.fill();
 
-    // Top badge index pill
     if (template.badgeText?.trim()) {
       drawRoundedRect(ctx, 168, H * 0.24, 240, 44, 999);
-      ctx.fillStyle = hexToRgba(template.accent, 0.16);
+      ctx.fillStyle = hexToRgba(template.accent, 0.18);
       ctx.fill();
       ctx.strokeStyle = template.accent;
       ctx.lineWidth = 1.5;
@@ -1560,15 +2921,14 @@ export function drawLiveGraphicTemplate(
 
     if (template.showEyebrow) {
       ctx.fillStyle = template.accent;
-      ctx.font = `800 28px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 320), 168, H * 0.34);
+      ctx.font = `700 26px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W * 0.62), 168, H * 0.34);
     }
 
-    // Multi-line bold editorial headline
-    const headlineSize = Math.round(((W < 1200 ? 78 : 102) * template.titleScale) / 100);
+    const headlineSize = Math.round(((W < 1200 ? 78 : 96) * template.titleScale) / 100);
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 ${headlineSize}px ${fontFamily}`;
-    const lines = wrapLines(ctx, template.title, W - 340, 2);
+    ctx.font = `800 ${headlineSize}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title, W * 0.6, 2);
     lines.forEach((line, idx) => {
       ctx.fillText(line, 168, H * 0.46 + idx * (headlineSize * 1.12));
     });
@@ -1576,19 +2936,18 @@ export function drawLiveGraphicTemplate(
     const subY = H * 0.46 + lines.length * (headlineSize * 1.12) + 34;
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
-      ctx.font = `400 36px ${sansFont}`;
-      const subLines = wrapLines(ctx, template.subtitle, W - 360, 2);
-      subLines.forEach((line, idx) => ctx.fillText(line, 168, subY + idx * 48));
+      ctx.font = `400 34px ${sansFont}`;
+      const subLines = wrapLines(ctx, template.subtitle, W * 0.56, 2);
+      subLines.forEach((line, idx) => ctx.fillText(line, 168, subY + idx * 46));
     }
 
-    // Dual-tone bottom rule
     ctx.fillStyle = template.accent;
-    ctx.fillRect(168, H - 140, 320, 5);
+    ctx.fillRect(168, H - 140, 260, 5);
     ctx.fillStyle = secondary;
-    ctx.fillRect(496, H - 140, 120, 5);
+    ctx.fillRect(436, H - 140, 100, 5);
   }
 
-  // ── 3. SPORTS ESPN PRO SCOREBUG (Dual-Team Colors + Crests + Clock) ────
+  // ── 9. SPORTS ESPN PRO SCOREBUG ────────────────────────────────────────
   else if (archetype === "sports-espn") {
     const home = (template.homeTeam || "HOME").toUpperCase().slice(0, 14);
     const away = (template.awayTeam || "AWAY").toUpperCase().slice(0, 14);
@@ -1601,7 +2960,6 @@ export function drawLiveGraphicTemplate(
 
     drawGlassPlate(ctx, boxX, boxY, boxW, boxH, 14, template.background, 0.95);
 
-    // Top league ribbon
     drawRoundedRect(ctx, boxX + 24, boxY - 22, 420, 34, 6);
     ctx.fillStyle = "#121824";
     ctx.fill();
@@ -1612,7 +2970,6 @@ export function drawLiveGraphicTemplate(
     ctx.font = `700 16px ${sansFont}`;
     ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), 390), boxX + 40, boxY - 5);
 
-    // Top-right LIVE badge
     if (template.badgeText?.trim()) {
       drawRoundedRect(ctx, boxX + boxW - 210, boxY - 22, 186, 34, 6);
       ctx.fillStyle = "#ed1c2b";
@@ -1624,7 +2981,6 @@ export function drawLiveGraphicTemplate(
       ctx.textAlign = "left";
     }
 
-    // Left Home Team Color Stripe & Crest Badge
     ctx.fillStyle = template.accent;
     ctx.fillRect(boxX, boxY, 16, boxH);
     drawRoundedRect(ctx, boxX + 34, boxY + 34, 78, 78, 16);
@@ -1634,31 +2990,28 @@ export function drawLiveGraphicTemplate(
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 30px ${sansFont}`;
+    ctx.font = `800 32px ${fontFamily}`;
     ctx.textAlign = "center";
     ctx.fillText(home.slice(0, 2), boxX + 73, boxY + 75);
 
-    // Home Team Name
     ctx.textAlign = "left";
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 38px ${sansFont}`;
+    ctx.font = `800 40px ${fontFamily}`;
     ctx.fillText(fittedText(ctx, home, 280), boxX + 132, boxY + 75);
 
-    // Home Score Tile
     drawSlantedBar(ctx, boxX + 430, boxY + 24, 122, 98, 10);
     ctx.fillStyle = template.accent;
     ctx.fill();
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 54px 'IBM Plex Mono', ${sansFont}`;
+    ctx.font = `900 54px ${monoFont}`;
     ctx.fillText(String(homeScore), boxX + 491, boxY + 75);
 
-    // Center Match Clock Pill
     drawRoundedRect(ctx, boxX + 568, boxY + 32, 184, 52, 8);
     ctx.fillStyle = "rgba(255,255,255,0.08)";
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.font = `800 26px 'IBM Plex Mono', monospace`;
+    ctx.font = `800 26px ${monoFont}`;
     ctx.fillText((template.matchClock || "45:00").slice(0, 12), boxX + 660, boxY + 59);
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
@@ -1666,21 +3019,18 @@ export function drawLiveGraphicTemplate(
       ctx.fillText(fittedText(ctx, template.subtitle.toUpperCase(), 240), boxX + 660, boxY + 114);
     }
 
-    // Away Score Tile
     drawSlantedBar(ctx, boxX + 768, boxY + 24, 122, 98, 10);
     ctx.fillStyle = secondary;
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 54px 'IBM Plex Mono', ${sansFont}`;
+    ctx.font = `900 54px ${monoFont}`;
     ctx.fillText(String(awayScore), boxX + 829, boxY + 75);
 
-    // Away Team Name
     ctx.textAlign = "right";
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 38px ${sansFont}`;
+    ctx.font = `800 40px ${fontFamily}`;
     ctx.fillText(fittedText(ctx, away, 280), boxX + boxW - 132, boxY + 75);
 
-    // Right Away Crest & Color Stripe
     drawRoundedRect(ctx, boxX + boxW - 112, boxY + 34, 78, 78, 16);
     ctx.fillStyle = hexToRgba(secondary, 0.22);
     ctx.fill();
@@ -1689,182 +3039,187 @@ export function drawLiveGraphicTemplate(
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 30px ${sansFont}`;
+    ctx.font = `800 32px ${fontFamily}`;
     ctx.fillText(away.slice(0, 2), boxX + boxW - 73, boxY + 75);
     ctx.fillStyle = secondary;
     ctx.fillRect(boxX + boxW - 16, boxY, 16, boxH);
     ctx.textAlign = "left";
   }
 
-  // ── 4. SPORTS VERSUS MATCHUP PROMO (45° Kinetic Split) ─────────────────
+  // ── 10. SPORTS VERSUS MATCHUP PROMO (Stadium Photo + 45° Team Wash) ────
   else if (archetype === "sports-versus") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
-    // Left diagonal team slash
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(W * 0.56, 0);
     ctx.lineTo(W * 0.44, H);
     ctx.lineTo(0, H);
     ctx.closePath?.();
-    ctx.fillStyle = hexToRgba(template.accent, 0.22);
+    ctx.fillStyle = hexToRgba(template.accent, 0.28);
     ctx.fill();
 
-    // Right diagonal team slash
     ctx.beginPath();
     ctx.moveTo(W * 0.56, 0);
     ctx.lineTo(W, 0);
     ctx.lineTo(W, H);
     ctx.lineTo(W * 0.44, H);
     ctx.closePath?.();
-    ctx.fillStyle = hexToRgba(secondary, 0.22);
+    ctx.fillStyle = hexToRgba(secondary, 0.28);
     ctx.fill();
 
-    // Diagonal lightning separator line
-    ctx.strokeStyle = "rgba(255,255,255,0.4)";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(W * 0.56, 0);
     ctx.lineTo(W * 0.44, H);
     ctx.stroke();
 
-    // Center VS crest badge
     ctx.fillStyle = "#0a0d14";
     ctx.beginPath();
-    ctx.arc(W / 2, H / 2, 76, 0, Math.PI * 2);
+    ctx.arc(W / 2, H / 2, 82, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 54px ${sansFont}`;
-    ctx.fillText("VS", W / 2, H / 2 + 2);
+    ctx.font = `800 62px ${fontFamily}`;
+    ctx.fillText("VS", W / 2, H / 2 + 3);
 
-    // Top event pill
     if (template.showEyebrow) {
-      drawRoundedRect(ctx, W / 2 - 280, 92, 560, 50, 999);
+      drawRoundedRect(ctx, W / 2 - 300, 88, 600, 52, 999);
       ctx.fillStyle = "rgba(10,13,20,0.88)";
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.2)";
+      ctx.strokeStyle = "rgba(255,255,255,0.24)";
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      ctx.font = `800 22px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), 520), W / 2, 118);
+      ctx.font = `700 22px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), 540), W / 2, 114);
     }
 
     const home = (template.homeTeam || "TEAM A").toUpperCase();
     const away = (template.awayTeam || "TEAM B").toUpperCase();
-    // Home team block (Left)
+    const teamSz = Math.round((106 * template.titleScale) / 100);
     ctx.fillStyle = template.accent;
-    ctx.fillRect(140, H / 2 - 96, 120, 8);
+    ctx.fillRect(128, H / 2 - 110, 140, 10);
     ctx.textAlign = "left";
+    ctx.font = `800 ${teamSz}px ${fontFamily}`;
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillText(fittedText(ctx, home, W * 0.36), 132, H / 2 - 14);
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 ${(78 * template.titleScale) / 100}px ${fontFamily}`;
-    ctx.fillText(fittedText(ctx, home, W * 0.36), 140, H / 2 - 20);
+    ctx.fillText(fittedText(ctx, home, W * 0.36), 128, H / 2 - 18);
 
-    // Away team block (Right)
     ctx.fillStyle = secondary;
-    ctx.fillRect(W - 260, H / 2 - 96, 120, 8);
+    ctx.fillRect(W - 268, H / 2 - 110, 140, 10);
     ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    ctx.fillText(fittedText(ctx, away, W * 0.36), W - 124, H / 2 - 14);
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 ${(78 * template.titleScale) / 100}px ${fontFamily}`;
-    ctx.fillText(fittedText(ctx, away, W * 0.36), W - 140, H / 2 - 20);
+    ctx.fillText(fittedText(ctx, away, W * 0.36), W - 128, H / 2 - 18);
 
-    // Bottom venue / kickoff glass bar
     if (template.showSubtitle) {
-      drawGlassPlate(ctx, W / 2 - 460, H - 178, 920, 80, 12, "#0a0e16", 0.9);
+      drawGlassPlate(ctx, W / 2 - 480, H - 178, 960, 82, 12, "#0a0e16", 0.9);
       ctx.textAlign = "center";
       ctx.fillStyle = template.foreground;
-      ctx.font = `700 28px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.subtitle, 860), W / 2, H - 138);
+      ctx.font = `700 26px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.subtitle, 900), W / 2, H - 137);
     }
     ctx.textAlign = "left";
   }
 
-  // ── 5. CINEMATIC WORSHIP / SERMON (Volumetric Gold Glow + Bokeh) ───────
+  // ── 11. CINEMATIC WORSHIP / SANCTUARY (Sunlit Cathedral + Serif) ───────
   else if (archetype === "worship-cinematic") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
-    // Gentle floating golden bokeh particles (animated smoothly via `now`)
-    for (let i = 0; i < 14; i++) {
-      const px = ((i * 173 + now * 0.008 * (i % 3 + 1)) % (W + 120)) - 60;
-      const py = ((i * 119 + Math.sin(now / 1600 + i) * 32) % H + H) % H;
-      const r = 10 + (i % 4) * 14;
-      ctx.fillStyle = hexToRgba(template.accent, 0.05 + (i % 3) * 0.025);
+    // Warm cinematic radial vignette keeping center golden light visible
+    if (typeof ctx.createRadialGradient === "function") {
+      const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.18, W / 2, H / 2, W * 0.68);
+      vig.addColorStop(0, "rgba(0,0,0,0.12)");
+      vig.addColorStop(1, "rgba(0,0,0,0.72)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Subtle floating golden dust motes
+    for (let i = 0; i < 12; i++) {
+      const px = ((i * 183 + now * 0.007 * ((i % 3) + 1)) % (W + 120)) - 60;
+      const py = ((i * 127 + Math.sin(now / 1700 + i) * 28) % H + H) % H;
+      const r = 6 + (i % 3) * 8;
+      ctx.fillStyle = hexToRgba(template.accent, 0.08 + (i % 3) * 0.03);
       ctx.beginPath();
       ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Subtle frosted sanctuary frame
-    drawGlassPlate(ctx, 160, 175, W - 320, H - 350, 22, template.background, 0.62);
-
-    // Ornamental top rule with center diamond
-    ctx.strokeStyle = hexToRgba(template.accent, 0.8);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 340, 285);
-    ctx.lineTo(W / 2 - 24, 285);
-    ctx.moveTo(W / 2 + 24, 285);
-    ctx.lineTo(W / 2 + 340, 285);
-    ctx.stroke();
-    ctx.fillStyle = template.accent;
-    ctx.beginPath();
-    ctx.moveTo(W / 2, 275);
-    ctx.lineTo(W / 2 + 10, 285);
-    ctx.lineTo(W / 2, 295);
-    ctx.lineTo(W / 2 - 10, 285);
-    ctx.closePath?.();
-    ctx.fill();
+    // Delicate double-hairline editorial sanctuary border (NO heavy dark card hiding the cathedral!)
+    ctx.strokeStyle = hexToRgba(template.accent, 0.55);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(84, 84, W - 168, H - 168);
+    ctx.strokeStyle = hexToRgba(template.accent, 0.22);
+    ctx.strokeRect(98, 98, W - 196, H - 196);
 
     ctx.textAlign = "center";
     if (template.badgeText?.trim()) {
-      drawRoundedRect(ctx, W / 2 - 150, 322, 300, 38, 999);
-      ctx.fillStyle = hexToRgba(template.accent, 0.16);
+      drawRoundedRect(ctx, W / 2 - 165, 224, 330, 42, 999);
+      ctx.fillStyle = "rgba(15,12,8,0.62)";
       ctx.fill();
-      ctx.strokeStyle = hexToRgba(template.accent, 0.65);
+      ctx.strokeStyle = hexToRgba(template.accent, 0.75);
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.fillStyle = template.accent;
-      ctx.font = `700 18px ${sansFont}`;
-      ctx.fillText(template.badgeText.toUpperCase().slice(0, 24), W / 2, 341);
+      ctx.font = `700 17px ${sansFont}`;
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 24), W / 2, 245);
     }
+
+    // Ornamental diamond divider
+    ctx.strokeStyle = hexToRgba(template.accent, 0.85);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 260, 314);
+    ctx.lineTo(W / 2 - 20, 314);
+    ctx.moveTo(W / 2 + 20, 314);
+    ctx.lineTo(W / 2 + 260, 314);
+    ctx.stroke();
+    ctx.fillStyle = template.accent;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 305);
+    ctx.lineTo(W / 2 + 9, 314);
+    ctx.lineTo(W / 2, 323);
+    ctx.lineTo(W / 2 - 9, 314);
+    ctx.closePath?.();
+    ctx.fill();
 
     if (template.showEyebrow) {
       ctx.fillStyle = template.accent;
-      ctx.font = `700 26px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 440), W / 2, 412);
+      ctx.font = `700 25px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 360), W / 2, 386);
     }
 
-    const titleSz = Math.round((86 * template.titleScale) / 100);
-    ctx.fillStyle = template.foreground;
-    ctx.font = `800 ${titleSz}px ${fontFamily}`;
-    const lines = wrapLines(ctx, template.title, W - 440, 2);
-    lines.forEach((line, i) => ctx.fillText(line, W / 2, template.titleY + i * (titleSz * 1.15)));
+    const titleSz = Math.round((118 * template.titleScale) / 100);
+    ctx.font = `700 ${titleSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title, W - 320, 2);
+    lines.forEach((line, i) => {
+      const ly = template.titleY + i * (titleSz * 1.08);
+      ctx.fillStyle = "rgba(0,0,0,0.48)";
+      ctx.fillText(line, W / 2 + 3, ly + 6);
+      ctx.fillStyle = template.foreground;
+      ctx.fillText(line, W / 2, ly);
+    });
 
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
-      ctx.font = `400 32px ${sansFont}`;
-      const subY = template.titleY + lines.length * (titleSz * 1.15) + 28;
-      const subLines = wrapLines(ctx, template.subtitle, W - 480, 2);
+      ctx.font = `500 30px ${sansFont}`;
+      const subY = template.titleY + lines.length * (titleSz * 1.08) + 32;
+      const subLines = wrapLines(ctx, template.subtitle, W - 400, 2);
       subLines.forEach((line, i) => ctx.fillText(line, W / 2, subY + i * 44));
     }
-
-    // Bottom ornamental hairline
-    ctx.strokeStyle = hexToRgba(template.accent, 0.7);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - 340, H - 245);
-    ctx.lineTo(W / 2 + 340, H - 245);
-    ctx.stroke();
     ctx.textAlign = "left";
   }
 
-  // ── 6. WORSHIP LYRICS LOWER-THIRD (ProPresenter Transparent Scrim) ─────
+  // ── 12. WORSHIP LYRICS LOWER-THIRD ─────────────────────────────────────
   else if (archetype === "worship-lyrics") {
-    // Bottom cinematic transparent-to-dark gradient scrim so camera remains 100% clear above!
     if (typeof ctx.createLinearGradient === "function") {
       const scrim = ctx.createLinearGradient(0, H * 0.62, 0, H);
       scrim.addColorStop(0, "rgba(0,0,0,0)");
@@ -1889,47 +3244,55 @@ export function drawLiveGraphicTemplate(
 
     const lyricSz = Math.round((62 * template.titleScale) / 100);
     ctx.fillStyle = template.foreground;
-    ctx.font = `800 ${lyricSz}px ${fontFamily}`;
+    ctx.font = `700 ${lyricSz}px ${fontFamily}`;
     ctx.fillText(fittedText(ctx, template.title, W - 220), W / 2, H - 178);
 
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
-      ctx.font = `500 40px ${fontFamily}`;
+      ctx.font = `500 38px ${fontFamily}`;
       ctx.fillText(fittedText(ctx, template.subtitle, W - 220), W / 2, H - 110);
     }
 
-    // Centered gold hairline accent
     ctx.fillStyle = template.accent;
     ctx.fillRect(W / 2 - 140, H - 56, 280, 4);
     ctx.textAlign = "left";
   }
 
-  // ── 7. PODCAST STUDIO GLASS CARD + ANIMATED LIVE EQ VISUALIZER ─────────
+  // ── 13. PODCAST STUDIO GLASS CARD + PORTRAIT AVATAR + LIVE EQ ──────────
   else if (archetype === "podcast-studio") {
     const cardX = 88;
     const cardY = Math.max(520, Math.min(H - 270, template.titleY));
     const cardW = 1280;
     const cardH = 216;
 
-    drawGlassPlate(ctx, cardX, cardY, cardW, cardH, 20, template.background, 0.9);
+    drawGlassPlate(ctx, cardX, cardY, cardW, cardH, 20, template.background, 0.92);
 
-    // Glowing speaker monogram ring on left
     const cx = cardX + 114;
     const cy = cardY + cardH / 2;
-    ctx.fillStyle = hexToRgba(template.accent, 0.22);
-    ctx.beginPath();
-    ctx.arc(cx, cy, 66, 0, Math.PI * 2);
-    ctx.fill();
+    if (template.featureImageDataUrl) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 68, 0, Math.PI * 2);
+      ctx.clip();
+      drawImageCoverInRect(ctx, template.featureImageDataUrl, cx - 68, cy - 68, 136, 136, filterStr, 0.22);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = hexToRgba(template.accent, 0.22);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 50px ${fontFamily}`;
+      ctx.fillText((template.title.trim().slice(0, 1) || "D").toUpperCase(), cx, cy + 2);
+      ctx.textAlign = "left";
+    }
     ctx.strokeStyle = template.accent;
     ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 68, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.textAlign = "center";
-    ctx.fillStyle = template.foreground;
-    ctx.font = `900 50px ${fontFamily}`;
-    ctx.fillText((template.title.trim().slice(0, 1) || "D").toUpperCase(), cx, cy + 2);
-    ctx.textAlign = "left";
 
-    // Episode / Role badge pill
     if (template.badgeText?.trim()) {
       drawRoundedRect(ctx, cardX + 216, cardY - 20, 148, 36, 999);
       ctx.fillStyle = template.accent;
@@ -1943,19 +3306,18 @@ export function drawLiveGraphicTemplate(
 
     if (template.showEyebrow) {
       ctx.fillStyle = template.accent;
-      ctx.font = `800 22px ${sansFont}`;
+      ctx.font = `700 21px ${sansFont}`;
       ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), 760), cardX + 216, cardY + 58);
     }
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 ${(56 * template.titleScale) / 100}px ${fontFamily}`;
+    ctx.font = `800 ${(56 * template.titleScale) / 100}px ${fontFamily}`;
     ctx.fillText(fittedText(ctx, template.title, 760), cardX + 216, cardY + 118);
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
-      ctx.font = `500 25px ${sansFont}`;
+      ctx.font = `500 24px ${sansFont}`;
       ctx.fillText(fittedText(ctx, template.subtitle, 760), cardX + 216, cardY + 170);
     }
 
-    // Real-time animated 14-bar broadcast audio EQ spectrum on right side of card
     const eqStartX = cardX + cardW - 224;
     const eqBaseY = cardY + cardH / 2;
     for (let i = 0; i < 14; i++) {
@@ -1967,9 +3329,8 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 8. DUAL-CAMERA PODCAST STUDIO FRAME (Transparent Camera Cutouts!) ──
+  // ── 14. DUAL-CAMERA PODCAST STUDIO FRAME (Transparent Cutouts) ─────────
   else if (archetype === "podcast-dual-frame") {
-    // Top & bottom branded studio bars while keeping the 2 camera windows 100% transparent!
     ctx.fillStyle = hexToRgba(template.background, 0.94);
     ctx.fillRect(0, 0, W, 118);
     ctx.fillRect(0, H - 156, W, 156);
@@ -1977,7 +3338,6 @@ export function drawLiveGraphicTemplate(
     ctx.fillRect(W - 48, 118, 48, H - 274);
     ctx.fillRect(W / 2 - 14, 118, 28, H - 274);
 
-    // Sleek camera window frames
     const camW = W / 2 - 62;
     const camH = H - 274;
     ctx.strokeStyle = hexToRgba(template.accent, 0.85);
@@ -1986,7 +3346,6 @@ export function drawLiveGraphicTemplate(
     ctx.strokeStyle = hexToRgba(secondary, 0.85);
     ctx.strokeRect(W / 2 + 14, 118, camW, camH);
 
-    // Top show title & LIVE badge
     if (template.badgeText?.trim()) {
       drawRoundedRect(ctx, 48, 36, 156, 44, 999);
       ctx.fillStyle = template.accent;
@@ -2001,7 +3360,6 @@ export function drawLiveGraphicTemplate(
     ctx.font = `800 32px ${fontFamily}`;
     ctx.fillText(fittedText(ctx, template.title, 960), 226, 59);
 
-    // Host & Guest integrated nameplates inside bottom studio bar
     drawGlassPlate(ctx, 48, H - 134, 420, 92, 12, "#141924", 0.96);
     ctx.fillStyle = template.accent;
     ctx.fillRect(48, H - 134, 8, 92);
@@ -2022,7 +3380,6 @@ export function drawLiveGraphicTemplate(
     ctx.font = `600 18px ${sansFont}`;
     ctx.fillText("STUDIO CAM B", W / 2 + 42, H - 64);
 
-    // Topic pill at bottom-right
     if (template.showSubtitle) {
       ctx.textAlign = "right";
       ctx.fillStyle = template.muted;
@@ -2032,7 +3389,7 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 9. ORBITAL RING LIVESTREAM COUNTDOWN ───────────────────────────────
+  // ── 15. ORBITAL RING LIVESTREAM COUNTDOWN ──────────────────────────────
   else if (archetype === "countdown-orbital") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
@@ -2040,14 +3397,12 @@ export function drawLiveGraphicTemplate(
     const cy = H / 2 - 14;
     const ringR = Math.min(W, H) * 0.31;
 
-    // Outer faint radar track + 60 second ticks
-    ctx.strokeStyle = hexToRgba(template.foreground, 0.1);
+    ctx.strokeStyle = hexToRgba(template.foreground, 0.14);
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Active animated sweeping arc
     let sweepFraction = ((now / 1000) % 60) / 60;
     if (template.liveCountdownEndMs && template.liveCountdownTotalSec) {
       const remSec = Math.max(0, (template.liveCountdownEndMs - now) / 1000);
@@ -2059,8 +3414,7 @@ export function drawLiveGraphicTemplate(
     ctx.arc(cx, cy, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sweepFraction);
     ctx.stroke();
 
-    // Inner subtle ring
-    ctx.strokeStyle = hexToRgba(secondary, 0.25);
+    ctx.strokeStyle = hexToRgba(secondary, 0.3);
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(cx, cy, ringR - 24, 0, Math.PI * 2);
@@ -2069,7 +3423,7 @@ export function drawLiveGraphicTemplate(
     ctx.textAlign = "center";
     if (template.badgeText?.trim()) {
       drawRoundedRect(ctx, cx - 150, cy - ringR - 72, 300, 44, 999);
-      ctx.fillStyle = hexToRgba(template.accent, 0.2);
+      ctx.fillStyle = hexToRgba(template.accent, 0.24);
       ctx.fill();
       ctx.strokeStyle = template.accent;
       ctx.lineWidth = 2;
@@ -2087,7 +3441,7 @@ export function drawLiveGraphicTemplate(
 
     const clockDisplay = formatCountdownRemaining(template.liveCountdownEndMs, now, template.title);
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 ${Math.round((186 * template.titleScale) / 100)}px 'IBM Plex Mono', ${sansFont}`;
+    ctx.font = `900 ${Math.round((186 * template.titleScale) / 100)}px ${monoFont}`;
     ctx.fillText(fittedText(ctx, clockDisplay, ringR * 1.9), cx, cy + 8);
 
     ctx.fillStyle = template.accent;
@@ -2101,100 +3455,113 @@ export function drawLiveGraphicTemplate(
     ctx.textAlign = "left";
   }
 
-  // ── 10. SOCIAL EDITORIAL PROMO CARD (Supports 16:9, 9:16, 4:5, 1:1!) ───
+  // ── 16. SOCIAL EDITORIAL PROMO CARD ────────────────────────────────────
   else if (archetype === "social-editorial") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
-    const pad = Math.round(W * 0.08);
-    const cardW = W - pad * 2;
+    const pad = Math.round(W * 0.065);
+    const cardW = W > 1400 ? Math.round(W * 0.56) : W - pad * 2;
     const cardH = H - pad * 2;
-    drawGlassPlate(ctx, pad, pad, cardW, cardH, 28, template.background, 0.78);
+    drawGlassPlate(ctx, pad, pad, cardW, cardH, 28, template.background, 0.84);
 
-    // Top accent bar inside card
     ctx.fillStyle = template.accent;
-    ctx.fillRect(pad + 48, pad + 52, 110, 8);
+    ctx.fillRect(pad + 52, pad + 56, 110, 8);
     ctx.fillStyle = secondary;
-    ctx.fillRect(pad + 168, pad + 52, 46, 8);
+    ctx.fillRect(pad + 172, pad + 56, 46, 8);
 
     if (template.badgeText?.trim()) {
-      drawRoundedRect(ctx, pad + 48, pad + 92, 240, 46, 999);
+      drawRoundedRect(ctx, pad + 52, pad + 96, 240, 46, 999);
       ctx.fillStyle = template.accent;
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.font = `800 18px ${sansFont}`;
       ctx.textAlign = "center";
-      ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), pad + 168, pad + 116);
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), pad + 172, pad + 120);
       ctx.textAlign = "left";
     }
 
     if (template.showEyebrow) {
       ctx.fillStyle = template.accent;
-      ctx.font = `800 ${W < 1200 ? 28 : 30}px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), cardW - 96), pad + 48, pad + 190);
+      ctx.font = `700 ${W < 1200 ? 26 : 26}px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), cardW - 104), pad + 52, pad + 194);
     }
 
-    const headSz = Math.round(((W < 1200 ? 84 : 96) * template.titleScale) / 100);
+    const headSz = Math.round(((W < 1200 ? 82 : 84) * template.titleScale) / 100);
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 ${headSz}px ${fontFamily}`;
-    const lines = wrapLines(ctx, template.title, cardW - 96, 3);
-    lines.forEach((line, i) => ctx.fillText(line, pad + 48, H * 0.42 + i * (headSz * 1.1)));
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title, cardW - 104, 3);
+    lines.forEach((line, i) => ctx.fillText(line, pad + 52, H * 0.42 + i * (headSz * 1.1)));
 
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
-      ctx.font = `500 ${W < 1200 ? 32 : 36}px ${sansFont}`;
-      const subY = H * 0.42 + lines.length * (headSz * 1.1) + 42;
-      const subLines = wrapLines(ctx, template.subtitle, cardW - 96, 2);
-      subLines.forEach((line, i) => ctx.fillText(line, pad + 48, subY + i * 48));
+      ctx.font = `500 ${W < 1200 ? 30 : 30}px ${sansFont}`;
+      const subY = H * 0.42 + lines.length * (headSz * 1.1) + 38;
+      const subLines = wrapLines(ctx, template.subtitle, cardW - 104, 2);
+      subLines.forEach((line, i) => ctx.fillText(line, pad + 52, subY + i * 44));
     }
 
-    // Bottom CTA pill inside social card
-    drawRoundedRect(ctx, pad + 48, H - pad - 118, 360, 66, 14);
+    drawRoundedRect(ctx, pad + 52, H - pad - 118, 320, 64, 999);
     ctx.fillStyle = template.accent;
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.font = `800 22px ${sansFont}`;
+    ctx.font = `800 20px ${sansFont}`;
     ctx.textAlign = "center";
-    ctx.fillText(template.brandLabel.toUpperCase().slice(0, 22), pad + 228, H - pad - 85);
+    ctx.fillText(template.brandLabel.toUpperCase().slice(0, 22), pad + 212, H - pad - 86);
     ctx.textAlign = "left";
   }
 
-  // ── 11. VIRAL PULL-QUOTE CARD (Podcast / Leadership / Scripture) ───────
+  // ── 17. VIRAL PULL-QUOTE / SCRIPTURE CARD (Light Travertine or Dark) ───
   else if (archetype === "social-quote") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
-    const pad = Math.round(W * 0.085);
-    drawGlassPlate(ctx, pad, pad, W - pad * 2, H - pad * 2, 26, template.background, 0.72);
+    const pad = Math.round(W * 0.08);
+    // Editorial double-hairline architectural frame (transparent so travertine/botanical shadows shine!)
+    ctx.strokeStyle = hexToRgba(template.foreground, lightTheme ? 0.22 : 0.2);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
 
-    // Sculptural oversized quotation mark
-    ctx.fillStyle = hexToRgba(template.accent, 0.32);
-    ctx.font = `900 260px Georgia, serif`;
-    ctx.fillText("“", pad + 56, pad + 186);
+    ctx.fillStyle = hexToRgba(template.accent, lightTheme ? 0.28 : 0.34);
+    ctx.font = `700 240px ${fontFamily}`;
+    ctx.fillText("“", pad + 48, pad + 178);
+
+    if (template.badgeText?.trim()) {
+      drawRoundedRect(ctx, W - pad - 246, pad + 44, 196, 38, 999);
+      ctx.fillStyle = hexToRgba(template.accent, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(template.accent, 0.5);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 15px ${sansFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), W - pad - 148, pad + 63);
+      ctx.textAlign = "left";
+    }
 
     if (template.showEyebrow) {
       ctx.fillStyle = template.accent;
-      ctx.font = `800 24px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - pad * 2 - 140), pad + 72, pad + 92);
+      ctx.font = `700 22px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - pad * 2 - 300), pad + 64, pad + 64);
     }
 
-    const qSize = Math.round(((W < 1200 ? 64 : 78) * template.titleScale) / 100);
+    const qSize = Math.round(((W < 1200 ? 68 : 82) * template.titleScale) / 100);
     ctx.fillStyle = template.foreground;
-    ctx.font = `800 ${qSize}px ${fontFamily}`;
-    const qLines = wrapLines(ctx, `“${template.title}”`, W - pad * 2 - 160, 4);
-    const startY = H * 0.44 - ((qLines.length - 1) * qSize * 0.45);
-    qLines.forEach((line, i) => ctx.fillText(line, pad + 76, startY + i * (qSize * 1.2)));
+    ctx.font = `700 ${qSize}px ${fontFamily}`;
+    const qLines = wrapLines(ctx, `“${template.title}”`, W - pad * 2 - 140, 4);
+    const startY = H * 0.45 - (qLines.length - 1) * qSize * 0.45;
+    qLines.forEach((line, i) => ctx.fillText(line, pad + 68, startY + i * (qSize * 1.18)));
 
-    // Author attribution footer with vertical accent bar
-    const footY = H - pad - 116;
+    const footY = H - pad - 104;
     ctx.fillStyle = template.accent;
-    ctx.fillRect(pad + 76, footY - 26, 7, 56);
+    ctx.fillRect(pad + 68, footY - 24, 6, 52);
     if (template.showSubtitle) {
       ctx.fillStyle = template.foreground;
-      ctx.font = `700 30px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.subtitle, W - pad * 2 - 200), pad + 104, footY + 2);
+      ctx.font = `600 26px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.subtitle, W - pad * 2 - 180), pad + 96, footY + 2);
     }
   }
 
-  // ── 12. AUDIENCE Q&A SPOTLIGHT OVERLAY ─────────────────────────────────
+  // ── 18. AUDIENCE Q&A SPOTLIGHT OVERLAY ─────────────────────────────────
   else if (archetype === "qa-spotlight") {
     const cardW = 1360;
     const cardH = 248;
@@ -2202,12 +3569,9 @@ export function drawLiveGraphicTemplate(
     const cardY = Math.max(460, Math.min(H - 290, template.titleY));
 
     drawGlassPlate(ctx, cardX, cardY, cardW, cardH, 22, template.background, 0.93);
-
-    // Top accent bar
     ctx.fillStyle = template.accent;
     ctx.fillRect(cardX + 36, cardY, 260, 6);
 
-    // Viewer Q&A Badge pill
     drawRoundedRect(ctx, cardX + 36, cardY - 24, 220, 44, 999);
     ctx.fillStyle = template.accent;
     ctx.fill();
@@ -2225,7 +3589,7 @@ export function drawLiveGraphicTemplate(
 
     const qSz = Math.round((44 * template.titleScale) / 100);
     ctx.fillStyle = template.foreground;
-    ctx.font = `800 ${qSz}px ${fontFamily}`;
+    ctx.font = `700 ${qSz}px ${fontFamily}`;
     const qLines = wrapLines(ctx, template.title, cardW - 96, 2);
     qLines.forEach((line, i) => ctx.fillText(line, cardX + 48, cardY + 108 + i * (qSz * 1.18)));
 
@@ -2236,31 +3600,29 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 13. LIVE SCHEDULE / 3-SLOT AGENDA BOARD ────────────────────────────
+  // ── 19. LIVE SCHEDULE / 3-SLOT AGENDA BOARD ────────────────────────────
   else if (archetype === "schedule-agenda") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
-    // Left Header Column
     if (template.badgeText?.trim()) {
-      drawRoundedRect(ctx, 110, 120, 240, 44, 8);
+      drawRoundedRect(ctx, 110, 112, 240, 44, 999);
       ctx.fillStyle = template.accent;
       ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.font = `800 18px ${sansFont}`;
+      ctx.font = `800 17px ${sansFont}`;
       ctx.textAlign = "center";
-      ctx.fillText(template.badgeText.toUpperCase().slice(0, 20), 230, 142);
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 20), 230, 134);
       ctx.textAlign = "left";
     }
     if (template.showEyebrow) {
       ctx.fillStyle = template.accent;
-      ctx.font = `800 26px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), 1100), 110, 214);
+      ctx.font = `700 24px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), 1100), 110, 204);
     }
     ctx.fillStyle = template.foreground;
-    ctx.font = `900 ${Math.round((78 * template.titleScale) / 100)}px ${fontFamily}`;
-    ctx.fillText(fittedText(ctx, template.title, 1260), 110, 294);
+    ctx.font = `800 ${Math.round((82 * template.titleScale) / 100)}px ${fontFamily}`;
+    ctx.fillText(fittedText(ctx, template.title, 1260), 110, 286);
 
-    // Parse pipe-separated agenda rows ("09:30|Opening Keynote|11:00|Panel Q&A|13:30|Showcase")
     const parts = template.subtitle.split("|").map(s => s.trim()).filter(Boolean);
     const items: Array<{ time: string; label: string }> = [];
     for (let i = 0; i < parts.length; i += 2) {
@@ -2272,89 +3634,88 @@ export function drawLiveGraphicTemplate(
     }
 
     items.slice(0, 4).forEach((row, idx) => {
-      const y = 390 + idx * 144;
+      const y = 386 + idx * 146;
       const isFirst = idx === 0;
-      drawGlassPlate(ctx, 110, y, W - 220, 118, 16, isFirst ? "#171f2e" : template.background, 0.9);
-      ctx.fillStyle = isFirst ? template.accent : hexToRgba(secondary, 0.75);
-      ctx.fillRect(110, y, 12, 118);
+      const cardBg = lightTheme ? "#ffffff" : isFirst ? "#171f2e" : template.background;
+      drawGlassPlate(ctx, 110, y, W - 220, 120, 16, cardBg, lightTheme ? 0.92 : 0.88);
+      ctx.fillStyle = isFirst ? template.accent : hexToRgba(secondary, 0.78);
+      ctx.fillRect(110, y, 10, 120);
 
-      drawRoundedRect(ctx, 152, y + 32, 210, 54, 10);
-      ctx.fillStyle = isFirst ? template.accent : "rgba(255,255,255,0.08)";
+      drawRoundedRect(ctx, 152, y + 32, 210, 56, 10);
+      ctx.fillStyle = isFirst ? template.accent : lightTheme ? "rgba(15,20,30,0.08)" : "rgba(255,255,255,0.09)";
       ctx.fill();
       ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `800 24px 'IBM Plex Mono', monospace`;
+      ctx.fillStyle = isFirst ? "#ffffff" : template.foreground;
+      ctx.font = `800 24px ${monoFont}`;
       ctx.fillText(row.time.slice(0, 12), 257, y + 60);
 
       ctx.textAlign = "left";
       ctx.fillStyle = template.foreground;
-      ctx.font = `800 36px ${fontFamily}`;
+      ctx.font = `700 36px ${fontFamily}`;
       ctx.fillText(fittedText(ctx, row.label, W - 640), 394, y + 60);
 
       if (isFirst) {
-        drawRoundedRect(ctx, W - 290, y + 38, 146, 40, 999);
-        ctx.fillStyle = hexToRgba(template.accent, 0.24);
+        drawRoundedRect(ctx, W - 290, y + 40, 146, 40, 999);
+        ctx.fillStyle = hexToRgba(template.accent, 0.18);
         ctx.fill();
         ctx.fillStyle = template.accent;
         ctx.font = `800 16px ${sansFont}`;
         ctx.textAlign = "center";
-        ctx.fillText("UP NEXT", W - 217, y + 58);
+        ctx.fillText("UP NEXT", W - 217, y + 60);
         ctx.textAlign = "left";
       }
     });
   }
 
-  // ── 14. YOUTUBE / CREATOR HIGH-IMPACT COVER ────────────────────────────
+  // ── 20. YOUTUBE / CREATOR HIGH-IMPACT COVER (Camera Shines on Right!) ──
   else if (archetype === "youtube-impact") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
 
-    // Bold diagonal kinetic ribbon across right half
-    ctx.beginPath();
-    ctx.moveTo(W * 0.62, 0);
-    ctx.lineTo(W, 0);
-    ctx.lineTo(W, H);
-    ctx.lineTo(W * 0.48, H);
-    ctx.closePath?.();
-    ctx.fillStyle = hexToRgba(template.accent, 0.18);
-    ctx.fill();
+    // Directional left dark gradient so the cinema camera on the right remains bright & razor-sharp
+    if (typeof ctx.createLinearGradient === "function") {
+      const grad = ctx.createLinearGradient(0, 0, W * 0.68, 0);
+      grad.addColorStop(0, "rgba(7,8,12,0.92)");
+      grad.addColorStop(0.62, "rgba(7,8,12,0.58)");
+      grad.addColorStop(1, "rgba(7,8,12,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
 
-    // Accent slanted badge
     if (template.badgeText?.trim()) {
-      drawSlantedBar(ctx, 112, 168, 320, 58, 16);
+      drawSlantedBar(ctx, 108, 152, 324, 58, 16);
       ctx.fillStyle = template.accent;
       ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `900 26px ${sansFont}`;
+      ctx.fillStyle = "#100d0a";
+      ctx.font = `900 24px ${sansFont}`;
       ctx.textAlign = "center";
-      ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), 272, 198);
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), 270, 182);
       ctx.textAlign = "left";
     }
 
     if (template.showEyebrow) {
-      ctx.fillStyle = secondary;
-      ctx.font = `800 30px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 240), 116, 276);
+      ctx.fillStyle = template.muted;
+      ctx.font = `700 26px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W * 0.56), 112, 260);
     }
 
-    // Ultra-bold stacked display headline with dark backing shadow
-    const bigSz = Math.round((118 * template.titleScale) / 100);
-    ctx.font = `900 ${bigSz}px ${fontFamily}`;
-    const lines = wrapLines(ctx, template.title.toUpperCase(), W - 260, 2);
+    const bigSz = Math.round((148 * template.titleScale) / 100);
+    ctx.font = `800 ${bigSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title.toUpperCase(), W * 0.54, 3);
     lines.forEach((line, i) => {
-      const ly = 410 + i * (bigSz * 1.12);
-      ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.fillText(line, 122, ly + 8);
+      const ly = 398 + i * (bigSz * 0.96);
+      ctx.fillStyle = "rgba(0,0,0,0.72)";
+      ctx.fillText(line, 118, ly + 8);
       ctx.fillStyle = i === 1 ? template.accent : template.foreground;
-      ctx.fillText(line, 116, ly);
+      ctx.fillText(line, 112, ly);
     });
 
     if (template.showSubtitle) {
-      drawGlassPlate(ctx, 116, H - 220, Math.min(W - 232, 1140), 86, 14, "#0d1119", 0.9);
+      drawGlassPlate(ctx, 112, H - 196, Math.min(W * 0.56, 1020), 82, 12, "#0d1119", 0.88);
       ctx.fillStyle = template.accent;
-      ctx.fillRect(116, H - 220, 10, 86);
+      ctx.fillRect(112, H - 196, 10, 82);
       ctx.fillStyle = template.foreground;
-      ctx.font = `700 30px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.subtitle, 1080), 152, H - 177);
+      ctx.font = `600 28px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.subtitle, 960), 146, H - 155);
     }
   }
 
@@ -2385,21 +3746,21 @@ export function drawLiveGraphicTemplate(
     ctx.restore();
   }
 
-  // Brand Logo / Network Bug (Top-Right)
-  if (template.showLogo) {
+  // Brand Logo / Network Bug (Top-Right) — subtle & tasteful, skips story-spotlight where CTA already carries brand
+  if (template.showLogo && archetype !== "story-spotlight") {
     if (template.logoDataUrl) {
       drawLogo(ctx, template.logoDataUrl, W - 360, 46, 286, 104);
-    } else {
+    } else if (archetype !== "split-editorial" && archetype !== "arch-poster") {
       const label = template.brandLabel.toUpperCase().slice(0, 26);
-      ctx.font = `800 24px ${sansFont}`;
-      const tw = Math.min(340, ctx.measureText(label).width);
-      drawRoundedRect(ctx, W - tw - 108, 48, tw + 56, 48, 8);
-      ctx.fillStyle = hexToRgba(template.background, 0.78);
+      ctx.font = `700 20px ${sansFont}`;
+      const tw = Math.min(320, ctx.measureText(label).width);
+      drawRoundedRect(ctx, W - tw - 104, 48, tw + 52, 44, 8);
+      ctx.fillStyle = hexToRgba(template.background, lightTheme ? 0.88 : 0.78);
       ctx.fill();
       ctx.fillStyle = template.accent;
-      ctx.fillRect(W - tw - 108, 48, 7, 48);
+      ctx.fillRect(W - tw - 104, 48, 6, 44);
       ctx.fillStyle = template.foreground;
-      ctx.fillText(label, W - tw - 84, 73);
+      ctx.fillText(label, W - tw - 82, 70);
     }
   }
 
@@ -2407,12 +3768,12 @@ export function drawLiveGraphicTemplate(
   return true;
 }
 
-/** Exports any LiveGraphicTemplate as a high-res PNG matching its aspect ratio (transparent alpha or opaque). */
+/** Exports any LiveGraphicTemplate as a high-res PNG or JPEG matching its aspect ratio. */
 export function renderLiveGraphicToPng(
   template: LiveGraphicTemplate,
   width?: number,
   height?: number,
-  options?: { transparent?: boolean; now?: number }
+  options?: { transparent?: boolean; now?: number; format?: "png" | "jpeg" }
 ): string {
   const dims = getAspectDimensions(template.aspectRatio);
   const outW = width ?? dims.width;
@@ -2422,7 +3783,8 @@ export function renderLiveGraphicToPng(
   canvas.height = outH;
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
-  if (!options?.transparent) {
+  const isJpeg = options?.format === "jpeg";
+  if (isJpeg || !options?.transparent) {
     ctx.fillStyle = template.background;
     ctx.fillRect(0, 0, outW, outH);
   }
@@ -2434,5 +3796,5 @@ export function renderLiveGraphicToPng(
     outH,
     now
   );
-  return canvas.toDataURL("image/png");
+  return isJpeg ? canvas.toDataURL("image/jpeg", 0.94) : canvas.toDataURL("image/png");
 }

@@ -24,6 +24,7 @@ import {
   renderLiveGraphicToPng,
   type LiveGraphicAspectRatio,
   type LiveGraphicCategory,
+  type LiveGraphicMood,
   type LiveGraphicTemplate
 } from "@/lib/live-graphic-template";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
@@ -177,6 +178,7 @@ export function TemplatesClient() {
   const [viewMode, setViewMode] = useState<"live-graphics" | "sequences">("live-graphics");
   const [liveCategory, setLiveCategory] = useState<"All" | "Saved" | LiveGraphicCategory>("All");
   const [liveRatioFilter, setLiveRatioFilter] = useState<"All" | LiveGraphicAspectRatio>("All");
+  const [liveMoodFilter, setLiveMoodFilter] = useState<"All" | LiveGraphicMood>("All");
   const [liveSearch, setLiveSearch] = useState("");
   const [savedLiveTemplates, setSavedLiveTemplates] = useState<LiveGraphicTemplate[]>([]);
   const [hoveredLiveId, setHoveredLiveId] = useState<string | null>(null);
@@ -219,16 +221,18 @@ export function TemplatesClient() {
       if (liveCategory !== "All" && liveCategory !== "Saved" && item.category !== liveCategory) return false;
       const itemRatio = item.aspectRatio ?? "16:9";
       if (liveRatioFilter !== "All" && itemRatio !== liveRatioFilter) return false;
+      if (liveMoodFilter !== "All" && item.mood !== liveMoodFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         item.variant.toLowerCase().includes(q) ||
         (item.archetype ?? "").toLowerCase().includes(q) ||
+        (item.fontFamily ?? "").toLowerCase().includes(q) ||
         item.title.toLowerCase().includes(q)
       );
     });
-  }, [allLiveTemplates, liveCategory, liveRatioFilter, liveSearch]);
+  }, [allLiveTemplates, liveCategory, liveRatioFilter, liveMoodFilter, liveSearch]);
 
   function sendTemplateToLive(template: LiveGraphicTemplate) {
     const handoff = { template, nonce: Date.now() };
@@ -411,97 +415,153 @@ export function TemplatesClient() {
       {/* VIEW 1: LIVE GRAPHICS & MOTION TEMPLATE GALLERY */}
       {viewMode === "live-graphics" && (
         <div className="space-y-4">
-          <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#282e39] px-4 py-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["All", "News", "Church", "Sports", "Podcast", "Corporate", "Events", "Social", "Saved"] as const).map(cat => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setLiveCategory(cat)}
-                  className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                    liveCategory === cat
-                      ? "bg-[#c91522] text-white"
-                      : "text-[#9ca6b6] hover:bg-[#232936] hover:text-white"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 rounded-md border border-[#2d3544] bg-[#0f1218] p-0.5">
-                {(["All", "16:9", "9:16", "4:5", "1:1"] as const).map(ratio => (
+          <div className="studio-toolbar space-y-2.5 rounded-md border border-[#282e39] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(["All", "News", "Church", "Sports", "Podcast", "Corporate", "Events", "Social", "Saved"] as const).map(cat => (
                   <button
-                    key={ratio}
+                    key={cat}
                     type="button"
-                    onClick={() => setLiveRatioFilter(ratio)}
-                    className={`rounded px-2 py-1 font-mono text-[10px] font-medium cursor-pointer ${
-                      liveRatioFilter === ratio ? "bg-[#242c3b] text-white" : "text-[#848f9f] hover:text-white"
+                    onClick={() => setLiveCategory(cat)}
+                    className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
+                      liveCategory === cat
+                        ? "bg-[#c91522] text-white"
+                        : "text-[#9ca6b6] hover:bg-[#232936] hover:text-white"
                     }`}
                   >
-                    {ratio}
+                    {cat}
                   </button>
                 ))}
               </div>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
-                <input
-                  type="text"
-                  placeholder="Search 32+ live templates…"
-                  value={liveSearch}
-                  onChange={e => setLiveSearch(e.target.value)}
-                  className="h-8 w-60 rounded-md border border-[#323a49] bg-[#0f1218] pl-8 pr-2.5 text-[12px] text-white"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-md border border-[#2d3544] bg-[#0f1218] p-0.5">
+                  {(["All", "16:9", "9:16", "4:5", "1:1"] as const).map(ratio => (
+                    <button
+                      key={ratio}
+                      type="button"
+                      onClick={() => setLiveRatioFilter(ratio)}
+                      className={`rounded px-2 py-1 font-mono text-[10px] font-medium cursor-pointer ${
+                        liveRatioFilter === ratio ? "bg-[#242c3b] text-white" : "text-[#848f9f] hover:text-white"
+                      }`}
+                    >
+                      {ratio}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
+                  <input
+                    type="text"
+                    placeholder="Search 36+ live templates…"
+                    value={liveSearch}
+                    onChange={e => setLiveSearch(e.target.value)}
+                    className="h-8 w-60 rounded-md border border-[#323a49] bg-[#0f1218] pl-8 pr-2.5 text-[12px] text-white"
+                  />
+                </div>
               </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#222833] pt-2">
+              <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-[#6e7888]">Style:</span>
+              {(
+                [
+                  ["All", "All Styles"],
+                  ["editorial-light", "Editorial Light & Luxury"],
+                  ["photo-poster", "Photo Covers & Posters"],
+                  ["dark-cinema", "Dark Cinema"],
+                  ["broadcast-overlay", "Broadcast Overlays (Alpha)"]
+                ] as const
+              ).map(([moodKey, moodLabel]) => (
+                <button
+                  key={moodKey}
+                  type="button"
+                  onClick={() => setLiveMoodFilter(moodKey)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
+                    liveMoodFilter === moodKey
+                      ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                      : "border-[#2a313e] bg-[#13171f] text-[#95a0b1] hover:border-[#414b5e] hover:text-white"
+                  }`}
+                >
+                  {moodLabel}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredLive.map(item => {
               const isHovered = hoveredLiveId === item.id;
+              const isVertical = item.aspectRatio === "9:16" || item.aspectRatio === "4:5";
+              const isSquare = item.aspectRatio === "1:1";
+              const fontLabel = (item.fontFamily || "Inter").split(",")[0].replace(/['"]/g, "");
               return (
                 <article
                   key={item.id}
                   onMouseEnter={() => setHoveredLiveId(item.id)}
                   onMouseLeave={() => setHoveredLiveId(curr => (curr === item.id ? null : curr))}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-[#2a303c] bg-[#151920] transition hover:border-[#4b566a]"
+                  className="group flex flex-col overflow-hidden rounded-lg border border-[#2a303c] bg-[#141820] transition hover:border-[#556178] hover:shadow-xl"
                 >
-                  {/* Real Live Canvas Rendered Preview */}
-                  <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0c10]">
-                    <LiveGraphicCanvas
-                      template={item}
-                      animated={isHovered}
-                      changedAt={isHovered ? Date.now() - 10 : 0}
-                      backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
-                      scale={0.34}
-                    />
+                  {/* Real Art-Directed Live Canvas Showcase */}
+                  <div
+                    className={`relative flex w-full items-center justify-center overflow-hidden ${
+                      isVertical || isSquare ? "h-[270px] bg-[#0c0e13] py-3" : "aspect-video bg-[#0a0c10]"
+                    }`}
+                  >
+                    <div
+                      className={
+                        item.aspectRatio === "9:16"
+                          ? "h-full aspect-[9/16] overflow-hidden rounded shadow-2xl ring-1 ring-white/10"
+                          : item.aspectRatio === "4:5"
+                            ? "h-full aspect-[4/5] overflow-hidden rounded shadow-2xl ring-1 ring-white/10"
+                            : isSquare
+                              ? "h-full aspect-square overflow-hidden rounded shadow-2xl ring-1 ring-white/10"
+                              : "h-full w-full"
+                      }
+                    >
+                      <LiveGraphicCanvas
+                        template={item}
+                        animated={isHovered}
+                        changedAt={isHovered ? Date.now() - 10 : 0}
+                        backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
+                        scale={isVertical ? 0.36 : 0.38}
+                      />
+                    </div>
                     <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
-                      <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#e5eaf2]">
+                      <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#e5eaf2] backdrop-blur-sm">
                         {item.category}
                       </span>
-                      <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#a7b2c3]">
+                      <span className="rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#a7b2c3] backdrop-blur-sm">
                         {item.aspectRatio ?? "16:9"}
                       </span>
                     </div>
-                    <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-black/75 px-2 py-0.5 font-mono text-[9.5px] text-[#9eb4d4]">
-                      {item.animation}
+                    <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] text-[#cfd7e3] backdrop-blur-sm">
+                      {fontLabel}
                     </span>
                   </div>
 
-                  {/* Metadata + Instant Actions */}
+                  {/* Metadata + Color Swatches + Instant Actions */}
                   <div className="flex flex-1 flex-col justify-between p-4">
                     <div>
-                      <h3 className="text-[14px] font-semibold text-white">{item.name}</h3>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-[14px] font-semibold text-white">{item.name}</h3>
+                        <div className="flex shrink-0 items-center gap-1 pt-0.5" title="Template palette">
+                          <span className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ background: item.background }} />
+                          <span className="h-3 w-3 rounded-full ring-1 ring-white/20" style={{ background: item.accent }} />
+                          <span
+                            className="h-3 w-3 rounded-full ring-1 ring-white/20"
+                            style={{ background: item.accentSecondary || item.foreground }}
+                          />
+                        </div>
+                      </div>
                       <p className="mt-1 truncate text-[11.5px] text-[#8d97a7]">
                         {item.title} — {item.subtitle}
                       </p>
                     </div>
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#252b36] pt-3">
+                    <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#252b36] pt-3">
                       <Link
                         href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
                         className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-[#242b38] px-3 text-[11.5px] font-semibold text-white hover:bg-[#313a4b]"
                       >
-                        <Pencil className="h-3.5 w-3.5" /> Customize Live
+                        <Pencil className="h-3.5 w-3.5" /> Customize in Studio
                       </Link>
                       <button
                         type="button"
@@ -515,7 +575,7 @@ export function TemplatesClient() {
                         type="button"
                         onClick={() => downloadTemplatePng(item)}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#343d4d] bg-[#1a1f28] text-[#cfd7e3] hover:text-white cursor-pointer"
-                        title="Download 1920×1080 PNG overlay"
+                        title="Download high-res PNG"
                       >
                         <Download className="h-3.5 w-3.5" />
                       </button>

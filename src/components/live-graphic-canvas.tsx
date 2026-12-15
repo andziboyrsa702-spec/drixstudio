@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { drawLiveGraphicTemplate, getAspectDimensions, type LiveGraphicTemplate } from "@/lib/live-graphic-template";
+import {
+  drawLiveGraphicTemplate,
+  getAspectDimensions,
+  subscribeTemplateImages,
+  type LiveGraphicTemplate
+} from "@/lib/live-graphic-template";
 
 export type CanvasBackdropMode = "studio" | "alpha" | "stage" | "dark";
 
@@ -135,12 +140,35 @@ export function LiveGraphicCanvas({
       }
     };
 
+    let cancelled = false;
+    const repaintStatic = () => {
+      if (!cancelled && !animated) paint();
+    };
+
     paint();
-    const assetRefresh =
-      !animated && (template.logoDataUrl || template.backgroundImageDataUrl)
-        ? window.setTimeout(paint, 220)
-        : 0;
+    const unsubImages = subscribeTemplateImages(repaintStatic);
+    if (typeof document !== "undefined" && "fonts" in document && document.fonts) {
+      const families = [template.fontFamily, template.bodyFontFamily]
+        .filter(Boolean)
+        .map(f => String(f).split(",")[0].trim().replace(/['"]/g, ""))
+        .filter(name => name && name !== "Inter" && name !== "system-ui");
+      if (families.length && typeof document.fonts.load === "function") {
+        void Promise.all(
+          families.flatMap(name => [
+            document.fonts.load(`700 48px "${name}"`).catch(() => []),
+            document.fonts.load(`800 48px "${name}"`).catch(() => []),
+            document.fonts.load(`400 48px "${name}"`).catch(() => [])
+          ])
+        ).then(repaintStatic);
+      }
+      if (document.fonts.ready) {
+        void document.fonts.ready.then(repaintStatic);
+      }
+    }
+    const assetRefresh = !animated ? window.setTimeout(repaintStatic, 350) : 0;
     return () => {
+      cancelled = true;
+      unsubImages();
       if (raf) window.cancelAnimationFrame(raf);
       if (assetRefresh) window.clearTimeout(assetRefresh);
     };

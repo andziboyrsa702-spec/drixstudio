@@ -5,6 +5,8 @@ import {
   formatCountdownRemaining,
   LIVE_GRAPHIC_CATALOG,
   parseLiveGraphicTemplate,
+  STUDIO_TEMPLATE_PHOTOS,
+  TEMPLATE_FONT_FAMILIES,
   validateLiveGraphicTemplate,
   type LiveGraphicCommand,
   type LiveGraphicTemplate
@@ -85,10 +87,42 @@ test("live graphic draw lifecycle includes the exit animation window", () => {
   assert.ok(calls.includes("restore"));
 });
 
-test("curated live graphic catalog templates validate cleanly and support custom layers & live countdown", () => {
-  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 30);
+test("curated live graphic catalog templates validate cleanly, draw across all archetypes, and support photo layers", () => {
+  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 36);
+  assert.ok(STUDIO_TEMPLATE_PHOTOS.length >= 10);
+  assert.ok(TEMPLATE_FONT_FAMILIES.length >= 8);
+  assert.equal(validateLiveGraphicTemplate({ ...template, backgroundImageDataUrl: "/templates/photos/../../secret.jpg" }), false);
+
+  const mockCtx = {
+    save: () => {},
+    restore: () => {},
+    translate: () => {},
+    scale: () => {},
+    fillRect: () => {},
+    strokeRect: () => {},
+    beginPath: () => {},
+    closePath: () => {},
+    rect: () => {},
+    clip: () => {},
+    moveTo: () => {},
+    lineTo: () => {},
+    stroke: () => {},
+    fill: () => {},
+    arc: () => {},
+    fillText: () => {},
+    measureText: () => ({ width: 20 }),
+    set globalAlpha(_value: number) {},
+    set fillStyle(_value: string) {},
+    set strokeStyle(_value: string) {},
+    set lineWidth(_value: number) {},
+    set font(_value: string) {},
+    set textAlign(_value: CanvasTextAlign) {},
+    set textBaseline(_value: CanvasTextBaseline) {}
+  } as unknown as CanvasRenderingContext2D;
+
   for (const item of LIVE_GRAPHIC_CATALOG) {
     assert.equal(validateLiveGraphicTemplate(item), true, `Catalog template failed validation: ${item.id}`);
+    assert.equal(drawLiveGraphicTemplate(mockCtx, { active: true, template: item, changedAt: 0 }, 1920, 1080, 2_000), true);
   }
   const withLayer: LiveGraphicTemplate = {
     ...template,

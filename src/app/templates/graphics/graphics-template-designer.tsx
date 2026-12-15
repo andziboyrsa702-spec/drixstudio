@@ -6,11 +6,13 @@ import {
   AlignCenter,
   ArrowDown,
   ArrowUp,
+  Circle,
   Copy,
   Download,
   Eye,
   EyeOff,
   FileUp,
+  Image as ImageIcon,
   ImagePlus,
   Layers3,
   LayoutGrid,
@@ -36,12 +38,15 @@ import {
   LIVE_GRAPHIC_CATALOG,
   parseLiveGraphicTemplate,
   renderLiveGraphicToPng,
+  STUDIO_TEMPLATE_PHOTOS,
+  TEMPLATE_FONT_FAMILIES,
   type LiveGraphicAnimation,
   type LiveGraphicArchetype,
   type LiveGraphicAspectRatio,
   type LiveGraphicCategory,
   type LiveGraphicCustomLayer,
   type LiveGraphicCustomLayerKind,
+  type LiveGraphicPhotoFilter,
   type LiveGraphicStylePreset,
   type LiveGraphicTemplate,
   type LiveGraphicVariant
@@ -66,19 +71,22 @@ export type CloudBrandLogo = {
   url: string;
 };
 
-type LeftToolTab = "templates" | "elements" | "layers" | "brand";
+type LeftToolTab = "templates" | "photos" | "elements" | "layers" | "brand";
 
 const SAVED_KEY = "drix_graphic_templates_v1";
 const BRAND_KEY = "drix_brand_kits_v1";
 const LIVE_HANDOFF_KEY = "drix_live_graphic_handoff_v1";
 const LIVE_BROADCAST_CHANNEL = "drix-live-graphics";
 
-const FONT_FAMILIES = [
-  { label: "Inter / Sans Pro", value: "Inter, system-ui, sans-serif" },
-  { label: "Manrope Studio", value: "Manrope, Inter, sans-serif" },
-  { label: "Editorial Serif", value: "Georgia, 'Times New Roman', serif" },
-  { label: "Broadcast Condensed", value: "Impact, 'Arial Narrow', sans-serif" },
-  { label: "IBM Plex Mono", value: "'IBM Plex Mono', Consolas, monospace" }
+const FONT_FAMILIES = TEMPLATE_FONT_FAMILIES;
+
+const PHOTO_FILTERS: Array<{ value: LiveGraphicPhotoFilter; label: string }> = [
+  { value: "none", label: "Original" },
+  { value: "cinematic", label: "Cinematic" },
+  { value: "warm", label: "Warm Gold" },
+  { value: "editorial-bw", label: "Editorial B&W" },
+  { value: "vivid", label: "Vivid" },
+  { value: "moody", label: "Moody" }
 ];
 
 const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
@@ -94,20 +102,26 @@ const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
 ];
 
 const ARCHETYPE_OPTIONS: Array<{ value: LiveGraphicArchetype; label: string }> = [
-  { value: "broadcast-desk", label: "Broadcast News Desk (Skewed + Clock)" },
-  { value: "editorial-magazine", label: "Editorial Magazine / Keynote" },
-  { value: "sports-espn", label: "Sports Pro Scorebug (Dual-Team)" },
-  { value: "sports-versus", label: "Matchup VS Promo (45° Split)" },
-  { value: "worship-cinematic", label: "Cinematic Worship & Bokeh Frame" },
+  { value: "split-editorial", label: "Canva / Vogue 50-50 Split Editorial" },
+  { value: "arch-poster", label: "Kinfolk Arch Photo Frame Poster" },
+  { value: "podcast-cover", label: "Podcast Guest Portrait Cover" },
+  { value: "story-spotlight", label: "Full-Bleed Editorial Story (9:16 / 4:5)" },
+  { value: "movie-poster", label: "Cinema / Festival Dramatic Poster" },
+  { value: "swiss-poster", label: "Swiss Modernist Grid Poster" },
+  { value: "worship-cinematic", label: "Cinematic Worship & Sanctuary Frame" },
   { value: "worship-lyrics", label: "Worship Lyrics Scrim (ProPresenter)" },
-  { value: "podcast-studio", label: "Podcast Glass Card + Live EQ" },
+  { value: "youtube-impact", label: "YouTube High-Impact Creator Cover" },
+  { value: "broadcast-desk", label: "Broadcast News Desk (Skewed + Clock)" },
+  { value: "sports-espn", label: "Sports Pro Scorebug (Dual-Team)" },
+  { value: "sports-versus", label: "Matchup VS Stadium Poster (45° Split)" },
+  { value: "podcast-studio", label: "Podcast Glass Card + Portrait + EQ" },
   { value: "podcast-dual-frame", label: "Dual-Camera Podcast Frame (Alpha)" },
   { value: "countdown-orbital", label: "Orbital Ring Live Countdown" },
-  { value: "social-editorial", label: "Canva Social Promo Card" },
-  { value: "social-quote", label: "Editorial Pull-Quote Card" },
+  { value: "editorial-magazine", label: "Editorial Magazine / Chapter Slate" },
+  { value: "social-editorial", label: "Frosted Social Promo Card" },
+  { value: "social-quote", label: "Editorial Pull-Quote / Scripture Card" },
   { value: "qa-spotlight", label: "Audience Q&A Live Spotlight" },
-  { value: "schedule-agenda", label: "3-Slot Live Schedule / Agenda" },
-  { value: "youtube-impact", label: "YouTube High-Impact Cover" }
+  { value: "schedule-agenda", label: "3-Slot Live Schedule / Agenda Board" }
 ];
 
 function normalizeTemplate(raw: Partial<LiveGraphicTemplate>): LiveGraphicTemplate {
@@ -124,8 +138,62 @@ function normalizeTemplate(raw: Partial<LiveGraphicTemplate>): LiveGraphicTempla
   };
 }
 
-function makeLayer(kind: LiveGraphicCustomLayerKind, accent: string, foreground: string): LiveGraphicCustomLayer {
+function makeLayer(
+  kind: LiveGraphicCustomLayerKind,
+  accent: string,
+  foreground: string,
+  options?: { imageSrc?: string; imageShape?: "rect" | "rounded" | "circle" | "arch"; name?: string }
+): LiveGraphicCustomLayer {
   const id = `layer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  if (kind === "image") {
+    const shape = options?.imageShape ?? "rounded";
+    const isCircle = shape === "circle";
+    const isArch = shape === "arch";
+    return {
+      id,
+      kind,
+      name: options?.name || (isCircle ? "Circle Portrait" : isArch ? "Arch Photo Frame" : "Photo Frame"),
+      x: 1280,
+      y: 220,
+      width: isCircle ? 420 : 440,
+      height: isCircle ? 420 : isArch ? 560 : 440,
+      text: "",
+      fontSize: 24,
+      fontWeight: 700,
+      color: accent,
+      background: "#181d26",
+      strokeColor: accent,
+      strokeWidth: 4,
+      imageSrc: options?.imageSrc || "/templates/photos/speaker-portrait.jpg",
+      imageShape: shape,
+      opacity: 100,
+      borderRadius: shape === "rect" ? 0 : 24,
+      align: "center",
+      visible: true
+    };
+  }
+  if (kind === "circle") {
+    return {
+      id,
+      kind,
+      name: "Accent Circle",
+      x: 1420,
+      y: 120,
+      width: 240,
+      height: 240,
+      text: "",
+      fontSize: 24,
+      fontWeight: 700,
+      color: foreground,
+      background: accent,
+      strokeColor: "#ffffff",
+      strokeWidth: 0,
+      opacity: 90,
+      borderRadius: 999,
+      align: "center",
+      visible: true
+    };
+  }
   if (kind === "live-badge") {
     return {
       id,
@@ -266,6 +334,7 @@ export function GraphicsTemplateDesigner({
   const [animNonce, setAnimNonce] = useState(() => Date.now());
   const [autoSyncLive, setAutoSyncLive] = useState(false);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
+  const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
   const [snapGuideX, setSnapGuideX] = useState(false);
   const [snapGuideY, setSnapGuideY] = useState(false);
   const [historyPast, setHistoryPast] = useState<LiveGraphicTemplate[]>([]);
@@ -436,11 +505,20 @@ export function GraphicsTemplateDesigner({
     []
   );
 
-  function addElement(kind: LiveGraphicCustomLayerKind) {
-    const layer = makeLayer(kind, design.accent, design.foreground);
-    commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), layer] }));
-    setSelectedLayerId(layer.id);
-    setStatus(`Added ${layer.name} — drag or resize directly on the canvas.`);
+  function addElement(
+    kind: LiveGraphicCustomLayerKind,
+    options?: { imageSrc?: string; imageShape?: "rect" | "rounded" | "circle" | "arch"; name?: string }
+  ) {
+    const layer = makeLayer(kind, design.accent, design.foreground, options);
+    // Center newly added elements inside current canvas dimensions (16:9, 9:16, 4:5, 1:1)
+    const centered: LiveGraphicCustomLayer = {
+      ...layer,
+      x: Math.round(Math.max(40, Math.min(stageDims.width - layer.width - 40, (stageDims.width - layer.width) / 2))),
+      y: Math.round(Math.max(40, Math.min(stageDims.height - layer.height - 40, (stageDims.height - layer.height) / 2)))
+    };
+    commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), centered] }));
+    setSelectedLayerId(centered.id);
+    setStatus(`Added ${centered.name} — drag, resize, or double-click directly on the canvas.`);
   }
 
   function duplicateLayer(id: string) {
@@ -610,22 +688,52 @@ export function GraphicsTemplateDesigner({
     }
   }
 
-  function exportTransparentPng() {
+  function exportRaster(format: "png" | "jpeg") {
     const isOverlay =
-      backdrop === "alpha" ||
-      design.archetype === "broadcast-desk" ||
-      design.archetype === "worship-lyrics" ||
-      design.archetype === "podcast-studio" ||
-      design.archetype === "podcast-dual-frame" ||
-      design.archetype === "sports-espn" ||
-      design.archetype === "qa-spotlight";
-    const dataUrl = renderLiveGraphicToPng(design, stageDims.width, stageDims.height, { transparent: isOverlay });
+      format === "png" &&
+      (backdrop === "alpha" ||
+        design.archetype === "broadcast-desk" ||
+        design.archetype === "worship-lyrics" ||
+        design.archetype === "podcast-studio" ||
+        design.archetype === "podcast-dual-frame" ||
+        design.archetype === "sports-espn" ||
+        design.archetype === "qa-spotlight");
+    const dataUrl = renderLiveGraphicToPng(design, stageDims.width, stageDims.height, { transparent: isOverlay, format });
     if (!dataUrl) return;
     const anchor = document.createElement("a");
     anchor.href = dataUrl;
-    anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-live-graphic"}-${stageDims.width}x${stageDims.height}.png`;
+    const ext = format === "jpeg" ? "jpg" : "png";
+    anchor.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-live-graphic"}-${stageDims.width}x${stageDims.height}.${ext}`;
     anchor.click();
-    setStatus(`Exported crisp ${stageDims.width}×${stageDims.height} PNG.`);
+    setStatus(`Exported crisp ${stageDims.width}×${stageDims.height} ${ext.toUpperCase()}.`);
+  }
+
+  function uploadCustomPhotoForTarget(file: File | undefined, target: "bg" | "feature" | "layer" | "replace-layer") {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 1_400_000) {
+      setLogoError("Choose a PNG, JPG or WebP image under 1.4 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = typeof reader.result === "string" ? reader.result : "";
+      if (!value) return;
+      setLogoError("");
+      if (target === "bg") {
+        update({ backgroundImageDataUrl: value, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 42 });
+        setStatus("Applied custom background photograph.");
+      } else if (target === "feature") {
+        update({ featureImageDataUrl: value });
+        setStatus("Replaced template photo frame.");
+      } else if (target === "replace-layer" && selectedLayerId) {
+        updateLayer(selectedLayerId, { imageSrc: value });
+        setStatus("Updated photo inside selected layer.");
+      } else {
+        addElement("image", { imageSrc: value, imageShape: "rounded", name: file.name.slice(0, 28) });
+      }
+    };
+    reader.onerror = () => setLogoError("Could not read that image.");
+    reader.readAsDataURL(file);
   }
 
   function exportTemplatePackage() {
@@ -771,10 +879,17 @@ export function GraphicsTemplateDesigner({
           </button>
           <button
             type="button"
-            onClick={exportTransparentPng}
+            onClick={() => exportRaster("png")}
             className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-3 text-[11.5px] font-medium text-white hover:bg-[#252c38] cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" /> PNG (1080p)
+            <Download className="h-3.5 w-3.5" /> PNG
+          </button>
+          <button
+            type="button"
+            onClick={() => exportRaster("jpeg")}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#252c38] hover:text-white cursor-pointer"
+          >
+            JPG
           </button>
           <button
             type="button"
@@ -808,6 +923,7 @@ export function GraphicsTemplateDesigner({
             {(
               [
                 ["templates", "Templates", LayoutGrid],
+                ["photos", "Photos", ImageIcon],
                 ["elements", "Elements", Shapes],
                 ["layers", "Layers", Layers3],
                 ["brand", "Brand", Palette]
@@ -906,29 +1022,183 @@ export function GraphicsTemplateDesigner({
               </div>
             )}
 
+            {toolTab === "photos" && (
+              <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
+                <div>
+                  <div className="text-[12px] font-semibold text-white">Studio Photos &amp; Grading</div>
+                  <p className="mt-0.5 text-[10.5px] text-[#8690a0]">
+                    Swap background or editorial photo frames in 1 click, or drop any photo onto the canvas.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-2 text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b]">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>Upload BG</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={e => {
+                        uploadCustomPhotoForTarget(e.target.files?.[0], "bg");
+                        e.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-2 text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b]">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>Upload Frame</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={e => {
+                        uploadCustomPhotoForTarget(e.target.files?.[0], "feature");
+                        e.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {/* Live Photo Color Grading & Adjustments */}
+                <div className="space-y-2 rounded-md border border-[#262d38] bg-[#101319] p-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8c96a7]">Photo Look</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {PHOTO_FILTERS.map(f => (
+                      <button
+                        key={f.value}
+                        type="button"
+                        onClick={() => update({ photoFilter: f.value })}
+                        className={`rounded px-1.5 py-1 text-[9.5px] font-medium cursor-pointer ${
+                          (design.photoFilter ?? "none") === f.value
+                            ? "bg-[#c91522] text-white"
+                            : "bg-[#1a1f28] text-[#9aa5b5] hover:text-white"
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="block text-[10px] text-[#98a3b3]">
+                    Scrim / Tint · {design.backgroundScrimOpacity ?? 40}%
+                    <input
+                      type="range"
+                      min={0}
+                      max={90}
+                      value={design.backgroundScrimOpacity ?? 40}
+                      onChange={e => update({ backgroundScrimOpacity: Number(e.target.value) })}
+                      className="w-full accent-[#ed1c2b]"
+                    />
+                  </label>
+                  <label className="block text-[10px] text-[#98a3b3]">
+                    Brightness · {design.photoBrightness ?? 100}%
+                    <input
+                      type="range"
+                      min={60}
+                      max={140}
+                      value={design.photoBrightness ?? 100}
+                      onChange={e => update({ photoBrightness: Number(e.target.value) })}
+                      className="w-full accent-[#ed1c2b]"
+                    />
+                  </label>
+                  <label className="block text-[10px] text-[#98a3b3]">
+                    Contrast · {design.photoContrast ?? 100}%
+                    <input
+                      type="range"
+                      min={70}
+                      max={145}
+                      value={design.photoContrast ?? 100}
+                      onChange={e => update({ photoContrast: Number(e.target.value) })}
+                      className="w-full accent-[#ed1c2b]"
+                    />
+                  </label>
+                  <label className="block text-[10px] text-[#98a3b3]">
+                    Soft Focus Blur · {design.photoBlur ?? 0}px
+                    <input
+                      type="range"
+                      min={0}
+                      max={16}
+                      value={design.photoBlur ?? 0}
+                      onChange={e => update({ photoBlur: Number(e.target.value) })}
+                      className="w-full accent-[#ed1c2b]"
+                    />
+                  </label>
+                </div>
+
+                {/* Curated Studio Photography Grid */}
+                <div className="grid grid-cols-2 gap-2">
+                  {STUDIO_TEMPLATE_PHOTOS.map(photo => (
+                    <div key={photo.id} className="overflow-hidden rounded-md border border-[#2a303c] bg-[#171b22]">
+                      <div className="relative h-20 w-full overflow-hidden bg-[#0c0e13]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={photo.src} alt={photo.name} className="h-full w-full object-cover" />
+                      </div>
+                      <div className="p-1.5">
+                        <div className="truncate text-[9.5px] font-medium text-[#dce3ee]">{photo.name}</div>
+                        <div className="mt-1 flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              update({ backgroundImageDataUrl: photo.src, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 38 });
+                              setStatus(`Background photo: ${photo.name}`);
+                            }}
+                            className="flex-1 rounded bg-[#232a36] py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#333d4f] cursor-pointer"
+                          >
+                            BG
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              update({ featureImageDataUrl: photo.src });
+                              setStatus(`Editorial photo frame: ${photo.name}`);
+                            }}
+                            className="flex-1 rounded bg-[#232a36] py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#333d4f] cursor-pointer"
+                          >
+                            Frame
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => addElement("image", { imageSrc: photo.src, imageShape: "rounded", name: photo.name })}
+                            className="rounded bg-[#c91522] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                            title="Add as draggable photo layer"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {toolTab === "elements" && (
-              <div className="space-y-3">
+              <div className="space-y-3 overflow-y-auto pr-1">
                 <div>
                   <div className="text-[12px] font-semibold text-white">Add Live Canvas Elements</div>
                   <p className="mt-1 text-[10.5px] text-[#8690a0]">
-                    Click any element to place it onto the 1920×1080 stage, then drag &amp; resize live.
+                    Drop Canva photo frames, typography, shapes, or on-air badges onto the stage. Double-click text layers to edit inline.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-2">
                   {(
                     [
-                      ["text", "Headline / Text Box", "Editable typography layer", Type],
-                      ["live-badge", "LIVE Pulsing Badge", "Animated red on-air dot & pill", Radio],
-                      ["pill", "Accent Tag Pill", "Category, Breaking or Sponsor badge", Plus],
-                      ["rect", "Broadcast Card / Box", "Rounded tinted backdrop container", Shapes],
-                      ["accent-bar", "Vertical Accent Spine", "Brand color bar beside text", Layers3],
-                      ["divider", "Horizontal Rule", "Clean separator line", AlignCenter]
+                      ["text", "Headline / Text Box", "Double-click on canvas to edit", Type, undefined],
+                      ["image", "Rounded Photo Frame", "Draggable framed studio photograph", ImageIcon, { imageShape: "rounded" as const, name: "Photo Frame" }],
+                      ["image", "Circle Portrait Frame", "Guest or speaker circular cutout", Circle, { imageShape: "circle" as const, name: "Circle Portrait" }],
+                      ["image", "Editorial Arch Frame", "Kinfolk architectural arch photo mask", LayoutGrid, { imageShape: "arch" as const, name: "Arch Photo Frame" }],
+                      ["live-badge", "LIVE Pulsing Badge", "Animated red on-air dot & pill", Radio, undefined],
+                      ["pill", "Accent Tag Pill", "Category, Breaking or Sponsor badge", Plus, undefined],
+                      ["rect", "Broadcast Card / Box", "Rounded tinted backdrop container", Shapes, undefined],
+                      ["circle", "Accent Circle Shape", "Badge, sticker or geometric accent", Circle, undefined],
+                      ["accent-bar", "Vertical Accent Spine", "Brand color bar beside text", Layers3, undefined],
+                      ["divider", "Horizontal Rule", "Clean separator line", AlignCenter, undefined]
                     ] as const
-                  ).map(([kind, title, desc, Icon]) => (
+                  ).map(([kind, title, desc, Icon, opts]) => (
                     <button
-                      key={kind}
+                      key={title}
                       type="button"
-                      onClick={() => addElement(kind)}
+                      onClick={() => addElement(kind, opts)}
                       className="flex items-center gap-2.5 rounded-md border border-[#2d3442] bg-[#191d25] p-2.5 text-left hover:border-[#ed1c2b] hover:bg-[#202530] cursor-pointer"
                     >
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#242a36] text-white">
@@ -1317,7 +1587,10 @@ export function GraphicsTemplateDesigner({
           <div className="flex items-center justify-center rounded-lg border border-[#242a35] bg-[#07090d] p-2">
             <div
               ref={stageRef}
-              onPointerDown={() => setSelectedLayerId(null)}
+              onPointerDown={() => {
+                setSelectedLayerId(null);
+                setEditingLayerId(null);
+              }}
               style={{ aspectRatio: `${stageDims.width} / ${stageDims.height}` }}
               className={`relative w-full overflow-hidden rounded-md border border-[#323a49] bg-[#080a0e] shadow-2xl select-none ${
                 design.aspectRatio === "9:16"
@@ -1348,16 +1621,24 @@ export function GraphicsTemplateDesigner({
               <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#2d8cff]" />
             )}
 
-            {/* Direct Manipulation Handles for Custom Canvas Layers */}
+            {/* Direct Manipulation Handles & Double-Click Inline Editing for Custom Canvas Layers */}
             {layers.map(layer => {
               if (!layer.visible) return null;
               const isSelected = selectedLayerId === layer.id;
+              const isEditing = editingLayerId === layer.id;
+              const canInlineEdit = layer.kind === "text" || layer.kind === "pill" || layer.kind === "live-badge";
               return (
                 <div
                   key={layer.id}
                   onPointerDown={e => {
                     setSelectedLayerId(layer.id);
-                    startLayerDrag(e, layer);
+                    if (!isEditing) startLayerDrag(e, layer);
+                  }}
+                  onDoubleClick={e => {
+                    if (!canInlineEdit || layer.locked) return;
+                    e.stopPropagation();
+                    setSelectedLayerId(layer.id);
+                    setEditingLayerId(layer.id);
                   }}
                   style={{
                     left: `${(layer.x / stageDims.width) * 100}%`,
@@ -1371,6 +1652,20 @@ export function GraphicsTemplateDesigner({
                       : "hover:ring-1 hover:ring-white/45"
                   }`}
                 >
+                  {isEditing && canInlineEdit && (
+                    <input
+                      autoFocus
+                      value={layer.text}
+                      maxLength={240}
+                      onPointerDown={e => e.stopPropagation()}
+                      onChange={e => updateLayer(layer.id, { text: e.target.value })}
+                      onBlur={() => setEditingLayerId(null)}
+                      onKeyDown={e => {
+                        if (e.key === "Enter" || e.key === "Escape") setEditingLayerId(null);
+                      }}
+                      className="h-full w-full bg-[#0b0e14]/90 px-2 text-center text-[13px] font-bold text-white outline-none ring-2 ring-[#ed1c2b]"
+                    />
+                  )}
                   {isSelected && (
                     <>
                       <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-[#3a4252] bg-[#14171d]/95 px-1.5 py-0.5 shadow-lg">
@@ -1556,15 +1851,96 @@ export function GraphicsTemplateDesigner({
                 />
               </label>
               {(selectedLayer.kind === "text" || selectedLayer.kind === "pill" || selectedLayer.kind === "live-badge") && (
-                <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
-                  Text content
-                  <input
-                    value={selectedLayer.text}
-                    maxLength={240}
-                    onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
-                  />
-                </label>
+                <>
+                  <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
+                    Text content
+                    <input
+                      value={selectedLayer.text}
+                      maxLength={240}
+                      onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
+                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                    Layer Font
+                    <select
+                      value={selectedLayer.fontFamily ?? design.fontFamily ?? FONT_FAMILIES[0].value}
+                      onChange={e => updateLayer(selectedLayer.id, { fontFamily: e.target.value })}
+                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                    >
+                      {FONT_FAMILIES.map(f => (
+                        <option key={f.id} value={f.value}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex items-center gap-3 text-[10.5px] text-[#c5cedb]">
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedLayer.uppercase)}
+                        onChange={e => updateLayer(selectedLayer.id, { uppercase: e.target.checked })}
+                        className="accent-[#ed1c2b]"
+                      />
+                      UPPERCASE
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedLayer.shadow)}
+                        onChange={e => updateLayer(selectedLayer.id, { shadow: e.target.checked })}
+                        className="accent-[#ed1c2b]"
+                      />
+                      Drop Shadow
+                    </label>
+                  </div>
+                </>
+              )}
+              {selectedLayer.kind === "image" && (
+                <div className="space-y-2 rounded border border-[#28303d] bg-[#101319] p-2.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">Photo Frame Mask</div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(["rounded", "circle", "arch", "rect"] as const).map(shape => (
+                      <button
+                        key={shape}
+                        type="button"
+                        onClick={() => updateLayer(selectedLayer.id, { imageShape: shape })}
+                        className={`rounded py-1 text-[9.5px] font-semibold uppercase cursor-pointer ${
+                          (selectedLayer.imageShape ?? "rounded") === shape
+                            ? "bg-[#c91522] text-white"
+                            : "bg-[#1b2029] text-[#9aa5b5] hover:text-white"
+                        }`}
+                      >
+                        {shape}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-1.5 text-[10.5px] text-[#dce3ee] hover:border-[#ed1c2b]">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>Replace Photo in Frame</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={e => {
+                        uploadCustomPhotoForTarget(e.target.files?.[0], "replace-layer");
+                        e.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                    Frame Border · {selectedLayer.strokeWidth ?? 0}px
+                    <input
+                      type="range"
+                      min={0}
+                      max={16}
+                      value={selectedLayer.strokeWidth ?? 0}
+                      onChange={e => updateLayer(selectedLayer.id, { strokeWidth: Number(e.target.value) })}
+                      className="w-full accent-[#ed1c2b]"
+                    />
+                  </label>
+                </div>
               )}
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1 text-[10px] text-[#98a3b3]">
