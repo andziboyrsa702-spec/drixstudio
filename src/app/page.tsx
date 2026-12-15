@@ -81,7 +81,7 @@ function ProductWindow({ mode }: { mode: "video" | "audio" | "podcast" }) {
                 <div key={track.label} className="flex h-5 items-center gap-2">
                   <span className="w-4 font-mono text-[8px] text-[#737d8b]">{track.label}</span>
                   <div className="relative h-full flex-1 rounded-sm bg-[#171b22]">
-                    <div style={{ width: track.width }} className={\`h-full rounded-sm border border-white/10 bg-gradient-to-r \${track.color}\`} />
+                    <div style={{ width: track.width }} className={`h-full rounded-sm border border-white/10 bg-gradient-to-r ${track.color}`} />
                     <div className="absolute left-[38%] top-0 h-full w-px bg-[#ed1c2b] shadow-[0_0_8px_#ed1c2b]" />
                   </div>
                 </div>
@@ -92,7 +92,7 @@ function ProductWindow({ mode }: { mode: "video" | "audio" | "podcast" }) {
             <div className="font-mono text-[8px] tracking-wider text-[#8b95a4]">MEDIA POOL</div>
             {["CAM_A001.MP4", "BROLL_04.MOV", "VOICE_TAKE.wav", "LOGO_ALPHA.png"].map((name, i) => (
               <div key={name} className="flex items-center gap-2 rounded border border-[#2a303a] bg-[#20242c] p-2">
-                <span className={\`h-7 w-8 rounded-sm \${i === 3 ? "bg-[#321b20]" : "bg-gradient-to-br from-[#59616c] to-[#252b34]"}\`} />
+                <span className={`h-7 w-8 rounded-sm ${i === 3 ? "bg-[#321b20]" : "bg-gradient-to-br from-[#59616c] to-[#252b34]"}`} />
                 <span className="truncate font-mono text-[7px] text-[#aab1bc]">{name}</span>
               </div>
             ))}
@@ -113,8 +113,8 @@ function ProductWindow({ mode }: { mode: "video" | "audio" | "podcast" }) {
             <div className="mb-2 flex items-center justify-between font-mono text-[8px] text-[#8992a0]"><span>PARAMETRIC EQ · REAL-TIME ANALYSER</span><span>48 kHz</span></div>
             <div className="relative h-[190px] overflow-hidden rounded border border-[#303744] bg-[#080a0d]">
               <svg viewBox="0 0 600 190" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-                {Array.from({ length: 11 }).map((_, i) => <line key={\`v\${i}\`} x1={i * 60} y1="0" x2={i * 60} y2="190" stroke="#303744" strokeWidth="1" />)}
-                {Array.from({ length: 7 }).map((_, i) => <line key={\`h\${i}\`} x1="0" y1={i * 31} x2="600" y2={i * 31} stroke="#303744" strokeWidth="1" />)}
+                {Array.from({ length: 11 }).map((_, i) => <line key={`v${i}`} x1={i * 60} y1="0" x2={i * 60} y2="190" stroke="#303744" strokeWidth="1" />)}
+                {Array.from({ length: 7 }).map((_, i) => <line key={`h${i}`} x1="0" y1={i * 31} x2="600" y2={i * 31} stroke="#303744" strokeWidth="1" />)}
                 <path d="M0 148 C35 148 42 142 68 138 S105 120 132 132 S170 118 195 112 S232 84 258 105 S298 126 325 90 S360 55 388 82 S420 118 450 88 S492 70 520 82 S560 112 600 93" fill="none" stroke="#ed1c2b" strokeWidth="3" />
                 <path d="M0 160 C45 152 50 146 90 148 S150 138 180 144 S235 122 270 134 S325 115 355 126 S420 108 455 125 S520 112 600 119 L600 190 L0 190Z" fill="url(#spectrumFill)" opacity=".45" />
                 <defs><linearGradient id="spectrumFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ed1c2b" stopOpacity=".5"/><stop offset="1" stopColor="#ed1c2b" stopOpacity="0"/></linearGradient></defs>
@@ -141,8 +141,8 @@ function ProductWindow({ mode }: { mode: "video" | "audio" | "podcast" }) {
           </div>
           <div className="space-y-3">
             <div className="font-mono text-[8px] tracking-wider text-[#87909d]">CAMERA SWITCHER</div>
-            {["CAM 01 · HOST","CAM 02 · GUEST","CAM 03 · WIDE"].map((cam,i)=><div key={cam} className={\`flex items-center justify-between rounded border p-3 \${i===0?"border-[#a43a44] bg-[#321b20]":"border-[#303744] bg-[#20242c]"}\`}><span className="font-mono text-[8px] text-[#d8dce2]">{cam}</span><span className={\`h-2 w-2 rounded-full \${i===0?"bg-[#ed1c2b]":"bg-[#5c6674]"}\`} /></div>)}
-            <div className="rounded border border-[#303744] bg-[#171a20] p-3"><div className="font-mono text-[8px] text-[#87909d]">LAYOUT</div><div className="mt-2 grid grid-cols-3 gap-2">{["CUT","2-UP","PIP"].map((x,i)=><div key={x} className={\`rounded border py-2 text-center font-mono text-[8px] \${i===0?"border-[#a43a44] text-white":"border-[#303744] text-[#7d8796]"}\`}>{x}</div>)}</div></div>
+            {["CAM 01 · HOST","CAM 02 · GUEST","CAM 03 · WIDE"].map((cam,i)=><div key={cam} className={`flex items-center justify-between rounded border p-3 ${i===0?"border-[#a43a44] bg-[#321b20]":"border-[#303744] bg-[#20242c]"}`}><span className="font-mono text-[8px] text-[#d8dce2]">{cam}</span><span className={`h-2 w-2 rounded-full ${i===0?"bg-[#ed1c2b]":"bg-[#5c6674]"}`} /></div>)}
+            <div className="rounded border border-[#303744] bg-[#171a20] p-3"><div className="font-mono text-[8px] text-[#87909d]">LAYOUT</div><div className="mt-2 grid grid-cols-3 gap-2">{["CUT","2-UP","PIP"].map((x,i)=><div key={x} className={`rounded border py-2 text-center font-mono text-[8px] ${i===0?"border-[#a43a44] text-white":"border-[#303744] text-[#7d8796]"}`}>{x}</div>)}</div></div>
           </div>
         </div>
       )}
@@ -201,7 +201,7 @@ function PublicStudioLanding() {
         <div className="relative min-w-0">
           <div className="absolute -inset-8 rounded-full bg-[#c91522]/10 blur-[80px]" />
           <div className="relative rotate-[.35deg]"><ProductWindow mode="video" /></div>
-          <div className="absolute -bottom-7 -left-4 hidden w-[47%] rounded-lg border border-[#3a404b] bg-[#171a20] p-3 shadow-2xl sm:block"><div className="mb-2 flex items-center justify-between"><span className="font-mono text-[8px] text-[#9ca5b2]">AUDIO MASTER BUS</span><span className="text-[8px] text-[#ed1c2b]">LIVE METER</span></div><div className="flex h-7 items-end gap-1">{Array.from({length:34}).map((_,i)=><span key={i} className="flex-1 rounded-t-[1px] bg-gradient-to-t from-[#8b1721] to-[#ed1c2b]" style={{height:\`\${18+((i*17)%75)}%\`}} />)}</div></div>
+          <div className="absolute -bottom-7 -left-4 hidden w-[47%] rounded-lg border border-[#3a404b] bg-[#171a20] p-3 shadow-2xl sm:block"><div className="mb-2 flex items-center justify-between"><span className="font-mono text-[8px] text-[#9ca5b2]">AUDIO MASTER BUS</span><span className="text-[8px] text-[#ed1c2b]">LIVE METER</span></div><div className="flex h-7 items-end gap-1">{Array.from({length:34}).map((_,i)=><span key={i} className="flex-1 rounded-t-[1px] bg-gradient-to-t from-[#8b1721] to-[#ed1c2b]" style={{height:`${18+((i*17)%75)}%`}} />)}</div></div>
           <div className="absolute -right-3 -top-7 hidden rounded-md border border-[#3a404b] bg-[#171a20] px-4 py-3 shadow-xl sm:block"><div className="font-mono text-[8px] text-[#7f8997]">PRODUCTION WORKSPACE</div><div className="mt-1 text-[11px] font-semibold text-white">One session. Multiple disciplines.</div></div>
         </div>
       </section>
