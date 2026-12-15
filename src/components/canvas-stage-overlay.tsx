@@ -1,12 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlignCenter, Copy, Trash2 } from "lucide-react";
-import type { CanvasShape, OverlayLayer, TextLayer } from "@/lib/types";
+import type { CanvasShape, OverlayLayer, TextLayer, VideoTemplateOverlay } from "@/lib/types";
+import { buildCssForTextEffect, ensureCanvaFontLoaded } from "@/lib/canva-fonts-textures";
+import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 
 export type SelectedCanvasItem =
   | { kind: "text"; id: string }
   | { kind: "shape"; id: string }
+  | { kind: "template"; id: string }
   | { kind: "logo" }
   | null;
 
@@ -14,6 +17,7 @@ type CanvasStageOverlayProps = {
   sequenceTime: number;
   textLayers: TextLayer[];
   canvasShapes: CanvasShape[];
+  templateOverlays?: VideoTemplateOverlay[];
   activeOverlay: OverlayLayer | null;
   activeOverlayUrl: string | null;
   showV2: boolean;
@@ -38,6 +42,7 @@ export function CanvasStageOverlay({
   sequenceTime,
   textLayers,
   canvasShapes,
+  templateOverlays = [],
   activeOverlay,
   activeOverlayUrl,
   showV2,
@@ -55,6 +60,14 @@ export function CanvasStageOverlay({
   const stageRef = useRef<HTMLDivElement>(null);
   const [snapX, setSnapX] = useState(false);
   const [snapY, setSnapY] = useState(false);
+
+  useEffect(() => {
+    for (const t of textLayers) ensureCanvaFontLoaded(t.fontFamily);
+  }, [textLayers]);
+
+  const visibleTemplates = showV2
+    ? templateOverlays.filter(t => sequenceTime >= t.startTime && sequenceTime <= t.endTime)
+    : [];
 
   const visibleShapes = showV2
     ? canvasShapes.filter(s => sequenceTime >= s.startTime && sequenceTime <= s.endTime)
@@ -145,6 +158,31 @@ export function CanvasStageOverlay({
       {snapY && (
         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-40 h-px -translate-y-1/2 bg-[#2d8cff] shadow-[0_0_6px_#2d8cff]" />
       )}
+
+      {/* Video Template Overlays (100+ Canva / Adobe Broadcast & Video Templates live over video!) */}
+      {visibleTemplates.map(tplItem => {
+        const isSelected = selectedItem?.kind === "template" && selectedItem.id === tplItem.id;
+        return (
+          <div
+            key={tplItem.id}
+            onPointerDown={e => {
+              e.stopPropagation();
+              onSelectItem({ kind: "template", id: tplItem.id });
+            }}
+            style={{ opacity: (tplItem.opacity ?? 100) / 100 }}
+            className={`absolute inset-0 z-10 cursor-pointer ${isSelected ? "ring-2 ring-inset ring-[#ed1c2b]" : ""}`}
+          >
+            <LiveGraphicCanvas
+              template={tplItem.template}
+              animated
+              active
+              changedAt={Date.now() - Math.max(0, sequenceTime - tplItem.startTime) * 1000}
+              backdrop="alpha"
+              scale={0.65}
+            />
+          </div>
+        );
+      })}
 
       {/* Canva-Style Draggable Graphic Elements */}
       {visibleShapes.map(shape => {
@@ -327,17 +365,20 @@ export function CanvasStageOverlay({
                     : "transparent",
                 fontFamily: layer.fontFamily,
                 fontSize: `${layer.fontSize}px`,
-                color: layer.color,
+                textTransform: layer.uppercase ? "uppercase" : undefined,
                 WebkitTextStroke:
-                  layer.strokeWidth > 0
+                  layer.strokeWidth > 0 && layer.textEffect !== "hollow" && layer.textEffect !== "splice"
                     ? `${layer.strokeWidth * 0.5}px ${layer.strokeColor}`
-                    : undefined
+                    : undefined,
+                ...buildCssForTextEffect(layer.textEffect, layer.color, layer.bgColor || "#ed1c2b")
               }}
-              className="rounded-[3px] px-2.5 py-0.5 font-bold leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+              className="rounded-[3px] px-2.5 py-0.5 font-bold leading-tight"
             >
               <div>{layer.text}</div>
               {layer.subtitle && (
-                <div className="mt-0.5 text-[0.55em] font-medium opacity-85">{layer.subtitle}</div>
+                <div className="mt-0.5 text-[0.55em] font-medium text-white/90" style={{ WebkitTextStroke: "0px" }}>
+                  {layer.subtitle}
+                </div>
               )}
             </div>
 

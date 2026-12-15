@@ -14,9 +14,13 @@ import {
   type OverlayLayer,
   type SpeedCurvePreset,
   type TextLayer,
-  type TransitionKind
+  type TransitionKind,
+  type VideoTemplateOverlay
 } from "./types";
 import { getTransitionProgress } from "./timeline-engine";
+import { applyBackgroundRemovalToImageData } from "./background-removal";
+import { drawStyledCanvasText, drawSurfaceTextureOverlay } from "./canva-fonts-textures";
+import { drawLiveGraphicTemplate } from "./live-graphic-template";
 
 export type RenderableClip = {
   url: string;
@@ -40,6 +44,7 @@ export type LocalRenderOptions = {
   overlay?: { url: string; layer: OverlayLayer } | null;
   textLayers?: TextLayer[];
   canvasShapes?: CanvasShape[];
+  templateOverlays?: VideoTemplateOverlay[];
   canvasBackdrop?: CanvasBackdrop;
   music?: { url: string; volume: number; duckOnSpeech: boolean; muted: boolean } | null;
   captions: CaptionCue[];
@@ -96,6 +101,7 @@ export async function renderSequenceLocally(
     overlay,
     textLayers = [],
     canvasShapes = [],
+    templateOverlays = [],
     canvasBackdrop,
     music,
     captions,
@@ -120,6 +126,10 @@ export async function renderSequenceLocally(
   glowCanvas.width = width;
   glowCanvas.height = height;
   const glowCtx = glowCanvas.getContext("2d");
+  const keyCanvas = document.createElement("canvas");
+  keyCanvas.width = width;
+  keyCanvas.height = height;
+  const keyCtx = keyCanvas.getContext("2d", { willReadFrequently: true });
   const grainCanvas = document.createElement("canvas");
   grainCanvas.width = 128;
   grainCanvas.height = 128;
@@ -140,6 +150,10 @@ export async function renderSequenceLocally(
 
   onProgress(2, "Preparing compositing pipeline…");
   const logoImg = overlay?.url ? await loadImage(overlay.url) : null;
+  const backdropPhotoImg =
+    canvasBackdrop?.mode === "photo" && canvasBackdrop.photoUrl
+      ? await loadImage(canvasBackdrop.photoUrl)
+      : null;
 
   const videoEl = document.createElement("video");
   videoEl.crossOrigin = "anonymous";
@@ -196,8 +210,13 @@ export async function renderSequenceLocally(
 
   const drawFrame = () => {
     ctx.save();
-    // 1. Canvas Backdrop (Black / Solid Color / Gradient / CapCut Blur Fill)
-    if (canvasBackdrop?.mode === "color") {
+    // 1. Canvas Backdrop (Black / Solid Color / Gradient / Studio Photo / CapCut Blur Fill)
+    if (canvasBackdrop?.mode === "photo" && backdropPhotoImg) {
+      const ratio = Math.max(width / backdropPhotoImg.naturalWidth, height / backdropPhotoImg.naturalHeight);
+      const bw = backdropPhotoImg.naturalWidth * ratio;
+      const bh = backdropPhotoImg.naturalHeight * ratio;
+      ctx.drawImage(backdropPhotoImg, (width - bw) / 2, (height - bh) / 2, bw, bh);
+    } else if (canvasBackdrop?.mode === "color") {
       ctx.fillStyle = canvasBackdrop.color || "#111318";
       ctx.fillRect(0, 0, width, height);
     } else if (canvasBackdrop?.mode === "gradient") {
@@ -283,7 +302,33 @@ export async function renderSequenceLocally(
       ctx.translate(width / 2 + (effX / 100) * width + transOffsetX, height / 2 + (effY / 100) * height);
       ctx.rotate(((activeClip.transform.rotation || 0) * Math.PI) / 180);
       if (activeClip.transform.flipH) ctx.scale(-1, 1);
-      ctx.drawImage(videoEl, -drawW / 2, -drawH / 2, drawW, drawH);
+
+      if (activeClip.chromaKey?.enabled && keyCtx) {
+        // Real alpha-transparent background removal composited cleanly over the replacement backdrop!
+        keyCtx.clearRect(0, 0, width, height);
+        keyCtx.save();
+        keyCtx.filter = buildVideoFilterCss(activeClip.color, activeClip.effects);
+        keyCtx.translate(width / 2 + (effX / 100) * width + transOffsetX, height / 2 + (effY / 100) * height);
+        keyCtx.rotate(((activeClip.transform.rotation || 0) * Math.PI) / 180);
+        if (activeClip.transform.flipH) keyCtx.scale(-1, 1);
+        keyCtx.drawImage(videoEl, -drawW / 2, -drawH / 2, drawW, drawH);
+        keyCtx.restore();
+        const keyImg = keyCtx.getImageData(0, 0, width, height);
+        applyBackgroundRemovalToImageData(keyImg, {
+          mode: activeClip.chromaKey.mode ?? "chroma",
+          keyColor: activeClip.chromaKey.color || "#00b140",
+          sensitivity: activeClip.chromaKey.similarity ?? 0.24,
+          smoothness: activeClip.chromaKey.blend ?? 0.12,
+          spillSuppression: activeClip.chromaKey.spillSuppression ?? 0.55
+        });
+        keyCtx.putImageData(keyImg, 0, 0);
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = fadeAlpha;
+        ctx.drawImage(keyCanvas, 0, 0);
+      } else {
+        ctx.drawImage(videoEl, -drawW / 2, -drawH / 2, drawW, drawH);
+      }
 
       // Chromatic fringe: offset, tinted edge passes provide a lightweight
       // aberration treatment without a full-frame per-pixel CPU transform.
@@ -343,27 +388,9 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Real pixel-level Chroma Key removal (green/blue screen)
-    if (activeClip.chromaKey?.enabled) {
-      const hex = activeClip.chromaKey.color.replace("#", "");
-      const kr = parseInt(hex.slice(0, 2) || "00", 16);
-      const kg = parseInt(hex.slice(2, 4) || "b1", 16);
-      const kb = parseInt(hex.slice(4, 6) || "40", 16);
-      const maxDist = Math.max(15, (activeClip.chromaKey.similarity ?? 0.22) * 255);
-      const imgData = ctx.getImageData(0, 0, width, height);
-      const px = imgData.data;
-      for (let i = 0; i < px.length; i += 4) {
-        const dr = px[i] - kr;
-        const dg = px[i + 1] - kg;
-        const db = px[i + 2] - kb;
-        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-        if (dist < maxDist) {
-          px[i] = 16;
-          px[i + 1] = 16;
-          px[i + 2] = 18;
-        }
-      }
-      ctx.putImageData(imgData, 0, 0);
+    // Procedural Canva / Adobe Surface Texture Overlay
+    if (canvasBackdrop?.texture && canvasBackdrop.texture !== "none") {
+      drawSurfaceTextureOverlay(ctx, canvasBackdrop.texture, width, height, canvasBackdrop.textureOpacity ?? 28, canvasBackdrop.color || "#f59e0b");
     }
 
     // Fine-grain film texture uses a reusable tiled noise surface.
@@ -424,7 +451,23 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Rich Animated Text Layers (Titles, Lower Thirds, Highlight Pills, Callouts)
+    // Video Template Overlays (100+ Canva / Adobe Broadcast & Video Templates baked into export!)
+    for (const tplItem of templateOverlays) {
+      if (currentSeqSec < tplItem.startTime || currentSeqSec > tplItem.endTime) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, (tplItem.opacity ?? 100) / 100));
+      const elapsedMs = Math.max(0, (currentSeqSec - tplItem.startTime) * 1000);
+      drawLiveGraphicTemplate(
+        ctx,
+        { active: true, template: tplItem.template, changedAt: 0 },
+        width,
+        height,
+        elapsedMs
+      );
+      ctx.restore();
+    }
+
+    // Rich Animated Text Layers (112 Canva Fonts + 12 Text Effects!)
     for (const layer of textLayers) {
       if (currentSeqSec < layer.startTime || currentSeqSec > layer.endTime) continue;
       ctx.save();
@@ -445,6 +488,7 @@ export async function renderSequenceLocally(
       const cx = (width * layer.x) / 100;
       const cy = (height * layer.y) / 100 + yShift;
       const pxSize = Math.round(((layer.fontSize || 28) * (layer.scale || 100)) / 100 * (width / 720));
+      const labelText = layer.uppercase ? layer.text.toUpperCase() : layer.text;
 
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
       ctx.translate(cx, cy);
@@ -452,7 +496,7 @@ export async function renderSequenceLocally(
       ctx.font = `700 ${pxSize}px ${layer.fontFamily || "Manrope, sans-serif"}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const metrics = ctx.measureText(layer.text);
+      const metrics = ctx.measureText(labelText);
       const padX = Math.round(pxSize * 0.55);
       const padY = Math.round(pxSize * 0.32);
 
@@ -463,13 +507,14 @@ export async function renderSequenceLocally(
         ctx.fillRect(-metrics.width / 2 - padX, -pxSize / 2 - padY, metrics.width + padX * 2, pxSize + padY * 2);
         ctx.restore();
       }
-      if (layer.strokeWidth > 0) {
-        ctx.strokeStyle = layer.strokeColor || "#000000";
-        ctx.lineWidth = layer.strokeWidth * 1.8;
-        ctx.strokeText(layer.text, 0, 0);
-      }
-      ctx.fillStyle = layer.color || "#ffffff";
-      ctx.fillText(layer.text, 0, 0);
+      drawStyledCanvasText(ctx, labelText, 0, 0, {
+        color: layer.color || "#ffffff",
+        accent: layer.bgColor || "#ed1c2b",
+        effect: layer.textEffect || "none",
+        fontSize: pxSize,
+        strokeColor: layer.strokeColor,
+        strokeWidth: layer.strokeWidth ? layer.strokeWidth * 1.8 : 0
+      });
       if (layer.subtitle) {
         ctx.font = `500 ${Math.round(pxSize * 0.55)}px ${layer.fontFamily || "Manrope, sans-serif"}`;
         ctx.fillStyle = "rgba(255,255,255,0.85)";

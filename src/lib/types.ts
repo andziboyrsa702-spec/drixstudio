@@ -1,3 +1,6 @@
+import type { CanvaTextEffect, SurfaceTextureKind } from "./canva-fonts-textures";
+import type { LiveGraphicTemplate } from "./live-graphic-template";
+
 export type ProjectType =
   | "podcast"
   | "video"
@@ -91,9 +94,11 @@ export type ClipTransform = {
 
 export type ClipChromaKey = {
   enabled: boolean;
-  color: string;       // hex e.g. #00b140
-  similarity: number;  // 0.05..0.55
-  blend: number;       // 0.0..0.3
+  mode?: "chroma" | "smart-auto";
+  color: string;             // hex e.g. #00b140
+  similarity: number;        // 0.05..0.65
+  blend: number;             // 0.0..0.35 (edge feather smoothness)
+  spillSuppression?: number; // 0..1
 };
 
 export type ClipKeyframes = {
@@ -203,17 +208,23 @@ export const DEFAULT_CLIP_EFFECTS: ClipEffects = {
 };
 
 export type CanvasBackdrop = {
-  mode: "black" | "blur" | "color" | "gradient";
+  mode: "black" | "blur" | "color" | "gradient" | "photo";
   color: string;
   gradientEnd: string;
   blurAmount: number; // 8..32 px
+  photoUrl?: string;
+  texture?: SurfaceTextureKind;
+  textureOpacity?: number;
 };
 
 export const DEFAULT_CANVAS_BACKDROP: CanvasBackdrop = {
   mode: "black",
   color: "#111318",
   gradientEnd: "#1e293b",
-  blurAmount: 18
+  blurAmount: 18,
+  photoUrl: "/templates/photos/podcast-studio.jpg",
+  texture: "none",
+  textureOpacity: 28
 };
 
 export type TextLayer = {
@@ -226,6 +237,8 @@ export type TextLayer = {
   scale: number;      // percent 50..220
   fontSize: number;   // px (preview scale)
   fontFamily: string;
+  textEffect?: CanvaTextEffect;
+  uppercase?: boolean;
   color: string;
   bgColor: string;
   bgOpacity: number;  // 0..100
@@ -235,6 +248,14 @@ export type TextLayer = {
   startTime: number;
   endTime: number;
   opacity: number;    // 0..100
+};
+
+export type VideoTemplateOverlay = {
+  id: string;
+  template: LiveGraphicTemplate;
+  startTime: number;
+  endTime: number;
+  opacity: number; // 10..100
 };
 
 export type CanvasShape = {
@@ -270,6 +291,7 @@ export type SequenceMeta = {
   overlays?: OverlayLayer[];
   textLayers?: TextLayer[];
   canvasShapes?: CanvasShape[];
+  templateOverlays?: VideoTemplateOverlay[];
   canvasBackdrop?: CanvasBackdrop;
   musicTracks?: AudioTrackClip[];
   trackStates?: {

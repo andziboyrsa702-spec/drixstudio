@@ -418,7 +418,7 @@ export function TemplatesClient() {
           <div className="studio-toolbar space-y-2.5 rounded-md border border-[#282e39] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(["All", "News", "Church", "Sports", "Podcast", "Corporate", "Events", "Social", "Saved"] as const).map(cat => (
+                {(["All", "Video", "Social", "Podcast", "Church", "Sports", "News", "Corporate", "Events", "Saved"] as const).map(cat => (
                   <button
                     key={cat}
                     type="button"
@@ -452,7 +452,7 @@ export function TemplatesClient() {
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
                   <input
                     type="text"
-                    placeholder="Search 36+ live templates…"
+                    placeholder="Search 100+ live & video templates…"
                     value={liveSearch}
                     onChange={e => setLiveSearch(e.target.value)}
                     className="h-8 w-60 rounded-md border border-[#323a49] bg-[#0f1218] pl-8 pr-2.5 text-[12px] text-white"

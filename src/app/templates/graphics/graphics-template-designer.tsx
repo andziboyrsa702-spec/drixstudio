@@ -25,8 +25,10 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Scissors,
   Search,
   Shapes,
+  Sparkles,
   Trash2,
   Type,
   Undo2,
@@ -51,6 +53,14 @@ import {
   type LiveGraphicTemplate,
   type LiveGraphicVariant
 } from "@/lib/live-graphic-template";
+import {
+  CANVA_TEXT_EFFECTS,
+  SURFACE_TEXTURES,
+  type CanvaTextEffect,
+  type SurfaceTextureKind
+} from "@/lib/canva-fonts-textures";
+import { removeImageBackgroundToPng } from "@/lib/background-removal";
+import { CanvaFontPicker } from "@/components/canva-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode } from "@/components/live-graphic-canvas";
 
 export type CloudBrandKit = {
@@ -91,19 +101,30 @@ const PHOTO_FILTERS: Array<{ value: LiveGraphicPhotoFilter; label: string }> = [
 
 const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
   "All",
-  "News",
+  "Video",
+  "Social",
+  "Podcast",
   "Church",
   "Sports",
-  "Podcast",
+  "News",
   "Corporate",
   "Events",
-  "Social",
   "Saved"
 ];
 
 const ARCHETYPE_OPTIONS: Array<{ value: LiveGraphicArchetype; label: string }> = [
   { value: "split-editorial", label: "Canva / Vogue 50-50 Split Editorial" },
   { value: "arch-poster", label: "Kinfolk Arch Photo Frame Poster" },
+  { value: "magazine-cover", label: "Vogue / GQ Magazine Masthead Cover" },
+  { value: "polaroid-collage", label: "Multi-Polaroid Scrapbook Collage" },
+  { value: "duotone-bold", label: "Spotify Bold Duotone Poster" },
+  { value: "minimal-border-card", label: "Luxury Gallery Framed Invitation" },
+  { value: "diagonal-split", label: "Dynamic 35° Diagonal Photo Split" },
+  { value: "kinetic-typography", label: "Kinetic Repeating Typography Poster" },
+  { value: "glass-bento", label: "Apple Keynote Bento Grid Slide" },
+  { value: "ribbon-banner", label: "Luxury Diagonal Ribbon Banner" },
+  { value: "circle-spotlight", label: "Circular Cutout Portrait Spotlight" },
+  { value: "film-strip", label: "35mm Cinema Film Strip & Sprockets" },
   { value: "podcast-cover", label: "Podcast Guest Portrait Cover" },
   { value: "story-spotlight", label: "Full-Bleed Editorial Story (9:16 / 4:5)" },
   { value: "movie-poster", label: "Cinema / Festival Dramatic Poster" },
@@ -342,6 +363,30 @@ export function GraphicsTemplateDesigner({
   const [status, setStatus] = useState("Select a live template or drag elements directly on the 1920×1080 canvas.");
   const [logoError, setLogoError] = useState("");
   const [importError, setImportError] = useState("");
+  const [removingBg, setRemovingBg] = useState(false);
+
+  async function runPhotoBgRemoval(target: "feature" | "logo" | "layer") {
+    const src =
+      target === "logo"
+        ? design.logoDataUrl
+        : target === "feature"
+          ? design.featureImageDataUrl
+          : selectedLayer?.imageSrc;
+    if (!src) return;
+    setRemovingBg(true);
+    setStatus("Removing background with smart edge matting…");
+    try {
+      const cleaned = await removeImageBackgroundToPng(src, { mode: "smart-auto", sensitivity: 0.25, smoothness: 0.12 });
+      if (target === "logo") update({ logoDataUrl: cleaned });
+      else if (target === "feature") update({ featureImageDataUrl: cleaned });
+      else if (selectedLayer) updateLayer(selectedLayer.id, { imageSrc: cleaned });
+      setStatus("Background removed cleanly (transparent PNG applied).");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not remove background.");
+    } finally {
+      setRemovingBg(false);
+    }
+  }
 
   const stageRef = useRef<HTMLDivElement>(null);
   const broadcastRef = useRef<BroadcastChannel | null>(null);
@@ -1862,15 +1907,23 @@ export function GraphicsTemplateDesigner({
                     />
                   </label>
                   <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                    Layer Font
-                    <select
+                    Layer Font (112 Canva &amp; Adobe Fonts)
+                    <CanvaFontPicker
+                      compact
                       value={selectedLayer.fontFamily ?? design.fontFamily ?? FONT_FAMILIES[0].value}
-                      onChange={e => updateLayer(selectedLayer.id, { fontFamily: e.target.value })}
+                      onChange={fontStack => updateLayer(selectedLayer.id, { fontFamily: fontStack })}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                    Canva Text Effect
+                    <select
+                      value={selectedLayer.textEffect ?? "none"}
+                      onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as CanvaTextEffect })}
                       className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
                     >
-                      {FONT_FAMILIES.map(f => (
-                        <option key={f.id} value={f.value}>
-                          {f.label}
+                      {CANVA_TEXT_EFFECTS.map(ef => (
+                        <option key={ef.id} value={ef.id}>
+                          {ef.label} — {ef.desc}
                         </option>
                       ))}
                     </select>
@@ -1929,6 +1982,15 @@ export function GraphicsTemplateDesigner({
                       }}
                     />
                   </label>
+                  <button
+                    type="button"
+                    disabled={removingBg || !selectedLayer.imageSrc}
+                    onClick={() => void runPhotoBgRemoval("layer")}
+                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded bg-[#232b38] text-[10.5px] font-semibold text-white hover:bg-[#c91522] disabled:opacity-45 cursor-pointer"
+                  >
+                    <Scissors className="h-3 w-3" />
+                    {removingBg ? "Removing background…" : "Remove Photo Background"}
+                  </button>
                   <label className="block space-y-1 text-[10px] text-[#98a3b3]">
                     Frame Border · {selectedLayer.strokeWidth ?? 0}px
                     <input
@@ -2104,20 +2166,85 @@ export function GraphicsTemplateDesigner({
                 </label>
               </div>
 
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                Typography
-                <select
+              <div className="space-y-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">
+                  Typography (112 Canva &amp; Adobe Fonts)
+                </div>
+                <CanvaFontPicker
                   value={design.fontFamily ?? FONT_FAMILIES[0].value}
-                  onChange={e => update({ fontFamily: e.target.value })}
-                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  onChange={fontStack => update({ fontFamily: fontStack })}
+                />
+                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                  Headline Text Effect
+                  <select
+                    value={design.textEffect ?? "none"}
+                    onChange={e => update({ textEffect: e.target.value as CanvaTextEffect })}
+                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                  >
+                    {CANVA_TEXT_EFFECTS.map(ef => (
+                      <option key={ef.id} value={ef.id}>
+                        {ef.label} — {ef.desc}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {/* Surface Textures & Background Removal */}
+              <div className="space-y-2 border-t border-[#262c37] pt-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">
+                  <Sparkles className="h-3 w-3 text-[#ed1c2b]" />
+                  Surface Texture &amp; Cutout
+                </div>
+                <select
+                  value={design.surfaceTexture ?? "none"}
+                  onChange={e => update({ surfaceTexture: e.target.value as SurfaceTextureKind })}
+                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
                 >
-                  {FONT_FAMILIES.map(f => (
-                    <option key={f.value} value={f.value}>
-                      {f.label}
+                  {SURFACE_TEXTURES.map(tex => (
+                    <option key={tex.id} value={tex.id}>
+                      {tex.label} — {tex.desc}
                     </option>
                   ))}
                 </select>
-              </label>
+                {design.surfaceTexture && design.surfaceTexture !== "none" && (
+                  <label className="block text-[10px] text-[#98a3b3]">
+                    Texture Intensity · {design.surfaceTextureOpacity ?? 32}%
+                    <input
+                      type="range"
+                      min={5}
+                      max={85}
+                      value={design.surfaceTextureOpacity ?? 32}
+                      onChange={e => update({ surfaceTextureOpacity: Number(e.target.value) })}
+                      className="w-full accent-[#ed1c2b]"
+                    />
+                  </label>
+                )}
+                {(design.featureImageDataUrl || design.logoDataUrl) && (
+                  <div className="flex gap-1.5">
+                    {design.featureImageDataUrl && (
+                      <button
+                        type="button"
+                        disabled={removingBg}
+                        onClick={() => void runPhotoBgRemoval("feature")}
+                        className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#343d4d] bg-[#1a1f28] text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b] hover:text-white disabled:opacity-45 cursor-pointer"
+                      >
+                        <Scissors className="h-3 w-3" /> Cutout Frame BG
+                      </button>
+                    )}
+                    {design.logoDataUrl && (
+                      <button
+                        type="button"
+                        disabled={removingBg}
+                        onClick={() => void runPhotoBgRemoval("logo")}
+                        className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#343d4d] bg-[#1a1f28] text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b] hover:text-white disabled:opacity-45 cursor-pointer"
+                      >
+                        <Scissors className="h-3 w-3" /> Remove Logo BG
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Editable Text Content */}
               <div className="space-y-2 border-t border-[#262c37] pt-3">

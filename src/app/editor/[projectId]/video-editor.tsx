@@ -57,6 +57,22 @@ import { createClient } from "@/lib/supabase/client";
 import { DrixWordmark } from "@/components/studio-shell";
 import { ColorWheel } from "@/components/color-wheel";
 import { CanvasStageOverlay, type SelectedCanvasItem } from "@/components/canvas-stage-overlay";
+import { CanvaFontPicker } from "@/components/canva-font-picker";
+import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
+import { VideoBgRemovalCanvas } from "@/components/video-bg-removal-canvas";
+import { VideoTextureOverlay } from "@/components/video-texture-overlay";
+import {
+  CANVA_TEXT_EFFECTS,
+  SURFACE_TEXTURES,
+  type CanvaTextEffect,
+  type SurfaceTextureKind
+} from "@/lib/canva-fonts-textures";
+import {
+  LIVE_GRAPHIC_CATALOG,
+  STUDIO_TEMPLATE_PHOTOS,
+  type LiveGraphicCategory,
+  type LiveGraphicTemplate
+} from "@/lib/live-graphic-template";
 import { BUILTIN_SFX_PRESETS, synthesizeSfxWav, type BuiltinSfxKind } from "@/lib/sfx-generator";
 import {
   buildVideoFilterCss,
@@ -87,7 +103,8 @@ import {
   type TextLayer,
   type TimelineMarker,
   type TimelineVersionSnapshot,
-  type TransitionKind
+  type TransitionKind,
+  type VideoTemplateOverlay
 } from "@/lib/types";
 import {
   exportToSRT,
@@ -144,7 +161,7 @@ type ExportJobState = {
 
 type InspectorTab = "video" | "color" | "audio" | "overlay" | "captions" | "autocut" | "deliver" | "pro";
 type MediaTab = "video" | "audio" | "image";
-type BinSection = "media" | "text" | "effects" | "transitions" | "canvas";
+type BinSection = "media" | "templates" | "text" | "effects" | "transitions" | "canvas";
 
 const CAPCUT_EFFECT_PRESETS: Array<{
   name: string;
@@ -239,6 +256,9 @@ export function VideoEditor({
   const [overlays, setOverlays] = useState<OverlayLayer[]>([]);
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
   const [canvasShapes, setCanvasShapes] = useState<CanvasShape[]>([]);
+  const [templateOverlays, setTemplateOverlays] = useState<VideoTemplateOverlay[]>([]);
+  const [templateBinCat, setTemplateBinCat] = useState<"All" | LiveGraphicCategory>("All");
+  const [templateBinSearch, setTemplateBinSearch] = useState("");
   const [canvasBackdrop, setCanvasBackdrop] = useState<CanvasBackdrop>(DEFAULT_CANVAS_BACKDROP);
   const [selectedCanvasItem, setSelectedCanvasItem] = useState<SelectedCanvasItem>(null);
   const [binSection, setBinSection] = useState<BinSection>("media");
@@ -394,6 +414,7 @@ export function VideoEditor({
       if (Array.isArray(meta.overlays)) setOverlays(meta.overlays);
       if (Array.isArray(meta.textLayers)) setTextLayers(meta.textLayers);
       if (Array.isArray(meta.canvasShapes)) setCanvasShapes(meta.canvasShapes);
+      if (Array.isArray(meta.templateOverlays)) setTemplateOverlays(meta.templateOverlays);
       if (meta.canvasBackdrop) setCanvasBackdrop({ ...DEFAULT_CANVAS_BACKDROP, ...meta.canvasBackdrop });
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
       if (meta.trackStates) setTrackState(current => ({ ...current, ...meta.trackStates }));
@@ -896,6 +917,9 @@ export function VideoEditor({
     style: TextLayer["style"];
     y: number;
     fontSize: number;
+    fontFamily?: string;
+    textEffect?: CanvaTextEffect;
+    uppercase?: boolean;
     color: string;
     bgColor: string;
     bgOpacity: number;
@@ -914,7 +938,9 @@ export function VideoEditor({
       y: preset.y,
       scale: 100,
       fontSize: preset.fontSize,
-      fontFamily: "var(--font-sans), Manrope, sans-serif",
+      fontFamily: preset.fontFamily || "'Montserrat', sans-serif",
+      textEffect: preset.textEffect || "none",
+      uppercase: preset.uppercase,
       color: preset.color,
       bgColor: preset.bgColor,
       bgOpacity: preset.bgOpacity,
@@ -930,6 +956,23 @@ export function VideoEditor({
     setInspectorTab("overlay");
     setDirty(true);
     setStatus(`Added "${preset.text}" onto canvas`);
+  }
+
+  function addVideoTemplateOverlay(tpl: LiveGraphicTemplate) {
+    const startTime = Number(Math.max(0, sequenceTime).toFixed(2));
+    const endTime = Number(Math.max(startTime + 5, Math.min(sequenceDuration || 8, startTime + 6)).toFixed(2));
+    const item: VideoTemplateOverlay = {
+      id: crypto.randomUUID(),
+      template: { ...tpl, customLayers: tpl.customLayers ? [...tpl.customLayers] : [] },
+      startTime,
+      endTime,
+      opacity: 100
+    };
+    setTemplateOverlays(prev => [...prev, item]);
+    setSelectedCanvasItem({ kind: "template", id: item.id });
+    setInspectorTab("overlay");
+    setDirty(true);
+    setStatus(`Applied template "${tpl.name}" to timeline (${startTime.toFixed(1)}s – ${endTime.toFixed(1)}s)`);
   }
 
   function addCanvasShapeElement(preset: {
@@ -1717,6 +1760,7 @@ export function VideoEditor({
                 overlays,
                 textLayers,
                 canvasShapes,
+                templateOverlays,
                 canvasBackdrop,
                 musicTracks,
                 trackStates: {
@@ -1762,6 +1806,7 @@ export function VideoEditor({
     overlays,
     textLayers,
     canvasShapes,
+    templateOverlays,
     canvasBackdrop,
     musicTracks,
     trackState,
@@ -1835,6 +1880,7 @@ export function VideoEditor({
             : null,
         textLayers,
         canvasShapes,
+        templateOverlays,
         canvasBackdrop,
         music:
           primaryMusic && primaryMusicAsset?.url
@@ -2528,6 +2574,7 @@ export function VideoEditor({
               {(
                 [
                   { id: "media", label: "Media" },
+                  { id: "templates", label: "Templates" },
                   { id: "text", label: "Text" },
                   { id: "effects", label: "Effects" },
                   { id: "transitions", label: "Trans" },
@@ -2780,95 +2827,148 @@ export function VideoEditor({
             </>
           )}
 
-          {/* CAPCUT TEXT & TITLE PRESETS */}
+          {/* 100+ VIDEO & BROADCAST TEMPLATES BIN */}
+          {binSection === "templates" && (
+            <div className="flex flex-1 flex-col overflow-hidden bg-[#181818] p-2">
+              <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                <span>Video &amp; Motion Templates</span>
+                <span className="font-mono text-[9.5px] text-[#ed1c2b]">{LIVE_GRAPHIC_CATALOG.length}</span>
+              </div>
+              <input
+                value={templateBinSearch}
+                onChange={e => setTemplateBinSearch(e.target.value)}
+                placeholder="Search 100 templates…"
+                className="mb-1.5 h-6 w-full rounded-[2px] border border-[#2f2f2f] bg-[#121212] px-2 text-[10.5px] text-white"
+              />
+              <div className="mb-2 flex flex-wrap gap-1">
+                {(["All", "Video", "Social", "Podcast", "Church", "Sports", "News", "Corporate", "Events"] as const).map(c => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setTemplateBinCat(c)}
+                    className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-medium cursor-pointer ${
+                      templateBinCat === c ? "bg-[#c91522] text-white" : "bg-[#242424] text-[#9b9b9b] hover:text-white"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
+                {LIVE_GRAPHIC_CATALOG.filter(t => {
+                  if (templateBinCat !== "All" && t.category !== templateBinCat) return false;
+                  const q = templateBinSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    t.name.toLowerCase().includes(q) ||
+                    t.category.toLowerCase().includes(q) ||
+                    (t.archetype ?? "").toLowerCase().includes(q) ||
+                    t.title.toLowerCase().includes(q)
+                  );
+                }).slice(0, 48).map(tpl => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => addVideoTemplateOverlay(tpl)}
+                    className="group w-full overflow-hidden rounded-[3px] border border-[#2b2b2b] bg-[#1e1e1e] text-left hover:border-[#ed1c2b] cursor-pointer"
+                  >
+                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0c10]">
+                      <LiveGraphicCanvas template={tpl} scale={0.18} backdrop="stage" />
+                      <span className="absolute right-1 top-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[8px] text-[#d5dce8]">
+                        {tpl.aspectRatio ?? "16:9"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-1 px-2 py-1.5">
+                      <div className="min-w-0">
+                        <div className="truncate text-[10.5px] font-medium text-[#efefef]">{tpl.name}</div>
+                        <div className="truncate text-[9px] text-[#808080]">{tpl.category}</div>
+                      </div>
+                      <Plus className="h-3.5 w-3.5 shrink-0 text-[#ed1c2b]" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* CAPCUT / CANVA / ADOBE TEXT & TITLE PRESETS */}
           {binSection === "text" && (
             <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                <span>Text &amp; Title Templates</span>
-                <span className="text-[#3b9bff]">Click to place</span>
+                <span>Canva &amp; Adobe Title Presets</span>
+                <span className="text-[#3b9bff]">14 Styles</span>
               </div>
               <div className="grid grid-cols-1 gap-1.5">
                 {[
                   {
-                    label: "Bold Social Hook",
-                    sub: "Upper-third attention headline",
-                    preset: {
-                      text: "WATCH THIS FIRST",
-                      style: "title" as const,
-                      y: 22,
-                      fontSize: 28,
-                      color: "#FFFFFF",
-                      bgColor: "#000000",
-                      bgOpacity: 0,
-                      strokeColor: "#000000",
-                      strokeWidth: 4,
-                      animation: "pop" as const
-                    }
+                    label: "Gold Foil Cinema Title",
+                    sub: "Cinzel luxury metallic foil",
+                    preset: { text: "BEYOND THE FRAME", style: "title" as const, y: 48, fontSize: 30, fontFamily: "'Cinzel', serif", textEffect: "gold-foil" as const, uppercase: true, color: "#FFE8A3", bgColor: "#D8B163", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "fade" as const }
+                  },
+                  {
+                    label: "Glitch Viral Hook",
+                    sub: "Anton RGB split attention hook",
+                    preset: { text: "WATCH THIS FIRST", style: "title" as const, y: 22, fontSize: 30, fontFamily: "'Anton', sans-serif", textEffect: "glitch" as const, uppercase: true, color: "#FFFFFF", bgColor: "#ED1C2B", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
+                  },
+                  {
+                    label: "Canva Splice Headline",
+                    sub: "Bebas Neue hollow + offset accent",
+                    preset: { text: "STUDIO SECRETS", style: "title" as const, y: 30, fontSize: 32, fontFamily: "'Bebas Neue', sans-serif", textEffect: "splice" as const, uppercase: true, color: "#FFFFFF", bgColor: "#F97316", bgOpacity: 0, strokeColor: "#FFFFFF", strokeWidth: 2, animation: "pop" as const }
+                  },
+                  {
+                    label: "Hollow Vogue Editorial",
+                    sub: "Playfair outline magazine masthead",
+                    preset: { text: "AUTUMN EDITION", style: "outline" as const, y: 46, fontSize: 32, fontFamily: "'Playfair Display', serif", textEffect: "hollow" as const, uppercase: true, color: "#FFFFFF", bgColor: "#000000", bgOpacity: 0, strokeColor: "#FFFFFF", strokeWidth: 2, animation: "fade" as const }
+                  },
+                  {
+                    label: "Neon Studio Drop",
+                    sub: "Syne luminous club glow",
+                    preset: { text: "LIVE TONIGHT", style: "title" as const, y: 28, fontSize: 28, fontFamily: "'Syne', sans-serif", textEffect: "neon" as const, uppercase: true, color: "#FFFFFF", bgColor: "#EC4899", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
+                  },
+                  {
+                    label: "Echo Kinetic Callout",
+                    sub: "Unbounded cascading echo trail",
+                    preset: { text: "NEXT LEVEL", style: "title" as const, y: 50, fontSize: 26, fontFamily: "'Unbounded', sans-serif", textEffect: "echo" as const, uppercase: true, color: "#FFFFFF", bgColor: "#2563EB", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "slide-up" as const }
+                  },
+                  {
+                    label: "Liquid Chrome Tech",
+                    sub: "Orbitron silver metallic finish",
+                    preset: { text: "STUDIO PRO 4K", style: "title" as const, y: 50, fontSize: 26, fontFamily: "'Orbitron', sans-serif", textEffect: "chrome" as const, uppercase: true, color: "#FFFFFF", bgColor: "#64748B", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "fade" as const }
+                  },
+                  {
+                    label: "Sunset Gradient Vlog",
+                    sub: "Fraunces warm gradient display",
+                    preset: { text: "Golden Hour", style: "title" as const, y: 42, fontSize: 32, fontFamily: "'Fraunces', serif", textEffect: "sunset-gradient" as const, color: "#FFFFFF", bgColor: "#EA580C", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "fade" as const }
+                  },
+                  {
+                    label: "Luxury Script Signature",
+                    sub: "Great Vibes wedding & lifestyle",
+                    preset: { text: "Forever & Always", style: "minimal" as const, y: 52, fontSize: 34, fontFamily: "'Great Vibes', cursive", textEffect: "lift" as const, color: "#FFF8EC", bgColor: "#000000", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "fade" as const }
                   },
                   {
                     label: "Highlight Pill Badge",
-                    sub: "High-contrast CapCut yellow/black pill",
-                    preset: {
-                      text: "KEY TAKEAWAY",
-                      style: "pill" as const,
-                      y: 78,
-                      fontSize: 20,
-                      color: "#111111",
-                      bgColor: "#F5C438",
-                      bgOpacity: 96,
-                      strokeColor: "#000000",
-                      strokeWidth: 0,
-                      animation: "pop" as const
-                    }
+                    sub: "High-contrast CapCut yellow pill",
+                    preset: { text: "KEY TAKEAWAY", style: "pill" as const, y: 78, fontSize: 20, fontFamily: "'Montserrat', sans-serif", textEffect: "none" as const, uppercase: true, color: "#111111", bgColor: "#F5C438", bgOpacity: 96, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
                   },
                   {
                     label: "Broadcast Lower Third",
-                    sub: "Name + title role card",
-                    preset: {
-                      text: "Host Name",
-                      subtitle: "Creative Director · DRIX Studio",
-                      style: "lower-third" as const,
-                      y: 82,
-                      fontSize: 19,
-                      color: "#FFFFFF",
-                      bgColor: "#141820",
-                      bgOpacity: 88,
-                      strokeColor: "#000000",
-                      strokeWidth: 0,
-                      animation: "slide-up" as const
-                    }
+                    sub: "Oswald news & speaker nameplate",
+                    preset: { text: "Marcus Ndlovu", subtitle: "Creative Director · DRIX Studio", style: "lower-third" as const, y: 82, fontSize: 21, fontFamily: "'Oswald', sans-serif", textEffect: "lift" as const, color: "#FFFFFF", bgColor: "#141820", bgOpacity: 90, strokeColor: "#000000", strokeWidth: 0, animation: "slide-up" as const }
                   },
                   {
-                    label: "Clean Minimalist Title",
-                    sub: "Editorial fade centered title",
-                    preset: {
-                      text: "CHAPTER ONE",
-                      style: "minimal" as const,
-                      y: 50,
-                      fontSize: 26,
-                      color: "#F3F4F6",
-                      bgColor: "#000000",
-                      bgOpacity: 0,
-                      strokeColor: "#000000",
-                      strokeWidth: 1,
-                      animation: "fade" as const
-                    }
+                    label: "Documentary Chapter",
+                    sub: "Cormorant clean editorial fade",
+                    preset: { text: "CHAPTER ONE", subtitle: "THE BEGINNING", style: "minimal" as const, y: 50, fontSize: 28, fontFamily: "'Cormorant Garamond', serif", textEffect: "lift" as const, uppercase: true, color: "#F5F2EA", bgColor: "#000000", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "fade" as const }
                   },
                   {
                     label: "Callout Punch Label",
                     sub: "Accent blue editorial callout",
-                    preset: {
-                      text: "BREAKDOWN →",
-                      style: "callout" as const,
-                      y: 26,
-                      fontSize: 18,
-                      color: "#FFFFFF",
-                      bgColor: "#2D8CFF",
-                      bgOpacity: 95,
-                      strokeColor: "#000000",
-                      strokeWidth: 0,
-                      animation: "slide-up" as const
-                    }
+                    preset: { text: "BREAKDOWN →", style: "callout" as const, y: 24, fontSize: 18, fontFamily: "'Space Grotesk', sans-serif", textEffect: "none" as const, uppercase: true, color: "#FFFFFF", bgColor: "#2D8CFF", bgOpacity: 95, strokeColor: "#000000", strokeWidth: 0, animation: "slide-up" as const }
+                  },
+                  {
+                    label: "Handwritten Note Caption",
+                    sub: "Caveat personal vlog note",
+                    preset: { text: "shot on 35mm!", style: "minimal" as const, y: 78, fontSize: 26, fontFamily: "'Caveat', cursive", textEffect: "shadow" as const, color: "#FFF6E5", bgColor: "#000000", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
                   }
                 ].map(item => (
                   <button
@@ -2886,7 +2986,7 @@ export function VideoEditor({
                 ))}
               </div>
               <div className="border-t border-[#262626] pt-2 text-[10px] text-[#757575]">
-                Tip: Drag any text directly inside the video monitor to position and scale it.
+                Tip: Open <strong>Graphics</strong> inspector on the right to choose from all 112 Canva &amp; Adobe fonts and 12 text effects.
               </div>
             </div>
           )}
@@ -3013,9 +3113,10 @@ export function VideoEditor({
                   {(
                     [
                       { id: "black", label: "Studio Black" },
-                      { id: "blur", label: "Blur Fill (CapCut)" },
+                      { id: "blur", label: "Blur Fill" },
                       { id: "color", label: "Solid Color" },
-                      { id: "gradient", label: "Gradient" }
+                      { id: "gradient", label: "Gradient" },
+                      { id: "photo", label: "Studio Photo" }
                     ] as const
                   ).map(m => (
                     <button
@@ -3084,6 +3185,68 @@ export function VideoEditor({
                       </label>
                     )}
                   </div>
+                )}
+                {canvasBackdrop.mode === "photo" && (
+                  <div className="grid grid-cols-2 gap-1 pt-1">
+                    {STUDIO_TEMPLATE_PHOTOS.map(photo => (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() => {
+                          setCanvasBackdrop(prev => ({ ...prev, mode: "photo", photoUrl: photo.src }));
+                          setDirty(true);
+                          setStatus(`Backdrop photo: ${photo.name}`);
+                        }}
+                        className={`overflow-hidden rounded-[2px] border cursor-pointer ${
+                          canvasBackdrop.photoUrl === photo.src ? "border-[#ed1c2b]" : "border-[#2f2f2f]"
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={photo.src} alt={photo.name} className="h-10 w-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 12 Canva & Adobe Surface Textures */}
+              <div className="space-y-1.5 border-t border-[#262626] pt-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
+                  Surface &amp; Film Textures (12)
+                </div>
+                <select
+                  value={canvasBackdrop.texture ?? "none"}
+                  onChange={e => {
+                    setCanvasBackdrop(prev => ({ ...prev, texture: e.target.value as SurfaceTextureKind }));
+                    setDirty(true);
+                    setStatus(`Surface texture: ${e.target.value}`);
+                  }}
+                  className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#121212] px-2 text-[10.5px] text-white"
+                >
+                  {SURFACE_TEXTURES.map(tex => (
+                    <option key={tex.id} value={tex.id}>
+                      {tex.label}
+                    </option>
+                  ))}
+                </select>
+                {canvasBackdrop.texture && canvasBackdrop.texture !== "none" && (
+                  <label className="block space-y-0.5">
+                    <div className="flex justify-between text-[10px] text-[#8e8e8e]">
+                      <span>Texture Opacity</span>
+                      <span className="font-mono text-[#d6d6d6]">{canvasBackdrop.textureOpacity ?? 28}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={85}
+                      value={canvasBackdrop.textureOpacity ?? 28}
+                      onChange={e => {
+                        setCanvasBackdrop(prev => ({ ...prev, textureOpacity: Number(e.target.value) }));
+                        setDirty(true);
+                      }}
+                      className="studio-slider w-full"
+                    />
+                  </label>
                 )}
               </div>
 
@@ -3305,6 +3468,16 @@ export function VideoEditor({
               }}
               className={`program-monitor-frame relative flex items-center justify-center overflow-hidden transition-transform duration-150 ${ASPECT_CLASS[aspectRatio]}`}
             >
+              {/* Studio Photo Backdrop (for scaled clips & Background Removal replacement!) */}
+              {canvasBackdrop.mode === "photo" && canvasBackdrop.photoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={canvasBackdrop.photoUrl}
+                  alt="Canvas studio backdrop"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                />
+              )}
+
               {/* CapCut Blur Fill Backdrop Video */}
               {selected?.url && canvasBackdrop.mode === "blur" && (
                 <video
@@ -3318,35 +3491,47 @@ export function VideoEditor({
               )}
 
               {selected ? (
-                <video
-                  ref={videoRef}
-                  crossOrigin="anonymous"
-                  playsInline
-                  preload="metadata"
-                  className="absolute inset-0 h-full w-full object-contain"
-                  style={(() => {
-                    const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
-                    const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
-                    const sc = selected.keyframes.enabled
-                      ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
-                      : selected.transform.scale;
-                    const tx = selected.keyframes.enabled
-                      ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
-                      : selected.transform.x;
-                    const ty = selected.keyframes.enabled
-                      ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
-                      : selected.transform.y;
-                    return {
-                      zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
-                      filter: compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects),
-                      opacity: (sequenceTime >= selected.startTime &&
+                <>
+                  <video
+                    ref={videoRef}
+                    crossOrigin="anonymous"
+                    playsInline
+                    preload="metadata"
+                    className="absolute inset-0 h-full w-full object-contain"
+                    style={(() => {
+                      const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+                      const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
+                      const sc = selected.keyframes.enabled
+                        ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
+                        : selected.transform.scale;
+                      const tx = selected.keyframes.enabled
+                        ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
+                        : selected.transform.x;
+                      const ty = selected.keyframes.enabled
+                        ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
+                        : selected.transform.y;
+                      const isVis =
+                        sequenceTime >= selected.startTime &&
                         sequenceTime < selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)) &&
-                        (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible))
-                        ? selected.transform.opacity / 100 : 0,
-                      transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
-                    };
-                  })()}
-                />
+                        (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible);
+                      return {
+                        zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
+                        filter: compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects),
+                        opacity: selected.chromaKey.enabled ? 0 : isVis ? selected.transform.opacity / 100 : 0,
+                        transform: `translate(${tx}%, ${ty}%) scale(${sc / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`
+                      };
+                    })()}
+                  />
+                  {selected.chromaKey.enabled && (
+                    <VideoBgRemovalCanvas
+                      videoRef={videoRef}
+                      chromaKey={selected.chromaKey}
+                      filterCss={compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects)}
+                      transformCss={`translate(${selected.transform.x}%, ${selected.transform.y}%) scale(${selected.transform.scale / 100}) rotate(${selected.transform.rotation}deg) scaleX(${selected.transform.flipH ? -1 : 1})`}
+                      opacity={selected.transform.opacity / 100}
+                    />
+                  )}
+                </>
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center text-[#666666]">
                   <Video className="h-7 w-7 text-[#333333]" />
@@ -3430,11 +3615,19 @@ export function VideoEditor({
                 </div>
               )}
 
-              {/* Interactive Canva / CapCut Direct-Manipulation Canvas (Text, Shapes & V2 Logo) */}
+              {/* Live Canva / Adobe Procedural Surface Texture Overlay */}
+              <VideoTextureOverlay
+                texture={canvasBackdrop.texture}
+                opacity={canvasBackdrop.textureOpacity ?? 28}
+                accent={canvasBackdrop.color}
+              />
+
+              {/* Interactive Canva / CapCut Direct-Manipulation Canvas (Templates, Text, Shapes & V2 Logo) */}
               <CanvasStageOverlay
                 sequenceTime={sequenceTime}
                 textLayers={textLayers}
                 canvasShapes={canvasShapes}
+                templateOverlays={templateOverlays}
                 activeOverlay={activeOverlay}
                 activeOverlayUrl={activeOverlayAsset?.url ?? null}
                 showV2={trackState.v2Visible}
@@ -4018,59 +4211,181 @@ export function VideoEditor({
                     )}
                   </div>
 
-                  {/* Green-Screen / Chroma Key Removal */}
+                  {/* Smart Auto Background Removal & Pro Chroma Key Studio */}
                   <div className="space-y-2.5 border-t border-[#272e3b] pt-3.5">
-                    <label className="flex items-center justify-between text-[12px]">
-                      <span className="font-medium text-white">Chroma key (green screen)</span>
-                      <input
-                        type="checkbox"
-                        checked={selected.chromaKey.enabled}
-                        onChange={e =>
-                          updateSelectedClip({
-                            chromaKey: { ...selected.chromaKey, enabled: e.target.checked }
-                          })
-                        }
-                        className="accent-[#ca4a53]"
-                      />
-                    </label>
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium text-white">Background Removal</span>
+                      <span className="font-mono text-[9.5px] text-[#ed1c2b]">
+                        {selected.chromaKey.enabled ? (selected.chromaKey.mode === "smart-auto" ? "SMART AUTO" : "CHROMA") : "OFF"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          ["off", "Off"],
+                          ["smart-auto", "Auto Remove"],
+                          ["chroma", "Chroma Key"]
+                        ] as const
+                      ).map(([modeKey, modeLabel]) => {
+                        const isActive =
+                          modeKey === "off"
+                            ? !selected.chromaKey.enabled
+                            : selected.chromaKey.enabled && (selected.chromaKey.mode ?? "chroma") === modeKey;
+                        return (
+                          <button
+                            key={modeKey}
+                            type="button"
+                            onClick={() => {
+                              if (modeKey === "off") {
+                                updateSelectedClip({ chromaKey: { ...selected.chromaKey, enabled: false } });
+                              } else {
+                                updateSelectedClip({
+                                  chromaKey: {
+                                    ...selected.chromaKey,
+                                    enabled: true,
+                                    mode: modeKey,
+                                    similarity: selected.chromaKey.similarity || 0.24,
+                                    blend: selected.chromaKey.blend ?? 0.12,
+                                    spillSuppression: selected.chromaKey.spillSuppression ?? 0.55
+                                  }
+                                });
+                                if (canvasBackdrop.mode === "black") {
+                                  setCanvasBackdrop(prev => ({
+                                    ...prev,
+                                    mode: "photo",
+                                    photoUrl: prev.photoUrl || "/templates/photos/podcast-studio.jpg"
+                                  }));
+                                }
+                                setStatus(
+                                  modeKey === "smart-auto"
+                                    ? "Smart Auto Background Removal active — pick any studio backdrop below."
+                                    : "Chroma Key active — adjust key color, tolerance & spill suppression."
+                                );
+                              }
+                            }}
+                            className={`rounded border py-1 text-[10px] font-semibold cursor-pointer ${
+                              isActive
+                                ? "border-[#ed1c2b] bg-[#2c1519] text-white"
+                                : "border-[#2f3745] bg-[#1a1f28] text-[#9aa4b4] hover:text-white"
+                            }`}
+                          >
+                            {modeLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+
                     {selected.chromaKey.enabled && (
-                      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#202530] p-2.5">
-                        <label className="flex items-center justify-between text-[11px]">
-                          <span className="text-[#8a8a8a]">Key color</span>
-                          <input
-                            type="color"
-                            value={selected.chromaKey.color}
-                            onChange={e =>
-                              updateSelectedClip({
-                                chromaKey: { ...selected.chromaKey, color: e.target.value }
-                              })
-                            }
-                            className="h-6 w-8 cursor-pointer border-0 bg-transparent"
-                          />
-                        </label>
-                        <label className="block space-y-1">
-                          <div className="flex justify-between text-[11px]">
-                            <span className="text-[#8a8a8a]">Tolerance</span>
-                            <span className="font-mono">
-                              {Math.round(selected.chromaKey.similarity * 100)}%
-                            </span>
+                      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1b202a] p-2.5">
+                        {(selected.chromaKey.mode ?? "chroma") === "chroma" && (
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="text-[#8a8a8a]">Key color</span>
+                            <div className="flex items-center gap-1">
+                              {[
+                                ["#00b140", "Green"],
+                                ["#0047bb", "Blue"],
+                                ["#ffffff", "White"]
+                              ].map(([hexVal, title]) => (
+                                <button
+                                  key={hexVal}
+                                  type="button"
+                                  title={title}
+                                  onClick={() =>
+                                    updateSelectedClip({ chromaKey: { ...selected.chromaKey, color: hexVal } })
+                                  }
+                                  className="h-5 w-5 rounded border border-white/25 cursor-pointer"
+                                  style={{ background: hexVal }}
+                                />
+                              ))}
+                              <input
+                                type="color"
+                                value={selected.chromaKey.color}
+                                onChange={e =>
+                                  updateSelectedClip({ chromaKey: { ...selected.chromaKey, color: e.target.value } })
+                                }
+                                className="h-6 w-7 cursor-pointer border-0 bg-transparent"
+                              />
+                            </div>
+                          </div>
+                        )}
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[10.5px]">
+                            <span className="text-[#96a0b0]">Sensitivity</span>
+                            <span className="font-mono">{Math.round(selected.chromaKey.similarity * 100)}%</span>
                           </div>
                           <input
                             type="range"
-                            min={5}
-                            max={50}
+                            min={6}
+                            max={62}
                             value={Math.round(selected.chromaKey.similarity * 100)}
                             onChange={e =>
                               updateSelectedClip({
-                                chromaKey: {
-                                  ...selected.chromaKey,
-                                  similarity: Number(e.target.value) / 100
-                                }
+                                chromaKey: { ...selected.chromaKey, similarity: Number(e.target.value) / 100 }
                               })
                             }
                             className="studio-slider w-full"
                           />
                         </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[10.5px]">
+                            <span className="text-[#96a0b0]">Edge Smoothness</span>
+                            <span className="font-mono">{Math.round((selected.chromaKey.blend ?? 0.12) * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={2}
+                            max={35}
+                            value={Math.round((selected.chromaKey.blend ?? 0.12) * 100)}
+                            onChange={e =>
+                              updateSelectedClip({
+                                chromaKey: { ...selected.chromaKey, blend: Number(e.target.value) / 100 }
+                              })
+                            }
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[10.5px]">
+                            <span className="text-[#96a0b0]">Spill Suppression</span>
+                            <span className="font-mono">{Math.round((selected.chromaKey.spillSuppression ?? 0.55) * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            value={Math.round((selected.chromaKey.spillSuppression ?? 0.55) * 100)}
+                            onChange={e =>
+                              updateSelectedClip({
+                                chromaKey: { ...selected.chromaKey, spillSuppression: Number(e.target.value) / 100 }
+                              })
+                            }
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                        <div className="space-y-1 border-t border-[#2a3240] pt-2">
+                          <div className="text-[10px] font-medium text-[#96a0b0]">Replace Background With:</div>
+                          <div className="grid grid-cols-3 gap-1">
+                            {STUDIO_TEMPLATE_PHOTOS.slice(0, 6).map(p => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => {
+                                  setCanvasBackdrop(prev => ({ ...prev, mode: "photo", photoUrl: p.src }));
+                                  setDirty(true);
+                                }}
+                                className={`overflow-hidden rounded border cursor-pointer ${
+                                  canvasBackdrop.mode === "photo" && canvasBackdrop.photoUrl === p.src
+                                    ? "border-[#ed1c2b]"
+                                    : "border-[#323b4a]"
+                                }`}
+                                title={p.name}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={p.src} alt={p.name} className="h-8 w-full object-cover" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -4542,6 +4857,121 @@ export function VideoEditor({
                   </div>
                 </div>
 
+                {/* Active Video Template Overlay Editor */}
+                {(() => {
+                  const selTpl =
+                    selectedCanvasItem?.kind === "template"
+                      ? templateOverlays.find(t => t.id === selectedCanvasItem.id) ?? null
+                      : templateOverlays[templateOverlays.length - 1] ?? null;
+                  if (!selTpl) return null;
+                  const updateTpl = (patch: Partial<LiveGraphicTemplate>) => {
+                    setTemplateOverlays(prev =>
+                      prev.map(item =>
+                        item.id === selTpl.id ? { ...item, template: { ...item.template, ...patch } } : item
+                      )
+                    );
+                    setDirty(true);
+                  };
+                  return (
+                    <div className="space-y-2 rounded-[2px] border border-[#3a2428] bg-[#191417] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="truncate text-[11px] font-semibold text-[#ff737d]">
+                          Template ({templateOverlays.length}): {selTpl.template.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTemplateOverlays(prev => prev.filter(item => item.id !== selTpl.id));
+                            setSelectedCanvasItem(null);
+                            setDirty(true);
+                          }}
+                          className="text-[#8a8a8a] hover:text-[#ef4444] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        value={selTpl.template.title}
+                        onChange={e => updateTpl({ title: e.target.value })}
+                        placeholder="Template headline"
+                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-2 text-[11px] text-white"
+                      />
+                      <input
+                        value={selTpl.template.subtitle}
+                        onChange={e => updateTpl({ subtitle: e.target.value })}
+                        placeholder="Template subtitle"
+                        className="h-6 w-full rounded-[2px] border border-[#2c2c2c] bg-[#111111] px-2 text-[10.5px] text-[#cfcfcf]"
+                      />
+                      <CanvaFontPicker
+                        compact
+                        value={selTpl.template.fontFamily || "'Playfair Display', serif"}
+                        onChange={fontStack => updateTpl({ fontFamily: fontStack })}
+                      />
+                      <div className="grid grid-cols-2 gap-2 text-[10px] text-[#98a3b3]">
+                        <label className="space-y-0.5">
+                          Start (s)
+                          <input
+                            type="number"
+                            step={0.5}
+                            min={0}
+                            value={selTpl.startTime}
+                            onChange={e => {
+                              setTemplateOverlays(prev =>
+                                prev.map(i => (i.id === selTpl.id ? { ...i, startTime: Math.max(0, Number(e.target.value)) } : i))
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-6 w-full rounded border border-[#323232] bg-[#111111] px-1.5 font-mono text-white"
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          End (s)
+                          <input
+                            type="number"
+                            step={0.5}
+                            min={0.5}
+                            value={selTpl.endTime}
+                            onChange={e => {
+                              setTemplateOverlays(prev =>
+                                prev.map(i => (i.id === selTpl.id ? { ...i, endTime: Math.max(0.5, Number(e.target.value)) } : i))
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-6 w-full rounded border border-[#323232] bg-[#111111] px-1.5 font-mono text-white"
+                          />
+                        </label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="flex items-center gap-1 text-[10px] text-[#98a3b3]">
+                          Accent
+                          <input
+                            type="color"
+                            value={selTpl.template.accent}
+                            onChange={e => updateTpl({ accent: e.target.value })}
+                            className="h-5 w-7 cursor-pointer border-0 bg-transparent"
+                          />
+                        </label>
+                        <label className="flex-1 text-[10px] text-[#98a3b3]">
+                          Opacity {selTpl.opacity}%
+                          <input
+                            type="range"
+                            min={15}
+                            max={100}
+                            value={selTpl.opacity}
+                            onChange={e => {
+                              setTemplateOverlays(prev =>
+                                prev.map(i => (i.id === selTpl.id ? { ...i, opacity: Number(e.target.value) } : i))
+                              );
+                              setDirty(true);
+                            }}
+                            className="studio-slider w-full"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Active Selected Text Layer Editor */}
                 {(() => {
                   const selText =
@@ -4600,6 +5030,56 @@ export function VideoEditor({
                         placeholder="Optional subtitle line"
                         className="h-6 w-full rounded-[2px] border border-[#2c2c2c] bg-[#111111] px-2 text-[10.5px] text-[#cfcfcf] focus:border-[#2d8cff] focus:outline-none"
                       />
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-[#888888]">Canva &amp; Adobe Font (112)</span>
+                        <CanvaFontPicker
+                          compact
+                          value={selText.fontFamily}
+                          onChange={fontStack => {
+                            setTextLayers(prev =>
+                              prev.map(t => (t.id === selText.id ? { ...t, fontFamily: fontStack } : t))
+                            );
+                            setDirty(true);
+                          }}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
+                          <span>Canva Text Effect</span>
+                          <select
+                            value={selText.textEffect ?? "none"}
+                            onChange={e => {
+                              setTextLayers(prev =>
+                                prev.map(t =>
+                                  t.id === selText.id ? { ...t, textEffect: e.target.value as CanvaTextEffect } : t
+                                )
+                              );
+                              setDirty(true);
+                            }}
+                            className="h-6 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-1 text-[10px] text-white"
+                          >
+                            {CANVA_TEXT_EFFECTS.map(ef => (
+                              <option key={ef.id} value={ef.id}>
+                                {ef.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="flex items-end gap-1.5 pb-1 text-[10.5px] text-[#c8c8c8] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selText.uppercase)}
+                            onChange={e => {
+                              setTextLayers(prev =>
+                                prev.map(t => (t.id === selText.id ? { ...t, uppercase: e.target.checked } : t))
+                              );
+                              setDirty(true);
+                            }}
+                            className="accent-[#ed1c2b]"
+                          />
+                          <span>UPPERCASE</span>
+                        </label>
+                      </div>
                       <div className="grid grid-cols-3 gap-2">
                         <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
                           <span>Text</span>

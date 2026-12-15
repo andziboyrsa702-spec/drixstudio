@@ -11,6 +11,8 @@ import {
   type LiveGraphicCommand,
   type LiveGraphicTemplate
 } from "../live-graphic-template.js";
+import { CANVA_FONTS, CANVA_TEXT_EFFECTS, SURFACE_TEXTURES } from "../canva-fonts-textures.js";
+import { applyBackgroundRemovalToImageData } from "../background-removal.js";
 
 const template: LiveGraphicTemplate = {
   schemaVersion: 1,
@@ -87,16 +89,22 @@ test("live graphic draw lifecycle includes the exit animation window", () => {
   assert.ok(calls.includes("restore"));
 });
 
-test("curated live graphic catalog templates validate cleanly, draw across all archetypes, and support photo layers", () => {
-  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 36);
+test("curated live graphic catalog has 100 unique valid templates across all 30 archetypes, 112 fonts, and BG removal", () => {
+  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 100);
+  const uniqueIds = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.id));
+  assert.equal(uniqueIds.size, LIVE_GRAPHIC_CATALOG.length, "Every template in LIVE_GRAPHIC_CATALOG must have a unique id");
   assert.ok(STUDIO_TEMPLATE_PHOTOS.length >= 10);
   assert.ok(TEMPLATE_FONT_FAMILIES.length >= 8);
+  assert.ok(CANVA_FONTS.length >= 100);
+  assert.equal(CANVA_TEXT_EFFECTS.length, 12);
+  assert.equal(SURFACE_TEXTURES.length, 12);
   assert.equal(validateLiveGraphicTemplate({ ...template, backgroundImageDataUrl: "/templates/photos/../../secret.jpg" }), false);
 
   const mockCtx = {
     save: () => {},
     restore: () => {},
     translate: () => {},
+    rotate: () => {},
     scale: () => {},
     fillRect: () => {},
     strokeRect: () => {},
@@ -110,6 +118,7 @@ test("curated live graphic catalog templates validate cleanly, draw across all a
     fill: () => {},
     arc: () => {},
     fillText: () => {},
+    strokeText: () => {},
     measureText: () => ({ width: 20 }),
     set globalAlpha(_value: number) {},
     set fillStyle(_value: string) {},
@@ -117,13 +126,40 @@ test("curated live graphic catalog templates validate cleanly, draw across all a
     set lineWidth(_value: number) {},
     set font(_value: string) {},
     set textAlign(_value: CanvasTextAlign) {},
-    set textBaseline(_value: CanvasTextBaseline) {}
+    set textBaseline(_value: CanvasTextBaseline) {},
+    set shadowColor(_value: string) {},
+    set shadowBlur(_value: number) {},
+    set shadowOffsetX(_value: number) {},
+    set shadowOffsetY(_value: number) {}
   } as unknown as CanvasRenderingContext2D;
 
+  const seenArchetypes = new Set<string>();
   for (const item of LIVE_GRAPHIC_CATALOG) {
     assert.equal(validateLiveGraphicTemplate(item), true, `Catalog template failed validation: ${item.id}`);
+    if (item.archetype) seenArchetypes.add(item.archetype);
     assert.equal(drawLiveGraphicTemplate(mockCtx, { active: true, template: item, changedAt: 0 }, 1920, 1080, 2_000), true);
   }
+  assert.equal(seenArchetypes.size, 30, "All 30 distinct layout archetypes must be represented in the 100 templates");
+
+  // Verify real chroma-key pixel alpha removal preserves foreground and clears green backdrop
+  const data = new Uint8ClampedArray(4 * 4 * 4);
+  for (let i = 0; i < 16; i++) {
+    const isCenter = i === 5 || i === 6 || i === 9 || i === 10;
+    data[i * 4] = isCenter ? 210 : 0;
+    data[i * 4 + 1] = isCenter ? 60 : 177;
+    data[i * 4 + 2] = isCenter ? 50 : 64;
+    data[i * 4 + 3] = 255;
+  }
+  const fakeImg = { data, width: 4, height: 4 } as unknown as ImageData;
+  applyBackgroundRemovalToImageData(fakeImg, {
+    mode: "chroma",
+    keyColor: "#00b140",
+    sensitivity: 0.25,
+    smoothness: 0.1,
+    spillSuppression: 0.5
+  });
+  assert.equal(data[3], 0, "Green screen corner pixel must become transparent");
+  assert.equal(data[5 * 4 + 3], 255, "Foreground subject pixel must remain opaque");
   const withLayer: LiveGraphicTemplate = {
     ...template,
     badgeText: "LIVE",

@@ -7,6 +7,7 @@ import {
   subscribeTemplateImages,
   type LiveGraphicTemplate
 } from "@/lib/live-graphic-template";
+import { subscribeCanvaFonts } from "@/lib/canva-fonts-textures";
 
 export type CanvasBackdropMode = "studio" | "alpha" | "stage" | "dark";
 
@@ -147,6 +148,7 @@ export function LiveGraphicCanvas({
 
     paint();
     const unsubImages = subscribeTemplateImages(repaintStatic);
+    const unsubFonts = subscribeCanvaFonts(repaintStatic);
     if (typeof document !== "undefined" && "fonts" in document && document.fonts) {
       const families = [template.fontFamily, template.bodyFontFamily]
         .filter(Boolean)
@@ -169,6 +171,7 @@ export function LiveGraphicCanvas({
     return () => {
       cancelled = true;
       unsubImages();
+      unsubFonts();
       if (raf) window.cancelAnimationFrame(raf);
       if (assetRefresh) window.clearTimeout(assetRefresh);
     };
