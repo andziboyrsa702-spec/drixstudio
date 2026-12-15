@@ -225,8 +225,9 @@ export function fontStackForCanvaFont(font: CanvaFontDef): string {
 }
 
 // ── ON-DEMAND RUNTIME GOOGLE FONT LOADER (ZERO BUILD-TIME DEPENDENCY) ──────
-const loadedGoogleFamilies = new Set<string>();
+const loadedFontFamilies = new Set<string>();
 const fontReadyCallbacks = new Set<() => void>();
+let fontNotifyRaf = 0;
 
 export function subscribeCanvaFonts(cb: () => void): () => void {
   fontReadyCallbacks.add(cb);
@@ -236,12 +237,26 @@ export function subscribeCanvaFonts(cb: () => void): () => void {
 }
 
 function notifyFontLoaded() {
-  fontReadyCallbacks.forEach(fn => {
-    try {
-      fn();
-    } catch {
-      // ignore
-    }
+  if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+    fontReadyCallbacks.forEach(fn => {
+      try {
+        fn();
+      } catch {
+        // ignore
+      }
+    });
+    return;
+  }
+  if (fontNotifyRaf) return;
+  fontNotifyRaf = window.requestAnimationFrame(() => {
+    fontNotifyRaf = 0;
+    fontReadyCallbacks.forEach(fn => {
+      try {
+        fn();
+      } catch {
+        // ignore
+      }
+    });
   });
 }
 
@@ -252,16 +267,16 @@ export function ensureCanvaFontLoaded(fontFamily?: string) {
   if (!primary || primary === "Inter" || primary === "system-ui" || primary === "Arial" || primary === "Georgia") return;
 
   const def = CANVA_FONTS.find(f => f.name.toLowerCase() === primary.toLowerCase());
+  const key = (def?.name || primary).toLowerCase();
+  if (loadedFontFamilies.has(key)) return;
+  loadedFontFamilies.add(key);
+
   if (def?.offline) {
     if (document.fonts && typeof document.fonts.load === "function") {
       void document.fonts.load(`700 48px "${def.name}"`).then(notifyFontLoaded).catch(() => {});
     }
     return;
   }
-
-  const key = (def?.name || primary).toLowerCase();
-  if (loadedGoogleFamilies.has(key)) return;
-  loadedGoogleFamilies.add(key);
 
   const familyName = def?.name || primary;
   const weights = def?.weights || "400;600;700";

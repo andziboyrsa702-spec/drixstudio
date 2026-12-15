@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   drawLiveGraphicTemplate,
   getAspectDimensions,
@@ -99,11 +99,33 @@ export function LiveGraphicCanvas({
   className = ""
 }: LiveGraphicCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [inView, setInView] = useState(animated);
   const dims = getAspectDimensions(template.aspectRatio);
   const targetW = width ?? Math.round(dims.width * scale);
   const targetH = height ?? Math.round(dims.height * scale);
 
   useEffect(() => {
+    if (animated || inView) return;
+    const el = canvasRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "320px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [animated, inView]);
+
+  useEffect(() => {
+    if (!animated && !inView) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -175,7 +197,7 @@ export function LiveGraphicCanvas({
       if (raf) window.cancelAnimationFrame(raf);
       if (assetRefresh) window.clearTimeout(assetRefresh);
     };
-  }, [template, animated, active, changedAt, backdrop, safeGuides, targetW, targetH]);
+  }, [template, animated, inView, active, changedAt, backdrop, safeGuides, targetW, targetH]);
 
   return (
     <canvas

@@ -32,7 +32,8 @@ const {
   selectRtmpReplayChunks
 } = require("./rtmp-retry");
 
-const DEFAULT_PORT = Number(process.env.DRIX_PORT || 4000);
+// Dedicated desktop port range (43110+) so the desktop app never conflicts with the web server on port 3000/4000/4001.
+const DEFAULT_PORT = Number(process.env.DRIX_PORT || 43110);
 let activeServerPort = DEFAULT_PORT;
 let activeTargetUrl = process.env.DRIX_STUDIO_URL || `http://127.0.0.1:${DEFAULT_PORT}`;
 
@@ -136,11 +137,18 @@ function configureAutoUpdates() {
   if (readDesktopState().preferences.checkForUpdates) void autoUpdater.checkForUpdates().catch(() => {});
 }
 
-function canBindPort(port, host = "127.0.0.1") {
+function canBindHostPort(port, host) {
   return new Promise(resolve => {
     const tester = net.createServer();
     tester.unref();
-    tester.once("error", () => resolve(false));
+    tester.once("error", err => {
+      // If IPv6 loopback is unavailable on the OS, treat it as non-blocking for IPv4-only hosts.
+      if (host === "::1" && (err.code === "EADDRNOTAVAIL" || err.code === "EAFNOSUPPORT")) {
+        resolve(port || true);
+        return;
+      }
+      resolve(false);
+    });
     tester.listen(port, host, () => {
       const addr = tester.address();
       const boundPort = typeof addr === "object" && addr ? addr.port : port;
@@ -149,9 +157,16 @@ function canBindPort(port, host = "127.0.0.1") {
   });
 }
 
+async function canBindPort(port) {
+  const ipv4Port = await canBindHostPort(port, "127.0.0.1");
+  if (typeof ipv4Port !== "number" || ipv4Port <= 0) return false;
+  const ipv6Ok = await canBindHostPort(ipv4Port, "::1");
+  return ipv6Ok ? ipv4Port : false;
+}
+
 async function findAvailablePort(candidates) {
   for (const candidate of candidates) {
-    const bound = await canBindPort(candidate, "127.0.0.1");
+    const bound = await canBindPort(candidate);
     if (typeof bound === "number" && bound > 0) return bound;
   }
   return 0;
@@ -194,16 +209,8 @@ async function resolveLaunchTarget() {
     return { alreadyUp: await pingUrl(activeTargetUrl) };
   }
 
-  for (const host of ["127.0.0.1", "localhost"]) {
-    const candidateUrl = `http://${host}:${DEFAULT_PORT}`;
-    if (await pingUrl(candidateUrl, true)) {
-      activeServerPort = DEFAULT_PORT;
-      activeTargetUrl = candidateUrl;
-      return { alreadyUp: true };
-    }
-  }
-
-  const chosenPort = await findAvailablePort([DEFAULT_PORT, 4010, 4020, 4100, 43110, 0]);
+  // Always run the desktop server on its own isolated port (43110+) instead of sharing the web app port.
+  const chosenPort = await findAvailablePort([DEFAULT_PORT, 43111, 43112, 43120, 43130, 0]);
   if (chosenPort > 0) {
     activeServerPort = chosenPort;
     activeTargetUrl = `http://127.0.0.1:${chosenPort}`;

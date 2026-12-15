@@ -1752,6 +1752,7 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
 // ── IMAGE CACHE WITH LIVE REPAINT SUBSCRIPTION ─────────────────────────────
 const imageCache = new Map<string, HTMLImageElement>();
 const imageListeners = new Set<() => void>();
+let imageNotifyRaf = 0;
 
 export function subscribeTemplateImages(listener: () => void): () => void {
   imageListeners.add(listener);
@@ -1761,12 +1762,26 @@ export function subscribeTemplateImages(listener: () => void): () => void {
 }
 
 function notifyImagesReady() {
-  imageListeners.forEach(fn => {
-    try {
-      fn();
-    } catch {
-      // ignore listener errors
-    }
+  if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+    imageListeners.forEach(fn => {
+      try {
+        fn();
+      } catch {
+        // ignore listener errors
+      }
+    });
+    return;
+  }
+  if (imageNotifyRaf) return;
+  imageNotifyRaf = window.requestAnimationFrame(() => {
+    imageNotifyRaf = 0;
+    imageListeners.forEach(fn => {
+      try {
+        fn();
+      } catch {
+        // ignore listener errors
+      }
+    });
   });
 }
 

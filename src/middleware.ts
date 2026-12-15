@@ -7,8 +7,7 @@ export async function middleware(request: NextRequest) {
     forwardedHeaders.set("x-drix-site-mode", "marketing");
     forwardedHeaders.delete("x-drix-app-mode");
   } else if (request.nextUrl.port) {
-    // Any explicitly ported local dev server is a desktop workspace, including
-    // Electron's fallback ports when the default 4000 port is already occupied.
+    // Dedicated local workspace ports: web app (3000) and isolated desktop app (43110+).
     forwardedHeaders.delete("x-drix-site-mode");
     forwardedHeaders.set("x-drix-app-mode", "desktop");
   } else {

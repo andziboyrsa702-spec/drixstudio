@@ -11,7 +11,13 @@ import {
   type LiveGraphicCommand,
   type LiveGraphicTemplate
 } from "../live-graphic-template.js";
-import { CANVA_FONTS, CANVA_TEXT_EFFECTS, SURFACE_TEXTURES } from "../canva-fonts-textures.js";
+import {
+  CANVA_FONTS,
+  CANVA_TEXT_EFFECTS,
+  SURFACE_TEXTURES,
+  ensureCanvaFontLoaded,
+  subscribeCanvaFonts
+} from "../canva-fonts-textures.js";
 import { applyBackgroundRemovalToImageData } from "../background-removal.js";
 
 const template: LiveGraphicTemplate = {
@@ -194,4 +200,33 @@ test("curated live graphic catalog has 100 unique valid templates across all 30 
   );
   assert.equal(formatCountdownRemaining(65_000, 0, "05:00"), "01:05");
   assert.equal(formatCountdownRemaining(0, 10_000, "05:00"), "05:00");
+});
+
+test("ensureCanvaFontLoaded deduplicates offline fonts so repaint listeners cannot loop infinitely", async () => {
+  let loadCalls = 0;
+  let notifyCalls = 0;
+  const originalDocument = globalThis.document;
+  (globalThis as unknown as { document: unknown }).document = {
+    fonts: {
+      load: async () => {
+        loadCalls += 1;
+        return [];
+      }
+    }
+  };
+  const unsub = subscribeCanvaFonts(() => {
+    notifyCalls += 1;
+    // Simulate a canvas repaint re-invoking ensureCanvaFontLoaded for the same offline font.
+    ensureCanvaFontLoaded("'Montserrat', sans-serif");
+  });
+  try {
+    ensureCanvaFontLoaded("'Montserrat', sans-serif");
+    ensureCanvaFontLoaded("'Montserrat', sans-serif");
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(loadCalls, 1, "Offline font must load only once per family");
+    assert.equal(notifyCalls, 1, "Font-ready notification must fire only once without looping");
+  } finally {
+    unsub();
+    (globalThis as unknown as { document: unknown }).document = originalDocument;
+  }
 });
