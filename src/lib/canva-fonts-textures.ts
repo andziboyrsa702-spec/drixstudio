@@ -1,7 +1,7 @@
 /**
- * DRIX STUDIO — Canva & Adobe Typography, Text Effects & Surface Textures Engine
- * Provides 112 curated Google/Canva/Adobe display fonts (8 offline self-hosted + 104 on-demand),
- * 12 real Canva/Adobe text effects, and 12 procedural surface/overlay textures for both
+ * DRIX STUDIO — Typography, Text Effects & Surface Textures Engine
+ * Provides 112 curated studio display fonts (9 offline self-hosted + 103 on-demand),
+ * 12 real broadcast text effects, and 12 procedural surface/overlay textures for both
  * 2D Canvas rendering (Live Templates & Video Export) and live DOM preview.
  */
 
@@ -260,11 +260,11 @@ function notifyFontLoaded() {
   });
 }
 
-/** Dynamically injects Google Fonts CSS for any of the 112 Canva/Adobe fonts on first use. */
+/** Dynamically loads any of the 112 DRIX Studio fonts on first use. */
 export function ensureCanvaFontLoaded(fontFamily?: string) {
   if (!fontFamily || typeof document === "undefined") return;
   const primary = fontFamily.split(",")[0].trim().replace(/^['"]|['"]$/g, "");
-  if (!primary || primary === "Inter" || primary === "system-ui" || primary === "Arial" || primary === "Georgia") return;
+  if (!primary || primary === "system-ui" || primary === "Arial" || primary === "Georgia") return;
 
   const def = CANVA_FONTS.find(f => f.name.toLowerCase() === primary.toLowerCase());
   const key = (def?.name || primary).toLowerCase();
@@ -273,7 +273,7 @@ export function ensureCanvaFontLoaded(fontFamily?: string) {
 
   if (def?.offline) {
     if (document.fonts && typeof document.fonts.load === "function") {
-      void document.fonts.load(`700 48px "${def.name}"`).then(notifyFontLoaded).catch(() => {});
+      void document.fonts.load(`700 48px "${def.name}"`).then(notifyFontLoaded).catch(() => { });
     }
     return;
   }
@@ -421,8 +421,8 @@ export function drawStyledCanvasText(
         grad.addColorStop(0.54, "#586274");
         grad.addColorStop(1, "#edf2f8");
       } else {
-        grad.addColorStop(0, "#fde047");
-        grad.addColorStop(0.5, "#fb7185");
+        grad.addColorStop(0, "#f5d07a");
+        grad.addColorStop(0.5, "#d97706");
         grad.addColorStop(1, accent);
       }
       ctx.fillStyle = grad;
@@ -449,7 +449,7 @@ export function drawStyledCanvasText(
   ctx.restore();
 }
 
-/** CSS styling helper for DOM preview of the exact same 12 Canva/Adobe text effects */
+/** CSS styling helper for DOM preview of the 12 DRIX Studio text effects */
 export function buildCssForTextEffect(
   effect: CanvaTextEffect | undefined,
   color: string,
@@ -479,7 +479,7 @@ export function buildCssForTextEffect(
   }
   if (effect === "sunset-gradient") {
     return {
-      backgroundImage: `linear-gradient(180deg, #fde047 0%, #fb7185 50%, ${accent} 100%)`,
+      backgroundImage: `linear-gradient(180deg, #f5d07a 0%, #d97706 50%, ${accent} 100%)`,
       WebkitBackgroundClip: "text",
       color: "transparent"
     };

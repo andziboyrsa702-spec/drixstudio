@@ -205,11 +205,48 @@ export type CaptionStylePreset =
   | "editorial-serif"
   | "typewriter-mono";
 
+export type StickerIconKind =
+  | "play"
+  | "thumbs-up"
+  | "plus"
+  | "bell"
+  | "link"
+  | "eye"
+  | "clapper"
+  | "share"
+  | "message"
+  | "check-badge"
+  | "rec-dot"
+  | "radio"
+  | "camera"
+  | "film"
+  | "fast-forward"
+  | "volume"
+  | "clock"
+  | "arrow-right"
+  | "arrow-down"
+  | "check"
+  | "cross"
+  | "tag"
+  | "info"
+  | "alert"
+  | "award"
+  | "crosshair"
+  | "waveform"
+  | "star"
+  | "bookmark"
+  | "mic"
+  | "frame-corners"
+  | "diamond"
+  | "layers"
+  | "shield";
+
 export type StickerLayer = {
   id: string;
   stickerId: string;
   label: string;
   glyph: string;
+  iconKind?: StickerIconKind;
   badgeText?: string;
   bgColor?: string;
   textColor?: string;
@@ -595,17 +632,17 @@ export const COLOR_PRESETS: Record<string, Omit<ClipColorGrade, "preset">> = {
   "Teal & Orange": { exposure: 2, contrast: 20, saturation: 18, temperature: 16, tint: -14, highlights: 10, shadows: -12 },
   "Kodak Portra": { exposure: 6, contrast: 4, saturation: 10, temperature: 14, tint: 6, highlights: -8, shadows: 12 },
   "Fuji Velvia": { exposure: 3, contrast: 18, saturation: 30, temperature: -4, tint: 4, highlights: 8, shadows: -6 },
-  "Cyberpunk Neon": { exposure: -2, contrast: 28, saturation: 36, temperature: -26, tint: 24, highlights: 14, shadows: -18 },
+  "Studio Cobalt": { exposure: -2, contrast: 22, saturation: 18, temperature: -24, tint: 6, highlights: 12, shadows: -14 },
   "Golden Hour": { exposure: 8, contrast: 10, saturation: 20, temperature: 32, tint: 4, highlights: 12, shadows: 10 },
   "Moody Dark": { exposure: -14, contrast: 24, saturation: -18, temperature: -10, tint: -4, highlights: -16, shadows: -20 },
-  "Crisp Pastel": { exposure: 12, contrast: -10, saturation: 12, temperature: 6, tint: 8, highlights: 10, shadows: 18 },
+  "Warm Ivory": { exposure: 10, contrast: -8, saturation: 6, temperature: 8, tint: 4, highlights: 8, shadows: 16 },
   "Vintage 1978": { exposure: -2, contrast: -6, saturation: -20, temperature: 24, tint: 10, highlights: -14, shadows: 16 },
   "Tokyo Night": { exposure: -8, contrast: 26, saturation: 22, temperature: -30, tint: 14, highlights: 16, shadows: -14 },
   "Paris Cream": { exposure: 10, contrast: -4, saturation: -8, temperature: 12, tint: 4, highlights: -4, shadows: 14 },
   "Desert Sand": { exposure: 5, contrast: 12, saturation: -10, temperature: 28, tint: -6, highlights: 6, shadows: 6 },
   "Emerald Forest": { exposure: -4, contrast: 16, saturation: 14, temperature: -14, tint: -22, highlights: -4, shadows: -8 },
   "Silver Gelatin": { exposure: 0, contrast: 36, saturation: -100, temperature: 0, tint: 0, highlights: 14, shadows: -14 },
-  "Sunset Glow": { exposure: 6, contrast: 14, saturation: 26, temperature: 36, tint: 12, highlights: 14, shadows: 4 },
+  "Amber Dusk": { exposure: 6, contrast: 14, saturation: 22, temperature: 32, tint: 6, highlights: 12, shadows: 4 },
   "Bleach Bypass": { exposure: -4, contrast: 34, saturation: -46, temperature: -6, tint: -4, highlights: 18, shadows: -16 }
 };
 

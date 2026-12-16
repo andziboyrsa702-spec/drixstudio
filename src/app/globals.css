@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* System-first type avoids blocking startup on third-party font CDNs. */
-  --font-sans: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --font-clash: Inter, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-poppins: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Self-hosted Inter + IBM Plex Mono for identical typography across Web and Desktop. */
+  --font-sans: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+  --font-clash: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-poppins: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 :root {
-  --font-drix-interface: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-drix-display: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-drix-label: Inter, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-drix-data: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-drix-interface: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-drix-display: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-drix-label: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-drix-data: 'IBM Plex Mono', Consolas, monospace;
 }
 
 :root {
@@ -438,7 +438,7 @@ input[type="range"].studio-slider:disabled {
 }
 
 .video-workstation input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-  border-color: #3b9bff;
+  border-color: #ed1c2b;
 }
 
 .video-workstation input[type="range"].studio-slider::-moz-range-thumb {
@@ -479,8 +479,8 @@ input[type="range"].studio-slider:disabled {
 }
 
 .video-workstation [data-video-track="V2"] > div[draggable="true"] {
-  background-color: #2b2438;
-  color: #eee8fa;
+  background-color: #212730;
+  color: #e6ebf2;
 }
 
 .video-workstation [data-video-track="V3"] > div[draggable="true"] {
@@ -534,7 +534,7 @@ input[type="range"].studio-slider:disabled {
 }
 
 .video-workstation input[type="range"].nle-spectrum-slider::-webkit-slider-thumb:hover {
-  border-color: #3b9bff;
+  border-color: #ed1c2b;
 }
 
 .video-workstation input[type="range"].nle-spectrum-slider::-moz-range-thumb {
@@ -577,9 +577,9 @@ input[type="range"].studio-slider:disabled {
 .video-workstation [data-video-track="V1"] { min-height: 44px; }
 .video-workstation [data-audio-track] { min-height: 30px; }
 .video-workstation [data-video-track] > div[draggable="true"] { border-radius: 2px; }
-.video-workstation [data-video-track] > div[draggable="true"]:focus-visible { outline: 1px solid #3b9bff; outline-offset: 1px; }
+.video-workstation [data-video-track] > div[draggable="true"]:focus-visible { outline: 1px solid #ed1c2b; outline-offset: 1px; }
 .video-workstation .timeline-grid-bg { background-size: 120px 100%; }
-.video-workstation input[type="range"] { accent-color: #2d8cff; }
+.video-workstation input[type="range"] { accent-color: #ed1c2b; }
 .video-workstation button { border-radius: 3px; }
 .video-workstation aside { border-radius: 0; }
 @media (max-width: 900px) {

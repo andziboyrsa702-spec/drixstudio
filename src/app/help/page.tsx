@@ -104,7 +104,7 @@ export default async function HelpPage() {
   return (
     <StudioShell userEmail={user.email ?? ""} displayName={displayName} sectionTitle="Help & User Guide" sectionSubtitle="A practical walkthrough of every DRIX STUDIO workspace">
       <div className="mx-auto max-w-5xl space-y-8">
-        <header className="rounded-lg border border-[#34303a] bg-gradient-to-br from-[#25212a] to-[#191e27] p-7 sm:p-9">
+        <header className="rounded-lg border border-[#2a2f39] bg-[#14171d] p-7 sm:p-9">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d46a70]">DRIX STUDIO FIELD MANUAL</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">From first project to final master.</h2>
           <p className="mt-3 max-w-3xl text-sm leading-7 text-[#aab2c0]">Use this guide as a complete operating reference for projects, editing, audio, podcast production, short-form content, branding, live broadcast, publishing and the desktop client.</p>

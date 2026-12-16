@@ -26,6 +26,7 @@ import {
   getActiveCaptionWordIndex,
   getCropClipPathCss,
   getMaskClipPathCss,
+  resolveStickerIconKind,
   sampleSpeedCurvePoints,
   splitCaptionsIntoViralChunks
 } from "../capcut-engine.js";
@@ -191,4 +192,22 @@ test("multi-point keyframes interpolate smoothly with easing, crop generates val
   const sampled = sampleSpeedCurvePoints("velocity", 20);
   assert.equal(sampled.length, 21);
   assert.ok(sampled.every(pt => Number.isFinite(pt.x) && Number.isFinite(pt.y)));
+});
+
+test("broadcast overlays use pure vector iconKind with zero emojis and zero purple/AI colors", () => {
+  const emojiRegex = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
+  const bannedColors = new Set(["#7c3aed", "#a855f7", "#c084fc", "#ec4899", "#fb7185", "#e11d48"]);
+
+  for (const stk of CAPCUT_STICKERS) {
+    assert.ok(stk.iconKind && stk.iconKind.length > 0, `Missing iconKind on ${stk.id}`);
+    assert.equal(resolveStickerIconKind(stk.id, stk.iconKind), stk.iconKind);
+    assert.equal(emojiRegex.test(stk.glyph), false, `Emoji found in glyph of ${stk.id}`);
+    assert.equal(emojiRegex.test(stk.label), false, `Emoji found in label of ${stk.id}`);
+    if (stk.badgeText) assert.equal(emojiRegex.test(stk.badgeText), false, `Emoji found in badgeText of ${stk.id}`);
+    if (stk.bgColor) assert.equal(bannedColors.has(stk.bgColor.toLowerCase()), false, `Banned color in ${stk.id}`);
+  }
+
+  for (const f of CAPCUT_FILTERS) {
+    assert.equal(bannedColors.has(f.swatch.toLowerCase()), false, `Banned filter swatch color in ${f.name}`);
+  }
 });

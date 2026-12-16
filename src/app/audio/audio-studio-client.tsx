@@ -25,8 +25,7 @@ import {
   Snowflake,
   Square,
   Trash2,
-  Upload,
-  Wand2
+  Upload
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
@@ -2392,7 +2391,7 @@ export function AudioStudioClient({
                 : "studio-keycap text-[#e5e5e5]"
             }`}
           >
-            <Wand2 className="h-3.5 w-3.5" /> Auto-Tune
+            <AudioLines className="h-3.5 w-3.5" /> Auto-Tune
           </button>
           <button
             type="button"
@@ -2948,7 +2947,7 @@ export function AudioStudioClient({
               [
                 ["eq", "Parametric EQ & RTA", Sliders],
                 ["dynamics", "Dynamics & Vocal Cleanup", Activity],
-                ["pitch", "Vocal Auto-Tune DSP", Wand2],
+                ["pitch", "Vocal Auto-Tune DSP", AudioLines],
                 ["fx", "FX Rack & 3D Direction", Compass],
                 ["master", "Master Bus & Export", Disc]
               ] as const
@@ -3059,7 +3058,7 @@ export function AudioStudioClient({
                       }}
                       className="h-7 rounded border border-[#3a3a3a] bg-[#2a3140] px-2.5 text-[11.5px] text-white cursor-pointer"
                     >
-                      ★ {cp.name}
+                      {cp.name}
                     </button>
                   ))}
                 </div>
@@ -3621,7 +3620,7 @@ export function AudioStudioClient({
                     onClick={() => void handleApplyPitchCorrection()}
                     className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-4 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
                   >
-                    <Wand2 className="h-3.5 w-3.5" />
+                    <AudioLines className="h-3.5 w-3.5" />
                     {processingPitch ? `Processing Auto-Tune ${pitchProgress}%…` : "Apply Non-Destructive Pitch Correction"}
                   </button>
                   <button

@@ -13,7 +13,6 @@ import {
   Play,
   Plus,
   Scissors,
-  Sparkles,
   Trash2,
   X
 } from "lucide-react";
@@ -1053,9 +1052,9 @@ export function ShortsFactoryClient({
                     type="button"
                     disabled={rendering || activeCandidate.status !== "approved"}
                     onClick={() => void handleExportActiveShort()}
-                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#2563eb] text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Film className="h-3.5 w-3.5" />
                     {rendering
                       ? `Rendering ${renderProgress}%…`
                       : `Render & Export ${aspect} Short`}

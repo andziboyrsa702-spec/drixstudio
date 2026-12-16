@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { AlignCenter, Copy, Trash2 } from "lucide-react";
 import type { CanvasShape, OverlayLayer, StickerLayer, TextLayer, VideoTemplateOverlay } from "@/lib/types";
 import { buildCssForTextEffect, ensureCanvaFontLoaded } from "@/lib/canva-fonts-textures";
-import { evaluateStickerAnimation } from "@/lib/capcut-engine";
+import { evaluateStickerAnimation, resolveStickerIconKind } from "@/lib/capcut-engine";
+import { DrixVectorIcon } from "@/components/drix-vector-graphic";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 
 export type SelectedCanvasItem =
@@ -438,10 +439,11 @@ export function CanvasStageOverlay({
           </div>
         );
       })}
-      {/* Animated CapCut Stickers & Creator CTA Badges */}
+      {/* Broadcast Vector Overlays & Studio Callouts */}
       {visibleStickers.map(stk => {
         const isSelected = selectedItem?.kind === "sticker" && selectedItem.id === stk.id;
         const anim = evaluateStickerAnimation(stk.animation, Math.max(0, sequenceTime - stk.startTime));
+        const iconKind = resolveStickerIconKind(stk.stickerId, stk.iconKind);
         return (
           <div
             key={stk.id}
@@ -458,26 +460,26 @@ export function CanvasStageOverlay({
               transform: `translate(-50%, calc(-50% + ${anim.dyPx.toFixed(1)}px)) scale(${((stk.scale || 100) / 100) * anim.scale}) rotate(${(stk.rotation || 0) + anim.rotDeg}deg)`
             }}
             className={`absolute cursor-move select-none ${
-              isSelected ? "ring-1.5 ring-[#2d8cff] rounded-md" : "hover:ring-1 hover:ring-white/35 rounded-md"
+              isSelected ? "ring-1.5 ring-[#ed1c2b] rounded-md" : "hover:ring-1 hover:ring-white/35 rounded-md"
             }`}
           >
             {stk.badgeText ? (
               <div
                 style={{
-                  backgroundColor: stk.bgColor || "#ed1c2b",
+                  backgroundColor: stk.bgColor || "#c91522",
                   color: stk.textColor || "#ffffff"
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-extrabold tracking-wide shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
+                className="inline-flex items-center gap-2 rounded-[4px] border border-white/15 px-3 py-1.5 text-[12px] font-semibold tracking-[0.06em] shadow-[0_6px_20px_rgba(0,0,0,0.48)]"
               >
-                <span className="text-[14px] leading-none">{stk.glyph}</span>
+                <DrixVectorIcon kind={iconKind} className="h-3.5 w-3.5 shrink-0" color={stk.textColor || "#ffffff"} />
                 <span>{stk.badgeText}</span>
               </div>
             ) : (
               <div
                 style={{ color: stk.textColor || "#ffffff" }}
-                className="px-1 text-[42px] leading-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
+                className="flex items-center justify-center p-1 drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]"
               >
-                {stk.glyph}
+                <DrixVectorIcon kind={iconKind} className="h-11 w-11" color={stk.textColor || "#ffffff"} />
               </div>
             )}
 

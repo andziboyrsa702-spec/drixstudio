@@ -21,8 +21,7 @@ import {
   Sliders,
   Trash2,
   Volume2,
-  VolumeX,
-  Zap
+  VolumeX
 } from "lucide-react";
 import {
   COLOR_PRESETS,
@@ -63,6 +62,7 @@ import {
   type StickerCategory,
   type TransitionCategory
 } from "@/lib/capcut-engine";
+import { DrixVectorIcon } from "@/components/drix-vector-graphic";
 
 // ── 1. DRIX TRANSITIONS BIN (31 CATEGORIZED + DURATION + APPLY ALL) ────────
 export function CapCutTransitionsBin({
@@ -95,11 +95,11 @@ export function CapCutTransitionsBin({
     cat === "All" ? CAPCUT_TRANSITIONS : CAPCUT_TRANSITIONS.filter(t => t.category === cat);
 
   return (
-    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
-      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-        <span>DRIX Transitions ({CAPCUT_TRANSITIONS.length})</span>
-        <span className="font-mono text-[9px] text-[#3b9bff]">
-          {selectedName ? (transitionIn ?? "none") : "No clip"}
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#16181d] p-2.5">
+      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa2b1]">
+        <span>Transitions ({CAPCUT_TRANSITIONS.length})</span>
+        <span className="text-[10px] font-medium normal-case tracking-normal text-[#d4dae5]">
+          {selectedName ? (transitionIn ?? "None") : "No clip"}
         </span>
       </div>
 
@@ -109,10 +109,10 @@ export function CapCutTransitionsBin({
             key={c}
             type="button"
             onClick={() => setCat(c)}
-            className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] cursor-pointer ${
+            className={`rounded-[3px] border px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
               cat === c
-                ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                : "border-[#2a2a2a] bg-[#212121] text-[#8d8d8d] hover:text-white"
+                ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                : "border-[#2a2f39] bg-[#1d2027] text-[#98a0ae] hover:border-[#404754] hover:text-white"
             }`}
           >
             {c}
@@ -121,11 +121,11 @@ export function CapCutTransitionsBin({
       </div>
 
       {selectedName && (
-        <div className="space-y-1.5 rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2">
+        <div className="space-y-2 rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] p-2.5">
           <label className="block space-y-1">
-            <div className="flex justify-between text-[10px]">
-              <span className="text-[#969696]">Transition Duration</span>
-              <span className="font-mono text-[#e4e4e4]">{transitionDuration.toFixed(1)}s</span>
+            <div className="flex justify-between text-[11px]">
+              <span className="text-[#9ea6b4]">Duration</span>
+              <span className="font-mono text-[#eef1f6]">{transitionDuration.toFixed(1)}s</span>
             </div>
             <input
               type="range"
@@ -141,9 +141,9 @@ export function CapCutTransitionsBin({
             type="button"
             disabled={!hasClips || !transitionIn}
             onClick={() => onApplyToAll(transitionIn ?? "cross-dissolve", transitionDuration)}
-            className="flex h-6 w-full items-center justify-center gap-1 rounded-[2px] border border-[#3a4b62] bg-[#1a2c40] text-[10px] font-medium text-[#b9d9ff] hover:bg-[#233b56] disabled:opacity-40 cursor-pointer"
+            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#383f4d] bg-[#232833] text-[11px] font-medium text-[#e6eaf0] hover:border-[#555e70] hover:bg-[#2b313e] disabled:opacity-40 cursor-pointer"
           >
-            <Zap className="h-3 w-3" /> Apply &quot;{transitionIn ?? "none"}&quot; to all clips
+            Apply &quot;{transitionIn ?? "none"}&quot; to all clips
           </button>
         </div>
       )}
@@ -158,18 +158,20 @@ export function CapCutTransitionsBin({
               disabled={!selectedName}
               onClick={() => onSelectTransition(tr.id)}
               title={tr.desc}
-              className={`flex flex-col justify-between rounded-[2px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
+              className={`flex flex-col justify-between rounded-[3px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
                 active
-                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                  : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
+                  ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                  : "border-[#2a2f39] bg-[#1d2027] text-[#dce0e8] hover:border-[#424957]"
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="font-mono text-[8px] uppercase text-[#3b9bff]">{tr.short}</span>
-                <Zap className={`h-2.5 w-2.5 ${active ? "text-[#3b9bff]" : "text-[#555]"}`} />
+                <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#8f98a8]">
+                  {tr.short}
+                </span>
+                {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" />}
               </div>
-              <span className="mt-1 truncate text-[10.5px] font-medium">{tr.label}</span>
-              <span className="truncate text-[9px] text-[#7a7a7a]">{tr.desc}</span>
+              <span className="mt-1 truncate text-[11px] font-medium">{tr.label}</span>
+              <span className="truncate text-[10px] text-[#7c8492]">{tr.desc}</span>
             </button>
           );
         })}
@@ -178,7 +180,7 @@ export function CapCutTransitionsBin({
   );
 }
 
-// ── 2. DRIX EFFECTS (24) + COLOR LOOKS (20) + PORTRAIT RETOUCH BIN ─────────
+// ── 2. DRIX OPTICAL EFFECTS (24) + COLOR LOOKS (20) + PORTRAIT RETOUCH ─────
 export function CapCutEffectsFiltersBin({
   hasSelected,
   effects,
@@ -195,15 +197,15 @@ export function CapCutEffectsFiltersBin({
   const [subTab, setSubTab] = useState<"effects" | "filters" | "beauty">("effects");
   const [fxTag, setFxTag] = useState<string>("All");
 
-  const tags = ["All", "Trending", "Retro", "Glitch", "Lens", "Cinema", "Beauty"];
+  const tags = ["All", "Optical", "Film", "Signal", "Lens", "Cinema", "Portrait"];
   const visibleEffects =
     fxTag === "All"
       ? CAPCUT_VIDEO_EFFECTS
       : CAPCUT_VIDEO_EFFECTS.filter(e => e.tag === fxTag || e.tag === "Reset");
 
   return (
-    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
-      <div className="grid grid-cols-3 gap-1 rounded-[2px] border border-[#2a2a2a] bg-[#151515] p-0.5 text-[10px]">
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#16181d] p-2.5">
+      <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-[#2a2f39] bg-[#111318] p-0.5 text-[11px]">
         {(
           [
             { id: "effects", label: `Optics (${CAPCUT_VIDEO_EFFECTS.length})` },
@@ -216,7 +218,7 @@ export function CapCutEffectsFiltersBin({
             type="button"
             onClick={() => setSubTab(t.id)}
             className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-              subTab === t.id ? "bg-[#2d8cff] text-white" : "text-[#8e8e8e] hover:text-white"
+              subTab === t.id ? "bg-[#c91522] text-white" : "text-[#9098a6] hover:text-white"
             }`}
           >
             {t.label}
@@ -232,10 +234,10 @@ export function CapCutEffectsFiltersBin({
                 key={t}
                 type="button"
                 onClick={() => setFxTag(t)}
-                className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] cursor-pointer ${
+                className={`rounded-[3px] border px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
                   fxTag === t
-                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                    : "border-[#2a2a2a] bg-[#212121] text-[#8d8d8d] hover:text-white"
+                    ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                    : "border-[#2a2f39] bg-[#1d2027] text-[#98a0ae] hover:text-white"
                 }`}
               >
                 {t}
@@ -252,45 +254,47 @@ export function CapCutEffectsFiltersBin({
                   type="button"
                   disabled={!hasSelected}
                   onClick={() => onUpdateEffects({ ...fx.effects })}
-                  className={`flex flex-col justify-between rounded-[2px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
+                  className={`flex flex-col justify-between rounded-[3px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
                     active
-                      ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                      : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444444]"
+                      ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                      : "border-[#2a2f39] bg-[#1d2027] text-[#dce0e8] hover:border-[#424957]"
                   }`}
                 >
-                  <span className="font-mono text-[8px] uppercase text-[#3b9bff]">{fx.tag}</span>
-                  <span className="mt-1 truncate text-[10.5px] font-medium">{fx.name}</span>
+                  <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#838b99]">
+                    {fx.tag}
+                  </span>
+                  <span className="mt-1 truncate text-[11px] font-medium">{fx.name}</span>
                 </button>
               );
             })}
           </div>
 
           {hasSelected && effects && (
-            <div className="space-y-2 border-t border-[#262626] pt-2.5">
-              <div className="space-y-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                  DRIX Motion Optics
+            <div className="space-y-2 border-t border-[#262a33] pt-2.5">
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa2b1]">
+                  Camera Motion Optics
                 </span>
                 <div className="grid grid-cols-3 gap-1">
                   {(
                     [
                       ["none", "Still"],
-                      ["shake", "Shake"],
+                      ["shake", "Handheld"],
                       ["strobe", "Strobe"],
                       ["heartbeat", "Pulse"],
-                      ["glitch-jitter", "Glitch"],
-                      ["vhs-scan", "VHS"],
-                      ["mirror-split", "Mirror"]
+                      ["glitch-jitter", "Signal"],
+                      ["vhs-scan", "Scanline"],
+                      ["mirror-split", "Split"]
                     ] as Array<[ClipEffectMotion, string]>
                   ).map(([id, label]) => (
                     <button
                       key={id}
                       type="button"
                       onClick={() => onUpdateEffects({ ...effects, preset: "Custom", motion: id })}
-                      className={`rounded-[2px] border py-1 text-[9.5px] cursor-pointer ${
+                      className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
                         (effects.motion ?? "none") === id
-                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                          : "border-[#2c2c2c] bg-[#212121] text-[#9b9b9b] hover:text-white"
+                          ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                          : "border-[#2a2f39] bg-[#1d2027] text-[#9ca4b2] hover:text-white"
                       }`}
                     >
                       {label}
@@ -301,19 +305,19 @@ export function CapCutEffectsFiltersBin({
 
               {(
                 [
-                  { key: "clarity", label: "Clarity / Punch", min: 0, max: 100, step: 1 },
+                  { key: "clarity", label: "Clarity / Detail", min: 0, max: 100, step: 1 },
                   { key: "fade", label: "Matte Film Fade", min: 0, max: 100, step: 1 },
                   { key: "vignette", label: "Vignette", min: 0, max: 100, step: 1 },
-                  { key: "glow", label: "Halation Glow", min: 0, max: 100, step: 1 },
+                  { key: "glow", label: "Halation Bloom", min: 0, max: 100, step: 1 },
                   { key: "blur", label: "Lens Blur", min: 0, max: 12, step: 0.2 },
                   { key: "grain", label: "35mm Grain", min: 0, max: 100, step: 1 },
                   { key: "chromatic", label: "Chromatic Fringe", min: 0, max: 100, step: 1 }
                 ] as const
               ).map(ctrl => (
                 <label key={ctrl.key} className="block space-y-1">
-                  <div className="flex justify-between text-[10px]">
-                    <span className="text-[#969696]">{ctrl.label}</span>
-                    <span className="font-mono text-[#dcdcdc]">{effects[ctrl.key] ?? 0}</span>
+                  <div className="flex justify-between text-[11px]">
+                    <span className="text-[#9ea6b4]">{ctrl.label}</span>
+                    <span className="font-mono text-[#e8ecf2]">{effects[ctrl.key] ?? 0}</span>
                   </div>
                   <input
                     type="range"
@@ -340,10 +344,10 @@ export function CapCutEffectsFiltersBin({
       {subTab === "filters" && (
         <div className="space-y-2.5">
           {hasSelected && effects && (
-            <label className="block space-y-1 rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2">
-              <div className="flex justify-between text-[10px]">
-                <span className="text-[#969696]">Look Intensity</span>
-                <span className="font-mono text-[#e4e4e4]">{effects.filterIntensity ?? 100}%</span>
+            <label className="block space-y-1 rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] p-2.5">
+              <div className="flex justify-between text-[11px]">
+                <span className="text-[#9ea6b4]">Look Intensity</span>
+                <span className="font-mono text-[#eef1f6]">{effects.filterIntensity ?? 100}%</span>
               </div>
               <input
                 type="range"
@@ -367,19 +371,19 @@ export function CapCutEffectsFiltersBin({
                   type="button"
                   disabled={!hasSelected || !exists}
                   onClick={() => onApplyFilter(f.name)}
-                  className={`flex items-center gap-2 rounded-[2px] border p-1.5 text-left disabled:opacity-35 cursor-pointer ${
+                  className={`flex items-center gap-2 rounded-[3px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
                     active
-                      ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                      : "border-[#2a2a2a] bg-[#212121] text-[#d4d4d4] hover:border-[#444]"
+                      ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                      : "border-[#2a2f39] bg-[#1d2027] text-[#dce0e8] hover:border-[#424957]"
                   }`}
                 >
                   <span
-                    className="h-6 w-4 shrink-0 rounded-[2px] border border-white/15"
+                    className="h-6 w-3.5 shrink-0 rounded-[2px] border border-white/15"
                     style={{ background: f.swatch }}
                   />
                   <div className="min-w-0">
-                    <div className="truncate text-[10px] font-medium">{f.name}</div>
-                    <div className="font-mono text-[8px] uppercase text-[#7d8594]">{f.category}</div>
+                    <div className="truncate text-[11px] font-medium">{f.name}</div>
+                    <div className="text-[10px] text-[#7e8796]">{f.category}</div>
                   </div>
                 </button>
               );
@@ -390,15 +394,14 @@ export function CapCutEffectsFiltersBin({
 
       {subTab === "beauty" && (
         <div className="space-y-2.5">
-          <div className="rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2.5 text-[10.5px] text-[#9aa3b2]">
-            DRIX STUDIO Portrait Retouch smooths skin texture, balances midtone glow, and applies
-            optical soft focus in real time and export.
+          <div className="rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] p-2.5 text-[11px] leading-relaxed text-[#9ea6b4]">
+            Portrait diffusion softens skin micro-contrast and balances key-light highlights in real time and export.
           </div>
           {hasSelected && effects ? (
             <div className="space-y-2.5">
               <label className="block space-y-1">
-                <div className="flex justify-between text-[10.5px]">
-                  <span className="text-[#969696]">Skin Diffusion</span>
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-[#9ea6b4]">Skin Diffusion</span>
                   <span className="font-mono text-white">{effects.skinSmooth ?? 0}%</span>
                 </div>
                 <input
@@ -409,7 +412,7 @@ export function CapCutEffectsFiltersBin({
                   onChange={e =>
                     onUpdateEffects({
                       ...effects,
-                      preset: "DRIX Portrait Retouch",
+                      preset: "Portrait Diffusion",
                       skinSmooth: Number(e.target.value)
                     })
                   }
@@ -417,8 +420,8 @@ export function CapCutEffectsFiltersBin({
                 />
               </label>
               <label className="block space-y-1">
-                <div className="flex justify-between text-[10.5px]">
-                  <span className="text-[#969696]">Soft Key Glow</span>
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-[#9ea6b4]">Soft Key Glow</span>
                   <span className="font-mono text-white">{effects.glow}%</span>
                 </div>
                 <input
@@ -427,7 +430,7 @@ export function CapCutEffectsFiltersBin({
                   max={100}
                   value={effects.glow}
                   onChange={e =>
-                    onUpdateEffects({ ...effects, preset: "DRIX Portrait Retouch", glow: Number(e.target.value) })
+                    onUpdateEffects({ ...effects, preset: "Portrait Diffusion", glow: Number(e.target.value) })
                   }
                   className="studio-slider w-full"
                 />
@@ -438,7 +441,7 @@ export function CapCutEffectsFiltersBin({
                   onClick={() =>
                     onUpdateEffects({ ...effects, preset: "Natural Retouch", skinSmooth: 45, glow: 28 })
                   }
-                  className="h-7 rounded-[2px] border border-[#3a4b62] bg-[#1a2c40] text-[10px] font-medium text-white hover:bg-[#233b56] cursor-pointer"
+                  className="h-7 rounded-[3px] border border-[#3a4150] bg-[#222731] text-[11px] font-medium text-white hover:bg-[#2c3240] cursor-pointer"
                 >
                   Natural Retouch
                 </button>
@@ -447,14 +450,14 @@ export function CapCutEffectsFiltersBin({
                   onClick={() =>
                     onUpdateEffects({ ...effects, preset: "None", skinSmooth: 0, glow: 0 })
                   }
-                  className="h-7 rounded-[2px] border border-[#2f2f2f] bg-[#212121] text-[10px] text-[#bbb] hover:text-white cursor-pointer"
+                  className="h-7 rounded-[3px] border border-[#2d323d] bg-[#1b1e25] text-[11px] text-[#aeb6c4] hover:text-white cursor-pointer"
                 >
-                  Reset Retouch
+                  Reset
                 </button>
               </div>
             </div>
           ) : (
-            <p className="py-4 text-center text-[11px] text-[#777]">Select a clip to apply Retouch.</p>
+            <p className="py-4 text-center text-[11px] text-[#7e8796]">Select a clip to apply Retouch.</p>
           )}
         </div>
       )}
@@ -462,7 +465,7 @@ export function CapCutEffectsFiltersBin({
   );
 }
 
-// ── 3. DRIX STICKERS (36) + SYNTHESIZED SOUND FX (12) BIN ──────────────────
+// ── 3. DRIX VECTOR OVERLAYS (36) + STUDIO SOUND FX (12) BIN ────────────────
 export function CapCutStickersSfxBin({
   onAddSticker,
   onPreviewSfx,
@@ -474,27 +477,33 @@ export function CapCutStickersSfxBin({
 }) {
   const [tab, setTab] = useState<"stickers" | "sfx">("stickers");
   const [cat, setCat] = useState<"All" | StickerCategory>("All");
-  const cats: Array<"All" | StickerCategory> = ["All", "Social & CTA", "Reactions", "Vlog & REC", "Badges"];
+  const cats: Array<"All" | StickerCategory> = [
+    "All",
+    "Social & CTA",
+    "Broadcast & REC",
+    "Motion Callouts",
+    "Badges & Marks"
+  ];
   const visibleStickers =
     cat === "All" ? CAPCUT_STICKERS : CAPCUT_STICKERS.filter(s => s.category === cat);
 
   return (
-    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
-      <div className="grid grid-cols-2 gap-1 rounded-[2px] border border-[#2a2a2a] bg-[#151515] p-0.5 text-[10px]">
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#16181d] p-2.5">
+      <div className="grid grid-cols-2 gap-1 rounded-[3px] border border-[#2a2f39] bg-[#111318] p-0.5 text-[11px]">
         <button
           type="button"
           onClick={() => setTab("stickers")}
           className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-            tab === "stickers" ? "bg-[#2d8cff] text-white" : "text-[#8e8e8e] hover:text-white"
+            tab === "stickers" ? "bg-[#c91522] text-white" : "text-[#9098a6] hover:text-white"
           }`}
         >
-          Stickers ({CAPCUT_STICKERS.length})
+          Overlays ({CAPCUT_STICKERS.length})
         </button>
         <button
           type="button"
           onClick={() => setTab("sfx")}
           className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-            tab === "sfx" ? "bg-[#2d8cff] text-white" : "text-[#8e8e8e] hover:text-white"
+            tab === "sfx" ? "bg-[#c91522] text-white" : "text-[#9098a6] hover:text-white"
           }`}
         >
           Sound FX ({CAPCUT_SFX_LIBRARY.length})
@@ -509,10 +518,10 @@ export function CapCutStickersSfxBin({
                 key={c}
                 type="button"
                 onClick={() => setCat(c)}
-                className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] cursor-pointer ${
+                className={`rounded-[3px] border px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
                   cat === c
-                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                    : "border-[#2a2a2a] bg-[#212121] text-[#8d8d8d] hover:text-white"
+                    ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                    : "border-[#2a2f39] bg-[#1d2027] text-[#98a0ae] hover:text-white"
                 }`}
               >
                 {c}
@@ -526,20 +535,35 @@ export function CapCutStickersSfxBin({
                 key={stk.id}
                 type="button"
                 onClick={() => onAddSticker(stk)}
-                className="flex flex-col items-center justify-center gap-1 rounded-[2px] border border-[#2a2a2a] bg-[#212121] p-2 text-center hover:border-[#2d8cff] hover:bg-[#1c2633] cursor-pointer"
+                className="flex flex-col items-center justify-center gap-1.5 rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] px-2 py-2.5 text-center hover:border-[#ed1c2b] hover:bg-[#232731] cursor-pointer"
               >
                 {stk.badgeText ? (
                   <span
-                    style={{ backgroundColor: stk.bgColor || "#ed1c2b", color: stk.textColor || "#fff" }}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold"
+                    style={{
+                      backgroundColor: stk.bgColor || "#c91522",
+                      color: stk.textColor || "#ffffff"
+                    }}
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-[3px] border border-white/15 px-2 py-1 text-[10px] font-semibold tracking-[0.04em]"
                   >
-                    <span>{stk.glyph}</span>
-                    <span className="truncate max-w-[68px]">{stk.badgeText}</span>
+                    <DrixVectorIcon
+                      kind={stk.iconKind}
+                      className="h-3 w-3 shrink-0"
+                      color={stk.textColor || "#ffffff"}
+                    />
+                    <span className="truncate">{stk.badgeText}</span>
                   </span>
                 ) : (
-                  <span className="text-[20px] leading-none">{stk.glyph}</span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-[3px] border border-[#2e3440] bg-[#12151b]">
+                    <DrixVectorIcon
+                      kind={stk.iconKind}
+                      className="h-4 w-4"
+                      color={stk.textColor || "#f5f6f8"}
+                    />
+                  </span>
                 )}
-                <span className="truncate text-[9.5px] text-[#bdbdbd]">{stk.label}</span>
+                <span className="max-w-full truncate text-[10px] font-medium text-[#b5bcc9]">
+                  {stk.label}
+                </span>
               </button>
             ))}
           </div>
@@ -548,18 +572,18 @@ export function CapCutStickersSfxBin({
 
       {tab === "sfx" && (
         <div className="space-y-1.5">
-          <div className="text-[10px] text-[#8e8e8e]">
-            DRIX STUDIO Sound Effects — preview or drop directly onto A2/A3 at playhead.
+          <div className="text-[11px] text-[#8e96a5]">
+            Studio sound effects — preview or drop onto A2/A3 at the playhead.
           </div>
           {CAPCUT_SFX_LIBRARY.map(sfx => (
             <div
               key={sfx.id}
-              className="flex items-center justify-between gap-1.5 rounded-[2px] border border-[#2a2a2a] bg-[#212121] px-2 py-1.5"
+              className="flex items-center justify-between gap-1.5 rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] px-2.5 py-2"
             >
               <div className="min-w-0">
-                <div className="truncate text-[10.5px] font-medium text-[#e5e5e5]">{sfx.label}</div>
-                <div className="font-mono text-[8.5px] text-[#7c8594]">
-                  {sfx.category} · {sfx.durationSec.toFixed(2)}s
+                <div className="truncate text-[11px] font-medium text-[#eceff4]">{sfx.label}</div>
+                <div className="text-[10px] text-[#7e8796]">
+                  {sfx.category} · <span className="font-mono">{sfx.durationSec.toFixed(2)}s</span>
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -567,7 +591,7 @@ export function CapCutStickersSfxBin({
                   type="button"
                   onClick={() => onPreviewSfx(sfx.id)}
                   title="Preview sound effect"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#353535] bg-[#1a1a1a] text-[#ccc] hover:border-[#2d8cff] hover:text-white cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[3px] border border-[#343b48] bg-[#14171d] text-[#c5ccd8] hover:border-[#555e70] hover:text-white cursor-pointer"
                 >
                   <Play className="h-3 w-3" />
                 </button>
@@ -575,7 +599,7 @@ export function CapCutStickersSfxBin({
                   type="button"
                   onClick={() => onAddSfxToTimeline(sfx.id, sfx.label, sfx.durationSec)}
                   title="Add SFX to timeline at playhead"
-                  className="flex h-6 items-center gap-0.5 rounded-[2px] bg-[#2d8cff] px-1.5 text-[9.5px] font-medium text-white hover:bg-[#459aff] cursor-pointer"
+                  className="flex h-6 items-center gap-0.5 rounded-[3px] bg-[#c91522] px-2 text-[10px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
                 >
                   <Plus className="h-3 w-3" /> Add
                 </button>
@@ -645,32 +669,32 @@ export function CapCutClipControls({
   const playProgressPct = Math.max(0, Math.min(100, (clipElapsedSec / Math.max(0.1, clipDurationSec)) * 100));
 
   return (
-    <div className="space-y-3.5 border-t border-[#272e3b] pt-3.5">
+    <div className="space-y-3.5 border-t border-[#262a33] pt-3.5">
       {/* Multi-Point Keyframe Diamond Editor */}
-      <div className="space-y-2 rounded-md border border-[#2f394a] bg-[#161c26] p-2.5">
+      <div className="space-y-2 rounded-[4px] border border-[#2a2f39] bg-[#161920] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Diamond className="h-3.5 w-3.5 text-[#facc15]" /> Multi-Point Keyframes ({kfPoints.length})
+            <Diamond className="h-3.5 w-3.5 text-[#c8d0dc]" /> Keyframes ({kfPoints.length})
           </span>
           {kfPoints.length > 0 && (
             <button
               type="button"
               onClick={onClearKeyframes}
-              className="text-[9.5px] text-[#8a94a6] hover:text-[#ef4444] cursor-pointer"
+              className="text-[10px] text-[#8d96a5] hover:text-[#ed1c2b] cursor-pointer"
             >
               Clear
             </button>
           )}
         </div>
-        <p className="text-[10px] leading-snug text-[#848f9f]">
-          Move the playhead, adjust Scale / Position / Rotation / Opacity above, and stamp a keyframe diamond.
+        <p className="text-[11px] leading-snug text-[#8b93a2]">
+          Position the playhead, adjust Scale, Position, Rotation, or Opacity, then stamp a keyframe.
         </p>
         <div className="flex items-center gap-1.5">
           <select
             value={kfEasing}
             onChange={e => setKfEasing(e.target.value as KeyframeEasing)}
             aria-label="Keyframe easing"
-            className="h-7 rounded border border-[#323b4d] bg-[#10141c] px-1.5 text-[10px] text-white cursor-pointer"
+            className="h-7 rounded-[3px] border border-[#313744] bg-[#101217] px-2 text-[11px] text-white cursor-pointer"
           >
             <option value="ease-in-out">Ease In-Out</option>
             <option value="ease-out">Ease Out</option>
@@ -680,14 +704,14 @@ export function CapCutClipControls({
           <button
             type="button"
             onClick={() => onAddKeyframeAtPlayhead(kfEasing)}
-            className="flex h-7 flex-1 items-center justify-center gap-1 rounded bg-[#2d8cff] px-2 text-[10.5px] font-semibold text-white hover:bg-[#459aff] cursor-pointer"
+            className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] bg-[#c91522] px-2 text-[11px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
           >
-            <Diamond className="h-3 w-3" /> Add / Update @ {clipElapsedSec.toFixed(1)}s
+            <Diamond className="h-3 w-3" /> Stamp @ <span className="font-mono">{clipElapsedSec.toFixed(1)}s</span>
           </button>
         </div>
 
         {kfPoints.length > 0 && (
-          <div className="space-y-1 pt-1">
+          <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between gap-1">
               <button
                 type="button"
@@ -695,9 +719,9 @@ export function CapCutClipControls({
                   const prev = [...kfPoints].reverse().find(pt => pt.time < clipElapsedSec - 0.05);
                   if (prev) onSeekToClipOffset(prev.time);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#2f3848] bg-[#11161f] py-0.5 text-[9.5px] text-[#c5cdd9] hover:text-white cursor-pointer"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] border border-[#2e3440] bg-[#11141a] py-1 text-[10px] font-medium text-[#c5cdd9] hover:text-white cursor-pointer"
               >
-                <ChevronLeft className="h-3 w-3" /> Prev ◆
+                <ChevronLeft className="h-3 w-3" /> Prev
               </button>
               <button
                 type="button"
@@ -705,32 +729,32 @@ export function CapCutClipControls({
                   const next = kfPoints.find(pt => pt.time > clipElapsedSec + 0.05);
                   if (next) onSeekToClipOffset(next.time);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#2f3848] bg-[#11161f] py-0.5 text-[9.5px] text-[#c5cdd9] hover:text-white cursor-pointer"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] border border-[#2e3440] bg-[#11141a] py-1 text-[10px] font-medium text-[#c5cdd9] hover:text-white cursor-pointer"
               >
-                Next ◆ <ChevronRight className="h-3 w-3" />
+                Next <ChevronRight className="h-3 w-3" />
               </button>
             </div>
             <div className="max-h-24 space-y-1 overflow-y-auto pr-0.5">
               {kfPoints.map(pt => (
                 <div
                   key={pt.id}
-                  className="flex items-center justify-between rounded border border-[#2a3342] bg-[#11151d] px-2 py-1 text-[9.5px]"
+                  className="flex items-center justify-between rounded-[3px] border border-[#2a2f39] bg-[#11141a] px-2 py-1 text-[10px]"
                 >
                   <button
                     type="button"
                     onClick={() => onSeekToClipOffset(pt.time)}
-                    className="flex items-center gap-1.5 text-left font-mono text-[#e5ecf6] hover:text-[#3b9bff] cursor-pointer"
+                    className="flex items-center gap-1.5 text-left font-mono text-[#e5ecf6] hover:text-[#ed1c2b] cursor-pointer"
                   >
-                    <span className="text-[#facc15]">◆</span>
+                    <span className="text-[#ed1c2b]">◆</span>
                     <span>{pt.time.toFixed(2)}s</span>
-                    <span className="text-[#8692a6]">
+                    <span className="text-[#8891a0]">
                       {Math.round(pt.scale)}% · {Math.round(pt.rotation)}°
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteKeyframe(pt.id)}
-                    className="text-[#788292] hover:text-[#ef4444] cursor-pointer"
+                    className="text-[#7e8796] hover:text-[#ed1c2b] cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -741,20 +765,20 @@ export function CapCutClipControls({
         )}
       </div>
 
-      {/* Quick DRIX Clip Actions: Reverse, Mirror, Flip V, Blend Mode */}
+      {/* Quick Clip Actions: Reverse, Mirror, Flip V, Blend Mode */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-[11px] font-medium text-white">
+        <div className="flex items-center justify-between text-[11px] font-semibold text-white">
           <span>Clip Actions &amp; Blend</span>
-          <span className="font-mono text-[9.5px] text-[#3b9bff]">{blendMode ?? "normal"}</span>
+          <span className="text-[10px] font-medium text-[#98a0ae]">{blendMode ?? "Normal"}</span>
         </div>
         <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
             onClick={onToggleReverse}
-            className={`flex h-7 items-center justify-center gap-1 rounded border text-[10.5px] cursor-pointer ${
+            className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
               reversed
-                ? "border-[#ed1c2b] bg-[#361b20] text-white"
-                : "border-[#323a4b] bg-[#1a1f29] text-[#c8cdd6] hover:border-[#4b566d]"
+                ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                : "border-[#2e3440] bg-[#1b1f27] text-[#c8cdd6] hover:border-[#464e5e]"
             }`}
           >
             <Rewind className="h-3 w-3" /> {reversed ? "Reversed" : "Reverse"}
@@ -762,10 +786,10 @@ export function CapCutClipControls({
           <button
             type="button"
             onClick={() => onUpdateTransform({ flipH: !flipH })}
-            className={`flex h-7 items-center justify-center gap-1 rounded border text-[10.5px] cursor-pointer ${
+            className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
               flipH
-                ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                : "border-[#323a4b] bg-[#1a1f29] text-[#c8cdd6] hover:border-[#4b566d]"
+                ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                : "border-[#2e3440] bg-[#1b1f27] text-[#c8cdd6] hover:border-[#464e5e]"
             }`}
           >
             <FlipHorizontal className="h-3 w-3" /> Mirror
@@ -773,10 +797,10 @@ export function CapCutClipControls({
           <button
             type="button"
             onClick={() => onUpdateTransform({ flipV: !flipV })}
-            className={`flex h-7 items-center justify-center gap-1 rounded border text-[10.5px] cursor-pointer ${
+            className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
               flipV
-                ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                : "border-[#323a4b] bg-[#1a1f29] text-[#c8cdd6] hover:border-[#4b566d]"
+                ? "border-[#ed1c2b] bg-[#2a171b] text-white"
+                : "border-[#2e3440] bg-[#1b1f27] text-[#c8cdd6] hover:border-[#464e5e]"
             }`}
           >
             <FlipVertical className="h-3 w-3" /> Flip V
@@ -784,11 +808,11 @@ export function CapCutClipControls({
         </div>
 
         <label className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-[#8a8a8a]">Overlay Blend Mode</span>
+          <span className="text-[#949cab]">Blend Mode</span>
           <select
             value={blendMode ?? "normal"}
             onChange={e => onUpdateTransform({ blendMode: e.target.value as BlendMode })}
-            className="h-7 rounded border border-[#323a4b] bg-[#11141a] px-2 text-[11px] text-white cursor-pointer"
+            className="h-7 rounded-[3px] border border-[#313744] bg-[#111318] px-2 text-[11px] text-white cursor-pointer"
           >
             {CAPCUT_BLEND_MODES.map(bm => (
               <option key={bm.id} value={bm.id}>
@@ -800,16 +824,16 @@ export function CapCutClipControls({
       </div>
 
       {/* Interactive Crop & Cinema Framing */}
-      <div className="space-y-2 border-t border-[#272e3b] pt-3">
+      <div className="space-y-2 border-t border-[#262a33] pt-3">
         <div className="flex items-center justify-between text-[11px]">
-          <span className="inline-flex items-center gap-1.5 font-medium text-white">
-            <Crop className="h-3 w-3 text-[#38bdf8]" /> Precision Crop &amp; Framing
+          <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+            <Crop className="h-3.5 w-3.5 text-[#b8c1d1]" /> Precision Crop &amp; Framing
           </span>
           {(c.top > 0 || c.right > 0 || c.bottom > 0 || c.left > 0) && (
             <button
               type="button"
               onClick={() => onUpdateCrop({ ...DEFAULT_CLIP_CROP })}
-              className="text-[9.5px] text-[#3b9bff] hover:underline cursor-pointer"
+              className="text-[10px] text-[#c8d0dc] hover:text-white hover:underline cursor-pointer"
             >
               Reset
             </button>
@@ -821,7 +845,7 @@ export function CapCutClipControls({
               key={p.label}
               type="button"
               onClick={() => onUpdateCrop({ ...p.crop })}
-              className="truncate rounded border border-[#2c3442] bg-[#181d26] px-1 py-1 text-[9px] text-[#bcc5d4] hover:border-[#2d8cff] hover:text-white cursor-pointer"
+              className="truncate rounded-[3px] border border-[#2a2f39] bg-[#1b1f27] px-1 py-1 text-[10px] font-medium text-[#bcc4d2] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
             >
               {p.label}
             </button>
@@ -837,8 +861,8 @@ export function CapCutClipControls({
             ] as Array<[keyof ClipCrop, string]>
           ).map(([edge, label]) => (
             <label key={edge} className="block space-y-0.5">
-              <div className="flex justify-between text-[9.5px]">
-                <span className="text-[#8a93a2]">{label}</span>
+              <div className="flex justify-between text-[10px]">
+                <span className="text-[#949cab]">{label}</span>
                 <span className="font-mono text-[#e2e7f0]">{c[edge]}%</span>
               </div>
               <input
@@ -855,22 +879,22 @@ export function CapCutClipControls({
         </div>
       </div>
 
-      {/* DRIX Speed Ramp Curves + Live SVG Curve Visualizer */}
-      <div className="space-y-1.5 border-t border-[#272e3b] pt-3">
+      {/* Speed Ramp Curves + Live SVG Curve Visualizer */}
+      <div className="space-y-1.5 border-t border-[#262a33] pt-3">
         <div className="flex items-center justify-between text-[11px]">
-          <span className="font-medium text-white">Speed Ramp Curve</span>
-          <span className="font-mono text-[10px] text-[#3b9bff]">{speedCurve}</span>
+          <span className="font-semibold text-white">Speed Ramp Curve</span>
+          <span className="text-[10px] font-medium text-[#98a0ae]">{speedCurve}</span>
         </div>
-        <div className="relative h-14 w-full overflow-hidden rounded border border-[#2c3442] bg-[#10141c] p-1">
+        <div className="relative h-14 w-full overflow-hidden rounded-[3px] border border-[#2a2f39] bg-[#0e1015] p-1">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
-            <line x1="0" y1="76" x2="100" y2="76" stroke="#263042" strokeWidth="1" strokeDasharray="3 3" />
-            <polyline fill="none" stroke="#2d8cff" strokeWidth="2.5" points={svgPolyline} />
-            <line x1={playProgressPct} y1="0" x2={playProgressPct} y2="100" stroke="#facc15" strokeWidth="1.5" />
+            <line x1="0" y1="76" x2="100" y2="76" stroke="#282d38" strokeWidth="1" strokeDasharray="3 3" />
+            <polyline fill="none" stroke="#e5e9f0" strokeWidth="2.2" points={svgPolyline} />
+            <line x1={playProgressPct} y1="0" x2={playProgressPct} y2="100" stroke="#ed1c2b" strokeWidth="1.5" />
           </svg>
-          <span className="pointer-events-none absolute right-1.5 top-0.5 font-mono text-[8px] text-[#6d7a90]">
+          <span className="pointer-events-none absolute right-1.5 top-0.5 font-mono text-[9px] text-[#7c8594]">
             3.2×
           </span>
-          <span className="pointer-events-none absolute bottom-0.5 right-1.5 font-mono text-[8px] text-[#6d7a90]">
+          <span className="pointer-events-none absolute bottom-0.5 right-1.5 font-mono text-[9px] text-[#7c8594]">
             0.3×
           </span>
         </div>
@@ -880,31 +904,31 @@ export function CapCutClipControls({
               key={sc.id}
               type="button"
               onClick={() => onSelectSpeedCurve(sc.id)}
-              className={`rounded border px-1.5 py-1 text-left cursor-pointer ${
+              className={`rounded-[3px] border px-1.5 py-1 text-left cursor-pointer ${
                 speedCurve === sc.id
-                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                  : "border-[#2e3645] bg-[#181d26] text-[#aeb6c4] hover:border-[#4b566d]"
+                  ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                  : "border-[#2a2f39] bg-[#1b1f27] text-[#b4bcc9] hover:border-[#464e5e]"
               }`}
             >
               <div className="truncate text-[10px] font-medium">{sc.label}</div>
-              <div className="truncate font-mono text-[8px] text-[#7c8799]">{sc.badge}</div>
+              <div className="truncate text-[10px] text-[#7d8696]">{sc.badge}</div>
             </button>
           ))}
         </div>
       </div>
 
-      {/* DRIX Motion Animations (In / Out / Combo) */}
-      <div className="space-y-2 border-t border-[#272e3b] pt-3">
+      {/* Motion Animations (In / Out / Combo) */}
+      <div className="space-y-2 border-t border-[#262a33] pt-3">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-white">Clip Motion Animation</span>
-          <div className="flex gap-1 text-[9.5px]">
+          <span className="text-[11px] font-semibold text-white">Clip Motion</span>
+          <div className="flex gap-1 text-[10px]">
             {(["in", "out", "combo"] as const).map(t => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setAnimTab(t)}
-                className={`rounded px-2 py-0.5 uppercase cursor-pointer ${
-                  animTab === t ? "bg-[#2d8cff] text-white" : "bg-[#1a1f29] text-[#8a93a2] hover:text-white"
+                className={`rounded-[3px] px-2 py-0.5 font-medium uppercase cursor-pointer ${
+                  animTab === t ? "bg-[#c91522] text-white" : "bg-[#1b1f27] text-[#9098a6] hover:text-white"
                 }`}
               >
                 {t}
@@ -920,10 +944,10 @@ export function CapCutClipControls({
                 key={a.id}
                 type="button"
                 onClick={() => onUpdateAnimation({ ...anim, in: a.id })}
-                className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
+                className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
                   anim.in === a.id
-                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                    : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+                    ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                    : "border-[#2a2f39] bg-[#1b1f27] text-[#b4bcc9] hover:border-[#464e5e]"
                 }`}
               >
                 {a.label}
@@ -935,10 +959,10 @@ export function CapCutClipControls({
                 key={a.id}
                 type="button"
                 onClick={() => onUpdateAnimation({ ...anim, out: a.id })}
-                className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
+                className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
                   anim.out === a.id
-                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                    : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+                    ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                    : "border-[#2a2f39] bg-[#1b1f27] text-[#b4bcc9] hover:border-[#464e5e]"
                 }`}
               >
                 {a.label}
@@ -950,10 +974,10 @@ export function CapCutClipControls({
                 key={a.id}
                 type="button"
                 onClick={() => onUpdateAnimation({ ...anim, combo: a.id })}
-                className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
+                className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
                   anim.combo === a.id
-                    ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                    : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+                    ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                    : "border-[#2a2f39] bg-[#1b1f27] text-[#b4bcc9] hover:border-[#464e5e]"
                 }`}
               >
                 {a.label}
@@ -963,8 +987,8 @@ export function CapCutClipControls({
 
         {(animTab === "in" || animTab === "out") && (
           <label className="block space-y-1">
-            <div className="flex justify-between text-[10px]">
-              <span className="text-[#8a8a8a]">{animTab === "in" ? "In" : "Out"} Duration</span>
+            <div className="flex justify-between text-[11px]">
+              <span className="text-[#949cab]">{animTab === "in" ? "In" : "Out"} Duration</span>
               <span className="font-mono text-white">
                 {(animTab === "in" ? anim.inDuration : anim.outDuration).toFixed(1)}s
               </span>
@@ -988,11 +1012,11 @@ export function CapCutClipControls({
         )}
       </div>
 
-      {/* DRIX Video Masks (8 Shapes + Scale/Position/Invert) */}
-      <div className="space-y-2 border-t border-[#272e3b] pt-3">
+      {/* Video Masks (8 Shapes + Scale/Position/Invert) */}
+      <div className="space-y-2 border-t border-[#262a33] pt-3">
         <div className="flex items-center justify-between text-[11px]">
-          <span className="font-medium text-white">Video Mask</span>
-          <span className="font-mono text-[10px] text-[#3b9bff]">{m.kind}</span>
+          <span className="font-semibold text-white">Video Mask</span>
+          <span className="text-[10px] font-medium text-[#98a0ae]">{m.kind}</span>
         </div>
         <div className="grid grid-cols-4 gap-1">
           {CAPCUT_MASKS.map(mk => (
@@ -1000,10 +1024,10 @@ export function CapCutClipControls({
               key={mk.id}
               type="button"
               onClick={() => onUpdateMask({ ...m, kind: mk.id })}
-              className={`truncate rounded border px-1 py-1 text-[9.5px] cursor-pointer ${
+              className={`truncate rounded-[3px] border px-1 py-1 text-[10px] font-medium cursor-pointer ${
                 m.kind === mk.id
-                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                  : "border-[#2c3442] bg-[#181d26] text-[#b4bcc9] hover:border-[#4b566d]"
+                  ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                  : "border-[#2a2f39] bg-[#1b1f27] text-[#b4bcc9] hover:border-[#464e5e]"
               }`}
             >
               {mk.label}
@@ -1011,11 +1035,11 @@ export function CapCutClipControls({
           ))}
         </div>
         {m.kind !== "none" && (
-          <div className="space-y-1.5 rounded border border-[#2c3442] bg-[#171c24] p-2">
+          <div className="space-y-1.5 rounded-[3px] border border-[#2a2f39] bg-[#161920] p-2">
             <label className="block space-y-0.5">
               <div className="flex justify-between text-[10px]">
-                <span className="text-[#8a93a2]">Mask Size</span>
-                <span className="font-mono">{m.scale}%</span>
+                <span className="text-[#949cab]">Mask Size</span>
+                <span className="font-mono text-[#e8ecf2]">{m.scale}%</span>
               </div>
               <input
                 type="range"
@@ -1028,9 +1052,9 @@ export function CapCutClipControls({
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-0.5">
-                <div className="flex justify-between text-[9.5px]">
-                  <span className="text-[#8a93a2]">Pos X</span>
-                  <span className="font-mono">{m.x}%</span>
+                <div className="flex justify-between text-[10px]">
+                  <span className="text-[#949cab]">Pos X</span>
+                  <span className="font-mono text-[#e8ecf2]">{m.x}%</span>
                 </div>
                 <input
                   type="range"
@@ -1042,9 +1066,9 @@ export function CapCutClipControls({
                 />
               </label>
               <label className="block space-y-0.5">
-                <div className="flex justify-between text-[9.5px]">
-                  <span className="text-[#8a93a2]">Pos Y</span>
-                  <span className="font-mono">{m.y}%</span>
+                <div className="flex justify-between text-[10px]">
+                  <span className="text-[#949cab]">Pos Y</span>
+                  <span className="font-mono text-[#e8ecf2]">{m.y}%</span>
                 </div>
                 <input
                   type="range"
@@ -1056,13 +1080,13 @@ export function CapCutClipControls({
                 />
               </label>
             </div>
-            <label className="flex items-center justify-between text-[10.5px] text-[#c2c9d4]">
+            <label className="flex items-center justify-between text-[11px] text-[#c2c9d4]">
               <span>Invert Mask</span>
               <input
                 type="checkbox"
                 checked={m.invert}
                 onChange={e => onUpdateMask({ ...m, invert: e.target.checked })}
-                className="accent-[#2d8cff]"
+                className="accent-[#ed1c2b]"
               />
             </label>
           </div>
@@ -1101,31 +1125,31 @@ export function DrixAudioMixerPanel({
   onToggleMasterMute: () => void;
 }) {
   return (
-    <div className="space-y-2.5 rounded-md border border-[#2c3442] bg-[#161b24] p-2.5">
+    <div className="space-y-2.5 rounded-[4px] border border-[#2a2f39] bg-[#161920] p-2.5">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Sliders className="h-3.5 w-3.5 text-[#38bdf8]" /> DRIX 4-Bus Studio Mixer
+          <Sliders className="h-3.5 w-3.5 text-[#b8c1d1]" /> 4-Bus Studio Mixer
         </span>
         <button
           type="button"
           onClick={onToggleMasterMute}
-          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[9.5px] font-semibold cursor-pointer ${
-            masterMuted ? "bg-[#ed1c2b] text-white" : "bg-[#222a38] text-[#c4ccd8] hover:text-white"
+          className={`inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+            masterMuted ? "bg-[#c91522] text-white" : "bg-[#232833] text-[#d2d8e3] hover:text-white"
           }`}
         >
           {masterMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
-          {masterMuted ? "MASTER MUTED" : "MASTER ON"}
+          {masterMuted ? "MUTED" : "MASTER"}
         </button>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <div className="space-y-1.5 rounded border border-[#283140] bg-[#11151d] p-2">
+        <div className="space-y-1.5 rounded-[3px] border border-[#272c36] bg-[#101318] p-2">
           <div className="flex items-center justify-between text-[10px]">
-            <span className="font-mono font-semibold text-[#4ade80]">A1 VID</span>
+            <span className="font-semibold text-[#d4dae5]">A1 VID</span>
             <button
               type="button"
               onClick={onToggleA1Mute}
-              className={`rounded px-1 text-[8.5px] font-bold cursor-pointer ${
-                a1Muted ? "bg-[#ed1c2b] text-white" : "bg-[#242c3a] text-[#9ea8b8]"
+              className={`rounded-[2px] px-1.5 text-[10px] font-bold cursor-pointer ${
+                a1Muted ? "bg-[#c91522] text-white" : "bg-[#222731] text-[#9ea8b8]"
               }`}
             >
               M
@@ -1139,17 +1163,17 @@ export function DrixAudioMixerPanel({
             onChange={e => onChangeA1Volume(Number(e.target.value) / 100)}
             className="studio-slider w-full"
           />
-          <div className="text-center font-mono text-[9.5px] text-[#cfd6e3]">{Math.round(a1Volume * 100)}%</div>
+          <div className="text-center font-mono text-[10px] text-[#cfd6e3]">{Math.round(a1Volume * 100)}%</div>
         </div>
 
-        <div className="space-y-1.5 rounded border border-[#283140] bg-[#11151d] p-2">
+        <div className="space-y-1.5 rounded-[3px] border border-[#272c36] bg-[#101318] p-2">
           <div className="flex items-center justify-between text-[10px]">
-            <span className="font-mono font-semibold text-[#38bdf8]">A2 MUS</span>
+            <span className="font-semibold text-[#d4dae5]">A2 MUS</span>
             <button
               type="button"
               onClick={onToggleA2Mute}
-              className={`rounded px-1 text-[8.5px] font-bold cursor-pointer ${
-                a2Muted ? "bg-[#ed1c2b] text-white" : "bg-[#242c3a] text-[#9ea8b8]"
+              className={`rounded-[2px] px-1.5 text-[10px] font-bold cursor-pointer ${
+                a2Muted ? "bg-[#c91522] text-white" : "bg-[#222731] text-[#9ea8b8]"
               }`}
             >
               M
@@ -1163,33 +1187,33 @@ export function DrixAudioMixerPanel({
             onChange={e => onChangeA2Volume(Number(e.target.value) / 100)}
             className="studio-slider w-full"
           />
-          <div className="text-center font-mono text-[9.5px] text-[#cfd6e3]">{Math.round(a2Volume * 100)}%</div>
+          <div className="text-center font-mono text-[10px] text-[#cfd6e3]">{Math.round(a2Volume * 100)}%</div>
         </div>
 
-        <div className="space-y-1.5 rounded border border-[#283140] bg-[#11151d] p-2">
+        <div className="space-y-1.5 rounded-[3px] border border-[#272c36] bg-[#101318] p-2">
           <div className="flex items-center justify-between text-[10px]">
-            <span className="font-mono font-semibold text-[#f59e0b]">A3 SFX</span>
+            <span className="font-semibold text-[#d4dae5]">A3 SFX</span>
             <button
               type="button"
               onClick={onToggleA3Mute}
-              className={`rounded px-1 text-[8.5px] font-bold cursor-pointer ${
-                a3Muted ? "bg-[#ed1c2b] text-white" : "bg-[#242c3a] text-[#9ea8b8]"
+              className={`rounded-[2px] px-1.5 text-[10px] font-bold cursor-pointer ${
+                a3Muted ? "bg-[#c91522] text-white" : "bg-[#222731] text-[#9ea8b8]"
               }`}
             >
               M
             </button>
           </div>
-          <div className="flex h-4 items-center justify-center font-mono text-[9px] text-[#8d97a8]">
-            {a3Muted ? "MUTED" : "ACTIVE"}
+          <div className="flex h-4 items-center justify-center text-[10px] font-medium text-[#8d97a8]">
+            {a3Muted ? "Muted" : "Active"}
           </div>
-          <div className="text-center font-mono text-[9.5px] text-[#cfd6e3]">0 dB</div>
+          <div className="text-center font-mono text-[10px] text-[#cfd6e3]">0 dB</div>
         </div>
       </div>
     </div>
   );
 }
 
-// ── 6. DRIX STUDIO QUICK-EDIT & AUTOMATION SUITE (100% DRIX BRANDED) ───────
+// ── 6. DRIX STUDIO QUICK-EDIT & PRODUCTION SUITE ───────────────────────────
 export function CapCutAutoSuitePanel({
   hasSelected,
   hasClips,
@@ -1246,36 +1270,36 @@ export function CapCutAutoSuitePanel({
   onToggleNormalize: (val: boolean) => void;
 }) {
   return (
-    <div className="space-y-3 border-b border-[#272e3b] pb-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-3 border-b border-[#262a33] pb-4">
+      <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[12.5px] font-semibold text-white">DRIX Studio Quick-Edit Suite</div>
-          <p className="text-[10.5px] text-[#838d9c]">
-            Deterministic studio DSP, pixel analysis &amp; motion presets (undoable with Ctrl+Z).
+          <div className="text-[12px] font-semibold text-white">Studio Quick Tools</div>
+          <p className="mt-0.5 text-[11px] leading-snug text-[#8a92a1]">
+            Fast pacing, color balance, audio leveling, and caption workflows.
           </p>
         </div>
-        <Sliders className="h-4 w-4 text-[#2d8cff]" />
+        <Sliders className="mt-0.5 h-4 w-4 shrink-0 text-[#8a92a1]" />
       </div>
 
-      {/* 1-Click DRIX Studio Polish */}
+      {/* Primary Studio Action — solid DRIX broadcast crimson, zero gradients */}
       <button
         type="button"
         disabled={!hasClips}
         onClick={onAutoViralEdit}
-        className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-gradient-to-r from-[#ed1c2b] to-[#2d8cff] px-3 text-[12px] font-semibold text-white shadow-lg hover:brightness-110 disabled:opacity-40 cursor-pointer"
+        className="flex h-9 w-full items-center justify-center gap-2 rounded-[4px] border border-[#ed1c2b]/40 bg-[#c91522] px-3 text-[12px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
       >
-        <Zap className="h-4 w-4" /> 1-Click DRIX Studio Polish
+        <Sliders className="h-3.5 w-3.5" /> Apply Studio Polish
       </button>
 
-      {/* Core Production Tools Grid */}
+      {/* Core Production Tools Grid — uniform matte charcoal & broadcast silver icons */}
       <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
           disabled={!hasSelected || transcribing}
           onClick={onAutoCaptions}
-          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-[#2c313c] bg-[#1a1d24] px-2.5 py-2 text-left text-[11px] font-medium text-[#e6eaf0] hover:border-[#4b5364] hover:bg-[#21252e] disabled:opacity-40 cursor-pointer"
         >
-          <Captions className="h-3.5 w-3.5 shrink-0 text-[#38bdf8]" />
+          <Captions className="h-3.5 w-3.5 shrink-0 text-[#b4bccb]" />
           <span>{transcribing ? "Transcribing…" : "Auto Captions"}</span>
         </button>
 
@@ -1283,9 +1307,9 @@ export function CapCutAutoSuitePanel({
           type="button"
           disabled={!hasSelected}
           onClick={onAutoCutout}
-          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-[#2c313c] bg-[#1a1d24] px-2.5 py-2 text-left text-[11px] font-medium text-[#e6eaf0] hover:border-[#4b5364] hover:bg-[#21252e] disabled:opacity-40 cursor-pointer"
         >
-          <Layers className="h-3.5 w-3.5 shrink-0 text-[#a855f7]" />
+          <Layers className="h-3.5 w-3.5 shrink-0 text-[#b4bccb]" />
           <span>Subject Cutout</span>
         </button>
 
@@ -1293,19 +1317,19 @@ export function CapCutAutoSuitePanel({
           type="button"
           disabled={!hasSelected}
           onClick={onAutoColorEnhance}
-          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-[#2c313c] bg-[#1a1d24] px-2.5 py-2 text-left text-[11px] font-medium text-[#e6eaf0] hover:border-[#4b5364] hover:bg-[#21252e] disabled:opacity-40 cursor-pointer"
         >
-          <Sliders className="h-3.5 w-3.5 shrink-0 text-[#facc15]" />
-          <span>Auto Color Balance</span>
+          <Sliders className="h-3.5 w-3.5 shrink-0 text-[#b4bccb]" />
+          <span>Auto Color</span>
         </button>
 
         <button
           type="button"
           disabled={!hasSelected}
           onClick={onAutoVelocity}
-          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-[#2c313c] bg-[#1a1d24] px-2.5 py-2 text-left text-[11px] font-medium text-[#e6eaf0] hover:border-[#4b5364] hover:bg-[#21252e] disabled:opacity-40 cursor-pointer"
         >
-          <Activity className="h-3.5 w-3.5 shrink-0 text-[#fb7185]" />
+          <Activity className="h-3.5 w-3.5 shrink-0 text-[#b4bccb]" />
           <span>Velocity Ramp</span>
         </button>
 
@@ -1313,9 +1337,9 @@ export function CapCutAutoSuitePanel({
           type="button"
           disabled={!hasClips}
           onClick={onAutoDynamicZoom}
-          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-[#2c313c] bg-[#1a1d24] px-2.5 py-2 text-left text-[11px] font-medium text-[#e6eaf0] hover:border-[#4b5364] hover:bg-[#21252e] disabled:opacity-40 cursor-pointer"
         >
-          <Film className="h-3.5 w-3.5 shrink-0 text-[#34d399]" />
+          <Film className="h-3.5 w-3.5 shrink-0 text-[#b4bccb]" />
           <span>Dynamic Zoom</span>
         </button>
 
@@ -1323,9 +1347,9 @@ export function CapCutAutoSuitePanel({
           type="button"
           disabled={!hasSelected || analyzingScenes}
           onClick={onAutoSceneSplit}
-          className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-[#2c313c] bg-[#1a1d24] px-2.5 py-2 text-left text-[11px] font-medium text-[#e6eaf0] hover:border-[#4b5364] hover:bg-[#21252e] disabled:opacity-40 cursor-pointer"
         >
-          <Scissors className="h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
+          <Scissors className="h-3.5 w-3.5 shrink-0 text-[#b4bccb]" />
           <span>{analyzingScenes ? "Scanning…" : "Scene Split"}</span>
         </button>
       </div>
@@ -1334,20 +1358,20 @@ export function CapCutAutoSuitePanel({
         <button
           type="button"
           onClick={onSplitViralCaptions}
-          className="flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#364459] bg-[#172334] text-[10.5px] font-medium text-[#b9d9ff] hover:bg-[#1f314a] cursor-pointer"
+          className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#323845] bg-[#1c2028] text-[11px] font-medium text-[#dce2ec] hover:border-[#4b5364] hover:text-white cursor-pointer"
         >
-          <Captions className="h-3 w-3" /> Split Captions into 3-Word Punch Chunks
+          <Captions className="h-3.5 w-3.5 text-[#b4bccb]" /> Split Captions into 3-Word Chunks
         </button>
       )}
 
       {/* Beat Sync */}
-      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+      <div className="space-y-2 rounded-[4px] border border-[#2a2f39] bg-[#161920] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <AudioWaveform className="h-3.5 w-3.5 text-[#38bdf8]" /> Beat Sync &amp; Markers
+            <AudioWaveform className="h-3.5 w-3.5 text-[#b4bccb]" /> Beat Sync &amp; Markers
           </span>
           {beatCount > 0 && (
-            <span className="font-mono text-[9.5px] text-[#4ade80]">
+            <span className="font-mono text-[10px] text-[#d4dae5]">
               {beatCount} beats{estimatedBpm ? ` · ~${estimatedBpm} BPM` : ""}
             </span>
           )}
@@ -1357,7 +1381,7 @@ export function CapCutAutoSuitePanel({
             type="button"
             disabled={!hasClips || analyzingBeats}
             onClick={onAutoBeatDetect}
-            className="h-7 rounded border border-[#3a4b62] bg-[#1d2c3f] text-[10.5px] font-medium text-white hover:bg-[#263b54] disabled:opacity-40 cursor-pointer"
+            className="h-7 rounded-[3px] border border-[#343b48] bg-[#20242d] text-[11px] font-medium text-white hover:bg-[#292f3b] disabled:opacity-40 cursor-pointer"
           >
             {analyzingBeats ? "Detecting…" : "Detect Beats"}
           </button>
@@ -1365,25 +1389,25 @@ export function CapCutAutoSuitePanel({
             type="button"
             disabled={!hasSelected || beatCount === 0}
             onClick={onAutoCutToBeats}
-            className="h-7 rounded bg-[#b83b44] text-[10.5px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
+            className="h-7 rounded-[3px] bg-[#c91522] text-[11px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
           >
-            Cut Clips to Beats
+            Cut to Beats
           </button>
         </div>
       </div>
 
       {/* Subject Reframe */}
-      <div className="space-y-1.5 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+      <div className="space-y-1.5 rounded-[4px] border border-[#2a2f39] bg-[#161920] p-2.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Crop className="h-3.5 w-3.5 text-[#f59e0b]" /> Auto Reframe (Subject Center + Blur Fill)
+          <Crop className="h-3.5 w-3.5 text-[#b4bccb]" /> Auto Reframe &amp; Blur Fill
         </div>
         <div className="grid grid-cols-4 gap-1">
           {(
             [
-              ["9:16", "9:16 Vert"],
-              ["4:5", "4:5 Feed"],
-              ["1:1", "1:1 Sq"],
-              ["16:9", "16:9 Wide"]
+              ["9:16", "9:16"],
+              ["4:5", "4:5"],
+              ["1:1", "1:1"],
+              ["16:9", "16:9"]
             ] as Array<[AspectRatio, string]>
           ).map(([ar, label]) => (
             <button
@@ -1391,7 +1415,7 @@ export function CapCutAutoSuitePanel({
               type="button"
               disabled={!hasSelected}
               onClick={() => onAutoReframe(ar)}
-              className="rounded border border-[#343f52] bg-[#141923] py-1 text-[9.5px] font-medium text-[#d8dfe9] hover:border-[#2d8cff] hover:text-white disabled:opacity-40 cursor-pointer"
+              className="rounded-[3px] border border-[#2f3542] bg-[#1b1f27] py-1 text-[10px] font-medium text-[#d8dfe9] hover:border-[#ed1c2b] hover:text-white disabled:opacity-40 cursor-pointer"
             >
               {label}
             </button>
@@ -1399,19 +1423,19 @@ export function CapCutAutoSuitePanel({
         </div>
       </div>
 
-      {/* DRIX Studio Voice FX */}
-      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+      {/* Studio Voice FX */}
+      <div className="space-y-2 rounded-[4px] border border-[#2a2f39] bg-[#161920] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Mic className="h-3.5 w-3.5 text-[#34d399]" /> DRIX Studio Voice FX
+            <Mic className="h-3.5 w-3.5 text-[#b4bccb]" /> Studio Voice FX
           </span>
           <button
             type="button"
             disabled={!hasSelected}
             onClick={onAutoVoiceEnhance}
-            className="rounded bg-[#1e4633] px-2 py-0.5 text-[9.5px] font-medium text-[#86efac] hover:bg-[#255940] disabled:opacity-40 cursor-pointer"
+            className="rounded-[3px] border border-[#3a4150] bg-[#222731] px-2 py-0.5 text-[10px] font-medium text-[#e6eaf0] hover:bg-[#2c3240] disabled:opacity-40 cursor-pointer"
           >
-            Studio Vocal
+            Broadcast Vocal
           </button>
         </div>
         <div className="grid grid-cols-3 gap-1">
@@ -1422,24 +1446,24 @@ export function CapCutAutoSuitePanel({
               disabled={!hasSelected}
               onClick={() => onSelectVoiceEffect(ve.id)}
               title={ve.desc}
-              className={`truncate rounded border px-1.5 py-1 text-[9.5px] cursor-pointer disabled:opacity-40 ${
+              className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer disabled:opacity-40 ${
                 voiceEffect === ve.id
-                  ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                  : "border-[#2d3645] bg-[#141923] text-[#adb6c4] hover:text-white"
+                  ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                  : "border-[#2a2f39] bg-[#1b1f27] text-[#adb6c4] hover:text-white"
               }`}
             >
               {ve.label}
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-2 pt-0.5 text-[10px] text-[#b4bcc9]">
+        <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[#b4bcc9]">
           <label className="inline-flex items-center gap-1.5 cursor-pointer">
             <input
               type="checkbox"
               checked={reduceNoise}
               disabled={!hasSelected}
               onChange={e => onToggleReduceNoise(e.target.checked)}
-              className="accent-[#2d8cff]"
+              className="accent-[#ed1c2b]"
             />
             <span>Reduce Noise</span>
           </label>
@@ -1449,10 +1473,10 @@ export function CapCutAutoSuitePanel({
               checked={normalizeLoudness}
               disabled={!hasSelected}
               onChange={e => onToggleNormalize(e.target.checked)}
-              className="accent-[#2d8cff]"
+              className="accent-[#ed1c2b]"
             />
-            <Volume2 className="h-3 w-3 text-[#7f8a9c]" />
-            <span>Auto Loudness</span>
+            <Volume2 className="h-3 w-3 text-[#8a92a1]" />
+            <span>Auto Level</span>
           </label>
         </div>
       </div>

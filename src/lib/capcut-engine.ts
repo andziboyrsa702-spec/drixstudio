@@ -26,6 +26,7 @@ import type {
   KeyframePoint,
   MaskShapeKind,
   SpeedCurvePreset,
+  StickerIconKind,
   StickerLayer,
   TransitionKind,
   VoiceEffectPreset
@@ -401,38 +402,38 @@ export function evaluateClipAnimationState(
   return out;
 }
 
-// ── 3. 24 VIDEO EFFECTS + LIVE EFFECT MOTION ───────────────────────────────
+// ── 3. 24 PRO OPTICAL & CAMERA EFFECTS + LIVE EFFECT MOTION ───────────────
 export type CapCutEffectPreset = {
   name: string;
-  tag: "Reset" | "Trending" | "Retro" | "Glitch" | "Lens" | "Cinema" | "Beauty";
+  tag: "Reset" | "Optical" | "Film" | "Signal" | "Lens" | "Cinema" | "Portrait";
   effects: ClipEffects;
 };
 
 export const CAPCUT_VIDEO_EFFECTS: CapCutEffectPreset[] = [
-  { name: "Clear / None", tag: "Reset", effects: { vignette: 0, blur: 0, grain: 0, glow: 0, chromatic: 0, skinSmooth: 0, filterIntensity: 100, motion: "none", preset: "None" } },
-  { name: "Dreamy Glow", tag: "Trending", effects: { vignette: 18, blur: 0.4, grain: 8, glow: 58, chromatic: 12, skinSmooth: 15, filterIntensity: 100, motion: "none", preset: "Dreamy Glow" } },
-  { name: "Camera Shake", tag: "Trending", effects: { vignette: 14, blur: 0, grain: 10, glow: 12, chromatic: 14, motion: "shake", preset: "Camera Shake" } },
-  { name: "Flash Strobe", tag: "Trending", effects: { vignette: 20, blur: 0, grain: 12, glow: 48, chromatic: 22, motion: "strobe", preset: "Flash Strobe" } },
-  { name: "Heartbeat Zoom", tag: "Trending", effects: { vignette: 32, blur: 0, grain: 8, glow: 28, chromatic: 10, motion: "heartbeat", preset: "Heartbeat Zoom" } },
-  { name: "Mirror Split", tag: "Trending", effects: { vignette: 10, blur: 0, grain: 0, glow: 18, chromatic: 26, motion: "mirror-split", preset: "Mirror Split" } },
-  { name: "Retro DV Film", tag: "Retro", effects: { vignette: 42, blur: 0.3, grain: 65, glow: 20, chromatic: 36, motion: "vhs-scan", preset: "Retro DV Film" } },
-  { name: "VHS Tape 1994", tag: "Retro", effects: { vignette: 48, blur: 0.6, grain: 82, glow: 18, chromatic: 62, motion: "vhs-scan", preset: "VHS Tape 1994" } },
-  { name: "90s Camcorder", tag: "Retro", effects: { vignette: 36, blur: 0.4, grain: 58, glow: 14, chromatic: 44, motion: "vhs-scan", preset: "90s Camcorder" } },
-  { name: "Warm Nostalgia", tag: "Retro", effects: { vignette: 34, blur: 0.2, grain: 42, glow: 34, chromatic: 8, motion: "none", preset: "Warm Nostalgia" } },
-  { name: "Cyberpunk Glitch", tag: "Glitch", effects: { vignette: 28, blur: 0, grain: 22, glow: 38, chromatic: 88, motion: "glitch-jitter", preset: "Cyberpunk Glitch" } },
-  { name: "Chromatic Shake", tag: "Glitch", effects: { vignette: 22, blur: 0.2, grain: 16, glow: 24, chromatic: 76, motion: "shake", preset: "Chromatic Shake" } },
-  { name: "Prism Vivid", tag: "Glitch", effects: { vignette: 12, blur: 0, grain: 0, glow: 30, chromatic: 78, motion: "none", preset: "Prism Vivid" } },
-  { name: "Neon Edge", tag: "Glitch", effects: { vignette: 40, blur: 0, grain: 14, glow: 72, chromatic: 82, motion: "none", preset: "Neon Edge" } },
-  { name: "Soft Lens Blur", tag: "Lens", effects: { vignette: 24, blur: 2.8, grain: 10, glow: 42, chromatic: 0, motion: "none", preset: "Soft Lens Blur" } },
-  { name: "Halo Focus", tag: "Lens", effects: { vignette: 44, blur: 1.6, grain: 6, glow: 64, chromatic: 6, motion: "none", preset: "Halo Focus" } },
-  { name: "Mini Tilt-Shift", tag: "Lens", effects: { vignette: 38, blur: 1.2, grain: 0, glow: 20, chromatic: 16, motion: "none", preset: "Mini Tilt-Shift" } },
-  { name: "Fisheye Halo", tag: "Lens", effects: { vignette: 78, blur: 0.3, grain: 12, glow: 22, chromatic: 28, motion: "none", preset: "Fisheye Halo" } },
+  { name: "Clear / Bypass", tag: "Reset", effects: { vignette: 0, blur: 0, grain: 0, glow: 0, chromatic: 0, skinSmooth: 0, clarity: 0, fade: 0, filterIntensity: 100, motion: "none", preset: "None" } },
+  { name: "Black Pro-Mist 1/4", tag: "Optical", effects: { vignette: 16, blur: 0.3, grain: 8, glow: 46, chromatic: 6, skinSmooth: 12, clarity: 0, fade: 8, filterIntensity: 100, motion: "none", preset: "Black Pro-Mist 1/4" } },
+  { name: "Handheld Camera", tag: "Optical", effects: { vignette: 14, blur: 0, grain: 10, glow: 8, chromatic: 8, motion: "shake", preset: "Handheld Camera" } },
+  { name: "Shutter Strobe", tag: "Optical", effects: { vignette: 18, blur: 0, grain: 10, glow: 34, chromatic: 14, motion: "strobe", preset: "Shutter Strobe" } },
+  { name: "Rhythmic Pulse", tag: "Optical", effects: { vignette: 26, blur: 0, grain: 8, glow: 22, chromatic: 8, motion: "heartbeat", preset: "Rhythmic Pulse" } },
+  { name: "Symmetry Split", tag: "Optical", effects: { vignette: 10, blur: 0, grain: 0, glow: 12, chromatic: 16, motion: "mirror-split", preset: "Symmetry Split" } },
+  { name: "16mm Archival Film", tag: "Film", effects: { vignette: 42, blur: 0.3, grain: 64, glow: 18, chromatic: 28, fade: 18, motion: "vhs-scan", preset: "16mm Archival Film" } },
+  { name: "VHS Tape 1994", tag: "Film", effects: { vignette: 48, blur: 0.6, grain: 82, glow: 18, chromatic: 56, fade: 22, motion: "vhs-scan", preset: "VHS Tape 1994" } },
+  { name: "DV Camcorder", tag: "Film", effects: { vignette: 36, blur: 0.4, grain: 56, glow: 14, chromatic: 38, motion: "vhs-scan", preset: "DV Camcorder" } },
+  { name: "Warm Stock Print", tag: "Film", effects: { vignette: 32, blur: 0.2, grain: 40, glow: 28, chromatic: 6, fade: 14, motion: "none", preset: "Warm Stock Print" } },
+  { name: "Signal Drop Glitch", tag: "Signal", effects: { vignette: 24, blur: 0, grain: 22, glow: 28, chromatic: 74, motion: "glitch-jitter", preset: "Signal Drop Glitch" } },
+  { name: "Chromatic Shake", tag: "Signal", effects: { vignette: 22, blur: 0.2, grain: 16, glow: 20, chromatic: 66, motion: "shake", preset: "Chromatic Shake" } },
+  { name: "Anamorphic Fringe", tag: "Signal", effects: { vignette: 14, blur: 0, grain: 0, glow: 24, chromatic: 62, motion: "none", preset: "Anamorphic Fringe" } },
+  { name: "Broadcast Sharpness", tag: "Signal", effects: { vignette: 12, blur: 0, grain: 6, glow: 8, chromatic: 0, clarity: 42, motion: "none", preset: "Broadcast Sharpness" } },
+  { name: "Shallow Depth Blur", tag: "Lens", effects: { vignette: 24, blur: 2.8, grain: 10, glow: 34, chromatic: 0, motion: "none", preset: "Shallow Depth Blur" } },
+  { name: "Anamorphic Bloom", tag: "Lens", effects: { vignette: 40, blur: 1.2, grain: 6, glow: 56, chromatic: 6, motion: "none", preset: "Anamorphic Bloom" } },
+  { name: "Tilt-Shift Miniature", tag: "Lens", effects: { vignette: 36, blur: 1.2, grain: 0, glow: 16, chromatic: 12, motion: "none", preset: "Tilt-Shift Miniature" } },
+  { name: "Wide Lens Vignette", tag: "Lens", effects: { vignette: 76, blur: 0.3, grain: 12, glow: 18, chromatic: 22, motion: "none", preset: "Wide Lens Vignette" } },
   { name: "Cinema Vignette", tag: "Cinema", effects: { vignette: 58, blur: 0, grain: 24, glow: 12, chromatic: 0, motion: "none", preset: "Cinema Vignette" } },
-  { name: "Halation Bloom", tag: "Cinema", effects: { vignette: 36, blur: 0.2, grain: 32, glow: 74, chromatic: 18, motion: "none", preset: "Halation Bloom" } },
-  { name: "Noir 35mm", tag: "Cinema", effects: { vignette: 66, blur: 0, grain: 54, glow: 8, chromatic: 0, motion: "none", preset: "Noir 35mm" } },
-  { name: "Thriller Cold", tag: "Cinema", effects: { vignette: 52, blur: 0.1, grain: 28, glow: 14, chromatic: 20, motion: "none", preset: "Thriller Cold" } },
-  { name: "Portrait Soft", tag: "Beauty", effects: { vignette: 16, blur: 0, grain: 0, glow: 36, chromatic: 0, skinSmooth: 55, motion: "none", preset: "Portrait Soft" } },
-  { name: "Angelic Retouch", tag: "Beauty", effects: { vignette: 12, blur: 0, grain: 0, glow: 52, chromatic: 4, skinSmooth: 80, motion: "none", preset: "Angelic Retouch" } }
+  { name: "35mm Halation", tag: "Cinema", effects: { vignette: 36, blur: 0.2, grain: 32, glow: 68, chromatic: 16, motion: "none", preset: "35mm Halation" } },
+  { name: "Noir 35mm", tag: "Cinema", effects: { vignette: 66, blur: 0, grain: 54, glow: 8, chromatic: 0, clarity: 24, motion: "none", preset: "Noir 35mm" } },
+  { name: "Cool Tungsten Matte", tag: "Cinema", effects: { vignette: 48, blur: 0.1, grain: 24, glow: 12, chromatic: 12, fade: 26, motion: "none", preset: "Cool Tungsten Matte" } },
+  { name: "Portrait Soft Key", tag: "Portrait", effects: { vignette: 16, blur: 0, grain: 0, glow: 32, chromatic: 0, skinSmooth: 50, motion: "none", preset: "Portrait Soft Key" } },
+  { name: "Studio Diffusion", tag: "Portrait", effects: { vignette: 12, blur: 0, grain: 0, glow: 46, chromatic: 0, skinSmooth: 74, motion: "none", preset: "Studio Diffusion" } }
 ];
 
 export function evaluateEffectMotion(
@@ -490,15 +491,15 @@ export const CAPCUT_FILTERS: CapCutFilterDef[] = [
   { name: "Teal & Orange", category: "Cinema", swatch: "#0d9488" },
   { name: "Bleach Bypass", category: "Cinema", swatch: "#94a3b8" },
   { name: "Desert Sand", category: "Cinema", swatch: "#c2955d" },
-  { name: "Kodak Portra", category: "Portrait", swatch: "#e8a87c" },
-  { name: "Crisp Pastel", category: "Portrait", swatch: "#f9a8d4" },
-  { name: "Paris Cream", category: "Portrait", swatch: "#f3e2c7" },
-  { name: "Golden Hour", category: "Portrait", swatch: "#f59e0b" },
+  { name: "Kodak Portra", category: "Portrait", swatch: "#c8956c" },
+  { name: "Warm Ivory", category: "Portrait", swatch: "#d6c5b3" },
+  { name: "Paris Cream", category: "Portrait", swatch: "#e2d4be" },
+  { name: "Golden Hour", category: "Portrait", swatch: "#d97706" },
   { name: "Documentary Matte", category: "Vintage", swatch: "#8b7d6b" },
-  { name: "Vintage 1978", category: "Vintage", swatch: "#b45309" },
-  { name: "Fuji Velvia", category: "Vivid", swatch: "#10b981" },
-  { name: "Cyberpunk Neon", category: "Vivid", swatch: "#a855f7" },
-  { name: "Sunset Glow", category: "Vivid", swatch: "#f97316" },
+  { name: "Vintage 1978", category: "Vintage", swatch: "#a16207" },
+  { name: "Fuji Velvia", category: "Vivid", swatch: "#15803d" },
+  { name: "Studio Cobalt", category: "Vivid", swatch: "#2563eb" },
+  { name: "Amber Dusk", category: "Vivid", swatch: "#c2410c" },
   { name: "Emerald Forest", category: "Vivid", swatch: "#059669" },
   { name: "Moody Dark", category: "Moody", swatch: "#334155" },
   { name: "Tokyo Night", category: "Moody", swatch: "#3b82f6" },
@@ -683,11 +684,11 @@ export type CapCutCaptionStyleDef = {
 };
 
 export const CAPCUT_CAPTION_STYLES: CapCutCaptionStyleDef[] = [
-  { id: "hormozi-pop", label: "DRIX Bold Pop", desc: "Bold word-pop yellow/white", fontFamily: "'Montserrat', sans-serif", textColor: "#ffffff", highlightColor: "#facc15", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
-  { id: "mrbeast-punch", label: "DRIX Impact", desc: "Thick outline creator impact", fontFamily: "'Bebas Neue', sans-serif", textColor: "#ffffff", highlightColor: "#38bdf8", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
-  { id: "karaoke-neon", label: "DRIX Neon Glow", desc: "Glowing cyan active word", fontFamily: "'Syne', sans-serif", textColor: "#e2e8f0", highlightColor: "#22d3ee", bgColor: "rgba(9,12,20,0.58)", strokeColor: "#0891b2", uppercase: true, karaoke: true },
-  { id: "highlight-pill", label: "Highlight Pill", desc: "Active word highlight pill", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "rgba(0,0,0,0.65)", strokeColor: "transparent", uppercase: false, karaoke: true },
-  { id: "comic-bounce", label: "Studio Pop", desc: "High-energy creator yellow", fontFamily: "'Montserrat', sans-serif", textColor: "#fef08a", highlightColor: "#fb7185", bgColor: "transparent", strokeColor: "#111827", uppercase: true, karaoke: true },
+  { id: "hormozi-pop", label: "DRIX Bold Pop", desc: "Bold word-pop amber/white", fontFamily: "'Montserrat', sans-serif", textColor: "#ffffff", highlightColor: "#eab308", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
+  { id: "mrbeast-punch", label: "DRIX Impact", desc: "Thick outline condensed display", fontFamily: "'Bebas Neue', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
+  { id: "karaoke-neon", label: "DRIX Broadcast Slate", desc: "Crisp broadcast dark slate bar", fontFamily: "'Space Grotesk', sans-serif", textColor: "#f1f5f9", highlightColor: "#ed1c2b", bgColor: "rgba(9,10,13,0.78)", strokeColor: "#000000", uppercase: true, karaoke: true },
+  { id: "highlight-pill", label: "Highlight Pill", desc: "Active word crimson badge", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "rgba(0,0,0,0.68)", strokeColor: "transparent", uppercase: false, karaoke: true },
+  { id: "comic-bounce", label: "High-Contrast", desc: "High-visibility studio caption", fontFamily: "'Montserrat', sans-serif", textColor: "#f8fafc", highlightColor: "#d97706", bgColor: "transparent", strokeColor: "#090a0d", uppercase: true, karaoke: true },
   { id: "classic-box", label: "Classic Box", desc: "Clean broadcast dark box", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ffffff", bgColor: "rgba(0,0,0,0.82)", strokeColor: "transparent", uppercase: false, karaoke: false },
   { id: "minimal-clean", label: "Minimal Drop", desc: "Subtle shadow sans captions", fontFamily: "'Space Grotesk', sans-serif", textColor: "#ffffff", highlightColor: "#93c5fd", bgColor: "transparent", strokeColor: "rgba(0,0,0,0.85)", uppercase: false, karaoke: true },
   { id: "netflix-sub", label: "Cinema Sub", desc: "Film subtitle soft yellow", fontFamily: "'Inter', sans-serif", textColor: "#f8fafc", highlightColor: "#fde047", bgColor: "transparent", strokeColor: "#000000", uppercase: false, karaoke: false },
@@ -730,13 +731,14 @@ export function splitCaptionsIntoViralChunks(cues: CaptionCue[], maxWordsPerCue 
   return result;
 }
 
-// ── 7. 36 CAPCUT STICKERS & CREATOR BADGES ─────────────────────────────────
-export type StickerCategory = "Social & CTA" | "Reactions" | "Vlog & REC" | "Badges";
+// ── 7. 36 BROADCAST VECTOR OVERLAYS & STUDIO BADGES (ZERO EMOJIS) ──────────
+export type StickerCategory = "Social & CTA" | "Broadcast & REC" | "Motion Callouts" | "Badges & Marks";
 
 export type CapCutStickerDef = {
   id: string;
   label: string;
   category: StickerCategory;
+  iconKind: StickerIconKind;
   glyph: string;
   badgeText?: string;
   bgColor?: string;
@@ -745,50 +747,229 @@ export type CapCutStickerDef = {
 };
 
 export const CAPCUT_STICKERS: CapCutStickerDef[] = [
-  // Social & CTA (10)
-  { id: "stk-subscribe", label: "Subscribe", category: "Social & CTA", glyph: "▶", badgeText: "SUBSCRIBE", bgColor: "#dc2626", textColor: "#ffffff", defaultAnimation: "pulse" },
-  { id: "stk-like", label: "Like", category: "Social & CTA", glyph: "👍", badgeText: "LIKE", bgColor: "#2563eb", textColor: "#ffffff", defaultAnimation: "bounce" },
-  { id: "stk-follow", label: "Follow", category: "Social & CTA", glyph: "+", badgeText: "FOLLOW", bgColor: "#e11d48", textColor: "#ffffff", defaultAnimation: "pop" },
-  { id: "stk-bell", label: "Notify Bell", category: "Social & CTA", glyph: "🔔", badgeText: "TURN ON", bgColor: "#f59e0b", textColor: "#111827", defaultAnimation: "wiggle" },
-  { id: "stk-link-bio", label: "Link in Bio", category: "Social & CTA", glyph: "🔗", badgeText: "LINK IN BIO", bgColor: "#111827", textColor: "#ffffff", defaultAnimation: "pop" },
-  { id: "stk-watch-end", label: "Watch Till End", category: "Social & CTA", glyph: "👀", badgeText: "WAIT FOR IT", bgColor: "#facc15", textColor: "#111827", defaultAnimation: "pulse" },
-  { id: "stk-new-vid", label: "New Video", category: "Social & CTA", glyph: "🎬", badgeText: "NEW VIDEO", bgColor: "#7c3aed", textColor: "#ffffff", defaultAnimation: "pop" },
-  { id: "stk-share", label: "Share", category: "Social & CTA", glyph: "↗", badgeText: "SHARE", bgColor: "#0ea5e9", textColor: "#ffffff", defaultAnimation: "bounce" },
-  { id: "stk-comment", label: "Comment", category: "Social & CTA", glyph: "💬", badgeText: "COMMENT", bgColor: "#10b981", textColor: "#ffffff", defaultAnimation: "pop" },
-  { id: "stk-verified", label: "Verified", category: "Social & CTA", glyph: "✓", badgeText: "VERIFIED", bgColor: "#1d9bf0", textColor: "#ffffff", defaultAnimation: "pop" },
+  // Social & CTA (10) — Crisp broadcast pills with geometric vector icons
+  { id: "stk-subscribe", label: "Subscribe", category: "Social & CTA", iconKind: "play", glyph: "", badgeText: "SUBSCRIBE", bgColor: "#c91522", textColor: "#ffffff", defaultAnimation: "pulse" },
+  { id: "stk-like", label: "Like", category: "Social & CTA", iconKind: "thumbs-up", glyph: "", badgeText: "LIKE", bgColor: "#171a20", textColor: "#f5f6f8", defaultAnimation: "bounce" },
+  { id: "stk-follow", label: "Follow", category: "Social & CTA", iconKind: "plus", glyph: "", badgeText: "FOLLOW", bgColor: "#f5f6f8", textColor: "#101216", defaultAnimation: "pop" },
+  { id: "stk-bell", label: "Notifications", category: "Social & CTA", iconKind: "bell", glyph: "", badgeText: "TURN ON", bgColor: "#171a20", textColor: "#f5f6f8", defaultAnimation: "wiggle" },
+  { id: "stk-link-bio", label: "Link in Bio", category: "Social & CTA", iconKind: "link", glyph: "", badgeText: "LINK IN BIO", bgColor: "#101216", textColor: "#f5f6f8", defaultAnimation: "pop" },
+  { id: "stk-watch-end", label: "Watch Full", category: "Social & CTA", iconKind: "eye", glyph: "", badgeText: "WATCH FULL", bgColor: "#171a20", textColor: "#f5f6f8", defaultAnimation: "pulse" },
+  { id: "stk-new-vid", label: "New Episode", category: "Social & CTA", iconKind: "clapper", glyph: "", badgeText: "NEW EPISODE", bgColor: "#c91522", textColor: "#ffffff", defaultAnimation: "pop" },
+  { id: "stk-share", label: "Share", category: "Social & CTA", iconKind: "share", glyph: "", badgeText: "SHARE", bgColor: "#171a20", textColor: "#f5f6f8", defaultAnimation: "bounce" },
+  { id: "stk-comment", label: "Comment", category: "Social & CTA", iconKind: "message", glyph: "", badgeText: "COMMENT", bgColor: "#171a20", textColor: "#f5f6f8", defaultAnimation: "pop" },
+  { id: "stk-verified", label: "Verified", category: "Social & CTA", iconKind: "check-badge", glyph: "", badgeText: "VERIFIED", bgColor: "#1d4ed8", textColor: "#ffffff", defaultAnimation: "pop" },
 
-  // Reactions (10)
-  { id: "stk-fire", label: "Fire", category: "Reactions", glyph: "🔥", defaultAnimation: "pulse" },
-  { id: "stk-sparkle", label: "Sparkles", category: "Reactions", glyph: "✨", defaultAnimation: "pulse" },
-  { id: "stk-boom", label: "Boom", category: "Reactions", glyph: "💥", defaultAnimation: "pop" },
-  { id: "stk-100", label: "100%", category: "Reactions", glyph: "💯", defaultAnimation: "bounce" },
-  { id: "stk-crown", label: "Crown", category: "Reactions", glyph: "👑", defaultAnimation: "wiggle" },
-  { id: "stk-mindblown", label: "Mind Blown", category: "Reactions", glyph: "🤯", defaultAnimation: "pop" },
-  { id: "stk-lightning", label: "Zap", category: "Reactions", glyph: "⚡", defaultAnimation: "pulse" },
-  { id: "stk-star", label: "Gold Star", category: "Reactions", glyph: "⭐", defaultAnimation: "spin" },
-  { id: "stk-heart", label: "Heart", category: "Reactions", glyph: "❤️", defaultAnimation: "pulse" },
-  { id: "stk-clap", label: "Applause", category: "Reactions", glyph: "👏", defaultAnimation: "bounce" },
+  // Broadcast & REC (10) — Authentic camera viewfinder & studio bugs
+  { id: "stk-rec", label: "REC Indicator", category: "Broadcast & REC", iconKind: "rec-dot", glyph: "", badgeText: "REC", bgColor: "rgba(9,10,13,0.86)", textColor: "#ed1c2b", defaultAnimation: "pulse" },
+  { id: "stk-live", label: "ON AIR Bug", category: "Broadcast & REC", iconKind: "radio", glyph: "", badgeText: "ON AIR", bgColor: "#c91522", textColor: "#ffffff", defaultAnimation: "pulse" },
+  { id: "stk-play", label: "PLAY Deck", category: "Broadcast & REC", iconKind: "play", glyph: "", badgeText: "PLAY", bgColor: "rgba(9,10,13,0.86)", textColor: "#f5f6f8", defaultAnimation: "none" },
+  { id: "stk-pov", label: "CAM A · 24FPS", category: "Broadcast & REC", iconKind: "camera", glyph: "", badgeText: "CAM A · 24FPS", bgColor: "rgba(9,10,13,0.86)", textColor: "#f5f6f8", defaultAnimation: "none" },
+  { id: "stk-bts", label: "Behind Scenes", category: "Broadcast & REC", iconKind: "film", glyph: "", badgeText: "BEHIND THE SCENES", bgColor: "#14171d", textColor: "#f5f6f8", defaultAnimation: "none" },
+  { id: "stk-part2", label: "Part 02 Tag", category: "Broadcast & REC", iconKind: "fast-forward", glyph: "", badgeText: "PART 02", bgColor: "#14171d", textColor: "#f5f6f8", defaultAnimation: "pop" },
+  { id: "stk-sound-on", label: "Sound On", category: "Broadcast & REC", iconKind: "volume", glyph: "", badgeText: "SOUND ON", bgColor: "#14171d", textColor: "#f5f6f8", defaultAnimation: "wiggle" },
+  { id: "stk-countdown", label: "Timecode Stamp", category: "Broadcast & REC", iconKind: "clock", glyph: "", badgeText: "00:03:00", bgColor: "#c91522", textColor: "#ffffff", defaultAnimation: "pulse" },
+  { id: "stk-4k-uhd", label: "4K UHD Stamp", category: "Broadcast & REC", iconKind: "frame-corners", glyph: "", badgeText: "4K UHD", bgColor: "rgba(9,10,13,0.86)", textColor: "#f5f6f8", defaultAnimation: "none" },
+  { id: "stk-mic-live", label: "Studio Audio", category: "Broadcast & REC", iconKind: "mic", glyph: "", badgeText: "STUDIO AUDIO", bgColor: "#14171d", textColor: "#f5f6f8", defaultAnimation: "none" },
 
-  // Vlog & REC (8)
-  { id: "stk-rec", label: "REC Dot", category: "Vlog & REC", glyph: "●", badgeText: "REC", bgColor: "rgba(0,0,0,0.72)", textColor: "#ef4444", defaultAnimation: "pulse" },
-  { id: "stk-live", label: "LIVE Pill", category: "Vlog & REC", glyph: "●", badgeText: "LIVE", bgColor: "#ed1c2b", textColor: "#ffffff", defaultAnimation: "pulse" },
-  { id: "stk-play", label: "PLAY VCR", category: "Vlog & REC", glyph: "▶", badgeText: "PLAY", bgColor: "rgba(0,0,0,0.7)", textColor: "#4ade80", defaultAnimation: "none" },
-  { id: "stk-pov", label: "POV Tag", category: "Vlog & REC", glyph: "🎥", badgeText: "POV:", bgColor: "#ffffff", textColor: "#0f172a", defaultAnimation: "pop" },
-  { id: "stk-bts", label: "BTS Tag", category: "Vlog & REC", glyph: "🎞️", badgeText: "BEHIND THE SCENES", bgColor: "#18181b", textColor: "#f8fafc", defaultAnimation: "none" },
-  { id: "stk-part2", label: "Part 2", category: "Vlog & REC", glyph: "⏩", badgeText: "PART 2", bgColor: "#f97316", textColor: "#ffffff", defaultAnimation: "pop" },
-  { id: "stk-sound-on", label: "Sound On", category: "Vlog & REC", glyph: "🔊", badgeText: "SOUND ON", bgColor: "#111827", textColor: "#38bdf8", defaultAnimation: "wiggle" },
-  { id: "stk-countdown", label: "3-2-1", category: "Vlog & REC", glyph: "⏱️", badgeText: "3 · 2 · 1", bgColor: "#ef4444", textColor: "#ffffff", defaultAnimation: "pulse" },
+  // Motion Callouts (8) — Standalone vector shapes & markers (no emojis)
+  { id: "stk-arrow-r", label: "Pointer Right", category: "Motion Callouts", iconKind: "arrow-right", glyph: "", textColor: "#f5f6f8", defaultAnimation: "bounce" },
+  { id: "stk-arrow-down", label: "Pointer Down", category: "Motion Callouts", iconKind: "arrow-down", glyph: "", textColor: "#ed1c2b", defaultAnimation: "bounce" },
+  { id: "stk-crosshair", label: "Focus Target", category: "Motion Callouts", iconKind: "crosshair", glyph: "", textColor: "#f5f6f8", defaultAnimation: "pulse" },
+  { id: "stk-frame-corners", label: "Viewfinder", category: "Motion Callouts", iconKind: "frame-corners", glyph: "", textColor: "#f5f6f8", defaultAnimation: "none" },
+  { id: "stk-waveform", label: "Audio Bars", category: "Motion Callouts", iconKind: "waveform", glyph: "", textColor: "#ed1c2b", defaultAnimation: "pulse" },
+  { id: "stk-check", label: "Approved Mark", category: "Motion Callouts", iconKind: "check", glyph: "", textColor: "#22c55e", defaultAnimation: "pop" },
+  { id: "stk-cross", label: "Reject Mark", category: "Motion Callouts", iconKind: "cross", glyph: "", textColor: "#ed1c2b", defaultAnimation: "wiggle" },
+  { id: "stk-star", label: "Rating Star", category: "Motion Callouts", iconKind: "star", glyph: "", textColor: "#e5b84b", defaultAnimation: "spin" },
 
-  // Badges & Arrows (8)
-  { id: "stk-arrow-r", label: "Arrow Right", category: "Badges", glyph: "➜", textColor: "#facc15", defaultAnimation: "bounce" },
-  { id: "stk-arrow-down", label: "Arrow Down", category: "Badges", glyph: "⬇", textColor: "#ef4444", defaultAnimation: "bounce" },
-  { id: "stk-check", label: "Checkmark", category: "Badges", glyph: "✅", defaultAnimation: "pop" },
-  { id: "stk-cross", label: "Wrong X", category: "Badges", glyph: "❌", defaultAnimation: "wiggle" },
-  { id: "stk-sale", label: "Hot Drop", category: "Badges", glyph: "🏷️", badgeText: "NEW DROP", bgColor: "#ef4444", textColor: "#ffffff", defaultAnimation: "wiggle" },
-  { id: "stk-tip", label: "Pro Tip", category: "Badges", glyph: "💡", badgeText: "PRO TIP", bgColor: "#eab308", textColor: "#111827", defaultAnimation: "pop" },
-  { id: "stk-warning", label: "Alert", category: "Badges", glyph: "⚠️", badgeText: "WATCH OUT", bgColor: "#f59e0b", textColor: "#111827", defaultAnimation: "wiggle" },
-  { id: "stk-trophy", label: "Winner", category: "Badges", glyph: "🏆", defaultAnimation: "bounce" }
+  // Badges & Marks (8) — Clean broadcast badges
+  { id: "stk-sale", label: "New Release", category: "Badges & Marks", iconKind: "tag", glyph: "", badgeText: "NEW RELEASE", bgColor: "#c91522", textColor: "#ffffff", defaultAnimation: "pop" },
+  { id: "stk-tip", label: "Studio Note", category: "Badges & Marks", iconKind: "info", glyph: "", badgeText: "STUDIO NOTE", bgColor: "#f5f6f8", textColor: "#101216", defaultAnimation: "pop" },
+  { id: "stk-warning", label: "Notice", category: "Badges & Marks", iconKind: "alert", glyph: "", badgeText: "NOTICE", bgColor: "#b45309", textColor: "#ffffff", defaultAnimation: "wiggle" },
+  { id: "stk-trophy", label: "Featured", category: "Badges & Marks", iconKind: "award", glyph: "", badgeText: "FEATURED", bgColor: "#14171d", textColor: "#e5b84b", defaultAnimation: "pop" },
+  { id: "stk-bookmark", label: "Save Bookmark", category: "Badges & Marks", iconKind: "bookmark", glyph: "", badgeText: "SAVE THIS", bgColor: "#14171d", textColor: "#f5f6f8", defaultAnimation: "pop" },
+  { id: "stk-shield", label: "Official Seal", category: "Badges & Marks", iconKind: "shield", glyph: "", badgeText: "OFFICIAL", bgColor: "#14171d", textColor: "#f5f6f8", defaultAnimation: "pop" },
+  { id: "stk-chapter", label: "Chapter Tag", category: "Badges & Marks", iconKind: "layers", glyph: "", badgeText: "CHAPTER 01", bgColor: "#14171d", textColor: "#f5f6f8", defaultAnimation: "none" },
+  { id: "stk-exclusive", label: "Exclusive", category: "Badges & Marks", iconKind: "diamond", glyph: "", badgeText: "EXCLUSIVE", bgColor: "#c91522", textColor: "#ffffff", defaultAnimation: "pop" }
 ];
+
+export function resolveStickerIconKind(stickerId?: string, iconKind?: StickerIconKind): StickerIconKind {
+  if (iconKind) return iconKind;
+  const found = CAPCUT_STICKERS.find(s => s.id === stickerId);
+  return found?.iconKind ?? "play";
+}
+
+/** Draws crisp vector broadcast icons onto a 2D Canvas for exported videos (zero emojis). */
+export function drawStickerIconToCanvas(
+  ctx: CanvasRenderingContext2D,
+  kind: StickerIconKind,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string
+) {
+  const s = size / 24;
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(s, s);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  switch (kind) {
+    case "play":
+      ctx.beginPath();
+      ctx.moveTo(6, 4);
+      ctx.lineTo(20, 12);
+      ctx.lineTo(6, 20);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case "rec-dot":
+      ctx.beginPath();
+      ctx.arc(12, 12, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case "plus":
+      ctx.beginPath();
+      ctx.moveTo(12, 5);
+      ctx.lineTo(12, 19);
+      ctx.moveTo(5, 12);
+      ctx.lineTo(19, 12);
+      ctx.stroke();
+      break;
+    case "arrow-right":
+      ctx.beginPath();
+      ctx.moveTo(4, 12);
+      ctx.lineTo(20, 12);
+      ctx.moveTo(14, 6);
+      ctx.lineTo(20, 12);
+      ctx.lineTo(14, 18);
+      ctx.stroke();
+      break;
+    case "arrow-down":
+      ctx.beginPath();
+      ctx.moveTo(12, 4);
+      ctx.lineTo(12, 20);
+      ctx.moveTo(6, 14);
+      ctx.lineTo(12, 20);
+      ctx.lineTo(18, 14);
+      ctx.stroke();
+      break;
+    case "check":
+    case "check-badge":
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(8, 12.4);
+      ctx.lineTo(10.8, 15.2);
+      ctx.lineTo(16.4, 9.2);
+      ctx.stroke();
+      break;
+    case "cross":
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(9, 9);
+      ctx.lineTo(15, 15);
+      ctx.moveTo(15, 9);
+      ctx.lineTo(9, 15);
+      ctx.stroke();
+      break;
+    case "crosshair":
+      ctx.beginPath();
+      ctx.arc(12, 12, 7, 0, Math.PI * 2);
+      ctx.moveTo(12, 2);
+      ctx.lineTo(12, 6);
+      ctx.moveTo(12, 18);
+      ctx.lineTo(12, 22);
+      ctx.moveTo(2, 12);
+      ctx.lineTo(6, 12);
+      ctx.moveTo(18, 12);
+      ctx.lineTo(22, 12);
+      ctx.stroke();
+      break;
+    case "frame-corners":
+      ctx.beginPath();
+      ctx.moveTo(4, 9); ctx.lineTo(4, 4); ctx.lineTo(9, 4);
+      ctx.moveTo(20, 9); ctx.lineTo(20, 4); ctx.lineTo(15, 4);
+      ctx.moveTo(4, 15); ctx.lineTo(4, 20); ctx.lineTo(9, 20);
+      ctx.moveTo(20, 15); ctx.lineTo(20, 20); ctx.lineTo(15, 20);
+      ctx.stroke();
+      break;
+    case "waveform":
+      ctx.beginPath();
+      ctx.moveTo(4, 10); ctx.lineTo(4, 14);
+      ctx.moveTo(8, 7); ctx.lineTo(8, 17);
+      ctx.moveTo(12, 4); ctx.lineTo(12, 20);
+      ctx.moveTo(16, 7); ctx.lineTo(16, 17);
+      ctx.moveTo(20, 10); ctx.lineTo(20, 14);
+      ctx.stroke();
+      break;
+    case "star":
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = i % 2 === 0 ? 9.5 : 4.2;
+        const x = 12 + Math.cos(a) * r;
+        const y = 12 + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case "diamond":
+      ctx.beginPath();
+      ctx.moveTo(12, 3);
+      ctx.lineTo(21, 12);
+      ctx.lineTo(12, 21);
+      ctx.lineTo(3, 12);
+      ctx.closePath();
+      ctx.stroke();
+      break;
+    case "alert":
+      ctx.beginPath();
+      ctx.moveTo(12, 3);
+      ctx.lineTo(21, 20);
+      ctx.lineTo(3, 20);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(12, 9.5);
+      ctx.lineTo(12, 14);
+      ctx.stroke();
+      break;
+    case "clock":
+      ctx.beginPath();
+      ctx.arc(12, 12, 9.2, 0, Math.PI * 2);
+      ctx.moveTo(12, 6.5);
+      ctx.lineTo(12, 12);
+      ctx.lineTo(16, 14);
+      ctx.stroke();
+      break;
+    case "fast-forward":
+      ctx.beginPath();
+      ctx.moveTo(4, 5); ctx.lineTo(13, 12); ctx.lineTo(4, 19); ctx.closePath();
+      ctx.moveTo(12, 5); ctx.lineTo(21, 12); ctx.lineTo(12, 19); ctx.closePath();
+      ctx.fill();
+      break;
+    default:
+      // Clean circular geometric studio mark for remaining icon kinds
+      ctx.beginPath();
+      ctx.arc(12, 12, 8.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12, 12, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+  }
+
+  ctx.restore();
+}
 
 export function evaluateStickerAnimation(
   anim: StickerLayer["animation"],

@@ -65,7 +65,7 @@ export default async function CompleteHelpGuidePage() {
   const { user, displayName } = await requireStudioUser();
   return <StudioShell userEmail={user.email ?? ""} displayName={displayName} sectionTitle="Complete Help Centre" sectionSubtitle="Extended operating manual and production reference">
     <article className="mx-auto max-w-5xl space-y-8">
-      <header className="rounded-xl border border-[#52232b] bg-gradient-to-br from-[#25151a] via-[#17191f] to-[#111318] p-7 sm:p-10">
+      <header className="rounded-xl border border-[#2a2f39] bg-[#14171d] p-7 sm:p-10">
         <p className="text-xs font-bold uppercase tracking-[.22em] text-[#f04452]">DRIX STUDIO · CREATOR FIELD MANUAL</p>
         <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Make the work. Protect the work. Deliver with confidence.</h2>
         <p className="mt-4 max-w-3xl text-sm leading-7 text-[#b8bdc7]">An extended guide to account safety, media organisation, editing, recording, mixing, mastering, publishing, collaboration and support. Feature availability can vary by release and configuration; always verify the controls shown in your installed version.</p>

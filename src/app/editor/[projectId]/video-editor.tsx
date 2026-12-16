@@ -8,7 +8,6 @@ import {
   AudioLines,
   Bookmark,
   Camera,
-  Captions,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -19,7 +18,6 @@ import {
   Flag,
   Grid2x2,
   Image as ImageIcon,
-  Layers,
   List,
   Lock,
   Magnet,
@@ -37,8 +35,6 @@ import {
   Search,
   SkipBack,
   SkipForward,
-  Sliders,
-  Sparkles,
   Square,
   Trash2,
   Type,
@@ -48,7 +44,6 @@ import {
   Video,
   Volume2,
   VolumeX,
-  Wand2,
   ZoomIn,
   ZoomOut
 } from "lucide-react";
@@ -1078,6 +1073,7 @@ export function VideoEditor({
       stickerId: def.id,
       label: def.label,
       glyph: def.glyph,
+      iconKind: def.iconKind,
       badgeText: def.badgeText,
       bgColor: def.bgColor,
       textColor: def.textColor,
@@ -3025,13 +3021,13 @@ export function VideoEditor({
         {/* Left: Adobe Bin + CapCut & Canva Creative Drawer */}
         <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded ? "hidden" : ""}`}>
           <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2">
-            <div className="flex items-center gap-2 overflow-x-auto text-[10.5px]">
+            <div className="flex items-center gap-2 overflow-x-auto text-[11px]">
               {(
                 [
                   { id: "media", label: "Media" },
                   { id: "templates", label: "Templates" },
                   { id: "text", label: "Text" },
-                  { id: "stickers", label: "Stickers" },
+                  { id: "stickers", label: "Overlays" },
                   { id: "effects", label: "Effects" },
                   { id: "transitions", label: "Trans" },
                   { id: "canvas", label: "Canvas" }
@@ -3043,8 +3039,8 @@ export function VideoEditor({
                   onClick={() => setBinSection(sec.id)}
                   className={`h-7 shrink-0 cursor-pointer px-1 font-medium ${
                     binSection === sec.id
-                      ? "border-b-2 border-[#2d8cff] text-[#efefef]"
-                      : "text-[#808080] hover:text-[#cfcfcf]"
+                      ? "border-b-2 border-[#ed1c2b] text-[#f2f4f8]"
+                      : "text-[#8a92a1] hover:text-[#d5dce8]"
                   }`}
                 >
                   {sec.label}
@@ -3390,9 +3386,9 @@ export function VideoEditor({
                     preset: { text: "AUTUMN EDITION", style: "outline" as const, y: 46, fontSize: 32, fontFamily: "'Playfair Display', serif", textEffect: "hollow" as const, uppercase: true, color: "#FFFFFF", bgColor: "#000000", bgOpacity: 0, strokeColor: "#FFFFFF", strokeWidth: 2, animation: "fade" as const }
                   },
                   {
-                    label: "Neon Studio Drop",
-                    sub: "Syne luminous club glow",
-                    preset: { text: "LIVE TONIGHT", style: "title" as const, y: 28, fontSize: 28, fontFamily: "'Syne', sans-serif", textEffect: "neon" as const, uppercase: true, color: "#FFFFFF", bgColor: "#EC4899", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
+                    label: "Broadcast Studio Title",
+                    sub: "Syne crisp studio broadcast headline",
+                    preset: { text: "LIVE TONIGHT", style: "title" as const, y: 28, fontSize: 28, fontFamily: "'Syne', sans-serif", textEffect: "lift" as const, uppercase: true, color: "#FFFFFF", bgColor: "#ED1C2B", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
                   },
                   {
                     label: "Echo Kinetic Callout",
@@ -3763,7 +3759,7 @@ export function VideoEditor({
                 <Grid2x2 className="h-3 w-3" />
               </button>
             </div>
-            <span className="font-mono text-[9px] text-[#666666]">Double-click to insert</span>
+            <span className="text-[10px] text-[#7a8290]">Double-click to insert</span>
           </div>
         </aside>
 
@@ -3771,11 +3767,11 @@ export function VideoEditor({
         <section className="flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d]">
           <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2.5 text-[11px]">
             <div className="flex items-center gap-3 truncate">
-              <span className="flex h-7 items-center border-b-2 border-[#2d8cff] font-medium text-[#efefef]">
+              <span className="flex h-7 items-center border-b-2 border-[#ed1c2b] font-medium text-[#efefef]">
                 Program: {projectName}
               </span>
               {selected && (
-                <span className="hidden truncate font-mono text-[10px] text-[#7a7a7a] sm:inline">
+                <span className="hidden truncate text-[10px] text-[#8a92a1] sm:inline">
                   {selected.name}
                 </span>
               )}
@@ -4440,7 +4436,7 @@ export function VideoEditor({
 
         {/* Right: Clean Text-Tabbed Precision Inspector */}
         <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded ? "hidden" : ""}`}>
-          <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-b border-[#2a2a2a] bg-[#212121] px-2 text-[10.5px]">
+          <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-b border-[#2a2a2a] bg-[#212121] px-2 text-[11px]">
             {(
               [
                 { id: "video", label: "Effects" },
@@ -4459,8 +4455,8 @@ export function VideoEditor({
                 onClick={() => setInspectorTab(t.id)}
                 className={`h-7 shrink-0 px-1.5 font-medium cursor-pointer ${
                   inspectorTab === t.id
-                    ? "border-b-2 border-[#2d8cff] text-[#f0f0f0]"
-                    : "text-[#808080] hover:text-[#d0d0d0]"
+                    ? "border-b-2 border-[#ed1c2b] text-[#f2f4f8]"
+                    : "text-[#8a92a1] hover:text-[#d5dce8]"
                 }`}
               >
                 {t.label}
@@ -6245,7 +6241,7 @@ export function VideoEditor({
                       onClick={() => void runSilenceAnalysis()}
                       className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-[#333333] bg-[#272e3c] text-[12px] font-medium text-white hover:border-[#555555] disabled:opacity-45 cursor-pointer"
                     >
-                      <Wand2 className="h-3.5 w-3.5" />
+                      <Scissors className="h-3.5 w-3.5" />
                       {analyzingAudio ? "Analyzing audio…" : "Analyze selected clip"}
                     </button>
 
@@ -6519,9 +6515,9 @@ export function VideoEditor({
                     type="button"
                     disabled={!selected || sceneScanBusy}
                     onClick={() => void analyzeSelectedScenes()}
-                    className="flex h-9 w-full items-center justify-center gap-2 rounded border border-[#3978b7] bg-[#17395b] text-[11.5px] font-semibold text-white hover:bg-[#204b75] disabled:opacity-40"
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded border border-[#ed1c2b]/40 bg-[#c91522] text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Film className="h-3.5 w-3.5" />
                     {sceneScanBusy ? "Analyzing frames…" : "Analyze selected clip"}
                   </button>
                   {sceneScanError && <p role="alert" className="text-[11px] text-[#f0a5a5]">{sceneScanError}</p>}

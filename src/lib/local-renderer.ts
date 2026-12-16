@@ -30,12 +30,14 @@ import {
   CAPCUT_CAPTION_STYLES,
   applyCanvasMaskPath,
   connectVoiceEffectChain,
+  drawStickerIconToCanvas,
   evaluateClipAnimationState,
   evaluateEffectMotion,
   evaluateKeyframeTrack,
   evaluateStickerAnimation,
   evaluateTransitionState,
-  getActiveCaptionWordIndex
+  getActiveCaptionWordIndex,
+  resolveStickerIconKind
 } from "./capcut-engine";
 
 export type RenderableClip = {
@@ -588,38 +590,43 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Animated CapCut Stickers baked into exported frames
+    // Vector Broadcast Overlays & Callouts baked into exported frames (zero emojis)
     for (const stk of stickers) {
       if (currentSeqSec < stk.startTime || currentSeqSec > stk.endTime) continue;
       const anim = evaluateStickerAnimation(stk.animation, Math.max(0, currentSeqSec - stk.startTime));
       const sx = (width * stk.x) / 100;
       const sy = (height * stk.y) / 100 + anim.dyPx * (height / 720);
       const scale = ((stk.scale || 100) / 100) * anim.scale * (width / 720);
+      const iconKind = resolveStickerIconKind(stk.stickerId, stk.iconKind);
+      const fg = stk.textColor || "#ffffff";
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, (stk.opacity ?? 100) / 100));
       ctx.translate(sx, sy);
       ctx.rotate((((stk.rotation || 0) + anim.rotDeg) * Math.PI) / 180);
       ctx.scale(scale, scale);
       if (stk.badgeText) {
-        ctx.font = "800 18px Montserrat, Inter, sans-serif";
-        const label = `${stk.glyph} ${stk.badgeText}`;
-        const tw = ctx.measureText(label).width;
-        const bw = tw + 28;
-        const bh = 36;
-        ctx.fillStyle = stk.bgColor || "#ed1c2b";
+        ctx.font = "700 15px Inter, 'Segoe UI', sans-serif";
+        const tw = ctx.measureText(stk.badgeText).width;
+        const iconSize = 16;
+        const gap = 8;
+        const padX = 14;
+        const bw = padX * 2 + iconSize + gap + tw;
+        const bh = 34;
+        ctx.fillStyle = stk.bgColor || "#c91522";
         ctx.beginPath();
-        ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 18);
+        if (typeof ctx.roundRect === "function") ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 5);
+        else ctx.rect(-bw / 2, -bh / 2, bw, bh);
         ctx.fill();
-        ctx.fillStyle = stk.textColor || "#ffffff";
-        ctx.textAlign = "center";
+        ctx.strokeStyle = "rgba(255,255,255,0.18)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        drawStickerIconToCanvas(ctx, iconKind, -bw / 2 + padX + iconSize / 2, 0, iconSize, fg);
+        ctx.fillStyle = fg;
+        ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, 0, 1);
+        ctx.fillText(stk.badgeText, -bw / 2 + padX + iconSize + gap, 1);
       } else {
-        ctx.font = "400 54px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = stk.textColor || "#ffffff";
-        ctx.fillText(stk.glyph, 0, 0);
+        drawStickerIconToCanvas(ctx, iconKind, 0, 0, 48, fg);
       }
       ctx.restore();
     }

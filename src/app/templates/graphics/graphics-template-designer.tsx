@@ -28,7 +28,6 @@ import {
   Scissors,
   Search,
   Shapes,
-  Sparkles,
   Trash2,
   Type,
   Undo2,
@@ -2193,7 +2192,7 @@ export function GraphicsTemplateDesigner({
               {/* Surface Textures & Background Removal */}
               <div className="space-y-2 border-t border-[#262c37] pt-3">
                 <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">
-                  <Sparkles className="h-3 w-3 text-[#ed1c2b]" />
+                  <Layers3 className="h-3 w-3 text-[#ed1c2b]" />
                   Surface Texture &amp; Cutout
                 </div>
                 <select

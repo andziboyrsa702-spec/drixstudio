@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, Download, Music2, Pause, Play, Radio, Sparkles, Square } from "lucide-react";
+import { AudioLines, Download, Music2, Pause, Play, Radio, Square } from "lucide-react";
 
 type Waveform = OscillatorType;
 type VisualMode = "spectrum" | "waveform" | "radial" | "particles";
@@ -415,7 +415,7 @@ export function SoundDesignLab() {
             <div className="mt-4 grid grid-cols-2 gap-2 text-[10px]"><div className="rounded border border-[#293545] bg-[#151d28] p-2"><div className="text-[#7f8da1]">VOICE MODE</div><div className="mt-1 font-semibold text-white">Polyphonic</div></div><div className="rounded border border-[#293545] bg-[#151d28] p-2"><div className="text-[#7f8da1]">OUTPUT</div><div className="mt-1 font-semibold text-white">Live stereo</div></div></div>
           </div>
           <div className="rounded-xl border border-[#303b4b] bg-[#10151d] p-4">
-            <div className="mb-3 flex items-center gap-2"><Sparkles className="h-4 w-4 text-[#e87980]"/><div className="text-sm font-semibold text-white">AUDIO-REACTIVE VISUALIZER</div></div>
+            <div className="mb-3 flex items-center gap-2"><AudioLines className="h-4 w-4 text-[#ed1c2b]"/><div className="text-sm font-semibold text-white">AUDIO-REACTIVE VISUALIZER</div></div>
             <div className="mb-3 flex flex-wrap gap-1.5">
               {(["spectrum", "waveform", "radial", "particles"] as VisualMode[]).map(mode => <button key={mode} type="button" onClick={() => setVisualMode(mode)} className={`rounded border px-2.5 py-1.5 text-[10px] capitalize ${visualMode === mode ? "border-[#a84b56] bg-[#3a2027] text-white" : "border-[#344154] text-[#9ba8ba] hover:text-white"}`}>{mode}</button>)}
             </div>
