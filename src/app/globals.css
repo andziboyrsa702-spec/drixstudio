@@ -588,9 +588,8 @@ input[type="range"].studio-slider:disabled {
 
 
 .video-workstation .video-timeline {
-  min-height: 220px;
+  min-height: 130px;
   max-height: min(68vh, 620px);
-  transition: height 120ms ease;
 }
 .video-workstation .video-timeline [data-video-track],
 .video-workstation .video-timeline [data-audio-track] {
@@ -683,13 +682,13 @@ input[type="range"].studio-slider:disabled {
 html, body { font-size: 15px; }
 .video-workstation { font-size: 14px; }
 .video-workstation > header {
-  min-height: 44px;
-  padding-inline: 14px;
+  min-height: 38px;
+  padding-inline: 12px;
 }
-.video-workstation > header nav { font-size: 13px; gap: 18px; }
+.video-workstation > header nav { font-size: 12.5px; gap: 16px; }
 .video-workstation .program-monitor-box {
   min-height: 0;
-  padding: 4px;
+  padding: 2px;
   container-type: size;
 }
 .video-workstation .program-monitor-box:fullscreen {
@@ -724,7 +723,7 @@ html, body { font-size: 15px; }
 }
 .video-workstation aside > div:first-child,
 .video-workstation section > div:first-child {
-  min-height: 36px;
+  min-height: 30px;
 }
 .video-workstation aside button,
 .video-workstation section button {
@@ -732,20 +731,20 @@ html, body { font-size: 15px; }
 }
 .video-workstation aside input:not([type="range"]),
 .video-workstation aside select,
-.video-workstation section input:not([type="range"]),
-.video-workstation section select,
+.video-workstation section input:not([type="range"]):not(.compact-ctrl),
+.video-workstation section select:not(.compact-ctrl),
 .video-workstation aside textarea {
-  min-height: 32px;
-  font-size: 13px;
+  min-height: 30px;
+  font-size: 12.5px;
 }
 .video-workstation .video-timeline {
-  min-height: 220px;
+  min-height: 130px;
 }
 @media (max-width: 1100px) {
-  .video-workstation > div.grid:not([data-monitor-expanded="true"]) {
+  .video-workstation > div.grid:not([data-monitor-expanded="true"]):not([data-panels-custom="true"]) {
     grid-template-columns: 190px minmax(0, 1fr) 230px;
   }
-  .video-workstation .program-monitor-box { padding: 4px; }
+  .video-workstation .program-monitor-box { padding: 2px; }
 }
 @media (max-width: 900px) {
   .video-workstation > header { min-height: 42px; }

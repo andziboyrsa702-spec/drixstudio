@@ -509,7 +509,19 @@ export const CAPCUT_FILTERS: CapCutFilterDef[] = [
   { name: "Moody Dark", category: "Moody", swatch: "#334155" },
   { name: "Tokyo Night", category: "Moody", swatch: "#3b82f6" },
   { name: "Studio Monochrome", category: "B&W", swatch: "#52525b" },
-  { name: "Silver Gelatin", category: "B&W", swatch: "#d4d4d8" }
+  { name: "Silver Gelatin", category: "B&W", swatch: "#d4d4d8" },
+  { name: "Kodak 2383 Print", category: "Cinema", swatch: "#b45309" },
+  { name: "ARRI LogC to 709", category: "Cinema", swatch: "#475569" },
+  { name: "Sony S-Log3 Cinema", category: "Cinema", swatch: "#334155" },
+  { name: "Fuji Eterna 250D", category: "Vintage", swatch: "#64748b" },
+  { name: "Ilford HP5 Noir", category: "B&W", swatch: "#27272a" },
+  { name: "Cinestill 800T", category: "Moody", swatch: "#1d4ed8" },
+  { name: "Teal Cinema II", category: "Cinema", swatch: "#0f766e" },
+  { name: "Warm Documentary", category: "Cinema", swatch: "#92400e" },
+  { name: "Broadcast Newsroom", category: "Neutral", swatch: "#2563eb" },
+  { name: "High-Key Commercial", category: "Portrait", swatch: "#e2e8f0" },
+  { name: "Muted Sage", category: "Moody", swatch: "#4d7c0f" },
+  { name: "Deep Espresso", category: "Moody", swatch: "#451a03" }
 ];
 
 export const CAPCUT_SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }> = [

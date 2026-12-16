@@ -39,7 +39,28 @@ import {
   sampleSpeedCurvePoints,
   splitCaptionsIntoViralChunks
 } from "../capcut-engine.js";
-import { COLOR_PRESETS, evaluateSpeedCurve } from "../types.js";
+import {
+  EXTRA_PRO_FILTERS,
+  KEN_BURNS_PRESETS,
+  LETTERBOX_PRESETS,
+  PIP_FRAME_PRESETS,
+  alignClipsToBeats,
+  alignScriptToSpeechSegments,
+  autoCapitalizeCaptions,
+  buildColorWheelFilterCss,
+  buildKenBurnsKeyframes,
+  closeTimelineGaps,
+  computeAutoWhiteBalanceFromRgb,
+  computeColorMatchGrade,
+  computeProjectDiagnostics,
+  equalizeClipDurations,
+  findReplaceCaptions,
+  getPipFrameClipPath,
+  mergeShortCaptionCues,
+  reverseClipOrder,
+  shiftCaptionsTiming
+} from "../drix-pro-nle.js";
+import { COLOR_PRESETS, DEFAULT_COLOR_GRADE, DEFAULT_COLOR_WHEELS, evaluateSpeedCurve } from "../types.js";
 
 test("CapCut catalogs ship full transitions, animations, effects, filters, masks, stickers, SFX and voice presets", () => {
   assert.ok(CAPCUT_TRANSITIONS.length >= 30);
@@ -288,4 +309,110 @@ test("optical video stabilization, camera tracking, studio audio generator, and 
   ]);
   assert.equal(cleaned.length, 1);
   assert.equal(cleaned[0].text, "welcome everyone to DRIX Studio");
+});
+
+test("Pro NLE engine: 32 LUTs, 3-way color wheels, Auto WB, Color Match, Ken Burns, PIP frames, letterbox, captions & timeline batch ops", () => {
+  // 32 total filters (20 base + 12 Pro Cinema LUTs)
+  assert.equal(EXTRA_PRO_FILTERS.length, 12);
+  assert.ok(CAPCUT_FILTERS.length >= 32, `Expected >= 32 filters, got ${CAPCUT_FILTERS.length}`);
+  for (const extra of EXTRA_PRO_FILTERS) {
+    assert.ok(extra.name in COLOR_PRESETS, `Missing extra Pro LUT in COLOR_PRESETS: ${extra.name}`);
+  }
+
+  // 3-Way Color Wheels CSS builder
+  assert.equal(buildColorWheelFilterCss(DEFAULT_COLOR_WHEELS), "");
+  const gradedWheelCss = buildColorWheelFilterCss({
+    ...DEFAULT_COLOR_WHEELS,
+    liftR: 20,
+    gammaG: -15,
+    gainB: 25
+  });
+  assert.ok(gradedWheelCss.length > 0);
+  assert.ok(gradedWheelCss.includes("brightness(") || gradedWheelCss.includes("hue-rotate(") || gradedWheelCss.includes("contrast("));
+
+  // Auto White Balance & Color Match
+  const wb = computeAutoWhiteBalanceFromRgb(95, 110, 165, DEFAULT_COLOR_GRADE);
+  assert.ok(wb.temperature > 0, "Blue-cast frame must get warm Auto WB correction");
+  const refRgba = new Uint8ClampedArray(64 * 4);
+  const tgtRgba = new Uint8ClampedArray(64 * 4);
+  for (let i = 0; i < 64; i++) {
+    refRgba[i * 4] = 200; refRgba[i * 4 + 1] = 175; refRgba[i * 4 + 2] = 140; refRgba[i * 4 + 3] = 255;
+    tgtRgba[i * 4] = 90;  tgtRgba[i * 4 + 1] = 100; tgtRgba[i * 4 + 2] = 130; tgtRgba[i * 4 + 3] = 255;
+  }
+  const matched = computeColorMatchGrade(refRgba, tgtRgba);
+  assert.ok(matched.exposure > 0, "Darker target matched to brighter reference must gain exposure");
+  assert.ok(matched.temperature > 0, "Cooler target matched to warmer reference must warm up");
+
+  // Ken Burns keyframe generator across all 6 presets
+  assert.equal(KEN_BURNS_PRESETS.length, 6);
+  for (const kb of KEN_BURNS_PRESETS) {
+    const pts = buildKenBurnsKeyframes(kb.id, 5);
+    assert.ok(pts.length >= 2);
+    assert.equal(pts[0].time, 0);
+    assert.equal(pts[pts.length - 1].time, 5);
+  }
+
+  // PIP frame shapes & cinema letterbox
+  assert.equal(PIP_FRAME_PRESETS.length, 8);
+  assert.equal(getPipFrameClipPath("none"), undefined);
+  assert.ok(getPipFrameClipPath("circle")?.includes("circle("));
+  assert.ok(getPipFrameClipPath("broadcast-card")?.includes("inset("));
+  assert.equal(LETTERBOX_PRESETS.length, 5);
+
+  // Offline script-to-speech caption alignment & batch caption utilities
+  const aligned = alignScriptToSpeechSegments(
+    [
+      { start: 0.5, end: 2.5 },
+      { start: 3.0, end: 5.5 }
+    ],
+    "Welcome to DRIX Studio. Everything runs locally and fast.",
+    4
+  );
+  assert.ok(aligned.length >= 2);
+  assert.ok(aligned[0].start >= 0.5);
+
+  const shifted = shiftCaptionsTiming(aligned, 0.5);
+  assert.equal(shifted[0].start, Number((aligned[0].start + 0.5).toFixed(2)));
+
+  const replaced = findReplaceCaptions(aligned, "DRIX", "PRO");
+  assert.ok(replaced.count >= 1);
+  assert.ok(replaced.cues.some(c => c.text.includes("PRO")));
+
+  const capped = autoCapitalizeCaptions([
+    { id: "x1", start: 0, end: 0.8, speaker: "", text: "hello world" },
+    { id: "x2", start: 0.9, end: 1.5, speaker: "", text: "second bit" }
+  ]);
+  assert.equal(capped[0].text, "Hello world");
+  const merged = mergeShortCaptionCues(capped, 1.2);
+  assert.equal(merged.length, 1);
+
+  // Timeline gap closing, equalizing, reversing, beat alignment & diagnostics
+  const sampleClips = [
+    { id: "a", trackId: "V1" as const, startTime: 0, trimStart: 0, trimEnd: 4, duration: 10, speed: 1 },
+    { id: "b", trackId: "V1" as const, startTime: 7, trimStart: 0, trimEnd: 5, duration: 10, speed: 1 }
+  ];
+  const closed = closeTimelineGaps(sampleClips, "V1");
+  assert.equal(closed[1].startTime, 4);
+
+  const eqClips = equalizeClipDurations(sampleClips, 2);
+  assert.equal(eqClips[0].trimEnd - eqClips[0].trimStart, 2);
+  assert.equal(eqClips[1].startTime, 2);
+
+  const reversed = reverseClipOrder(sampleClips);
+  assert.equal(reversed[0].id, "b");
+  assert.equal(reversed[0].startTime, 0);
+
+  const beatAligned = alignClipsToBeats(sampleClips, [0.5, 2.0, 3.5]);
+  assert.equal(beatAligned[0].startTime, 0.5);
+  assert.equal(beatAligned[1].startTime, 2.0);
+
+  const diag = computeProjectDiagnostics({
+    clips: sampleClips,
+    captionsCount: 3,
+    hasCover: true,
+    resolution: "1080p",
+    fps: 30,
+    hasMutedA1: false
+  });
+  assert.ok(diag.some(d => d.id === "gaps" && d.severity === "warn"), "Should flag the 3s gap on V1");
 });

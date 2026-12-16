@@ -362,6 +362,71 @@ export type ClipColorGrade = {
   preset: string;
 };
 
+export type ClipEq5 = {
+  sub80: number;     // -12..+12 dB
+  warm250: number;   // -12..+12 dB
+  mid1k: number;     // -12..+12 dB
+  pres4k: number;    // -12..+12 dB
+  air10k: number;    // -12..+12 dB
+};
+
+export const DEFAULT_CLIP_EQ5: ClipEq5 = {
+  sub80: 0,
+  warm250: 0,
+  mid1k: 0,
+  pres4k: 0,
+  air10k: 0
+};
+
+export type ClipColorWheels = {
+  liftR: number;   // -50..50
+  liftG: number;
+  liftB: number;
+  gammaR: number;  // -50..50
+  gammaG: number;
+  gammaB: number;
+  gainR: number;   // -50..50
+  gainG: number;
+  gainB: number;
+};
+
+export const DEFAULT_COLOR_WHEELS: ClipColorWheels = {
+  liftR: 0,
+  liftG: 0,
+  liftB: 0,
+  gammaR: 0,
+  gammaG: 0,
+  gammaB: 0,
+  gainR: 0,
+  gainG: 0,
+  gainB: 0
+};
+
+export type PipFrameKind =
+  | "none"
+  | "rounded"
+  | "circle"
+  | "split-left"
+  | "split-right"
+  | "split-top"
+  | "split-bottom"
+  | "broadcast-card";
+
+export type LetterboxKind = "none" | "2.39:1" | "2.00:1" | "1.85:1" | "4:3";
+
+export type MosaicBlurBox = {
+  id: string;
+  label: string;
+  x: number; // 0..100 % center
+  y: number; // 0..100 % center
+  width: number; // 5..80 %
+  height: number; // 5..80 %
+  strength: number; // 6..32 px
+  mode: "blur" | "pixelate";
+  startTime: number;
+  endTime: number;
+};
+
 export type ClipAudioSettings = {
   volume: number;      // 0 to 2 (1 = 0 dB)
   pan: number;         // -1 to 1
@@ -372,6 +437,8 @@ export type ClipAudioSettings = {
   reduceNoise?: boolean;
   normalizeLoudness?: boolean;
   keepPitch?: boolean;
+  pitchSemitones?: number; // -12..12
+  eq5?: ClipEq5;
 };
 
 export type CaptionCue = {
@@ -584,6 +651,9 @@ export type SequenceMeta = {
   templateOverlays?: VideoTemplateOverlay[];
   canvasBackdrop?: CanvasBackdrop;
   cover?: ProjectCoverMeta;
+  letterbox?: LetterboxKind;
+  timecodeBurnIn?: boolean;
+  mosaicBoxes?: MosaicBlurBox[];
   musicTracks?: AudioTrackClip[];
   trackStates?: {
     v1Visible?: boolean;
@@ -613,6 +683,10 @@ export type SavedTimelineItem = {
   crop?: Partial<ClipCrop>;
   stabilization?: ClipStabilization;
   cameraTrack?: ClipCameraTrack;
+  colorWheels?: ClipColorWheels;
+  pipFrame?: PipFrameKind;
+  isAdjustmentLayer?: boolean;
+  matteColor?: string;
   transform?: Partial<ClipTransform>;
   chromaKey?: Partial<ClipChromaKey>;
   keyframes?: Partial<ClipKeyframes>;
@@ -684,7 +758,19 @@ export const COLOR_PRESETS: Record<string, Omit<ClipColorGrade, "preset">> = {
   "Emerald Forest": { exposure: -4, contrast: 16, saturation: 14, temperature: -14, tint: -22, highlights: -4, shadows: -8 },
   "Silver Gelatin": { exposure: 0, contrast: 36, saturation: -100, temperature: 0, tint: 0, highlights: 14, shadows: -14 },
   "Amber Dusk": { exposure: 6, contrast: 14, saturation: 22, temperature: 32, tint: 6, highlights: 12, shadows: 4 },
-  "Bleach Bypass": { exposure: -4, contrast: 34, saturation: -46, temperature: -6, tint: -4, highlights: 18, shadows: -16 }
+  "Bleach Bypass": { exposure: -4, contrast: 34, saturation: -46, temperature: -6, tint: -4, highlights: 18, shadows: -16 },
+  "Kodak 2383 Print": { exposure: 2, contrast: 24, saturation: 14, temperature: 10, tint: -8, highlights: 8, shadows: -12 },
+  "ARRI LogC to 709": { exposure: 5, contrast: 18, saturation: 12, temperature: 2, tint: 0, highlights: -4, shadows: 10 },
+  "Sony S-Log3 Cinema": { exposure: 4, contrast: 22, saturation: 16, temperature: -2, tint: -4, highlights: 6, shadows: 4 },
+  "Fuji Eterna 250D": { exposure: 2, contrast: -4, saturation: -10, temperature: 6, tint: -6, highlights: -10, shadows: 16 },
+  "Ilford HP5 Noir": { exposure: -2, contrast: 42, saturation: -100, temperature: 0, tint: 0, highlights: 10, shadows: -18 },
+  "Cinestill 800T": { exposure: -6, contrast: 20, saturation: 16, temperature: -24, tint: -6, highlights: 18, shadows: -10 },
+  "Teal Cinema II": { exposure: 0, contrast: 26, saturation: 12, temperature: -16, tint: -18, highlights: 8, shadows: -14 },
+  "Warm Documentary": { exposure: 3, contrast: 8, saturation: -6, temperature: 16, tint: 2, highlights: -8, shadows: 12 },
+  "Broadcast Newsroom": { exposure: 8, contrast: 14, saturation: 8, temperature: -6, tint: 0, highlights: 6, shadows: 6 },
+  "High-Key Commercial": { exposure: 16, contrast: 8, saturation: 10, temperature: 6, tint: 2, highlights: 14, shadows: 20 },
+  "Muted Sage": { exposure: -2, contrast: 4, saturation: -24, temperature: -6, tint: -14, highlights: -10, shadows: 12 },
+  "Deep Espresso": { exposure: -10, contrast: 20, saturation: -16, temperature: 20, tint: 4, highlights: -12, shadows: -16 }
 };
 
 export function evaluateSpeedCurve(preset: SpeedCurvePreset | undefined, progress: number): number {

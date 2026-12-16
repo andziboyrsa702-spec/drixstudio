@@ -11,6 +11,7 @@ import {
   Download,
   Image as ImageIcon,
   Languages,
+  Mic,
   Play,
   Plus,
   Square,
@@ -18,6 +19,7 @@ import {
   X
 } from "lucide-react";
 import type {
+  CaptionCue,
   CaptionStylePreset,
   ClipCameraTrack,
   ClipStabilization,
@@ -35,8 +37,9 @@ import {
   type StudioAudioGenPresetId
 } from "@/lib/capcut-engine";
 
-// ── 1. AUTO CAPTIONS STUDIO MODAL ──────────────────────────────────────────
+// ── 1. AUTO CAPTIONS STUDIO MODAL (CLOUD + OFFLINE AUDIO SYNC + LIVE VOICE) ─
 export type AutoCaptionOptions = {
+  mode: "auto" | "local-script" | "dictate";
   source: "video" | "audio" | "both";
   language: string;
   preset: CaptionStylePreset;
@@ -45,25 +48,44 @@ export type AutoCaptionOptions = {
   removeFillers: boolean;
   karaokeHighlight: boolean;
   uppercase: boolean;
+  scriptText?: string;
+};
+
+type BrowserSpeechRecognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((ev: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
 };
 
 export function AutoCaptionsStudioModal({
   open,
   onClose,
   transcribing,
+  feedbackMessage,
   hasVideoClip,
   hasVoiceoverTrack,
   currentPreset,
-  onGenerate
+  currentSeqSec,
+  onGenerate,
+  onAppendDictatedCues
 }: {
   open: boolean;
   onClose: () => void;
   transcribing: boolean;
+  feedbackMessage?: string;
   hasVideoClip: boolean;
   hasVoiceoverTrack: boolean;
   currentPreset: CaptionStylePreset;
+  currentSeqSec: number;
   onGenerate: (opts: AutoCaptionOptions) => void;
+  onAppendDictatedCues: (cues: CaptionCue[], opts: AutoCaptionOptions) => void;
 }) {
+  const [mode, setMode] = useState<"auto" | "local-script" | "dictate">("auto");
   const [source, setSource] = useState<"video" | "audio" | "both">("video");
   const [language, setLanguage] = useState("auto");
   const [preset, setPreset] = useState<CaptionStylePreset>(currentPreset);
@@ -73,12 +95,111 @@ export function AutoCaptionsStudioModal({
   const [removeFillers, setRemoveFillers] = useState(true);
   const [karaokeHighlight, setKaraokeHighlight] = useState(true);
   const [uppercase, setUppercase] = useState(false);
+  const [scriptText, setScriptText] = useState("");
+  const [dictating, setDictating] = useState(false);
+  const [dictateStatus, setDictateStatus] = useState("");
+  const [dictatedCues, setDictatedCues] = useState<CaptionCue[]>([]);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const dictateStartRef = useRef<number>(0);
 
   useEffect(() => {
-    if (open) setPreset(currentPreset);
+    if (open) {
+      setPreset(currentPreset);
+      setDictateStatus("");
+    } else if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+      setDictating(false);
+    }
   }, [open, currentPreset]);
 
+  const stopDictation = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      recognitionRef.current = null;
+    }
+    setDictating(false);
+  };
+
+  const toggleDictation = () => {
+    if (dictating) {
+      stopDictation();
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    const SR = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SR) {
+      setDictateStatus("Live browser dictation is unavailable in this browser. Use Auto Speech-to-Text or Script Sync.");
+      return;
+    }
+    const rec = new SR();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = language === "auto" ? "en-US" : language;
+    dictateStartRef.current = performance.now();
+    setDictatedCues([]);
+    setDictateStatus("Listening… speak clearly into your microphone to capture live timestamped captions.");
+    rec.onresult = ev => {
+      const elapsed = (performance.now() - dictateStartRef.current) / 1000;
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const res = ev.results[i];
+        const transcript = res[0]?.transcript?.trim();
+        if (res.isFinal && transcript) {
+          const endSec = Number((currentSeqSec + elapsed).toFixed(2));
+          const startSec = Number(Math.max(0, endSec - Math.max(1.2, transcript.split(/\s+/).length * 0.42)).toFixed(2));
+          setDictatedCues(prev => [
+            ...prev,
+            {
+              id: `drix-dict-${Date.now()}-${i}`,
+              start: startSec,
+              end: endSec,
+              speaker: "Speaker",
+              text: transcript
+            }
+          ]);
+        }
+      }
+    };
+    rec.onerror = ev => {
+      setDictateStatus(`Microphone dictation stopped (${ev.error || "permission denied"}).`);
+      setDictating(false);
+    };
+    rec.onend = () => setDictating(false);
+    recognitionRef.current = rec;
+    setDictating(true);
+    try {
+      rec.start();
+    } catch {
+      setDictateStatus("Could not start microphone dictation. Check browser mic permissions.");
+      setDictating(false);
+    }
+  };
+
   if (!open) return null;
+
+  const currentOpts: AutoCaptionOptions = {
+    mode,
+    source,
+    language,
+    preset,
+    maxWordsPerCue,
+    clearExisting,
+    removeFillers,
+    karaokeHighlight,
+    uppercase,
+    scriptText
+  };
 
   return (
     <div
@@ -86,13 +207,13 @@ export function AutoCaptionsStudioModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[540px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
+        className="w-full max-w-[560px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#252932] px-4 py-3">
           <div className="flex items-center gap-2">
             <Captions className="h-4 w-4 text-[#ed1c2b]" />
-            <h3 className="text-[13px] font-semibold text-white">Auto Captions</h3>
+            <h3 className="text-[13px] font-semibold text-white">Auto Captions Studio</h3>
           </div>
           <button
             type="button"
@@ -104,42 +225,121 @@ export function AutoCaptionsStudioModal({
           </button>
         </div>
 
-        <div className="max-h-[74vh] space-y-3 overflow-y-auto p-4">
-          {/* Generate From */}
-          <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#262b35] bg-[#1a1d24] px-3 py-2.5">
-            <span className="text-[12px] font-medium text-[#e6eaf0]">Generate from</span>
-            <select
-              value={source}
-              onChange={e => setSource(e.target.value as "video" | "audio" | "both")}
-              className="h-7 rounded-[3px] border border-[#323845] bg-[#101217] px-2 text-[11px] text-white cursor-pointer"
-            >
-              <option value="video">Video audio</option>
-              <option value="audio" disabled={!hasVoiceoverTrack}>
-                Voiceover / A2 track
-              </option>
-              <option value="both" disabled={!hasVoiceoverTrack}>
-                Video + Voiceover
-              </option>
-            </select>
+        <div className="max-h-[75vh] space-y-3 overflow-y-auto p-4">
+          {/* 3 Real Working Caption Modes */}
+          <div className="grid grid-cols-3 gap-1 rounded-[4px] border border-[#282d37] bg-[#0f1116] p-0.5 text-[11px]">
+            {(
+              [
+                ["auto", "Auto Transcribe"],
+                ["local-script", "Audio / Script Sync"],
+                ["dictate", "Live Dictation"]
+              ] as const
+            ).map(([id, lbl]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setMode(id)}
+                className={`rounded-[3px] py-1.5 font-medium cursor-pointer ${
+                  mode === id ? "bg-[#c91522] text-white" : "text-[#949cab] hover:text-white"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
           </div>
 
-          {/* Spoken Language */}
-          <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#262b35] bg-[#1a1d24] px-3 py-2.5">
-            <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#e6eaf0]">
-              <Languages className="h-3.5 w-3.5 text-[#9ca4b2]" /> Spoken language
-            </span>
-            <select
-              value={language}
-              onChange={e => setLanguage(e.target.value)}
-              className="h-7 rounded-[3px] border border-[#323845] bg-[#101217] px-2 text-[11px] text-white cursor-pointer"
-            >
-              {CAPTION_LANGUAGES.map(lang => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {feedbackMessage && (
+            <div className="rounded-[4px] border border-[#4a262c] bg-[#241619] px-3 py-2 text-[11px] leading-relaxed text-[#f1c4c7]">
+              {feedbackMessage}
+            </div>
+          )}
+
+          {mode === "auto" && (
+            <>
+              <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#262b35] bg-[#1a1d24] px-3 py-2.5">
+                <span className="text-[12px] font-medium text-[#e6eaf0]">Generate from</span>
+                <select
+                  value={source}
+                  onChange={e => setSource(e.target.value as "video" | "audio" | "both")}
+                  className="h-7 rounded-[3px] border border-[#323845] bg-[#101217] px-2 text-[11px] text-white cursor-pointer"
+                >
+                  <option value="video">Video audio</option>
+                  <option value="audio" disabled={!hasVoiceoverTrack}>
+                    Voiceover / A2 track
+                  </option>
+                  <option value="both" disabled={!hasVoiceoverTrack}>
+                    Video + Voiceover
+                  </option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#262b35] bg-[#1a1d24] px-3 py-2.5">
+                <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#e6eaf0]">
+                  <Languages className="h-3.5 w-3.5 text-[#9ca4b2]" /> Spoken language
+                </span>
+                <select
+                  value={language}
+                  onChange={e => setLanguage(e.target.value)}
+                  className="h-7 rounded-[3px] border border-[#323845] bg-[#101217] px-2 text-[11px] text-white cursor-pointer"
+                >
+                  {CAPTION_LANGUAGES.map(lang => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+
+          {mode === "local-script" && (
+            <div className="space-y-2 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
+              <div className="text-[11px] font-medium text-[#e6eaf0]">
+                Offline Audio Speech-Timing &amp; Script Sync
+              </div>
+              <p className="text-[10.5px] leading-relaxed text-[#949cab]">
+                Scans your clip&apos;s actual Web Audio waveform to detect every spoken phrase. Paste your script below to sync every word automatically, or leave blank to stamp timed cues across each spoken burst.
+              </p>
+              <textarea
+                rows={4}
+                value={scriptText}
+                onChange={e => setScriptText(e.target.value)}
+                placeholder="Optional: paste your spoken script here to align words onto detected audio speech segments…"
+                className="w-full rounded-[3px] border border-[#313744] bg-[#101217] p-2 text-[11px] text-white"
+              />
+            </div>
+          )}
+
+          {mode === "dictate" && (
+            <div className="space-y-2.5 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-[#e6eaf0]">Live Microphone Speech-to-Captions</span>
+                <button
+                  type="button"
+                  onClick={toggleDictation}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 text-[11px] font-semibold text-white cursor-pointer ${
+                    dictating ? "bg-[#ed1c2b]" : "border border-[#384050] bg-[#222731] hover:bg-[#2c3340]"
+                  }`}
+                >
+                  {dictating ? <Square className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                  {dictating ? "Stop Listening" : "Start Listening"}
+                </button>
+              </div>
+              {dictateStatus && <p className="text-[10.5px] text-[#b4bccb]">{dictateStatus}</p>}
+              {dictatedCues.length > 0 && (
+                <div className="max-h-28 space-y-1 overflow-y-auto rounded-[3px] border border-[#2a2f39] bg-[#101217] p-2">
+                  {dictatedCues.map(c => (
+                    <div key={c.id} className="flex justify-between gap-2 text-[10.5px]">
+                      <span className="truncate text-white">{c.text}</span>
+                      <span className="shrink-0 font-mono text-[#8a92a1]">
+                        {c.start.toFixed(1)}s–{c.end.toFixed(1)}s
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Visual Templates Grid */}
           <div className="space-y-2 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
@@ -166,7 +366,7 @@ export function AutoCaptionsStudioModal({
                     }`}
                   >
                     <div
-                      className="flex h-11 w-full items-center justify-center rounded-[3px] px-1.5 text-center"
+                      className="flex h-10 w-full items-center justify-center rounded-[3px] px-1.5 text-center"
                       style={{
                         backgroundColor: cs.bgColor === "transparent" ? "#0b0d11" : cs.bgColor,
                         fontFamily: cs.fontFamily
@@ -279,32 +479,40 @@ export function AutoCaptionsStudioModal({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            disabled={!hasVideoClip || transcribing}
-            onClick={() =>
-              onGenerate({
-                source,
-                language,
-                preset,
-                maxWordsPerCue,
-                clearExisting,
-                removeFillers,
-                karaokeHighlight,
-                uppercase
-              })
-            }
-            className="h-9 flex-1 rounded-[4px] bg-[#c91522] px-4 text-[12px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
-          >
-            {transcribing ? "Generating captions…" : "Generate Captions"}
-          </button>
+          {mode === "dictate" ? (
+            <button
+              type="button"
+              disabled={dictatedCues.length === 0}
+              onClick={() => {
+                stopDictation();
+                onAppendDictatedCues(dictatedCues, currentOpts);
+                onClose();
+              }}
+              className="h-9 flex-1 rounded-[4px] bg-[#c91522] px-4 text-[12px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+            >
+              Apply {dictatedCues.length} Dictated Cue(s)
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!hasVideoClip || transcribing}
+              onClick={() => onGenerate(currentOpts)}
+              className="h-9 flex-1 rounded-[4px] bg-[#c91522] px-4 text-[12px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+            >
+              {transcribing
+                ? "Generating captions…"
+                : mode === "local-script"
+                  ? "Sync Captions From Audio"
+                  : "Generate Captions"}
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-// ── 2. COVER / THUMBNAIL PICKER MODAL ──────────────────────────────────────
+// ── 2. COVER / THUMBNAIL PICKER MODAL (INSTANT FRAME 0 + QUICK STRIP) ──────
 export function CoverThumbnailModal({
   open,
   onClose,
@@ -352,8 +560,10 @@ export function CoverThumbnailModal({
 
     if (coverTitle.trim()) {
       const y = titlePos === "top" ? h * 0.16 : titlePos === "center" ? h * 0.52 : h * 0.84;
-      ctx.fillStyle = "rgba(9,10,13,0.72)";
+      ctx.fillStyle = "rgba(9,10,13,0.74)";
       ctx.fillRect(0, y - 34, w, 68);
+      ctx.fillStyle = "#ed1c2b";
+      ctx.fillRect(0, y - 34, 6, 68);
       ctx.font = "700 32px Inter, sans-serif";
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
@@ -372,15 +582,22 @@ export function CoverThumbnailModal({
     if (!open || customImgUrl || !videoUrl) return;
     const v = previewVideoRef.current;
     if (!v) return;
-    const onSeeked = () => renderCoverCanvas(v);
-    v.addEventListener("seeked", onSeeked);
-    v.addEventListener("loadeddata", onSeeked);
+    const drawNow = () => renderCoverCanvas(v);
+    v.addEventListener("seeked", drawNow);
+    v.addEventListener("loadeddata", drawNow);
+    v.addEventListener("canplay", drawNow);
+    const target = Math.max(0, Math.min(durationSec || 0, scrubSec));
     if (v.readyState >= 2) {
-      v.currentTime = Math.max(0, Math.min(durationSec || 0, scrubSec));
+      if (Math.abs(v.currentTime - target) < 0.03) {
+        drawNow();
+      } else {
+        v.currentTime = target;
+      }
     }
     return () => {
-      v.removeEventListener("seeked", onSeeked);
-      v.removeEventListener("loadeddata", onSeeked);
+      v.removeEventListener("seeked", drawNow);
+      v.removeEventListener("loadeddata", drawNow);
+      v.removeEventListener("canplay", drawNow);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, videoUrl, scrubSec, coverTitle, titlePos, customImgUrl]);
@@ -436,10 +653,33 @@ export function CoverThumbnailModal({
             <canvas ref={canvasRef} width={640} height={360} className="aspect-video w-full object-contain" />
           </div>
 
+          <div className="grid grid-cols-6 gap-1">
+            {[0, 0.2, 0.4, 0.6, 0.8, 0.95].map(pct => {
+              const t = Number((Math.max(0.1, durationSec) * pct).toFixed(2));
+              return (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => {
+                    setCustomImgUrl(null);
+                    setScrubSec(t);
+                  }}
+                  className={`rounded-[3px] border py-1 font-mono text-[10px] cursor-pointer ${
+                    Math.abs(scrubSec - t) < 0.15
+                      ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                      : "border-[#2a2f39] bg-[#1a1d24] text-[#9ea6b4] hover:text-white"
+                  }`}
+                >
+                  {t.toFixed(1)}s
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex items-center gap-2">
             <label className="flex-1 space-y-1">
               <div className="flex justify-between text-[11px]">
-                <span className="text-[#9ca4b2]">Select video frame</span>
+                <span className="text-[#9ca4b2]">Fine frame scrub</span>
                 <span className="font-mono text-white">{scrubSec.toFixed(2)}s</span>
               </div>
               <input
@@ -543,13 +783,14 @@ export function CoverThumbnailModal({
   );
 }
 
-// ── 3. STABILIZE & CAMERA TRACKING MODAL ───────────────────────────────────
+// ── 3. STABILIZE & CAMERA TRACKING MODAL (REAL FRAME RETICLE PREVIEW) ──────
 export function StabilizeTrackModal({
   open,
   initialTab,
   onClose,
   hasSelected,
   clipName,
+  previewFrameUrl,
   stabilization,
   cameraTrack,
   textLayers,
@@ -566,6 +807,7 @@ export function StabilizeTrackModal({
   onClose: () => void;
   hasSelected: boolean;
   clipName?: string;
+  previewFrameUrl?: string;
   stabilization?: ClipStabilization;
   cameraTrack?: ClipCameraTrack;
   textLayers: TextLayer[];
@@ -610,7 +852,7 @@ export function StabilizeTrackModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[500px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
+        className="w-full max-w-[520px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#252932] px-4 py-3">
@@ -731,17 +973,17 @@ export function StabilizeTrackModal({
           ) : (
             <div className="space-y-3">
               <p className="text-[11px] leading-relaxed text-[#969fae]">
-                Click anywhere on the frame grid to set the subject target, then lock the camera on that target or pin a text/overlay graphic to follow its movement.
+                Click directly on the subject in the frame below to place the tracking reticle, then lock the camera or pin a text/overlay graphic to follow its motion.
               </p>
 
-              {/* Interactive Target Reticle Placement Pad */}
+              {/* Interactive Target Reticle over actual video frame */}
               <div
                 role="button"
                 tabIndex={0}
                 onClick={e => {
                   const rect = e.currentTarget.getBoundingClientRect();
-                  const x = Math.max(10, Math.min(90, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
-                  const y = Math.max(10, Math.min(90, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+                  const x = Math.max(8, Math.min(92, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+                  const y = Math.max(8, Math.min(92, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
                   setTargetX(x);
                   setTargetY(y);
                 }}
@@ -751,20 +993,28 @@ export function StabilizeTrackModal({
                     setTargetY(45);
                   }
                 }}
-                className="relative h-32 w-full cursor-crosshair overflow-hidden rounded-[4px] border border-[#313744] bg-[#0c0e13]"
+                className="relative aspect-video w-full cursor-crosshair overflow-hidden rounded-[4px] border border-[#313744] bg-[#0c0e13]"
                 style={{
                   backgroundImage:
-                    "linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)",
+                    "linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)",
                   backgroundSize: "20% 25%"
                 }}
               >
+                {previewFrameUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={previewFrameUrl}
+                    alt="Current video frame"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-90"
+                  />
+                )}
                 <div
-                  className="pointer-events-none absolute -ml-4 -mt-4 flex h-8 w-8 items-center justify-center rounded-full border border-[#ed1c2b] bg-[#ed1c2b]/15"
+                  className="pointer-events-none absolute -ml-5 -mt-5 flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#ed1c2b] bg-[#ed1c2b]/15 shadow"
                   style={{ left: `${targetX}%`, top: `${targetY}%` }}
                 >
-                  <Crosshair className="h-4 w-4 text-[#ed1c2b]" />
+                  <Crosshair className="h-5 w-5 text-[#ed1c2b]" />
                 </div>
-                <span className="pointer-events-none absolute bottom-1.5 right-2 font-mono text-[10px] text-[#98a0ae]">
+                <span className="pointer-events-none absolute bottom-1.5 right-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-white">
                   Target X {targetX}% · Y {targetY}%
                 </span>
               </div>

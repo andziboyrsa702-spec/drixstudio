@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in to transcribe media." }, { status: 401 });
   }
 
-  let body: { projectId?: string; assetId?: string; language?: string };
+  let body: { projectId?: string; assetId?: string; language?: string; durationSeconds?: number };
   try {
     body = await request.json();
   } catch {
@@ -32,6 +32,10 @@ export async function POST(request: Request) {
 
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
   const assetId = typeof body.assetId === "string" ? body.assetId : "";
+  const clientDurationSec =
+    typeof body.durationSeconds === "number" && Number.isFinite(body.durationSeconds) && body.durationSeconds > 0
+      ? Math.min(7200, Math.ceil(body.durationSeconds))
+      : 0;
   const language =
     typeof body.language === "string" && /^[a-z]{2}$/i.test(body.language.trim())
       ? body.language.trim().toLowerCase()
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
 
   const { data: asset, error: assetError } = await supabase
     .from("media_assets")
-    .select("id, project_id, object_path, original_filename, mime_type, duration_ms")
+    .select("id, project_id, object_path, original_filename, mime_type, duration_ms, size_bytes")
     .eq("id", assetId)
     .eq("project_id", projectId)
     .maybeSingle();
@@ -65,10 +69,9 @@ export async function POST(request: Request) {
   if (assetError || !asset) {
     return NextResponse.json({ error: "Media asset not found or access denied." }, { status: 404 });
   }
-  const durationSeconds = typeof asset.duration_ms === "number" ? Math.ceil(asset.duration_ms / 1000) : 0;
-  if (durationSeconds <= 0) {
-    return NextResponse.json({ error: "This asset has no verified duration metadata. Re-upload it through Media Library to enable accurate transcription metering." }, { status: 422 });
-  }
+  const dbDurationSeconds = typeof asset.duration_ms === "number" && asset.duration_ms > 0 ? Math.ceil(asset.duration_ms / 1000) : 0;
+  const sizeEstimateSec = typeof asset.size_bytes === "number" && asset.size_bytes > 0 ? Math.max(5, Math.min(3600, Math.ceil(asset.size_bytes / 180000))) : 30;
+  const durationSeconds = dbDurationSeconds || clientDurationSec || sizeEstimateSec;
 
   const { data: subscription, error: subscriptionError } = await supabase
     .from("subscriptions")

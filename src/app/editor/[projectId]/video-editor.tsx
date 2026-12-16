@@ -25,20 +25,28 @@ import {
   Film,
   Flag,
   Grid2x2,
+  Grid3x3,
   Image as ImageIcon,
+  Keyboard,
   List,
   Lock,
   Magnet,
   Maximize2,
+  Mic,
   MousePointer2,
   Move,
   MoveLeft,
   MoveRight,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   Plus,
   Redo2,
+  Repeat,
   RotateCcw,
   Save,
   Scissors,
@@ -76,6 +84,37 @@ import {
   StudioAudioGeneratorModal,
   type AutoCaptionOptions
 } from "@/components/drix-capcut-modals";
+import {
+  CopyPasteAttributesModal,
+  KeyboardShortcutsModal,
+  ProAudioEqPanel,
+  ProColorWheelsPanel,
+  ProNleToolboxPanel,
+  ProjectDiagnosticsModal,
+  VoiceoverRecorderModal,
+  type AttributeCopyFlags
+} from "@/components/drix-pro-modals";
+import {
+  alignClipsToBeats,
+  alignScriptToSpeechSegments,
+  autoCapitalizeCaptions,
+  buildColorWheelFilterCss,
+  buildKenBurnsKeyframes,
+  closeTimelineGaps,
+  computeAutoWhiteBalanceFromRgb,
+  computeColorMatchGrade,
+  computeProjectDiagnostics,
+  createLiveVideoAudioRig,
+  equalizeClipDurations,
+  findReplaceCaptions,
+  getPipFrameClipPath,
+  LETTERBOX_PRESETS,
+  mergeShortCaptionCues,
+  reverseClipOrder,
+  shiftCaptionsTiming,
+  type KenBurnsPresetId,
+  type LiveVideoAudioRig
+} from "@/lib/drix-pro-nle";
 import { CanvaFontPicker } from "@/components/canva-font-picker";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 import { VideoBgRemovalCanvas } from "@/components/video-bg-removal-canvas";
@@ -118,6 +157,7 @@ import {
   type ClipCameraTrack,
   type ClipChromaKey,
   type ClipColorGrade,
+  type ClipColorWheels,
   type ClipCrop,
   type ClipEffects,
   type ClipKeyframes,
@@ -126,7 +166,10 @@ import {
   type ClipTransform,
   type KeyframeEasing,
   type KeyframePoint,
+  type LetterboxKind,
+  type MosaicBlurBox,
   type OverlayLayer,
+  type PipFrameKind,
   type ProjectCoverMeta,
   type ProjectSpecs,
   type SavedTimelineItem,
@@ -209,6 +252,9 @@ type TimelineClip = {
   crop: ClipCrop;
   stabilization?: ClipStabilization;
   cameraTrack?: ClipCameraTrack;
+  colorWheels?: ClipColorWheels;
+  pipFrame?: PipFrameKind;
+  matteColor?: string;
   transform: ClipTransform;
   chromaKey: ClipChromaKey;
   keyframes: ClipKeyframes;
@@ -279,6 +325,10 @@ export function VideoEditor({
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const blurBackdropVideoRef = useRef<HTMLVideoElement>(null);
+  const abRawVideoRef = useRef<HTMLVideoElement>(null);
+  const liveAudioRigRef = useRef<LiveVideoAudioRig | null>(null);
+  const timelineResizeDragRef = useRef<{ startY: number; startH: number } | null>(null);
   const layerVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const musicAudioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
   const musicAudioRef = useRef<HTMLAudioElement>(null);
@@ -324,6 +374,25 @@ export function VideoEditor({
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
   const [uhdSharpen, setUhdSharpen] = useState(false);
   const [directResizeMode, setDirectResizeMode] = useState(false);
+  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
+  const [rightPanelOpen, setRightPanelOpen] = useState(true);
+  const [loopEnabled, setLoopEnabled] = useState(false);
+  const [gridOverlayMode, setGridOverlayMode] = useState<"off" | "thirds" | "social-safe" | "crosshair">("off");
+  const [showZebras, setShowZebras] = useState(false);
+  const [scopeMode, setScopeMode] = useState<"histogram" | "waveform" | "parade">("histogram");
+  const [abSplitPct, setAbSplitPct] = useState(50);
+  const [captionModalFeedback, setCaptionModalFeedback] = useState("");
+  const [captionFind, setCaptionFind] = useState("");
+  const [captionReplace, setCaptionReplace] = useState("");
+  const [letterbox, setLetterbox] = useState<LetterboxKind>("none");
+  const [timecodeBurnIn, setTimecodeBurnIn] = useState(false);
+  const [mosaicBoxes, setMosaicBoxes] = useState<MosaicBlurBox[]>([]);
+  const [copiedClip, setCopiedClip] = useState<TimelineClip | null>(null);
+  const [voiceoverOpen, setVoiceoverOpen] = useState(false);
+  const [copyPasteOpen, setCopyPasteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [trackPreviewFrameUrl, setTrackPreviewFrameUrl] = useState<string | undefined>(undefined);
   const [backdropSubTab, setBackdropSubTab] = useState<"color" | "image" | "blur" | "brand">("color");
   const customBackdropInputRef = useRef<HTMLInputElement>(null);
   const stageDragRef = useRef<{ mode: "move" | "scale"; startX: number; startY: number; origX: number; origY: number; origScale: number } | null>(null);
@@ -352,7 +421,7 @@ export function VideoEditor({
   const [mediaTab, setMediaTab] = useState<MediaTab>("video");
   const [mediaViewMode, setMediaViewMode] = useState<"grid" | "list">("grid");
   const [mediaSearch, setMediaSearch] = useState("");
-  const [monitorZoom, setMonitorZoom] = useState<"fit" | "50" | "100" | "150">("fit");
+  const [monitorZoom, setMonitorZoom] = useState<"fit" | "50" | "75" | "100" | "125" | "150">("fit");
   const [monitorExpanded, setMonitorExpanded] = useState(false);
   const [isMonitorFullscreen, setIsMonitorFullscreen] = useState(false);
 
@@ -378,7 +447,7 @@ export function VideoEditor({
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [autosaveEnabled, setAutosaveEnabled] = useState(true);
   const [timelineZoom, setTimelineZoom] = useState(1);
-  const [timelineHeight, setTimelineHeight] = useState(260);
+  const [timelineHeight, setTimelineHeight] = useState(196);
   const [trackState, setTrackState] = useState({
     v3Visible: true,
     v3Locked: false,
@@ -464,6 +533,9 @@ export function VideoEditor({
           crop: { ...DEFAULT_CLIP_CROP, ...(item.crop ?? {}) },
           stabilization: item.stabilization,
           cameraTrack: item.cameraTrack,
+          colorWheels: item.colorWheels,
+          pipFrame: item.pipFrame,
+          matteColor: item.matteColor,
           transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
           chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
           keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
@@ -503,6 +575,9 @@ export function VideoEditor({
       if (Array.isArray(meta.templateOverlays)) setTemplateOverlays(meta.templateOverlays);
       if (meta.canvasBackdrop) setCanvasBackdrop({ ...DEFAULT_CANVAS_BACKDROP, ...meta.canvasBackdrop });
       if (meta.cover) setProjectCover(meta.cover);
+      if (meta.letterbox) setLetterbox(meta.letterbox);
+      if (typeof meta.timecodeBurnIn === "boolean") setTimecodeBurnIn(meta.timecodeBurnIn);
+      if (Array.isArray(meta.mosaicBoxes)) setMosaicBoxes(meta.mosaicBoxes);
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
       if (meta.trackStates) setTrackState(current => ({ ...current, ...meta.trackStates }));
       if (Array.isArray(meta.versions)) setVersions(meta.versions);
@@ -661,6 +736,7 @@ export function VideoEditor({
       setSequencePlayhead(current => {
         const next = current + elapsed * playbackRate;
         if (next >= sequenceDuration) {
+          if (loopEnabled) return 0;
           setPlaying(false);
           return sequenceDuration;
         }
@@ -670,7 +746,20 @@ export function VideoEditor({
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
-  }, [playing, playbackRate, sequenceDuration]);
+  }, [playing, playbackRate, sequenceDuration, loopEnabled]);
+
+  // Seamless Multi-Clip V1 Playback: automatically switch active V1 clip when playhead crosses cuts
+  useEffect(() => {
+    if (!playing) return;
+    const activeV1 = clips.find(c => {
+      if (c.trackId !== "V1") return false;
+      const len = Math.max(0.1, (c.trimEnd - c.trimStart) / (c.speed || 1));
+      return sequenceTime >= c.startTime && sequenceTime < c.startTime + len;
+    });
+    if (activeV1 && activeV1.id !== selectedId && selected?.trackId === "V1") {
+      setSelectedId(activeV1.id);
+    }
+  }, [playing, sequenceTime, clips, selectedId, selected?.trackId]);
 
   const activeLayerClips = useMemo(() => {
     const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
@@ -747,37 +836,65 @@ export function VideoEditor({
 
       if (video.readyState < 2) return;
       try {
-        sampleCtx.filter = buildVideoFilterCss(selected.color);
+        sampleCtx.filter = buildVideoFilterCss(selected.color, selected.effects);
         sampleCtx.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
         const { data } = sampleCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height);
-        const bins = 64;
-        const rHist = new Uint32Array(bins);
-        const gHist = new Uint32Array(bins);
-        const bHist = new Uint32Array(bins);
-        for (let i = 0; i < data.length; i += 4) {
-          rHist[data[i] >> 2] += 1;
-          gHist[data[i + 1] >> 2] += 1;
-          bHist[data[i + 2] >> 2] += 1;
-        }
-        let maxCount = 1;
-        for (let i = 0; i < bins; i++) {
-          maxCount = Math.max(maxCount, rHist[i], gHist[i], bHist[i]);
-        }
-        const plotChannel = (hist: Uint32Array, color: string) => {
-          sCtx.strokeStyle = color;
-          sCtx.lineWidth = 1.25;
-          sCtx.beginPath();
-          for (let i = 0; i < bins; i++) {
-            const x = (i / (bins - 1)) * scope.width;
-            const y = scope.height - (hist[i] / maxCount) * (scope.height - 6) - 2;
-            if (i === 0) sCtx.moveTo(x, y);
-            else sCtx.lineTo(x, y);
+        if (scopeMode === "waveform") {
+          sCtx.fillStyle = "rgba(220, 232, 248, 0.28)";
+          for (let x = 0; x < sampleCanvas.width; x++) {
+            const sx = (x / sampleCanvas.width) * scope.width;
+            for (let y = 0; y < sampleCanvas.height; y += 2) {
+              const idx = (y * sampleCanvas.width + x) * 4;
+              const luma = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+              const sy = scope.height - luma * (scope.height - 6) - 3;
+              sCtx.fillRect(sx, sy, 2.5, 1.5);
+            }
           }
-          sCtx.stroke();
-        };
-        plotChannel(rHist, "rgba(229, 72, 77, 0.85)");
-        plotChannel(gHist, "rgba(78, 201, 140, 0.85)");
-        plotChannel(bHist, "rgba(105, 152, 224, 0.85)");
+        } else if (scopeMode === "parade") {
+          const third = scope.width / 3;
+          const colors = ["rgba(237,28,43,0.45)", "rgba(34,197,94,0.45)", "rgba(59,130,246,0.45)"];
+          for (let ch = 0; ch < 3; ch++) {
+            sCtx.fillStyle = colors[ch];
+            for (let x = 0; x < sampleCanvas.width; x += 2) {
+              const sx = ch * third + (x / sampleCanvas.width) * third;
+              for (let y = 0; y < sampleCanvas.height; y += 3) {
+                const idx = (y * sampleCanvas.width + x) * 4 + ch;
+                const val = data[idx] / 255;
+                const sy = scope.height - val * (scope.height - 6) - 3;
+                sCtx.fillRect(sx, sy, 2, 1.5);
+              }
+            }
+          }
+        } else {
+          const bins = 64;
+          const rHist = new Uint32Array(bins);
+          const gHist = new Uint32Array(bins);
+          const bHist = new Uint32Array(bins);
+          for (let i = 0; i < data.length; i += 4) {
+            rHist[data[i] >> 2] += 1;
+            gHist[data[i + 1] >> 2] += 1;
+            bHist[data[i + 2] >> 2] += 1;
+          }
+          let maxCount = 1;
+          for (let i = 0; i < bins; i++) {
+            maxCount = Math.max(maxCount, rHist[i], gHist[i], bHist[i]);
+          }
+          const plotChannel = (hist: Uint32Array, color: string) => {
+            sCtx.strokeStyle = color;
+            sCtx.lineWidth = 1.25;
+            sCtx.beginPath();
+            for (let i = 0; i < bins; i++) {
+              const x = (i / (bins - 1)) * scope.width;
+              const y = scope.height - (hist[i] / maxCount) * (scope.height - 6) - 2;
+              if (i === 0) sCtx.moveTo(x, y);
+              else sCtx.lineTo(x, y);
+            }
+            sCtx.stroke();
+          };
+          plotChannel(rHist, "rgba(229, 72, 77, 0.85)");
+          plotChannel(gHist, "rgba(78, 201, 140, 0.85)");
+          plotChannel(bHist, "rgba(105, 152, 224, 0.85)");
+        }
       } catch {
         // Cross-origin canvas security fallback
       }
@@ -786,7 +903,7 @@ export function VideoEditor({
     drawScope();
     const timer = setInterval(drawScope, 200);
     return () => clearInterval(timer);
-  }, [inspectorTab, selected, clipTime]);
+  }, [inspectorTab, selected, clipTime, scopeMode]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -844,68 +961,105 @@ export function VideoEditor({
         ? 1.35
         : selected.audio.voiceEffect === "deep-voice"
           ? 0.82
-          : 1;
+          : selected.audio.pitchSemitones
+            ? Math.pow(2, selected.audio.pitchSemitones / 12)
+            : 1;
     const videoWithPitch = video as HTMLVideoElement & { preservesPitch?: boolean };
     if ("preservesPitch" in videoWithPitch) {
       videoWithPitch.preservesPitch =
-        selected.audio.voiceEffect === "chipmunk" || selected.audio.voiceEffect === "deep-voice"
+        selected.audio.voiceEffect === "chipmunk" ||
+        selected.audio.voiceEffect === "deep-voice" ||
+        Boolean(selected.audio.pitchSemitones)
           ? false
           : selected.audio.keepPitch !== false;
     }
     video.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult * voiceRateBoost));
+
+    // Attach real Live Web Audio 5-Band EQ + Pan + Voice FX DSP when any processor is engaged
+    const eq = selected.audio.eq5;
+    const hasEq = Boolean(eq && (eq.sub80 || eq.warm250 || eq.mid1k || eq.pres4k || eq.air10k));
+    const hasDsp =
+      hasEq ||
+      Math.abs(selected.audio.pan || 0) > 0.02 ||
+      (selected.audio.voiceEffect && selected.audio.voiceEffect !== "none") ||
+      Boolean(selected.audio.reduceNoise) ||
+      Boolean(selected.audio.normalizeLoudness);
+    if (hasDsp && !liveAudioRigRef.current) {
+      try {
+        liveAudioRigRef.current = createLiveVideoAudioRig(video);
+      } catch {
+        // Ignore if element is already bound or cross-origin blocked
+      }
+    }
+    if (liveAudioRigRef.current) {
+      liveAudioRigRef.current.apply({
+        eq5: selected.audio.eq5,
+        pan: selected.audio.pan,
+        volume: selected.audio.volume,
+        muted: masterMuted || trackState.a1Muted || selected.audio.muted,
+        voiceEffect: selected.audio.voiceEffect,
+        reduceNoise: selected.audio.reduceNoise,
+        normalizeLoudness: selected.audio.normalizeLoudness
+      });
+    }
   }, [masterMuted, trackState.a1Muted, selected, playbackRate, clipTime]);
 
-  // Smooth Reverse Clip Playback (steps video backwards across [trimStart, trimEnd])
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !selected || !selected.reversed || !playing) return;
-    video.pause();
-    const minT = selected.trimStart;
-    const maxT = selected.trimEnd > selected.trimStart ? selected.trimEnd : video.duration || selected.duration || 1;
-    if (video.currentTime <= minT + 0.05) {
-      video.currentTime = maxT;
-    }
-    const timer = window.setInterval(() => {
-      const step = 0.04 * (selected.speed || 1) * playbackRate;
-      const next = video.currentTime - step;
-      if (next <= minT) {
-        video.currentTime = maxT;
-        setClipTime(maxT);
-      } else {
-        video.currentTime = next;
-        setClipTime(next);
-      }
-    }, 40);
-    return () => window.clearInterval(timer);
-  }, [selected, playing, playbackRate]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const onTimeUpdate = () => setClipTime(video.currentTime);
-    video.addEventListener("timeupdate", onTimeUpdate);
-    return () => video.removeEventListener("timeupdate", onTimeUpdate);
-  }, [selectedId, selected?.url]);
-
-  // Keep the inspector's selected source aligned to the shared sequence clock.
-  // It is paused whenever it is outside its timeline placement; active overlays
-  // are synchronized independently by the layer-video effect above.
+  // Keep the inspector's selected source AND Blur Fill backdrop aligned to the shared sequence clock.
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !selected) return;
-    const end = selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+    const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : video.duration || selected.duration || 1;
+    const end = selected.startTime + Math.max(0.1, (clipEnd - selected.trimStart) / (selected.speed || 1));
     const active = sequenceTime >= selected.startTime && sequenceTime < end;
+    const blurBg = blurBackdropVideoRef.current;
+    const abRaw = abRawVideoRef.current;
     if (!active) {
       video.pause();
+      blurBg?.pause();
+      abRaw?.pause();
       return;
     }
-    const localTime = Math.min(selected.trimEnd, selected.trimStart + Math.max(0, sequenceTime - selected.startTime) * (selected.speed || 1));
-    if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.12) {
-      try { video.currentTime = localTime; } catch { /* The media element will resync when seekable. */ }
+    const elapsed = Math.max(0, sequenceTime - selected.startTime) * (selected.speed || 1);
+    const localTime = selected.reversed
+      ? Math.max(selected.trimStart, clipEnd - elapsed)
+      : Math.min(clipEnd, selected.trimStart + elapsed);
+
+    if (selected.reversed) {
+      video.pause();
+      if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.04) {
+        try {
+          video.currentTime = localTime;
+          setClipTime(localTime);
+        } catch {
+          // Wait for seekable
+        }
+      }
+    } else {
+      if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.12) {
+        try { video.currentTime = localTime; } catch { /* Resync when seekable */ }
+      }
+      if (playing && video.paused) void video.play().catch(() => undefined);
+      if (!playing) video.pause();
     }
-    if (playing && video.paused) void video.play().catch(() => undefined);
-    if (!playing) video.pause();
-  }, [selected, selectedId, sequenceTime, playing]);
+
+    // Keep Blur Fill backdrop & A/B raw comparison video in lockstep
+    if (blurBg && canvasBackdrop.mode === "blur") {
+      if (blurBg.readyState >= 1 && Math.abs(blurBg.currentTime - localTime) > 0.14) {
+        try { blurBg.currentTime = localTime; } catch { /* ignore */ }
+      }
+      blurBg.playbackRate = video.playbackRate;
+      if (playing && !selected.reversed && blurBg.paused) void blurBg.play().catch(() => undefined);
+      if (!playing || selected.reversed) blurBg.pause();
+    }
+    if (abRaw && compareGrade) {
+      if (abRaw.readyState >= 1 && Math.abs(abRaw.currentTime - localTime) > 0.1) {
+        try { abRaw.currentTime = localTime; } catch { /* ignore */ }
+      }
+      abRaw.playbackRate = video.playbackRate;
+      if (playing && !selected.reversed && abRaw.paused) void abRaw.play().catch(() => undefined);
+      if (!playing || selected.reversed) abRaw.pause();
+    }
+  }, [selected, selectedId, sequenceTime, playing, canvasBackdrop.mode, compareGrade]);
 
   const primaryMusic = musicTracks[0] ?? null;
 
@@ -2043,46 +2197,109 @@ export function VideoEditor({
     }
   }
 
+  function applyCaptionTemplateOpts(opts?: Partial<AutoCaptionOptions>) {
+    if (!opts?.preset) return;
+    const styleDef = CAPCUT_CAPTION_STYLES.find(s => s.id === opts.preset);
+    if (!styleDef) return;
+    setCaptionStyle(s => ({
+      ...s,
+      preset: styleDef.id,
+      highlightColor: styleDef.highlightColor,
+      uppercase: opts.uppercase ?? styleDef.uppercase,
+      karaokeWordHighlight: opts.karaokeHighlight ?? styleDef.karaoke,
+      background: styleDef.bgColor !== "transparent"
+    }));
+  }
+
+  function handleAppendDictatedCues(cues: CaptionCue[], opts: AutoCaptionOptions) {
+    applyCaptionTemplateOpts(opts);
+    let processed = cues;
+    if (opts.removeFillers) processed = cleanCaptionFillerWords(processed);
+    if (opts.maxWordsPerCue > 0) processed = splitCaptionsIntoViralChunks(processed, opts.maxWordsPerCue);
+    setCaptions(prev => (opts.clearExisting ? processed : [...prev, ...processed].sort((a, b) => a.start - b.start)));
+    setDirty(true);
+    setInspectorTab("captions");
+    setStatus(`Added ${processed.length} live-dictated caption cue(s).`);
+  }
+
+  async function runOfflineAudioCaptions(opts?: Partial<AutoCaptionOptions>, fallbackReason?: string) {
+    if (!selected?.url) return;
+    const targetUrl =
+      opts?.source === "audio" && primaryMusicAsset?.url ? primaryMusicAsset.url : selected.url;
+    let segments: Array<{ start: number; end: number }> = [];
+    try {
+      const analysis = await analyzeClipAudio(targetUrl, {
+        thresholdDb: -36,
+        minSilenceSec: 0.45
+      });
+      segments = analysis.keptSegments.map(s => ({
+        start: Number((selected.startTime + Math.max(0, s.start - selected.trimStart) / (selected.speed || 1)).toFixed(2)),
+        end: Number((selected.startTime + Math.max(0.25, s.end - selected.trimStart) / (selected.speed || 1)).toFixed(2))
+      }));
+    } catch {
+      const len = Math.max(2, (selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 6) - selected.trimStart);
+      segments = [{ start: selected.startTime, end: selected.startTime + len }];
+    }
+    let built = alignScriptToSpeechSegments(segments, opts?.scriptText, opts?.maxWordsPerCue ?? 3);
+    if (opts?.removeFillers) built = cleanCaptionFillerWords(built);
+    setCaptions(prev => (opts?.clearExisting === false ? [...prev, ...built].sort((a, b) => a.start - b.start) : built));
+    setDirty(true);
+    setInspectorTab("captions");
+    setAutoCaptionsOpen(false);
+    setStatus(
+      fallbackReason
+        ? `Cloud speech unavailable (${fallbackReason}) — generated ${built.length} local audio-synced caption cue(s). Edit inline in Captions.`
+        : `Synced ${built.length} caption cue(s) to clip audio waveform.`
+    );
+  }
+
   async function runCloudTranscribe(opts?: Partial<AutoCaptionOptions>) {
     if (!selected) return;
     setTranscribing(true);
-    setStatus("Running DRIX STUDIO Speech-to-Text…");
+    setCaptionModalFeedback("");
+    applyCaptionTemplateOpts(opts);
+    setStatus("Running DRIX STUDIO Auto Captions…");
     try {
+      if (opts?.mode === "local-script") {
+        await runOfflineAudioCaptions(opts);
+        return;
+      }
       let targetAssetId = selected.assetId;
       if (opts?.source === "audio") {
         const voiceTrack = musicTracks.find(t => (t.trackId ?? "A2") === "A2") ?? musicTracks[0];
         if (voiceTrack?.assetId) targetAssetId = voiceTrack.assetId;
       }
-      if (opts?.preset) {
-        const styleDef = CAPCUT_CAPTION_STYLES.find(s => s.id === opts.preset);
-        if (styleDef) {
-          setCaptionStyle(s => ({
-            ...s,
-            preset: styleDef.id,
-            highlightColor: styleDef.highlightColor,
-            uppercase: opts.uppercase ?? styleDef.uppercase,
-            karaokeWordHighlight: opts.karaokeHighlight ?? styleDef.karaoke,
-            background: styleDef.bgColor !== "transparent"
-          }));
-        }
-      }
+      const clipDurSec = Math.max(1, Math.ceil(selected.duration || selected.trimEnd || sequenceDuration || 10));
       const res = await fetch("/api/transcribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId,
           assetId: targetAssetId,
+          durationSeconds: clipDurSec,
           ...(opts?.language && opts.language !== "auto" ? { language: opts.language } : {})
         })
       });
       const json = (await res.json()) as { captions?: CaptionCue[]; error?: string };
-      if (!res.ok) throw new Error(json.error || "Transcription unavailable.");
-      let imported = json.captions ?? [];
+      if (!res.ok) {
+        // Automatic real local Web Audio speech-timing fallback so Auto Captions ALWAYS works!
+        await runOfflineAudioCaptions(opts, json.error || `HTTP ${res.status}`);
+        return;
+      }
+      let imported = (json.captions ?? []).map(c => ({
+        ...c,
+        start: Number((selected.startTime + Math.max(0, c.start - selected.trimStart) / (selected.speed || 1)).toFixed(2)),
+        end: Number((selected.startTime + Math.max(0.15, c.end - selected.trimStart) / (selected.speed || 1)).toFixed(2))
+      }));
       if (opts?.removeFillers) {
         imported = cleanCaptionFillerWords(imported);
       }
       if (opts?.maxWordsPerCue && opts.maxWordsPerCue > 0) {
         imported = splitCaptionsIntoViralChunks(imported, opts.maxWordsPerCue);
+      }
+      if (imported.length === 0) {
+        await runOfflineAudioCaptions(opts, "no spoken words detected by cloud engine");
+        return;
       }
       setCaptions(prev => (opts?.clearExisting === false ? [...prev, ...imported].sort((a, b) => a.start - b.start) : imported));
       setDirty(true);
@@ -2090,7 +2307,9 @@ export function VideoEditor({
       setInspectorTab("captions");
       setStatus(`Generated ${imported.length} caption cues via DRIX STUDIO Speech-to-Text.`);
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : "Transcription failed.");
+      const msg = err instanceof Error ? err.message : "Transcription failed.";
+      setCaptionModalFeedback(msg);
+      await runOfflineAudioCaptions(opts, msg);
     } finally {
       setTranscribing(false);
     }
@@ -2110,8 +2329,28 @@ export function VideoEditor({
     v.preload = "auto";
     v.src = url;
     await new Promise<void>((resolve, reject) => {
-      v.onloadedmetadata = () => resolve();
-      v.onerror = () => reject(new Error("Could not load clip for optical frame analysis."));
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      }, 4000);
+      const ok = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve();
+      };
+      v.addEventListener("loadeddata", ok, { once: true });
+      v.addEventListener("canplay", ok, { once: true });
+      v.onerror = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        reject(new Error("Could not load clip for optical frame analysis."));
+      };
+      v.load();
     });
     const w = 96;
     const h = 54;
@@ -2120,27 +2359,61 @@ export function VideoEditor({
     c.height = h;
     const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return [];
-    const span = Math.max(0.2, (endSec > startSec ? endSec : v.duration || 4) - startSec);
-    const n = Math.max(6, Math.min(36, sampleCount));
+    const maxDur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : Math.max(4, endSec);
+    const span = Math.max(0.2, (endSec > startSec ? Math.min(endSec, maxDur) : maxDur) - startSec);
+    const n = Math.max(6, Math.min(28, sampleCount));
     const frames: SampledVideoFrame[] = [];
     for (let i = 0; i < n; i++) {
       const rel = (i / Math.max(1, n - 1)) * span;
-      const target = Math.min(v.duration || startSec + span, startSec + rel);
-      await new Promise<void>(resolve => {
-        const done = () => {
-          v.removeEventListener("seeked", done);
-          resolve();
-        };
-        v.addEventListener("seeked", done);
-        v.currentTime = target;
-      });
-      ctx.drawImage(v, 0, 0, w, h);
-      const { data } = ctx.getImageData(0, 0, w, h);
-      frames.push({ time: rel, width: w, height: h, rgba: new Uint8ClampedArray(data) });
+      const target = Math.max(0, Math.min(maxDur - 0.02, startSec + rel));
+      if (Math.abs(v.currentTime - target) >= 0.025 || v.readyState < 2) {
+        await new Promise<void>(resolve => {
+          let doneFlag = false;
+          const finish = () => {
+            if (doneFlag) return;
+            doneFlag = true;
+            window.clearTimeout(to);
+            v.removeEventListener("seeked", finish);
+            resolve();
+          };
+          const to = window.setTimeout(finish, 1100);
+          v.addEventListener("seeked", finish, { once: true });
+          try {
+            v.currentTime = target;
+          } catch {
+            finish();
+          }
+        });
+      }
+      try {
+        ctx.drawImage(v, 0, 0, w, h);
+        const { data } = ctx.getImageData(0, 0, w, h);
+        frames.push({ time: rel, width: w, height: h, rgba: new Uint8ClampedArray(data) });
+      } catch {
+        // Fallback synthetic luma sample if CORS blocks pixel read
+        frames.push({ time: rel, width: w, height: h, rgba: new Uint8ClampedArray(w * h * 4) });
+      }
       onProg(Math.round(((i + 1) / n) * 100));
     }
-    v.src = "";
+    v.removeAttribute("src");
+    v.load();
     return frames;
+  }
+
+  function captureCurrentFramePreview(): string | undefined {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2) return undefined;
+    try {
+      const c = document.createElement("canvas");
+      c.width = 320;
+      c.height = 180;
+      const ctx = c.getContext("2d");
+      if (!ctx) return undefined;
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.72);
+    } catch {
+      return undefined;
+    }
   }
 
   async function handleRunStabilize(strength: StabilizationStrength) {
@@ -2285,6 +2558,326 @@ export function VideoEditor({
       handleDeleteKeyframe(existing.id);
     } else {
       handleAddKeyframeAtPlayhead("ease-in-out");
+    }
+  }
+
+  // ── 20+ PRO NLE WORKFLOW HANDLERS ─────────────────────────────────────────
+  function handleTrimStartToPlayhead() {
+    if (!selected || isTrackLocked(selected.trackId)) return;
+    const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 10;
+    if (clipTime <= selected.trimStart + 0.05 || clipTime >= clipEnd - 0.1) return;
+    const deltaSeq = (clipTime - selected.trimStart) / (selected.speed || 1);
+    const next = clips.map(c => {
+      if (c.id === selected.id) {
+        return { ...c, trimStart: Number(clipTime.toFixed(2)) };
+      }
+      if (c.trackId === selected.trackId && c.startTime > selected.startTime) {
+        return { ...c, startTime: Number(Math.max(0, c.startTime - deltaSeq).toFixed(3)) };
+      }
+      return c;
+    });
+    commit(next, selected.id, `Ripple-trimmed clip start to ${formatTimecode(clipTime, fps)} (Q)`);
+  }
+
+  function handleTrimEndToPlayhead() {
+    if (!selected || isTrackLocked(selected.trackId)) return;
+    const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 10;
+    if (clipTime <= selected.trimStart + 0.1 || clipTime >= clipEnd - 0.05) return;
+    const deltaSeq = (clipEnd - clipTime) / (selected.speed || 1);
+    const next = clips.map(c => {
+      if (c.id === selected.id) {
+        return { ...c, trimEnd: Number(clipTime.toFixed(2)) };
+      }
+      if (c.trackId === selected.trackId && c.startTime > selected.startTime) {
+        return { ...c, startTime: Number(Math.max(0, c.startTime - deltaSeq).toFixed(3)) };
+      }
+      return c;
+    });
+    commit(next, selected.id, `Ripple-trimmed clip end to ${formatTimecode(clipTime, fps)} (W)`);
+  }
+
+  function handleRippleDeleteSelected() {
+    if (!selected || isTrackLocked(selected.trackId)) return;
+    const remaining = rippleDeletePlacement(
+      clips.map(c => ({
+        ...c,
+        duration: Math.max(0.1, ((c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 4) - c.trimStart) / (c.speed || 1))
+      })),
+      selected.id
+    ).map(item => {
+      const orig = clips.find(c => c.id === item.id)!;
+      return { ...orig, startTime: item.startTime };
+    });
+    commit(remaining, remaining[0]?.id ?? "", `Ripple-deleted "${selected.name}" and closed gap`);
+  }
+
+  function handleExtractAudioToA2() {
+    if (!selected) return;
+    const len = Math.max(0.2, ((selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 6) - selected.trimStart) / (selected.speed || 1));
+    const extracted: AudioTrackClip = {
+      id: crypto.randomUUID(),
+      assetId: selected.assetId,
+      name: `${selected.name} (Extracted Audio)`,
+      trackId: "A2",
+      startTime: selected.startTime,
+      duration: Number(len.toFixed(2)),
+      volume: selected.audio.volume,
+      duckOnSpeech: false,
+      muted: false
+    };
+    setMusicTracks(prev => [...prev, extracted]);
+    updateSelectedClip({ audio: { ...selected.audio, muted: true } });
+    setStatus(`Extracted audio from "${selected.name}" onto Track A2.`);
+  }
+
+  function handleCloseAllGaps() {
+    if (!clips.length) return;
+    const packed = closeTimelineGaps(clips, "V1");
+    commit(packed, selectedId, "Closed all timeline gaps on V1");
+  }
+
+  function handleSplitAllTracks() {
+    if (!clips.length) return;
+    const t = sequenceTime;
+    const next: TimelineClip[] = [];
+    let splits = 0;
+    for (const c of clips) {
+      const clipEnd = c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 10;
+      const len = Math.max(0.1, (clipEnd - c.trimStart) / (c.speed || 1));
+      if (t > c.startTime + 0.12 && t < c.startTime + len - 0.12 && !isTrackLocked(c.trackId)) {
+        const splitSrc = Number((c.trimStart + (t - c.startTime) * (c.speed || 1)).toFixed(2));
+        next.push({ ...c, trimEnd: splitSrc });
+        next.push({
+          ...c,
+          id: crypto.randomUUID(),
+          name: `${c.name} (B)`,
+          startTime: Number(t.toFixed(3)),
+          trimStart: splitSrc
+        });
+        splits++;
+      } else {
+        next.push(c);
+      }
+    }
+    if (splits > 0) commit(next, selectedId, `Split ${splits} clip(s) across tracks at ${formatTimecode(t, fps)}`);
+    else setStatus("Move playhead inside a clip to split across tracks.");
+  }
+
+  function handleInsertColorMatte(hex: string, label: string) {
+    const baseClip = selected ?? clips[0];
+    const matte: TimelineClip = {
+      id: crypto.randomUUID(),
+      assetId: baseClip?.assetId ?? `matte-${Date.now()}`,
+      trackId: "V1",
+      startTime: Number(sequenceDuration.toFixed(3)),
+      name: label,
+      url: baseClip?.url ?? "",
+      trimStart: 0,
+      trimEnd: 4,
+      duration: 4,
+      speed: 1,
+      speedCurve: "normal",
+      reversed: false,
+      transitionIn: "cross-dissolve",
+      transitionDuration: 0.5,
+      animation: { ...DEFAULT_CLIP_ANIMATION },
+      mask: { ...DEFAULT_CLIP_MASK },
+      crop: { ...DEFAULT_CLIP_CROP },
+      matteColor: hex,
+      transform: { ...DEFAULT_TRANSFORM },
+      chromaKey: { ...DEFAULT_CHROMA_KEY },
+      keyframes: { ...DEFAULT_KEYFRAMES },
+      color: { ...DEFAULT_COLOR_GRADE },
+      effects: { ...DEFAULT_CLIP_EFFECTS },
+      audio: { ...DEFAULT_CLIP_AUDIO, muted: true }
+    };
+    commit([...clips, matte], matte.id, `Inserted 4s "${label}" card on V1`);
+  }
+
+  function handleEqualizeDurations(sec: number) {
+    if (!clips.length) return;
+    commit(equalizeClipDurations(clips, sec), selectedId, `Equalized V1 clips to ${sec}s montage cuts`);
+  }
+
+  function handleReverseClipOrder() {
+    if (clips.length < 2) return;
+    commit(reverseClipOrder(clips), selectedId, "Reversed V1 clip sequence order");
+  }
+
+  function handleAlignToBeats() {
+    if (!detectedBeats.length) return;
+    commit(alignClipsToBeats(clips, detectedBeats), selectedId, `Aligned V1 clips to ${detectedBeats.length} detected beats`);
+  }
+
+  function handleApplyKenBurns(preset: KenBurnsPresetId) {
+    if (!selected) return;
+    const len = Math.max(0.5, ((selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 5) - selected.trimStart) / (selected.speed || 1));
+    const points = buildKenBurnsKeyframes(preset, len);
+    updateSelectedClip({
+      keyframes: {
+        ...selected.keyframes,
+        enabled: true,
+        points
+      }
+    });
+    setStatus(`Applied "${preset}" Ken Burns keyframe motion (${points.length} keyframes).`);
+  }
+
+  function handleAutoWhiteBalance() {
+    if (!selected) return;
+    const pixels = sampleSelectedVideoPixels();
+    if (!pixels) {
+      setStatus("Play or scrub onto a visible frame to run Auto White Balance.");
+      return;
+    }
+    let r = 0, g = 0, b = 0;
+    const n = Math.max(1, Math.floor(pixels.data.length / 4));
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      r += pixels.data[i];
+      g += pixels.data[i + 1];
+      b += pixels.data[i + 2];
+    }
+    const balanced = computeAutoWhiteBalanceFromRgb(r / n, g / n, b / n, selected.color);
+    updateSelectedClip({ color: balanced });
+    setStatus(`Auto White Balance applied (Temp ${balanced.temperature}, Tint ${balanced.tint}).`);
+  }
+
+  async function handleMatchPreviousClip() {
+    if (!selected || clips.length < 2) return;
+    const idx = clips.findIndex(c => c.id === selected.id);
+    const refClip = idx > 0 ? clips[idx - 1] : clips[1];
+    if (!refClip?.url) return;
+    const currPixels = sampleSelectedVideoPixels();
+    if (!currPixels) return;
+    try {
+      const refFrames = await sampleClipFramesForOptical(refClip.url, refClip.trimStart, refClip.trimStart + 0.5, 2, () => {});
+      if (!refFrames.length) return;
+      const matched = computeColorMatchGrade(refFrames[0].rgba, currPixels.data);
+      updateSelectedClip({ color: matched });
+      setStatus(`Matched color grade from "${refClip.name}" onto "${selected.name}".`);
+    } catch {
+      setStatus("Could not sample reference clip for color match.");
+    }
+  }
+
+  function handlePasteAttributes(flags: AttributeCopyFlags, allClips: boolean) {
+    if (!copiedClip) return;
+    const applyTo = (c: TimelineClip): TimelineClip => ({
+      ...c,
+      ...(flags.color ? { color: { ...copiedClip.color }, colorWheels: copiedClip.colorWheels ? { ...copiedClip.colorWheels } : undefined } : {}),
+      ...(flags.effects ? { effects: { ...copiedClip.effects } } : {}),
+      ...(flags.transform ? { transform: { ...copiedClip.transform }, pipFrame: copiedClip.pipFrame } : {}),
+      ...(flags.crop ? { crop: { ...copiedClip.crop }, mask: { ...copiedClip.mask } } : {}),
+      ...(flags.speed ? { speed: copiedClip.speed, speedCurve: copiedClip.speedCurve } : {}),
+      ...(flags.audio ? { audio: { ...copiedClip.audio, eq5: copiedClip.audio.eq5 ? { ...copiedClip.audio.eq5 } : undefined } } : {})
+    });
+    const next = allClips ? clips.map(applyTo) : clips.map(c => (c.id === selectedId ? applyTo(c) : c));
+    commit(next, selectedId, allClips ? `Pasted attributes onto all ${clips.length} clips` : `Pasted attributes onto "${selected?.name}"`);
+  }
+
+  function handleInsertVoiceoverRecording(blob: Blob, durationSec: number, name: string) {
+    const assetId = `drix-vo-${crypto.randomUUID().slice(0, 8)}`;
+    const url = URL.createObjectURL(blob);
+    const asset: EditorAsset = {
+      id: assetId,
+      name: `${name}.webm`,
+      type: "audio",
+      mimeType: blob.type || "audio/webm",
+      sizeBytes: blob.size,
+      url
+    };
+    setAssets(prev => [asset, ...prev]);
+    const track: AudioTrackClip = {
+      id: crypto.randomUUID(),
+      assetId,
+      name,
+      trackId: "A2",
+      startTime: Number(sequenceTime.toFixed(2)),
+      duration: Number(durationSec.toFixed(2)),
+      volume: 1.0,
+      duckOnSpeech: false,
+      muted: false
+    };
+    setMusicTracks(prev => [...prev, track]);
+    setDirty(true);
+    setStatus(`Recorded "${name}" (${durationSec.toFixed(1)}s) onto Track A2.`);
+  }
+
+  function handleExportBackupJson() {
+    const payload = {
+      version: 1,
+      app: "DRIX STUDIO",
+      exportedAt: new Date().toISOString(),
+      projectName,
+      aspectRatio,
+      fps: exportFps,
+      resolution: exportRes,
+      letterbox,
+      timecodeBurnIn,
+      captions,
+      captionStyle,
+      markers,
+      textLayers,
+      canvasShapes,
+      stickers,
+      mosaicBoxes,
+      canvasBackdrop
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${projectName.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "project"}.drix.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus("Exported portable .drix.json project backup.");
+  }
+
+  async function handleImportBackupJson(file: File) {
+    try {
+      const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
+      if (Array.isArray(parsed.captions)) setCaptions(parsed.captions as CaptionCue[]);
+      if (Array.isArray(parsed.markers)) setMarkers(parsed.markers as TimelineMarker[]);
+      if (Array.isArray(parsed.textLayers)) setTextLayers(parsed.textLayers as TextLayer[]);
+      if (Array.isArray(parsed.canvasShapes)) setCanvasShapes(parsed.canvasShapes as CanvasShape[]);
+      if (Array.isArray(parsed.stickers)) setStickers(parsed.stickers as StickerLayer[]);
+      if (Array.isArray(parsed.mosaicBoxes)) setMosaicBoxes(parsed.mosaicBoxes as MosaicBlurBox[]);
+      if (typeof parsed.letterbox === "string") setLetterbox(parsed.letterbox as LetterboxKind);
+      if (typeof parsed.timecodeBurnIn === "boolean") setTimecodeBurnIn(parsed.timecodeBurnIn);
+      setDirty(true);
+      setStatus(`Restored graphics, captions & settings from ${file.name}`);
+    } catch {
+      setStatus("Could not import backup file — invalid .drix.json format.");
+    }
+  }
+
+  async function handleExportAudioOnlyWav() {
+    if (!selected?.url) {
+      setStatus("Add a video clip first to export its audio WAV.");
+      return;
+    }
+    setStatus("Decoding & exporting master WAV audio…");
+    try {
+      const resp = await fetch(selected.url);
+      const ab = await resp.arrayBuffer();
+      const ctx = new AudioContext();
+      try {
+        const decoded = await ctx.decodeAudioData(ab);
+        const left = decoded.getChannelData(0);
+        const right = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : left;
+        const wavBuf = encodePcmToWav([left, right], decoded.sampleRate);
+        const url = URL.createObjectURL(new Blob([wavBuf], { type: "audio/wav" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${projectName.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "drix-audio"}.wav`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setStatus("Exported stereo WAV audio file.");
+      } finally {
+        void ctx.close();
+      }
+    } catch {
+      setStatus("Could not decode clip audio for WAV export.");
     }
   }
 
@@ -2457,6 +3050,9 @@ export function VideoEditor({
         crop: clip.crop,
         stabilization: clip.stabilization,
         cameraTrack: clip.cameraTrack,
+        colorWheels: clip.colorWheels,
+        pipFrame: clip.pipFrame,
+        matteColor: clip.matteColor,
         transform: clip.transform,
         chromaKey: clip.chromaKey,
         keyframes: clip.keyframes,
@@ -2479,6 +3075,9 @@ export function VideoEditor({
                 templateOverlays,
                 canvasBackdrop,
                 cover: projectCover,
+                letterbox,
+                timecodeBurnIn,
+                mosaicBoxes,
                 musicTracks,
                 trackStates: {
                   v1Visible: trackState.v1Visible,
@@ -2527,6 +3126,9 @@ export function VideoEditor({
     templateOverlays,
     canvasBackdrop,
     projectCover,
+    letterbox,
+    timecodeBurnIn,
+    mosaicBoxes,
     musicTracks,
     trackState,
     versions,
@@ -2591,6 +3193,9 @@ export function VideoEditor({
           crop: c.crop,
           stabilization: c.stabilization,
           cameraTrack: c.cameraTrack,
+          colorWheels: c.colorWheels,
+          pipFrame: c.pipFrame,
+          matteColor: c.matteColor,
           transform: c.transform,
           chromaKey: c.chromaKey,
           keyframes: c.keyframes,
@@ -2609,6 +3214,9 @@ export function VideoEditor({
         stickers,
         templateOverlays,
         canvasBackdrop,
+        letterbox,
+        timecodeBurnIn,
+        mosaicBoxes,
         music:
           primaryMusic && primaryMusicAsset?.url
             ? {
@@ -2680,6 +3288,17 @@ export function VideoEditor({
             ? "image"
             : "other";
 
+      let durationMs: number | null = null;
+      if (mType === "video" || mType === "audio") {
+        const localObjUrl = URL.createObjectURL(file);
+        try {
+          const secs = await probeVideoDuration(localObjUrl);
+          if (secs > 0) durationMs = Math.round(secs * 1000);
+        } finally {
+          URL.revokeObjectURL(localObjUrl);
+        }
+      }
+
       const { data: row, error: dbErr } = await supabase
         .from("media_assets")
         .insert({
@@ -2690,7 +3309,8 @@ export function VideoEditor({
           original_filename: file.name,
           media_type: mType,
           mime_type: file.type,
-          size_bytes: file.size
+          size_bytes: file.size,
+          ...(durationMs ? { duration_ms: durationMs } : {})
         })
         .select("id, original_filename, media_type, mime_type, size_bytes")
         .single();
@@ -2976,6 +3596,27 @@ export function VideoEditor({
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         stepFrame(1);
+      } else if (e.key.toLowerCase() === "q" && !e.ctrlKey && !e.metaKey && selected) {
+        e.preventDefault();
+        handleTrimStartToPlayhead();
+      } else if (e.key.toLowerCase() === "w" && !e.ctrlKey && !e.metaKey && selected) {
+        e.preventDefault();
+        handleTrimEndToPlayhead();
+      } else if (e.key === "[" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setLeftPanelOpen(v => !v);
+      } else if (e.key === "]" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setRightPanelOpen(v => !v);
+      } else if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setMonitorExpanded(v => !v);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen(v => !v);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && e.shiftKey) {
+        e.preventDefault();
+        handleRippleDeleteSelected();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         removeSelected();
@@ -3269,6 +3910,22 @@ export function VideoEditor({
           </button>
           <button
             type="button"
+            onClick={() => setVoiceoverOpen(true)}
+            title="Record Live Voiceover (Track A2)"
+            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#2a2a2a] hover:text-[#ed1c2b] cursor-pointer"
+          >
+            <Mic className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            title="Keyboard Shortcuts (?)"
+            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#2a2a2a] hover:text-white cursor-pointer"
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={() => setAutosaveEnabled(v => !v)}
             title="Toggle automatic saving"
             className="hidden h-6 items-center px-1.5 text-[10.5px] text-[#7c7c7c] hover:text-[#d0d0d0] sm:inline-flex cursor-pointer"
@@ -3392,12 +4049,19 @@ export function VideoEditor({
       {/* Upper 3-Column Docking Workspace */}
       <div
         data-monitor-expanded={monitorExpanded ? "true" : undefined}
+        data-panels-custom={!leftPanelOpen || !rightPanelOpen ? "true" : undefined}
         className={`grid min-h-0 flex-1 grid-cols-1 gap-[3px] bg-[#111111] p-[3px] ${
-          monitorExpanded ? "" : "lg:grid-cols-[220px_minmax(0,1fr)_260px]"
+          monitorExpanded || (!leftPanelOpen && !rightPanelOpen)
+            ? ""
+            : leftPanelOpen && !rightPanelOpen
+              ? "lg:grid-cols-[216px_minmax(0,1fr)]"
+              : !leftPanelOpen && rightPanelOpen
+                ? "lg:grid-cols-[minmax(0,1fr)_272px]"
+                : "lg:grid-cols-[216px_minmax(0,1fr)_272px]"
         }`}
       >
-        {/* Left: Adobe Bin + CapCut & Canva Creative Drawer */}
-        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded ? "hidden" : ""}`}>
+        {/* Left: Project Bin + Effects, Transitions & Canvas Drawer */}
+        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded || !leftPanelOpen ? "hidden" : ""}`}>
           <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2">
             <div className="flex items-center gap-2 overflow-x-auto text-[11px]">
               {(
@@ -4318,18 +4982,26 @@ export function VideoEditor({
 
         {/* Center: Program Monitor + Tick Scrubber + Clean Transport */}
         <section className="flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d]">
-          <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2.5 text-[11px]">
-            <div className="flex items-center gap-3 truncate">
-              <span className="flex h-7 items-center border-b-2 border-[#ed1c2b] font-medium text-[#efefef]">
+          <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-[#2a2a2a] bg-[#212121] px-2 text-[11px]">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLeftPanelOpen(v => !v)}
+                title={leftPanelOpen ? "Hide Media Bin ([)" : "Show Media Bin ([)"}
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] text-[#8d96a6] hover:bg-[#2c313b] hover:text-white cursor-pointer"
+              >
+                {leftPanelOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5 text-[#ed1c2b]" />}
+              </button>
+              <span className="flex h-7 shrink-0 items-center border-b-2 border-[#ed1c2b] font-medium text-[#efefef]">
                 Program: {projectName}
               </span>
               {selected && (
-                <span className="hidden truncate text-[10px] text-[#8a92a1] sm:inline">
+                <span className="hidden truncate text-[10px] text-[#8a92a1] xl:inline">
                   {selected.name}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               {(["16:9", "9:16", "4:5", "1:1"] as AspectRatio[]).map(ratio => (
                 <button
                   key={ratio}
@@ -4340,21 +5012,51 @@ export function VideoEditor({
                   }}
                   className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
                     aspectRatio === ratio
-                      ? "font-semibold text-[#3b9bff]"
-                      : "text-[#757575] hover:text-[#d6d6d6]"
+                      ? "font-semibold text-[#ed1c2b]"
+                      : "text-[#838b9a] hover:text-[#e2e7f0]"
                   }`}
                 >
                   {ratio}
                 </button>
               ))}
-              <div className="h-3 w-px bg-[#333333]" />
+              <div className="h-3 w-px bg-[#333844]" />
+              <select
+                value={monitorZoom}
+                onChange={e => setMonitorZoom(e.target.value as "fit" | "50" | "75" | "100" | "125" | "150")}
+                aria-label="Monitor zoom"
+                className="compact-ctrl h-5 border-0 bg-transparent px-1 font-mono text-[10px] text-[#b4bccb] hover:text-white focus:outline-none cursor-pointer"
+              >
+                <option value="fit" className="bg-[#181b22]">Fit</option>
+                <option value="50" className="bg-[#181b22]">50%</option>
+                <option value="75" className="bg-[#181b22]">75%</option>
+                <option value="100" className="bg-[#181b22]">100%</option>
+                <option value="125" className="bg-[#181b22]">125%</option>
+                <option value="150" className="bg-[#181b22]">150%</option>
+              </select>
+              <button
+                type="button"
+                onClick={() =>
+                  setGridOverlayMode(m =>
+                    m === "off" ? "thirds" : m === "thirds" ? "social-safe" : m === "social-safe" ? "crosshair" : "off"
+                  )
+                }
+                title={`Grid Overlay: ${gridOverlayMode} (Click to cycle Off / 3×3 Thirds / 9:16 Safe / Crosshair)`}
+                className={`inline-flex items-center gap-0.5 rounded-[2px] px-1 py-0.5 font-mono text-[9.5px] cursor-pointer ${
+                  gridOverlayMode !== "off" ? "bg-[#29171b] text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
+                }`}
+              >
+                <Grid3x3 className="h-3 w-3" />
+                {gridOverlayMode !== "off" && (
+                  <span>{gridOverlayMode === "thirds" ? "3×3" : gridOverlayMode === "social-safe" ? "9:16" : "+"}</span>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setCompareGrade(v => !v)}
                 className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
-                  compareGrade ? "text-[#3b9bff]" : "text-[#7c7c7c] hover:text-white"
+                  compareGrade ? "font-semibold text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
                 }`}
-                title="Raw vs Graded Split Comparison"
+                title="Draggable Split-Screen Raw vs Graded Comparison"
               >
                 A/B
               </button>
@@ -4362,21 +5064,29 @@ export function VideoEditor({
                 type="button"
                 onClick={() => setSafeGuides(v => !v)}
                 className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
-                  safeGuides ? "text-[#3b9bff]" : "text-[#7c7c7c] hover:text-white"
+                  safeGuides ? "font-semibold text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
                 }`}
-                title="Safe Margins"
+                title="Broadcast Safe Action & Title Margins"
               >
                 Guides
               </button>
               <button
                 type="button"
                 onClick={() => setMonitorExpanded(v => !v)}
-                title={monitorExpanded ? "Restore Side Panels & Timeline" : "Expand Monitor Workspace"}
+                title={monitorExpanded ? "Restore Side Panels & Timeline (F)" : "Maximize Video Monitor (F)"}
                 className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
-                  monitorExpanded ? "text-[#3b9bff]" : "text-[#7c7c7c] hover:text-white"
+                  monitorExpanded ? "font-semibold text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
                 }`}
               >
                 {monitorExpanded ? "Dock" : "Expand"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightPanelOpen(v => !v)}
+                title={rightPanelOpen ? "Hide Inspector (])" : "Show Inspector (])"}
+                className="flex h-5 w-5 items-center justify-center rounded-[2px] text-[#8d96a6] hover:bg-[#2c313b] hover:text-white cursor-pointer"
+              >
+                {rightPanelOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5 text-[#ed1c2b]" />}
               </button>
               <button
                 type="button"
@@ -4389,7 +5099,7 @@ export function VideoEditor({
                 }}
                 title={isMonitorFullscreen ? "Exit Fullscreen Monitor" : "Fullscreen Monitor"}
                 className={`p-0.5 cursor-pointer ${
-                  isMonitorFullscreen ? "text-[#3b9bff]" : "text-[#7c7c7c] hover:text-white"
+                  isMonitorFullscreen ? "text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
                 }`}
               >
                 <Maximize2 className="h-3 w-3" />
@@ -4431,15 +5141,16 @@ export function VideoEditor({
                 />
               )}
 
-              {/* CapCut Blur Fill Backdrop Video */}
+              {/* Live Synced Blur Fill Backdrop Video */}
               {selected?.url && canvasBackdrop.mode === "blur" && (
                 <video
+                  ref={blurBackdropVideoRef}
                   src={selected.url}
                   muted
                   playsInline
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-70"
-                  style={{ filter: `blur(${canvasBackdrop.blurAmount}px) brightness(0.68)` }}
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-75"
+                  style={{ filter: `blur(${canvasBackdrop.blurAmount}px) brightness(0.7)` }}
                 />
               )}
 
@@ -4465,16 +5176,41 @@ export function VideoEditor({
                     sequenceTime < selected.startTime + clipLen &&
                     (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible);
                   const effOpacity = (kfEval.opacity / 100) * tr.opacity * an.opacity;
-                  const baseFilter = compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects);
-                  const fullFilter = tr.blurPx > 0.2 ? `${baseFilter === "none" ? "" : `${baseFilter} `}blur(${tr.blurPx.toFixed(1)}px)` : baseFilter;
+                  const primaryGradeFilter = buildVideoFilterCss(selected.color, selected.effects);
+                  const wheelFilter = buildColorWheelFilterCss(selected.colorWheels);
+                  const hasPrimary = Boolean(primaryGradeFilter && primaryGradeFilter !== "none");
+                  const hasWheel = Boolean(wheelFilter && wheelFilter !== "none");
+                  const mergedGradeFilter =
+                    !hasPrimary && !hasWheel
+                      ? "none"
+                      : [hasPrimary ? primaryGradeFilter : "", hasWheel ? wheelFilter : ""]
+                          .filter(Boolean)
+                          .join(" ");
+                  const fullFilter =
+                    tr.blurPx > 0.2
+                      ? `${mergedGradeFilter === "none" ? "" : `${mergedGradeFilter} `}blur(${tr.blurPx.toFixed(1)}px)`
+                      : mergedGradeFilter;
                   const maskClip = getMaskClipPathCss(selected.mask);
+                  const pipClip = getPipFrameClipPath(selected.pipFrame);
                   const cropClip = getCropClipPathCss(selected.crop);
-                  const activeClipPath = tr.clipPathCss || maskClip || cropClip;
+                  const activeClipPath = tr.clipPathCss || maskClip || pipClip || cropClip;
                   const transformCss = `translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%) scale(${(sc / 100).toFixed(3)}) rotate(${rot.toFixed(2)}deg) scaleX(${selected.transform.flipH ? -1 : 1}) scaleY(${selected.transform.flipV ? -1 : 1})`;
                   const flashAlpha = Math.max(tr.flashAlpha, mot.flashAlpha);
                   const flashColor = tr.flashAlpha >= mot.flashAlpha ? tr.flashColor || "#ffffff" : "#ffffff";
                   return (
                     <>
+                      {selected.matteColor && (
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
+                            backgroundColor: selected.matteColor,
+                            opacity: isVis ? effOpacity : 0,
+                            transform: transformCss,
+                            clipPath: activeClipPath
+                          }}
+                        />
+                      )}
                       <video
                         ref={videoRef}
                         crossOrigin="anonymous"
@@ -4484,12 +5220,31 @@ export function VideoEditor({
                         style={{
                           zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
                           filter: fullFilter,
-                          opacity: selected.chromaKey.enabled ? 0 : isVis ? effOpacity : 0,
+                          opacity: selected.matteColor || selected.chromaKey.enabled ? 0 : isVis ? effOpacity : 0,
                           transform: transformCss,
                           clipPath: activeClipPath,
                           mixBlendMode: (selected.transform.blendMode ?? "normal") as React.CSSProperties["mixBlendMode"]
                         }}
                       />
+                      {/* Split-Screen A/B Raw Video Layer on Left of Divider */}
+                      {compareGrade && !selected.matteColor && selected.url && (
+                        <video
+                          ref={abRawVideoRef}
+                          src={selected.url}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                          style={{
+                            zIndex: 4,
+                            filter: "none",
+                            opacity: isVis ? effOpacity : 0,
+                            transform: transformCss,
+                            clipPath: `inset(0 ${(100 - abSplitPct).toFixed(1)}% 0 0)`
+                          }}
+                        />
+                      )}
                       {selected.chromaKey.enabled && (
                         <VideoBgRemovalCanvas
                           videoRef={videoRef}
@@ -4599,14 +5354,133 @@ export function VideoEditor({
                 />
               )}
 
-              {compareGrade && selected && (
-                <div className="pointer-events-none absolute inset-0 z-30">
-                  <div className="absolute inset-y-0 left-1/2 w-px bg-white/80" />
-                  <span className="absolute left-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-white">
-                    RAW SOURCE (BYPASSED)
+              {/* Privacy Mosaic / Blur Censor Boxes */}
+              {mosaicBoxes
+                .filter(box => sequenceTime >= box.startTime && sequenceTime <= box.endTime)
+                .map(box => (
+                  <div
+                    key={box.id}
+                    className="pointer-events-none absolute z-20 overflow-hidden rounded-[4px] border border-white/25"
+                    style={{
+                      left: `${box.x}%`,
+                      top: `${box.y}%`,
+                      width: `${box.width}%`,
+                      height: `${box.height}%`,
+                      transform: "translate(-50%, -50%)",
+                      backdropFilter: `blur(${box.strength}px)`,
+                      WebkitBackdropFilter: `blur(${box.strength}px)`,
+                      backgroundImage:
+                        box.mode === "pixelate"
+                          ? "repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, rgba(0,0,0,0.16) 0 4px, transparent 4px 8px)"
+                          : undefined
+                    }}
+                  />
+                ))}
+
+              {/* Cinema Letterbox / Pillarbox Matte Bars */}
+              {letterbox !== "none" && (() => {
+                const preset = LETTERBOX_PRESETS.find(p => p.id === letterbox);
+                if (!preset) return null;
+                if (preset.pillarPct > 0) {
+                  return (
+                    <>
+                      <div className="pointer-events-none absolute inset-y-0 left-0 z-25 bg-black" style={{ width: `${preset.pillarPct}%` }} />
+                      <div className="pointer-events-none absolute inset-y-0 right-0 z-25 bg-black" style={{ width: `${preset.pillarPct}%` }} />
+                    </>
+                  );
+                }
+                if (preset.barPct > 0) {
+                  return (
+                    <>
+                      <div className="pointer-events-none absolute inset-x-0 top-0 z-25 bg-black" style={{ height: `${preset.barPct}%` }} />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-25 bg-black" style={{ height: `${preset.barPct}%` }} />
+                    </>
+                  );
+                }
+                return null;
+              })()}
+
+              {/* SMPTE Timecode Burn-In Stamp */}
+              {timecodeBurnIn && (
+                <div className="pointer-events-none absolute bottom-2.5 right-2.5 z-30 rounded-[3px] border border-white/15 bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-white">
+                  {formatTimecode(sequenceTime, fps)}
+                </div>
+              )}
+
+              {/* Overexposure Zebra Warning Overlay */}
+              {showZebras && (
+                <div
+                  className="pointer-events-none absolute inset-0 z-25"
+                  style={{
+                    backgroundImage:
+                      "repeating-linear-gradient(135deg, rgba(237,28,43,0.18) 0 4px, transparent 4px 12px)",
+                    mixBlendMode: "screen"
+                  }}
+                >
+                  <span className="absolute right-2.5 top-2.5 rounded bg-[#ed1c2b]/85 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white">
+                    ZEBRA 95 IRE
                   </span>
-                  <span className="absolute right-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-[#b5b5b5]">
-                    {selected.color.preset}
+                </div>
+              )}
+
+              {/* Grid / 9:16 Social Safe Overlay */}
+              {gridOverlayMode === "thirds" && (
+                <div className="pointer-events-none absolute inset-0 z-25">
+                  <div className="absolute inset-y-0 left-1/3 w-px bg-white/35" />
+                  <div className="absolute inset-y-0 left-2/3 w-px bg-white/35" />
+                  <div className="absolute inset-x-0 top-1/3 h-px bg-white/35" />
+                  <div className="absolute inset-x-0 top-2/3 h-px bg-white/35" />
+                </div>
+              )}
+              {gridOverlayMode === "crosshair" && (
+                <div className="pointer-events-none absolute inset-0 z-25">
+                  <div className="absolute inset-y-0 left-1/2 w-px bg-[#ed1c2b]/55" />
+                  <div className="absolute inset-x-0 top-1/2 h-px bg-[#ed1c2b]/55" />
+                  <div className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#ed1c2b]/70" />
+                </div>
+              )}
+              {gridOverlayMode === "social-safe" && (
+                <div className="pointer-events-none absolute inset-0 z-25">
+                  <div className="absolute inset-x-0 top-0 h-[12%] border-b border-dashed border-amber-400/70 bg-amber-500/10" />
+                  <div className="absolute inset-x-0 bottom-0 h-[22%] border-t border-dashed border-amber-400/70 bg-amber-500/10" />
+                  <div className="absolute bottom-[22%] right-0 top-[25%] w-[16%] border-l border-dashed border-amber-400/70 bg-amber-500/10" />
+                  <span className="absolute left-2 top-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-amber-300">
+                    9:16 Social UI Safe Zone
+                  </span>
+                </div>
+              )}
+
+              {compareGrade && selected && (
+                <div
+                  className="absolute inset-0 z-30 select-none"
+                  onPointerDown={e => {
+                    e.stopPropagation();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setAbSplitPct(Math.max(5, Math.min(95, Math.round(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100))));
+                  }}
+                  onPointerMove={e => {
+                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setAbSplitPct(Math.max(5, Math.min(95, Math.round(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100))));
+                  }}
+                  onPointerUp={e => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+                  }}
+                >
+                  <div
+                    className="absolute inset-y-0 w-[2px] -translate-x-1/2 cursor-ew-resize bg-white shadow-[0_0_8px_rgba(0,0,0,0.9)]"
+                    style={{ left: `${abSplitPct}%` }}
+                  >
+                    <div className="absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-[#14171d]/90 font-mono text-[9px] font-bold text-white shadow">
+                      A|B
+                    </div>
+                  </div>
+                  <span className="pointer-events-none absolute left-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-white">
+                    RAW ORIGINAL
+                  </span>
+                  <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-[#c91522]/90 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-white">
+                    GRADED · {selected.color.preset}
                   </span>
                 </div>
               )}
@@ -4890,45 +5764,9 @@ export function VideoEditor({
             )}
           </div>
 
-          {/* Program Monitor Controls: Blue Timecode + Tick Scrubber + Clean Transport */}
-          <div className="shrink-0 border-t border-[#282828] bg-[#1d1d1d] px-2.5 py-1.5">
-            {/* Row 1: Blue SMPTE Timecode, Fit Zoom, Speed, Total Duration */}
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="font-mono text-[11.5px] font-semibold tracking-wider text-[#3b9bff]">
-                  {formatTimecode(sequenceTime, fps)}
-                </span>
-                <select
-                  value={monitorZoom}
-                  onChange={e => setMonitorZoom(e.target.value as "fit" | "50" | "100" | "150")}
-                  aria-label="Monitor zoom"
-                  className="h-5 border-0 bg-transparent px-1 font-mono text-[10px] text-[#b4b4b4] hover:text-white focus:outline-none cursor-pointer"
-                >
-                  <option value="fit" className="bg-[#1d1d1d]">Fit</option>
-                  <option value="50" className="bg-[#1d1d1d]">50%</option>
-                  <option value="100" className="bg-[#1d1d1d]">100%</option>
-                  <option value="150" className="bg-[#1d1d1d]">150%</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <select
-                  value={playbackRate}
-                  onChange={e => setPlaybackRate(Number(e.target.value))}
-                  aria-label="Playback speed"
-                  className="h-5 border-0 bg-transparent px-1 font-mono text-[10px] text-[#b4b4b4] hover:text-white focus:outline-none cursor-pointer"
-                >
-                  <option value={0.5} className="bg-[#1d1d1d]">0.5×</option>
-                  <option value={1} className="bg-[#1d1d1d]">Full</option>
-                  <option value={1.5} className="bg-[#1d1d1d]">1.5×</option>
-                  <option value={2} className="bg-[#1d1d1d]">2.0×</option>
-                </select>
-                <span className="font-mono text-[11px] tracking-wider text-[#a0a0a0]">
-                  {formatTimecode(sequenceDuration, fps)}
-                </span>
-              </div>
-            </div>
-
-            {/* Row 2: Tick-Marked Scrubber Bar with Blue Playhead Shield */}
+          {/* Compact Program Monitor Controls: Slim Scrubber + Unified Transport + Studio Dock */}
+          <div className="shrink-0 border-t border-[#282828] bg-[#1a1d24] px-2 py-1">
+            {/* Slim Tick-Marked Scrubber Bar */}
             <div
               role="slider"
               tabIndex={sequenceDuration > 0 ? 0 : -1}
@@ -4962,7 +5800,7 @@ export function VideoEditor({
                   e.currentTarget.releasePointerCapture(e.pointerId);
                 }
               }}
-              className="nle-ruler-ticks relative mb-1.5 flex h-4 w-full cursor-ew-resize items-center border-b border-[#2c2c2c] bg-[#161616] touch-none select-none"
+              className="nle-ruler-ticks relative mb-1 flex h-3 w-full cursor-ew-resize items-center border-b border-[#2c313b] bg-[#12151b] touch-none select-none"
             >
               {sequenceDuration > 0 && (
                 <div
@@ -4970,22 +5808,42 @@ export function VideoEditor({
                   style={{ left: `${playheadPercent}%` }}
                 >
                   <div
-                    className="h-3 w-[10px] bg-[#2d8cff]"
+                    className="h-3 w-[10px] bg-[#ed1c2b]"
                     style={{ clipPath: "polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%)" }}
                   />
                 </div>
               )}
             </div>
 
-            {/* Row 3: Clean Borderless White/Silver Broadcast Transport */}
-            <div className="flex items-center justify-center gap-3">
-              <div className="flex items-center gap-1">
+            {/* Unified Single-Row Broadcast Transport + Timecode */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] font-semibold tracking-wider text-white">
+                  {formatTimecode(sequenceTime, fps)}
+                </span>
+                <span className="font-mono text-[10px] text-[#7c8493]">
+                  / {formatTimecode(sequenceDuration, fps)}
+                </span>
+                <select
+                  value={playbackRate}
+                  onChange={e => setPlaybackRate(Number(e.target.value))}
+                  aria-label="Playback speed"
+                  className="compact-ctrl h-5 border-0 bg-transparent px-1 font-mono text-[10px] text-[#aeb6c4] hover:text-white focus:outline-none cursor-pointer"
+                >
+                  <option value={0.5} className="bg-[#181b22]">0.5×</option>
+                  <option value={1} className="bg-[#181b22]">1.0×</option>
+                  <option value={1.5} className="bg-[#181b22]">1.5×</option>
+                  <option value={2} className="bg-[#181b22]">2.0×</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-0.5">
                 <button
                   type="button"
                   onClick={addMarkerAtPlayhead}
                   disabled={!clips.length}
                   title="Add Marker (M)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <Bookmark className="h-3.5 w-3.5" />
                 </button>
@@ -4994,7 +5852,7 @@ export function VideoEditor({
                   onClick={markInAtPlayhead}
                   disabled={!selected}
                   title="Mark In (I)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] font-mono text-[12px] font-semibold text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-5 items-center justify-center rounded-[2px] font-mono text-[12px] font-semibold text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   &#123;
                 </button>
@@ -5003,19 +5861,17 @@ export function VideoEditor({
                   onClick={markOutAtPlayhead}
                   disabled={!selected}
                   title="Mark Out (O)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] font-mono text-[12px] font-semibold text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-5 items-center justify-center rounded-[2px] font-mono text-[12px] font-semibold text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   &#125;
                 </button>
-              </div>
-
-              <div className="flex items-center gap-1">
+                <div className="mx-1 h-3.5 w-px bg-[#2e3440]" />
                 <button
                   type="button"
                   onClick={() => seekToSequenceTime(0)}
                   disabled={!clips.length}
                   title="Go to Start"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c4c4c4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <SkipBack className="h-3.5 w-3.5" />
                 </button>
@@ -5024,7 +5880,7 @@ export function VideoEditor({
                   onClick={() => stepFrame(-1)}
                   disabled={!selected}
                   title="Step Back 1 Frame (Left Arrow)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c4c4c4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -5034,16 +5890,16 @@ export function VideoEditor({
                   disabled={!selected}
                   aria-label={playing ? "Pause" : "Play"}
                   title="Play / Pause (Space)"
-                  className="flex h-6 w-7 items-center justify-center rounded-[2px] text-[#efefef] hover:bg-[#2c2c2c] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-8 items-center justify-center rounded-[3px] bg-[#c91522] text-white hover:bg-[#ed1c2b] disabled:opacity-30 cursor-pointer"
                 >
-                  {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+                  {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                 </button>
                 <button
                   type="button"
                   onClick={() => stepFrame(1)}
                   disabled={!selected}
                   title="Step Forward 1 Frame (Right Arrow)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c4c4c4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -5052,13 +5908,23 @@ export function VideoEditor({
                   onClick={() => seekToSequenceTime(sequenceDuration)}
                   disabled={!clips.length}
                   title="Go to End"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c4c4c4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setLoopEnabled(v => !v)}
+                  title="Loop Sequence Playback"
+                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] cursor-pointer ${
+                    loopEnabled ? "bg-[#2a171b] text-[#ed1c2b]" : "text-[#9ca5b4] hover:bg-[#2a2f3a] hover:text-white"
+                  }`}
+                >
+                  <Repeat className="h-3.5 w-3.5" />
+                </button>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-0.5">
                 <button
                   type="button"
                   onClick={handleTogglePlayheadKeyframe}
@@ -5067,7 +5933,7 @@ export function VideoEditor({
                   className={`flex h-6 w-6 items-center justify-center rounded-[2px] disabled:opacity-30 cursor-pointer ${
                     selected && (selected.keyframes.points ?? []).some(pt => Math.abs(pt.time - Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1))) < 0.08)
                       ? "bg-[#2a171b] text-[#ed1c2b]"
-                      : "text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white"
+                      : "text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white"
                   }`}
                 >
                   <Diamond className="h-3.5 w-3.5" />
@@ -5080,7 +5946,7 @@ export function VideoEditor({
                   className={`flex h-6 w-6 items-center justify-center rounded-[2px] disabled:opacity-30 cursor-pointer ${
                     directResizeMode
                       ? "bg-[#2a171b] text-[#ed1c2b]"
-                      : "text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white"
+                      : "text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white"
                   }`}
                 >
                   <Move className="h-3.5 w-3.5" />
@@ -5090,7 +5956,7 @@ export function VideoEditor({
                   onClick={exportCurrentFrame}
                   disabled={!selected}
                   title="Export Frame (PNG Snapshot)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <Camera className="h-3.5 w-3.5" />
                 </button>
@@ -5099,15 +5965,15 @@ export function VideoEditor({
                   onClick={() => setMasterMuted(m => !m)}
                   aria-label={masterMuted ? "Unmute" : "Mute"}
                   title="Toggle Master Audio Mute"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white cursor-pointer"
                 >
                   {masterMuted ? <VolumeX className="h-3.5 w-3.5 text-[#ef4444]" /> : <Volume2 className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </div>
 
-            {/* Row 4: Quick Studio Feature Tool Strip */}
-            <div className="mt-1.5 flex items-center gap-1 overflow-x-auto border-t border-[#262a33] pt-1.5">
+            {/* Compact Quick Studio Feature Tool Strip */}
+            <div className="mt-1 flex items-center gap-1 overflow-x-auto border-t border-[#252a34] pt-1">
               {(
                 [
                   {
@@ -5132,28 +5998,47 @@ export function VideoEditor({
                     label: "Stabilize",
                     icon: Activity,
                     active: Boolean(selected?.stabilization?.enabled),
-                    onClick: () => setStabTrackModal("stabilize")
+                    onClick: () => {
+                      setTrackPreviewFrameUrl(captureCurrentFramePreview());
+                      setStabTrackModal("stabilize");
+                    }
                   },
                   {
                     id: "track",
                     label: "Camera Track",
                     icon: Crosshair,
                     active: Boolean(selected?.cameraTrack?.enabled),
-                    onClick: () => setStabTrackModal("track")
+                    onClick: () => {
+                      setTrackPreviewFrameUrl(captureCurrentFramePreview());
+                      setStabTrackModal("track");
+                    }
                   },
                   {
                     id: "captions",
                     label: "Auto Captions",
                     icon: Captions,
                     active: autoCaptionsOpen,
-                    onClick: () => setAutoCaptionsOpen(true)
+                    onClick: () => {
+                      setCaptionModalFeedback("");
+                      setAutoCaptionsOpen(true);
+                    }
+                  },
+                  {
+                    id: "voiceover",
+                    label: "Voiceover",
+                    icon: Mic,
+                    active: voiceoverOpen,
+                    onClick: () => setVoiceoverOpen(true)
                   },
                   {
                     id: "background",
                     label: "Background",
                     icon: Palette,
-                    active: binSection === "canvas",
-                    onClick: () => setBinSection("canvas")
+                    active: binSection === "canvas" && leftPanelOpen,
+                    onClick: () => {
+                      setLeftPanelOpen(true);
+                      setBinSection("canvas");
+                    }
                   },
                   {
                     id: "blur-bg",
@@ -5161,6 +6046,7 @@ export function VideoEditor({
                     icon: Droplets,
                     active: canvasBackdrop.mode === "blur",
                     onClick: () => {
+                      setLeftPanelOpen(true);
                       setBinSection("canvas");
                       setBackdropSubTab("blur");
                       setCanvasBackdrop(prev => ({ ...prev, mode: "blur" }));
@@ -5187,6 +6073,20 @@ export function VideoEditor({
                     icon: Scissors,
                     active: false,
                     onClick: () => void handleSmartClipper()
+                  },
+                  {
+                    id: "copypaste",
+                    label: "Copy/Paste FX",
+                    icon: Copy,
+                    active: copyPasteOpen,
+                    onClick: () => setCopyPasteOpen(true)
+                  },
+                  {
+                    id: "diagnostics",
+                    label: "Diagnostics",
+                    icon: Film,
+                    active: diagnosticsOpen,
+                    onClick: () => setDiagnosticsOpen(true)
                   }
                 ] as const
               ).map(tool => {
@@ -5196,10 +6096,10 @@ export function VideoEditor({
                     key={tool.id}
                     type="button"
                     onClick={tool.onClick}
-                    className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 text-[10px] font-medium cursor-pointer ${
+                    className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-[3px] border px-2 text-[10px] font-medium cursor-pointer ${
                       tool.active
                         ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                        : "border-[#2a2f39] bg-[#1a1d24] text-[#c5ccd8] hover:border-[#464e5e] hover:text-white"
+                        : "border-[#2a2f39] bg-[#151820] text-[#c5ccd8] hover:border-[#464e5e] hover:text-white"
                     }`}
                   >
                     <Icon className="h-3 w-3 shrink-0" />
@@ -5212,7 +6112,7 @@ export function VideoEditor({
         </section>
 
         {/* Right: Clean Text-Tabbed Precision Inspector */}
-        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded ? "hidden" : ""}`}>
+        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded || !rightPanelOpen ? "hidden" : ""}`}>
           <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-b border-[#2a2a2a] bg-[#212121] px-2 text-[11px]">
             {(
               [
@@ -5735,11 +6635,30 @@ export function VideoEditor({
                     </button>
                   </div>
 
-                  {/* Live RGB Histogram / Parade Scope */}
+                  {/* Live Switchable RGB Histogram / Luma Waveform / RGB Parade Scope */}
                   <div className="overflow-hidden rounded-[3px] border border-[#252c38] bg-[#07090d]">
-                    <div className="flex items-center justify-between border-b border-[#1d232e] bg-[#0f1218] px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-[#6e798c]">
-                      <span>RGB Scope</span>
-                      <span className="text-[#3b9bff]">Rec.709</span>
+                    <div className="flex items-center justify-between border-b border-[#1d232e] bg-[#0f1218] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#6e798c]">
+                      <span>Live Scope</span>
+                      <div className="flex items-center gap-1">
+                        {(
+                          [
+                            ["histogram", "Hist"],
+                            ["waveform", "Wave"],
+                            ["parade", "Parade"]
+                          ] as const
+                        ).map(([m, lbl]) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setScopeMode(m)}
+                            className={`rounded-[2px] px-1.5 py-0.5 text-[8.5px] font-semibold cursor-pointer ${
+                              scopeMode === m ? "bg-[#c91522] text-white" : "text-[#838c9c] hover:text-white"
+                            }`}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <canvas ref={scopeCanvasRef} width={280} height={88} className="block h-[88px] w-full" />
                   </div>
@@ -5774,6 +6693,17 @@ export function VideoEditor({
                       }
                     />
                   </div>
+
+                  {/* 3-Way Lift / Gamma / Gain Color Wheels + Auto WB + Match Prev Clip + Zebras */}
+                  <ProColorWheelsPanel
+                    wheels={selected.colorWheels}
+                    showZebras={showZebras}
+                    hasMultipleClips={clips.length > 1}
+                    onChangeWheels={nextW => updateSelectedClip({ colorWheels: nextW })}
+                    onAutoWhiteBalance={handleAutoWhiteBalance}
+                    onMatchPreviousClip={() => void handleMatchPreviousClip()}
+                    onToggleZebras={() => setShowZebras(v => !v)}
+                  />
 
                   {/* Spectrum-Graded Color Sliders */}
                   <div className="space-y-2.5 border-t border-[#252b36] pt-2.5">
@@ -5928,6 +6858,25 @@ export function VideoEditor({
                   onToggleA3Mute={() => setTrackState(s => ({ ...s, a3Muted: !s.a3Muted }))}
                   onToggleMasterMute={() => setMasterMuted(m => !m)}
                 />
+
+                <button
+                  type="button"
+                  onClick={() => setVoiceoverOpen(true)}
+                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] bg-[#c91522] text-[11px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                >
+                  <Mic className="h-3.5 w-3.5" /> Record Live Voiceover (Track A2)
+                </button>
+
+                {selected && (
+                  <ProAudioEqPanel
+                    eq5={selected.audio.eq5}
+                    pan={selected.audio.pan ?? 0}
+                    pitchSemitones={selected.audio.pitchSemitones ?? 0}
+                    onChangeEq5={eq5 => updateSelectedClip({ audio: { ...selected.audio, eq5 } })}
+                    onChangePan={pan => updateSelectedClip({ audio: { ...selected.audio, pan } })}
+                    onChangePitch={pitchSemitones => updateSelectedClip({ audio: { ...selected.audio, pitchSemitones } })}
+                  />
+                )}
 
                 {selected ? (
                   <div className="space-y-3.5">
@@ -6718,22 +7667,100 @@ export function VideoEditor({
                 </div>
 
                 {captions.length > 0 && (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => downloadSubtitles("srt")}
-                      className="rounded-md border border-[#343d4f] bg-[#222834] py-1 font-mono text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
-                    >
-                      Export .SRT
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadSubtitles("vtt")}
-                      className="rounded-md border border-[#343d4f] bg-[#222834] py-1 font-mono text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
-                    >
-                      Export .VTT
-                    </button>
-                  </div>
+                  <>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => downloadSubtitles("srt")}
+                        className="rounded-md border border-[#343d4f] bg-[#222834] py-1 font-mono text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                      >
+                        Export .SRT
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => downloadSubtitles("vtt")}
+                        className="rounded-md border border-[#343d4f] bg-[#222834] py-1 font-mono text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                      >
+                        Export .VTT
+                      </button>
+                    </div>
+                    {/* Batch Caption Timing, Merge, Auto-Cap & Find/Replace */}
+                    <div className="space-y-1.5 rounded-[4px] border border-[#2a2f39] bg-[#161920] p-2">
+                      <div className="grid grid-cols-4 gap-1 text-[9.5px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCaptions(prev => shiftCaptionsTiming(prev, -0.25));
+                            setDirty(true);
+                            setStatus("Shifted all captions −0.25s");
+                          }}
+                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 font-mono text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                        >
+                          −0.25s
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCaptions(prev => shiftCaptionsTiming(prev, 0.25));
+                            setDirty(true);
+                            setStatus("Shifted all captions +0.25s");
+                          }}
+                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 font-mono text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                        >
+                          +0.25s
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCaptions(prev => mergeShortCaptionCues(prev, 1.2));
+                            setDirty(true);
+                            setStatus("Merged adjacent short caption cues");
+                          }}
+                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                        >
+                          Merge
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCaptions(prev => autoCapitalizeCaptions(prev));
+                            setDirty(true);
+                            setStatus("Auto-capitalized caption sentences");
+                          }}
+                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                        >
+                          Auto-Cap
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-[1fr_1fr_auto] gap-1">
+                        <input
+                          value={captionFind}
+                          onChange={e => setCaptionFind(e.target.value)}
+                          placeholder="Find word…"
+                          className="h-7 rounded border border-[#2e3440] bg-[#101217] px-1.5 text-[10px] text-white"
+                        />
+                        <input
+                          value={captionReplace}
+                          onChange={e => setCaptionReplace(e.target.value)}
+                          placeholder="Replace…"
+                          className="h-7 rounded border border-[#2e3440] bg-[#101217] px-1.5 text-[10px] text-white"
+                        />
+                        <button
+                          type="button"
+                          disabled={!captionFind.trim()}
+                          onClick={() => {
+                            const res = findReplaceCaptions(captions, captionFind, captionReplace);
+                            setCaptions(res.cues);
+                            setDirty(true);
+                            setStatus(`Replaced ${res.count} occurrence(s) in captions.`);
+                          }}
+                          className="h-7 rounded bg-[#c91522] px-2 text-[10px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-35 cursor-pointer"
+                        >
+                          Fix
+                        </button>
+                      </div>
+                    </div>
+                  </>
                 )}
 
                 <div className="grid grid-cols-3 gap-1.5">
@@ -7278,6 +8305,65 @@ export function VideoEditor({
             )}
             {inspectorTab === "pro" && (
               <div className="space-y-4">
+                <ProNleToolboxPanel
+                  hasSelected={Boolean(selected)}
+                  hasClips={clips.length > 0}
+                  hasBeats={detectedBeats.length > 0}
+                  pipFrame={selected?.pipFrame}
+                  letterbox={letterbox}
+                  timecodeBurnIn={timecodeBurnIn}
+                  mosaicBoxes={mosaicBoxes}
+                  onApplyKenBurns={handleApplyKenBurns}
+                  onSelectPipFrame={pipFrame => updateSelectedClip({ pipFrame })}
+                  onSelectLetterbox={lb => {
+                    setLetterbox(lb);
+                    setDirty(true);
+                    setStatus(`Cinema letterbox set to ${lb}`);
+                  }}
+                  onToggleTimecodeBurnIn={() => {
+                    setTimecodeBurnIn(v => !v);
+                    setDirty(true);
+                  }}
+                  onAddMosaicBox={() => {
+                    const box: MosaicBlurBox = {
+                      id: crypto.randomUUID(),
+                      label: `Blur Box ${mosaicBoxes.length + 1}`,
+                      x: 50,
+                      y: 45,
+                      width: 24,
+                      height: 24,
+                      strength: 14,
+                      mode: "blur",
+                      startTime: 0,
+                      endTime: Math.max(10, Number(sequenceDuration.toFixed(2)))
+                    };
+                    setMosaicBoxes(prev => [...prev, box]);
+                    setDirty(true);
+                    setStatus("Added privacy blur box to canvas.");
+                  }}
+                  onUpdateMosaicBox={(id, patch) => {
+                    setMosaicBoxes(prev => prev.map(b => (b.id === id ? { ...b, ...patch } : b)));
+                    setDirty(true);
+                  }}
+                  onDeleteMosaicBox={id => {
+                    setMosaicBoxes(prev => prev.filter(b => b.id !== id));
+                    setDirty(true);
+                  }}
+                  onRippleDelete={handleRippleDeleteSelected}
+                  onTrimStartToPlayhead={handleTrimStartToPlayhead}
+                  onTrimEndToPlayhead={handleTrimEndToPlayhead}
+                  onExtractAudio={handleExtractAudioToA2}
+                  onCloseAllGaps={handleCloseAllGaps}
+                  onSplitAllTracks={handleSplitAllTracks}
+                  onInsertFreezeFrame={insertFreezeFrame}
+                  onInsertColorMatte={handleInsertColorMatte}
+                  onEqualizeDurations={handleEqualizeDurations}
+                  onReverseClipOrder={handleReverseClipOrder}
+                  onAlignToBeats={handleAlignToBeats}
+                  onOpenCopyPaste={() => setCopyPasteOpen(true)}
+                  onOpenVoiceover={() => setVoiceoverOpen(true)}
+                  onOpenDiagnostics={() => setDiagnosticsOpen(true)}
+                />
                 <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -7499,7 +8585,36 @@ export function VideoEditor({
         </aside>
       </div>
 
-      {/* Bottom Multi-Track Timeline Dock (Left Tool Strip + Blue-Framed Active Timeline + Right Stereo Meter) */}
+      {/* Draggable Horizontal Resize Splitter Bar between Video Monitor and Timeline */}
+      {!monitorExpanded && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Drag to resize video preview and timeline height"
+          title="Drag up or down to resize Video Preview vs Timeline"
+          onPointerDown={e => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            timelineResizeDragRef.current = { startY: e.clientY, startH: timelineHeight };
+          }}
+          onPointerMove={e => {
+            const drag = timelineResizeDragRef.current;
+            if (!drag) return;
+            const deltaY = drag.startY - e.clientY;
+            setTimelineHeight(Math.max(130, Math.min(460, Math.round(drag.startH + deltaY))));
+          }}
+          onPointerUp={e => {
+            timelineResizeDragRef.current = null;
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+          }}
+          className="group flex h-[6px] shrink-0 cursor-ns-resize items-center justify-center bg-[#111318] hover:bg-[#232833] select-none touch-none"
+        >
+          <div className="h-[2px] w-14 rounded-full bg-[#363d4b] transition-colors group-hover:bg-[#ed1c2b]" />
+        </div>
+      )}
+
+      {/* Bottom Multi-Track Timeline Dock (Left Tool Strip + Active Timeline + Right Stereo Meter) */}
       <section
         className={`video-timeline flex shrink-0 gap-[3px] bg-[#111111] px-[3px] pb-[3px] ${
           monitorExpanded ? "hidden" : ""
@@ -7652,13 +8767,13 @@ export function VideoEditor({
               <input
                 aria-label="Timeline panel height"
                 type="range"
-                min={260}
-                max={480}
-                step={20}
+                min={130}
+                max={460}
+                step={10}
                 value={timelineHeight}
                 onChange={e => setTimelineHeight(Number(e.target.value))}
-                className="hidden w-14 accent-[#2d8cff] lg:block"
-                title="Resize timeline height"
+                className="hidden w-14 accent-[#ed1c2b] lg:block"
+                title="Resize timeline height (130px–460px)"
               />
             </div>
           </div>
@@ -8277,10 +9392,13 @@ export function VideoEditor({
         open={autoCaptionsOpen}
         onClose={() => setAutoCaptionsOpen(false)}
         transcribing={transcribing}
+        feedbackMessage={captionModalFeedback}
         hasVideoClip={Boolean(selected)}
         hasVoiceoverTrack={musicTracks.length > 0}
         currentPreset={captionStyle.preset}
+        currentSeqSec={sequenceTime}
         onGenerate={opts => void runCloudTranscribe(opts)}
+        onAppendDictatedCues={handleAppendDictatedCues}
       />
 
       <CoverThumbnailModal
@@ -8302,6 +9420,7 @@ export function VideoEditor({
         onClose={() => setStabTrackModal(null)}
         hasSelected={Boolean(selected)}
         clipName={selected?.name}
+        previewFrameUrl={trackPreviewFrameUrl}
         stabilization={selected?.stabilization}
         cameraTrack={selected?.cameraTrack}
         textLayers={textLayers}
@@ -8324,6 +9443,56 @@ export function VideoEditor({
         open={audioGenOpen}
         onClose={() => setAudioGenOpen(false)}
         onInsertTrack={handleInsertGeneratedAudio}
+      />
+
+      <VoiceoverRecorderModal
+        open={voiceoverOpen}
+        onClose={() => setVoiceoverOpen(false)}
+        playheadLabel={formatTimecode(sequenceTime, fps)}
+        onStartPlayback={() => {
+          if (!playing) togglePlay();
+        }}
+        onStopPlayback={() => {
+          if (playing) togglePlay();
+        }}
+        onInsertRecording={handleInsertVoiceoverRecording}
+      />
+
+      <CopyPasteAttributesModal
+        open={copyPasteOpen}
+        onClose={() => setCopyPasteOpen(false)}
+        sourceClipName={copiedClip?.name}
+        hasCopiedSource={Boolean(copiedClip)}
+        clipCount={clips.length}
+        onCopyFromSelected={() => {
+          if (!selected) return;
+          setCopiedClip(selected);
+          setStatus(`Copied attributes from "${selected.name}"`);
+        }}
+        onPasteToSelected={flags => handlePasteAttributes(flags, false)}
+        onPasteToAll={flags => handlePasteAttributes(flags, true)}
+      />
+
+      <KeyboardShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
+
+      <ProjectDiagnosticsModal
+        open={diagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        diagnostics={computeProjectDiagnostics({
+          clips,
+          captionsCount: captions.length,
+          hasCover: Boolean(projectCover?.dataUrl),
+          resolution: exportRes,
+          fps: exportFps,
+          hasMutedA1: trackState.a1Muted
+        })}
+        onCloseGaps={handleCloseAllGaps}
+        onExportBackupJson={handleExportBackupJson}
+        onImportBackupJson={file => void handleImportBackupJson(file)}
+        onExportAudioOnly={() => void handleExportAudioOnlyWav()}
       />
     </div>
   );

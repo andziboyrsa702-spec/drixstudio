@@ -11,13 +11,17 @@ import {
   type ClipCameraTrack,
   type ClipChromaKey,
   type ClipColorGrade,
+  type ClipColorWheels,
   type ClipCrop,
   type ClipEffects,
   type ClipKeyframes,
   type ClipMask,
   type ClipStabilization,
   type ClipTransform,
+  type LetterboxKind,
+  type MosaicBlurBox,
   type OverlayLayer,
+  type PipFrameKind,
   type SpeedCurvePreset,
   type StickerLayer,
   type TextLayer,
@@ -27,6 +31,7 @@ import {
 import { getTransitionProgress } from "./timeline-engine";
 import { applyBackgroundRemovalToImageData } from "./background-removal";
 import { drawStyledCanvasText, drawSurfaceTextureOverlay } from "./canva-fonts-textures";
+import { buildColorWheelFilterCss, LETTERBOX_PRESETS } from "./drix-pro-nle";
 import { drawLiveGraphicTemplate } from "./live-graphic-template";
 import {
   CAPCUT_CAPTION_STYLES,
@@ -58,6 +63,9 @@ export type RenderableClip = {
   crop?: ClipCrop;
   stabilization?: ClipStabilization;
   cameraTrack?: ClipCameraTrack;
+  colorWheels?: ClipColorWheels;
+  pipFrame?: PipFrameKind;
+  matteColor?: string;
   transform: ClipTransform;
   chromaKey?: ClipChromaKey;
   keyframes?: ClipKeyframes;
@@ -76,6 +84,9 @@ export type LocalRenderOptions = {
   stickers?: StickerLayer[];
   templateOverlays?: VideoTemplateOverlay[];
   canvasBackdrop?: CanvasBackdrop;
+  letterbox?: LetterboxKind;
+  timecodeBurnIn?: boolean;
+  mosaicBoxes?: MosaicBlurBox[];
   music?: { url: string; volume: number; duckOnSpeech: boolean; muted: boolean } | null;
   captions: CaptionCue[];
   captionStyle: {
@@ -137,6 +148,9 @@ export async function renderSequenceLocally(
     stickers = [],
     templateOverlays = [],
     canvasBackdrop,
+    letterbox = "none",
+    timecodeBurnIn = false,
+    mosaicBoxes = [],
     music,
     captions,
     captionStyle,
@@ -375,7 +389,9 @@ export async function renderSequenceLocally(
       }
 
       const baseFilter = buildVideoFilterCss(activeClip.color, activeClip.effects);
-      const exportFilter = tr.blurPx > 0.2 ? `${baseFilter} blur(${tr.blurPx.toFixed(1)}px)` : baseFilter;
+      const wheelFilter = buildColorWheelFilterCss(activeClip.colorWheels);
+      const combinedFilter = [baseFilter === "none" ? "" : baseFilter, wheelFilter].filter(Boolean).join(" ") || "none";
+      const exportFilter = tr.blurPx > 0.2 ? `${combinedFilter === "none" ? "" : `${combinedFilter} `}blur(${tr.blurPx.toFixed(1)}px)` : combinedFilter;
 
       ctx.globalAlpha = fadeAlpha;
       ctx.filter = exportFilter;
@@ -383,7 +399,10 @@ export async function renderSequenceLocally(
       ctx.rotate((totalRotation * Math.PI) / 180);
       ctx.scale(activeClip.transform.flipH ? -1 : 1, activeClip.transform.flipV ? -1 : 1);
 
-      if (activeClip.chromaKey?.enabled && keyCtx) {
+      if (activeClip.matteColor) {
+        ctx.fillStyle = activeClip.matteColor;
+        ctx.fillRect(-drawW / 2, -drawH / 2, drawW, drawH);
+      } else if (activeClip.chromaKey?.enabled && keyCtx) {
         // Real alpha-transparent background removal composited cleanly over the replacement backdrop!
         keyCtx.clearRect(0, 0, width, height);
         keyCtx.save();
@@ -659,6 +678,57 @@ export async function renderSequenceLocally(
       } else {
         drawStickerIconToCanvas(ctx, iconKind, 0, 0, 48, fg);
       }
+      ctx.restore();
+    }
+
+    // Privacy Mosaic / Blur Boxes baked into exported frames
+    for (const box of mosaicBoxes) {
+      if (currentSeqSec < box.startTime || currentSeqSec > box.endTime) continue;
+      const bw = Math.max(16, (width * box.width) / 100);
+      const bh = Math.max(16, (height * box.height) / 100);
+      const bx = (width * box.x) / 100 - bw / 2;
+      const by = (height * box.y) / 100 - bh / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(bx, by, bw, bh);
+      ctx.clip();
+      ctx.filter = `blur(${Math.max(6, box.strength)}px)`;
+      ctx.drawImage(canvas, 0, 0);
+      ctx.restore();
+    }
+
+    // Anamorphic Cinema Letterbox / Pillarbox Bars
+    const lbDef = LETTERBOX_PRESETS.find(p => p.id === letterbox);
+    if (lbDef && (lbDef.barPct > 0 || lbDef.pillarPct > 0)) {
+      ctx.fillStyle = "#000000";
+      if (lbDef.barPct > 0) {
+        const barH = Math.round((height * lbDef.barPct) / 100);
+        ctx.fillRect(0, 0, width, barH);
+        ctx.fillRect(0, height - barH, width, barH);
+      }
+      if (lbDef.pillarPct > 0) {
+        const barW = Math.round((width * lbDef.pillarPct) / 100);
+        ctx.fillRect(0, 0, barW, height);
+        ctx.fillRect(width - barW, 0, barW, height);
+      }
+    }
+
+    // Optional SMPTE Timecode Burn-In Stamp
+    if (timecodeBurnIn) {
+      const totalF = Math.floor(currentSeqSec * fps);
+      const ff = String(totalF % fps).padStart(2, "0");
+      const ss = String(Math.floor(totalF / fps) % 60).padStart(2, "0");
+      const mm = String(Math.floor(totalF / (fps * 60)) % 60).padStart(2, "0");
+      const hh = String(Math.floor(totalF / (fps * 3600))).padStart(2, "0");
+      const tc = `${hh}:${mm}:${ss}:${ff}`;
+      ctx.save();
+      ctx.fillStyle = "rgba(9,10,13,0.78)";
+      ctx.fillRect(width * 0.03, height * 0.04, 174, 34);
+      ctx.font = "600 18px 'IBM Plex Mono', monospace";
+      ctx.fillStyle = "#f5f6f8";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tc, width * 0.03 + 12, height * 0.04 + 17);
       ctx.restore();
     }
 
