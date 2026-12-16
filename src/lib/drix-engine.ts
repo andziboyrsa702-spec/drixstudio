@@ -241,6 +241,255 @@ export function evaluateTransitionState(kind: TransitionKind | undefined, rawPro
   }
 }
 
+export type DualTransitionLayerState = {
+  /** Outgoing Clip A transform/opacity/blur/split state while leaving */
+  outgoing: {
+    translateXPct: number;
+    translateYPct: number;
+    scale: number;
+    rotateDeg: number;
+    opacity: number;
+    blurPx: number;
+    clipPathCss: string | null;
+    /** For split-vertical / split-horizontal: render outgoing A as twin parting doors */
+    splitDoors: "none" | "vertical" | "horizontal";
+    splitOpenPct: number;
+  };
+  /** Incoming Clip B transform/opacity/blur/clipPath state while entering */
+  incoming: TransitionFrameState;
+};
+
+/**
+ * Evaluates BOTH outgoing Clip A and incoming Clip B simultaneously so transitions
+ * perform genuine real-life A -> B cinema compositing (never fading over black).
+ */
+export function evaluateDualTransitionLayers(
+  kind: TransitionKind | undefined,
+  rawProgress: number
+): DualTransitionLayerState {
+  const p = Math.max(0, Math.min(1, rawProgress));
+  const incoming = evaluateTransitionState(kind, p);
+  const outgoing = {
+    translateXPct: 0,
+    translateYPct: 0,
+    scale: 1,
+    rotateDeg: 0,
+    opacity: p >= 1 ? 0 : 1,
+    blurPx: 0,
+    clipPathCss: null as string | null,
+    splitDoors: "none" as "none" | "vertical" | "horizontal",
+    splitOpenPct: 0
+  };
+  if (!kind || kind === "none" || p >= 1) {
+    return { outgoing: { ...outgoing, opacity: 0 }, incoming };
+  }
+
+  const e = easeOutCubic(p);
+
+  switch (kind) {
+    case "cross-dissolve":
+      outgoing.opacity = 1 - e;
+      break;
+    case "dip-to-black":
+      outgoing.opacity = p < 0.5 ? 1 - p * 2 : 0;
+      incoming.opacity = p < 0.5 ? 0 : (p - 0.5) * 2;
+      incoming.flashColor = "#000000";
+      incoming.flashAlpha = Math.sin(p * Math.PI) * 0.92;
+      break;
+    case "dip-to-white":
+      outgoing.opacity = p < 0.5 ? 1 : 0;
+      incoming.opacity = p < 0.5 ? 0 : 1;
+      incoming.flashColor = "#ffffff";
+      incoming.flashAlpha = Math.sin(p * Math.PI);
+      break;
+    case "burn-flash":
+      outgoing.opacity = p < 0.52 ? 1 : Math.max(0, 1 - (p - 0.52) * 3);
+      outgoing.scale = 1 + e * 0.08;
+      incoming.opacity = p < 0.42 ? 0 : Math.min(1, (p - 0.42) * 2.2);
+      incoming.flashColor = "#ffcf6e";
+      incoming.flashAlpha = Math.sin(p * Math.PI) * 0.92;
+      break;
+    case "film-burn":
+      outgoing.opacity = Math.max(0, 1 - e * 1.15);
+      incoming.opacity = Math.min(1, e * 1.25);
+      incoming.flashColor = "#ff5c1a";
+      incoming.flashAlpha = Math.sin(p * Math.PI) * 0.85;
+      break;
+    case "zoom-in":
+      outgoing.scale = 1 + e * 0.45;
+      outgoing.opacity = 1 - e;
+      outgoing.blurPx = e * 8;
+      break;
+    case "zoom-out":
+      outgoing.scale = 1 - e * 0.28;
+      outgoing.opacity = 1 - e;
+      outgoing.blurPx = e * 6;
+      break;
+    case "whip-pan-left":
+      outgoing.translateXPct = -e * 100;
+      outgoing.blurPx = Math.sin(p * Math.PI) * 14;
+      break;
+    case "whip-pan-right":
+      outgoing.translateXPct = e * 100;
+      outgoing.blurPx = Math.sin(p * Math.PI) * 14;
+      break;
+    case "whip-pan-up":
+      outgoing.translateYPct = -e * 100;
+      outgoing.blurPx = Math.sin(p * Math.PI) * 14;
+      break;
+    case "whip-pan-down":
+      outgoing.translateYPct = e * 100;
+      outgoing.blurPx = Math.sin(p * Math.PI) * 14;
+      break;
+    case "spin-cw":
+      outgoing.rotateDeg = e * 90;
+      outgoing.scale = 1 + e * 0.3;
+      outgoing.opacity = 1 - e;
+      outgoing.blurPx = e * 8;
+      break;
+    case "spin-ccw":
+      outgoing.rotateDeg = -e * 90;
+      outgoing.scale = 1 + e * 0.3;
+      outgoing.opacity = 1 - e;
+      outgoing.blurPx = e * 8;
+      break;
+    case "camera-shake":
+      outgoing.opacity = p < 0.35 ? 1 - p / 0.35 : 0;
+      outgoing.translateXPct = -incoming.translateXPct * 0.8;
+      outgoing.translateYPct = -incoming.translateYPct * 0.8;
+      break;
+    case "slide-left":
+      outgoing.translateXPct = -e * 100;
+      break;
+    case "slide-right":
+      outgoing.translateXPct = e * 100;
+      break;
+    case "slide-up":
+      outgoing.translateYPct = -e * 100;
+      break;
+    case "slide-down":
+      outgoing.translateYPct = e * 100;
+      break;
+    case "split-vertical":
+      outgoing.splitDoors = "vertical";
+      outgoing.splitOpenPct = e * 50;
+      incoming.clipPathCss = null;
+      incoming.scale = 1.04 - 0.04 * e;
+      break;
+    case "split-horizontal":
+      outgoing.splitDoors = "horizontal";
+      outgoing.splitOpenPct = e * 50;
+      incoming.clipPathCss = null;
+      incoming.scale = 1.04 - 0.04 * e;
+      break;
+    case "blur-dissolve":
+      outgoing.opacity = 1 - e;
+      outgoing.blurPx = e * 18;
+      break;
+    case "radial-blur":
+      outgoing.scale = 1 + e * 0.42;
+      outgoing.blurPx = e * 16;
+      outgoing.opacity = 1 - e;
+      break;
+    case "glitch-rgb":
+    case "glitch-slice":
+      outgoing.opacity = p < 0.45 ? 1 - p * 1.4 : 0;
+      outgoing.translateXPct = -incoming.translateXPct;
+      break;
+    case "pixelate-pop":
+      outgoing.opacity = p < 0.25 ? 1 - p * 4 : 0;
+      outgoing.scale = 1 + p * 0.2;
+      break;
+    // Wipe & shape masks keep outgoing Clip A crisp underneath while incoming Clip B reveals on top!
+    case "wipe-left":
+    case "wipe-right":
+    case "circle-iris":
+    case "diamond-wipe":
+    case "clock-wipe":
+    default:
+      outgoing.opacity = 1;
+      break;
+  }
+
+  return { outgoing, incoming };
+}
+
+export type MonitorStageGeometry = {
+  width: number;
+  height: number;
+  aspectNumeric: number;
+};
+
+/**
+ * Computes exact pixel dimensions for the Program Monitor stage so it always occupies
+ * 100% of the mathematically maximum area inside its container for any aspect ratio or Full Stage mode.
+ */
+export function computeMonitorStageSize(
+  containerWidth: number,
+  containerHeight: number,
+  aspectRatio: "16:9" | "9:16" | "4:5" | "1:1",
+  stageMode: "fit" | "full"
+): MonitorStageGeometry {
+  const cw = Math.max(120, Math.floor(containerWidth));
+  const ch = Math.max(80, Math.floor(containerHeight));
+  const targetRatio =
+    aspectRatio === "16:9"
+      ? 16 / 9
+      : aspectRatio === "9:16"
+        ? 9 / 16
+        : aspectRatio === "4:5"
+          ? 4 / 5
+          : 1;
+
+  if (stageMode === "full") {
+    return { width: cw, height: ch, aspectNumeric: Number((cw / ch).toFixed(4)) };
+  }
+
+  const containerRatio = cw / ch;
+  if (containerRatio >= targetRatio) {
+    const height = ch;
+    const width = Math.max(1, Math.min(cw, Math.round(height * targetRatio)));
+    return { width, height, aspectNumeric: targetRatio };
+  }
+  const width = cw;
+  const height = Math.max(1, Math.min(ch, Math.round(width / targetRatio)));
+  return { width, height, aspectNumeric: targetRatio };
+}
+
+/**
+ * Encodes mono Float32 PCM samples into a compact 16-bit PCM RIFF/WAVE buffer (default 16 kHz)
+ * so giant 1080p/4K videos shrink to ~32 KB/sec for instant, reliable Speech-to-Text uploads.
+ */
+export function encodeMonoPcm16Wav(samples: Float32Array, sampleRate = 16000): Uint8Array {
+  const numSamples = samples.length;
+  const dataSize = numSamples * 2;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const writeStr = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true); // PCM chunk size
+  view.setUint16(20, 1, true); // PCM format
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); // byte rate
+  view.setUint16(32, 2, true); // block align
+  view.setUint16(34, 16, true); // bits per sample
+  writeStr(36, "data");
+  view.setUint32(40, dataSize, true);
+  let offset = 44;
+  for (let i = 0; i < numSamples; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff), true);
+    offset += 2;
+  }
+  return new Uint8Array(buffer);
+}
+
 // ── 2. 26 CLIP ANIMATIONS (IN / OUT / COMBO) ───────────────────────────────
 export const DRIX_ANIMATIONS_IN: Array<{ id: ClipAnimationIn; label: string }> = [
   { id: "none", label: "None" },

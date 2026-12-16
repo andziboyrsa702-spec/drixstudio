@@ -63,26 +63,39 @@ import {
   type TransitionCategory
 } from "@/lib/drix-engine";
 import { DrixVectorIcon } from "@/components/drix-vector-graphic";
+import { TransitionLivePreview } from "@/components/drix-transition-preview";
 
-// ── 1. DRIX TRANSITIONS BIN (31 CATEGORIZED + DURATION + APPLY ALL) ────────
+// ── 1. DRIX TRANSITIONS BIN (31 CATEGORIZED + REAL-LIFE LIVE A->B PREVIEW STAGE + APPLY ALL) ──
 export function DrixTransitionsBin({
   selectedName,
   transitionIn,
   transitionDuration,
   hasClips,
+  frameAUrl,
+  frameBUrl,
+  labelA,
+  labelB,
   onSelectTransition,
   onChangeDuration,
-  onApplyToAll
+  onApplyToAll,
+  onPreviewCut
 }: {
   selectedName?: string;
   transitionIn?: TransitionKind;
   transitionDuration: number;
   hasClips: boolean;
+  frameAUrl?: string | null;
+  frameBUrl?: string | null;
+  labelA?: string;
+  labelB?: string;
   onSelectTransition: (kind: TransitionKind) => void;
   onChangeDuration: (sec: number) => void;
   onApplyToAll: (kind: TransitionKind, duration: number) => void;
+  onPreviewCut?: () => void;
 }) {
   const [cat, setCat] = useState<"All" | TransitionCategory>("All");
+  const [hoveredKind, setHoveredKind] = useState<TransitionKind | null>(null);
+  const [manualScrub, setManualScrub] = useState<number | null>(null);
   const categories: Array<"All" | TransitionCategory> = [
     "All",
     "Basic",
@@ -94,13 +107,74 @@ export function DrixTransitionsBin({
   const items =
     cat === "All" ? DRIX_TRANSITIONS : DRIX_TRANSITIONS.filter(t => t.category === cat);
 
+  const previewKind: TransitionKind =
+    hoveredKind ?? (transitionIn && transitionIn !== "none" ? transitionIn : "split-vertical");
+  const previewDef = DRIX_TRANSITIONS.find(t => t.id === previewKind) ?? DRIX_TRANSITIONS[1];
+
   return (
     <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#0a0a0a] p-2.5">
       <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[#999999]">
         <span>Transitions ({DRIX_TRANSITIONS.length})</span>
         <span className="text-[10px] font-medium normal-case tracking-normal text-[#dcdcdc]">
-          {selectedName ? (transitionIn ?? "None") : "No clip"}
+          {selectedName ? (transitionIn ?? "None") : "Previewing"}
         </span>
+      </div>
+
+      {/* Real-Life Animated A -> B Transition Demonstration Stage */}
+      <div className="space-y-1.5 rounded-[3px] border border-[#242424] bg-[#060606] p-2">
+        <div className="flex items-center justify-between gap-1 text-[10px]">
+          <span className="truncate font-semibold text-white">
+            {previewDef.label}
+          </span>
+          <span className="shrink-0 rounded-[2px] bg-[#1a1a1a] px-1.5 py-0.5 text-[9px] font-semibold text-[#ed1c2b]">
+            {hoveredKind ? "Hover Preview" : "Active Cut"}
+          </span>
+        </div>
+        <TransitionLivePreview
+          kind={previewKind}
+          durationSec={transitionDuration}
+          frameAUrl={frameAUrl}
+          frameBUrl={frameBUrl}
+          labelA={labelA}
+          labelB={labelB}
+          animate={manualScrub === null}
+          controlledProgress={manualScrub}
+        />
+        <div className="text-[9.5px] leading-snug text-[#8a8a8a]">{previewDef.desc}</div>
+
+        {/* Interactive Frame-by-Frame Transition Scrub Slider */}
+        <div className="flex items-center gap-1.5 pt-0.5">
+          <span className="shrink-0 text-[9.5px] text-[#808080]">Scrub</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={manualScrub !== null ? Math.round(manualScrub * 100) : 50}
+            onChange={e => setManualScrub(Number(e.target.value) / 100)}
+            className="studio-slider flex-1"
+            title="Drag to inspect transition frame-by-frame (0% Clip A -> 100% Clip B)"
+          />
+          {manualScrub !== null && (
+            <button
+              type="button"
+              onClick={() => setManualScrub(null)}
+              className="shrink-0 rounded-[2px] border border-[#2a2a2a] bg-[#141414] px-1.5 py-0.5 text-[9px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+            >
+              Auto
+            </button>
+          )}
+        </div>
+
+        {hasClips && onPreviewCut && (
+          <button
+            type="button"
+            onClick={onPreviewCut}
+            className="flex h-6 w-full items-center justify-center gap-1.5 rounded-[2px] bg-[#c91522] text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            Play Cut Live on Monitor
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-1">
@@ -121,11 +195,11 @@ export function DrixTransitionsBin({
       </div>
 
       {selectedName && (
-        <div className="space-y-2 rounded-[3px] border border-[#222222] bg-[#111111] p-2.5">
+        <div className="space-y-2 rounded-[3px] border border-[#222222] bg-[#111111] p-2">
           <label className="block space-y-1">
             <div className="flex justify-between text-[11px]">
               <span className="text-[#9e9e9e]">Duration</span>
-              <span className="tabular-nums text-[#eef1f6]">{transitionDuration.toFixed(1)}s</span>
+              <span className="tabular-nums text-[#eaeaea]">{transitionDuration.toFixed(1)}s</span>
             </div>
             <input
               type="range"
@@ -141,7 +215,7 @@ export function DrixTransitionsBin({
             type="button"
             disabled={!hasClips || !transitionIn}
             onClick={() => onApplyToAll(transitionIn ?? "cross-dissolve", transitionDuration)}
-            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#383f4d] bg-[#1a1a1a] text-[11px] font-medium text-[#f0f0f0] hover:border-[#555e70] hover:bg-[#2b313e] disabled:opacity-40 cursor-pointer"
+            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#2c2c2c] bg-[#181818] text-[11px] font-medium text-[#f0f0f0] hover:border-[#ed1c2b] hover:bg-[#222222] disabled:opacity-40 cursor-pointer"
           >
             Apply &quot;{transitionIn ?? "none"}&quot; to all clips
           </button>
@@ -151,27 +225,38 @@ export function DrixTransitionsBin({
       <div className="grid grid-cols-2 gap-1.5">
         {items.map(tr => {
           const active = transitionIn === tr.id;
+          const isHover = hoveredKind === tr.id;
           return (
             <button
               key={tr.id}
               type="button"
               disabled={!selectedName}
+              onMouseEnter={() => setHoveredKind(tr.id)}
+              onMouseLeave={() => setHoveredKind(prev => (prev === tr.id ? null : prev))}
               onClick={() => onSelectTransition(tr.id)}
-              title={tr.desc}
-              className={`flex flex-col justify-between rounded-[3px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
+              title={`${tr.label}: ${tr.desc} — Hover to watch live A → B preview, click to apply`}
+              className={`group flex flex-col justify-between overflow-hidden rounded-[3px] border p-1.5 text-left disabled:opacity-35 cursor-pointer ${
                 active
                   ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#222222] bg-[#121212] text-[#dce0e8] hover:border-[#424957]"
+                  : "border-[#222222] bg-[#111111] text-[#e0e0e0] hover:border-[#ed1c2b]/70"
               }`}
             >
+              <TransitionLivePreview
+                kind={tr.id}
+                durationSec={0.85}
+                frameAUrl={frameAUrl}
+                frameBUrl={frameBUrl}
+                compact
+                animate={isHover || active}
+                className="mb-1.5 border border-white/10"
+              />
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[#8f98a8]">
+                <span className="truncate text-[10.5px] font-medium">{tr.label}</span>
+                <span className="shrink-0 text-[8.5px] font-semibold uppercase text-[#8c8c8c]">
                   {tr.short}
                 </span>
-                {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" />}
               </div>
-              <span className="mt-1 truncate text-[11px] font-medium">{tr.label}</span>
-              <span className="truncate text-[10px] text-[#7c8492]">{tr.desc}</span>
+              <span className="truncate text-[9px] text-[#7a7a7a]">{tr.desc}</span>
             </button>
           );
         })}

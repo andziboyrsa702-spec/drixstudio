@@ -203,13 +203,15 @@ import {
   analyzeCameraTracking,
   analyzeVideoStabilization,
   cleanCaptionFillerWords,
+  computeMonitorStageSize,
   detectAudioBeatsFromSamples,
+  encodeMonoPcm16Wav,
   evaluateCameraTrackAtTime,
   evaluateClipAnimationState,
+  evaluateDualTransitionLayers,
   evaluateEffectMotion,
   evaluateKeyframeTrack,
   evaluateStabilizationOffset,
-  evaluateTransitionState,
   generateDrixSfxWav,
   getActiveCaptionWordIndex,
   getCropClipPathCss,
@@ -288,12 +290,63 @@ type InspectorTab = "video" | "color" | "audio" | "overlay" | "captions" | "auto
 type MediaTab = "video" | "audio" | "image";
 type BinSection = "media" | "templates" | "text" | "stickers" | "effects" | "transitions" | "canvas";
 
-const ASPECT_CLASS: Record<AspectRatio, string> = {
-  "16:9": "aspect-video h-auto max-h-full w-full max-w-full",
-  "9:16": "aspect-[9/16] h-full max-h-full w-auto max-w-full",
-  "4:5": "aspect-[4/5] h-full max-h-full w-auto max-w-full",
-  "1:1": "aspect-square h-full max-h-full w-auto max-w-full"
+const RATIO_DIM_LABEL: Record<AspectRatio, string> = {
+  "16:9": "1920×1080",
+  "9:16": "1080×1920",
+  "4:5": "1080×1350",
+  "1:1": "1080×1080"
 };
+
+/**
+ * Extracts a compact 16 kHz mono 16-bit PCM WAV (~32 KB/s) from a video or audio clip URL
+ * so Speech-to-Text works reliably on both local instant-loaded clips and large 4K MP4s.
+ */
+async function extractCompactWavForTranscription(
+  url: string,
+  trimStart = 0,
+  trimEnd = 0
+): Promise<Blob | null> {
+  if (typeof window === "undefined") return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  const OfflineCtx =
+    window.OfflineAudioContext ||
+    (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+  if (!AudioCtx || !OfflineCtx) return null;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const lenHeader = Number(res.headers.get("content-length") || 0);
+    // For remote files > 65 MB, skip client download and let the server pull via signed URL
+    if (!url.startsWith("blob:") && lenHeader > 65 * 1024 * 1024) return null;
+    const ab = await res.arrayBuffer();
+    const ctx = new AudioCtx();
+    let decoded: AudioBuffer;
+    try {
+      decoded = await ctx.decodeAudioData(ab.slice(0));
+    } finally {
+      void ctx.close().catch(() => undefined);
+    }
+    const startSec = Math.max(0, Math.min(decoded.duration - 0.1, trimStart));
+    const endSec =
+      trimEnd > startSec + 0.1 ? Math.min(decoded.duration, trimEnd) : decoded.duration;
+    // Cap speech window to 10 min (~19 MB WAV) to stay comfortably inside Whisper 25 MB limit
+    const segDur = Math.max(0.2, Math.min(600, endSec - startSec));
+    const targetRate = 16000;
+    const targetFrames = Math.max(1, Math.ceil(segDur * targetRate));
+    const offline = new OfflineCtx(1, targetFrames, targetRate);
+    const src = offline.createBufferSource();
+    src.buffer = decoded;
+    src.connect(offline.destination);
+    src.start(0, startSec, segDur);
+    const rendered = await offline.startRendering();
+    const wavBytes = encodeMonoPcm16Wav(rendered.getChannelData(0), targetRate);
+    return new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" });
+  } catch {
+    return null;
+  }
+}
 
 async function probeVideoDuration(url: string): Promise<number> {
   return new Promise(resolve => {
@@ -338,6 +391,7 @@ export function VideoEditor({
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const outgoingVideoRef = useRef<HTMLVideoElement>(null);
   const blurBackdropVideoRef = useRef<HTMLVideoElement>(null);
   const abRawVideoRef = useRef<HTMLVideoElement>(null);
   const liveAudioRigRef = useRef<LiveVideoAudioRig | null>(null);
@@ -447,7 +501,11 @@ export function VideoEditor({
   const [mediaTab, setMediaTab] = useState<MediaTab>("video");
   const [mediaViewMode, setMediaViewMode] = useState<"grid" | "list">("grid");
   const [mediaSearch, setMediaSearch] = useState("");
-  const [monitorZoom, setMonitorZoom] = useState<"fit" | "50" | "75" | "100" | "125" | "150">("fit");
+  const [monitorZoom, setMonitorZoom] = useState<"fit" | "full" | "50" | "75" | "100" | "125" | "150">("fit");
+  const [monitorStageMode, setMonitorStageMode] = useState<"fit" | "full">("fit");
+  const [videoFitMode, setVideoFitMode] = useState<"cover" | "contain">("cover");
+  const [showQuickTools, setShowQuickTools] = useState(true);
+  const [monitorBounds, setMonitorBounds] = useState<{ width: number; height: number }>({ width: 960, height: 540 });
   const [monitorExpanded, setMonitorExpanded] = useState(false);
   const [isMonitorFullscreen, setIsMonitorFullscreen] = useState(false);
 
@@ -457,6 +515,26 @@ export function VideoEditor({
     };
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  // Measure the Program Monitor box in real time so the video frame ALWAYS scales to 100% of available pixels
+  useEffect(() => {
+    const el = monitorBoxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 40 && rect.height > 40) {
+        setMonitorBounds(prev =>
+          Math.abs(prev.width - rect.width) > 1 || Math.abs(prev.height - rect.height) > 1
+            ? { width: Math.floor(rect.width), height: Math.floor(rect.height) }
+            : prev
+        );
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
   const [activeTool, setActiveTool] = useState<ProTimelineTool>("select");
   const scrubbingMiniBarRef = useRef(false);
@@ -473,7 +551,9 @@ export function VideoEditor({
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [autosaveEnabled, setAutosaveEnabled] = useState(true);
   const [timelineZoom, setTimelineZoom] = useState(1);
-  const [timelineHeight, setTimelineHeight] = useState(250);
+  const [timelineHeight, setTimelineHeight] = useState(() =>
+    typeof window !== "undefined" && window.innerHeight < 780 ? 176 : 204
+  );
   const [trackState, setTrackState] = useState({
     v3Visible: true,
     v3Locked: false,
@@ -1338,8 +1418,32 @@ export function VideoEditor({
       }
     }
 
-    // Keep Blur Fill backdrop & A/B raw comparison video smoothly aligned (forgiving 0.35s tolerance while playing)
+    // Keep Blur Fill backdrop, A/B raw comparison, and Outgoing A->B transition video aligned smoothly
     const auxTol = playing ? 0.35 : 0.08;
+    const outVid = outgoingVideoRef.current;
+    if (outVid && selected.transitionIn && selected.transitionIn !== "none") {
+      const sameTrackClips = clips
+        .filter(c => c.trackId === selected.trackId && !c.disabled)
+        .sort((a, b) => a.startTime - b.startTime);
+      const selIdx = sameTrackClips.findIndex(c => c.id === selected.id);
+      const prevClip = selIdx > 0 ? sameTrackClips[selIdx - 1] : null;
+      if (prevClip?.url) {
+        const transDur = Math.max(0.15, selected.transitionDuration || 0.6);
+        const elapsedSeq = Math.max(0, sequenceTime - selected.startTime);
+        const inTransitionWindow = elapsedSeq >= -0.05 && elapsedSeq <= transDur + 0.08;
+        const prevEnd = prevClip.trimEnd > prevClip.trimStart ? prevClip.trimEnd : prevClip.duration || 5;
+        const prevTargetTime = Math.max(prevClip.trimStart, prevEnd - Math.max(0.04, transDur - elapsedSeq));
+        if (inTransitionWindow) {
+          if (outVid.readyState >= 1 && Math.abs(outVid.currentTime - prevTargetTime) > 0.25) {
+            try { outVid.currentTime = prevTargetTime; } catch { /* ignore */ }
+          }
+          if (playing && outVid.paused && outVid.readyState >= 1) void outVid.play().catch(() => undefined);
+          if (!playing && !outVid.paused) outVid.pause();
+        } else if (!outVid.paused) {
+          outVid.pause();
+        }
+      }
+    }
     if (blurBg && canvasBackdrop.mode === "blur") {
       if (blurBg.readyState >= 1 && Math.abs(blurBg.currentTime - localTime) > auxTol) {
         try { blurBg.currentTime = localTime; } catch { /* ignore */ }
@@ -2574,39 +2678,99 @@ export function VideoEditor({
     setTranscribing(true);
     setCaptionModalFeedback("");
     applyCaptionTemplateOpts(opts);
-    setStatus("Running DRIX STUDIO Auto Captions…");
+    setStatus("Preparing audio for DRIX STUDIO Auto Captions…");
     try {
       if (opts?.mode === "local-script") {
         await runOfflineAudioCaptions(opts);
         return;
       }
       let targetAssetId = selected.assetId;
+      let targetUrl = selected.url;
+      let segTrimStart = selected.trimStart;
+      let segTrimEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 0;
       if (opts?.source === "audio") {
         const voiceTrack = musicTracks.find(t => (t.trackId ?? "A2") === "A2") ?? musicTracks[0];
-        if (voiceTrack?.assetId) targetAssetId = voiceTrack.assetId;
+        if (voiceTrack?.assetId) {
+          targetAssetId = voiceTrack.assetId;
+          const voiceAsset = assets.find(a => a.id === voiceTrack.assetId);
+          if (voiceAsset?.url) {
+            targetUrl = voiceAsset.url;
+            segTrimStart = 0;
+            segTrimEnd = voiceTrack.duration || 0;
+          }
+        }
       }
       const clipDurSec = Math.max(1, Math.ceil(selected.duration || selected.trimEnd || sequenceDuration || 10));
-      const res = await fetch("/api/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          assetId: targetAssetId,
-          durationSeconds: clipDurSec,
-          ...(opts?.language && opts.language !== "auto" ? { language: opts.language } : {})
-        })
-      });
-      const json = (await res.json()) as { captions?: CaptionCue[]; error?: string };
+      const langParam = opts?.language && opts.language !== "auto" ? opts.language : "";
+
+      // Step 1: Extract compact 16 kHz mono WAV (~32 KB/sec) so even large 4K MP4s or instant local clips transcribe fast!
+      let compactWav: Blob | null = null;
+      if (targetUrl) {
+        compactWav = await extractCompactWavForTranscription(targetUrl, segTrimStart, segTrimEnd);
+      }
+
+      const sendTranscribeRequest = async (): Promise<Response> => {
+        if (compactWav) {
+          setStatus("Transcribing speech via DRIX STUDIO Speech-to-Text…");
+          const fd = new FormData();
+          fd.append("file", compactWav, "clip-speech-16k.wav");
+          fd.append("projectId", projectId);
+          if (targetAssetId) fd.append("assetId", targetAssetId);
+          fd.append("durationSeconds", String(clipDurSec));
+          if (langParam) fd.append("language", langParam);
+          return fetch("/api/transcribe", {
+            method: "POST",
+            body: fd,
+            credentials: "same-origin"
+          });
+        }
+        setStatus("Transcribing cloud media via DRIX STUDIO Speech-to-Text…");
+        return fetch("/api/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            projectId,
+            assetId: targetAssetId,
+            durationSeconds: clipDurSec,
+            ...(langParam ? { language: langParam } : {})
+          })
+        });
+      };
+
+      let res: Response;
+      try {
+        res = await sendTranscribeRequest();
+      } catch {
+        // Retry once cleanly in case of transient connection hiccup
+        await new Promise(r => window.setTimeout(r, 450));
+        res = await sendTranscribeRequest();
+      }
+
+      let json: { captions?: CaptionCue[]; provider?: string; error?: string } = {};
+      try {
+        json = (await res.json()) as { captions?: CaptionCue[]; provider?: string; error?: string };
+      } catch {
+        json = { error: `Server returned HTTP ${res.status}` };
+      }
       if (!res.ok) {
-        // Automatic real local Web Audio speech-timing fallback so Auto Captions ALWAYS works!
-        await runOfflineAudioCaptions(opts, json.error || `HTTP ${res.status}`);
+        const errText = json.error || `HTTP ${res.status}`;
+        setCaptionModalFeedback(errText);
+        // Automatic local Web Audio speech-timing fallback so editing is never blocked
+        await runOfflineAudioCaptions(opts, errText);
         return;
       }
-      let imported = (json.captions ?? []).map(c => ({
-        ...c,
-        start: Number((selected.startTime + Math.max(0, c.start - selected.trimStart) / (selected.speed || 1)).toFixed(2)),
-        end: Number((selected.startTime + Math.max(0.15, c.end - selected.trimStart) / (selected.speed || 1)).toFixed(2))
-      }));
+      // When compactWav was sliced from segTrimStart, returned timestamps already start at 0 relative to trimStart!
+      const rawCaptions = json.captions ?? [];
+      let imported = rawCaptions.map(c => {
+        const relStart = compactWav ? Math.max(0, c.start) : Math.max(0, c.start - selected.trimStart);
+        const relEnd = compactWav ? Math.max(relStart + 0.2, c.end) : Math.max(relStart + 0.2, c.end - selected.trimStart);
+        return {
+          ...c,
+          start: Number((selected.startTime + relStart / (selected.speed || 1)).toFixed(2)),
+          end: Number((selected.startTime + relEnd / (selected.speed || 1)).toFixed(2))
+        };
+      });
       if (opts?.removeFillers) {
         imported = cleanCaptionFillerWords(imported);
       }
@@ -2614,18 +2778,22 @@ export function VideoEditor({
         imported = splitCaptionsIntoViralChunks(imported, opts.maxWordsPerCue);
       }
       if (imported.length === 0) {
-        await runOfflineAudioCaptions(opts, "no spoken words detected by cloud engine");
+        await runOfflineAudioCaptions(opts, "no spoken dialogue detected in audio track");
         return;
       }
       setCaptions(prev => (opts?.clearExisting === false ? [...prev, ...imported].sort((a, b) => a.start - b.start) : imported));
       setDirty(true);
       setAutoCaptionsOpen(false);
       setInspectorTab("captions");
-      setStatus(`Generated ${imported.length} caption cues via DRIX STUDIO Speech-to-Text.`);
+      setStatus(`Generated ${imported.length} accurate caption cues via ${json.provider || "DRIX STUDIO Speech-to-Text"}.`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Transcription failed.";
-      setCaptionModalFeedback(msg);
-      await runOfflineAudioCaptions(opts, msg);
+      const rawMsg = err instanceof Error ? err.message : "Transcription request failed.";
+      const friendlyMsg =
+        /failed to fetch/i.test(rawMsg)
+          ? "Could not reach the local transcription API — make sure DRIX Studio server is running, or use Audio / Script Sync."
+          : rawMsg;
+      setCaptionModalFeedback(friendlyMsg);
+      await runOfflineAudioCaptions(opts, friendlyMsg);
     } finally {
       setTranscribing(false);
     }
@@ -3342,25 +3510,41 @@ export function VideoEditor({
     if (preset === "stage") {
       setLeftPanelOpen(false);
       setRightPanelOpen(false);
-      setTimelineHeight(228);
+      setTimelineHeight(196);
       setStatus("Workspace: Wide Stage (maximized monitor)");
     } else if (preset === "edit") {
       setLeftPanelOpen(true);
       setRightPanelOpen(true);
-      setTimelineHeight(248);
+      setTimelineHeight(224);
       setStatus("Workspace: Full Edit");
     } else if (preset === "color") {
       setLeftPanelOpen(false);
       setRightPanelOpen(true);
       setInspectorTab("color");
-      setTimelineHeight(200);
+      setTimelineHeight(186);
       setStatus("Workspace: Color Grading & Scopes");
     } else {
       setLeftPanelOpen(false);
       setRightPanelOpen(false);
-      setTimelineHeight(390);
+      setTimelineHeight(380);
       setStatus("Workspace: Pro Timeline Workstation");
     }
+  }
+
+  /** Jumps the playhead 0.9s before a clip's cut and plays straight across the real-life A -> B transition! */
+  function previewTransitionCut(clipId?: string) {
+    const orderedV1 = clips
+      .filter(c => c.trackId === "V1" && !c.disabled)
+      .sort((a, b) => a.startTime - b.startTime);
+    let target = clipId ? clips.find(c => c.id === clipId) : selected;
+    if (!target || (target.trackId === "V1" && orderedV1.length >= 2 && target.id === orderedV1[0].id)) {
+      target = orderedV1[1] ?? target ?? orderedV1[0];
+    }
+    if (!target) return;
+    const preRoll = Math.max(0, Number((target.startTime - 0.85).toFixed(2)));
+    seekToSequenceTime(preRoll);
+    setPlaying(true);
+    setStatus(`Previewing transition "${target.transitionIn || "none"}" across cut into ${target.name}`);
   }
 
   function handleTimelineToggleClipMute(clipId: string) {
@@ -5637,23 +5821,46 @@ export function VideoEditor({
             />
           )}
 
-          {/* DRIX TRANSITIONS (31 CATEGORIZED + DURATION + APPLY ALL) */}
-          {binSection === "transitions" && (
-            <DrixTransitionsBin
-              selectedName={selected?.name}
-              transitionIn={selected?.transitionIn}
-              transitionDuration={selected?.transitionDuration ?? 0.6}
-              hasClips={clips.length > 0}
-              onSelectTransition={kind => {
-                updateSelectedClip({ transitionIn: kind });
-                setStatus(`Applied transition "${kind}" to ${selected?.name}`);
-              }}
-              onChangeDuration={sec => {
-                updateSelectedClip({ transitionDuration: sec });
-              }}
-              onApplyToAll={handleApplyTransitionToAll}
-            />
-          )}
+          {/* DRIX TRANSITIONS (31 CATEGORIZED + REAL-LIFE LIVE A->B PREVIEW STAGE + APPLY ALL) */}
+          {binSection === "transitions" && (() => {
+            const orderedV1 = clips
+              .filter(c => c.trackId === "V1" && !c.disabled)
+              .sort((a, b) => a.startTime - b.startTime);
+            const activeTarget = selected ?? orderedV1[1] ?? orderedV1[0] ?? null;
+            const targetIdx = activeTarget ? orderedV1.findIndex(c => c.id === activeTarget.id) : -1;
+            const prevClip = targetIdx > 0 ? orderedV1[targetIdx - 1] : orderedV1.length >= 2 ? orderedV1[0] : null;
+            const nextClip = targetIdx > 0 ? activeTarget : orderedV1.length >= 2 ? orderedV1[1] : activeTarget;
+            const prevThumbs = prevClip ? videoThumbnailCache[prevClip.assetId] : undefined;
+            const nextThumbs = nextClip ? videoThumbnailCache[nextClip.assetId] : undefined;
+            return (
+              <DrixTransitionsBin
+                selectedName={activeTarget?.name}
+                transitionIn={activeTarget?.transitionIn}
+                transitionDuration={activeTarget?.transitionDuration ?? 0.6}
+                hasClips={clips.length > 0}
+                frameAUrl={prevThumbs?.[prevThumbs.length - 1] ?? null}
+                frameBUrl={nextThumbs?.[0] ?? null}
+                labelA={prevClip?.name}
+                labelB={nextClip?.name}
+                onSelectTransition={kind => {
+                  if (activeTarget) {
+                    handleTimelineSetTransition(activeTarget.id, kind, activeTarget.transitionDuration || 0.6);
+                  }
+                }}
+                onChangeDuration={sec => {
+                  if (activeTarget) {
+                    handleTimelineSetTransition(
+                      activeTarget.id,
+                      activeTarget.transitionIn === "none" ? "cross-dissolve" : activeTarget.transitionIn,
+                      sec
+                    );
+                  }
+                }}
+                onApplyToAll={handleApplyTransitionToAll}
+                onPreviewCut={() => previewTransitionCut(activeTarget?.id)}
+              />
+            );
+          })()}
 
           {/* DRIX ELEMENTS + DRIX CANVAS BACKDROP */}
           {binSection === "canvas" && (
@@ -6116,7 +6323,7 @@ export function VideoEditor({
 
         {/* Center: Maximized Edge-to-Edge Pure-Black Program Monitor + Compact Broadcast Transport */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#000000]">
-          <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-[#1f1f1f] bg-[#0f0f0f] px-2 text-[11px]">
+          <div className="flex h-6 shrink-0 items-center justify-between gap-2 border-b border-[#1f1f1f] bg-[#0d0d0d] px-2 text-[10.5px]">
             <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
@@ -6126,11 +6333,14 @@ export function VideoEditor({
               >
                 {leftPanelOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5 text-[#ed1c2b]" />}
               </button>
-              <span className="flex h-7 shrink-0 items-center border-b-2 border-[#ed1c2b] font-medium text-[#efefef]">
+              <span className="flex h-6 shrink-0 items-center border-b-2 border-[#ed1c2b] font-medium text-[#efefef]">
                 Program: {projectName}
               </span>
+              <span className="hidden shrink-0 rounded-[2px] border border-[#242424] bg-[#121212] px-1.5 py-0.5 tabular-nums text-[9.5px] font-medium text-[#b8b8b8] md:inline">
+                {aspectRatio} · {RATIO_DIM_LABEL[aspectRatio]}
+              </span>
               {selected && (
-                <span className="hidden truncate text-[10px] text-[#8a8a8a] xl:inline">
+                <span className="hidden truncate text-[10px] text-[#808080] xl:inline">
                   {selected.name}
                 </span>
               )}
@@ -6142,25 +6352,82 @@ export function VideoEditor({
                   type="button"
                   onClick={() => {
                     setAspectRatio(ratio);
+                    setMonitorStageMode("fit");
+                    if (monitorZoom === "full") setMonitorZoom("fit");
                     setDirty(true);
+                    setStatus(`Stage ratio set to ${ratio} (${RATIO_DIM_LABEL[ratio]})`);
                   }}
-                  className={`px-1 py-0.5 tabular-nums text-[10px] cursor-pointer ${
-                    aspectRatio === ratio
-                      ? "font-semibold text-[#ed1c2b]"
-                      : "text-[#828282] hover:text-[#ececec]"
+                  className={`rounded-[2px] px-1.5 py-0.5 tabular-nums text-[10px] cursor-pointer ${
+                    aspectRatio === ratio && monitorStageMode === "fit"
+                      ? "bg-[#220b0e] font-semibold text-[#ed1c2b]"
+                      : aspectRatio === ratio
+                        ? "font-semibold text-white"
+                        : "text-[#828282] hover:text-[#ececec]"
                   }`}
                 >
                   {ratio}
                 </button>
               ))}
-              <div className="h-3 w-px bg-[#333844]" />
+              <button
+                type="button"
+                onClick={() => {
+                  const next = videoFitMode === "cover" ? "contain" : "cover";
+                  setVideoFitMode(next);
+                  setStatus(
+                    next === "cover"
+                      ? `Video Framing: Fill ${aspectRatio} ratio frame edge-to-edge`
+                      : `Video Framing: Fit inside ${aspectRatio} frame (no crop)`
+                  );
+                }}
+                title={
+                  videoFitMode === "cover"
+                    ? "Fill Frame: video dynamically fills the chosen aspect ratio (click for Fit)"
+                    : "Fit Inside: video shows full original frame inside ratio (click for Fill)"
+                }
+                className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] font-medium cursor-pointer ${
+                  videoFitMode === "cover"
+                    ? "border-[#2e2e2e] bg-[#161616] text-white hover:border-[#ed1c2b]"
+                    : "border-[#222222] bg-[#0a0a0a] text-[#999999] hover:text-white"
+                }`}
+              >
+                {videoFitMode === "cover" ? "Fill Ratio" : "Fit Inside"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMonitorStageMode(m => {
+                    const next = m === "full" ? "fit" : "full";
+                    setMonitorZoom(next === "full" ? "full" : "fit");
+                    setStatus(
+                      next === "full"
+                        ? "Full Stage Monitor ON — video fills 100% of preview screen with all tools visible"
+                        : `Exact ${aspectRatio} Ratio Frame ON`
+                    );
+                    return next;
+                  });
+                }}
+                title="Expand video across 100% of the monitor stage while keeping all editor tools visible"
+                className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] font-semibold cursor-pointer ${
+                  monitorStageMode === "full"
+                    ? "border-[#ed1c2b] bg-[#c91522] text-white"
+                    : "border-[#2a2a2a] bg-[#121212] text-[#d4d4d4] hover:border-[#ed1c2b] hover:text-white"
+                }`}
+              >
+                {monitorStageMode === "full" ? "Full Stage ✓" : "Full Stage"}
+              </button>
+              <div className="h-3 w-px bg-[#262626]" />
               <select
                 value={monitorZoom}
-                onChange={e => setMonitorZoom(e.target.value as "fit" | "50" | "75" | "100" | "125" | "150")}
+                onChange={e => {
+                  const val = e.target.value as "fit" | "full" | "50" | "75" | "100" | "125" | "150";
+                  setMonitorZoom(val);
+                  setMonitorStageMode(val === "full" ? "full" : "fit");
+                }}
                 aria-label="Monitor zoom"
                 className="compact-ctrl h-5 border-0 bg-transparent px-1 tabular-nums text-[10px] text-[#b5b5b5] hover:text-white focus:outline-none cursor-pointer"
               >
                 <option value="fit" className="bg-[#0c0c0c]">Fit</option>
+                <option value="full" className="bg-[#0c0c0c]">Full Stage</option>
                 <option value="50" className="bg-[#0c0c0c]">50%</option>
                 <option value="75" className="bg-[#0c0c0c]">75%</option>
                 <option value="100" className="bg-[#0c0c0c]">100%</option>
@@ -6249,13 +6516,32 @@ export function VideoEditor({
             }}
             className="program-monitor-box relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#000000] p-0"
           >
+            {(() => {
+              const stageGeo = computeMonitorStageSize(
+                monitorBounds.width,
+                monitorBounds.height,
+                aspectRatio,
+                monitorStageMode
+              );
+              const zoomScale =
+                monitorZoom === "fit" || monitorZoom === "full"
+                  ? 1
+                  : Number(monitorZoom) / 100;
+              // Use object-cover when Fill Ratio is selected on a pure-black canvas (or Full Stage mode) so video communicates with the chosen ratio cleanly!
+              const videoObjectClass =
+                monitorStageMode === "full" ||
+                (videoFitMode === "cover" && canvasBackdrop.mode === "black")
+                  ? "object-cover"
+                  : "object-contain";
+
+              return (
+                <>
             <div
               data-aspect={aspectRatio}
               style={{
-                transform:
-                  monitorZoom === "fit"
-                    ? undefined
-                    : `scale(${Number(monitorZoom) / 100})`,
+                width: `${stageGeo.width}px`,
+                height: `${stageGeo.height}px`,
+                transform: zoomScale === 1 ? undefined : `scale(${zoomScale})`,
                 background:
                   canvasBackdrop.mode === "color"
                     ? canvasBackdrop.color
@@ -6263,7 +6549,7 @@ export function VideoEditor({
                       ? `linear-gradient(135deg, ${canvasBackdrop.color}, ${canvasBackdrop.gradientEnd})`
                       : "#000000"
               }}
-              className={`program-monitor-frame relative flex items-center justify-center overflow-hidden transition-transform duration-150 ${ASPECT_CLASS[aspectRatio]}`}
+              className="program-monitor-frame relative flex items-center justify-center overflow-hidden transition-[width,height] duration-150"
             >
               {/* Studio Photo Backdrop (for scaled clips & Background Removal replacement!) */}
               {canvasBackdrop.mode === "photo" && canvasBackdrop.photoUrl && (
@@ -6294,7 +6580,28 @@ export function VideoEditor({
                   const elapsedInClip = Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1));
                   const transDur = Math.max(0.15, selected.transitionDuration || 0.6);
                   const transP = Math.max(0, Math.min(1, elapsedInClip / transDur));
-                  const tr = evaluateTransitionState(selected.transitionIn, transP);
+                  const dualTr = evaluateDualTransitionLayers(selected.transitionIn, transP);
+                  const tr = dualTr.incoming;
+                  const outTr = dualTr.outgoing;
+                  const sameTrackOrdered = clips
+                    .filter(c => c.trackId === selected.trackId && !c.disabled)
+                    .sort((a, b) => a.startTime - b.startTime);
+                  const selTrackIdx = sameTrackOrdered.findIndex(c => c.id === selected.id);
+                  const prevTransitionClip =
+                    selected.transitionIn && selected.transitionIn !== "none" && selTrackIdx > 0
+                      ? sameTrackOrdered[selTrackIdx - 1]
+                      : null;
+                  const prevTransitionThumbs = prevTransitionClip
+                    ? videoThumbnailCache[prevTransitionClip.assetId]
+                    : undefined;
+                  const prevTransitionPoster = prevTransitionThumbs?.[prevTransitionThumbs.length - 1] ?? null;
+                  const showOutgoingTransition = Boolean(
+                    prevTransitionClip &&
+                      selected.transitionIn &&
+                      selected.transitionIn !== "none" &&
+                      transP < 0.995 &&
+                      (outTr.opacity > 0.01 || outTr.splitDoors !== "none")
+                  );
                   const an = evaluateClipAnimationState(selected.animation, elapsedInClip, clipLen);
                   const mot = evaluateEffectMotion(selected.effects.motion, elapsedInClip);
                   const kfEval = evaluateKeyframeTrack(selected.keyframes, selected.transform, elapsedInClip, clipLen);
@@ -6332,13 +6639,50 @@ export function VideoEditor({
                   const transformCss = `translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%) scale(${(sc / 100).toFixed(3)}) rotate(${rot.toFixed(2)}deg) scaleX(${selected.transform.flipH ? -1 : 1}) scaleY(${selected.transform.flipV ? -1 : 1})`;
                   const flashAlpha = Math.max(tr.flashAlpha, mot.flashAlpha);
                   const flashColor = tr.flashAlpha >= mot.flashAlpha ? tr.flashColor || "#ffffff" : "#ffffff";
+                  const outTransformCss = `translate(${outTr.translateXPct.toFixed(2)}%, ${outTr.translateYPct.toFixed(2)}%) scale(${outTr.scale.toFixed(3)}) rotate(${outTr.rotateDeg.toFixed(2)}deg)`;
+                  const outFilterCss = outTr.blurPx > 0.2 ? `blur(${outTr.blurPx.toFixed(1)}px)` : undefined;
                   return (
                     <>
+                      {/* Real-Life Outgoing Clip A Layer for True Dual-Clip A -> B Transitions */}
+                      {prevTransitionClip?.url && (
+                        <video
+                          ref={outgoingVideoRef}
+                          src={prevTransitionClip.url}
+                          crossOrigin="anonymous"
+                          muted
+                          playsInline
+                          preload="auto"
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-0 h-full w-full ${videoObjectClass}`}
+                          style={{
+                            zIndex: outTr.splitDoors !== "none" ? 0 : 1,
+                            opacity: showOutgoingTransition && outTr.splitDoors === "none" ? outTr.opacity : 0,
+                            transform: outTransformCss,
+                            filter: outFilterCss
+                          }}
+                        />
+                      )}
+                      {/* Cached Outgoing Poster Frame Fallback (guarantees zero black flash during fast transition cuts) */}
+                      {showOutgoingTransition && prevTransitionPoster && outTr.splitDoors === "none" && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={prevTransitionPoster}
+                          alt=""
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-0 h-full w-full ${videoObjectClass}`}
+                          style={{
+                            zIndex: 0,
+                            opacity: outTr.opacity,
+                            transform: outTransformCss,
+                            filter: outFilterCss
+                          }}
+                        />
+                      )}
                       {selected.matteColor && (
                         <div
                           className="absolute inset-0"
                           style={{
-                            zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
+                            zIndex: selected.trackId === "V1" ? 2 : selected.trackId === "V2" ? 3 : 4,
                             backgroundColor: selected.matteColor,
                             opacity: isVis ? effOpacity : 0,
                             transform: transformCss,
@@ -6351,9 +6695,9 @@ export function VideoEditor({
                         crossOrigin="anonymous"
                         playsInline
                         preload="auto"
-                        className="absolute inset-0 h-full w-full object-contain"
+                        className={`absolute inset-0 h-full w-full ${videoObjectClass}`}
                         style={{
-                          zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
+                          zIndex: selected.trackId === "V1" ? 2 : selected.trackId === "V2" ? 3 : 4,
                           filter: fullFilter,
                           opacity: selected.matteColor || selected.chromaKey.enabled ? 0 : isVis ? effOpacity : 0,
                           transform: transformCss,
@@ -6361,6 +6705,60 @@ export function VideoEditor({
                           mixBlendMode: (selected.transform.blendMode ?? "normal") as React.CSSProperties["mixBlendMode"]
                         }}
                       />
+                      {/* Split Vertical / Split Horizontal Twin Parting Cinema Doors showing Clip A opening to reveal Clip B! */}
+                      {showOutgoingTransition && outTr.splitDoors !== "none" && prevTransitionPoster && (
+                        outTr.splitDoors === "vertical" ? (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={prevTransitionPoster}
+                              alt=""
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute inset-0 z-[5] h-full w-full ${videoObjectClass}`}
+                              style={{
+                                clipPath: "inset(0 50% 0 0)",
+                                transform: `translateX(${(-outTr.splitOpenPct * 2).toFixed(2)}%)`
+                              }}
+                            />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={prevTransitionPoster}
+                              alt=""
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute inset-0 z-[5] h-full w-full ${videoObjectClass}`}
+                              style={{
+                                clipPath: "inset(0 0 0 50%)",
+                                transform: `translateX(${(outTr.splitOpenPct * 2).toFixed(2)}%)`
+                              }}
+                            />
+                          </>
+                        ) : (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={prevTransitionPoster}
+                              alt=""
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute inset-0 z-[5] h-full w-full ${videoObjectClass}`}
+                              style={{
+                                clipPath: "inset(0 0 50% 0)",
+                                transform: `translateY(${(-outTr.splitOpenPct * 2).toFixed(2)}%)`
+                              }}
+                            />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={prevTransitionPoster}
+                              alt=""
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute inset-0 z-[5] h-full w-full ${videoObjectClass}`}
+                              style={{
+                                clipPath: "inset(50% 0 0 0)",
+                                transform: `translateY(${(outTr.splitOpenPct * 2).toFixed(2)}%)`
+                              }}
+                            />
+                          </>
+                        )
+                      )}
                       {videoBuffering && !selected.matteColor && (
                         <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5 rounded-[2px] border border-[#262626] bg-black/85 px-2 py-1 text-[10px] font-medium text-[#d4d4d4]">
                           <span className="h-2 w-2 animate-pulse rounded-full bg-[#ed1c2b]" />
@@ -6376,9 +6774,9 @@ export function VideoEditor({
                           playsInline
                           preload="metadata"
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                          className={`pointer-events-none absolute inset-0 h-full w-full ${videoObjectClass}`}
                           style={{
-                            zIndex: 4,
+                            zIndex: 6,
                             filter: "none",
                             opacity: isVis ? effOpacity : 0,
                             transform: transformCss,
@@ -6822,7 +7220,7 @@ export function VideoEditor({
                       }`}
                     >
                       <span
-                        className={`inline-flex flex-wrap items-center justify-center gap-x-1.5 rounded-md px-3 py-1 font-extrabold leading-tight ${
+                        className={`inline-flex flex-wrap items-center justify-center gap-x-[0.38em] gap-y-0.5 rounded-md px-3 py-1 font-extrabold leading-tight ${
                           captionStyle.uppercase || styleDef.uppercase ? "uppercase tracking-wide" : ""
                         }`}
                         style={{
@@ -6856,7 +7254,8 @@ export function VideoEditor({
                                       ? { backgroundColor: highlightColor, color: "#ffffff", borderRadius: "5px", padding: "0 6px" }
                                       : {
                                           color: highlightColor,
-                                          transform: "scale(1.12)",
+                                          transform: "scale(1.1)",
+                                          padding: "0 0.1em",
                                           display: "inline-block",
                                           filter: styleDef.id === "karaoke-neon" ? `drop-shadow(0 0 8px ${highlightColor})` : undefined
                                         }
@@ -6903,6 +7302,9 @@ export function VideoEditor({
                 </button>
               </div>
             )}
+                </>
+              );
+            })()}
           </div>
 
           {/* Compact Program Monitor Controls: Slim Scrubber + Unified Transport + Studio Dock */}
@@ -7110,11 +7512,24 @@ export function VideoEditor({
                 >
                   {masterMuted ? <VolumeX className="h-3.5 w-3.5 text-[#ef4444]" /> : <Volume2 className="h-3.5 w-3.5" />}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickTools(v => !v)}
+                  title={showQuickTools ? "Collapse Quick Tools Strip for Even Larger Preview" : "Show Quick Tools Strip"}
+                  className={`ml-0.5 rounded-[2px] border px-1.5 py-0.5 text-[9.5px] font-medium cursor-pointer ${
+                    showQuickTools
+                      ? "border-[#2a2a2a] bg-[#141414] text-[#d4d4d4] hover:text-white"
+                      : "border-[#ed1c2b]/60 bg-[#220b0e] text-[#ff8f97]"
+                  }`}
+                >
+                  Tools {showQuickTools ? "▾" : "▸"}
+                </button>
               </div>
             </div>
 
             {/* Compact Quick Studio Feature Tool Strip */}
-            <div className="mt-1 flex items-center gap-1 overflow-x-auto border-t border-[#1c1c1c] pt-1">
+            {showQuickTools && (
+            <div className="mt-0.5 flex items-center gap-1 overflow-x-auto border-t border-[#191919] pt-0.5">
               {(
                 [
                   {
@@ -7237,18 +7652,19 @@ export function VideoEditor({
                     key={tool.id}
                     type="button"
                     onClick={tool.onClick}
-                    className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-[3px] border px-2 text-[10px] font-medium cursor-pointer ${
+                    className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-[2px] border px-1.5 text-[9.5px] font-medium cursor-pointer ${
                       tool.active
                         ? "border-[#ed1c2b] bg-[#220b0e] text-white"
                         : "border-[#222222] bg-[#101010] text-[#c8c8c8] hover:border-[#3a3a3a] hover:text-white"
                     }`}
                   >
-                    <Icon className="h-3 w-3 shrink-0" />
+                    <Icon className="h-2.5 w-2.5 shrink-0" />
                     <span>{tool.label}</span>
                   </button>
                 );
               })}
             </div>
+            )}
           </div>
         </section>
 
@@ -9948,6 +10364,7 @@ export function VideoEditor({
           onReorderClipDirection={handleTimelineReorderClip}
           onReplaceClipMedia={(clipId, asset) => void handleTimelineReplaceMedia(clipId, asset)}
           onSetClipTransition={handleTimelineSetTransition}
+          onPreviewTransitionCut={previewTransitionCut}
           onApplyTransitionToAll={(kind, dur) => {
             const next = clips.map((c, idx) =>
               idx === 0 ? c : { ...c, transitionIn: kind, transitionDuration: dur }

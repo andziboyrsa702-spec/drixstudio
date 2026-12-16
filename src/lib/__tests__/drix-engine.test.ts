@@ -21,9 +21,12 @@ import {
   analyzeCameraTracking,
   analyzeVideoStabilization,
   cleanCaptionFillerWords,
+  computeMonitorStageSize,
   detectAudioBeatsFromSamples,
+  encodeMonoPcm16Wav,
   evaluateCameraTrackAtTime,
   evaluateClipAnimationState,
+  evaluateDualTransitionLayers,
   evaluateEffectMotion,
   evaluateKeyframeTrack,
   evaluateStabilizationOffset,
@@ -587,4 +590,55 @@ test("Pro Workstation Timeline Section 11: filmstrip slicing, ripple, roll, slip
   assert.equal(extracted[0].trimEnd, 3);
   assert.equal(extracted[1].startTime, 3); // Rippled shut!
   assert.equal(extracted[1].trimStart, 6);
+});
+
+test("Dual-clip A->B transition engine, ResizeObserver monitor stage sizing, and 16kHz WAV speech encoder", () => {
+  // 1. Every single one of the 31 transitions produces finite dual-layer A -> B states
+  for (const tr of DRIX_TRANSITIONS) {
+    for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+      const dual = evaluateDualTransitionLayers(tr.id, p);
+      assert.ok(Number.isFinite(dual.outgoing.opacity));
+      assert.ok(Number.isFinite(dual.outgoing.scale));
+      assert.ok(Number.isFinite(dual.outgoing.translateXPct));
+      assert.ok(Number.isFinite(dual.outgoing.translateYPct));
+      assert.ok(Number.isFinite(dual.incoming.opacity));
+      assert.ok(Number.isFinite(dual.incoming.scale));
+    }
+  }
+  const splitV = evaluateDualTransitionLayers("split-vertical", 0.5);
+  assert.equal(splitV.outgoing.splitDoors, "vertical");
+  assert.ok(splitV.outgoing.splitOpenPct > 20 && splitV.outgoing.splitOpenPct < 50);
+
+  const whipL = evaluateDualTransitionLayers("whip-pan-left", 0.5);
+  assert.ok(whipL.outgoing.translateXPct < 0, "Outgoing Clip A whips left");
+  assert.ok(whipL.incoming.translateXPct > 0, "Incoming Clip B enters from right");
+
+  // 2. Monitor stage sizing uses 100% of available pixels for each ratio and Full Stage mode
+  const fit169 = computeMonitorStageSize(1280, 400, "16:9", "fit");
+  assert.equal(fit169.height, 400);
+  assert.equal(fit169.width, Math.round(400 * (16 / 9)));
+
+  const fit916 = computeMonitorStageSize(1280, 400, "9:16", "fit");
+  assert.equal(fit916.height, 400);
+  assert.equal(fit916.width, Math.round(400 * (9 / 16)));
+
+  const fit11 = computeMonitorStageSize(1280, 400, "1:1", "fit");
+  assert.equal(fit11.width, 400);
+  assert.equal(fit11.height, 400);
+
+  const fullStage = computeMonitorStageSize(1280, 400, "16:9", "full");
+  assert.equal(fullStage.width, 1280);
+  assert.equal(fullStage.height, 400);
+
+  // 3. Compact 16 kHz mono WAV encoder for fast, reliable Speech-to-Text uploads
+  const samples = new Float32Array(16000); // 1 second
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.sin((i / 16000) * Math.PI * 2 * 440) * 0.5;
+  const wav = encodeMonoPcm16Wav(samples, 16000);
+  assert.equal(wav.byteLength, 44 + 16000 * 2);
+  assert.equal(String.fromCharCode(wav[0], wav[1], wav[2], wav[3]), "RIFF");
+  assert.equal(String.fromCharCode(wav[8], wav[9], wav[10], wav[11]), "WAVE");
+  const dv = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  assert.equal(dv.getUint16(22, true), 1); // mono
+  assert.equal(dv.getUint32(24, true), 16000); // 16 kHz
+  assert.equal(dv.getUint16(34, true), 16); // 16-bit PCM
 });

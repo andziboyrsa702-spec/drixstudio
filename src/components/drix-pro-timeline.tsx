@@ -29,6 +29,7 @@ import {
   Mic,
   MousePointer2,
   MoveHorizontal,
+  Play,
   Plus,
   Redo2,
   RefreshCw,
@@ -47,6 +48,7 @@ import {
   ZoomOut
 } from "lucide-react";
 import { DRIX_TRANSITIONS, type TransitionCategory } from "@/lib/drix-engine";
+import { TransitionLivePreview } from "@/components/drix-transition-preview";
 import {
   computeMagneticSnap,
   getAssetFilmstripSlice,
@@ -394,6 +396,7 @@ export function DrixProTimeline({
   onReorderClipDirection,
   onReplaceClipMedia,
   onSetClipTransition,
+  onPreviewTransitionCut,
   onApplyTransitionToAll,
   onSetClipSpeed,
   onSetClipLabelColor,
@@ -513,6 +516,7 @@ export function DrixProTimeline({
   onReorderClipDirection: (clipId: string, dir: -1 | 1) => void;
   onReplaceClipMedia: (clipId: string, asset: ProTimelineAssetOption) => void;
   onSetClipTransition: (clipId: string, kind: TransitionKind, duration?: number) => void;
+  onPreviewTransitionCut?: (clipId: string) => void;
   onApplyTransitionToAll: (kind: TransitionKind, duration: number) => void;
   onSetClipSpeed: (clipId: string, speed: number) => void;
   onSetClipLabelColor: (ids: string[], color: ClipLabelColor) => void;
@@ -564,7 +568,9 @@ export function DrixProTimeline({
   const scrubbingRulerRef = useRef(false);
   const dragRef = useRef<DragSession | null>(null);
 
-  const [trackDensity, setTrackDensity] = useState<"compact" | "standard" | "tall">("standard");
+  const [trackDensity, setTrackDensity] = useState<"compact" | "standard" | "tall">(() =>
+    timelineHeight <= 210 ? "compact" : "standard"
+  );
   const [snapGuideSec, setSnapGuideSec] = useState<number | null>(null);
   const [razorHoverSec, setRazorHoverSec] = useState<number | null>(null);
   const [draggingClipId, setDraggingClipId] = useState<string | null>(null);
@@ -588,6 +594,8 @@ export function DrixProTimeline({
     clipId: string;
     category: "All" | TransitionCategory;
   } | null>(null);
+  const [hoveredPopoverTransition, setHoveredPopoverTransition] = useState<TransitionKind | null>(null);
+  const [popoverScrub, setPopoverScrub] = useState<number | null>(null);
 
   const selected = useMemo(() => clips.find(c => c.id === selectedId) ?? null, [clips, selectedId]);
   const activeSelectedSet = useMemo(() => {
@@ -2293,10 +2301,10 @@ export function DrixProTimeline({
           }}
           className="flex min-h-0 flex-1 overflow-x-auto overflow-y-auto bg-[#050505]"
         >
-          {/* Sticky Left Track Headers Column */}
-          <div className="sticky left-0 z-30 flex w-[156px] shrink-0 flex-col border-r border-[#1a1a1a] bg-[#080808]">
+          {/* Sticky Left Track Headers Column (h-max + self-start + shrink-0 rows keep headers 1:1 pixel-locked to lanes!) */}
+          <div className="sticky left-0 z-30 flex h-max w-[156px] shrink-0 self-start flex-col border-r border-[#1a1a1a] bg-[#080808]">
             {/* SMPTE Timecode + Work Range Quick Controls */}
-            <div className="flex h-9 items-center justify-between border-b border-[#1a1a1a] bg-[#0d0d0d] px-2">
+            <div className="sticky top-0 z-35 flex h-9 shrink-0 items-center justify-between border-b border-[#1a1a1a] bg-[#0d0d0d] px-2">
               <span className="font-mono text-[11px] font-semibold tracking-wide text-white">
                 {formatTimecode(sequenceTime, fps)}
               </span>
@@ -2343,7 +2351,7 @@ export function DrixProTimeline({
             {/* G1 Titles & Graphics Header */}
             <div
               style={{ height: `${laneH.g1}px` }}
-              className="flex items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="rounded-[2px] bg-[#2a121b] px-1 text-[9px] font-bold text-[#fb7185]">G1</span>
@@ -2380,7 +2388,7 @@ export function DrixProTimeline({
             {/* C1 Captions Header */}
             <div
               style={{ height: `${laneH.c1}px` }}
-              className="flex items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="rounded-[2px] bg-[#2a1d08] px-1 text-[9px] font-bold text-[#fbbf24]">C1</span>
@@ -2409,7 +2417,7 @@ export function DrixProTimeline({
             {/* V3 Header */}
             <div
               style={{ height: `${laneH.v3}px` }}
-              className="flex items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-[#888888]">V3</span>
@@ -2438,7 +2446,7 @@ export function DrixProTimeline({
             {/* V2 Header */}
             <div
               style={{ height: `${laneH.v2}px` }}
-              className="flex items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-[#a3a3a3]">V2</span>
@@ -2467,7 +2475,7 @@ export function DrixProTimeline({
             {/* V1 Main Video Header + Utility Strip */}
             <div
               style={{ height: `${laneH.v1}px` }}
-              className="flex flex-col justify-between border-b border-[#171717] bg-[#0e0e0e] px-2 py-1.5 text-[10px]"
+              className="flex shrink-0 flex-col justify-between border-b border-[#171717] bg-[#0e0e0e] px-2 py-1.5 text-[10px]"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
@@ -2537,7 +2545,7 @@ export function DrixProTimeline({
             {/* A1 Embedded Audio Header (with Solo S & Mute M) */}
             <div
               style={{ height: `${laneH.a1}px` }}
-              className="flex items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="rounded-[2px] bg-[#125439] px-1.5 py-0.5 text-[9.5px] font-bold text-[#a7f3d0]">
@@ -2572,7 +2580,7 @@ export function DrixProTimeline({
             {/* A2 Music / Voiceover Header */}
             <div
               style={{ height: `${laneH.a2}px` }}
-              className="flex items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-[#34d399]">A2</span>
@@ -2613,7 +2621,7 @@ export function DrixProTimeline({
             {/* A3 SFX / Bed Header */}
             <div
               style={{ height: `${laneH.a3}px` }}
-              className="flex items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-[#34d399]">A3</span>
@@ -2663,7 +2671,7 @@ export function DrixProTimeline({
               }
             }}
             onPointerLeave={() => setRazorHoverSec(null)}
-            className="relative flex-1 bg-[#050505]"
+            className="relative h-max flex-1 self-start bg-[#050505]"
             style={{ minWidth: `${Math.max(100, Math.round(timelineZoom * 100))}%` }}
           >
             {/* Full-Height Broadcast Crimson Playhead Needle */}
@@ -2742,7 +2750,7 @@ export function DrixProTimeline({
                 scrubbingRulerRef.current = false;
                 if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
               }}
-              className="nle-ruler-ticks relative flex h-9 touch-none cursor-ew-resize items-center justify-between border-b border-[#1a1a1a] bg-[#0b0b0b] px-2 pb-2 font-mono text-[9.5px] text-[#787878] select-none"
+              className="nle-ruler-ticks sticky top-0 z-30 flex h-9 touch-none cursor-ew-resize items-center justify-between border-b border-[#1a1a1a] bg-[#0b0b0b] px-2 pb-2 font-mono text-[9.5px] text-[#787878] select-none"
             >
               {Array.from({ length: rulerTickCount + 1 }, (_, i) => (
                 <span key={i}>{formatTimecode((displaySpan / rulerTickCount) * i, fps)}</span>
@@ -3486,70 +3494,155 @@ export function DrixProTimeline({
         </div>
       )}
 
-      {/* Floating Direct On-Timeline Transition Picker Popover */}
-      {transitionPopover && transitionTargetClip && (
+      {/* Floating Direct On-Timeline Transition Picker Popover with Real-Life Live A -> B Preview */}
+      {transitionPopover && transitionTargetClip && (() => {
+        const sameTrack = clips
+          .filter(c => c.trackId === transitionTargetClip.trackId && !c.disabled)
+          .sort((a, b) => a.startTime - b.startTime);
+        const tIdx = sameTrack.findIndex(c => c.id === transitionTargetClip.id);
+        const prevClip = tIdx > 0 ? sameTrack[tIdx - 1] : null;
+        const prevThumbs = prevClip ? assetThumbCache[prevClip.assetId] : undefined;
+        const currThumbs = assetThumbCache[transitionTargetClip.assetId];
+        const previewKind: TransitionKind =
+          hoveredPopoverTransition ??
+          (transitionTargetClip.transitionIn && transitionTargetClip.transitionIn !== "none"
+            ? transitionTargetClip.transitionIn
+            : "cross-dissolve");
+        const previewMeta = DRIX_TRANSITIONS.find(t => t.id === previewKind) ?? DRIX_TRANSITIONS[1];
+        return (
         <div
           onPointerDown={e => e.stopPropagation()}
-          className="fixed bottom-[230px] left-1/2 z-50 w-[470px] max-w-[94vw] -translate-x-1/2 rounded-[4px] border border-[#2c2c2c] bg-[#0a0a0a] p-3 shadow-2xl"
+          className="fixed bottom-[196px] left-1/2 z-50 w-[640px] max-w-[96vw] -translate-x-1/2 rounded-[4px] border border-[#2c2c2c] bg-[#0a0a0a] p-3 shadow-2xl"
         >
           <div className="mb-2 flex items-center justify-between border-b border-[#1c1c1c] pb-2">
-            <div>
-              <div className="text-[12px] font-semibold text-white">
+            <div className="min-w-0">
+              <div className="truncate text-[12px] font-semibold text-white">
                 DRIX Transitions — <span className="text-[#ed1c2b]">{transitionTargetClip.name}</span>
               </div>
               <div className="text-[10px] text-[#848484]">
-                Click any transition to apply live on this cut ({DRIX_TRANSITIONS.length} transitions)
+                Hover any transition to watch how it occurs live ({DRIX_TRANSITIONS.length} real-time transitions)
               </div>
             </div>
             <button
               type="button"
-              onClick={() => setTransitionPopover(null)}
+              onClick={() => {
+                setTransitionPopover(null);
+                setHoveredPopoverTransition(null);
+                setPopoverScrub(null);
+              }}
               className="rounded p-1 text-[#848484] hover:bg-[#1a1a1a] hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mb-2 flex flex-wrap gap-1">
-            {(["All", "Basic", "Camera", "Slide & Wipe", "Glitch & Blur", "Mask & Shape"] as const).map(cat => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setTransitionPopover({ ...transitionPopover, category: cat })}
-                className={`rounded-[2px] px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
-                  transitionPopover.category === cat
-                    ? "bg-[#c91522] text-white"
-                    : "bg-[#141414] text-[#999999] hover:text-white"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid max-h-[190px] grid-cols-3 gap-1 overflow-y-auto pr-0.5">
-            {DRIX_TRANSITIONS.filter(
-              t => transitionPopover.category === "All" || t.category === transitionPopover.category
-            ).map(tr => {
-              const active = transitionTargetClip.transitionIn === tr.id;
-              return (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[235px_1fr]">
+            {/* Left: Real-Life Live Animated A -> B Preview Stage */}
+            <div className="flex flex-col justify-between gap-2 rounded-[3px] border border-[#222222] bg-[#050505] p-2">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                  <span className="truncate font-semibold text-white">{previewMeta.label}</span>
+                  <span className="shrink-0 rounded-[2px] bg-[#1a1a1a] px-1.5 py-0.5 text-[9px] font-semibold text-[#ed1c2b]">
+                    {previewMeta.short}
+                  </span>
+                </div>
+                <TransitionLivePreview
+                  kind={previewKind}
+                  durationSec={transitionTargetClip.transitionDuration || 0.7}
+                  frameAUrl={prevThumbs?.[prevThumbs.length - 1] ?? null}
+                  frameBUrl={currThumbs?.[0] ?? null}
+                  labelA={prevClip?.name}
+                  labelB={transitionTargetClip.name}
+                  animate={popoverScrub === null}
+                  controlledProgress={popoverScrub}
+                />
+                <div className="text-[9.5px] leading-snug text-[#8a8a8a]">{previewMeta.desc}</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9.5px] text-[#7a7a7a]">Scrub</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={popoverScrub !== null ? Math.round(popoverScrub * 100) : 50}
+                    onChange={e => setPopoverScrub(Number(e.target.value) / 100)}
+                    className="studio-slider flex-1"
+                    title="Drag manually through Clip A -> Clip B"
+                  />
+                  {popoverScrub !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setPopoverScrub(null)}
+                      className="rounded-[2px] border border-[#2a2a2a] bg-[#141414] px-1.5 py-0.5 text-[9px] text-white cursor-pointer"
+                    >
+                      Auto
+                    </button>
+                  )}
+                </div>
+              </div>
+              {onPreviewTransitionCut && (
                 <button
-                  key={tr.id}
                   type="button"
-                  onClick={() =>
-                    onSetClipTransition(transitionTargetClip.id, tr.id, transitionTargetClip.transitionDuration || 0.6)
-                  }
-                  className={`flex items-center justify-between rounded-[2px] border px-2 py-1.5 text-left text-[10px] font-medium cursor-pointer ${
-                    active
-                      ? "border-[#ed1c2b] bg-[#240b0e] text-white"
-                      : "border-[#222222] bg-[#111111] text-[#d0d0d0] hover:border-[#404040] hover:text-white"
-                  }`}
+                  onClick={() => {
+                    onPreviewTransitionCut(transitionTargetClip.id);
+                    setTransitionPopover(null);
+                  }}
+                  className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[2px] bg-[#c91522] text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
                 >
-                  <span className="truncate">{tr.label}</span>
-                  <span className="ml-1 shrink-0 tabular-nums text-[8.5px] text-[#7a7a7a]">{tr.short}</span>
+                  <Play className="h-3 w-3 fill-current" />
+                  Play Cut on Big Monitor
                 </button>
-              );
-            })}
+              )}
+            </div>
+
+            {/* Right: Category Tabs + 31 Transitions Grid */}
+            <div className="flex min-w-0 flex-col">
+              <div className="mb-2 flex flex-wrap gap-1">
+                {(["All", "Basic", "Camera", "Slide & Wipe", "Glitch & Blur", "Mask & Shape"] as const).map(cat => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setTransitionPopover({ ...transitionPopover, category: cat })}
+                    className={`rounded-[2px] px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
+                      transitionPopover.category === cat
+                        ? "bg-[#c91522] text-white"
+                        : "bg-[#141414] text-[#999999] hover:text-white"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid max-h-[210px] grid-cols-2 gap-1 overflow-y-auto pr-0.5">
+                {DRIX_TRANSITIONS.filter(
+                  t => transitionPopover.category === "All" || t.category === transitionPopover.category
+                ).map(tr => {
+                  const active = transitionTargetClip.transitionIn === tr.id;
+                  return (
+                    <button
+                      key={tr.id}
+                      type="button"
+                      onMouseEnter={() => {
+                        setHoveredPopoverTransition(tr.id);
+                        setPopoverScrub(null);
+                      }}
+                      onMouseLeave={() => setHoveredPopoverTransition(prev => (prev === tr.id ? null : prev))}
+                      onClick={() =>
+                        onSetClipTransition(transitionTargetClip.id, tr.id, transitionTargetClip.transitionDuration || 0.6)
+                      }
+                      className={`flex items-center justify-between rounded-[2px] border px-2 py-1.5 text-left text-[10px] font-medium cursor-pointer ${
+                        active
+                          ? "border-[#ed1c2b] bg-[#240b0e] text-white"
+                          : "border-[#222222] bg-[#111111] text-[#d0d0d0] hover:border-[#ed1c2b]/70 hover:text-white"
+                      }`}
+                    >
+                      <span className="truncate">{tr.label}</span>
+                      <span className="ml-1 shrink-0 tabular-nums text-[8.5px] text-[#7a7a7a]">{tr.short}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#1c1c1c] pt-2">
@@ -3595,7 +3688,8 @@ export function DrixProTimeline({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Rich Pure-Black Right-Click Context Menu */}
       {contextMenu && (
