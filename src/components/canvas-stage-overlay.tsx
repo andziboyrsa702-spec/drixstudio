@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AlignCenter, Copy, Trash2 } from "lucide-react";
 import type { CanvasShape, OverlayLayer, StickerLayer, TextLayer, VideoTemplateOverlay } from "@/lib/types";
-import { buildCssForTextEffect, ensureCanvaFontLoaded } from "@/lib/canva-fonts-textures";
-import { evaluateStickerAnimation, resolveStickerIconKind } from "@/lib/capcut-engine";
+import { buildCssForTextEffect, ensureDRIXFontLoaded } from "@/lib/drix-fonts-textures";
+import { evaluateStickerAnimation, resolveStickerIconKind } from "@/lib/drix-engine";
 import { DrixVectorIcon } from "@/components/drix-vector-graphic";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 
@@ -41,7 +41,7 @@ type CanvasStageOverlayProps = {
 };
 
 /**
- * Interactive Canva / CapCut direct-manipulation stage layered directly over the
+ * Interactive DRIX / DRIX direct-manipulation stage layered directly over the
  * Program Monitor. Supports drag-to-reposition with magnetic 50% center snap guides,
  * corner drag-to-scale, and floating quick actions.
  */
@@ -73,7 +73,7 @@ export function CanvasStageOverlay({
   const [snapY, setSnapY] = useState(false);
 
   useEffect(() => {
-    for (const t of textLayers) ensureCanvaFontLoaded(t.fontFamily);
+    for (const t of textLayers) ensureDRIXFontLoaded(t.fontFamily);
   }, [textLayers]);
 
   const visibleTemplates = showV2
@@ -173,7 +173,7 @@ export function CanvasStageOverlay({
         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-40 h-px -translate-y-1/2 bg-[#2d8cff] shadow-[0_0_6px_#2d8cff]" />
       )}
 
-      {/* Video Template Overlays (100+ Canva / Adobe Broadcast & Video Templates live over video!) */}
+      {/* Video Template Overlays (100+ DRIX Broadcast & Video Templates live over video!) */}
       {visibleTemplates.map(tplItem => {
         const isSelected = selectedItem?.kind === "template" && selectedItem.id === tplItem.id;
         return (
@@ -198,7 +198,7 @@ export function CanvasStageOverlay({
         );
       })}
 
-      {/* Canva-Style Draggable Graphic Elements */}
+      {/* DRIX-Style Draggable Graphic Elements */}
       {visibleShapes.map(shape => {
         const isSelected = selectedItem?.kind === "shape" && selectedItem.id === shape.id;
         return (

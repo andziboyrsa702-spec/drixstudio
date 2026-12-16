@@ -16,7 +16,7 @@ import type {
   PipFrameKind,
   VoiceEffectPreset
 } from "./types";
-import { connectVoiceEffectChain } from "./capcut-engine";
+import { connectVoiceEffectChain } from "./drix-engine";
 
 // ── 1. 12 ADDITIONAL PRO CINEMA LUT SWATCHES (TOTAL 32 LOOKS) ──────────────
 export const EXTRA_PRO_FILTERS: Array<{
@@ -404,14 +404,16 @@ export function createLiveVideoAudioRig(videoEl: HTMLVideoElement): LiveVideoAud
     voiceOut: panner,
     apply(opts) {
       if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+      const now = ctx.currentTime;
       const eq = opts.eq5;
-      eqNodes[0].gain.value = eq?.sub80 ?? 0;
-      eqNodes[1].gain.value = eq?.warm250 ?? 0;
-      eqNodes[2].gain.value = eq?.mid1k ?? 0;
-      eqNodes[3].gain.value = eq?.pres4k ?? 0;
-      eqNodes[4].gain.value = eq?.air10k ?? 0;
-      panner.pan.value = Math.max(-1, Math.min(1, opts.pan ?? 0));
-      gain.gain.value = opts.muted ? 0 : Math.max(0, Math.min(2, opts.volume ?? 1));
+      eqNodes[0].gain.setTargetAtTime(eq?.sub80 ?? 0, now, 0.015);
+      eqNodes[1].gain.setTargetAtTime(eq?.warm250 ?? 0, now, 0.015);
+      eqNodes[2].gain.setTargetAtTime(eq?.mid1k ?? 0, now, 0.015);
+      eqNodes[3].gain.setTargetAtTime(eq?.pres4k ?? 0, now, 0.015);
+      eqNodes[4].gain.setTargetAtTime(eq?.air10k ?? 0, now, 0.015);
+      panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, opts.pan ?? 0)), now, 0.015);
+      const targetGain = opts.muted ? 0 : Math.max(0, Math.min(2, opts.volume ?? 1));
+      gain.gain.setTargetAtTime(targetGain, now, 0.015);
 
       const sig = `${opts.voiceEffect ?? "none"}|${opts.reduceNoise ? 1 : 0}|${opts.normalizeLoudness ? 1 : 0}`;
       if (sig !== currentVoiceSig) {
@@ -585,4 +587,170 @@ export function computeProjectDiagnostics(opts: {
   });
 
   return items;
+}
+
+// ── 10. FLEXIBLE TIMELINE DRAG, SWAP, SNAP & MEDIA REPLACE ENGINE ──────────
+
+export function getClipSequenceLength(clip: { trimStart: number; trimEnd: number; duration: number; speed: number }): number {
+  const end = clip.trimEnd > clip.trimStart ? clip.trimEnd : clip.duration || 5;
+  return Math.max(0.1, (end - clip.trimStart) / Math.max(0.1, clip.speed || 1));
+}
+
+/**
+ * Computes the safe append start time at the end of a specific video track so newly added
+ * clips never accidentally collide or stack at 00:00:00.
+ */
+export function computeTrackAppendTime(clips: SimpleTimelineClip[], trackId: "V1" | "V2" | "V3" = "V1"): number {
+  const onTrack = clips.filter(c => c.trackId === trackId);
+  if (onTrack.length === 0) return 0;
+  let maxEnd = 0;
+  for (const c of onTrack) {
+    maxEnd = Math.max(maxEnd, c.startTime + getClipSequenceLength(c));
+  }
+  return Number(maxEnd.toFixed(3));
+}
+
+/**
+ * Packs all clips on a track end-to-end with zero overlaps and zero gaps (magnetic mode).
+ */
+export function packTrackSequentially<T extends SimpleTimelineClip>(
+  clips: T[],
+  trackId: "V1" | "V2" | "V3" = "V1"
+): T[] {
+  const onTrack = clips
+    .filter(c => c.trackId === trackId)
+    .sort((a, b) => a.startTime - b.startTime);
+  const others = clips.filter(c => c.trackId !== trackId);
+  let cursor = 0;
+  const packed = onTrack.map(c => {
+    const next = { ...c, startTime: Number(cursor.toFixed(3)) };
+    cursor += getClipSequenceLength(c);
+    return next;
+  });
+  return [...packed, ...others];
+}
+
+/**
+ * Swaps two timeline clips' positions (and tracks if on different tracks!).
+ * When both clips sit on the same track, re-packs sequentially cleanly so swapped
+ * clips of different durations never overlap each other.
+ */
+export function swapTimelineClips<T extends SimpleTimelineClip>(
+  clips: T[],
+  idA: string,
+  idB: string
+): T[] {
+  if (!idA || !idB || idA === idB) return clips;
+  const clipA = clips.find(c => c.id === idA);
+  const clipB = clips.find(c => c.id === idB);
+  if (!clipA || !clipB) return clips;
+
+  if (clipA.trackId === clipB.trackId) {
+    const track = clipA.trackId;
+    const ordered = clips
+      .filter(c => c.trackId === track)
+      .sort((a, b) => a.startTime - b.startTime);
+    const idxA = ordered.findIndex(c => c.id === idA);
+    const idxB = ordered.findIndex(c => c.id === idB);
+    if (idxA === -1 || idxB === -1) return clips;
+    const swappedOrder = [...ordered];
+    const tmp = swappedOrder[idxA];
+    swappedOrder[idxA] = swappedOrder[idxB];
+    swappedOrder[idxB] = tmp;
+
+    let cursor = Math.min(...ordered.map(c => c.startTime));
+    const repack = swappedOrder.map(c => {
+      const item = { ...c, startTime: Number(Math.max(0, cursor).toFixed(3)) };
+      cursor += getClipSequenceLength(c);
+      return item;
+    });
+    const others = clips.filter(c => c.trackId !== track);
+    return [...repack, ...others];
+  }
+
+  return clips.map(c => {
+    if (c.id === idA) {
+      return { ...c, trackId: clipB.trackId, startTime: clipB.startTime };
+    }
+    if (c.id === idB) {
+      return { ...c, trackId: clipA.trackId, startTime: clipA.startTime };
+    }
+    return c;
+  });
+}
+
+/**
+ * Swaps a clip with its immediate previous (-1) or next (+1) sibling on the same track.
+ */
+export function reorderClipByDirection<T extends SimpleTimelineClip>(
+  clips: T[],
+  clipId: string,
+  direction: -1 | 1
+): T[] {
+  const target = clips.find(c => c.id === clipId);
+  if (!target) return clips;
+  const siblings = clips
+    .filter(c => c.trackId === target.trackId)
+    .sort((a, b) => a.startTime - b.startTime);
+  const idx = siblings.findIndex(c => c.id === clipId);
+  const swapIdx = idx + direction;
+  if (idx === -1 || swapIdx < 0 || swapIdx >= siblings.length) return clips;
+  return swapTimelineClips(clips, clipId, siblings[swapIdx].id);
+}
+
+/**
+ * Magnetic snap engine: returns the snapped position and the active snap guide line timestamp
+ * when dragging a clip near 0s, playhead, markers, or adjacent clip edges.
+ */
+export function computeMagneticSnap(
+  candidateSec: number,
+  snapPoints: number[],
+  thresholdSec = 0.28
+): { snappedSec: number; guideSec: number | null } {
+  const clamped = Math.max(0, candidateSec);
+  let best = clamped;
+  let bestDist = thresholdSec;
+  let guideSec: number | null = null;
+
+  for (const pt of snapPoints) {
+    if (!Number.isFinite(pt) || pt < 0) continue;
+    const dist = Math.abs(clamped - pt);
+    if (dist <= bestDist) {
+      bestDist = dist;
+      best = pt;
+      guideSec = pt;
+    }
+  }
+  return {
+    snappedSec: Number(Math.max(0, best).toFixed(3)),
+    guideSec: guideSec !== null ? Number(guideSec.toFixed(3)) : null
+  };
+}
+
+/**
+ * Non-destructively swaps the source video asset inside an existing timeline clip
+ * while keeping its grade, effects, keyframes, speed, transitions, and timeline position.
+ */
+export function replaceClipMedia<
+  T extends SimpleTimelineClip & { assetId: string; name: string; url: string }
+>(
+  clips: T[],
+  clipId: string,
+  nextMedia: { assetId: string; name: string; url: string; durationSec?: number }
+): T[] {
+  return clips.map(c => {
+    if (c.id !== clipId) return c;
+    const newDur = nextMedia.durationSec && nextMedia.durationSec > 0 ? nextMedia.durationSec : c.duration || 5;
+    const prevSpan = Math.max(0.2, (c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 5) - c.trimStart);
+    const nextTrimEnd = Number(Math.min(newDur, prevSpan).toFixed(2));
+    return {
+      ...c,
+      assetId: nextMedia.assetId,
+      name: nextMedia.name,
+      url: nextMedia.url,
+      duration: newDur,
+      trimStart: 0,
+      trimEnd: nextTrimEnd > 0.1 ? nextTrimEnd : Number(newDur.toFixed(2))
+    };
+  });
 }

@@ -1,10 +1,10 @@
 import {
   drawStyledCanvasText,
   drawSurfaceTextureOverlay,
-  ensureCanvaFontLoaded,
-  type CanvaTextEffect,
+  ensureDRIXFontLoaded,
+  type DrixTextEffect,
   type SurfaceTextureKind
-} from "./canva-fonts-textures";
+} from "./drix-fonts-textures";
 import { EXTRA_64_TEMPLATES } from "./template-catalog-100";
 
 export type LiveGraphicAnimation = "none" | "fade" | "slide-up" | "slide-left" | "zoom";
@@ -75,7 +75,7 @@ export type LiveGraphicCustomLayer = {
   strokeWidth?: number;
   shadow?: boolean;
   uppercase?: boolean;
-  textEffect?: CanvaTextEffect;
+  textEffect?: DrixTextEffect;
   imageSrc?: string;
   imageShape?: "rect" | "rounded" | "circle" | "arch";
   opacity: number;
@@ -118,7 +118,7 @@ export type LiveGraphicTemplate = {
   photoBlur?: number;
   fontFamily?: string;
   bodyFontFamily?: string;
-  textEffect?: CanvaTextEffect;
+  textEffect?: DrixTextEffect;
   surfaceTexture?: SurfaceTextureKind;
   surfaceTextureOpacity?: number;
   animation: LiveGraphicAnimation;
@@ -226,7 +226,7 @@ const stylePresets = new Set<LiveGraphicStylePreset>(["broadcast", "editorial", 
 const aspectRatios = new Set<LiveGraphicAspectRatio>(["16:9", "9:16", "4:5", "1:1"]);
 const photoFilters = new Set<LiveGraphicPhotoFilter>(["none", "cinematic", "warm", "editorial-bw", "vivid", "moody"]);
 const moods = new Set<LiveGraphicMood>(["editorial-light", "dark-cinema", "broadcast-overlay", "photo-poster"]);
-const textEffects = new Set<CanvaTextEffect>(["none", "lift", "shadow", "hollow", "splice", "echo", "glitch", "neon", "gold-foil", "chrome", "sunset-gradient", "pill"]);
+const textEffects = new Set<DrixTextEffect>(["none", "lift", "shadow", "hollow", "splice", "echo", "glitch", "neon", "gold-foil", "chrome", "sunset-gradient", "pill"]);
 const surfaceTextures = new Set<SurfaceTextureKind>(["none", "film-grain", "linen-paper", "halftone-dots", "brushed-metal", "marble-veins", "diagonal-grid", "dot-matrix", "scanlines", "vignette-heavy", "sun-flare", "watercolor-wash"]);
 const archetypes = new Set<LiveGraphicArchetype>([
   "broadcast-desk",
@@ -322,7 +322,7 @@ export function validateLiveGraphicTemplate(value: unknown): value is LiveGraphi
   if (typeof item.animationDurationMs !== "number" || item.animationDurationMs < 150 || item.animationDurationMs > 5000) return false;
   if (typeof item.fontFamily !== "undefined" && (typeof item.fontFamily !== "string" || item.fontFamily.length > 120)) return false;
   if (typeof item.bodyFontFamily !== "undefined" && (typeof item.bodyFontFamily !== "string" || item.bodyFontFamily.length > 120)) return false;
-  if (typeof item.textEffect !== "undefined" && !textEffects.has(item.textEffect as CanvaTextEffect)) return false;
+  if (typeof item.textEffect !== "undefined" && !textEffects.has(item.textEffect as DrixTextEffect)) return false;
   if (typeof item.surfaceTexture !== "undefined" && !surfaceTextures.has(item.surfaceTexture as SurfaceTextureKind)) return false;
   if (typeof item.surfaceTextureOpacity !== "undefined" && (typeof item.surfaceTextureOpacity !== "number" || item.surfaceTextureOpacity < 0 || item.surfaceTextureOpacity > 100)) return false;
   if (typeof item.logoDataUrl !== "undefined" && (!isSafeImageSrc(item.logoDataUrl) || (item.logoDataUrl as string).length > 950_000)) return false;
@@ -361,7 +361,7 @@ export function parseLiveGraphicTemplate(source: string): LiveGraphicTemplate {
   return candidate;
 }
 
-/** 100 Art-Directed Canva Pro & Adobe Essential Graphics Live & Video Templates */
+/** 100 Art-Directed DRIX Pro & DRIX Essential Graphics Live & Video Templates */
 const CORE_36_TEMPLATES: LiveGraphicTemplate[] = [
   // ── FLAGSHIP SHOWCASE ROW (Diverse Light Luxury, Photo Cover, Worship, Sports, Podcast, YouTube) ──
   {
@@ -2181,7 +2181,7 @@ function drawCustomLayers(ctx: CanvasRenderingContext2D, template: LiveGraphicTe
       const txt = layer.uppercase ? layer.text.toUpperCase() : layer.text;
       ctx.fillText(fittedText(ctx, txt, Math.max(20, layer.width - 28)), layer.x + layer.width / 2 + textOffsetX, layer.y + layer.height / 2);
     } else if (layer.kind === "text") {
-      ensureCanvaFontLoaded(layer.fontFamily);
+      ensureDRIXFontLoaded(layer.fontFamily);
       ctx.font = `${layer.fontWeight} ${layer.fontSize}px ${layerFont}`;
       ctx.textAlign = layer.align;
       ctx.textBaseline = "middle";
@@ -2227,8 +2227,8 @@ export function drawLiveGraphicTemplate(
   const H = designDims.height;
   const sx = width / W;
   const sy = height / H;
-  ensureCanvaFontLoaded(template.fontFamily);
-  ensureCanvaFontLoaded(template.bodyFontFamily);
+  ensureDRIXFontLoaded(template.fontFamily);
+  ensureDRIXFontLoaded(template.bodyFontFamily);
   const fontFamily = resolveCanvasFont(template.fontFamily || "Inter, system-ui, sans-serif");
   const sansFont = resolveCanvasFont(template.bodyFontFamily || "Montserrat, Inter, sans-serif");
   const monoFont = resolveCanvasFont("IBM Plex Mono, Consolas, monospace");
@@ -2307,7 +2307,7 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 2. CANVA / VOGUE 50/50 SPLIT-SCREEN EDITORIAL ──────────────────────
+  // ── 2. DRIX / VOGUE 50/50 SPLIT-SCREEN EDITORIAL ──────────────────────
   else if (archetype === "split-editorial") {
     const isPortrait = H > W;
     ctx.fillStyle = template.background;
@@ -2440,7 +2440,7 @@ export function drawLiveGraphicTemplate(
       ctx.fillText(template.brandLabel.toUpperCase().slice(0, 22), padX + 145, H - 139);
       ctx.textAlign = "left";
 
-      // Floating architectural caption card overlapping the seam (classic Canva Pro / Vogue touch!)
+      // Floating architectural caption card overlapping the seam (classic DRIX Pro / Vogue touch!)
       drawGlassPlate(ctx, splitX - 36, H - 164, 340, 96, 12, template.background, 0.94);
       ctx.fillStyle = template.accent;
       ctx.fillRect(splitX - 36, H - 164, 6, 96);
@@ -2453,7 +2453,7 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 3. KINFOLK / CANVA PRO ARCH PHOTO FRAME POSTER ─────────────────────
+  // ── 3. KINFOLK / DRIX PRO ARCH PHOTO FRAME POSTER ─────────────────────
   else if (archetype === "arch-poster") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
     const isPortrait = H > W;
@@ -2736,7 +2736,7 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 5. SWISS BRUTALIST / ADOBE EXPRESS MODERNIST POSTER ────────────────
+  // ── 5. SWISS BRUTALIST / DRIX EXPRESS MODERNIST POSTER ────────────────
   else if (archetype === "swiss-poster") {
     ctx.fillStyle = template.background;
     ctx.fillRect(0, 0, W, H);
@@ -3863,7 +3863,7 @@ export function drawLiveGraphicTemplate(
     ctx.textAlign = "left";
   }
 
-  // ── 22. CANVA MULTI-POLAROID / SCRAPBOOK COLLAGE ───────────────────────
+  // ── 22. DRIX MULTI-POLAROID / SCRAPBOOK COLLAGE ───────────────────────
   else if (archetype === "polaroid-collage") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
     const p1 = template.featureImageDataUrl || "/templates/photos/editorial-ceramic.jpg";
@@ -3952,7 +3952,7 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 23. SPOTIFY / ADOBE BOLD DUOTONE COLOR-BLOCK ───────────────────────
+  // ── 23. SPOTIFY / DRIX BOLD DUOTONE COLOR-BLOCK ───────────────────────
   else if (archetype === "duotone-bold") {
     const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "/templates/photos/concert-stage.jpg";
     drawCoverPhoto(ctx, photoSrc, W, H, 0, template.background, "grayscale(100%) contrast(128%)");
@@ -4115,7 +4115,7 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 26. KINETIC REPEATING TYPOGRAPHY POSTER (Canva / CapCut Style) ─────
+  // ── 26. KINETIC REPEATING TYPOGRAPHY POSTER (DRIX / DRIX Style) ─────
   else if (archetype === "kinetic-typography") {
     ctx.fillStyle = template.background;
     ctx.fillRect(0, 0, W, H);
@@ -4428,7 +4428,7 @@ export function drawLiveGraphicTemplate(
     drawSurfaceTextureOverlay(ctx, template.surfaceTexture, W, H, template.surfaceTextureOpacity ?? 32, template.accent);
   }
 
-  // Render custom Canva/Adobe draggable layers on top
+  // Render custom DRIX draggable layers on top
   drawCustomLayers(ctx, template, now);
 
   // Scrolling News/Broadcast Ticker Bar

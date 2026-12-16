@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  CAPCUT_ANIMATIONS_COMBO,
-  CAPCUT_ANIMATIONS_IN,
-  CAPCUT_ANIMATIONS_OUT,
-  CAPCUT_CAPTION_STYLES,
-  CAPCUT_FILTERS,
-  CAPCUT_MASKS,
-  CAPCUT_SFX_LIBRARY,
-  CAPCUT_SPEED_CURVES,
-  CAPCUT_STICKERS,
-  CAPCUT_TRANSITIONS,
-  CAPCUT_VIDEO_EFFECTS,
-  CAPCUT_VOICE_EFFECTS,
+  DRIX_ANIMATIONS_COMBO,
+  DRIX_ANIMATIONS_IN,
+  DRIX_ANIMATIONS_OUT,
+  DRIX_CAPTION_STYLES,
+  DRIX_FILTERS,
+  DRIX_MASKS,
+  DRIX_SFX_LIBRARY,
+  DRIX_SPEED_CURVES,
+  DRIX_STICKERS,
+  DRIX_TRANSITIONS,
+  DRIX_VIDEO_EFFECTS,
+  DRIX_VOICE_EFFECTS,
   CAPTION_LANGUAGES,
   DRIX_AUDIO_GENERATOR_PRESETS,
   DRIX_CROP_PRESETS,
@@ -29,7 +29,7 @@ import {
   evaluateStabilizationOffset,
   evaluateStickerAnimation,
   evaluateTransitionState,
-  generateCapCutSfxWav,
+  generateDrixSfxWav,
   generateStudioAudioTrackWav,
   getActiveCaptionWordIndex,
   getCropClipPathCss,
@@ -38,7 +38,7 @@ import {
   resolveStickerIconKind,
   sampleSpeedCurvePoints,
   splitCaptionsIntoViralChunks
-} from "../capcut-engine.js";
+} from "../drix-engine.js";
 import {
   EXTRA_PRO_FILTERS,
   KEN_BURNS_PRESETS,
@@ -52,37 +52,43 @@ import {
   closeTimelineGaps,
   computeAutoWhiteBalanceFromRgb,
   computeColorMatchGrade,
+  computeMagneticSnap,
   computeProjectDiagnostics,
+  computeTrackAppendTime,
   equalizeClipDurations,
   findReplaceCaptions,
   getPipFrameClipPath,
   mergeShortCaptionCues,
+  packTrackSequentially,
+  reorderClipByDirection,
+  replaceClipMedia,
   reverseClipOrder,
-  shiftCaptionsTiming
+  shiftCaptionsTiming,
+  swapTimelineClips
 } from "../drix-pro-nle.js";
 import { COLOR_PRESETS, DEFAULT_COLOR_GRADE, DEFAULT_COLOR_WHEELS, evaluateSpeedCurve } from "../types.js";
 
-test("CapCut catalogs ship full transitions, animations, effects, filters, masks, stickers, SFX and voice presets", () => {
-  assert.ok(CAPCUT_TRANSITIONS.length >= 30);
-  assert.ok(CAPCUT_ANIMATIONS_IN.length >= 10);
-  assert.ok(CAPCUT_ANIMATIONS_OUT.length >= 8);
-  assert.ok(CAPCUT_ANIMATIONS_COMBO.length >= 6);
-  assert.ok(CAPCUT_VIDEO_EFFECTS.length >= 24);
-  assert.ok(CAPCUT_FILTERS.length >= 20);
-  assert.equal(CAPCUT_MASKS.length, 8);
-  assert.equal(CAPCUT_CAPTION_STYLES.length, 10);
-  assert.ok(CAPCUT_STICKERS.length >= 36);
-  assert.equal(CAPCUT_SFX_LIBRARY.length, 12);
-  assert.equal(CAPCUT_VOICE_EFFECTS.length, 9);
-  assert.equal(CAPCUT_SPEED_CURVES.length, 9);
+test("DRIX catalogs ship full transitions, animations, effects, filters, masks, stickers, SFX and voice presets", () => {
+  assert.ok(DRIX_TRANSITIONS.length >= 30);
+  assert.ok(DRIX_ANIMATIONS_IN.length >= 10);
+  assert.ok(DRIX_ANIMATIONS_OUT.length >= 8);
+  assert.ok(DRIX_ANIMATIONS_COMBO.length >= 6);
+  assert.ok(DRIX_VIDEO_EFFECTS.length >= 24);
+  assert.ok(DRIX_FILTERS.length >= 20);
+  assert.equal(DRIX_MASKS.length, 8);
+  assert.equal(DRIX_CAPTION_STYLES.length, 10);
+  assert.ok(DRIX_STICKERS.length >= 36);
+  assert.equal(DRIX_SFX_LIBRARY.length, 12);
+  assert.equal(DRIX_VOICE_EFFECTS.length, 9);
+  assert.equal(DRIX_SPEED_CURVES.length, 9);
 
-  for (const f of CAPCUT_FILTERS) {
+  for (const f of DRIX_FILTERS) {
     assert.ok(f.name in COLOR_PRESETS, `Filter preset missing in COLOR_PRESETS: ${f.name}`);
   }
 });
 
-test("every CapCut transition evaluates cleanly at start, mid, and end without NaN", () => {
-  for (const tr of CAPCUT_TRANSITIONS) {
+test("every DRIX transition evaluates cleanly at start, mid, and end without NaN", () => {
+  for (const tr of DRIX_TRANSITIONS) {
     for (const p of [0, 0.25, 0.5, 0.9, 1]) {
       const state = evaluateTransitionState(tr.id, p);
       assert.ok(Number.isFinite(state.opacity));
@@ -114,13 +120,13 @@ test("clip In/Out/Combo animations, masks, speed curves, and effect motion stay 
   );
   assert.ok(leaving.opacity < 0.5);
 
-  for (const mk of CAPCUT_MASKS) {
+  for (const mk of DRIX_MASKS) {
     const css = getMaskClipPathCss({ kind: mk.id, x: 50, y: 50, scale: 75, rotation: 0, feather: 5, invert: false });
     if (mk.id === "none") assert.equal(css, undefined);
     else assert.ok(typeof css === "string" && css.length > 5);
   }
 
-  for (const sc of CAPCUT_SPEED_CURVES) {
+  for (const sc of DRIX_SPEED_CURVES) {
     const rate = evaluateSpeedCurve(sc.id, 0.5);
     assert.ok(rate >= 0.25 && rate <= 4.0);
   }
@@ -133,7 +139,7 @@ test("clip In/Out/Combo animations, masks, speed curves, and effect motion stay 
 
 test("viral caption chunking and karaoke word index track active spoken words accurately", () => {
   const cues = [
-    { id: "c1", start: 0, end: 6, speaker: "", text: "This is a full CapCut style viral auto caption test" }
+    { id: "c1", start: 0, end: 6, speaker: "", text: "This is a full DRIX style viral auto caption test" }
   ];
   const chunked = splitCaptionsIntoViralChunks(cues, 3);
   assert.equal(chunked.length, 4);
@@ -142,9 +148,9 @@ test("viral caption chunking and karaoke word index track active spoken words ac
   assert.equal(getActiveCaptionWordIndex(chunked[0], chunked[0].end - 0.05), 2);
 });
 
-test("synthesized CapCut SFX produces valid 16-bit PCM RIFF/WAVE bytes for all 12 sounds", () => {
-  for (const sfx of CAPCUT_SFX_LIBRARY) {
-    const wav = generateCapCutSfxWav(sfx.id, 22050);
+test("synthesized DRIX SFX produces valid 16-bit PCM RIFF/WAVE bytes for all 12 sounds", () => {
+  for (const sfx of DRIX_SFX_LIBRARY) {
+    const wav = generateDrixSfxWav(sfx.id, 22050);
     assert.ok(wav.byteLength > 1000, `SFX ${sfx.id} WAV too small`);
     assert.equal(String.fromCharCode(wav[0], wav[1], wav[2], wav[3]), "RIFF");
     assert.equal(String.fromCharCode(wav[8], wav[9], wav[10], wav[11]), "WAVE");
@@ -228,7 +234,7 @@ test("broadcast overlays use pure vector iconKind with zero emojis and zero purp
   const emojiRegex = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
   const bannedColors = new Set(["#7c3aed", "#a855f7", "#c084fc", "#ec4899", "#fb7185", "#e11d48"]);
 
-  for (const stk of CAPCUT_STICKERS) {
+  for (const stk of DRIX_STICKERS) {
     assert.ok(stk.iconKind && stk.iconKind.length > 0, `Missing iconKind on ${stk.id}`);
     assert.equal(resolveStickerIconKind(stk.id, stk.iconKind), stk.iconKind);
     assert.equal(emojiRegex.test(stk.glyph), false, `Emoji found in glyph of ${stk.id}`);
@@ -237,7 +243,7 @@ test("broadcast overlays use pure vector iconKind with zero emojis and zero purp
     if (stk.bgColor) assert.equal(bannedColors.has(stk.bgColor.toLowerCase()), false, `Banned color in ${stk.id}`);
   }
 
-  for (const f of CAPCUT_FILTERS) {
+  for (const f of DRIX_FILTERS) {
     assert.equal(bannedColors.has(f.swatch.toLowerCase()), false, `Banned filter swatch color in ${f.name}`);
   }
 });
@@ -314,7 +320,7 @@ test("optical video stabilization, camera tracking, studio audio generator, and 
 test("Pro NLE engine: 32 LUTs, 3-way color wheels, Auto WB, Color Match, Ken Burns, PIP frames, letterbox, captions & timeline batch ops", () => {
   // 32 total filters (20 base + 12 Pro Cinema LUTs)
   assert.equal(EXTRA_PRO_FILTERS.length, 12);
-  assert.ok(CAPCUT_FILTERS.length >= 32, `Expected >= 32 filters, got ${CAPCUT_FILTERS.length}`);
+  assert.ok(DRIX_FILTERS.length >= 32, `Expected >= 32 filters, got ${DRIX_FILTERS.length}`);
   for (const extra of EXTRA_PRO_FILTERS) {
     assert.ok(extra.name in COLOR_PRESETS, `Missing extra Pro LUT in COLOR_PRESETS: ${extra.name}`);
   }
@@ -415,4 +421,65 @@ test("Pro NLE engine: 32 LUTs, 3-way color wheels, Auto WB, Color Match, Ken Bur
     hasMutedA1: false
   });
   assert.ok(diag.some(d => d.id === "gaps" && d.severity === "warn"), "Should flag the 3s gap on V1");
+});
+
+test("DRIX Pro Timeline engine: append without overlap, magnetic pack, drag-to-swap, reorder, snap, and media swap", () => {
+  const clips = [
+    { id: "c1", assetId: "a1", name: "Intro.mp4", url: "blob:1", trackId: "V1" as const, startTime: 0, trimStart: 0, trimEnd: 3, duration: 8, speed: 1 },
+    { id: "c2", assetId: "a2", name: "Main.mp4", url: "blob:2", trackId: "V1" as const, startTime: 3, trimStart: 0, trimEnd: 6, duration: 10, speed: 1 },
+    { id: "c3", assetId: "a3", name: "PIP.mp4", url: "blob:3", trackId: "V2" as const, startTime: 1, trimStart: 0, trimEnd: 2, duration: 4, speed: 1 }
+  ];
+
+  // Append calculates exact end of V1 without colliding with V2
+  assert.equal(computeTrackAppendTime(clips, "V1"), 9);
+  assert.equal(computeTrackAppendTime(clips, "V2"), 3);
+
+  // Same-track swap swaps order and repacks cleanly so different durations never overlap
+  const swappedSame = swapTimelineClips(clips, "c1", "c2");
+  const v1Swapped = swappedSame.filter(c => c.trackId === "V1").sort((a, b) => a.startTime - b.startTime);
+  assert.equal(v1Swapped[0].id, "c2");
+  assert.equal(v1Swapped[0].startTime, 0);
+  assert.equal(v1Swapped[1].id, "c1");
+  assert.equal(v1Swapped[1].startTime, 6);
+
+  // Cross-track swap exchanges trackId and startTime
+  const swappedCross = swapTimelineClips(clips, "c1", "c3");
+  assert.equal(swappedCross.find(c => c.id === "c1")?.trackId, "V2");
+  assert.equal(swappedCross.find(c => c.id === "c1")?.startTime, 1);
+  assert.equal(swappedCross.find(c => c.id === "c3")?.trackId, "V1");
+  assert.equal(swappedCross.find(c => c.id === "c3")?.startTime, 0);
+
+  // Directional reorder
+  const movedRight = reorderClipByDirection(clips, "c1", 1);
+  assert.equal(movedRight.filter(c => c.trackId === "V1").sort((a, b) => a.startTime - b.startTime)[0].id, "c2");
+
+  // Magnetic sequential packing closes overlapping/gapped V1 clips
+  const messy = [
+    { ...clips[0], startTime: 0 },
+    { ...clips[1], startTime: 0.2 } // overlapping!
+  ];
+  const packed = packTrackSequentially(messy, "V1");
+  assert.equal(packed[0].startTime, 0);
+  assert.equal(packed[1].startTime, 3);
+
+  // Magnetic snap guide line
+  const snapped = computeMagneticSnap(3.12, [0, 3, 9], 0.25);
+  assert.equal(snapped.snappedSec, 3);
+  assert.equal(snapped.guideSec, 3);
+  const free = computeMagneticSnap(5.4, [0, 3, 9], 0.25);
+  assert.equal(free.snappedSec, 5.4);
+  assert.equal(free.guideSec, null);
+
+  // Swap media inside clip preserving timeline position & trimming to new file duration
+  const mediaSwapped = replaceClipMedia(clips, "c2", {
+    assetId: "a99",
+    name: "Replacement_4K.mp4",
+    url: "blob:99",
+    durationSec: 4.5
+  });
+  const updated = mediaSwapped.find(c => c.id === "c2")!;
+  assert.equal(updated.assetId, "a99");
+  assert.equal(updated.name, "Replacement_4K.mp4");
+  assert.equal(updated.startTime, 3);
+  assert.equal(updated.trimEnd, 4.5);
 });

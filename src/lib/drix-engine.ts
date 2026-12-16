@@ -1,5 +1,5 @@
 /**
- * DRIX STUDIO — CapCut Pro Video Editing Engine
+ * DRIX STUDIO — DRIX Pro Video Editing Engine
  * Powers 31 transitions, 26 In/Out/Combo clip animations, 24 video effects,
  * 20 color filters, 8 interactive masks, 10 viral karaoke caption presets,
  * 36 creator stickers, 12 real synthesized SFX WAVs, 9 voice effects,
@@ -37,7 +37,7 @@ import type {
   VoiceEffectPreset
 } from "./types";
 
-// ── 1. 31 CATEGORIZED CAPCUT TRANSITIONS ───────────────────────────────────
+// ── 1. 31 CATEGORIZED DRIX TRANSITIONS ───────────────────────────────────
 export type TransitionCategory =
   | "Basic"
   | "Camera"
@@ -45,7 +45,7 @@ export type TransitionCategory =
   | "Glitch & Blur"
   | "Mask & Shape";
 
-export type CapCutTransitionDef = {
+export type DrixTransitionDef = {
   id: TransitionKind;
   label: string;
   short: string;
@@ -53,7 +53,7 @@ export type CapCutTransitionDef = {
   desc: string;
 };
 
-export const CAPCUT_TRANSITIONS: CapCutTransitionDef[] = [
+export const DRIX_TRANSITIONS: DrixTransitionDef[] = [
   // Basic / Light
   { id: "none", label: "None (Cut)", short: "CUT", category: "Basic", desc: "Instant hard edit" },
   { id: "cross-dissolve", label: "Mix Dissolve", short: "MIX", category: "Basic", desc: "Smooth frame crossfade" },
@@ -242,7 +242,7 @@ export function evaluateTransitionState(kind: TransitionKind | undefined, rawPro
 }
 
 // ── 2. 26 CLIP ANIMATIONS (IN / OUT / COMBO) ───────────────────────────────
-export const CAPCUT_ANIMATIONS_IN: Array<{ id: ClipAnimationIn; label: string }> = [
+export const DRIX_ANIMATIONS_IN: Array<{ id: ClipAnimationIn; label: string }> = [
   { id: "none", label: "None" },
   { id: "fade-in", label: "Fade In" },
   { id: "zoom-in", label: "Zoom In" },
@@ -256,7 +256,7 @@ export const CAPCUT_ANIMATIONS_IN: Array<{ id: ClipAnimationIn; label: string }>
   { id: "spin-in", label: "Spin In" }
 ];
 
-export const CAPCUT_ANIMATIONS_OUT: Array<{ id: ClipAnimationOut; label: string }> = [
+export const DRIX_ANIMATIONS_OUT: Array<{ id: ClipAnimationOut; label: string }> = [
   { id: "none", label: "None" },
   { id: "fade-out", label: "Fade Out" },
   { id: "zoom-out", label: "Zoom Out" },
@@ -267,7 +267,7 @@ export const CAPCUT_ANIMATIONS_OUT: Array<{ id: ClipAnimationOut; label: string 
   { id: "spin-out", label: "Spin Out" }
 ];
 
-export const CAPCUT_ANIMATIONS_COMBO: Array<{ id: ClipAnimationCombo; label: string }> = [
+export const DRIX_ANIMATIONS_COMBO: Array<{ id: ClipAnimationCombo; label: string }> = [
   { id: "none", label: "None" },
   { id: "pendulum", label: "Pendulum" },
   { id: "wobble", label: "Wobble Beat" },
@@ -408,13 +408,13 @@ export function evaluateClipAnimationState(
 }
 
 // ── 3. 24 PRO OPTICAL & CAMERA EFFECTS + LIVE EFFECT MOTION ───────────────
-export type CapCutEffectPreset = {
+export type DRIXEffectPreset = {
   name: string;
   tag: "Reset" | "Optical" | "Film" | "Signal" | "Lens" | "Cinema" | "Portrait";
   effects: ClipEffects;
 };
 
-export const CAPCUT_VIDEO_EFFECTS: CapCutEffectPreset[] = [
+export const DRIX_VIDEO_EFFECTS: DRIXEffectPreset[] = [
   { name: "Clear / Bypass", tag: "Reset", effects: { vignette: 0, blur: 0, grain: 0, glow: 0, chromatic: 0, skinSmooth: 0, clarity: 0, fade: 0, filterIntensity: 100, motion: "none", preset: "None" } },
   { name: "Black Pro-Mist 1/4", tag: "Optical", effects: { vignette: 16, blur: 0.3, grain: 8, glow: 46, chromatic: 6, skinSmooth: 12, clarity: 0, fade: 8, filterIntensity: 100, motion: "none", preset: "Black Pro-Mist 1/4" } },
   { name: "Handheld Camera", tag: "Optical", effects: { vignette: 14, blur: 0, grain: 10, glow: 8, chromatic: 8, motion: "shake", preset: "Handheld Camera" } },
@@ -482,14 +482,14 @@ export function evaluateEffectMotion(
   }
 }
 
-// ── 4. 20 CAPCUT FILTERS CATALOG ───────────────────────────────────────────
-export type CapCutFilterDef = {
+// ── 4. 20 DRIX FILTERS CATALOG ───────────────────────────────────────────
+export type DRIXFilterDef = {
   name: string;
   category: "Neutral" | "Cinema" | "Portrait" | "Vintage" | "Vivid" | "Moody" | "B&W";
   swatch: string;
 };
 
-export const CAPCUT_FILTERS: CapCutFilterDef[] = [
+export const DRIX_FILTERS: DRIXFilterDef[] = [
   { name: "Rec.709 Neutral", category: "Neutral", swatch: "#6b7280" },
   { name: "Broadcast Crisp", category: "Neutral", swatch: "#60a5fa" },
   { name: "Cinema Warm", category: "Cinema", swatch: "#d97706" },
@@ -524,7 +524,7 @@ export const CAPCUT_FILTERS: CapCutFilterDef[] = [
   { name: "Deep Espresso", category: "Moody", swatch: "#451a03" }
 ];
 
-export const CAPCUT_SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }> = [
+export const DRIX_SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }> = [
   { id: "normal", label: "Constant", badge: "1.0×" },
   { id: "velocity", label: "Velocity", badge: "DRIX Ramp" },
   { id: "montage", label: "Montage", badge: "Fast-Slow-Fast" },
@@ -536,7 +536,7 @@ export const CAPCUT_SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; b
   { id: "slow-mo-smooth", label: "Smooth Slow-Mo", badge: "0.48×" }
 ];
 
-export const CAPCUT_BLEND_MODES: Array<{ id: BlendMode; label: string }> = [
+export const DRIX_BLEND_MODES: Array<{ id: BlendMode; label: string }> = [
   { id: "normal", label: "Normal" },
   { id: "screen", label: "Screen" },
   { id: "multiply", label: "Multiply" },
@@ -547,8 +547,8 @@ export const CAPCUT_BLEND_MODES: Array<{ id: BlendMode; label: string }> = [
   { id: "difference", label: "Difference" }
 ];
 
-// ── 5. 8 CAPCUT VIDEO MASKS ────────────────────────────────────────────────
-export const CAPCUT_MASKS: Array<{ id: MaskShapeKind; label: string }> = [
+// ── 5. 8 DRIX VIDEO MASKS ────────────────────────────────────────────────
+export const DRIX_MASKS: Array<{ id: MaskShapeKind; label: string }> = [
   { id: "none", label: "None" },
   { id: "split", label: "Split" },
   { id: "filmstrip", label: "Filmstrip" },
@@ -686,8 +686,8 @@ export function applyCanvasMaskPath(
   return true;
 }
 
-// ── 6. 10 VIRAL CAPCUT CAPTION STYLES + KARAOKE TIMING ─────────────────────
-export type CapCutCaptionStyleDef = {
+// ── 6. 10 VIRAL DRIX CAPTION STYLES + KARAOKE TIMING ─────────────────────
+export type DrixCaptionStyleDef = {
   id: CaptionStylePreset;
   label: string;
   desc: string;
@@ -700,7 +700,7 @@ export type CapCutCaptionStyleDef = {
   karaoke: boolean;
 };
 
-export const CAPCUT_CAPTION_STYLES: CapCutCaptionStyleDef[] = [
+export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
   { id: "hormozi-pop", label: "DRIX Bold Pop", desc: "Bold word-pop amber/white", fontFamily: "'Montserrat', sans-serif", textColor: "#ffffff", highlightColor: "#eab308", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
   { id: "mrbeast-punch", label: "DRIX Impact", desc: "Thick outline condensed display", fontFamily: "'Bebas Neue', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
   { id: "karaoke-neon", label: "DRIX Broadcast Slate", desc: "Crisp broadcast dark slate bar", fontFamily: "'Space Grotesk', sans-serif", textColor: "#f1f5f9", highlightColor: "#ed1c2b", bgColor: "rgba(9,10,13,0.78)", strokeColor: "#000000", uppercase: true, karaoke: true },
@@ -721,7 +721,7 @@ export function getActiveCaptionWordIndex(cue: CaptionCue, currentSec: number): 
   return Math.floor(progress * words.length);
 }
 
-/** Splits long caption cues into punchy 2-4 word viral CapCut chunks. */
+/** Splits long caption cues into punchy 2-4 word viral DRIX chunks. */
 export function splitCaptionsIntoViralChunks(cues: CaptionCue[], maxWordsPerCue = 3): CaptionCue[] {
   const limit = Math.max(1, Math.min(8, Math.round(maxWordsPerCue)));
   const result: CaptionCue[] = [];
@@ -751,7 +751,7 @@ export function splitCaptionsIntoViralChunks(cues: CaptionCue[], maxWordsPerCue 
 // ── 7. 36 BROADCAST VECTOR OVERLAYS & STUDIO BADGES (ZERO EMOJIS) ──────────
 export type StickerCategory = "Social & CTA" | "Broadcast & REC" | "Motion Callouts" | "Badges & Marks";
 
-export type CapCutStickerDef = {
+export type DrixStickerDef = {
   id: string;
   label: string;
   category: StickerCategory;
@@ -763,7 +763,7 @@ export type CapCutStickerDef = {
   defaultAnimation: StickerLayer["animation"];
 };
 
-export const CAPCUT_STICKERS: CapCutStickerDef[] = [
+export const DRIX_STICKERS: DrixStickerDef[] = [
   // Social & CTA (10) — Crisp broadcast pills with geometric vector icons
   { id: "stk-subscribe", label: "Subscribe", category: "Social & CTA", iconKind: "play", glyph: "", badgeText: "SUBSCRIBE", bgColor: "#c91522", textColor: "#ffffff", defaultAnimation: "pulse" },
   { id: "stk-like", label: "Like", category: "Social & CTA", iconKind: "thumbs-up", glyph: "", badgeText: "LIKE", bgColor: "#171a20", textColor: "#f5f6f8", defaultAnimation: "bounce" },
@@ -811,7 +811,7 @@ export const CAPCUT_STICKERS: CapCutStickerDef[] = [
 
 export function resolveStickerIconKind(stickerId?: string, iconKind?: StickerIconKind): StickerIconKind {
   if (iconKind) return iconKind;
-  const found = CAPCUT_STICKERS.find(s => s.id === stickerId);
+  const found = DRIX_STICKERS.find(s => s.id === stickerId);
   return found?.iconKind ?? "play";
 }
 
@@ -1009,8 +1009,8 @@ export function evaluateStickerAnimation(
   }
 }
 
-// ── 8. 12 BUILT-IN CAPCUT SFX (REAL SYNTHESIZED WAV AUDIO) ─────────────────
-export type CapCutSfxId =
+// ── 8. 12 BUILT-IN DRIX SFX (REAL SYNTHESIZED WAV AUDIO) ─────────────────
+export type DrixSfxId =
   | "whoosh"
   | "whip-pan"
   | "pop-bubble"
@@ -1024,7 +1024,7 @@ export type CapCutSfxId =
   | "heartbeat"
   | "cinematic-boom";
 
-export const CAPCUT_SFX_LIBRARY: Array<{ id: CapCutSfxId; label: string; category: string; durationSec: number }> = [
+export const DRIX_SFX_LIBRARY: Array<{ id: DrixSfxId; label: string; category: string; durationSec: number }> = [
   { id: "whoosh", label: "Transition Whoosh", category: "Transition", durationSec: 0.65 },
   { id: "whip-pan", label: "Fast Whip Swish", category: "Transition", durationSec: 0.38 },
   { id: "pop-bubble", label: "Caption Pop", category: "UI / Text", durationSec: 0.22 },
@@ -1069,9 +1069,9 @@ function encodeMonoFloatToWavBytes(samples: Float32Array, sampleRate: number): U
   return new Uint8Array(buffer);
 }
 
-/** Procedurally synthesizes real 16-bit PCM WAV bytes for any CapCut SFX preset. */
-export function generateCapCutSfxWav(sfxId: CapCutSfxId, sampleRate = 44100): Uint8Array {
-  const meta = CAPCUT_SFX_LIBRARY.find(s => s.id === sfxId) ?? CAPCUT_SFX_LIBRARY[0];
+/** Procedurally synthesizes real 16-bit PCM WAV bytes for any DRIX SFX preset. */
+export function generateDrixSfxWav(sfxId: DrixSfxId, sampleRate = 44100): Uint8Array {
+  const meta = DRIX_SFX_LIBRARY.find(s => s.id === sfxId) ?? DRIX_SFX_LIBRARY[0];
   const length = Math.max(1024, Math.round(meta.durationSec * sampleRate));
   const out = new Float32Array(length);
   let seed = 1337;
@@ -1166,8 +1166,8 @@ export function generateCapCutSfxWav(sfxId: CapCutSfxId, sampleRate = 44100): Ui
   return encodeMonoFloatToWavBytes(out, sampleRate);
 }
 
-// ── 9. CAPCUT VOICE EFFECTS & AUDIO ENHANCEMENT ────────────────────────────
-export const CAPCUT_VOICE_EFFECTS: Array<{
+// ── 9. DRIX VOICE EFFECTS & AUDIO ENHANCEMENT ────────────────────────────
+export const DRIX_VOICE_EFFECTS: Array<{
   id: VoiceEffectPreset;
   label: string;
   desc: string;
@@ -1184,7 +1184,7 @@ export const CAPCUT_VOICE_EFFECTS: Array<{
   { id: "lo-fi-radio", label: "Lo-Fi Radio", desc: "Vintage narrowband AM warmth" }
 ];
 
-/** Wires real Web Audio API filters for CapCut Voice Effects + Noise Reduction into an AudioContext graph. */
+/** Wires real Web Audio API filters for DRIX Voice Effects + Noise Reduction into an AudioContext graph. */
 export function connectVoiceEffectChain(
   audioCtx: AudioContext,
   sourceNode: AudioNode,
@@ -1310,7 +1310,7 @@ export type BeatDetectionResult = {
   estimatedBpm: number;
 };
 
-/** Real audio energy-flux onset detector for CapCut Auto Beat Sync & Auto Cut to Beat. */
+/** Real audio energy-flux onset detector for DRIX Auto Beat Sync & Auto Cut to Beat. */
 export function detectAudioBeatsFromSamples(
   samples: Float32Array,
   sampleRate: number,
@@ -1371,7 +1371,7 @@ export function detectAudioBeatsFromSamples(
   return { beats, estimatedBpm };
 }
 
-/** Real pixel histogram analyzer for CapCut 1-Click Auto Adjust / Auto Enhance Color. */
+/** Real pixel histogram analyzer for DRIX 1-Click Auto Adjust / Auto Enhance Color. */
 export function analyzeAutoColorFromPixels(
   data: Uint8ClampedArray,
   width: number,
@@ -1441,7 +1441,7 @@ export function analyzeAutoColorFromPixels(
   };
 }
 
-/** Real visual saliency / edge-energy center-of-mass tracker for CapCut Auto Reframe (9:16 / 4:5 / 1:1). */
+/** Real visual saliency / edge-energy center-of-mass tracker for DRIX Auto Reframe (9:16 / 4:5 / 1:1). */
 export function analyzeAutoReframeFromPixels(
   data: Uint8ClampedArray,
   width: number,

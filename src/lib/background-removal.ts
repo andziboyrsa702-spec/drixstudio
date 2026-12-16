@@ -162,7 +162,7 @@ export function applyBackgroundRemovalToImageData(
   return imgData;
 }
 
-/** One-click browser photo background remover (used in Canva Live Studio & Brand Vault). */
+/** One-click browser photo background remover (used in DRIX Live Studio & Brand Vault). */
 export async function removeImageBackgroundToPng(
   imageSrc: string,
   options?: { sensitivity?: number; smoothness?: number; mode?: "smart-auto" | "chroma"; keyColor?: string }

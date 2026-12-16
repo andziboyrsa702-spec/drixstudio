@@ -29,13 +29,13 @@ import type {
   TextLayer
 } from "@/lib/types";
 import {
-  CAPCUT_CAPTION_STYLES,
+  DRIX_CAPTION_STYLES,
   CAPTION_LANGUAGES,
   DRIX_AUDIO_GENERATOR_PRESETS,
   generateStudioAudioTrackWav,
   matchAudioPresetFromPrompt,
   type StudioAudioGenPresetId
-} from "@/lib/capcut-engine";
+} from "@/lib/drix-engine";
 
 // ── 1. AUTO CAPTIONS STUDIO MODAL (CLOUD + OFFLINE AUDIO SYNC + LIVE VOICE) ─
 export type AutoCaptionOptions = {
@@ -345,10 +345,10 @@ export function AutoCaptionsStudioModal({
           <div className="space-y-2 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-medium text-[#e6eaf0]">Caption templates</span>
-              <span className="text-[10px] text-[#8a92a1]">{CAPCUT_CAPTION_STYLES.length} styles</span>
+              <span className="text-[10px] text-[#8a92a1]">{DRIX_CAPTION_STYLES.length} styles</span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {CAPCUT_CAPTION_STYLES.map(cs => {
+              {DRIX_CAPTION_STYLES.map(cs => {
                 const active = preset === cs.id;
                 return (
                   <button

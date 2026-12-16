@@ -53,13 +53,13 @@ import {
   type LiveGraphicVariant
 } from "@/lib/live-graphic-template";
 import {
-  CANVA_TEXT_EFFECTS,
+  DRIX_TEXT_EFFECTS,
   SURFACE_TEXTURES,
-  type CanvaTextEffect,
+  type DrixTextEffect,
   type SurfaceTextureKind
-} from "@/lib/canva-fonts-textures";
+} from "@/lib/drix-fonts-textures";
 import { removeImageBackgroundToPng } from "@/lib/background-removal";
-import { CanvaFontPicker } from "@/components/canva-font-picker";
+import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode } from "@/components/live-graphic-canvas";
 
 export type CloudBrandKit = {
@@ -1907,7 +1907,7 @@ export function GraphicsTemplateDesigner({
                   </label>
                   <label className="block space-y-1 text-[10px] text-[#98a3b3]">
                     Layer Font (112 DRIX Studio Fonts)
-                    <CanvaFontPicker
+                    <DrixFontPicker
                       compact
                       value={selectedLayer.fontFamily ?? design.fontFamily ?? FONT_FAMILIES[0].value}
                       onChange={fontStack => updateLayer(selectedLayer.id, { fontFamily: fontStack })}
@@ -1917,10 +1917,10 @@ export function GraphicsTemplateDesigner({
                     DRIX Text Effect
                     <select
                       value={selectedLayer.textEffect ?? "none"}
-                      onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as CanvaTextEffect })}
+                      onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as DrixTextEffect })}
                       className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
                     >
-                      {CANVA_TEXT_EFFECTS.map(ef => (
+                      {DRIX_TEXT_EFFECTS.map(ef => (
                         <option key={ef.id} value={ef.id}>
                           {ef.label} — {ef.desc}
                         </option>
@@ -2169,7 +2169,7 @@ export function GraphicsTemplateDesigner({
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">
                   Typography (112 DRIX Studio Fonts)
                 </div>
-                <CanvaFontPicker
+                <DrixFontPicker
                   value={design.fontFamily ?? FONT_FAMILIES[0].value}
                   onChange={fontStack => update({ fontFamily: fontStack })}
                 />
@@ -2177,10 +2177,10 @@ export function GraphicsTemplateDesigner({
                   Headline Text Effect
                   <select
                     value={design.textEffect ?? "none"}
-                    onChange={e => update({ textEffect: e.target.value as CanvaTextEffect })}
+                    onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
                     className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
                   >
-                    {CANVA_TEXT_EFFECTS.map(ef => (
+                    {DRIX_TEXT_EFFECTS.map(ef => (
                       <option key={ef.id} value={ef.id}>
                         {ef.label} — {ef.desc}
                       </option>

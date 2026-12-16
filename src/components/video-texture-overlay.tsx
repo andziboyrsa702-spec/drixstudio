@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { drawSurfaceTextureOverlay, type SurfaceTextureKind } from "@/lib/canva-fonts-textures";
+import { drawSurfaceTextureOverlay, type SurfaceTextureKind } from "@/lib/drix-fonts-textures";
 
 type VideoTextureOverlayProps = {
   texture?: SurfaceTextureKind;

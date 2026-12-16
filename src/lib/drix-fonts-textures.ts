@@ -5,7 +5,7 @@
  * 2D Canvas rendering (Live Templates & Video Export) and live DOM preview.
  */
 
-export type CanvaFontCategory =
+export type DRIXFontCategory =
   | "Editorial Serif"
   | "Bold Display"
   | "Modern Sans"
@@ -14,16 +14,16 @@ export type CanvaFontCategory =
   | "Luxury & Classic"
   | "Tech & Mono";
 
-export type CanvaFontDef = {
+export type DrixFontDef = {
   id: string;
   name: string;
-  category: CanvaFontCategory;
+  category: DRIXFontCategory;
   fallback: "serif" | "sans-serif" | "monospace" | "cursive";
   weights?: string;
   offline?: boolean;
 };
 
-export type CanvaTextEffect =
+export type DrixTextEffect =
   | "none"
   | "lift"
   | "shadow"
@@ -51,7 +51,7 @@ export type SurfaceTextureKind =
   | "sun-flare"
   | "watercolor-wash";
 
-export const CANVA_FONT_CATEGORIES: CanvaFontCategory[] = [
+export const DRIX_FONT_CATEGORIES: DRIXFontCategory[] = [
   "Editorial Serif",
   "Bold Display",
   "Modern Sans",
@@ -61,8 +61,8 @@ export const CANVA_FONT_CATEGORIES: CanvaFontCategory[] = [
   "Tech & Mono"
 ];
 
-/** 112 Real Curated Canva / Adobe Studio Typefaces */
-export const CANVA_FONTS: CanvaFontDef[] = [
+/** 112 Real Curated DRIX Studio Typefaces */
+export const DRIX_FONTS: DrixFontDef[] = [
   // ── Editorial Serif (18) ────────────────────────────────────────────────
   { id: "playfair-display", name: "Playfair Display", category: "Editorial Serif", fallback: "serif", weights: "600;700;800", offline: true },
   { id: "cormorant-garamond", name: "Cormorant Garamond", category: "Editorial Serif", fallback: "serif", weights: "500;600;700", offline: true },
@@ -190,7 +190,7 @@ export const CANVA_FONTS: CanvaFontDef[] = [
   { id: "syncopate", name: "Syncopate", category: "Tech & Mono", fallback: "sans-serif", weights: "700" }
 ];
 
-export const CANVA_TEXT_EFFECTS: Array<{ id: CanvaTextEffect; label: string; desc: string }> = [
+export const DRIX_TEXT_EFFECTS: Array<{ id: DrixTextEffect; label: string; desc: string }> = [
   { id: "none", label: "Clean", desc: "Pure crisp typography" },
   { id: "lift", label: "Lift", desc: "Soft floating shadow" },
   { id: "shadow", label: "Drop Shadow", desc: "Directional studio shadow" },
@@ -220,7 +220,7 @@ export const SURFACE_TEXTURES: Array<{ id: SurfaceTextureKind; label: string; de
   { id: "watercolor-wash", label: "Organic Wash", desc: "Soft pigment atmosphere" }
 ];
 
-export function fontStackForCanvaFont(font: CanvaFontDef): string {
+export function fontStackForDRIXFont(font: DrixFontDef): string {
   return `'${font.name}', ${font.fallback}`;
 }
 
@@ -229,7 +229,7 @@ const loadedFontFamilies = new Set<string>();
 const fontReadyCallbacks = new Set<() => void>();
 let fontNotifyRaf = 0;
 
-export function subscribeCanvaFonts(cb: () => void): () => void {
+export function subscribeDRIXFonts(cb: () => void): () => void {
   fontReadyCallbacks.add(cb);
   return () => {
     fontReadyCallbacks.delete(cb);
@@ -261,12 +261,12 @@ function notifyFontLoaded() {
 }
 
 /** Dynamically loads any of the 112 DRIX Studio fonts on first use. */
-export function ensureCanvaFontLoaded(fontFamily?: string) {
+export function ensureDRIXFontLoaded(fontFamily?: string) {
   if (!fontFamily || typeof document === "undefined") return;
   const primary = fontFamily.split(",")[0].trim().replace(/^['"]|['"]$/g, "");
   if (!primary || primary === "system-ui" || primary === "Arial" || primary === "Georgia") return;
 
-  const def = CANVA_FONTS.find(f => f.name.toLowerCase() === primary.toLowerCase());
+  const def = DRIX_FONTS.find(f => f.name.toLowerCase() === primary.toLowerCase());
   const key = (def?.name || primary).toLowerCase();
   if (loadedFontFamilies.has(key)) return;
   loadedFontFamilies.add(key);
@@ -312,7 +312,7 @@ export function drawStyledCanvasText(
   options: {
     color: string;
     accent?: string;
-    effect?: CanvaTextEffect;
+    effect?: DrixTextEffect;
     fontSize: number;
     strokeColor?: string;
     strokeWidth?: number;
@@ -451,7 +451,7 @@ export function drawStyledCanvasText(
 
 /** CSS styling helper for DOM preview of the 12 DRIX Studio text effects */
 export function buildCssForTextEffect(
-  effect: CanvaTextEffect | undefined,
+  effect: DrixTextEffect | undefined,
   color: string,
   accent: string
 ): React.CSSProperties {
@@ -580,7 +580,7 @@ function getTextureTile(kind: SurfaceTextureKind): HTMLCanvasElement | null {
   return tile;
 }
 
-/** Draws a procedural Canva/Adobe surface texture overlay onto any 2D canvas. */
+/** Draws a procedural DRIX surface texture overlay onto any 2D canvas. */
 export function drawSurfaceTextureOverlay(
   ctx: CanvasRenderingContext2D,
   kind: SurfaceTextureKind | undefined,

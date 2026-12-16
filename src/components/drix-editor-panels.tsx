@@ -43,29 +43,29 @@ import {
   type VoiceEffectPreset
 } from "@/lib/types";
 import {
-  CAPCUT_ANIMATIONS_COMBO,
-  CAPCUT_ANIMATIONS_IN,
-  CAPCUT_ANIMATIONS_OUT,
-  CAPCUT_BLEND_MODES,
-  CAPCUT_FILTERS,
-  CAPCUT_MASKS,
-  CAPCUT_SFX_LIBRARY,
-  CAPCUT_SPEED_CURVES,
-  CAPCUT_STICKERS,
-  CAPCUT_TRANSITIONS,
-  CAPCUT_VIDEO_EFFECTS,
-  CAPCUT_VOICE_EFFECTS,
+  DRIX_ANIMATIONS_COMBO,
+  DRIX_ANIMATIONS_IN,
+  DRIX_ANIMATIONS_OUT,
+  DRIX_BLEND_MODES,
+  DRIX_FILTERS,
+  DRIX_MASKS,
+  DRIX_SFX_LIBRARY,
+  DRIX_SPEED_CURVES,
+  DRIX_STICKERS,
+  DRIX_TRANSITIONS,
+  DRIX_VIDEO_EFFECTS,
+  DRIX_VOICE_EFFECTS,
   DRIX_CROP_PRESETS,
   sampleSpeedCurvePoints,
-  type CapCutSfxId,
-  type CapCutStickerDef,
+  type DrixSfxId,
+  type DrixStickerDef,
   type StickerCategory,
   type TransitionCategory
-} from "@/lib/capcut-engine";
+} from "@/lib/drix-engine";
 import { DrixVectorIcon } from "@/components/drix-vector-graphic";
 
 // ── 1. DRIX TRANSITIONS BIN (31 CATEGORIZED + DURATION + APPLY ALL) ────────
-export function CapCutTransitionsBin({
+export function DrixTransitionsBin({
   selectedName,
   transitionIn,
   transitionDuration,
@@ -92,12 +92,12 @@ export function CapCutTransitionsBin({
     "Mask & Shape"
   ];
   const items =
-    cat === "All" ? CAPCUT_TRANSITIONS : CAPCUT_TRANSITIONS.filter(t => t.category === cat);
+    cat === "All" ? DRIX_TRANSITIONS : DRIX_TRANSITIONS.filter(t => t.category === cat);
 
   return (
     <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#16181d] p-2.5">
       <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa2b1]">
-        <span>Transitions ({CAPCUT_TRANSITIONS.length})</span>
+        <span>Transitions ({DRIX_TRANSITIONS.length})</span>
         <span className="text-[10px] font-medium normal-case tracking-normal text-[#d4dae5]">
           {selectedName ? (transitionIn ?? "None") : "No clip"}
         </span>
@@ -181,7 +181,7 @@ export function CapCutTransitionsBin({
 }
 
 // ── 2. DRIX OPTICAL EFFECTS (24) + COLOR LOOKS (20) + PORTRAIT RETOUCH ─────
-export function CapCutEffectsFiltersBin({
+export function DrixEffectsFiltersBin({
   hasSelected,
   effects,
   color,
@@ -200,16 +200,16 @@ export function CapCutEffectsFiltersBin({
   const tags = ["All", "Optical", "Film", "Signal", "Lens", "Cinema", "Portrait"];
   const visibleEffects =
     fxTag === "All"
-      ? CAPCUT_VIDEO_EFFECTS
-      : CAPCUT_VIDEO_EFFECTS.filter(e => e.tag === fxTag || e.tag === "Reset");
+      ? DRIX_VIDEO_EFFECTS
+      : DRIX_VIDEO_EFFECTS.filter(e => e.tag === fxTag || e.tag === "Reset");
 
   return (
     <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#16181d] p-2.5">
       <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-[#2a2f39] bg-[#111318] p-0.5 text-[11px]">
         {(
           [
-            { id: "effects", label: `Optics (${CAPCUT_VIDEO_EFFECTS.length})` },
-            { id: "filters", label: `Looks (${CAPCUT_FILTERS.length})` },
+            { id: "effects", label: `Optics (${DRIX_VIDEO_EFFECTS.length})` },
+            { id: "filters", label: `Looks (${DRIX_FILTERS.length})` },
             { id: "beauty", label: "Retouch" }
           ] as const
         ).map(t => (
@@ -362,7 +362,7 @@ export function CapCutEffectsFiltersBin({
             </label>
           )}
           <div className="grid grid-cols-2 gap-1.5">
-            {CAPCUT_FILTERS.map(f => {
+            {DRIX_FILTERS.map(f => {
               const active = color?.preset === f.name;
               const exists = f.name in COLOR_PRESETS;
               return (
@@ -466,14 +466,14 @@ export function CapCutEffectsFiltersBin({
 }
 
 // ── 3. DRIX VECTOR OVERLAYS (36) + STUDIO SOUND FX (12) BIN ────────────────
-export function CapCutStickersSfxBin({
+export function DrixStickersSfxBin({
   onAddSticker,
   onPreviewSfx,
   onAddSfxToTimeline
 }: {
-  onAddSticker: (sticker: CapCutStickerDef) => void;
-  onPreviewSfx: (sfxId: CapCutSfxId) => void;
-  onAddSfxToTimeline: (sfxId: CapCutSfxId, label: string, durationSec: number) => void;
+  onAddSticker: (sticker: DrixStickerDef) => void;
+  onPreviewSfx: (sfxId: DrixSfxId) => void;
+  onAddSfxToTimeline: (sfxId: DrixSfxId, label: string, durationSec: number) => void;
 }) {
   const [tab, setTab] = useState<"stickers" | "sfx">("stickers");
   const [cat, setCat] = useState<"All" | StickerCategory>("All");
@@ -485,7 +485,7 @@ export function CapCutStickersSfxBin({
     "Badges & Marks"
   ];
   const visibleStickers =
-    cat === "All" ? CAPCUT_STICKERS : CAPCUT_STICKERS.filter(s => s.category === cat);
+    cat === "All" ? DRIX_STICKERS : DRIX_STICKERS.filter(s => s.category === cat);
 
   return (
     <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#16181d] p-2.5">
@@ -497,7 +497,7 @@ export function CapCutStickersSfxBin({
             tab === "stickers" ? "bg-[#c91522] text-white" : "text-[#9098a6] hover:text-white"
           }`}
         >
-          Overlays ({CAPCUT_STICKERS.length})
+          Overlays ({DRIX_STICKERS.length})
         </button>
         <button
           type="button"
@@ -506,7 +506,7 @@ export function CapCutStickersSfxBin({
             tab === "sfx" ? "bg-[#c91522] text-white" : "text-[#9098a6] hover:text-white"
           }`}
         >
-          Sound FX ({CAPCUT_SFX_LIBRARY.length})
+          Sound FX ({DRIX_SFX_LIBRARY.length})
         </button>
       </div>
 
@@ -575,7 +575,7 @@ export function CapCutStickersSfxBin({
           <div className="text-[11px] text-[#8e96a5]">
             Studio sound effects — preview or drop onto A2/A3 at the playhead.
           </div>
-          {CAPCUT_SFX_LIBRARY.map(sfx => (
+          {DRIX_SFX_LIBRARY.map(sfx => (
             <div
               key={sfx.id}
               className="flex items-center justify-between gap-1.5 rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] px-2.5 py-2"
@@ -613,7 +613,7 @@ export function CapCutStickersSfxBin({
 }
 
 // ── 4. DRIX PRO CLIP CONTROLS (KEYFRAMES, CROP, SPEED GRAPH, ANIMS, MASKS) ─
-export function CapCutClipControls({
+export function DrixClipControls({
   animation,
   mask,
   crop,
@@ -814,7 +814,7 @@ export function CapCutClipControls({
             onChange={e => onUpdateTransform({ blendMode: e.target.value as BlendMode })}
             className="h-7 rounded-[3px] border border-[#313744] bg-[#111318] px-2 text-[11px] text-white cursor-pointer"
           >
-            {CAPCUT_BLEND_MODES.map(bm => (
+            {DRIX_BLEND_MODES.map(bm => (
               <option key={bm.id} value={bm.id}>
                 {bm.label}
               </option>
@@ -899,7 +899,7 @@ export function CapCutClipControls({
           </span>
         </div>
         <div className="grid grid-cols-3 gap-1">
-          {CAPCUT_SPEED_CURVES.map(sc => (
+          {DRIX_SPEED_CURVES.map(sc => (
             <button
               key={sc.id}
               type="button"
@@ -939,7 +939,7 @@ export function CapCutClipControls({
 
         <div className="grid grid-cols-3 gap-1">
           {animTab === "in" &&
-            CAPCUT_ANIMATIONS_IN.map(a => (
+            DRIX_ANIMATIONS_IN.map(a => (
               <button
                 key={a.id}
                 type="button"
@@ -954,7 +954,7 @@ export function CapCutClipControls({
               </button>
             ))}
           {animTab === "out" &&
-            CAPCUT_ANIMATIONS_OUT.map(a => (
+            DRIX_ANIMATIONS_OUT.map(a => (
               <button
                 key={a.id}
                 type="button"
@@ -969,7 +969,7 @@ export function CapCutClipControls({
               </button>
             ))}
           {animTab === "combo" &&
-            CAPCUT_ANIMATIONS_COMBO.map(a => (
+            DRIX_ANIMATIONS_COMBO.map(a => (
               <button
                 key={a.id}
                 type="button"
@@ -1019,7 +1019,7 @@ export function CapCutClipControls({
           <span className="text-[10px] font-medium text-[#98a0ae]">{m.kind}</span>
         </div>
         <div className="grid grid-cols-4 gap-1">
-          {CAPCUT_MASKS.map(mk => (
+          {DRIX_MASKS.map(mk => (
             <button
               key={mk.id}
               type="button"
@@ -1214,7 +1214,7 @@ export function DrixAudioMixerPanel({
 }
 
 // ── 6. DRIX STUDIO QUICK-EDIT & PRODUCTION SUITE ───────────────────────────
-export function CapCutAutoSuitePanel({
+export function DrixAutoSuitePanel({
   hasSelected,
   hasClips,
   transcribing,
@@ -1439,7 +1439,7 @@ export function CapCutAutoSuitePanel({
           </button>
         </div>
         <div className="grid grid-cols-3 gap-1">
-          {CAPCUT_VOICE_EFFECTS.map(ve => (
+          {DRIX_VOICE_EFFECTS.map(ve => (
             <button
               key={ve.id}
               type="button"

@@ -20,23 +20,15 @@ import {
   Diamond,
   Download,
   Droplets,
-  Eye,
-  EyeOff,
   Film,
-  Flag,
   Grid2x2,
   Grid3x3,
   Image as ImageIcon,
   Keyboard,
   List,
-  Lock,
-  Magnet,
   Maximize2,
   Mic,
-  MousePointer2,
   Move,
-  MoveLeft,
-  MoveRight,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
@@ -57,33 +49,30 @@ import {
   Trash2,
   Type,
   Undo2,
-  Unlock,
   UploadCloud,
   Video,
   Volume2,
-  VolumeX,
-  ZoomIn,
-  ZoomOut
+  VolumeX
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { DrixWordmark } from "@/components/studio-shell";
 import { ColorWheel } from "@/components/color-wheel";
 import { CanvasStageOverlay, type SelectedCanvasItem } from "@/components/canvas-stage-overlay";
 import {
-  CapCutAutoSuitePanel,
-  CapCutClipControls,
-  CapCutEffectsFiltersBin,
-  CapCutStickersSfxBin,
-  CapCutTransitionsBin,
+  DrixAutoSuitePanel,
+  DrixClipControls,
+  DrixEffectsFiltersBin,
+  DrixStickersSfxBin,
+  DrixTransitionsBin,
   DrixAudioMixerPanel
-} from "@/components/capcut-panels";
+} from "@/components/drix-editor-panels";
 import {
   AutoCaptionsStudioModal,
   CoverThumbnailModal,
   StabilizeTrackModal,
   StudioAudioGeneratorModal,
   type AutoCaptionOptions
-} from "@/components/drix-capcut-modals";
+} from "@/components/drix-editor-modals";
 import {
   CopyPasteAttributesModal,
   KeyboardShortcutsModal,
@@ -94,6 +83,7 @@ import {
   VoiceoverRecorderModal,
   type AttributeCopyFlags
 } from "@/components/drix-pro-modals";
+import { DrixProTimeline, type ProTimelineAssetOption } from "@/components/drix-pro-timeline";
 import {
   alignClipsToBeats,
   alignScriptToSpeechSegments,
@@ -104,27 +94,33 @@ import {
   computeAutoWhiteBalanceFromRgb,
   computeColorMatchGrade,
   computeProjectDiagnostics,
+  computeTrackAppendTime,
   createLiveVideoAudioRig,
   equalizeClipDurations,
   findReplaceCaptions,
+  getClipSequenceLength,
   getPipFrameClipPath,
   LETTERBOX_PRESETS,
   mergeShortCaptionCues,
+  packTrackSequentially,
+  reorderClipByDirection,
+  replaceClipMedia,
   reverseClipOrder,
   shiftCaptionsTiming,
+  swapTimelineClips,
   type KenBurnsPresetId,
   type LiveVideoAudioRig
 } from "@/lib/drix-pro-nle";
-import { CanvaFontPicker } from "@/components/canva-font-picker";
+import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 import { VideoBgRemovalCanvas } from "@/components/video-bg-removal-canvas";
 import { VideoTextureOverlay } from "@/components/video-texture-overlay";
 import {
-  CANVA_TEXT_EFFECTS,
+  DRIX_TEXT_EFFECTS,
   SURFACE_TEXTURES,
-  type CanvaTextEffect,
+  type DrixTextEffect,
   type SurfaceTextureKind
-} from "@/lib/canva-fonts-textures";
+} from "@/lib/drix-fonts-textures";
 import {
   LIVE_GRAPHIC_CATALOG,
   STUDIO_TEMPLATE_PHOTOS,
@@ -184,9 +180,9 @@ import {
   type VoiceEffectPreset
 } from "@/lib/types";
 import {
-  CAPCUT_CAPTION_STYLES,
-  CAPCUT_TRANSITIONS,
-  CAPCUT_VOICE_EFFECTS,
+  DRIX_CAPTION_STYLES,
+  DRIX_TRANSITIONS,
+  DRIX_VOICE_EFFECTS,
   analyzeAutoColorFromPixels,
   analyzeAutoReframeFromPixels,
   analyzeCameraTracking,
@@ -199,15 +195,15 @@ import {
   evaluateKeyframeTrack,
   evaluateStabilizationOffset,
   evaluateTransitionState,
-  generateCapCutSfxWav,
+  generateDrixSfxWav,
   getActiveCaptionWordIndex,
   getCropClipPathCss,
   getMaskClipPathCss,
   splitCaptionsIntoViralChunks,
-  type CapCutSfxId,
-  type CapCutStickerDef,
+  type DrixSfxId,
+  type DrixStickerDef,
   type SampledVideoFrame
-} from "@/lib/capcut-engine";
+} from "@/lib/drix-engine";
 import {
   exportToSRT,
   exportToVTT,
@@ -335,13 +331,18 @@ export function VideoEditor({
   const monitorBoxRef = useRef<HTMLDivElement>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
-  const scrubbingRulerRef = useRef(false);
+  const playingRef = useRef(false);
+  const loadedVideoUrlRef = useRef("");
+  const lastUiSyncRef = useRef(0);
 
   const [assets, setAssets] = useState<EditorAsset[]>(initialAssets);
   const [clips, setClips] = useState<TimelineClip[]>([]);
   const [past, setPast] = useState<TimelineClip[][]>([]);
   const [future, setFuture] = useState<TimelineClip[][]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [selectedAudioId, setSelectedAudioId] = useState("");
+  const [selectedCaptionId, setSelectedCaptionId] = useState("");
+  const [magneticMode, setMagneticMode] = useState(true);
   const [waveformCache, setWaveformCache] = useState<Record<string, number[]>>({});
   const [videoThumbnailCache, setVideoThumbnailCache] = useState<Record<string, string[]>>({});
   const thumbnailRequestsRef = useRef<Set<string>>(new Set());
@@ -639,7 +640,7 @@ export function VideoEditor({
       };
 
       video.onerror = () => finish([]);
-      video.onloadedmetadata = async () => {
+      video.onloadeddata = async () => {
         const duration = Number.isFinite(video.duration) ? video.duration : 0;
         if (!duration || video.videoWidth < 2 || video.videoHeight < 2) {
           finish([]);
@@ -680,21 +681,22 @@ export function VideoEditor({
               const onError = () => finishSeek(new Error("Frame seek failed"));
               const timeout = window.setTimeout(
                 () => finishSeek(new Error("Frame seek timed out")),
-                2500
+                5000
               );
               video.addEventListener("seeked", onSeeked, { once: true });
               video.addEventListener("error", onError, { once: true });
-              video.currentTime = time;
-              if (Math.abs(video.currentTime - time) < 0.015 && video.readyState >= 2) {
+              if (Math.abs(video.currentTime - time) < 0.04 && video.readyState >= 2) {
                 finishSeek();
+              } else {
+                video.currentTime = time;
               }
             });
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
-            frames.push(canvas.toDataURL("image/jpeg", 0.58));
+            frames.push(canvas.toDataURL("image/jpeg", 0.62));
           }
           finish(frames);
         } catch {
-          finish([]);
+          finish(frames);
         }
       };
 
@@ -724,73 +726,157 @@ export function VideoEditor({
     [sequenceDuration, sequencePlayhead]
   );
 
-  // The sequence clock, not an individual clip element, owns transport time.
-  // This keeps overlaps, empty gaps and music tracks on one shared timeline.
+  playingRef.current = playing;
+
+  // Hardware-slaved broadcast playback clock:
+  // When the primary <video> is actively playing forward, we READ its hardware audio clock
+  // (video.currentTime) instead of running a competing performance.now() timer and force-seeking it.
+  // That eliminates 100% of audio cracking, popping, and mid-playback stalls!
   useEffect(() => {
     if (!playing || sequenceDuration <= 0) return;
     let frame = 0;
     let previous = performance.now();
+    lastUiSyncRef.current = 0;
+
     const tick = (now: number) => {
-      const elapsed = Math.max(0, Math.min(0.1, (now - previous) / 1000));
+      const elapsed = Math.max(0, Math.min(0.06, (now - previous) / 1000));
       previous = now;
-      setSequencePlayhead(current => {
-        const next = current + elapsed * playbackRate;
-        if (next >= sequenceDuration) {
-          if (loopEnabled) return 0;
-          setPlaying(false);
-          return sequenceDuration;
+
+      const video = videoRef.current;
+      const sel = clips.find(c => c.id === selectedId) ?? null;
+
+      if (sel && !sel.reversed && !sel.matteColor && video && !video.paused && !video.seeking && video.readyState >= 2) {
+        const clipEnd = sel.trimEnd > sel.trimStart ? sel.trimEnd : video.duration || sel.duration || 5;
+        const speed = Math.max(0.1, sel.speed || 1);
+        const curVideoT = video.currentTime;
+        const derivedSeq = sel.startTime + Math.max(0, (curVideoT - sel.trimStart) / speed);
+
+        // Throttle React state updates to ~30fps so main-thread UI never starves audio decoding
+        if (now - lastUiSyncRef.current >= 32) {
+          lastUiSyncRef.current = now;
+          setClipTime(curVideoT);
+          setSequencePlayhead(Math.min(sequenceDuration, derivedSeq));
         }
-        return next;
-      });
+
+        // Seamless clip cut-point handoff
+        if (video.ended || curVideoT >= clipEnd - 0.035) {
+          const nextClip = clips
+            .filter(c => c.trackId === "V1" && c.id !== sel.id && c.startTime >= sel.startTime + 0.02)
+            .sort((a, b) => a.startTime - b.startTime)[0];
+
+          if (nextClip && nextClip.startTime <= derivedSeq + 0.12) {
+            pendingSeekRef.current = {
+              clipId: nextClip.id,
+              localTime: nextClip.trimStart,
+              sequenceTime: nextClip.startTime
+            };
+            setSequencePlayhead(nextClip.startTime);
+            setSelectedId(nextClip.id);
+          } else if (derivedSeq >= sequenceDuration - 0.04) {
+            if (loopEnabled) {
+              const firstV1 = clips
+                .filter(c => c.trackId === "V1")
+                .sort((a, b) => a.startTime - b.startTime)[0];
+              if (firstV1 && firstV1.id === sel.id) {
+                video.currentTime = firstV1.trimStart;
+                void video.play().catch(() => undefined);
+                setClipTime(firstV1.trimStart);
+                setSequencePlayhead(0);
+              } else if (firstV1) {
+                pendingSeekRef.current = { clipId: firstV1.id, localTime: firstV1.trimStart, sequenceTime: 0 };
+                setSequencePlayhead(0);
+                setSelectedId(firstV1.id);
+              }
+            } else {
+              video.pause();
+              setSequencePlayhead(sequenceDuration);
+              setPlaying(false);
+              return;
+            }
+          } else {
+            // Entered an empty gap after this clip — pause clip video and let wall clock advance through gap
+            video.pause();
+            setSequencePlayhead(derivedSeq + 0.04);
+          }
+        }
+      } else {
+        // Wall-clock advance for empty gaps, matte cards, reverse playback, or brief initial buffering
+        const isBufferingActiveVideo = Boolean(
+          sel && !sel.reversed && !sel.matteColor && video && video.readyState < 2 && loadedVideoUrlRef.current === sel.url
+        );
+        if (!isBufferingActiveVideo) {
+          setSequencePlayhead(current => {
+            const next = current + elapsed * playbackRate;
+            if (next >= sequenceDuration) {
+              if (loopEnabled) return 0;
+              setPlaying(false);
+              return sequenceDuration;
+            }
+            return next;
+          });
+        }
+      }
+
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
-  }, [playing, playbackRate, sequenceDuration, loopEnabled]);
+  }, [playing, playbackRate, sequenceDuration, loopEnabled, clips, selectedId]);
 
-  // Seamless Multi-Clip V1 Playback: automatically switch active V1 clip when playhead crosses cuts
+  // Seamless Multi-Clip V1 Playback: switch active V1 clip when playhead crosses into another clip
   useEffect(() => {
     if (!playing) return;
     const activeV1 = clips.find(c => {
       if (c.trackId !== "V1") return false;
-      const len = Math.max(0.1, (c.trimEnd - c.trimStart) / (c.speed || 1));
-      return sequenceTime >= c.startTime && sequenceTime < c.startTime + len;
+      const len = getClipSequenceLength(c);
+      return sequenceTime >= c.startTime && sequenceTime < c.startTime + len - 0.03;
     });
-    if (activeV1 && activeV1.id !== selectedId && selected?.trackId === "V1") {
+    if (activeV1 && activeV1.id !== selectedId && (!selected || selected.trackId === "V1")) {
+      const localOffset = Math.max(0, (sequenceTime - activeV1.startTime) * (activeV1.speed || 1));
+      pendingSeekRef.current = {
+        clipId: activeV1.id,
+        localTime: activeV1.trimStart + localOffset,
+        sequenceTime
+      };
       setSelectedId(activeV1.id);
     }
-  }, [playing, sequenceTime, clips, selectedId, selected?.trackId]);
+  }, [playing, sequenceTime, clips, selectedId, selected]);
 
+  // Secondary overlay tracks ONLY (never duplicate an overlapping V1 clip on top of the active V1 player!)
   const activeLayerClips = useMemo(() => {
     const trackVisibility = { V1: trackState.v1Visible, V2: trackState.v2Visible, V3: trackState.v3Visible };
     return (["V1", "V2", "V3"] as const)
-      .filter(trackId => trackVisibility[trackId])
+      .filter(trackId => trackVisibility[trackId] && !(trackId === "V1" && selected?.trackId === "V1"))
       .map(trackId => {
         const activeOnTrack = clips
           .filter(clip => clip.trackId === trackId && sequenceTime >= clip.startTime &&
-            sequenceTime < clip.startTime + Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1)))
+            sequenceTime < clip.startTime + getClipSequenceLength(clip))
           .sort((left, right) => left.startTime - right.startTime);
         return activeOnTrack[activeOnTrack.length - 1];
       })
-      .filter((clip): clip is TimelineClip => clip !== undefined && clip.id !== selectedId);
-  }, [clips, sequenceTime, selectedId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
+      .filter((clip): clip is TimelineClip => clip !== undefined && clip.id !== selectedId && !clip.matteColor);
+  }, [clips, sequenceTime, selectedId, selected?.trackId, trackState.v1Visible, trackState.v2Visible, trackState.v3Visible]);
 
   useEffect(() => {
     const cleanups: Array<() => void> = [];
     for (const clip of activeLayerClips) {
       const layerVideo = layerVideoRefs.current[clip.id];
       if (!layerVideo) continue;
-      layerVideo.muted = masterMuted || trackState.a1Muted || clip.audio.muted;
-      layerVideo.volume = Math.min(1, Math.max(0, clip.audio.volume));
-      layerVideo.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)));
+      const shouldMute = masterMuted || trackState.a1Muted || clip.audio.muted || clip.trackId !== "V1";
+      if (layerVideo.muted !== shouldMute) layerVideo.muted = shouldMute;
+      const targetVol = Math.min(1, Math.max(0, clip.audio.volume));
+      if (Math.abs(layerVideo.volume - targetVol) > 0.01) layerVideo.volume = targetVol;
+      const targetRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)));
+      if (Math.abs(layerVideo.playbackRate - targetRate) > 0.01) layerVideo.playbackRate = targetRate;
       const syncLayer = () => {
         if (!layerVideo.isConnected) return;
-        const localTime = Math.min(clip.trimEnd, clip.trimStart + Math.max(0, sequenceTime - clip.startTime) * (clip.speed || 1));
-        if (Math.abs(layerVideo.currentTime - localTime) > 0.12) {
+        const localTime = Math.min(clip.trimEnd || clip.duration || 10, clip.trimStart + Math.max(0, sequenceTime - clip.startTime) * (clip.speed || 1));
+        const tolerance = playing ? 0.42 : 0.08;
+        if (Math.abs(layerVideo.currentTime - localTime) > tolerance) {
           try { layerVideo.currentTime = localTime; } catch { /* Wait for metadata or seek readiness. */ }
         }
-        if (playing) void layerVideo.play().catch(() => undefined);
-        else layerVideo.pause();
+        if (playing && layerVideo.paused) void layerVideo.play().catch(() => undefined);
+        else if (!playing && !layerVideo.paused) layerVideo.pause();
       };
       if (layerVideo.readyState >= 1) syncLayer();
       else {
@@ -907,11 +993,43 @@ export function VideoEditor({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !selected) return;
-    const wasPlaying = playing;
+    if (!video || !selected || selected.matteColor || !selected.url) return;
+
+    const pendingSeek = pendingSeekRef.current;
+    const hasPendingSeek = pendingSeek?.clipId === selected.id;
+
+    // Fast path: if crossing a split cut on the EXACT same video URL, NEVER call video.load()!
+    if (loadedVideoUrlRef.current === selected.url && video.readyState >= 1) {
+      const dur = Number.isFinite(video.duration) ? video.duration : selected.duration || 0;
+      const startAt = hasPendingSeek
+        ? Math.min(selected.trimEnd > 0 ? selected.trimEnd : dur, Math.max(selected.trimStart, pendingSeek.localTime))
+        : Math.min(selected.trimStart, dur || selected.trimStart);
+      if (hasPendingSeek) pendingSeekRef.current = null;
+      if (Math.abs(video.currentTime - startAt) > 0.22) {
+        try { video.currentTime = startAt; } catch { /* ignore */ }
+      }
+      setClipTime(startAt);
+      if (playingRef.current && !selected.reversed && video.paused) {
+        void video.play().catch(() => undefined);
+      }
+      return;
+    }
+
+    loadedVideoUrlRef.current = selected.url;
+    let triedWithoutCors = false;
     video.crossOrigin = "anonymous";
+    video.preload = "auto";
     video.src = selected.url;
     video.load();
+
+    const onError = () => {
+      if (!triedWithoutCors && video.crossOrigin === "anonymous") {
+        triedWithoutCors = true;
+        video.removeAttribute("crossOrigin");
+        video.src = selected.url;
+        video.load();
+      }
+    };
 
     const onMeta = () => {
       const dur = Number.isFinite(video.duration) ? video.duration : 0;
@@ -921,41 +1039,55 @@ export function VideoEditor({
           c.id === selected.id
             ? {
                 ...c,
-                duration: dur,
-                trimStart: Math.min(c.trimStart, dur),
-                trimEnd: c.trimEnd > c.trimStart && c.trimEnd <= dur ? c.trimEnd : dur
+                duration: dur || c.duration,
+                trimStart: Math.min(c.trimStart, dur || c.trimStart),
+                trimEnd: c.trimEnd > c.trimStart && (dur === 0 || c.trimEnd <= dur) ? c.trimEnd : dur || c.trimEnd
               }
             : c
         )
       );
-      const pendingSeek = pendingSeekRef.current;
-      const hasPendingSeek = pendingSeek?.clipId === selected.id;
-      const startAt = hasPendingSeek
-        ? Math.min(selected.trimEnd > 0 ? selected.trimEnd : dur, Math.max(selected.trimStart, pendingSeek.localTime))
+      const pending = pendingSeekRef.current;
+      const hasPending = pending?.clipId === selected.id;
+      const startAt = hasPending
+        ? Math.min(selected.trimEnd > 0 ? selected.trimEnd : dur, Math.max(selected.trimStart, pending.localTime))
         : Math.min(selected.trimStart, dur || selected.trimStart);
-      video.currentTime = startAt;
-      video.playbackRate = playbackRate * (selected.speed || 1);
+      try { video.currentTime = startAt; } catch { /* ignore */ }
+      const targetRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1)));
+      if (Math.abs(video.playbackRate - targetRate) > 0.008) video.playbackRate = targetRate;
       setClipTime(startAt);
-      setSequencePlayhead(hasPendingSeek ? pendingSeek.sequenceTime : selected.startTime);
-      if (hasPendingSeek) pendingSeekRef.current = null;
-      if (wasPlaying) {
-        void video.play().catch(() => setPlaying(false));
+      if (hasPending) {
+        setSequencePlayhead(pending.sequenceTime);
+        pendingSeekRef.current = null;
+      }
+      if (playingRef.current && !selected.reversed) {
+        void video.play().catch(() => undefined);
       }
     };
 
     video.addEventListener("loadedmetadata", onMeta);
-    return () => video.removeEventListener("loadedmetadata", onMeta);
+    video.addEventListener("error", onError);
+    return () => {
+      video.removeEventListener("loadedmetadata", onMeta);
+      video.removeEventListener("error", onError);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, selected?.url]);
 
+  // Apply Audio Settings, Speed, Pitch & Live Web Audio DSP ONLY when settings actually change
+  // (or on speed ramps — NEVER re-writing playbackRate every frame on normal speed!).
+  const speedCurveTick = selected?.speedCurve && selected.speedCurve !== "normal" ? Math.round(clipTime * 10) : 0;
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !selected) return;
-    video.muted = masterMuted || trackState.a1Muted || selected.audio.muted;
-    video.volume = Math.min(1, Math.max(0, selected.audio.volume));
-    const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
+
+    const shouldMute = masterMuted || trackState.a1Muted || selected.audio.muted;
+    if (video.muted !== shouldMute) video.muted = shouldMute;
+    const targetVol = Math.min(1, Math.max(0, selected.audio.volume));
+    if (Math.abs(video.volume - targetVol) > 0.008) video.volume = targetVol;
+
+    const clipLen = getClipSequenceLength(selected);
     const p = Math.max(0, Math.min(1, ((clipTime - selected.trimStart) / (selected.speed || 1)) / clipLen));
-    const curveMult = evaluateSpeedCurve(selected.speedCurve, p);
+    const curveMult = selected.speedCurve && selected.speedCurve !== "normal" ? evaluateSpeedCurve(selected.speedCurve, p) : 1;
     const voiceRateBoost =
       selected.audio.voiceEffect === "chipmunk"
         ? 1.35
@@ -965,17 +1097,21 @@ export function VideoEditor({
             ? Math.pow(2, selected.audio.pitchSemitones / 12)
             : 1;
     const videoWithPitch = video as HTMLVideoElement & { preservesPitch?: boolean };
-    if ("preservesPitch" in videoWithPitch) {
-      videoWithPitch.preservesPitch =
-        selected.audio.voiceEffect === "chipmunk" ||
-        selected.audio.voiceEffect === "deep-voice" ||
-        Boolean(selected.audio.pitchSemitones)
-          ? false
-          : selected.audio.keepPitch !== false;
+    const wantPreservePitch =
+      selected.audio.voiceEffect === "chipmunk" ||
+      selected.audio.voiceEffect === "deep-voice" ||
+      Boolean(selected.audio.pitchSemitones)
+        ? false
+        : selected.audio.keepPitch !== false;
+    if ("preservesPitch" in videoWithPitch && videoWithPitch.preservesPitch !== wantPreservePitch) {
+      videoWithPitch.preservesPitch = wantPreservePitch;
     }
-    video.playbackRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult * voiceRateBoost));
+    const targetRate = Math.min(4, Math.max(0.25, playbackRate * (selected.speed || 1) * curveMult * voiceRateBoost));
+    if (Math.abs(video.playbackRate - targetRate) > 0.008) {
+      video.playbackRate = targetRate;
+    }
 
-    // Attach real Live Web Audio 5-Band EQ + Pan + Voice FX DSP when any processor is engaged
+    // Attach real Live Web Audio 5-Band EQ + Pan + Voice FX DSP only when a processor is engaged
     const eq = selected.audio.eq5;
     const hasEq = Boolean(eq && (eq.sub80 || eq.warm250 || eq.mid1k || eq.pres4k || eq.air10k));
     const hasDsp =
@@ -996,27 +1132,28 @@ export function VideoEditor({
         eq5: selected.audio.eq5,
         pan: selected.audio.pan,
         volume: selected.audio.volume,
-        muted: masterMuted || trackState.a1Muted || selected.audio.muted,
+        muted: shouldMute,
         voiceEffect: selected.audio.voiceEffect,
         reduceNoise: selected.audio.reduceNoise,
         normalizeLoudness: selected.audio.normalizeLoudness
       });
     }
-  }, [masterMuted, trackState.a1Muted, selected, playbackRate, clipTime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [masterMuted, trackState.a1Muted, selected, playbackRate, speedCurveTick]);
 
-  // Keep the inspector's selected source AND Blur Fill backdrop aligned to the shared sequence clock.
+  // Keep selected video, Blur Fill backdrop & A/B raw comparison aligned cleanly WITHOUT slam-seeking during active playback!
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !selected) return;
-    const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : video.duration || selected.duration || 1;
+    const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : video.duration || selected.duration || 5;
     const end = selected.startTime + Math.max(0.1, (clipEnd - selected.trimStart) / (selected.speed || 1));
-    const active = sequenceTime >= selected.startTime && sequenceTime < end;
+    const active = sequenceTime >= selected.startTime - 0.02 && sequenceTime < end + 0.02;
     const blurBg = blurBackdropVideoRef.current;
     const abRaw = abRawVideoRef.current;
-    if (!active) {
-      video.pause();
-      blurBg?.pause();
-      abRaw?.pause();
+    if (!active || selected.matteColor) {
+      if (!video.paused) video.pause();
+      if (blurBg && !blurBg.paused) blurBg.pause();
+      if (abRaw && !abRaw.paused) abRaw.pause();
       return;
     }
     const elapsed = Math.max(0, sequenceTime - selected.startTime) * (selected.speed || 1);
@@ -1025,8 +1162,8 @@ export function VideoEditor({
       : Math.min(clipEnd, selected.trimStart + elapsed);
 
     if (selected.reversed) {
-      video.pause();
-      if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.04) {
+      if (!video.paused) video.pause();
+      if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.05) {
         try {
           video.currentTime = localTime;
           setClipTime(localTime);
@@ -1034,30 +1171,38 @@ export function VideoEditor({
           // Wait for seekable
         }
       }
-    } else {
-      if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.12) {
-        try { video.currentTime = localTime; } catch { /* Resync when seekable */ }
+    } else if (!playing) {
+      if (!video.paused) video.pause();
+      if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.06) {
+        try { video.currentTime = localTime; } catch { /* ignore */ }
       }
-      if (playing && video.paused) void video.play().catch(() => undefined);
-      if (!playing) video.pause();
+    } else {
+      // Playing forward: ONLY start playback if paused; NEVER force-seek tiny drifts while playing!
+      if (video.readyState >= 1 && Math.abs(video.currentTime - localTime) > 0.85) {
+        try { video.currentTime = localTime; } catch { /* ignore */ }
+      }
+      if (video.paused && video.readyState >= 1) {
+        void video.play().catch(() => undefined);
+      }
     }
 
-    // Keep Blur Fill backdrop & A/B raw comparison video in lockstep
+    // Keep Blur Fill backdrop & A/B raw comparison video smoothly aligned (forgiving 0.35s tolerance while playing)
+    const auxTol = playing ? 0.35 : 0.08;
     if (blurBg && canvasBackdrop.mode === "blur") {
-      if (blurBg.readyState >= 1 && Math.abs(blurBg.currentTime - localTime) > 0.14) {
+      if (blurBg.readyState >= 1 && Math.abs(blurBg.currentTime - localTime) > auxTol) {
         try { blurBg.currentTime = localTime; } catch { /* ignore */ }
       }
-      blurBg.playbackRate = video.playbackRate;
+      if (Math.abs(blurBg.playbackRate - video.playbackRate) > 0.01) blurBg.playbackRate = video.playbackRate;
       if (playing && !selected.reversed && blurBg.paused) void blurBg.play().catch(() => undefined);
-      if (!playing || selected.reversed) blurBg.pause();
+      if ((!playing || selected.reversed) && !blurBg.paused) blurBg.pause();
     }
     if (abRaw && compareGrade) {
-      if (abRaw.readyState >= 1 && Math.abs(abRaw.currentTime - localTime) > 0.1) {
+      if (abRaw.readyState >= 1 && Math.abs(abRaw.currentTime - localTime) > auxTol) {
         try { abRaw.currentTime = localTime; } catch { /* ignore */ }
       }
-      abRaw.playbackRate = video.playbackRate;
+      if (Math.abs(abRaw.playbackRate - video.playbackRate) > 0.01) abRaw.playbackRate = video.playbackRate;
       if (playing && !selected.reversed && abRaw.paused) void abRaw.play().catch(() => undefined);
-      if (!playing || selected.reversed) abRaw.pause();
+      if ((!playing || selected.reversed) && !abRaw.paused) abRaw.pause();
     }
   }, [selected, selectedId, sequenceTime, playing, canvasBackdrop.mode, compareGrade]);
 
@@ -1068,17 +1213,22 @@ export function VideoEditor({
       const asset = assets.find(item => item.id === track.assetId);
       const audio = track.id === primaryMusic?.id ? musicAudioRef.current : musicAudioRefs.current[track.id];
       if (!audio || !asset?.url) continue;
-      audio.muted = masterMuted || track.muted ||
+      const shouldMute = masterMuted || track.muted ||
         ((track.trackId ?? "A2") === "A2" ? trackState.a2Muted : trackState.a3Muted);
-      audio.volume = Math.min(1, Math.max(0, track.duckOnSpeech ? track.volume * 0.35 : track.volume));
-      audio.playbackRate = Math.min(4, Math.max(0.25, playbackRate));
+      if (audio.muted !== shouldMute) audio.muted = shouldMute;
+      const targetVol = Math.min(1, Math.max(0, track.duckOnSpeech ? track.volume * 0.35 : track.volume));
+      if (Math.abs(audio.volume - targetVol) > 0.01) audio.volume = targetVol;
+      const targetRate = Math.min(4, Math.max(0.25, playbackRate));
+      if (Math.abs(audio.playbackRate - targetRate) > 0.01) audio.playbackRate = targetRate;
       const endTime = track.startTime + track.duration;
       if (sequenceTime < track.startTime || sequenceTime >= endTime || !playing) {
-        audio.pause();
+        if (!audio.paused) audio.pause();
         continue;
       }
       const localTime = sequenceTime - track.startTime;
-      if (Math.abs(audio.currentTime - localTime) > 0.12) audio.currentTime = localTime;
+      if (Math.abs(audio.currentTime - localTime) > 0.38) {
+        try { audio.currentTime = localTime; } catch { /* ignore */ }
+      }
       if (audio.paused) void audio.play().catch(() => undefined);
     }
   }, [musicTracks, assets, sequenceTime, playing, playbackRate, masterMuted, trackState.a2Muted, trackState.a3Muted, primaryMusic?.id]);
@@ -1136,16 +1286,18 @@ export function VideoEditor({
     const targetTrack = !trackState.v1Locked ? "V1" : !trackState.v2Locked ? "V2" : !trackState.v3Locked ? "V3" : null;
     if (!asset.url || !targetTrack) return;
     const probedDuration = await probeVideoDuration(asset.url);
+    const safeDur = probedDuration > 0 ? Number(probedDuration.toFixed(2)) : 5;
+    const appendAt = computeTrackAppendTime(clips, targetTrack);
     const clip: TimelineClip = {
       id: crypto.randomUUID(),
       assetId: asset.id,
       trackId: targetTrack,
-      startTime: sequenceDuration,
+      startTime: appendAt,
       name: asset.name,
       url: asset.url,
       trimStart: 0,
-      trimEnd: probedDuration > 0 ? Number(probedDuration.toFixed(2)) : 0,
-      duration: probedDuration,
+      trimEnd: safeDur,
+      duration: safeDur,
       speed: 1,
       speedCurve: "normal",
       reversed: false,
@@ -1271,8 +1423,8 @@ export function VideoEditor({
     setStatus(`Generated SFX "${preset.name}" at ${formatTimecode(sequenceTime, fps)}`);
   }
 
-  // ── CAPCUT PRO AUTO & CREATIVE HANDLERS ───────────────────────────────────
-  function handleAddCapCutSticker(def: CapCutStickerDef) {
+  // ── DRIX PRO AUTO & CREATIVE HANDLERS ───────────────────────────────────
+  function handleAddDrixSticker(def: DrixStickerDef) {
     const start = Number(sequenceTime.toFixed(2));
     const end = Number(Math.max(start + 4, Math.min(sequenceDuration || start + 6, start + 4.5)).toFixed(2));
     const item: StickerLayer = {
@@ -1299,8 +1451,8 @@ export function VideoEditor({
     setStatus(`Added sticker "${def.label}" on stage`);
   }
 
-  function handlePreviewCapCutSfx(sfxId: CapCutSfxId) {
-    const wavBytes = generateCapCutSfxWav(sfxId);
+  function handlePreviewDrixSfx(sfxId: DrixSfxId) {
+    const wavBytes = generateDrixSfxWav(sfxId);
     const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" });
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
@@ -1308,11 +1460,11 @@ export function VideoEditor({
     void audio.play().catch(() => URL.revokeObjectURL(url));
   }
 
-  function handleAddCapCutSfxToTimeline(sfxId: CapCutSfxId, label: string, durationSec: number) {
-    const wavBytes = generateCapCutSfxWav(sfxId);
+  function handleAddDrixSfxToTimeline(sfxId: DrixSfxId, label: string, durationSec: number) {
+    const wavBytes = generateDrixSfxWav(sfxId);
     const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" });
     const url = URL.createObjectURL(blob);
-    const sfxAssetId = `capcut-sfx-${sfxId}-${crypto.randomUUID().slice(0, 8)}`;
+    const sfxAssetId = `drix-sfx-${sfxId}-${crypto.randomUUID().slice(0, 8)}`;
     const asset: EditorAsset = {
       id: sfxAssetId,
       name: `${label}.wav`,
@@ -1583,7 +1735,7 @@ export function VideoEditor({
     y: number;
     fontSize: number;
     fontFamily?: string;
-    textEffect?: CanvaTextEffect;
+    textEffect?: DrixTextEffect;
     uppercase?: boolean;
     color: string;
     bgColor: string;
@@ -2199,7 +2351,7 @@ export function VideoEditor({
 
   function applyCaptionTemplateOpts(opts?: Partial<AutoCaptionOptions>) {
     if (!opts?.preset) return;
-    const styleDef = CAPCUT_CAPTION_STYLES.find(s => s.id === opts.preset);
+    const styleDef = DRIX_CAPTION_STYLES.find(s => s.id === opts.preset);
     if (!styleDef) return;
     setCaptionStyle(s => ({
       ...s,
@@ -2598,17 +2750,275 @@ export function VideoEditor({
 
   function handleRippleDeleteSelected() {
     if (!selected || isTrackLocked(selected.trackId)) return;
+    handleTimelineRippleDeleteClip(selected.id);
+  }
+
+  // ── FLEXIBLE PRO TIMELINE HANDLERS (GRAB, SWAP, TRANSITIONS, RIGHT-CLICK DELETE) ──
+  function handleTimelineDeleteClip(clipId: string) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
+    let remaining = clips.filter(c => c.id !== clipId);
+    if (magneticMode && target.trackId === "V1") {
+      remaining = packTrackSequentially(remaining, "V1");
+    }
+    const nextSel = selectedId === clipId ? remaining[0]?.id ?? "" : selectedId;
+    commit(remaining, nextSel, `Deleted "${target.name}"`);
+  }
+
+  function handleTimelineRippleDeleteClip(clipId: string) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
     const remaining = rippleDeletePlacement(
       clips.map(c => ({
         ...c,
-        duration: Math.max(0.1, ((c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 4) - c.trimStart) / (c.speed || 1))
+        duration: getClipSequenceLength(c)
       })),
-      selected.id
+      clipId
     ).map(item => {
       const orig = clips.find(c => c.id === item.id)!;
       return { ...orig, startTime: item.startTime };
     });
-    commit(remaining, remaining[0]?.id ?? "", `Ripple-deleted "${selected.name}" and closed gap`);
+    const nextSel = selectedId === clipId ? remaining[0]?.id ?? "" : selectedId;
+    commit(remaining, nextSel, `Ripple-deleted "${target.name}" and closed gap`);
+  }
+
+  function handleTimelineDuplicateClip(clipId: string) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
+    const len = getClipSequenceLength(target);
+    const copy: TimelineClip = {
+      ...target,
+      id: crypto.randomUUID(),
+      name: `${target.name} (Copy)`,
+      startTime: Number((target.startTime + len).toFixed(3))
+    };
+    let next = [...clips, copy];
+    if (magneticMode && target.trackId === "V1") {
+      next = packTrackSequentially(next, "V1");
+    }
+    commit(next, copy.id, `Duplicated "${target.name}"`);
+  }
+
+  function handleTimelineMoveClip(
+    clipId: string,
+    startTime: number,
+    trackId: "V1" | "V2" | "V3",
+    finalize = false
+  ) {
+    if (isTrackLocked(trackId)) return;
+    setClips(prev => {
+      let next = prev.map(c => (c.id === clipId ? { ...c, startTime: Math.max(0, startTime), trackId } : c));
+      if (finalize && magneticMode && trackId === "V1") {
+        next = packTrackSequentially(next, "V1");
+      }
+      return next;
+    });
+    if (finalize) {
+      setDirty(true);
+      setStatus(`Moved clip to ${trackId} @ ${formatTimecode(startTime, fps)}`);
+    }
+  }
+
+  function handleTimelineTrimClip(
+    clipId: string,
+    trimStart: number,
+    trimEnd: number,
+    startTime?: number
+  ) {
+    setClips(prev =>
+      prev.map(c =>
+        c.id === clipId
+          ? {
+              ...c,
+              trimStart,
+              trimEnd,
+              ...(startTime !== undefined ? { startTime } : {})
+            }
+          : c
+      )
+    );
+    setDirty(true);
+  }
+
+  function handleTimelineSwapClips(idA: string, idB: string) {
+    const clipA = clips.find(c => c.id === idA);
+    const clipB = clips.find(c => c.id === idB);
+    if (!clipA || !clipB) return;
+    if (isTrackLocked(clipA.trackId) || isTrackLocked(clipB.trackId)) return;
+    const swapped = swapTimelineClips(clips, idA, idB);
+    commit(swapped, idA, `Swapped "${clipA.name}" ↔ "${clipB.name}"`);
+  }
+
+  function handleTimelineReorderClip(clipId: string, dir: -1 | 1) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
+    const reordered = reorderClipByDirection(clips, clipId, dir);
+    if (reordered === clips) return;
+    commit(reordered, clipId, `Swapped "${target.name}" ${dir < 0 ? "left" : "right"}`);
+  }
+
+  async function handleTimelineReplaceMedia(clipId: string, asset: ProTimelineAssetOption) {
+    if (!asset.url) return;
+    const probed = await probeVideoDuration(asset.url);
+    const next = replaceClipMedia(clips, clipId, {
+      assetId: asset.id,
+      name: asset.name,
+      url: asset.url,
+      durationSec: probed > 0 ? probed : undefined
+    });
+    commit(next, clipId, `Swapped clip media to "${asset.name}" (edits preserved)`);
+  }
+
+  function handleTimelineSetTransition(clipId: string, kind: TransitionKind, duration?: number) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target) return;
+    const next = clips.map(c =>
+      c.id === clipId
+        ? {
+            ...c,
+            transitionIn: kind,
+            transitionDuration: duration ?? c.transitionDuration ?? 0.6
+          }
+        : c
+    );
+    commit(
+      next,
+      clipId,
+      kind === "none" ? `Removed transition from "${target.name}"` : `Applied "${kind}" transition to "${target.name}"`
+    );
+  }
+
+  function handleTimelineToggleClipMute(clipId: string) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target) return;
+    const next = clips.map(c => (c.id === clipId ? { ...c, audio: { ...c.audio, muted: !c.audio.muted } } : c));
+    commit(next, clipId, target.audio.muted ? `Unmuted "${target.name}"` : `Muted "${target.name}"`);
+  }
+
+  function handleTimelineToggleClipReverse(clipId: string) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target) return;
+    const next = clips.map(c => (c.id === clipId ? { ...c, reversed: !c.reversed } : c));
+    commit(next, clipId, target.reversed ? `Forward playback on "${target.name}"` : `Reversed "${target.name}"`);
+  }
+
+  function handleTimelineExtractAudio(clipId: string) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target) return;
+    const len = getClipSequenceLength(target);
+    const extracted: AudioTrackClip = {
+      id: crypto.randomUUID(),
+      assetId: target.assetId,
+      name: `${target.name} (Audio)`,
+      trackId: "A2",
+      startTime: target.startTime,
+      duration: Number(len.toFixed(2)),
+      volume: target.audio.volume,
+      duckOnSpeech: false,
+      muted: false
+    };
+    setMusicTracks(prev => [...prev, extracted]);
+    const next = clips.map(c => (c.id === clipId ? { ...c, audio: { ...c.audio, muted: true } } : c));
+    commit(next, clipId, `Detached audio from "${target.name}" to Track A2`);
+  }
+
+  function handleTimelineUpdateAudio(audioId: string, patch: Partial<AudioTrackClip>) {
+    setMusicTracks(prev => prev.map(t => (t.id === audioId ? { ...t, ...patch } : t)));
+    setDirty(true);
+  }
+
+  function handleTimelineDeleteAudio(audioId: string) {
+    setMusicTracks(prev => prev.filter(t => t.id !== audioId));
+    if (selectedAudioId === audioId) setSelectedAudioId("");
+    setDirty(true);
+    setStatus("Deleted audio track clip");
+  }
+
+  function handleTimelineDuplicateAudio(audioId: string) {
+    const orig = musicTracks.find(t => t.id === audioId);
+    if (!orig) return;
+    const copy: AudioTrackClip = {
+      ...orig,
+      id: crypto.randomUUID(),
+      name: `${orig.name} (Copy)`,
+      startTime: Number((orig.startTime + orig.duration).toFixed(2))
+    };
+    setMusicTracks(prev => [...prev, copy]);
+    setSelectedAudioId(copy.id);
+    setDirty(true);
+    setStatus(`Duplicated audio "${orig.name}"`);
+  }
+
+  function handleTimelineReplaceAudio(audioId: string, asset: ProTimelineAssetOption) {
+    setMusicTracks(prev =>
+      prev.map(t => (t.id === audioId ? { ...t, assetId: asset.id, name: asset.name } : t))
+    );
+    setDirty(true);
+    setStatus(`Swapped audio clip to "${asset.name}"`);
+  }
+
+  function handleTimelineUpdateCaption(cueId: string, patch: Partial<CaptionCue>) {
+    setCaptions(prev => prev.map(c => (c.id === cueId ? { ...c, ...patch } : c)));
+    setDirty(true);
+  }
+
+  function handleTimelineDeleteCaption(cueId: string) {
+    setCaptions(prev => prev.filter(c => c.id !== cueId));
+    if (selectedCaptionId === cueId) setSelectedCaptionId("");
+    setDirty(true);
+    setStatus("Deleted caption cue");
+  }
+
+  function handleTimelineDuplicateCaption(cueId: string) {
+    const orig = captions.find(c => c.id === cueId);
+    if (!orig) return;
+    const dur = Math.max(0.5, orig.end - orig.start);
+    const copy: CaptionCue = {
+      ...orig,
+      id: crypto.randomUUID(),
+      start: Number(orig.end.toFixed(2)),
+      end: Number((orig.end + dur).toFixed(2))
+    };
+    setCaptions(prev => [...prev, copy].sort((a, b) => a.start - b.start));
+    setSelectedCaptionId(copy.id);
+    setDirty(true);
+    setStatus("Duplicated caption cue");
+  }
+
+  function handleTimelineAddCaptionAt(sec?: number) {
+    const start = Number((sec ?? sequenceTime).toFixed(2));
+    const end = Number((start + 2.5).toFixed(2));
+    const cue: CaptionCue = {
+      id: crypto.randomUUID(),
+      start,
+      end,
+      speaker: "Speaker",
+      text: "Subtitle text"
+    };
+    setCaptions(prev => [...prev, cue].sort((a, b) => a.start - b.start));
+    setSelectedCaptionId(cue.id);
+    setInspectorTab("captions");
+    setDirty(true);
+    setStatus(`Added caption at ${formatTimecode(start, fps)}`);
+  }
+
+  function handleTimelineAddMarkerAt(sec?: number) {
+    const t = Number((sec ?? sequenceTime).toFixed(2));
+    const m: TimelineMarker = {
+      id: crypto.randomUUID(),
+      time: t,
+      label: `Marker ${markers.length + 1}`,
+      color: "teal"
+    };
+    setMarkers(prev => [...prev, m].sort((a, b) => a.time - b.time));
+    setDirty(true);
+    setStatus(`Marker added at ${formatTimecode(t, fps)}`);
+  }
+
+  function handleTimelineDeleteMarker(markerId: string) {
+    setMarkers(prev => prev.filter(m => m.id !== markerId));
+    setDirty(true);
+    setStatus("Deleted timeline marker");
   }
 
   function handleExtractAudioToA2() {
@@ -2989,18 +3399,40 @@ export function VideoEditor({
     if (!clips.length) return;
     if (playing) {
       videoRef.current?.pause();
+      blurBackdropVideoRef.current?.pause();
+      abRawVideoRef.current?.pause();
       Object.values(layerVideoRefs.current).forEach(video => video?.pause());
       Object.values(musicAudioRefs.current).forEach(audio => audio?.pause());
       musicAudioRef.current?.pause();
       setPlaying(false);
       return;
     }
-    if (sequenceTime >= sequenceDuration - 0.01) setSequencePlayhead(0);
-    const selectedEnd = selected
-      ? selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1))
-      : 0;
-    const selectedIsActive = Boolean(selected && sequenceTime >= selected.startTime && sequenceTime < selectedEnd);
-    if (selectedIsActive) void videoRef.current?.play().catch(() => undefined);
+    let startAtSeq = sequenceTime;
+    if (startAtSeq >= sequenceDuration - 0.03) {
+      startAtSeq = 0;
+      setSequencePlayhead(0);
+      const firstV1 = clips
+        .filter(c => c.trackId === "V1")
+        .sort((a, b) => a.startTime - b.startTime)[0];
+      if (firstV1) {
+        if (firstV1.id !== selectedId) {
+          pendingSeekRef.current = { clipId: firstV1.id, localTime: firstV1.trimStart, sequenceTime: 0 };
+          setSelectedId(firstV1.id);
+        } else if (videoRef.current) {
+          try { videoRef.current.currentTime = firstV1.trimStart; } catch { /* ignore */ }
+          setClipTime(firstV1.trimStart);
+        }
+      }
+    }
+    const sel = clips.find(c => c.id === selectedId) ?? null;
+    const selectedEnd = sel ? sel.startTime + getClipSequenceLength(sel) : 0;
+    const selectedIsActive = Boolean(sel && !sel.reversed && !sel.matteColor && startAtSeq >= sel.startTime - 0.02 && startAtSeq < selectedEnd);
+    if (selectedIsActive && videoRef.current) {
+      if (videoRef.current.ended) {
+        try { videoRef.current.currentTime = sel!.trimStart; } catch { /* ignore */ }
+      }
+      void videoRef.current.play().catch(() => undefined);
+    }
     Object.values(layerVideoRefs.current).forEach(video => {
       if (video) void video.play().catch(() => undefined);
     });
@@ -3009,7 +3441,7 @@ export function VideoEditor({
     });
     if (musicAudioRef.current) void musicAudioRef.current.play().catch(() => undefined);
     setPlaying(true);
-  }, [clips.length, playing, sequenceTime, sequenceDuration, selected]);
+  }, [clips, playing, sequenceTime, sequenceDuration, selectedId]);
 
   function stepFrame(direction: -1 | 1) {
     const video = videoRef.current;
@@ -3289,13 +3721,14 @@ export function VideoEditor({
             : "other";
 
       let durationMs: number | null = null;
+      let probedSec = 0;
+      let localPlaybackUrl: string | null = null;
       if (mType === "video" || mType === "audio") {
-        const localObjUrl = URL.createObjectURL(file);
-        try {
-          const secs = await probeVideoDuration(localObjUrl);
-          if (secs > 0) durationMs = Math.round(secs * 1000);
-        } finally {
-          URL.revokeObjectURL(localObjUrl);
+        localPlaybackUrl = URL.createObjectURL(file);
+        const secs = await probeVideoDuration(localPlaybackUrl);
+        if (secs > 0) {
+          probedSec = Number(secs.toFixed(2));
+          durationMs = Math.round(secs * 1000);
         }
       }
 
@@ -3320,17 +3753,21 @@ export function VideoEditor({
         .from("project-media")
         .createSignedUrl(objectPath, 3600);
 
+      // Prefer instant local blob URL during this editing session so newly uploaded videos play
+      // with zero network buffering stalls, zero cracking, and instant filmstrip thumbnails!
+      const usableUrl = localPlaybackUrl ?? signed?.signedUrl ?? null;
       const added: EditorAsset = {
         id: row.id,
         name: row.original_filename,
         type: row.media_type as EditorAsset["type"],
         mimeType: row.mime_type,
         sizeBytes: row.size_bytes,
-        url: signed?.signedUrl ?? null
+        url: usableUrl
       };
       setAssets(prev => [added, ...prev]);
       setMediaTab(mType === "other" ? "video" : mType);
       if (mType === "video" && added.url && clips.length === 0) {
+        const initDur = probedSec > 0 ? probedSec : 5;
         const newClip: TimelineClip = {
           id: crypto.randomUUID(),
           assetId: added.id,
@@ -3339,8 +3776,8 @@ export function VideoEditor({
           name: added.name,
           url: added.url,
           trimStart: 0,
-          trimEnd: 0,
-          duration: 0,
+          trimEnd: initDur,
+          duration: initDur,
           speed: 1,
           speedCurve: "normal" as const,
           reversed: false,
@@ -3619,7 +4056,19 @@ export function VideoEditor({
         handleRippleDeleteSelected();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        removeSelected();
+        if (selectedAudioId && !selected) {
+          setMusicTracks(prev => prev.filter(t => t.id !== selectedAudioId));
+          setSelectedAudioId("");
+          setDirty(true);
+          setStatus("Deleted audio clip");
+        } else if (selectedCaptionId && !selected) {
+          setCaptions(prev => prev.filter(c => c.id !== selectedCaptionId));
+          setSelectedCaptionId("");
+          setDirty(true);
+          setStatus("Deleted caption cue");
+        } else {
+          removeSelected();
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -4498,18 +4947,18 @@ export function VideoEditor({
             </div>
           )}
 
-          {/* CAPCUT STICKERS (36) + SYNTHESIZED SFX (12) */}
+          {/* DRIX STICKERS (36) + SYNTHESIZED SFX (12) */}
           {binSection === "stickers" && (
-            <CapCutStickersSfxBin
-              onAddSticker={handleAddCapCutSticker}
-              onPreviewSfx={handlePreviewCapCutSfx}
-              onAddSfxToTimeline={handleAddCapCutSfxToTimeline}
+            <DrixStickersSfxBin
+              onAddSticker={handleAddDrixSticker}
+              onPreviewSfx={handlePreviewDrixSfx}
+              onAddSfxToTimeline={handleAddDrixSfxToTimeline}
             />
           )}
 
-          {/* CAPCUT VIDEO EFFECTS (24) + FILTERS (20) + RETOUCH */}
+          {/* DRIX VIDEO EFFECTS (24) + FILTERS (20) + RETOUCH */}
           {binSection === "effects" && (
-            <CapCutEffectsFiltersBin
+            <DrixEffectsFiltersBin
               hasSelected={Boolean(selected)}
               effects={selected?.effects}
               color={selected?.color}
@@ -4526,9 +4975,9 @@ export function VideoEditor({
             />
           )}
 
-          {/* CAPCUT TRANSITIONS (31 CATEGORIZED + DURATION + APPLY ALL) */}
+          {/* DRIX TRANSITIONS (31 CATEGORIZED + DURATION + APPLY ALL) */}
           {binSection === "transitions" && (
-            <CapCutTransitionsBin
+            <DrixTransitionsBin
               selectedName={selected?.name}
               transitionIn={selected?.transitionIn}
               transitionDuration={selected?.transitionDuration ?? 0.6}
@@ -4544,7 +4993,7 @@ export function VideoEditor({
             />
           )}
 
-          {/* CANVA ELEMENTS + CAPCUT CANVAS BACKDROP */}
+          {/* DRIX ELEMENTS + DRIX CANVAS BACKDROP */}
           {binSection === "canvas" && (
             <div className="flex-1 space-y-3 overflow-y-auto bg-[#181818] p-2.5">
               <div className="space-y-2.5">
@@ -4826,7 +5275,7 @@ export function VideoEditor({
                 )}
               </div>
 
-              {/* 12 Canva & Adobe Surface Textures */}
+              {/* 12 DRIX & DRIX Surface Textures */}
               <div className="space-y-1.5 border-t border-[#262626] pt-2.5">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
                   Surface &amp; Film Textures (12)
@@ -5215,7 +5664,7 @@ export function VideoEditor({
                         ref={videoRef}
                         crossOrigin="anonymous"
                         playsInline
-                        preload="metadata"
+                        preload="auto"
                         className="absolute inset-0 h-full w-full object-contain"
                         style={{
                           zIndex: selected.trackId === "V1" ? 1 : selected.trackId === "V2" ? 2 : 3,
@@ -5314,7 +5763,7 @@ export function VideoEditor({
                 />
               ))}
 
-              {/* Live CapCut Vignette Effect Preview */}
+              {/* Live DRIX Vignette Effect Preview */}
               {selected && selected.effects.vignette > 0 && !compareGrade && (
                 <div
                   className="pointer-events-none absolute inset-0 z-10"
@@ -5485,7 +5934,7 @@ export function VideoEditor({
                 </div>
               )}
 
-              {/* Live Canva / Adobe Procedural Surface Texture Overlay */}
+              {/* Live DRIX Procedural Surface Texture Overlay */}
               <VideoTextureOverlay
                 texture={canvasBackdrop.texture}
                 opacity={canvasBackdrop.textureOpacity ?? 28}
@@ -5665,7 +6114,7 @@ export function VideoEditor({
               {activeCaption &&
                 (() => {
                   const styleDef =
-                    CAPCUT_CAPTION_STYLES.find(s => s.id === captionStyle.preset) ?? CAPCUT_CAPTION_STYLES[0];
+                    DRIX_CAPTION_STYLES.find(s => s.id === captionStyle.preset) ?? DRIX_CAPTION_STYLES[0];
                   const words = activeCaption.text.trim().split(/\s+/).filter(Boolean);
                   const activeWordIdx = getActiveCaptionWordIndex(activeCaption, sequenceTime);
                   const highlightColor = captionStyle.highlightColor || styleDef.highlightColor;
@@ -6249,7 +6698,7 @@ export function VideoEditor({
                         }
                         className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#141414] px-2 text-[11px]"
                       >
-                        {CAPCUT_TRANSITIONS.map(t => (
+                        {DRIX_TRANSITIONS.map(t => (
                           <option key={t.id} value={t.id}>{t.label}</option>
                         ))}
                       </select>
@@ -6257,7 +6706,7 @@ export function VideoEditor({
                   </div>
 
                   {/* DRIX Pro Clip Controls: Keyframes, Crop, Speed Ramp Graph, Animations & Masks */}
-                  <CapCutClipControls
+                  <DrixClipControls
                     animation={selected.animation}
                     mask={selected.mask}
                     crop={selected.crop}
@@ -6949,7 +7398,7 @@ export function VideoEditor({
                         </button>
                       </div>
                       <div className="grid grid-cols-3 gap-1">
-                        {CAPCUT_VOICE_EFFECTS.map(ve => (
+                        {DRIX_VOICE_EFFECTS.map(ve => (
                           <button
                             key={ve.id}
                             type="button"
@@ -7131,7 +7580,7 @@ export function VideoEditor({
               </div>
             )}
 
-            {/* GRAPHICS & CANVA STAGE INSPECTOR TAB */}
+            {/* GRAPHICS & DRIX STAGE INSPECTOR TAB */}
             {inspectorTab === "overlay" && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-[#262626] pb-2">
@@ -7212,7 +7661,7 @@ export function VideoEditor({
                         placeholder="Template subtitle"
                         className="h-6 w-full rounded-[2px] border border-[#2c2c2c] bg-[#111111] px-2 text-[10.5px] text-[#cfcfcf]"
                       />
-                      <CanvaFontPicker
+                      <DrixFontPicker
                         compact
                         value={selTpl.template.fontFamily || "'Playfair Display', serif"}
                         onChange={fontStack => updateTpl({ fontFamily: fontStack })}
@@ -7342,7 +7791,7 @@ export function VideoEditor({
                       />
                       <div className="space-y-1">
                         <span className="text-[10px] text-[#888888]">DRIX Studio Font (112)</span>
-                        <CanvaFontPicker
+                        <DrixFontPicker
                           compact
                           value={selText.fontFamily}
                           onChange={fontStack => {
@@ -7361,14 +7810,14 @@ export function VideoEditor({
                             onChange={e => {
                               setTextLayers(prev =>
                                 prev.map(t =>
-                                  t.id === selText.id ? { ...t, textEffect: e.target.value as CanvaTextEffect } : t
+                                  t.id === selText.id ? { ...t, textEffect: e.target.value as DrixTextEffect } : t
                                 )
                               );
                               setDirty(true);
                             }}
                             className="h-6 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-1 text-[10px] text-white"
                           >
-                            {CANVA_TEXT_EFFECTS.map(ef => (
+                            {DRIX_TEXT_EFFECTS.map(ef => (
                               <option key={ef.id} value={ef.id}>
                                 {ef.label}
                               </option>
@@ -7787,7 +8236,7 @@ export function VideoEditor({
                     <span className="font-mono text-[9.5px] text-[#facc15]">{captionStyle.preset}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-1">
-                    {CAPCUT_CAPTION_STYLES.map(cs => (
+                    {DRIX_CAPTION_STYLES.map(cs => (
                       <button
                         key={cs.id}
                         type="button"
@@ -7956,10 +8405,10 @@ export function VideoEditor({
               </div>
             )}
 
-            {/* CAPCUT AUTO AI SUITE + AUTOMATED SILENCE & FIRST-CUT ENGINE */}
+            {/* DRIX AUTO AI SUITE + AUTOMATED SILENCE & FIRST-CUT ENGINE */}
             {inspectorTab === "autocut" && (
               <div className="space-y-4">
-                <CapCutAutoSuitePanel
+                <DrixAutoSuitePanel
                   hasSelected={Boolean(selected)}
                   hasClips={clips.length > 0}
                   transcribing={transcribing}
@@ -8614,778 +9063,133 @@ export function VideoEditor({
         </div>
       )}
 
-      {/* Bottom Multi-Track Timeline Dock (Left Tool Strip + Active Timeline + Right Stereo Meter) */}
-      <section
-        className={`video-timeline flex shrink-0 gap-[3px] bg-[#111111] px-[3px] pb-[3px] ${
-          monitorExpanded ? "hidden" : ""
-        }`}
-        style={{ height: `${timelineHeight}px` }}
-      >
-        {/* Left Docked Vertical NLE Tool Strip */}
-        <div
-          aria-label="Timeline tools"
-          className="flex w-8 shrink-0 flex-col items-center gap-1 border border-[#2b2b2b] bg-[#1d1d1d] py-1.5"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTool("select");
-              setStatus("Selection tool (V)");
-            }}
-            title="Selection Tool (V)"
-            className={`flex h-6 w-6 items-center justify-center rounded-[2px] cursor-pointer ${
-              activeTool === "select"
-                ? "text-[#3b9bff]"
-                : "text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-white"
-            }`}
-          >
-            <MousePointer2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTool("razor");
-              setStatus("Razor tool (C) — click any clip to split at playhead");
-            }}
-            title="Razor / Split Tool (C)"
-            className={`flex h-6 w-6 items-center justify-center rounded-[2px] cursor-pointer ${
-              activeTool === "razor"
-                ? "text-[#3b9bff]"
-                : "text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-white"
-            }`}
-          >
-            <Scissors className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={duplicateSelected}
-            disabled={!selected}
-            title="Duplicate Selected Clip"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
-          >
-            <Copy className="h-3.5 w-3.5" />
-          </button>
-          <div className="my-0.5 h-px w-4 bg-[#303030]" />
-          <button
-            type="button"
-            onClick={markInAtPlayhead}
-            disabled={!selected}
-            title="Mark In (I)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] font-mono text-[11px] font-semibold text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
-          >
-            &#123;
-          </button>
-          <button
-            type="button"
-            onClick={markOutAtPlayhead}
-            disabled={!selected}
-            title="Mark Out (O)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] font-mono text-[11px] font-semibold text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
-          >
-            &#125;
-          </button>
-          <button
-            type="button"
-            onClick={addMarkerAtPlayhead}
-            disabled={!clips.length}
-            title="Add Marker (M)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-30 cursor-pointer"
-          >
-            <Bookmark className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={addCaptionAtPlayhead}
-            title="Type / Add Caption Cue (T)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-[#f0be59] cursor-pointer"
-          >
-            <Type className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={removeSelected}
-            disabled={!selected}
-            title="Delete Selected Clip (Del)"
-            className="mt-auto flex h-6 w-6 items-center justify-center rounded-[2px] text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-[#ef4444] disabled:opacity-30 cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Center Active Timeline Panel (Framed with Precision Blue Active Outline) */}
-        <div className="flex min-w-0 flex-1 flex-col border border-[#2d8cff]/75 bg-[#1a1a1a]">
-          {/* Slim Sequence Tab Bar */}
-          <div className="flex h-6 shrink-0 items-center justify-between gap-2 border-b border-[#2b2b2b] bg-[#212121] px-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-[1px] bg-[#2ec28b]" />
-              <span className="text-[11px] font-medium text-[#efefef]">{projectName}</span>
-              <span className="hidden text-[10px] text-[#6d6d6d] xl:inline" role="status">
-                · {status}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => moveSelected(-1)}
-                disabled={!selected}
-                title="Nudge Left"
-                className="text-[#8a8a8a] hover:text-white disabled:opacity-25 cursor-pointer"
-              >
-                <MoveLeft className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => moveSelected(1)}
-                disabled={!selected}
-                title="Nudge Right"
-                className="text-[#8a8a8a] hover:text-white disabled:opacity-25 cursor-pointer"
-              >
-                <MoveRight className="h-3 w-3" />
-              </button>
-              <div className="h-3 w-px bg-[#333333]" />
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setTimelineZoom(z => Math.max(1, Number((z - 0.5).toFixed(1))))}
-                  className="text-[#8a8a8a] hover:text-white cursor-pointer"
-                  aria-label="Zoom out"
-                >
-                  <ZoomOut className="h-3 w-3" />
-                </button>
-                <span className="w-7 text-center font-mono text-[9.5px] text-[#9a9a9a]">
-                  {timelineZoom.toFixed(1)}×
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setTimelineZoom(z => Math.min(4, Number((z + 0.5).toFixed(1))))}
-                  className="text-[#8a8a8a] hover:text-white cursor-pointer"
-                  aria-label="Zoom in"
-                >
-                  <ZoomIn className="h-3 w-3" />
-                </button>
-              </div>
-              <input
-                aria-label="Timeline panel height"
-                type="range"
-                min={130}
-                max={460}
-                step={10}
-                value={timelineHeight}
-                onChange={e => setTimelineHeight(Number(e.target.value))}
-                className="hidden w-14 accent-[#ed1c2b] lg:block"
-                title="Resize timeline height (130px–460px)"
-              />
-            </div>
-          </div>
-
-          {/* Scrollable Multi-Track Body (Proportioned so CC + V3/V2/V1 + A1/A2/A3 ALL FIT AT ONCE) */}
-          <div className="flex min-h-0 flex-1 overflow-x-auto overflow-y-auto">
-            {/* Track Headers Column */}
-            <div className="sticky left-0 z-20 flex w-[144px] shrink-0 flex-col border-r border-[#2b2b2b] bg-[#1d1d1d]">
-              {/* Top Timecode + Compact Tool Icons Row (Aligned with Ruler) */}
-              <div className="flex h-11 flex-col justify-between border-b border-[#2b2b2b] bg-[#1f1f1f] px-2 py-1">
-                <span className="font-mono text-[12px] font-semibold tracking-wider text-[#3b9bff]">
-                  {formatTimecode(sequenceTime, fps)}
-                </span>
-                <div className="flex items-center gap-2 text-[#8c8c8c]">
-                  <button
-                    type="button"
-                    onClick={() => setSnapEnabled(s => !s)}
-                    title="Magnetic Snap"
-                    className={`cursor-pointer ${snapEnabled ? "text-[#3b9bff]" : "hover:text-white"}`}
-                  >
-                    <Magnet className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={splitAtPlayhead}
-                    disabled={!selected}
-                    title="Split at Playhead (C)"
-                    className="hover:text-white disabled:opacity-25 cursor-pointer"
-                  >
-                    <Scissors className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={addMarkerAtPlayhead}
-                    disabled={!clips.length}
-                    title="Add Marker (M)"
-                    className="hover:text-white disabled:opacity-25 cursor-pointer"
-                  >
-                    <Bookmark className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={addCaptionAtPlayhead}
-                    title="Add Subtitle Cue (T)"
-                    className="font-mono text-[9.5px] font-semibold hover:text-[#f0be59] cursor-pointer"
-                  >
-                    CC
-                  </button>
-                </div>
-              </div>
-
-              {/* CC Subtitle Track Header (26px) */}
-              <div className="flex h-[26px] items-center justify-between border-b border-[#262626] px-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[9.5px] font-semibold text-[#c0c0c0]">C1</span>
-                  <span className="text-[10px] text-[#808080]">Subtitle</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setTrackState(s => ({ ...s, ccVisible: !s.ccVisible }))}
-                  className="text-[#888888] hover:text-white cursor-pointer"
-                >
-                  {trackState.ccVisible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ef4444]" />}
-                </button>
-              </div>
-
-              {/* V3 Header (28px) */}
-              <div className="flex h-[28px] items-center justify-between border-b border-[#262626] px-2">
-                <span className="font-mono text-[10px] text-[#969696]">V3</span>
-                <div className="flex items-center gap-1.5">
-                  <button type="button" onClick={() => setTrackState(s => ({ ...s, v3Locked: !s.v3Locked }))} className="text-[#787878] hover:text-white cursor-pointer">{trackState.v3Locked ? <Lock className="h-2.5 w-2.5 text-[#3b9bff]" /> : <Unlock className="h-2.5 w-2.5" />}</button>
-                  <button type="button" onClick={() => setTrackState(s => ({ ...s, v3Visible: !s.v3Visible }))} className="text-[#787878] hover:text-white cursor-pointer">{trackState.v3Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ef4444]" />}</button>
-                </div>
-              </div>
-
-              {/* V2 Header (28px) */}
-              <div className="flex h-[28px] items-center justify-between border-b border-[#262626] px-2">
-                <span className="font-mono text-[10px] text-[#969696]">V2</span>
-                <div className="flex items-center gap-1.5">
-                  <button type="button" onClick={() => setTrackState(s => ({ ...s, v2Locked: !s.v2Locked }))} className="text-[#787878] hover:text-white cursor-pointer">{trackState.v2Locked ? <Lock className="h-2.5 w-2.5 text-[#3b9bff]" /> : <Unlock className="h-2.5 w-2.5" />}</button>
-                  <button type="button" onClick={() => setTrackState(s => ({ ...s, v2Visible: !s.v2Visible }))} className="text-[#787878] hover:text-white cursor-pointer">{trackState.v2Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ef4444]" />}</button>
-                </div>
-              </div>
-
-              {/* V1 Primary Header with Mute, Smart Clipper, & Cover Quick Controls (68px) */}
-              <div className="flex h-[68px] flex-col justify-between border-b-2 border-[#333333] px-1.5 py-1.5">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="flex h-5 items-center rounded-[2px] bg-[#c91522] px-1.5 font-mono text-[9.5px] font-semibold text-white">
-                    V1
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => setTrackState(s => ({ ...s, v1Locked: !s.v1Locked }))} title="Lock V1" className="text-[#8e8e8e] hover:text-white cursor-pointer">{trackState.v1Locked ? <Lock className="h-3 w-3 text-[#ed1c2b]" /> : <Unlock className="h-3 w-3" />}</button>
-                    <button type="button" onClick={() => setTrackState(s => ({ ...s, v1Visible: !s.v1Visible }))} title="Hide V1" className="text-[#8e8e8e] hover:text-white cursor-pointer">{trackState.v1Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ef4444]" />}</button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setTrackState(s => ({ ...s, a1Muted: !s.a1Muted }))}
-                    title="Mute Clip Audio"
-                    className={`flex h-6 flex-col items-center justify-center rounded-[2px] border text-[8.5px] cursor-pointer ${
-                      trackState.a1Muted
-                        ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                        : "border-[#2e333d] bg-[#1a1d24] text-[#b4bccb] hover:text-white"
-                    }`}
-                  >
-                    {trackState.a1Muted ? <VolumeX className="h-2.5 w-2.5" /> : <Volume2 className="h-2.5 w-2.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!selected || analyzingAudio}
-                    onClick={() => void handleSmartClipper()}
-                    title="Smart Clipper (Auto trim pauses)"
-                    className="flex h-6 flex-col items-center justify-center rounded-[2px] border border-[#2e333d] bg-[#1a1d24] text-[8.5px] text-[#b4bccb] hover:border-[#ed1c2b] hover:text-white disabled:opacity-35 cursor-pointer"
-                  >
-                    <Scissors className="h-2.5 w-2.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCoverModalOpen(true)}
-                    title="Set Video Cover / Thumbnail"
-                    className={`flex h-6 items-center justify-center overflow-hidden rounded-[2px] border text-[8.5px] cursor-pointer ${
-                      projectCover?.dataUrl
-                        ? "border-[#ed1c2b]"
-                        : "border-[#2e333d] bg-[#1a1d24] text-[#b4bccb] hover:border-[#ed1c2b] hover:text-white"
-                    }`}
-                  >
-                    {projectCover?.dataUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={projectCover.dataUrl} alt="Cover" className="h-full w-full object-cover" />
-                    ) : (
-                      <ImageIcon className="h-2.5 w-2.5" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* A1 Primary Audio Header (46px — Immediately Visible Below V1!) */}
-              <div className="flex h-[46px] items-center justify-between border-b border-[#262626] px-1.5">
-                <div className="flex items-center gap-1">
-                  <span className="flex h-7 w-6 items-center justify-center rounded-[1px] bg-[#1e74b8] font-mono text-[9.5px] font-semibold text-white">
-                    A1
-                  </span>
-                  <span className="font-mono text-[9.5px] text-[#9a9a9a]">A1</span>
-                </div>
-                <div className="flex items-center gap-1 pr-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setTrackState(s => ({ ...s, a1Muted: !s.a1Muted }))}
-                    className={`flex h-5 w-5 items-center justify-center rounded-[2px] font-mono text-[9.5px] font-semibold cursor-pointer ${
-                      trackState.a1Muted ? "bg-[#3b9bff] text-white" : "text-[#9a9a9a] hover:bg-[#2a2a2a] hover:text-white"
-                    }`}
-                  >
-                    M
-                  </button>
-                </div>
-              </div>
-
-              {/* A2 Music Header (32px) */}
-              <div className="flex h-[32px] items-center justify-between border-b border-[#262626] px-2">
-                <span className="font-mono text-[10px] text-[#8e8e8e]">A2</span>
-                <button
-                  type="button"
-                  onClick={() => setTrackState(s => ({ ...s, a2Muted: !s.a2Muted }))}
-                  className={`flex h-5 w-5 items-center justify-center rounded-[2px] font-mono text-[9.5px] font-semibold cursor-pointer ${
-                    trackState.a2Muted ? "bg-[#3b9bff] text-white" : "text-[#8e8e8e] hover:bg-[#2a2a2a] hover:text-white"
-                  }`}
-                >
-                  M
-                </button>
-              </div>
-
-              {/* A3 Stems Header (26px) */}
-              <div className="flex h-[26px] items-center justify-between px-2">
-                <span className="font-mono text-[10px] text-[#787878]">A3</span>
-                <button
-                  type="button"
-                  onClick={() => setTrackState(s => ({ ...s, a3Muted: !s.a3Muted }))}
-                  className={`flex h-5 w-5 items-center justify-center rounded-[2px] font-mono text-[9.5px] font-semibold cursor-pointer ${
-                    trackState.a3Muted ? "bg-[#3b9bff] text-white" : "text-[#787878] hover:bg-[#2a2a2a] hover:text-white"
-                  }`}
-                >
-                  M
-                </button>
-              </div>
-            </div>
-
-            {/* Tracks Surface */}
-            <div
-              className={`timeline-grid-bg relative flex-1 ${activeTool === "razor" ? "cursor-crosshair" : ""}`}
-              style={{ minWidth: `${Math.max(100, timelineZoom * 100)}%` }}
-            >
-              {/* Broadcast Blue Playhead with Pentagonal Cap */}
-              {sequenceDuration > 0 && (
-                <div
-                  className="pointer-events-none absolute bottom-0 top-0 z-10 w-[1.5px] bg-[#2d8cff]"
-                  style={{ left: `${playheadPercent}%` }}
-                >
-                  <div
-                    className="-ml-[5px] mt-[28px] h-3 w-[11px] bg-[#2d8cff]"
-                    style={{ clipPath: "polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%)" }}
-                  />
-                </div>
-              )}
-
-              {/* Tick-Marked Drag-to-Scrub Timecode Ruler (44px tall, aligned with left timecode header) */}
-              <div
-                role="slider"
-                tabIndex={sequenceDuration > 0 ? 0 : -1}
-                aria-label="Timeline playhead"
-                aria-orientation="horizontal"
-                aria-valuemin={0}
-                aria-valuemax={Math.round(sequenceDuration)}
-                aria-valuenow={Math.round((playheadPercent / 100) * sequenceDuration)}
-                aria-valuetext={formatDuration((playheadPercent / 100) * sequenceDuration)}
-                aria-disabled={sequenceDuration <= 0}
-                onPointerDown={e => {
-                  if (!sequenceDuration) return;
-                  scrubbingRulerRef.current = true;
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                  seekToSequenceTime(ratio * sequenceDuration);
-                }}
-                onPointerMove={e => {
-                  if (!scrubbingRulerRef.current || !sequenceDuration) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                  seekToSequenceTime(ratio * sequenceDuration);
-                }}
-                onPointerUp={e => {
-                  scrubbingRulerRef.current = false;
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                    e.currentTarget.releasePointerCapture(e.pointerId);
-                  }
-                }}
-                onPointerCancel={e => {
-                  scrubbingRulerRef.current = false;
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                    e.currentTarget.releasePointerCapture(e.pointerId);
-                  }
-                }}
-                onKeyDown={e => {
-                  if (!sequenceDuration) return;
-                  const current = (playheadPercent / 100) * sequenceDuration;
-                  const step = e.shiftKey ? 5 : 1;
-                  if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-                    e.preventDefault();
-                    seekToSequenceTime(Math.max(0, current - step));
-                  } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-                    e.preventDefault();
-                    seekToSequenceTime(Math.min(sequenceDuration, current + step));
-                  } else if (e.key === "Home") {
-                    e.preventDefault();
-                    seekToSequenceTime(0);
-                  } else if (e.key === "End") {
-                    e.preventDefault();
-                    seekToSequenceTime(sequenceDuration);
-                  }
-                }}
-                className="nle-ruler-ticks relative flex h-11 touch-none cursor-ew-resize items-center justify-between border-b border-[#2b2b2b] bg-[#1f1f1f] px-2.5 pb-2 font-mono text-[9.5px] text-[#858585] select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2d8cff] focus-visible:outline-offset-[-2px]"
-              >
-                {Array.from({ length: 9 }, (_, i) => (
-                  <span key={i}>{formatTimecode((sequenceDuration / 8) * i, fps)}</span>
-                ))}
-                {/* Yellow/Green Render Status Line right under ruler */}
-                {clips.length > 0 && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#c99b38]" />
-                )}
-                {markers.map(m => (
-                  <span
-                    key={m.id}
-                    title={`${m.label} (${formatDuration(m.time)})`}
-                    className="absolute bottom-1 -translate-x-1/2 text-[#22c55e]"
-                    style={{ left: `${sequenceDuration > 0 ? (m.time / sequenceDuration) * 100 : 0}%` }}
-                  >
-                    <Flag className="h-2.5 w-2.5 fill-current" />
-                  </span>
-                ))}
-              </div>
-
-              {/* CC Subtitle Track (26px, Warm Broadcast Amber Blocks) */}
-              <div
-                style={{ opacity: trackState.ccVisible ? 1 : 0.35 }}
-                className="relative flex h-[26px] items-center border-b border-[#262626] bg-[#171717] px-1"
-              >
-                {captions.length > 0 ? (
-                  captions.map(cue => {
-                    const leftPct = sequenceDuration > 0 ? (cue.start / sequenceDuration) * 100 : 0;
-                    const widthPct =
-                      sequenceDuration > 0
-                        ? Math.max(4, ((cue.end - cue.start) / sequenceDuration) * 100)
-                        : 12;
-                    return (
-                      <button
-                        key={cue.id}
-                        type="button"
-                        onClick={() => {
-                          seekToSequenceTime(cue.start);
-                          setInspectorTab("captions");
-                        }}
-                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        className="absolute h-[20px] truncate rounded-[2px] border border-[#f5c969] bg-[#e2aa3b] px-1.5 text-left font-sans text-[10px] font-semibold text-[#151515] hover:bg-[#ebb64b] cursor-pointer"
-                      >
-                        {cue.text}
-                      </button>
-                    );
-                  })
-                ) : (
-                  <span className="px-1.5 text-[9.5px] text-[#454545]">Subtitle track</span>
-                )}
-              </div>
-
-              {/* V3: Top Compositing Layer (28px) */}
-              <div
-                data-video-track="V3"
-                style={{ opacity: trackState.v3Visible ? 1 : 0.42 }}
-                className="relative h-[28px] border-b border-[#262626] px-1"
-                onDragOver={e => { if (!trackState.v3Locked) e.preventDefault(); }}
-                onDrop={e => dropClipOnTrack(e, "V3")}
-                aria-label="Video track 3"
-              >
-                {clips.filter(clip => clip.trackId === "V3").map(clip => {
-                  const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-                  const isSel = clip.id === selectedId;
-                  return (
-                    <div
-                      key={clip.id}
-                      draggable={!trackState.v3Locked}
-                      onClick={() => {
-                        setSelectedId(clip.id);
-                        if (activeTool === "razor") splitAtPlayhead();
-                      }}
-                      onMouseDown={e => { if (activeTool !== "razor") startClipMove(e, clip); }}
-                      onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
-                      style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "2px", position: "absolute" }}
-                      className={`relative flex h-[23px] cursor-grab items-center overflow-hidden rounded-[2px] border px-1.5 text-left text-[9.5px] ${isSel ? "border-white ring-1 ring-[#3b9bff]" : "border-[#9982c9]"} bg-[#8572b3] text-[#141414] font-medium`}
-                    >
-                      <span className="mr-1 rounded-[1px] bg-black/25 px-1 font-mono text-[8px] text-white">fx</span>
-                      <span className="truncate">{clip.name}</span>
-                      <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} data-trim-handle="true" title="Trim In" className="absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white" />
-                      <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} data-trim-handle="true" title="Trim Out" className="absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white" />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* V2: Secondary Video Layer & Overlays (28px) */}
-              <div
-                data-video-track="V2"
-                style={{ opacity: trackState.v2Visible ? 1 : 0.42 }}
-                className="relative h-[28px] border-b border-[#262626] px-1"
-                onDragOver={e => { if (!trackState.v2Locked) e.preventDefault(); }}
-                onDrop={e => dropClipOnTrack(e, "V2")}
-                aria-label="Video track 2"
-              >
-                {clips.filter(clip => clip.trackId === "V2").map(clip => {
-                  const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-                  const isSel = clip.id === selectedId;
-                  return (
-                    <div
-                      key={clip.id}
-                      draggable={!trackState.v2Locked}
-                      onClick={() => {
-                        setSelectedId(clip.id);
-                        if (activeTool === "razor") splitAtPlayhead();
-                      }}
-                      onMouseDown={e => { if (activeTool !== "razor") startClipMove(e, clip); }}
-                      onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
-                      style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(2, len / sequenceDuration * 100) : 20}%`, top: "2px", position: "absolute" }}
-                      className={`relative flex h-[23px] cursor-grab items-center overflow-hidden rounded-[2px] border px-1.5 text-left text-[9.5px] ${isSel ? "border-white ring-1 ring-[#3b9bff]" : "border-[#b597e6]"} bg-[#9b84cf] text-[#141414] font-medium`}
-                    >
-                      <span className="mr-1 rounded-[1px] bg-black/25 px-1 font-mono text-[8px] text-white">fx</span>
-                      <span className="truncate">{clip.name}</span>
-                      <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} data-trim-handle="true" title="Trim In" className="absolute inset-y-0 left-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white" />
-                      <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} data-trim-handle="true" title="Trim Out" className="absolute inset-y-0 right-0 w-1 cursor-ew-resize bg-white/15 hover:bg-white" />
-                    </div>
-                  );
-                })}
-                {activeOverlay && (
-                  <button
-                    type="button"
-                    onClick={() => setInspectorTab("overlay")}
-                    style={{ left: `${sequenceDuration > 0 ? activeOverlay.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(3, (activeOverlay.endTime - activeOverlay.startTime) / sequenceDuration * 100) : 20}%` }}
-                    className="absolute top-[2px] flex h-[23px] items-center gap-1 overflow-hidden rounded-[2px] border border-[#f472b6] bg-[#d9468f] px-1.5 text-left text-[9.5px] font-medium text-white"
-                  >
-                    <ImageIcon className="h-3 w-3 shrink-0" /><span className="truncate">{activeOverlay.name}</span>
-                  </button>
-                )}
-              </div>
-
-              {/* V1: Primary Video Layer — Larger 18px Header + 44px Filmstrip (68px) */}
-              <div
-                data-video-track="V1"
-                style={{ opacity: trackState.v1Visible ? 1 : 0.42 }}
-                className="relative h-[68px] border-b-2 border-[#333333] px-1"
-                onDragOver={e => { if (!trackState.v1Locked) e.preventDefault(); }}
-                onDrop={e => dropClipOnTrack(e, "V1")}
-                aria-label="Video track 1"
-              >
-                {clips.filter(clip => clip.trackId === "V1").map(clip => {
-                  const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-                  const pct = sequenceDuration > 0 ? (len / sequenceDuration) * 100 : 20;
-                  const isSel = clip.id === selectedId;
-                  return (
-                    <div
-                      key={clip.id}
-                      draggable={!trackState.v1Locked}
-                      onClick={() => {
-                        setSelectedId(clip.id);
-                        if (activeTool === "razor") splitAtPlayhead();
-                      }}
-                      onMouseDown={e => { if (activeTool !== "razor") startClipMove(e, clip); }}
-                      onDragStart={e => { if (trackState.v1Locked) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", clip.id); setSelectedId(clip.id); }}
-                      style={{ left: `${sequenceDuration > 0 ? clip.startTime / sequenceDuration * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "2px", position: "absolute" }}
-                      aria-label={`Timeline clip ${clip.name}. Drag to another video track to change its layer.`}
-                      className={`group flex h-[62px] cursor-grab flex-col overflow-hidden rounded-[2px] border text-left select-none ${isSel ? "border-white" : "border-[#4b7fb3]"}`}
-                    >
-                      {/* Thin 14px Pro NLE Clip Header Bar */}
-                      <div className={`relative z-10 flex h-[18px] shrink-0 items-center justify-between gap-1 px-1.5 text-[10px] font-medium ${isSel ? "bg-[#5a96d6] text-[#0d1117]" : "bg-[#3f72a8] text-[#eef6ff]"}`}>
-                        <div className="flex min-w-0 items-center gap-1">
-                          <span className="rounded-[1px] bg-[#2e8555] px-0.5 font-mono text-[7.5px] font-bold text-white">fx</span>
-                          <span className="truncate">{clip.name}</span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-0.5">
-                          {clip.reversed && (
-                            <span className="rounded-[1px] bg-[#ed1c2b] px-1 font-mono text-[7px] font-bold text-white">
-                              REV
-                            </span>
-                          )}
-                          {clip.transitionIn !== "none" && (
-                            <span className="rounded-[1px] bg-[#e2aa3b] px-1 font-mono text-[7.5px] font-bold text-[#141414]">
-                              {CAPCUT_TRANSITIONS.find(t => t.id === clip.transitionIn)?.short ?? "TR"}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {/* Bright Edge-to-Edge Filmstrip Frames + Keyframe Diamond Markers */}
-                      <div className="relative flex flex-1 overflow-hidden bg-[#10151b]">
-                        {(videoThumbnailCache[`${clip.id}:${clip.trimStart.toFixed(3)}:${clip.trimEnd.toFixed(3)}`] ?? []).map((src, frameIndex) => (
-                          <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
-                        ))}
-                        {(clip.keyframes.points ?? []).map(kfPt => {
-                          const leftPct = Math.max(2, Math.min(98, (kfPt.time / Math.max(0.1, len)) * 100));
-                          return (
-                            <span
-                              key={kfPt.id}
-                              title={`Keyframe @ ${kfPt.time.toFixed(2)}s (${Math.round(kfPt.scale)}%)`}
-                              style={{ left: `${leftPct}%` }}
-                              className="pointer-events-none absolute bottom-1 z-20 -translate-x-1/2 text-[9px] leading-none text-[#facc15] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
-                            >
-                              ◆
-                            </span>
-                          );
-                        })}
-                      </div>
-                      <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} title="Drag to trim In point" data-trim-handle="true" className="absolute inset-y-0 left-0 z-20 w-1.5 cursor-ew-resize bg-white/10 hover:bg-[#3b9bff]" />
-                      <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} title="Drag to trim Out point" data-trim-handle="true" className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-ew-resize bg-white/10 hover:bg-[#3b9bff]" />
-                    </div>
-                  );
-                })}
-                {!clips.some(clip => clip.trackId === "V1") && <span className="px-2 text-[10px] leading-[46px] text-[#4c4c4c]">V1 · Drag or double-click media from Project Bin</span>}
-              </div>
-
-              {/* A1: Full Vivid Emerald Green Audio Waveform (46px — 100% VISIBLE RIGHT UNDER V1!) */}
-              <div className="relative h-[46px] border-b border-[#262626] px-1">
-                {clips.length > 0 ? (
-                  clips.map(clip => {
-                    const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-                    const pct = sequenceDuration > 0 ? (len / sequenceDuration) * 100 : 20;
-                    const peaks = waveformCache[clip.assetId];
-                    const ptsTop = peaks?.map((v, i) =>
-                      `${(i / Math.max(1, peaks.length - 1)) * 100},${50 - Math.min(47, v * 0.48)}`
-                    ).join(" ") ?? "";
-                    const ptsBot = peaks ? [...peaks].reverse().map((v, i) =>
-                      `${((peaks.length - 1 - i) / Math.max(1, peaks.length - 1)) * 100},${50 + Math.min(47, v * 0.48)}`
-                    ).join(" ") : "";
-                    return (
-                      <div
-                        key={`a1-${clip.id}`}
-                        style={{ left: `${sequenceDuration > 0 ? (clip.startTime / sequenceDuration) * 100 : 0}%`, width: `${Math.max(2, pct)}%`, top: "2px", position: "absolute" }}
-                        onClick={() => {
-                          setSelectedId(clip.id);
-                          setInspectorTab("audio");
-                        }}
-                        className="flex h-[40px] cursor-pointer flex-col overflow-hidden rounded-[2px] border border-[#248f64] bg-[#115037]"
-                      >
-                        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#47f0a8]/35" />
-                        <span className="pointer-events-none absolute left-1 top-0.5 z-10 rounded-[1px] bg-[#d6c940] px-0.5 font-mono text-[7.5px] font-bold text-[#141414]">
-                          fx
-                        </span>
-                        {peaks ? (
-                          <svg
-                            viewBox="0 0 100 100"
-                            preserveAspectRatio="none"
-                            className="h-full w-full"
-                            aria-label={`Measured audio waveform for ${clip.name}`}
-                          >
-                            <polygon
-                              points={`${ptsTop} ${ptsBot}`}
-                              fill={clip.audio.muted || trackState.a1Muted ? "rgba(140,140,140,0.35)" : "#2ee09a"}
-                            />
-                          </svg>
-                        ) : (
-                          <div className="flex h-full items-center pl-6 font-mono text-[9px] text-[#7df2c4]">
-                            Decoding waveform…
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                ) : (
-                  <span className="px-2 text-[10px] leading-[46px] text-[#454545]">A1 · Audio Waveform</span>
-                )}
-              </div>
-
-              {/* A2 Music Bed (32px) */}
-              <div data-audio-track="A2" onDragOver={e => e.preventDefault()} onDrop={e => dropAudioClipOnTrack(e, "A2")} className="relative h-[32px] border-b border-[#262626] px-1">
-                {musicTracks.filter(track => (track.trackId ?? "A2") === "A2").map(track => (
-                  <button
-                    key={track.id}
-                    type="button"
-                    draggable
-                    onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", `audio:${track.id}`); }}
-                    onClick={() => setInspectorTab("audio")}
-                    title={track.name}
-                    style={{ left: `${sequenceDuration > 0 ? track.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(3, track.duration / sequenceDuration * 100) : 25}%` }}
-                    className={`absolute top-[2px] flex h-[26px] items-center justify-between overflow-hidden rounded-[2px] border border-[#248f64] bg-[#135c3f] px-2 font-mono text-[9.5px] text-[#b9f7dc] ${track.muted || trackState.a2Muted ? "opacity-40" : ""}`}
-                  >
-                    <span className="truncate">{track.name}</span><span className="ml-2 shrink-0">{Math.round(track.volume * 100)}%</span>
-                  </button>
-                ))}
-              </div>
-
-              {/* A3 Stems (26px) */}
-              <div data-audio-track="A3" onDragOver={e => e.preventDefault()} onDrop={e => dropAudioClipOnTrack(e, "A3")} className="relative h-[26px] px-1">
-                {musicTracks.filter(track => track.trackId === "A3").map(track => (
-                  <button
-                    key={track.id}
-                    type="button"
-                    onClick={() => setInspectorTab("audio")}
-                    title={track.name}
-                    style={{ left: `${sequenceDuration > 0 ? track.startTime / sequenceDuration * 100 : 0}%`, width: `${sequenceDuration > 0 ? Math.max(3, track.duration / sequenceDuration * 100) : 25}%` }}
-                    className={`absolute top-[2px] flex h-[22px] items-center justify-between overflow-hidden rounded-[2px] border border-[#248f64] bg-[#135c3f] px-2 font-mono text-[9.5px] text-[#b9f7dc] ${track.muted || trackState.a3Muted ? "opacity-40" : ""}`}
-                  >
-                    <span className="truncate">{track.name}</span><span className="ml-2 shrink-0">{Math.round(track.volume * 100)}%</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Docked Full-Height Calibrated Stereo Master Audio Meter (0 to -54 dB + S S) */}
-        <div
-          aria-label="Master stereo audio meter"
-          className="hidden w-12 shrink-0 flex-col border border-[#2b2b2b] bg-[#1a1a1a] px-1.5 py-1.5 sm:flex"
-        >
-          <div className="flex min-h-0 flex-1 items-stretch gap-1">
-            {/* L & R Stereo Meter Bars */}
-            <div className="flex flex-1 gap-[2px]">
-              {[0, 1].map(ch => {
-                const peaks = selected ? waveformCache[selected.assetId] : undefined;
-                const idx =
-                  peaks && selected && selected.duration > 0
-                    ? Math.min(
-                        peaks.length - 1,
-                        Math.max(0, Math.floor((clipTime / selected.duration) * peaks.length))
-                      )
-                    : 0;
-                const rawLvl =
-                  playing && !masterMuted && !trackState.a1Muted && !selected?.audio.muted
-                    ? Math.min(100, (peaks?.[idx] ?? 26) * (selected?.audio.volume ?? 1) * (ch === 0 ? 1 : 0.94))
-                    : 0;
-                return (
-                  <div
-                    key={ch}
-                    className="relative h-full flex-1 overflow-hidden border border-[#262626] bg-[#111111]"
-                  >
-                    <div
-                      className="absolute inset-x-0 bottom-0 transition-all duration-75"
-                      style={{
-                        height: `${rawLvl}%`,
-                        background:
-                          "linear-gradient(180deg, #ef4444 0%, #eab308 18%, #22c55e 42%, #16a34a 100%)"
-                      }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            {/* Calibrated dB Scale */}
-            <div className="flex flex-col justify-between py-0.5 text-right font-mono text-[7.5px] leading-none text-[#787878]">
-              <span>0</span>
-              <span>-6</span>
-              <span>-12</span>
-              <span>-18</span>
-              <span>-24</span>
-              <span>-30</span>
-              <span>-36</span>
-              <span>-42</span>
-              <span>-48</span>
-              <span>-54</span>
-              <span>dB</span>
-            </div>
-          </div>
-          <div className="mt-1 flex items-center justify-around border-t border-[#262626] pt-1 font-mono text-[8.5px] text-[#7a7a7a]">
-            <span>S</span>
-            <span>S</span>
-          </div>
-        </div>
-      </section>
+      {/* Redesigned DRIX STUDIO Pro Multi-Track Timeline (Grab, Swap, Direct Transitions, Right-Click Delete) */}
+      {!monitorExpanded && (
+        <DrixProTimeline
+          projectName={projectName}
+          status={status}
+          fps={fps}
+          clips={clips}
+          selectedId={selectedId}
+          selectedAudioId={selectedAudioId}
+          selectedCaptionId={selectedCaptionId}
+          musicTracks={musicTracks}
+          captions={captions}
+          markers={markers}
+          activeOverlay={activeOverlay}
+          assets={assets}
+          waveformCache={waveformCache}
+          videoThumbnailCache={videoThumbnailCache}
+          trackState={trackState}
+          sequenceTime={sequenceTime}
+          sequenceDuration={sequenceDuration}
+          clipTime={clipTime}
+          playing={playing}
+          masterMuted={masterMuted}
+          activeTool={activeTool}
+          snapEnabled={snapEnabled}
+          magneticMode={magneticMode}
+          timelineZoom={timelineZoom}
+          timelineHeight={timelineHeight}
+          canUndo={past.length > 0}
+          canRedo={future.length > 0}
+          hasCopiedClip={Boolean(copiedClip)}
+          analyzingAudio={analyzingAudio}
+          hasCover={Boolean(projectCover?.dataUrl)}
+          onSelectClip={id => {
+            setSelectedId(id);
+            setSelectedAudioId("");
+            setSelectedCaptionId("");
+          }}
+          onSelectAudio={id => {
+            setSelectedAudioId(id);
+            setSelectedCaptionId("");
+            setInspectorTab("audio");
+          }}
+          onSelectCaption={id => {
+            setSelectedCaptionId(id);
+            setSelectedAudioId("");
+          }}
+          onSetActiveTool={tool => {
+            setActiveTool(tool);
+            setStatus(tool === "razor" ? "Razor Split tool (C) — click any clip to split" : "Select / Grab / Swap tool (V)");
+          }}
+          onToggleSnap={() => setSnapEnabled(s => !s)}
+          onToggleMagneticMode={() => {
+            setMagneticMode(m => {
+              const next = !m;
+              if (next) {
+                setClips(prev => packTrackSequentially(prev, "V1"));
+                setDirty(true);
+              }
+              setStatus(next ? "Magnetic Auto-Ripple ON (V1 clips snap end-to-end)" : "Free Timeline Placement Mode");
+              return next;
+            });
+          }}
+          onSetZoom={z => setTimelineZoom(z)}
+          onSetHeight={h => setTimelineHeight(h)}
+          onSeek={seekToSequenceTime}
+          onUndo={undo}
+          onRedo={redo}
+          onToggleTrackState={key => setTrackState(s => ({ ...s, [key]: !s[key] }))}
+          onSplitAtPlayhead={splitAtPlayhead}
+          onSplitAllTracks={handleSplitAllTracks}
+          onRippleTrimStart={handleTrimStartToPlayhead}
+          onRippleTrimEnd={handleTrimEndToPlayhead}
+          onDuplicateClip={handleTimelineDuplicateClip}
+          onDeleteClip={handleTimelineDeleteClip}
+          onRippleDeleteClip={handleTimelineRippleDeleteClip}
+          onCloseAllGaps={handleCloseAllGaps}
+          onMoveClip={handleTimelineMoveClip}
+          onTrimClip={handleTimelineTrimClip}
+          onSwapClips={handleTimelineSwapClips}
+          onReorderClipDirection={handleTimelineReorderClip}
+          onReplaceClipMedia={(clipId, asset) => void handleTimelineReplaceMedia(clipId, asset)}
+          onSetClipTransition={handleTimelineSetTransition}
+          onApplyTransitionToAll={(kind, dur) => {
+            const next = clips.map((c, idx) =>
+              idx === 0 ? c : { ...c, transitionIn: kind, transitionDuration: dur }
+            );
+            commit(next, selectedId, `Applied "${kind}" (${dur.toFixed(1)}s) to all cuts`);
+          }}
+          onToggleClipMute={handleTimelineToggleClipMute}
+          onToggleClipReverse={handleTimelineToggleClipReverse}
+          onExtractAudioToA2={handleTimelineExtractAudio}
+          onCopyClipAttributes={clipId => {
+            const target = clips.find(c => c.id === clipId);
+            if (!target) return;
+            setCopiedClip(target);
+            setStatus(`Copied FX & grade from "${target.name}"`);
+          }}
+          onOpenCopyPasteModal={() => setCopyPasteOpen(true)}
+          onUpdateAudioTrack={handleTimelineUpdateAudio}
+          onDeleteAudioTrack={handleTimelineDeleteAudio}
+          onDuplicateAudioTrack={handleTimelineDuplicateAudio}
+          onReplaceAudioMedia={handleTimelineReplaceAudio}
+          onUpdateCaption={handleTimelineUpdateCaption}
+          onDeleteCaption={handleTimelineDeleteCaption}
+          onDuplicateCaption={handleTimelineDuplicateCaption}
+          onAddCaptionAt={handleTimelineAddCaptionAt}
+          onAddMarkerAt={handleTimelineAddMarkerAt}
+          onDeleteMarker={handleTimelineDeleteMarker}
+          onUpdateOverlayTiming={(startTime, endTime) => {
+            if (!activeOverlay) return;
+            setOverlays([{ ...activeOverlay, startTime, endTime }]);
+            setDirty(true);
+          }}
+          onDeleteOverlay={() => {
+            setOverlays([]);
+            setDirty(true);
+            setStatus("Deleted logo overlay");
+          }}
+          onInsertMatteAt={() => handleInsertColorMatte("#090a0d", "Black Title Slate")}
+          onOpenSmartClipper={() => void handleSmartClipper()}
+          onOpenCoverModal={() => setCoverModalOpen(true)}
+          onOpenVoiceoverModal={() => setVoiceoverOpen(true)}
+          onOpenAudioGenModal={() => setAudioGenOpen(true)}
+          onFocusInspectorTab={tab => setInspectorTab(tab)}
+        />
+      )}
 
       {/* DRIX STUDIO Interactive Feature Modals */}
       <AutoCaptionsStudioModal

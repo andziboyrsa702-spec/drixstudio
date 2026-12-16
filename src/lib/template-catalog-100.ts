@@ -1,7 +1,7 @@
 import type { LiveGraphicTemplate } from "./live-graphic-template";
 
 /**
- * 64 additional distinct, non-repeating Canva/Adobe-grade templates across Video Editing,
+ * 64 additional distinct, non-repeating DRIX-grade templates across Video Editing,
  * Social Media, Podcast, Church, Sports, News, Corporate & Events.
  * Combined with the 36 flagship entries in LIVE_GRAPHIC_CATALOG = 100 unique templates.
  */

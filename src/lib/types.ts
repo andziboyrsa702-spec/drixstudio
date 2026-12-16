@@ -1,4 +1,4 @@
-import type { CanvaTextEffect, SurfaceTextureKind } from "./canva-fonts-textures";
+import type { DrixTextEffect, SurfaceTextureKind } from "./drix-fonts-textures";
 import type { LiveGraphicTemplate } from "./live-graphic-template";
 
 export type ProjectType =
@@ -590,7 +590,7 @@ export type TextLayer = {
   scale: number;      // percent 50..220
   fontSize: number;   // px (preview scale)
   fontFamily: string;
-  textEffect?: CanvaTextEffect;
+  textEffect?: DrixTextEffect;
   uppercase?: boolean;
   color: string;
   bgColor: string;
@@ -792,7 +792,7 @@ export function evaluateSpeedCurve(preset: SpeedCurvePreset | undefined, progres
     case "flash-out":
       return p > 0.82 ? 2.8 : 1.0;
     case "velocity":
-      // Signature CapCut edit velocity ramp: snappy beat burst -> silky 0.4x slow-mo -> beat burst
+      // Signature DRIX edit velocity ramp: snappy beat burst -> silky 0.4x slow-mo -> beat burst
       return p < 0.14 ? 3.2 : p < 0.52 ? 0.42 : p < 0.66 ? 2.6 : p < 0.88 ? 0.48 : 2.8;
     case "slow-mo-smooth":
       return p < 0.15 ? 1.0 - p * 3.5 : p > 0.85 ? 0.475 + (p - 0.85) * 3.5 : 0.475;

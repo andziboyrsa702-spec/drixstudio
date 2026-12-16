@@ -30,11 +30,11 @@ import {
 } from "./types";
 import { getTransitionProgress } from "./timeline-engine";
 import { applyBackgroundRemovalToImageData } from "./background-removal";
-import { drawStyledCanvasText, drawSurfaceTextureOverlay } from "./canva-fonts-textures";
+import { drawStyledCanvasText, drawSurfaceTextureOverlay } from "./drix-fonts-textures";
 import { buildColorWheelFilterCss, LETTERBOX_PRESETS } from "./drix-pro-nle";
 import { drawLiveGraphicTemplate } from "./live-graphic-template";
 import {
-  CAPCUT_CAPTION_STYLES,
+  DRIX_CAPTION_STYLES,
   applyCanvasMaskPath,
   connectVoiceEffectChain,
   drawStickerIconToCanvas,
@@ -47,7 +47,7 @@ import {
   evaluateTransitionState,
   getActiveCaptionWordIndex,
   resolveStickerIconKind
-} from "./capcut-engine";
+} from "./drix-engine";
 
 export type RenderableClip = {
   url: string;
@@ -265,7 +265,7 @@ export async function renderSequenceLocally(
 
   const drawFrame = () => {
     ctx.save();
-    // 1. Canvas Backdrop (Black / Solid Color / Gradient / Studio Photo / CapCut Blur Fill)
+    // 1. Canvas Backdrop (Black / Solid Color / Gradient / Studio Photo / DRIX Blur Fill)
     if (canvasBackdrop?.mode === "photo" && backdropPhotoImg) {
       const ratio = Math.max(width / backdropPhotoImg.naturalWidth, height / backdropPhotoImg.naturalHeight);
       const bw = backdropPhotoImg.naturalWidth * ratio;
@@ -289,7 +289,7 @@ export async function renderSequenceLocally(
       const vw = videoEl.videoWidth || width;
       const vh = videoEl.videoHeight || height;
 
-      // CapCut Blur Fill Background Layer
+      // DRIX Blur Fill Background Layer
       if (canvasBackdrop?.mode === "blur") {
         ctx.save();
         const coverScale = Math.max(width / vw, height / vh) * 1.08;
@@ -491,7 +491,7 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Procedural Canva / Adobe Surface Texture Overlay
+    // Procedural DRIX Surface Texture Overlay
     if (canvasBackdrop?.texture && canvasBackdrop.texture !== "none") {
       drawSurfaceTextureOverlay(ctx, canvasBackdrop.texture, width, height, canvasBackdrop.textureOpacity ?? 28, canvasBackdrop.color || "#f59e0b");
     }
@@ -519,11 +519,11 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Burned-in Synchronized Captions, Canva Shapes & Rich Text Layers
+    // Burned-in Synchronized Captions, DRIX Shapes & Rich Text Layers
     const currentSeqSec =
       seqElapsedBase + Math.max(0, (videoEl.currentTime - activeClip.trimStart) / (activeClip.speed || 1));
 
-    // Canva-style Graphic Elements (Badges, Lower-Third Bars, Frames, Dividers)
+    // DRIX-style Graphic Elements (Badges, Lower-Third Bars, Frames, Dividers)
     for (const shape of canvasShapes) {
       if (currentSeqSec < shape.startTime || currentSeqSec > shape.endTime) continue;
       ctx.save();
@@ -554,7 +554,7 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Video Template Overlays (100+ Canva / Adobe Broadcast & Video Templates baked into export!)
+    // Video Template Overlays (100+ DRIX Broadcast & Video Templates baked into export!)
     for (const tplItem of templateOverlays) {
       if (currentSeqSec < tplItem.startTime || currentSeqSec > tplItem.endTime) continue;
       ctx.save();
@@ -735,7 +735,7 @@ export async function renderSequenceLocally(
     const cue = captions.find(c => currentSeqSec >= c.start && currentSeqSec <= c.end);
     if (cue && cue.text.trim()) {
       const styleDef =
-        CAPCUT_CAPTION_STYLES.find(s => s.id === captionStyle.preset) ?? CAPCUT_CAPTION_STYLES[0];
+        DRIX_CAPTION_STYLES.find(s => s.id === captionStyle.preset) ?? DRIX_CAPTION_STYLES[0];
       const useKaraoke = captionStyle.karaokeWordHighlight ?? styleDef.karaoke;
       const highlightColor = captionStyle.highlightColor || styleDef.highlightColor;
       ctx.save();

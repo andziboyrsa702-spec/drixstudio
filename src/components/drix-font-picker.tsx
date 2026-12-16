@@ -3,24 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import {
-  CANVA_FONT_CATEGORIES,
-  CANVA_FONTS,
-  ensureCanvaFontLoaded,
-  fontStackForCanvaFont,
-  subscribeCanvaFonts,
-  type CanvaFontCategory
-} from "@/lib/canva-fonts-textures";
+  DRIX_FONT_CATEGORIES,
+  DRIX_FONTS,
+  ensureDRIXFontLoaded,
+  fontStackForDRIXFont,
+  subscribeDRIXFonts,
+  type DRIXFontCategory
+} from "@/lib/drix-fonts-textures";
 
-type CanvaFontPickerProps = {
+type DrixFontPickerProps = {
   value: string;
   onChange: (fontStack: string) => void;
   compact?: boolean;
 };
 
-export function CanvaFontPicker({ value, onChange, compact = false }: CanvaFontPickerProps) {
+export function DrixFontPicker({ value, onChange, compact = false }: DrixFontPickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [cat, setCat] = useState<"All" | CanvaFontCategory>("All");
+  const [cat, setCat] = useState<"All" | DRIXFontCategory>("All");
   const [, setFontTick] = useState(0);
 
   const activeName = useMemo(() => {
@@ -30,7 +30,7 @@ export function CanvaFontPicker({ value, onChange, compact = false }: CanvaFontP
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return CANVA_FONTS.filter(f => {
+    return DRIX_FONTS.filter(f => {
       if (cat !== "All" && f.category !== cat) return false;
       if (!q) return true;
       return f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q);
@@ -39,15 +39,15 @@ export function CanvaFontPicker({ value, onChange, compact = false }: CanvaFontP
 
   // Ensure the active selected font is loaded immediately
   useEffect(() => {
-    if (value) ensureCanvaFontLoaded(value);
+    if (value) ensureDRIXFontLoaded(value);
   }, [value]);
 
   // Preload visible fonts when the picker opens or category/search changes so previews render consistently
   useEffect(() => {
     if (!open) return;
-    const unsubscribe = subscribeCanvaFonts(() => setFontTick(t => t + 1));
+    const unsubscribe = subscribeDRIXFonts(() => setFontTick(t => t + 1));
     for (const font of filtered.slice(0, 32)) {
-      ensureCanvaFontLoaded(fontStackForCanvaFont(font));
+      ensureDRIXFontLoaded(fontStackForDRIXFont(font));
     }
     return unsubscribe;
   }, [open, filtered]);
@@ -65,7 +65,7 @@ export function CanvaFontPicker({ value, onChange, compact = false }: CanvaFontP
           {activeName}
         </span>
         <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-[#838d9e]">
-          <span>{CANVA_FONTS.length}</span>
+          <span>{DRIX_FONTS.length}</span>
           <ChevronDown className="h-3 w-3" />
         </span>
       </button>
@@ -82,7 +82,7 @@ export function CanvaFontPicker({ value, onChange, compact = false }: CanvaFontP
             />
           </div>
           <div className="flex flex-wrap gap-1">
-            {(["All", ...CANVA_FONT_CATEGORIES] as const).map(c => (
+            {(["All", ...DRIX_FONT_CATEGORIES] as const).map(c => (
               <button
                 key={c}
                 type="button"
@@ -97,15 +97,15 @@ export function CanvaFontPicker({ value, onChange, compact = false }: CanvaFontP
           </div>
           <div className="max-h-52 space-y-0.5 overflow-y-auto pr-1">
             {filtered.map(font => {
-              const stack = fontStackForCanvaFont(font);
+              const stack = fontStackForDRIXFont(font);
               const isSelected = activeName.toLowerCase() === font.name.toLowerCase();
               return (
                 <button
                   key={font.id}
                   type="button"
-                  onMouseEnter={() => ensureCanvaFontLoaded(stack)}
+                  onMouseEnter={() => ensureDRIXFontLoaded(stack)}
                   onClick={() => {
-                    ensureCanvaFontLoaded(stack);
+                    ensureDRIXFontLoaded(stack);
                     onChange(stack);
                     setOpen(false);
                   }}
