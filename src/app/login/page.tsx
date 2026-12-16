@@ -46,7 +46,7 @@ export default async function LoginPage({ searchParams }: Props) {
           </div>
 
           <p className="mt-6 text-center text-[12px] text-[#5e5e5e]">
-            Private workspace authenticated via Supabase.
+            Private production workspace powered by DRIX STUDIO Cloud.
           </p>
         </div>
       </main>

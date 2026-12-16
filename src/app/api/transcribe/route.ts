@@ -46,7 +46,7 @@ export async function POST(request: Request) {
 
   if (!groqKey) {
     return NextResponse.json(
-      { error: "Groq transcription is not configured. Add GROQ_API_KEY to your server environment.", missingCredentials: ["GROQ_API_KEY"] },
+      { error: "DRIX STUDIO Speech-to-Text is not configured on this server." },
       { status: 503 }
     );
   }
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
     const blob = await mediaRes.blob();
     if (blob.size > 100 * 1024 * 1024) {
       await releaseReservation();
-      return NextResponse.json({ error: "Groq Whisper accepts files up to 100 MB. Compress or split this media and try again." }, { status: 413 });
+      return NextResponse.json({ error: "DRIX STUDIO Speech-to-Text accepts files up to 100 MB. Compress or split this media and try again." }, { status: 413 });
     }
     const form = new FormData();
     form.append("file", blob, asset.original_filename || "audio.mp4");
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
     if (!groqRes.ok) {
       const detail = (await groqRes.text()).slice(0, 300);
       await releaseReservation();
-      return NextResponse.json({ error: `Groq transcription error: ${detail}` }, { status: 502 });
+      return NextResponse.json({ error: `DRIX STUDIO Speech-to-Text error: ${detail}` }, { status: 502 });
     }
     const groqJson = await groqRes.json() as {
       segments?: Array<{ start: number; end: number; text: string }>;

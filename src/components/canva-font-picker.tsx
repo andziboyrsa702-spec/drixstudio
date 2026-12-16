@@ -60,7 +60,7 @@ export function CanvaFontPicker({ value, onChange, compact = false }: CanvaFontP
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search 112 Canva & Adobe fonts…"
+              placeholder="Search 112 DRIX Studio fonts…"
               className="h-7 w-full rounded border border-[#2c3442] bg-[#0a0d12] pl-7 pr-2 text-[11px] text-white"
             />
           </div>

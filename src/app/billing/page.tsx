@@ -119,13 +119,13 @@ export default async function BillingPage() {
                 DRIX STUDIO Subscription Tiers
               </h2>
               <p className="text-[11.5px] text-[#7a7a7a]">
-                Managed via central entitlement definitions (`src/lib/entitlements.ts`)
+                Managed via DRIX STUDIO workspace plans and studio entitlements
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#222834] px-2.5 py-1 font-mono text-[10px] text-[#9a9a9a]">
               <CreditCard className="h-3.5 w-3.5 text-[#f2f2f2]" />
               {stripeConfigured
-                ? "STRIPE BILLING CONFIGURED"
+                ? "DRIX STUDIO BILLING ACTIVE"
                 : "BILLING SETUP INCOMPLETE"}
             </span>
             <div className="flex flex-wrap items-center gap-2">

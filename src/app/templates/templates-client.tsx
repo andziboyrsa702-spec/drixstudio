@@ -356,7 +356,7 @@ export function TemplatesClient() {
             Editable live templates — design on canvas, push straight to Live Studio
           </h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#96a0b0]">
-            Hover any broadcast template to preview live motion, customize layers directly on a 1920×1080 canvas like Canva or Adobe Essential Graphics, export transparent 1080p PNGs, or send directly on air.
+            Hover any broadcast template to preview live motion, customize layers directly on a 1920×1080 DRIX STUDIO canvas, export transparent 1080p PNGs, or send directly on air.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

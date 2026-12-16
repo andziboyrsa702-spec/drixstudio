@@ -232,11 +232,40 @@ export type ClipChromaKey = {
   spillSuppression?: number; // 0..1
 };
 
+export type KeyframeEasing = "linear" | "ease-in" | "ease-out" | "ease-in-out";
+
+export type KeyframePoint = {
+  id: string;
+  /** Time offset in seconds from the start of the clip on the timeline */
+  time: number;
+  scale: number;
+  x: number;
+  y: number;
+  rotation: number;
+  opacity: number;
+  easing: KeyframeEasing;
+};
+
 export type ClipKeyframes = {
   enabled: boolean;
   endScale: number;
   endX: number;
   endY: number;
+  points?: KeyframePoint[];
+};
+
+export type ClipCrop = {
+  top: number;    // 0..45 %
+  right: number;  // 0..45 %
+  bottom: number; // 0..45 %
+  left: number;   // 0..45 %
+};
+
+export const DEFAULT_CLIP_CROP: ClipCrop = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0
 };
 
 export type TimelineVersionSnapshot = {
@@ -367,7 +396,9 @@ export type ClipEffects = {
   grain: number;      // 0..100
   glow: number;       // 0..100
   chromatic: number;  // 0..100
-  skinSmooth?: number; // 0..100 beauty retouch
+  clarity?: number;   // 0..100 crisp contrast micro-boost
+  fade?: number;      // 0..100 matte cinema black lift
+  skinSmooth?: number; // 0..100 portrait retouch
   filterIntensity?: number; // 0..100
   motion?: ClipEffectMotion;
   preset: string;
@@ -379,6 +410,8 @@ export const DEFAULT_CLIP_EFFECTS: ClipEffects = {
   grain: 0,
   glow: 0,
   chromatic: 0,
+  clarity: 0,
+  fade: 0,
   skinSmooth: 0,
   filterIntensity: 100,
   motion: "none",
@@ -501,6 +534,7 @@ export type SavedTimelineItem = {
   transitionDuration?: number;
   animation?: Partial<ClipAnimation>;
   mask?: Partial<ClipMask>;
+  crop?: Partial<ClipCrop>;
   transform?: Partial<ClipTransform>;
   chromaKey?: Partial<ClipChromaKey>;
   keyframes?: Partial<ClipKeyframes>;
@@ -606,18 +640,20 @@ export function evaluateSpeedCurve(preset: SpeedCurvePreset | undefined, progres
 export function buildVideoFilterCss(grade: ClipColorGrade, effects?: ClipEffects): string {
   const intensity = Math.max(0, Math.min(1, (effects?.filterIntensity ?? 100) / 100));
   const skinSoft = effects?.skinSmooth ? Math.max(0, Math.min(1, effects.skinSmooth / 100)) : 0;
+  const clarity = effects?.clarity ? Math.max(0, Math.min(1, effects.clarity / 100)) : 0;
+  const fade = effects?.fade ? Math.max(0, Math.min(1, effects.fade / 100)) : 0;
   const glowBoost = effects?.glow ? effects.glow * 0.0025 : 0;
   const brightness = Math.max(
     0.2,
-    1 + ((grade.exposure / 100 + grade.highlights * 0.0015 + grade.shadows * 0.0015) * intensity) + glowBoost + skinSoft * 0.06
+    1 + ((grade.exposure / 100 + grade.highlights * 0.0015 + grade.shadows * 0.0015) * intensity) + glowBoost + skinSoft * 0.06 + fade * 0.08
   );
   const contrast = Math.max(
     0.2,
-    1 + (grade.contrast / 100) * intensity + (effects?.glow ? effects.glow * 0.0015 : 0) - skinSoft * 0.08
+    1 + (grade.contrast / 100) * intensity + (effects?.glow ? effects.glow * 0.0015 : 0) - skinSoft * 0.08 + clarity * 0.22 - fade * 0.2
   );
   const saturate = Math.max(
     0,
-    1 + (grade.saturation / 100) * intensity + (effects?.chromatic ? effects.chromatic * 0.004 : 0) + skinSoft * 0.05
+    1 + (grade.saturation / 100) * intensity + (effects?.chromatic ? effects.chromatic * 0.004 : 0) + skinSoft * 0.05 + clarity * 0.1 - fade * 0.18
   );
   const sepia = grade.temperature > 0 ? Math.min(0.45, (grade.temperature / 100) * 0.4 * intensity) : 0;
   const hueRotate = ((grade.temperature < 0 ? grade.temperature * 0.25 : 0) + grade.tint * 0.35) * intensity;

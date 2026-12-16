@@ -194,7 +194,7 @@ export const CANVA_TEXT_EFFECTS: Array<{ id: CanvaTextEffect; label: string; des
   { id: "none", label: "Clean", desc: "Pure crisp typography" },
   { id: "lift", label: "Lift", desc: "Soft floating shadow" },
   { id: "shadow", label: "Drop Shadow", desc: "Directional studio shadow" },
-  { id: "hollow", label: "Hollow", desc: "Canva outlined strokes only" },
+  { id: "hollow", label: "Hollow", desc: "Crisp outlined strokes only" },
   { id: "splice", label: "Splice", desc: "Outline + offset color fill" },
   { id: "echo", label: "Echo", desc: "Layered triple trail" },
   { id: "glitch", label: "Glitch RGB", desc: "Cyan & crimson offset" },

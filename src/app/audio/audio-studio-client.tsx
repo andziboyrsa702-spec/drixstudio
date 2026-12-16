@@ -2197,7 +2197,7 @@ export function AudioStudioClient({
     const projectId =
       initialProjectId ?? assets.find(a => a.id === selectedAssetId)?.project_id ?? assets[0]?.project_id;
     if (!projectId || tracks.length === 0) {
-      setStatus("Select a project asset first to save master WAV back to your Supabase project.");
+      setStatus("Select a project asset first to save master WAV back to your DRIX STUDIO project.");
       return;
     }
     setSavingToProject(true);
@@ -2225,7 +2225,7 @@ export function AudioStudioClient({
         metadata: { folder: "Mastered Audio", sampleRate: exportSampleRate, bitDepth: exportBitDepth }
       });
       if (dbErr) throw new Error(dbErr.message);
-      setStatus(`Saved ${filename} to Supabase Project Media Library.`);
+      setStatus(`Saved ${filename} to DRIX STUDIO Media Library.`);
     } catch (err) {
       setStatus(`Save failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {

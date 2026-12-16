@@ -51,7 +51,7 @@ export function RemoteMusicianMonitor({ onLocalMix }: Props) {
   }, [supabase]);
 
   useEffect(() => {
-    if (!supabase) { setStatus("Supabase is not configured in this build."); return; }
+    if (!supabase) { setStatus("DRIX STUDIO Cloud sync is not configured in this build."); return; }
     let alive = true;
     void supabase.auth.getUser().then(({ data, error }) => {
       if (!alive) return;

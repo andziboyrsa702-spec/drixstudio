@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   const context = typeof body.context === "string" ? body.context.trim() : "";
   const preferredProvider = body.provider === "groq" || body.provider === "gemini" ? body.provider : "auto";
 
-  if (!TASKS.has(task)) return NextResponse.json({ error: "Unsupported DRIX AI task." }, { status: 400 });
+  if (!TASKS.has(task)) return NextResponse.json({ error: "Unsupported DRIX STUDIO task." }, { status: 400 });
   if (!prompt || prompt.length > 12000 || context.length > 12000) {
     return NextResponse.json({ error: "Prompt is required and prompt/context must each be 12,000 characters or fewer." }, { status: 400 });
   }
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({
-      error: error instanceof Error ? error.message : "DRIX AI request failed."
+      error: error instanceof Error ? error.message : "DRIX STUDIO request failed."
     }, { status: 502 });
   }
 }

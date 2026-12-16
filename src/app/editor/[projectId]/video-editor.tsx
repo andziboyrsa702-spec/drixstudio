@@ -61,7 +61,8 @@ import {
   CapCutClipControls,
   CapCutEffectsFiltersBin,
   CapCutStickersSfxBin,
-  CapCutTransitionsBin
+  CapCutTransitionsBin,
+  DrixAudioMixerPanel
 } from "@/components/capcut-panels";
 import { CanvaFontPicker } from "@/components/canva-font-picker";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
@@ -87,6 +88,7 @@ import {
   DEFAULT_CHROMA_KEY,
   DEFAULT_CLIP_ANIMATION,
   DEFAULT_CLIP_AUDIO,
+  DEFAULT_CLIP_CROP,
   DEFAULT_CLIP_EFFECTS,
   DEFAULT_CLIP_MASK,
   DEFAULT_COLOR_GRADE,
@@ -103,10 +105,13 @@ import {
   type ClipAudioSettings,
   type ClipChromaKey,
   type ClipColorGrade,
+  type ClipCrop,
   type ClipEffects,
   type ClipKeyframes,
   type ClipMask,
   type ClipTransform,
+  type KeyframeEasing,
+  type KeyframePoint,
   type OverlayLayer,
   type ProjectSpecs,
   type SavedTimelineItem,
@@ -128,9 +133,11 @@ import {
   detectAudioBeatsFromSamples,
   evaluateClipAnimationState,
   evaluateEffectMotion,
+  evaluateKeyframeTrack,
   evaluateTransitionState,
   generateCapCutSfxWav,
   getActiveCaptionWordIndex,
+  getCropClipPathCss,
   getMaskClipPathCss,
   splitCaptionsIntoViralChunks,
   type CapCutSfxId,
@@ -177,6 +184,7 @@ type TimelineClip = {
   transitionDuration: number;
   animation: ClipAnimation;
   mask: ClipMask;
+  crop: ClipCrop;
   transform: ClipTransform;
   chromaKey: ClipChromaKey;
   keyframes: ClipKeyframes;
@@ -318,8 +326,6 @@ export function VideoEditor({
   const [sceneScanBusy, setSceneScanBusy] = useState(false);
   const [sceneScanError, setSceneScanError] = useState("");
   const [intelligenceReport, setIntelligenceReport] = useState<IntelligenceReport | null>(null);
-  const [aiSceneSummary, setAiSceneSummary] = useState("");
-  const [aiSceneBusy, setAiSceneBusy] = useState(false);
   const [reframeTarget, setReframeTarget] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(projectSpecs.aspectRatio);
   const [safeGuides, setSafeGuides] = useState(false);
@@ -410,6 +416,7 @@ export function VideoEditor({
           transitionDuration: item.transitionDuration ?? 0.6,
           animation: { ...DEFAULT_CLIP_ANIMATION, ...(item.animation ?? {}) },
           mask: { ...DEFAULT_CLIP_MASK, ...(item.mask ?? {}) },
+          crop: { ...DEFAULT_CLIP_CROP, ...(item.crop ?? {}) },
           transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
           chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
           keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
@@ -944,6 +951,7 @@ export function VideoEditor({
       transitionDuration: 0.6,
       animation: { ...DEFAULT_CLIP_ANIMATION },
       mask: { ...DEFAULT_CLIP_MASK },
+      crop: { ...DEFAULT_CLIP_CROP },
       transform: { ...DEFAULT_TRANSFORM },
       chromaKey: { ...DEFAULT_CHROMA_KEY },
       keyframes: { ...DEFAULT_KEYFRAMES },
@@ -952,6 +960,83 @@ export function VideoEditor({
       audio: { ...DEFAULT_CLIP_AUDIO }
     };
     commit([...clips, clip], clip.id, `Added ${asset.name} to ${targetTrack}`);
+  }
+
+  async function addPipOverlayClip(asset: EditorAsset) {
+    if (!asset.url || trackState.v2Locked) return;
+    const probedDuration = await probeVideoDuration(asset.url);
+    const clip: TimelineClip = {
+      id: crypto.randomUUID(),
+      assetId: asset.id,
+      trackId: "V2",
+      startTime: Number(sequenceTime.toFixed(2)),
+      name: `${asset.name} (PIP)`,
+      url: asset.url,
+      trimStart: 0,
+      trimEnd: probedDuration > 0 ? Number(probedDuration.toFixed(2)) : 0,
+      duration: probedDuration,
+      speed: 1,
+      speedCurve: "normal",
+      reversed: false,
+      transitionIn: "zoom-in",
+      transitionDuration: 0.35,
+      animation: { ...DEFAULT_CLIP_ANIMATION, in: "zoom-in", inDuration: 0.35 },
+      mask: { ...DEFAULT_CLIP_MASK, kind: "rectangle", scale: 95, feather: 12 },
+      crop: { ...DEFAULT_CLIP_CROP },
+      transform: { ...DEFAULT_TRANSFORM, scale: 38, x: 28, y: 24 },
+      chromaKey: { ...DEFAULT_CHROMA_KEY },
+      keyframes: { ...DEFAULT_KEYFRAMES },
+      color: { ...DEFAULT_COLOR_GRADE },
+      effects: { ...DEFAULT_CLIP_EFFECTS },
+      audio: { ...DEFAULT_CLIP_AUDIO, muted: true }
+    };
+    commit([...clips, clip], clip.id, `Added Picture-in-Picture overlay "${asset.name}" on V2`);
+  }
+
+  function handleAddKeyframeAtPlayhead(easing: KeyframeEasing) {
+    if (!selected) return;
+    const elapsed = Math.max(0, Number(((clipTime - selected.trimStart) / (selected.speed || 1)).toFixed(2)));
+    const existing = (selected.keyframes.points ?? []).slice();
+    const nearIdx = existing.findIndex(pt => Math.abs(pt.time - elapsed) <= 0.08);
+    const point: KeyframePoint = {
+      id: nearIdx >= 0 ? existing[nearIdx].id : crypto.randomUUID(),
+      time: elapsed,
+      scale: selected.transform.scale,
+      x: selected.transform.x,
+      y: selected.transform.y,
+      rotation: selected.transform.rotation,
+      opacity: selected.transform.opacity,
+      easing
+    };
+    if (nearIdx >= 0) existing[nearIdx] = point;
+    else existing.push(point);
+    existing.sort((a, b) => a.time - b.time);
+    updateSelectedClip({
+      keyframes: { ...selected.keyframes, enabled: true, points: existing }
+    });
+    setStatus(`Stamped keyframe at ${elapsed.toFixed(2)}s (${existing.length} total)`);
+  }
+
+  function handleDeleteKeyframe(id: string) {
+    if (!selected) return;
+    const nextPts = (selected.keyframes.points ?? []).filter(pt => pt.id !== id);
+    updateSelectedClip({
+      keyframes: { ...selected.keyframes, enabled: nextPts.length > 0, points: nextPts }
+    });
+    setStatus("Removed keyframe");
+  }
+
+  function handleClearKeyframes() {
+    if (!selected) return;
+    updateSelectedClip({
+      keyframes: { ...DEFAULT_KEYFRAMES, enabled: false, points: [] }
+    });
+    setStatus("Cleared all clip keyframes");
+  }
+
+  function handleSeekToClipOffset(offsetSec: number) {
+    if (!selected) return;
+    seekToSequenceTime(selected.startTime + Math.max(0, offsetSec));
   }
 
   function addBuiltInSfx(kind: BuiltinSfxKind) {
@@ -1047,7 +1132,7 @@ export function VideoEditor({
     };
     setMusicTracks(prev => [...prev, track]);
     setDirty(true);
-    setStatus(`Added CapCut SFX "${label}" at ${formatTimecode(sequenceTime, fps)}`);
+    setStatus(`Added DRIX Sound FX "${label}" at ${formatTimecode(sequenceTime, fps)}`);
   }
 
   function handleApplyTransitionToAll(kind: TransitionKind, duration: number) {
@@ -1186,7 +1271,7 @@ export function VideoEditor({
       transitionIn: selected.transitionIn === "none" ? "dip-to-white" : selected.transitionIn,
       transitionDuration: 0.3
     });
-    setStatus(`Applied CapCut Auto Velocity speed ramp to ${selected.name}`);
+    setStatus(`Applied DRIX Velocity speed ramp to ${selected.name}`);
   }
 
   function handleAutoCutout() {
@@ -1226,7 +1311,7 @@ export function VideoEditor({
         scale: idx % 2 === 0 ? 100 : 112
       }
     }));
-    commit(next, selectedId, `Applied CapCut Auto Dynamic Zoom across ${clips.length} clip(s)`);
+    commit(next, selectedId, `Applied DRIX Dynamic Zoom across ${clips.length} clip(s)`);
   }
 
   function handleAutoVoiceEnhance() {
@@ -1249,7 +1334,7 @@ export function VideoEditor({
     setCaptions(chunked);
     setCaptionStyle(s => ({ ...s, preset: "hormozi-pop", karaokeWordHighlight: true, uppercase: true }));
     setDirty(true);
-    setStatus(`Split captions into ${chunked.length} viral 3-word CapCut cues`);
+    setStatus(`Split captions into ${chunked.length} DRIX 3-word punch cues`);
   }
 
   function handleAutoViralEdit() {
@@ -1285,7 +1370,7 @@ export function VideoEditor({
       setCaptions(splitCaptionsIntoViralChunks(captions, 3));
     }
     setCaptionStyle(s => ({ ...s, preset: "hormozi-pop", karaokeWordHighlight: true, uppercase: true }));
-    commit(next, selectedId, "Applied 1-Click Auto Viral Edit (Color + Dynamic Zoom + Transitions + Studio Voice + Viral Captions)");
+    commit(next, selectedId, "Applied 1-Click DRIX Studio Polish (Color + Dynamic Zoom + Transitions + Studio Voice + Bold Captions)");
   }
 
   function addPresetTextLayer(preset: {
@@ -1554,37 +1639,7 @@ export function VideoEditor({
         }]
       });
       setIntelligenceReport(report);
-      setAiSceneBusy(true);
-      try {
-        const aiResponse = await fetch("/api/ai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            task: "scene-understanding",
-            prompt: "Interpret these measured video-analysis results for an editor. Give a concise report with (1) what the measurements support, (2) what an editor should inspect next, and (3) what cannot be concluded without visual frame recognition. Do not invent objects, people, actions, locations, mood or story.\n\n" + JSON.stringify({
-              clip: selected.name,
-              durationSeconds: Math.max(0, (selected.trimEnd - selected.trimStart) / (selected.speed || 1)),
-              candidateCutTimesSeconds: result.cuts,
-              sampledFrames: result.samples.slice(0, 24).map(frame => ({
-                time: Number(frame.time.toFixed(2)),
-                meanLuma: Number(frame.meanLuma.toFixed(3)),
-                contrast: Number(frame.contrast.toFixed(3)),
-                clippedPercent: Number(frame.clippedPercent.toFixed(2)),
-                sceneChange: Number(frame.sceneChange.toFixed(3))
-              })),
-              localFindings: report.findings.map(finding => finding.title)
-            })
-          })
-        });
-        const aiData = await aiResponse.json();
-        if (!aiResponse.ok) throw new Error(aiData.error || "AI interpretation unavailable.");
-        setAiSceneSummary(`${aiData.provider} · ${aiData.model}\n${aiData.text}`);
-      } catch (aiError) {
-        setAiSceneSummary(aiError instanceof Error ? aiError.message : "AI interpretation unavailable. Local analysis is still available.");
-      } finally {
-        setAiSceneBusy(false);
-      }
-      setStatus(`Scene analysis complete · ${result.cuts.length} candidate cuts · DRIX AI review ready`);
+      setStatus(`DRIX Scene Scan complete · ${result.cuts.length} candidate cuts found`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Scene analysis failed.";
       setSceneScanError(message);
@@ -1921,6 +1976,7 @@ export function VideoEditor({
           transitionDuration: 0.6,
           animation: { ...DEFAULT_CLIP_ANIMATION },
           mask: { ...DEFAULT_CLIP_MASK },
+          crop: { ...DEFAULT_CLIP_CROP },
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
@@ -2127,6 +2183,7 @@ export function VideoEditor({
         transitionDuration: clip.transitionDuration,
         animation: clip.animation,
         mask: clip.mask,
+        crop: clip.crop,
         transform: clip.transform,
         chromaKey: clip.chromaKey,
         keyframes: clip.keyframes,
@@ -2256,6 +2313,7 @@ export function VideoEditor({
           transitionDuration: c.transitionDuration,
           animation: c.animation,
           mask: c.mask,
+          crop: c.crop,
           transform: c.transform,
           chromaKey: c.chromaKey,
           keyframes: c.keyframes,
@@ -2393,6 +2451,7 @@ export function VideoEditor({
           transitionDuration: 0.6,
           animation: { ...DEFAULT_CLIP_ANIMATION },
           mask: { ...DEFAULT_CLIP_MASK },
+          crop: { ...DEFAULT_CLIP_CROP },
           transform: { ...DEFAULT_TRANSFORM },
           chromaKey: { ...DEFAULT_CHROMA_KEY },
           keyframes: { ...DEFAULT_KEYFRAMES },
@@ -3122,21 +3181,34 @@ export function VideoEditor({
                                 <Film className="h-5 w-5 text-[#5a5a5a]" />
                               </div>
                             )}
-                            <button
-                              type="button"
-                              disabled={!asset.url}
-                              onClick={() =>
-                                asset.type === "video"
-                                  ? void addVideoClip(asset)
-                                  : asset.type === "audio"
-                                    ? addMusicClip(asset)
-                                    : attachLogoOverlay(asset)
-                              }
-                              title="Add to timeline"
-                              className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-[2px] bg-[#2d8cff] text-white opacity-0 transition-opacity group-hover:opacity-100 disabled:opacity-30 cursor-pointer"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
+                            <div className="absolute right-1 top-1 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                              {asset.type === "video" && (
+                                <button
+                                  type="button"
+                                  disabled={!asset.url}
+                                  onClick={() => void addPipOverlayClip(asset)}
+                                  title="Add as Picture-in-Picture overlay on V2"
+                                  className="flex h-5 items-center justify-center rounded-[2px] bg-[#161a22]/90 px-1 font-mono text-[8.5px] font-bold text-[#38bdf8] ring-1 ring-[#38bdf8]/60 hover:bg-[#1f2937] disabled:opacity-30 cursor-pointer"
+                                >
+                                  PIP
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={!asset.url}
+                                onClick={() =>
+                                  asset.type === "video"
+                                    ? void addVideoClip(asset)
+                                    : asset.type === "audio"
+                                      ? addMusicClip(asset)
+                                      : attachLogoOverlay(asset)
+                                }
+                                title="Add to timeline"
+                                className="flex h-5 w-5 items-center justify-center rounded-[2px] bg-[#2d8cff] text-white disabled:opacity-30 cursor-pointer"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
                           </div>
                           <div className="flex items-center justify-between gap-1 bg-[#252525] px-1.5 py-1">
                             <span className="truncate text-[10px] text-[#d6d6d6]" title={asset.name}>
@@ -3288,11 +3360,11 @@ export function VideoEditor({
             </div>
           )}
 
-          {/* CAPCUT / CANVA / ADOBE TEXT & TITLE PRESETS */}
+          {/* DRIX STUDIO TEXT & TITLE PRESETS */}
           {binSection === "text" && (
             <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                <span>Canva &amp; Adobe Title Presets</span>
+                <span>DRIX Title Presets</span>
                 <span className="text-[#3b9bff]">14 Styles</span>
               </div>
               <div className="grid grid-cols-1 gap-1.5">
@@ -3308,12 +3380,12 @@ export function VideoEditor({
                     preset: { text: "WATCH THIS FIRST", style: "title" as const, y: 22, fontSize: 30, fontFamily: "'Anton', sans-serif", textEffect: "glitch" as const, uppercase: true, color: "#FFFFFF", bgColor: "#ED1C2B", bgOpacity: 0, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
                   },
                   {
-                    label: "Canva Splice Headline",
+                    label: "DRIX Splice Headline",
                     sub: "Bebas Neue hollow + offset accent",
                     preset: { text: "STUDIO SECRETS", style: "title" as const, y: 30, fontSize: 32, fontFamily: "'Bebas Neue', sans-serif", textEffect: "splice" as const, uppercase: true, color: "#FFFFFF", bgColor: "#F97316", bgOpacity: 0, strokeColor: "#FFFFFF", strokeWidth: 2, animation: "pop" as const }
                   },
                   {
-                    label: "Hollow Vogue Editorial",
+                    label: "Hollow Editorial Masthead",
                     sub: "Playfair outline magazine masthead",
                     preset: { text: "AUTUMN EDITION", style: "outline" as const, y: 46, fontSize: 32, fontFamily: "'Playfair Display', serif", textEffect: "hollow" as const, uppercase: true, color: "#FFFFFF", bgColor: "#000000", bgOpacity: 0, strokeColor: "#FFFFFF", strokeWidth: 2, animation: "fade" as const }
                   },
@@ -3344,7 +3416,7 @@ export function VideoEditor({
                   },
                   {
                     label: "Highlight Pill Badge",
-                    sub: "High-contrast CapCut yellow pill",
+                    sub: "High-contrast DRIX yellow pill",
                     preset: { text: "KEY TAKEAWAY", style: "pill" as const, y: 78, fontSize: 20, fontFamily: "'Montserrat', sans-serif", textEffect: "none" as const, uppercase: true, color: "#111111", bgColor: "#F5C438", bgOpacity: 96, strokeColor: "#000000", strokeWidth: 0, animation: "pop" as const }
                   },
                   {
@@ -3383,7 +3455,7 @@ export function VideoEditor({
                 ))}
               </div>
               <div className="border-t border-[#262626] pt-2 text-[10px] text-[#757575]">
-                Tip: Open <strong>Graphics</strong> inspector on the right to choose from all 112 Canva &amp; Adobe fonts and 12 text effects.
+                Tip: Open <strong>Graphics</strong> inspector on the right to choose from all 112 DRIX Studio fonts and 12 text effects.
               </div>
             </div>
           )}
@@ -3584,7 +3656,7 @@ export function VideoEditor({
 
               <div className="space-y-1.5 border-t border-[#262626] pt-2.5">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                  Canva Graphic Elements
+                  DRIX Graphic Elements
                 </div>
                 <div className="grid grid-cols-1 gap-1.5">
                   {[
@@ -3826,34 +3898,26 @@ export function VideoEditor({
                 (() => {
                   const clipLen = Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1));
                   const elapsedInClip = Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1));
-                  const p = Math.max(0, Math.min(1, elapsedInClip / clipLen));
                   const transDur = Math.max(0.15, selected.transitionDuration || 0.6);
                   const transP = Math.max(0, Math.min(1, elapsedInClip / transDur));
                   const tr = evaluateTransitionState(selected.transitionIn, transP);
                   const an = evaluateClipAnimationState(selected.animation, elapsedInClip, clipLen);
                   const mot = evaluateEffectMotion(selected.effects.motion, elapsedInClip);
-                  const baseSc = selected.keyframes.enabled
-                    ? selected.transform.scale + (selected.keyframes.endScale - selected.transform.scale) * p
-                    : selected.transform.scale;
-                  const baseTx = selected.keyframes.enabled
-                    ? selected.transform.x + (selected.keyframes.endX - selected.transform.x) * p
-                    : selected.transform.x;
-                  const baseTy = selected.keyframes.enabled
-                    ? selected.transform.y + (selected.keyframes.endY - selected.transform.y) * p
-                    : selected.transform.y;
-                  const sc = baseSc * tr.scale * an.scale * mot.scale;
-                  const tx = baseTx + tr.translateXPct + an.translateXPct + mot.dxPct;
-                  const ty = baseTy + tr.translateYPct + an.translateYPct + mot.dyPct;
-                  const rot = (selected.transform.rotation || 0) + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
+                  const kfEval = evaluateKeyframeTrack(selected.keyframes, selected.transform, elapsedInClip, clipLen);
+                  const sc = kfEval.scale * tr.scale * an.scale * mot.scale;
+                  const tx = kfEval.x + tr.translateXPct + an.translateXPct + mot.dxPct;
+                  const ty = kfEval.y + tr.translateYPct + an.translateYPct + mot.dyPct;
+                  const rot = kfEval.rotation + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
                   const isVis =
                     sequenceTime >= selected.startTime &&
                     sequenceTime < selected.startTime + clipLen &&
                     (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible);
-                  const effOpacity = (selected.transform.opacity / 100) * tr.opacity * an.opacity;
+                  const effOpacity = (kfEval.opacity / 100) * tr.opacity * an.opacity;
                   const baseFilter = compareGrade ? "none" : buildVideoFilterCss(selected.color, selected.effects);
                   const fullFilter = tr.blurPx > 0.2 ? `${baseFilter === "none" ? "" : `${baseFilter} `}blur(${tr.blurPx.toFixed(1)}px)` : baseFilter;
                   const maskClip = getMaskClipPathCss(selected.mask);
-                  const activeClipPath = tr.clipPathCss || maskClip;
+                  const cropClip = getCropClipPathCss(selected.crop);
+                  const activeClipPath = tr.clipPathCss || maskClip || cropClip;
                   const transformCss = `translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%) scale(${(sc / 100).toFixed(3)}) rotate(${rot.toFixed(2)}deg) scaleX(${selected.transform.flipH ? -1 : 1}) scaleY(${selected.transform.flipV ? -1 : 1})`;
                   const flashAlpha = Math.max(tr.flashAlpha, mot.flashAlpha);
                   const flashColor = tr.flashAlpha >= mot.flashAlpha ? tr.flashColor || "#ffffff" : "#ffffff";
@@ -3936,7 +4000,7 @@ export function VideoEditor({
                     zIndex: clip.trackId === "V1" ? 1 : clip.trackId === "V2" ? 2 : 3,
                     opacity: clip.transform.opacity / 100,
                     filter: buildVideoFilterCss(clip.color, clip.effects),
-                    clipPath: getMaskClipPathCss(clip.mask),
+                    clipPath: getMaskClipPathCss(clip.mask) || getCropClipPathCss(clip.crop),
                     mixBlendMode: (clip.transform.blendMode ?? "normal") as React.CSSProperties["mixBlendMode"],
                     transform: `translate(${clip.transform.x}%, ${clip.transform.y}%) scale(${clip.transform.scale / 100}) rotate(${clip.transform.rotation}deg) scaleX(${clip.transform.flipH ? -1 : 1}) scaleY(${clip.transform.flipV ? -1 : 1})`
                   }}
@@ -4384,7 +4448,7 @@ export function VideoEditor({
                 { id: "overlay", label: "Graphics" },
                 { id: "audio", label: "Audio" },
                 { id: "captions", label: "Captions" },
-                { id: "autocut", label: "Auto AI" },
+                { id: "autocut", label: "Studio Tools" },
                 { id: "pro", label: "Pro Tools" },
                 { id: "deliver", label: "Export" }
               ] as const
@@ -4519,10 +4583,14 @@ export function VideoEditor({
                     </label>
                   </div>
 
-                  {/* CapCut Clip Controls: Reverse, Mirror/Flip V, Blend Mode, 9 Speed Curves, 26 Animations & 8 Masks */}
+                  {/* DRIX Pro Clip Controls: Keyframes, Crop, Speed Ramp Graph, Animations & Masks */}
                   <CapCutClipControls
                     animation={selected.animation}
                     mask={selected.mask}
+                    crop={selected.crop}
+                    keyframes={selected.keyframes}
+                    clipElapsedSec={Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1))}
+                    clipDurationSec={Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1))}
                     blendMode={selected.transform.blendMode}
                     flipH={selected.transform.flipH}
                     flipV={Boolean(selected.transform.flipV)}
@@ -4536,6 +4604,14 @@ export function VideoEditor({
                       updateSelectedClip({ mask: nextMask });
                       setStatus(`Updated video mask: ${nextMask.kind}`);
                     }}
+                    onUpdateCrop={nextCrop => {
+                      updateSelectedClip({ crop: nextCrop });
+                      setStatus("Updated clip crop framing");
+                    }}
+                    onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+                    onDeleteKeyframe={handleDeleteKeyframe}
+                    onClearKeyframes={handleClearKeyframes}
+                    onSeekToClipOffset={handleSeekToClipOffset}
                     onUpdateTransform={patch => {
                       updateSelectedClip({ transform: { ...selected.transform, ...patch } });
                     }}
@@ -5055,8 +5131,30 @@ export function VideoEditor({
             {inspectorTab === "audio" && (
               <div className="space-y-4">
                 <div className="border-b border-[#272e3b] pb-2.5 text-[12.5px] font-medium text-white">
-                  Audio levels
+                  DRIX Studio Audio Mixer
                 </div>
+
+                <DrixAudioMixerPanel
+                  a1Volume={selected?.audio.volume ?? 1}
+                  a1Muted={trackState.a1Muted}
+                  a2Volume={primaryMusic?.volume ?? 0.65}
+                  a2Muted={trackState.a2Muted}
+                  a3Muted={trackState.a3Muted}
+                  masterMuted={masterMuted}
+                  onChangeA1Volume={v => {
+                    if (!selected) return;
+                    updateSelectedClip({ audio: { ...selected.audio, volume: v } });
+                  }}
+                  onToggleA1Mute={() => setTrackState(s => ({ ...s, a1Muted: !s.a1Muted }))}
+                  onChangeA2Volume={v => {
+                    if (!primaryMusic) return;
+                    setMusicTracks(prev => prev.map((m, i) => (i === 0 ? { ...m, volume: v } : m)));
+                    setDirty(true);
+                  }}
+                  onToggleA2Mute={() => setTrackState(s => ({ ...s, a2Muted: !s.a2Muted }))}
+                  onToggleA3Mute={() => setTrackState(s => ({ ...s, a3Muted: !s.a3Muted }))}
+                  onToggleMasterMute={() => setMasterMuted(m => !m)}
+                />
 
                 {selected ? (
                   <div className="space-y-3.5">
@@ -5116,16 +5214,16 @@ export function VideoEditor({
                       </label>
                     </div>
 
-                    {/* CapCut Voice Changer & Auto Voice Enhancer */}
+                    {/* DRIX Studio Voice FX & Noise Reduction */}
                     <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11.5px] font-medium text-white">CapCut Voice Effects</span>
+                        <span className="text-[11.5px] font-medium text-white">DRIX Studio Voice FX</span>
                         <button
                           type="button"
                           onClick={handleAutoVoiceEnhance}
                           className="rounded bg-[#1e4633] px-2 py-0.5 text-[10px] font-medium text-[#86efac] hover:bg-[#255940] cursor-pointer"
                         >
-                          Auto Enhance
+                          Studio Vocal
                         </button>
                       </div>
                       <div className="grid grid-cols-3 gap-1">
@@ -5521,7 +5619,7 @@ export function VideoEditor({
                         className="h-6 w-full rounded-[2px] border border-[#2c2c2c] bg-[#111111] px-2 text-[10.5px] text-[#cfcfcf] focus:border-[#2d8cff] focus:outline-none"
                       />
                       <div className="space-y-1">
-                        <span className="text-[10px] text-[#888888]">Canva &amp; Adobe Font (112)</span>
+                        <span className="text-[10px] text-[#888888]">DRIX Studio Font (112)</span>
                         <CanvaFontPicker
                           compact
                           value={selText.fontFamily}
@@ -5535,7 +5633,7 @@ export function VideoEditor({
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
                         <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
-                          <span>Canva Text Effect</span>
+                          <span>DRIX Text Effect</span>
                           <select
                             value={selText.textEffect ?? "none"}
                             onChange={e => {
@@ -5882,10 +5980,10 @@ export function VideoEditor({
                   ))}
                 </div>
 
-                {/* 10 Viral CapCut Auto-Caption Styles + Karaoke Word Highlight */}
+                {/* 10 Dynamic DRIX Studio Caption Styles + Word Highlight */}
                 <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-white">CapCut Viral Caption Styles</span>
+                    <span className="text-[11px] font-semibold text-white">DRIX Dynamic Caption Styles</span>
                     <span className="font-mono text-[9.5px] text-[#facc15]">{captionStyle.preset}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-1">
@@ -6344,7 +6442,7 @@ export function VideoEditor({
                       Cloud FFmpeg master (H.264 / AAC MP4)
                     </div>
                     <p className="mt-0.5 text-[11px] text-[#757575]">
-                      Background server render saved to private Supabase exports.
+                      Background server render saved to your private DRIX STUDIO Cloud vault.
                     </p>
                   </div>
 
@@ -6410,9 +6508,9 @@ export function VideoEditor({
                 <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-[13px] font-semibold text-white">DRIX Scene Intelligence</h3>
+                      <h3 className="text-[13px] font-semibold text-white">DRIX Scene Cut Scanner</h3>
                       <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
-                        Scans downscaled frames and flags likely hard scene changes. This is local frame analysis, not semantic AI; review every proposed cut.
+                        Scans video frames locally to detect hard camera cuts and luminance transitions so you can split multi-shot footage in one click.
                       </p>
                     </div>
                     <span className="rounded border border-[#38506a] px-1.5 py-0.5 text-[9px] font-mono text-[#8fc4ff]">FRAME ANALYSIS</span>
@@ -6466,26 +6564,18 @@ export function VideoEditor({
                 {intelligenceReport && sceneAnalysisClipId === selected?.id && (
                   <section className="space-y-3 rounded-md border border-[#3b4b61] bg-[#151c27] p-3">
                     <div>
-                      <h3 className="text-[13px] font-semibold text-white">DRIX Editorial Intelligence · 10 systems</h3>
-                      <p className="mt-1 text-[10.5px] leading-relaxed text-[#929cab]">Measured frame findings and capability status. Assistive scores are not a substitute for trained semantic, optical-flow or segmentation models.</p>
+                      <h3 className="text-[13px] font-semibold text-white">DRIX Frame Telemetry &amp; Diagnostics</h3>
+                      <p className="mt-1 text-[10.5px] leading-relaxed text-[#929cab]">Measured luminance, contrast, clipping, and motion stability across sampled frames.</p>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="rounded bg-[#10151c] p-2">
-                        <div className="text-[9px] uppercase text-[#7f8b9d]">Director quality score</div>
+                        <div className="text-[9px] uppercase text-[#7f8b9d]">Technical quality score</div>
                         <div className="mt-1 font-mono text-xl text-white">{intelligenceReport.directorScore}/100</div>
                       </div>
                       <div className="rounded bg-[#10151c] p-2">
                         <div className="text-[9px] uppercase text-[#7f8b9d]">Motion variation</div>
                         <div className="mt-1 text-[12px] font-semibold capitalize text-white">{intelligenceReport.motionProfile.stability}</div>
                       </div>
-                    </div>
-                    <div className="rounded border border-[#303a49] bg-[#10151c] p-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[#aab8ca]">DRIX AI scene review</span>
-                        <span className="text-[9px] text-[#8fa8c6]">{aiSceneBusy ? "Analysing…" : aiSceneSummary ? "Provider response" : "Awaiting review"}</span>
-                      </div>
-                      <p className="mt-1 whitespace-pre-wrap text-[10.5px] leading-relaxed text-[#c2ccda]">{aiSceneSummary || (aiSceneBusy ? "Groq/Gemini is reviewing the measured scene data…" : "Run scene analysis to request an AI interpretation.")}</p>
-                      <p className="mt-1 text-[9px] leading-relaxed text-[#78869a]">AI commentary is based on sampled measurements and cut candidates, not direct semantic recognition of the footage.</p>
                     </div>
                     {intelligenceReport.frameDna && (
                       <div className="grid grid-cols-3 gap-1.5 text-center">
@@ -6625,8 +6715,8 @@ export function VideoEditor({
                 <section className="space-y-2 rounded-md border border-[#303a49] bg-[#171c24] p-3">
                   <h3 className="text-[12px] font-semibold text-white">Professional workflow status</h3>
                   <ul className="space-y-1.5 text-[10.5px] leading-relaxed text-[#aab4c2]">
-                    <li>Available here: multitrack editing, keyframes, LUT import, colour scopes, captions, audio lanes, markers, versions, local rendering and cloud render jobs.</li>
-                    <li>Requires additional native or service integration: hardware-accelerated proxy generation, full multicamera angle switching, semantic AI object tracking, generative video, and shared team review.</li>
+                    <li>Available here: multitrack editing, multi-point keyframes, precision crop, 31 transitions, 26 animations, 8 masks, LUT import, colour scopes, dynamic captions, 4-bus studio audio mixer, markers, versions, local rendering and DRIX Cloud renders.</li>
+                    <li>DRIX Desktop adds local hardware export acceleration, native audio routing, and direct workspace folder sync.</li>
                     <li>Browser scene analysis requires media that permits frame access; cross-origin media without CORS permission cannot be analyzed.</li>
                   </ul>
                 </section>
@@ -7196,11 +7286,24 @@ export function VideoEditor({
                           )}
                         </div>
                       </div>
-                      {/* Bright Edge-to-Edge Filmstrip Frames (26px) */}
+                      {/* Bright Edge-to-Edge Filmstrip Frames + Keyframe Diamond Markers */}
                       <div className="relative flex flex-1 overflow-hidden bg-[#10151b]">
                         {(videoThumbnailCache[`${clip.id}:${clip.trimStart.toFixed(3)}:${clip.trimEnd.toFixed(3)}`] ?? []).map((src, frameIndex) => (
                           <img key={frameIndex} src={src} alt="" draggable={false} className="h-full min-w-0 flex-1 object-cover" />
                         ))}
+                        {(clip.keyframes.points ?? []).map(kfPt => {
+                          const leftPct = Math.max(2, Math.min(98, (kfPt.time / Math.max(0.1, len)) * 100));
+                          return (
+                            <span
+                              key={kfPt.id}
+                              title={`Keyframe @ ${kfPt.time.toFixed(2)}s (${Math.round(kfPt.scale)}%)`}
+                              style={{ left: `${leftPct}%` }}
+                              className="pointer-events-none absolute bottom-1 z-20 -translate-x-1/2 text-[9px] leading-none text-[#facc15] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
+                            >
+                              ◆
+                            </span>
+                          );
+                        })}
                       </div>
                       <div onMouseDown={e => startEdgeDrag(e, clip, "trimStart")} title="Drag to trim In point" data-trim-handle="true" className="absolute inset-y-0 left-0 z-20 w-1.5 cursor-ew-resize bg-white/10 hover:bg-[#3b9bff]" />
                       <div onMouseDown={e => startEdgeDrag(e, clip, "trimEnd")} title="Drag to trim Out point" data-trim-handle="true" className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-ew-resize bg-white/10 hover:bg-[#3b9bff]" />

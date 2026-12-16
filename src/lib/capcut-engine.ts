@@ -16,9 +16,14 @@ import type {
   ClipAnimationIn,
   ClipAnimationOut,
   ClipColorGrade,
+  ClipCrop,
   ClipEffectMotion,
   ClipEffects,
+  ClipKeyframes,
   ClipMask,
+  ClipTransform,
+  KeyframeEasing,
+  KeyframePoint,
   MaskShapeKind,
   SpeedCurvePreset,
   StickerLayer,
@@ -47,7 +52,7 @@ export const CAPCUT_TRANSITIONS: CapCutTransitionDef[] = [
   { id: "none", label: "None (Cut)", short: "CUT", category: "Basic", desc: "Instant hard edit" },
   { id: "cross-dissolve", label: "Mix Dissolve", short: "MIX", category: "Basic", desc: "Smooth frame crossfade" },
   { id: "dip-to-black", label: "Black Fade", short: "BLK", category: "Basic", desc: "Editorial fade through black" },
-  { id: "dip-to-white", label: "White Flash", short: "WHT", category: "Basic", desc: "CapCut punchy white flash" },
+  { id: "dip-to-white", label: "White Flash", short: "WHT", category: "Basic", desc: "Punchy white flash cut" },
   { id: "burn-flash", label: "Light Leak Flash", short: "LEAK", category: "Basic", desc: "Warm golden exposure flash" },
   { id: "film-burn", label: "Film Burn", short: "BURN", category: "Basic", desc: "35mm orange/amber light burn" },
 
@@ -503,7 +508,7 @@ export const CAPCUT_FILTERS: CapCutFilterDef[] = [
 
 export const CAPCUT_SPEED_CURVES: Array<{ id: SpeedCurvePreset; label: string; badge: string }> = [
   { id: "normal", label: "Constant", badge: "1.0×" },
-  { id: "velocity", label: "Velocity", badge: "CapCut Edit" },
+  { id: "velocity", label: "Velocity", badge: "DRIX Ramp" },
   { id: "montage", label: "Montage", badge: "Fast-Slow-Fast" },
   { id: "hero", label: "Hero Moment", badge: "Slow Drop" },
   { id: "bullet", label: "Bullet Time", badge: "Ultra Ramp" },
@@ -678,11 +683,11 @@ export type CapCutCaptionStyleDef = {
 };
 
 export const CAPCUT_CAPTION_STYLES: CapCutCaptionStyleDef[] = [
-  { id: "hormozi-pop", label: "Hormozi Pop", desc: "Viral bold word-pop yellow/green", fontFamily: "'Montserrat', sans-serif", textColor: "#ffffff", highlightColor: "#facc15", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
-  { id: "mrbeast-punch", label: "MrBeast Impact", desc: "Thick outline creator impact", fontFamily: "'Bebas Neue', sans-serif", textColor: "#ffffff", highlightColor: "#38bdf8", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
-  { id: "karaoke-neon", label: "Karaoke Neon", desc: "Glowing neon cyan active word", fontFamily: "'Syne', sans-serif", textColor: "#e2e8f0", highlightColor: "#22d3ee", bgColor: "rgba(9,12,20,0.58)", strokeColor: "#0891b2", uppercase: true, karaoke: true },
-  { id: "highlight-pill", label: "Highlight Pill", desc: "CapCut active word pill badge", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "rgba(0,0,0,0.65)", strokeColor: "transparent", uppercase: false, karaoke: true },
-  { id: "comic-bounce", label: "Comic Pop", desc: "High-energy creator pop yellow", fontFamily: "'Montserrat', sans-serif", textColor: "#fef08a", highlightColor: "#fb7185", bgColor: "transparent", strokeColor: "#111827", uppercase: true, karaoke: true },
+  { id: "hormozi-pop", label: "DRIX Bold Pop", desc: "Bold word-pop yellow/white", fontFamily: "'Montserrat', sans-serif", textColor: "#ffffff", highlightColor: "#facc15", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
+  { id: "mrbeast-punch", label: "DRIX Impact", desc: "Thick outline creator impact", fontFamily: "'Bebas Neue', sans-serif", textColor: "#ffffff", highlightColor: "#38bdf8", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
+  { id: "karaoke-neon", label: "DRIX Neon Glow", desc: "Glowing cyan active word", fontFamily: "'Syne', sans-serif", textColor: "#e2e8f0", highlightColor: "#22d3ee", bgColor: "rgba(9,12,20,0.58)", strokeColor: "#0891b2", uppercase: true, karaoke: true },
+  { id: "highlight-pill", label: "Highlight Pill", desc: "Active word highlight pill", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "rgba(0,0,0,0.65)", strokeColor: "transparent", uppercase: false, karaoke: true },
+  { id: "comic-bounce", label: "Studio Pop", desc: "High-energy creator yellow", fontFamily: "'Montserrat', sans-serif", textColor: "#fef08a", highlightColor: "#fb7185", bgColor: "transparent", strokeColor: "#111827", uppercase: true, karaoke: true },
   { id: "classic-box", label: "Classic Box", desc: "Clean broadcast dark box", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ffffff", bgColor: "rgba(0,0,0,0.82)", strokeColor: "transparent", uppercase: false, karaoke: false },
   { id: "minimal-clean", label: "Minimal Drop", desc: "Subtle shadow sans captions", fontFamily: "'Space Grotesk', sans-serif", textColor: "#ffffff", highlightColor: "#93c5fd", bgColor: "transparent", strokeColor: "rgba(0,0,0,0.85)", uppercase: false, karaoke: true },
   { id: "netflix-sub", label: "Cinema Sub", desc: "Film subtitle soft yellow", fontFamily: "'Inter', sans-serif", textColor: "#f8fafc", highlightColor: "#fde047", bgColor: "transparent", strokeColor: "#000000", uppercase: false, karaoke: false },
@@ -1276,4 +1281,137 @@ export function analyzeAutoReframeFromPixels(
   const xPct = Math.max(-28, Math.min(28, Math.round((0.5 - centerX) * 65)));
   const yPct = Math.max(-18, Math.min(18, Math.round((0.5 - centerY) * 45)));
   return { xPct, yPct, recommendedScale: 132 };
+}
+
+// ── 11. DRIX PRO MULTI-POINT KEYFRAME ENGINE + CROP + SPEED GRAPH ──────────
+function applyEasing(easing: KeyframeEasing | undefined, t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  switch (easing) {
+    case "ease-in":
+      return x * x * x;
+    case "ease-out":
+      return 1 - Math.pow(1 - x, 3);
+    case "ease-in-out":
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    default:
+      return x;
+  }
+}
+
+export type EvaluatedKeyframeTransform = {
+  scale: number;
+  x: number;
+  y: number;
+  rotation: number;
+  opacity: number;
+};
+
+/** Evaluates multi-point timed keyframes (with easing) or legacy Start->End keyframes smoothly. */
+export function evaluateKeyframeTrack(
+  keyframes: ClipKeyframes | undefined,
+  base: ClipTransform,
+  elapsedSec: number,
+  clipDurationSec: number
+): EvaluatedKeyframeTransform {
+  const fallback: EvaluatedKeyframeTransform = {
+    scale: base.scale ?? 100,
+    x: base.x ?? 0,
+    y: base.y ?? 0,
+    rotation: base.rotation ?? 0,
+    opacity: base.opacity ?? 100
+  };
+  if (!keyframes?.enabled) return fallback;
+
+  const pts = (keyframes.points ?? []).slice().sort((a, b) => a.time - b.time);
+  if (pts.length >= 2) {
+    if (elapsedSec <= pts[0].time) {
+      const first = pts[0];
+      return { scale: first.scale, x: first.x, y: first.y, rotation: first.rotation, opacity: first.opacity };
+    }
+    const last = pts[pts.length - 1];
+    if (elapsedSec >= last.time) {
+      return { scale: last.scale, x: last.x, y: last.y, rotation: last.rotation, opacity: last.opacity };
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a: KeyframePoint = pts[i];
+      const b: KeyframePoint = pts[i + 1];
+      if (elapsedSec >= a.time && elapsedSec <= b.time) {
+        const span = Math.max(0.001, b.time - a.time);
+        const k = applyEasing(b.easing, (elapsedSec - a.time) / span);
+        return {
+          scale: a.scale + (b.scale - a.scale) * k,
+          x: a.x + (b.x - a.x) * k,
+          y: a.y + (b.y - a.y) * k,
+          rotation: a.rotation + (b.rotation - a.rotation) * k,
+          opacity: a.opacity + (b.opacity - a.opacity) * k
+        };
+      }
+    }
+  } else if (pts.length === 1) {
+    const only = pts[0];
+    return { scale: only.scale, x: only.x, y: only.y, rotation: only.rotation, opacity: only.opacity };
+  }
+
+  // Legacy Start -> End linear interpolation fallback
+  const p = Math.max(0, Math.min(1, elapsedSec / Math.max(0.1, clipDurationSec)));
+  return {
+    scale: fallback.scale + (keyframes.endScale - fallback.scale) * p,
+    x: fallback.x + (keyframes.endX - fallback.x) * p,
+    y: fallback.y + (keyframes.endY - fallback.y) * p,
+    rotation: fallback.rotation,
+    opacity: fallback.opacity
+  };
+}
+
+export const DRIX_CROP_PRESETS: Array<{ label: string; crop: ClipCrop }> = [
+  { label: "Full", crop: { top: 0, right: 0, bottom: 0, left: 0 } },
+  { label: "2.39:1 Cinema", crop: { top: 12, right: 0, bottom: 12, left: 0 } },
+  { label: "4:3 Classic", crop: { top: 0, right: 12.5, bottom: 0, left: 12.5 } },
+  { label: "1:1 Square", crop: { top: 0, right: 22, bottom: 0, left: 22 } },
+  { label: "9:16 Center", crop: { top: 0, right: 34, bottom: 0, left: 34 } }
+];
+
+export function getCropClipPathCss(crop: ClipCrop | undefined): string | undefined {
+  if (!crop) return undefined;
+  const top = Math.max(0, Math.min(45, crop.top || 0));
+  const right = Math.max(0, Math.min(45, crop.right || 0));
+  const bottom = Math.max(0, Math.min(45, crop.bottom || 0));
+  const left = Math.max(0, Math.min(45, crop.left || 0));
+  if (top === 0 && right === 0 && bottom === 0 && left === 0) return undefined;
+  return `inset(${top.toFixed(1)}% ${right.toFixed(1)}% ${bottom.toFixed(1)}% ${left.toFixed(1)}%)`;
+}
+
+/** Samples normalized speed-curve coordinates for the live SVG curve visualizer. */
+export function sampleSpeedCurvePoints(preset: SpeedCurvePreset, steps = 28): Array<{ x: number; y: number; rate: number }> {
+  const n = Math.max(4, steps);
+  const evaluate = (p: number): number => {
+    switch (preset) {
+      case "montage":
+        return p < 0.25 ? 2.0 : p < 0.72 ? 0.55 : 2.2;
+      case "hero":
+        return p < 0.2 ? 1.4 : p < 0.75 ? 0.45 : 1.8;
+      case "bullet":
+        return p < 0.3 ? 2.4 : p < 0.65 ? 0.35 : 2.0;
+      case "jump-cut":
+        return p < 0.35 ? 1.6 : p < 0.5 ? 0.6 : p < 0.8 ? 1.8 : 0.75;
+      case "flash-in":
+        return p < 0.18 ? 2.8 : 1.0;
+      case "flash-out":
+        return p > 0.82 ? 2.8 : 1.0;
+      case "velocity":
+        return p < 0.14 ? 3.2 : p < 0.52 ? 0.42 : p < 0.66 ? 2.6 : p < 0.88 ? 0.48 : 2.8;
+      case "slow-mo-smooth":
+        return p < 0.15 ? 1.0 - p * 3.5 : p > 0.85 ? 0.475 + (p - 0.85) * 3.5 : 0.475;
+      default:
+        return 1.0;
+    }
+  };
+  const out: Array<{ x: number; y: number; rate: number }> = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const rate = evaluate(t);
+    const normY = 1 - Math.max(0, Math.min(1, (rate - 0.25) / 3.15));
+    out.push({ x: Number((t * 100).toFixed(1)), y: Number((normY * 100).toFixed(1)), rate });
+  }
+  return out;
 }

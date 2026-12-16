@@ -360,11 +360,11 @@ export function ShortsFactoryClient({
       if (!res.ok) throw new Error(`Source download failed (HTTP ${res.status}).`);
       const declaredBytes = Number(res.headers.get("content-length") ?? 0);
       if (declaredBytes > 150 * 1024 * 1024) {
-        throw new Error("This source is too large for browser audio fallback. Configure Deepgram or Whisper for full-recording analysis.");
+        throw new Error("This source is too large for browser audio fallback. Split or compress this media for full-recording analysis.");
       }
       const ab = await res.arrayBuffer();
       if (ab.byteLength > 150 * 1024 * 1024) {
-        throw new Error("This source exceeds the browser audio fallback limit. Configure Deepgram or Whisper for full-recording analysis.");
+        throw new Error("This source exceeds the browser audio fallback limit. Split or compress this media for full-recording analysis.");
       }
       const ctx = new AudioContext();
       let decoded: AudioBuffer;

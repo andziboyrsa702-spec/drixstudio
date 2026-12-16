@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   if (!stripeKey) {
     return NextResponse.json(
-      { error: "Stripe billing is not configured yet. Set STRIPE_SECRET_KEY in server environment variables." },
+      { error: "DRIX STUDIO Billing is not configured yet on this server." },
       { status: 503 }
     );
   }
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
   const priceId = process.env[`STRIPE_PRICE_ID_${tier.toUpperCase()}`];
   if (!priceId) {
     return NextResponse.json(
-      { error: `Stripe price is not configured for the ${plan.name} plan. Configure STRIPE_PRICE_ID_${tier.toUpperCase()} before enabling checkout.` },
+      { error: `DRIX STUDIO Billing price is not configured for the ${plan.name} plan yet.` },
       { status: 503 }
     );
   }
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
   const data = (await stripeRes.json()) as { url?: string; error?: { message?: string } };
   if (!stripeRes.ok || !data.url) {
     return NextResponse.json(
-      { error: data.error?.message || "Could not create Stripe checkout session." },
+      { error: data.error?.message || "Could not create DRIX STUDIO checkout session." },
       { status: 502 }
     );
   }

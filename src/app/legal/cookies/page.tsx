@@ -17,7 +17,7 @@ export default function CookiesPage() {
         <section className="space-y-3 text-[14px] leading-relaxed text-[#c4c4c4]">
           <h2 className="text-[16px] font-semibold text-white">1. Essential Authentication Cookies</h2>
           <p>
-            DRIX STUDIO uses strictly necessary HTTP-only session cookies via Supabase Auth to keep you securely
+            DRIX STUDIO uses strictly necessary HTTP-only session cookies via DRIX STUDIO Auth to keep you securely
             signed in across tabs and desktop sessions. We do not use third-party advertising or cross-site tracking
             cookies.
           </p>

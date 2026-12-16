@@ -10,6 +10,7 @@ import {
   type ClipAudioSettings,
   type ClipChromaKey,
   type ClipColorGrade,
+  type ClipCrop,
   type ClipEffects,
   type ClipKeyframes,
   type ClipMask,
@@ -31,6 +32,7 @@ import {
   connectVoiceEffectChain,
   evaluateClipAnimationState,
   evaluateEffectMotion,
+  evaluateKeyframeTrack,
   evaluateStickerAnimation,
   evaluateTransitionState,
   getActiveCaptionWordIndex
@@ -47,6 +49,7 @@ export type RenderableClip = {
   transitionDuration?: number;
   animation?: ClipAnimation;
   mask?: ClipMask;
+  crop?: ClipCrop;
   transform: ClipTransform;
   chromaKey?: ClipChromaKey;
   keyframes?: ClipKeyframes;
@@ -299,30 +302,20 @@ export async function renderSequenceLocally(
         ctx.restore();
       }
 
-      const kf = activeClip.keyframes;
-      const baseEffScale = kf?.enabled
-        ? activeClip.transform.scale + (kf.endScale - activeClip.transform.scale) * progress
-        : activeClip.transform.scale || 100;
-      const baseEffX = kf?.enabled
-        ? activeClip.transform.x + (kf.endX - activeClip.transform.x) * progress
-        : activeClip.transform.x || 0;
-      const baseEffY = kf?.enabled
-        ? activeClip.transform.y + (kf.endY - activeClip.transform.y) * progress
-        : activeClip.transform.y || 0;
-
-      const userScale = (baseEffScale / 100) * tr.scale * an.scale * mot.scale;
+      const kfEval = evaluateKeyframeTrack(activeClip.keyframes, activeClip.transform, elapsedInClip, clipOutLen);
+      const userScale = (kfEval.scale / 100) * tr.scale * an.scale * mot.scale;
       const drawW = vw * baseScale * userScale;
       const drawH = vh * baseScale * userScale;
-      const totalOffsetX = ((baseEffX + tr.translateXPct + an.translateXPct + mot.dxPct) / 100) * width;
-      const totalOffsetY = ((baseEffY + tr.translateYPct + an.translateYPct + mot.dyPct) / 100) * height;
-      const totalRotation = (activeClip.transform.rotation || 0) + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
+      const totalOffsetX = ((kfEval.x + tr.translateXPct + an.translateXPct + mot.dxPct) / 100) * width;
+      const totalOffsetY = ((kfEval.y + tr.translateYPct + an.translateYPct + mot.dyPct) / 100) * height;
+      const totalRotation = kfEval.rotation + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
 
       const fadeAlpha = Math.max(
         0,
-        Math.min(1, ((activeClip.transform.opacity ?? 100) / 100) * tr.opacity * an.opacity)
+        Math.min(1, (kfEval.opacity / 100) * tr.opacity * an.opacity)
       );
 
-      // Apply Video Mask or Shape Wipe Transition clipping
+      // Apply Video Mask, Interactive Crop, or Shape Wipe Transition clipping
       if (activeClip.transitionIn === "circle-iris" && transitionProgress < 1) {
         ctx.beginPath();
         ctx.arc(width / 2, height / 2, Math.hypot(width, height) * 0.55 * transitionProgress, 0, Math.PI * 2);
@@ -348,6 +341,14 @@ export async function renderSequenceLocally(
         ctx.clip();
       } else if (activeClip.mask && activeClip.mask.kind !== "none") {
         applyCanvasMaskPath(ctx, activeClip.mask, width, height);
+      } else if (activeClip.crop && (activeClip.crop.top > 0 || activeClip.crop.right > 0 || activeClip.crop.bottom > 0 || activeClip.crop.left > 0)) {
+        const cx0 = (Math.max(0, Math.min(45, activeClip.crop.left)) / 100) * width;
+        const cy0 = (Math.max(0, Math.min(45, activeClip.crop.top)) / 100) * height;
+        const cx1 = width - (Math.max(0, Math.min(45, activeClip.crop.right)) / 100) * width;
+        const cy1 = height - (Math.max(0, Math.min(45, activeClip.crop.bottom)) / 100) * height;
+        ctx.beginPath();
+        ctx.rect(cx0, cy0, Math.max(1, cx1 - cx0), Math.max(1, cy1 - cy0));
+        ctx.clip();
       }
 
       if (activeClip.transform.blendMode && activeClip.transform.blendMode !== "normal") {

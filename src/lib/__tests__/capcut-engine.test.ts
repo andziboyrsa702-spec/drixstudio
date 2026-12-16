@@ -13,16 +13,20 @@ import {
   CAPCUT_TRANSITIONS,
   CAPCUT_VIDEO_EFFECTS,
   CAPCUT_VOICE_EFFECTS,
+  DRIX_CROP_PRESETS,
   analyzeAutoColorFromPixels,
   analyzeAutoReframeFromPixels,
   detectAudioBeatsFromSamples,
   evaluateClipAnimationState,
   evaluateEffectMotion,
+  evaluateKeyframeTrack,
   evaluateStickerAnimation,
   evaluateTransitionState,
   generateCapCutSfxWav,
   getActiveCaptionWordIndex,
+  getCropClipPathCss,
   getMaskClipPathCss,
+  sampleSpeedCurvePoints,
   splitCaptionsIntoViralChunks
 } from "../capcut-engine.js";
 import { COLOR_PRESETS, evaluateSpeedCurve } from "../types.js";
@@ -158,4 +162,33 @@ test("Auto Color lifts underexposed frames and Auto Reframe tracks off-center su
   }
   const reframe = analyzeAutoReframeFromPixels(frame, 32, 18);
   assert.ok(reframe.xPct < 0, `Right-side subject should shift left (negative xPct), got ${reframe.xPct}`);
+});
+
+test("multi-point keyframes interpolate smoothly with easing, crop generates valid inset CSS, and speed curves sample cleanly", () => {
+  const kf = {
+    enabled: true,
+    endScale: 100,
+    endX: 0,
+    endY: 0,
+    points: [
+      { id: "k1", time: 0, scale: 100, x: 0, y: 0, rotation: 0, opacity: 100, easing: "linear" as const },
+      { id: "k2", time: 2, scale: 140, x: 10, y: -10, rotation: 20, opacity: 50, easing: "ease-in-out" as const }
+    ]
+  };
+  const base = { scale: 100, x: 0, y: 0, rotation: 0, opacity: 100, flipH: false };
+  const mid = evaluateKeyframeTrack(kf, base, 1, 4);
+  assert.equal(Math.round(mid.scale), 120);
+  assert.equal(Math.round(mid.rotation), 10);
+  assert.equal(Math.round(mid.opacity), 75);
+
+  const end = evaluateKeyframeTrack(kf, base, 3, 4);
+  assert.equal(end.scale, 140);
+  assert.equal(end.x, 10);
+
+  assert.equal(getCropClipPathCss({ top: 0, right: 0, bottom: 0, left: 0 }), undefined);
+  assert.equal(getCropClipPathCss(DRIX_CROP_PRESETS[1].crop), "inset(12.0% 0.0% 12.0% 0.0%)");
+
+  const sampled = sampleSpeedCurvePoints("velocity", 20);
+  assert.equal(sampled.length, 21);
+  assert.ok(sampled.every(pt => Number.isFinite(pt.x) && Number.isFinite(pt.y)));
 });

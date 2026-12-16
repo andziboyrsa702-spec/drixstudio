@@ -47,7 +47,7 @@ export default async function PublishingPage() {
       name: "YouTube",
       configured: Boolean(directPublishingAllowed && process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET && process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)),
       planAllowed: directPublishingAllowed,
-      requiredEnv: directPublishingAllowed ? "YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET / PUBLISHING_TOKEN_ENCRYPTION_KEY / SUPABASE_SECRET_KEY" : "Upgrade to Creator or above for direct publishing.",
+      requiredEnv: directPublishingAllowed ? "Configure DRIX STUDIO YouTube OAuth and Cloud Publishing credentials in workspace environment." : "Upgrade to Creator or above for direct publishing.",
       uploadUrl: "https://studio.youtube.com/",
       formatNotes: "16:9 1080p/4K H.264 MP4 or 9:16 Shorts (≤ 3 min)."
     },

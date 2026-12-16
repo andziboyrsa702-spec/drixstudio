@@ -11,7 +11,6 @@ import {
   LogOut,
   Shield,
   Sliders,
-  Sparkles,
   Trash2,
   User,
   Smartphone
@@ -19,7 +18,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { changeAccountPassword, signOutAllSessions, updateProfile } from "@/app/auth/actions";
 
-type SettingsTab = "profile" | "security" | "ai" | "preferences" | "notifications" | "legal";
+type SettingsTab = "profile" | "security" | "preferences" | "notifications" | "legal";
 
 export type StudioPrefs = {
   defaultResolution: "1080p" | "1440p" | "4k";
@@ -61,8 +60,6 @@ export function SettingsClient({
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [prefs, setPrefs] = useState<StudioPrefs>(initialPreferences);
   const [prefsSavedMsg, setPrefsSavedMsg] = useState("");
-  const [aiProviderStatus, setAiProviderStatus] = useState<{ groq?: { configured: boolean; model: string }; gemini?: { configured: boolean; model: string } } | null>(null);
-  const [aiStatusError, setAiStatusError] = useState("");
   const [mfaFactorId, setMfaFactorId] = useState("");
   const [mfaQr, setMfaQr] = useState("");
   const [mfaCode, setMfaCode] = useState("");
@@ -72,19 +69,6 @@ export function SettingsClient({
   const [mfaError, setMfaError] = useState("");
   const [avatarError, setAvatarError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (tab !== "ai") return;
-    let active = true;
-    void fetch("/api/ai", { cache: "no-store" }).then(async response => {
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not load AI provider status.");
-      if (active) setAiProviderStatus(data.providers);
-    }).catch(cause => {
-      if (active) setAiStatusError(cause instanceof Error ? cause.message : "Could not load AI provider status.");
-    });
-    return () => { active = false; };
-  }, [tab]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -214,7 +198,6 @@ export function SettingsClient({
             [
               ["profile", "Profile & Identity", User],
               ["security", "Security & Sign-In", Shield],
-              ["ai", "AI Providers", Sparkles],
               ["preferences", "Studio Preferences", Sliders],
               ["notifications", "Notifications & Cache", Bell],
               ["legal", "Legal & Policies", FileText]
@@ -474,35 +457,6 @@ export function SettingsClient({
                 </form>
               </section>
             </div>
-          )}
-
-          {tab === "ai" && (
-            <section className="studio-panel space-y-5 rounded-md border border-[#2c3442] p-6">
-              <div className="border-b border-[#2a313f] pb-3">
-                <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-[#d0a1a4]"/><h2 className="text-[15.5px] font-semibold text-white">DRIX AI Core</h2></div>
-                <p className="mt-1 text-[12.5px] text-[#858585]">DRIX STUDIO uses Groq and Google Gemini as its only hosted AI providers. Provider routing is handled centrally by the server.</p>
-              </div>
-              {aiStatusError && <p role="alert" className="text-xs text-[#f0a5a5]">{aiStatusError}</p>}
-              <div className="grid gap-3 sm:grid-cols-2">
-                {(["groq", "gemini"] as const).map(provider => {
-                  const info = aiProviderStatus?.[provider];
-                  return (
-                    <div key={provider} className="rounded-lg border border-[#343d4f] bg-[#181c24] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-white">{provider === "groq" ? "Groq" : "Google Gemini"}</h3>
-                        <span className={`rounded-full px-2 py-1 text-[10px] ${info?.configured ? "bg-emerald-950 text-emerald-300" : "bg-amber-950 text-amber-300"}`}>{info ? info.configured ? "Configured" : "Missing key" : "Checking…"}</span>
-                      </div>
-                      <p className="mt-2 text-[12px] text-[#a8b0bd]">Model: {info?.model || "—"}</p>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="rounded-lg border border-[#343d4f] bg-[#11141a] p-4">
-                <h3 className="text-[13px] font-semibold text-white">Server configuration</h3>
-                <p className="mt-1 text-[12px] leading-5 text-[#9299a5]">Add GROQ_API_KEY and GEMINI_API_KEY in your deployment environment or local .env.local file. Never put either key in a NEXT_PUBLIC variable or browser storage. Restart/redeploy the server after changing keys.</p>
-                <p className="mt-2 text-[11px] text-[#7f8998]">Automatic routing sends scene and continuity reasoning to Gemini first, and fast assistant/editing commands to Groq first. If the selected provider is unavailable, DRIX AI tries the other configured provider.</p>
-              </div>
-            </section>
           )}
 
           {tab === "preferences" && (

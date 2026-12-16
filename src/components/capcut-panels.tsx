@@ -5,7 +5,10 @@ import {
   Activity,
   AudioWaveform,
   Captions,
+  ChevronLeft,
+  ChevronRight,
   Crop,
+  Diamond,
   Film,
   FlipHorizontal,
   FlipVertical,
@@ -15,22 +18,27 @@ import {
   Plus,
   Rewind,
   Scissors,
-  Sparkles,
+  Sliders,
+  Trash2,
   Volume2,
-  Wand2,
+  VolumeX,
   Zap
 } from "lucide-react";
 import {
   COLOR_PRESETS,
   DEFAULT_CLIP_ANIMATION,
+  DEFAULT_CLIP_CROP,
   DEFAULT_CLIP_MASK,
   type AspectRatio,
   type BlendMode,
   type ClipAnimation,
   type ClipColorGrade,
+  type ClipCrop,
   type ClipEffectMotion,
   type ClipEffects,
+  type ClipKeyframes,
   type ClipMask,
+  type KeyframeEasing,
   type SpeedCurvePreset,
   type TransitionKind,
   type VoiceEffectPreset
@@ -48,13 +56,15 @@ import {
   CAPCUT_TRANSITIONS,
   CAPCUT_VIDEO_EFFECTS,
   CAPCUT_VOICE_EFFECTS,
+  DRIX_CROP_PRESETS,
+  sampleSpeedCurvePoints,
   type CapCutSfxId,
   type CapCutStickerDef,
   type StickerCategory,
   type TransitionCategory
 } from "@/lib/capcut-engine";
 
-// ── 1. CAPCUT TRANSITIONS BIN (31 CATEGORIZED + DURATION + APPLY ALL) ──────
+// ── 1. DRIX TRANSITIONS BIN (31 CATEGORIZED + DURATION + APPLY ALL) ────────
 export function CapCutTransitionsBin({
   selectedName,
   transitionIn,
@@ -87,13 +97,12 @@ export function CapCutTransitionsBin({
   return (
     <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-        <span>CapCut Transitions ({CAPCUT_TRANSITIONS.length})</span>
+        <span>DRIX Transitions ({CAPCUT_TRANSITIONS.length})</span>
         <span className="font-mono text-[9px] text-[#3b9bff]">
           {selectedName ? (transitionIn ?? "none") : "No clip"}
         </span>
       </div>
 
-      {/* Category chips */}
       <div className="flex flex-wrap gap-1">
         {categories.map(c => (
           <button
@@ -111,7 +120,6 @@ export function CapCutTransitionsBin({
         ))}
       </div>
 
-      {/* Duration & Apply All */}
       {selectedName && (
         <div className="space-y-1.5 rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2">
           <label className="block space-y-1">
@@ -140,7 +148,6 @@ export function CapCutTransitionsBin({
         </div>
       )}
 
-      {/* Transitions Grid */}
       <div className="grid grid-cols-2 gap-1.5">
         {items.map(tr => {
           const active = transitionIn === tr.id;
@@ -171,7 +178,7 @@ export function CapCutTransitionsBin({
   );
 }
 
-// ── 2. CAPCUT EFFECTS + 20 FILTERS + BEAUTY BIN ────────────────────────────
+// ── 2. DRIX EFFECTS (24) + COLOR LOOKS (20) + PORTRAIT RETOUCH BIN ─────────
 export function CapCutEffectsFiltersBin({
   hasSelected,
   effects,
@@ -199,8 +206,8 @@ export function CapCutEffectsFiltersBin({
       <div className="grid grid-cols-3 gap-1 rounded-[2px] border border-[#2a2a2a] bg-[#151515] p-0.5 text-[10px]">
         {(
           [
-            { id: "effects", label: `Effects (${CAPCUT_VIDEO_EFFECTS.length})` },
-            { id: "filters", label: `Filters (${CAPCUT_FILTERS.length})` },
+            { id: "effects", label: `Optics (${CAPCUT_VIDEO_EFFECTS.length})` },
+            { id: "filters", label: `Looks (${CAPCUT_FILTERS.length})` },
             { id: "beauty", label: "Retouch" }
           ] as const
         ).map(t => (
@@ -262,7 +269,7 @@ export function CapCutEffectsFiltersBin({
             <div className="space-y-2 border-t border-[#262626] pt-2.5">
               <div className="space-y-1">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                  Live Motion FX
+                  DRIX Motion Optics
                 </span>
                 <div className="grid grid-cols-3 gap-1">
                   {(
@@ -270,7 +277,7 @@ export function CapCutEffectsFiltersBin({
                       ["none", "Still"],
                       ["shake", "Shake"],
                       ["strobe", "Strobe"],
-                      ["heartbeat", "Heartbeat"],
+                      ["heartbeat", "Pulse"],
                       ["glitch-jitter", "Glitch"],
                       ["vhs-scan", "VHS"],
                       ["mirror-split", "Mirror"]
@@ -294,24 +301,26 @@ export function CapCutEffectsFiltersBin({
 
               {(
                 [
+                  { key: "clarity", label: "Clarity / Punch", min: 0, max: 100, step: 1 },
+                  { key: "fade", label: "Matte Film Fade", min: 0, max: 100, step: 1 },
                   { key: "vignette", label: "Vignette", min: 0, max: 100, step: 1 },
-                  { key: "glow", label: "Dream Glow", min: 0, max: 100, step: 1 },
+                  { key: "glow", label: "Halation Glow", min: 0, max: 100, step: 1 },
                   { key: "blur", label: "Lens Blur", min: 0, max: 12, step: 0.2 },
-                  { key: "grain", label: "Film Grain", min: 0, max: 100, step: 1 },
-                  { key: "chromatic", label: "RGB Split", min: 0, max: 100, step: 1 }
+                  { key: "grain", label: "35mm Grain", min: 0, max: 100, step: 1 },
+                  { key: "chromatic", label: "Chromatic Fringe", min: 0, max: 100, step: 1 }
                 ] as const
               ).map(ctrl => (
                 <label key={ctrl.key} className="block space-y-1">
                   <div className="flex justify-between text-[10px]">
                     <span className="text-[#969696]">{ctrl.label}</span>
-                    <span className="font-mono text-[#dcdcdc]">{effects[ctrl.key]}</span>
+                    <span className="font-mono text-[#dcdcdc]">{effects[ctrl.key] ?? 0}</span>
                   </div>
                   <input
                     type="range"
                     min={ctrl.min}
                     max={ctrl.max}
                     step={ctrl.step}
-                    value={effects[ctrl.key]}
+                    value={effects[ctrl.key] ?? 0}
                     onChange={e =>
                       onUpdateEffects({
                         ...effects,
@@ -333,7 +342,7 @@ export function CapCutEffectsFiltersBin({
           {hasSelected && effects && (
             <label className="block space-y-1 rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2">
               <div className="flex justify-between text-[10px]">
-                <span className="text-[#969696]">Filter Strength</span>
+                <span className="text-[#969696]">Look Intensity</span>
                 <span className="font-mono text-[#e4e4e4]">{effects.filterIntensity ?? 100}%</span>
               </div>
               <input
@@ -382,14 +391,14 @@ export function CapCutEffectsFiltersBin({
       {subTab === "beauty" && (
         <div className="space-y-2.5">
           <div className="rounded-[2px] border border-[#2a2a2a] bg-[#202020] p-2.5 text-[10.5px] text-[#9aa3b2]">
-            CapCut Portrait Retouch softens skin texture, lifts midtone brightness, and adds studio
-            soft-focus halo in real time &amp; export.
+            DRIX STUDIO Portrait Retouch smooths skin texture, balances midtone glow, and applies
+            optical soft focus in real time and export.
           </div>
           {hasSelected && effects ? (
             <div className="space-y-2.5">
               <label className="block space-y-1">
                 <div className="flex justify-between text-[10.5px]">
-                  <span className="text-[#969696]">Face / Skin Smooth</span>
+                  <span className="text-[#969696]">Skin Diffusion</span>
                   <span className="font-mono text-white">{effects.skinSmooth ?? 0}%</span>
                 </div>
                 <input
@@ -400,7 +409,7 @@ export function CapCutEffectsFiltersBin({
                   onChange={e =>
                     onUpdateEffects({
                       ...effects,
-                      preset: "Portrait Retouch",
+                      preset: "DRIX Portrait Retouch",
                       skinSmooth: Number(e.target.value)
                     })
                   }
@@ -409,7 +418,7 @@ export function CapCutEffectsFiltersBin({
               </label>
               <label className="block space-y-1">
                 <div className="flex justify-between text-[10.5px]">
-                  <span className="text-[#969696]">Portrait Glow</span>
+                  <span className="text-[#969696]">Soft Key Glow</span>
                   <span className="font-mono text-white">{effects.glow}%</span>
                 </div>
                 <input
@@ -418,7 +427,7 @@ export function CapCutEffectsFiltersBin({
                   max={100}
                   value={effects.glow}
                   onChange={e =>
-                    onUpdateEffects({ ...effects, preset: "Portrait Retouch", glow: Number(e.target.value) })
+                    onUpdateEffects({ ...effects, preset: "DRIX Portrait Retouch", glow: Number(e.target.value) })
                   }
                   className="studio-slider w-full"
                 />
@@ -427,7 +436,7 @@ export function CapCutEffectsFiltersBin({
                 <button
                   type="button"
                   onClick={() =>
-                    onUpdateEffects({ ...effects, preset: "Natural Beauty", skinSmooth: 45, glow: 28 })
+                    onUpdateEffects({ ...effects, preset: "Natural Retouch", skinSmooth: 45, glow: 28 })
                   }
                   className="h-7 rounded-[2px] border border-[#3a4b62] bg-[#1a2c40] text-[10px] font-medium text-white hover:bg-[#233b56] cursor-pointer"
                 >
@@ -440,7 +449,7 @@ export function CapCutEffectsFiltersBin({
                   }
                   className="h-7 rounded-[2px] border border-[#2f2f2f] bg-[#212121] text-[10px] text-[#bbb] hover:text-white cursor-pointer"
                 >
-                  Reset Beauty
+                  Reset Retouch
                 </button>
               </div>
             </div>
@@ -453,7 +462,7 @@ export function CapCutEffectsFiltersBin({
   );
 }
 
-// ── 3. CAPCUT STICKERS (36) + SYNTHESIZED SFX (12) BIN ─────────────────────
+// ── 3. DRIX STICKERS (36) + SYNTHESIZED SOUND FX (12) BIN ──────────────────
 export function CapCutStickersSfxBin({
   onAddSticker,
   onPreviewSfx,
@@ -540,7 +549,7 @@ export function CapCutStickersSfxBin({
       {tab === "sfx" && (
         <div className="space-y-1.5">
           <div className="text-[10px] text-[#8e8e8e]">
-            Built-in CapCut Sound Effects — click ▶ to preview or + to drop onto A2 at playhead.
+            DRIX STUDIO Sound Effects — preview or drop directly onto A2/A3 at playhead.
           </div>
           {CAPCUT_SFX_LIBRARY.map(sfx => (
             <div
@@ -579,10 +588,14 @@ export function CapCutStickersSfxBin({
   );
 }
 
-// ── 4. CAPCUT CLIP CONTROLS (ANIMATIONS, MASKS, BLEND, REVERSE, CURVES) ────
+// ── 4. DRIX PRO CLIP CONTROLS (KEYFRAMES, CROP, SPEED GRAPH, ANIMS, MASKS) ─
 export function CapCutClipControls({
   animation,
   mask,
+  crop,
+  keyframes,
+  clipElapsedSec,
+  clipDurationSec,
   blendMode,
   flipH,
   flipV,
@@ -590,12 +603,21 @@ export function CapCutClipControls({
   speedCurve,
   onUpdateAnimation,
   onUpdateMask,
+  onUpdateCrop,
+  onAddKeyframeAtPlayhead,
+  onDeleteKeyframe,
+  onClearKeyframes,
+  onSeekToClipOffset,
   onUpdateTransform,
   onToggleReverse,
   onSelectSpeedCurve
 }: {
   animation?: ClipAnimation;
   mask?: ClipMask;
+  crop?: ClipCrop;
+  keyframes: ClipKeyframes;
+  clipElapsedSec: number;
+  clipDurationSec: number;
   blendMode?: BlendMode;
   flipH: boolean;
   flipV: boolean;
@@ -603,17 +625,123 @@ export function CapCutClipControls({
   speedCurve: SpeedCurvePreset;
   onUpdateAnimation: (next: ClipAnimation) => void;
   onUpdateMask: (next: ClipMask) => void;
+  onUpdateCrop: (next: ClipCrop) => void;
+  onAddKeyframeAtPlayhead: (easing: KeyframeEasing) => void;
+  onDeleteKeyframe: (id: string) => void;
+  onClearKeyframes: () => void;
+  onSeekToClipOffset: (sec: number) => void;
   onUpdateTransform: (patch: { flipH?: boolean; flipV?: boolean; blendMode?: BlendMode }) => void;
   onToggleReverse: () => void;
   onSelectSpeedCurve: (curve: SpeedCurvePreset) => void;
 }) {
   const [animTab, setAnimTab] = useState<"in" | "out" | "combo">("in");
+  const [kfEasing, setKfEasing] = useState<KeyframeEasing>("ease-in-out");
   const anim: ClipAnimation = { ...DEFAULT_CLIP_ANIMATION, ...animation };
   const m: ClipMask = { ...DEFAULT_CLIP_MASK, ...mask };
+  const c: ClipCrop = { ...DEFAULT_CLIP_CROP, ...crop };
+  const kfPoints = (keyframes.points ?? []).slice().sort((a, b) => a.time - b.time);
+  const curvePts = sampleSpeedCurvePoints(speedCurve, 28);
+  const svgPolyline = curvePts.map(pt => `${pt.x},${pt.y}`).join(" ");
+  const playProgressPct = Math.max(0, Math.min(100, (clipElapsedSec / Math.max(0.1, clipDurationSec)) * 100));
 
   return (
     <div className="space-y-3.5 border-t border-[#272e3b] pt-3.5">
-      {/* Quick CapCut Clip Actions: Reverse, Flip H, Flip V, Blend Mode */}
+      {/* Multi-Point Keyframe Diamond Editor */}
+      <div className="space-y-2 rounded-md border border-[#2f394a] bg-[#161c26] p-2.5">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
+            <Diamond className="h-3.5 w-3.5 text-[#facc15]" /> Multi-Point Keyframes ({kfPoints.length})
+          </span>
+          {kfPoints.length > 0 && (
+            <button
+              type="button"
+              onClick={onClearKeyframes}
+              className="text-[9.5px] text-[#8a94a6] hover:text-[#ef4444] cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <p className="text-[10px] leading-snug text-[#848f9f]">
+          Move the playhead, adjust Scale / Position / Rotation / Opacity above, and stamp a keyframe diamond.
+        </p>
+        <div className="flex items-center gap-1.5">
+          <select
+            value={kfEasing}
+            onChange={e => setKfEasing(e.target.value as KeyframeEasing)}
+            aria-label="Keyframe easing"
+            className="h-7 rounded border border-[#323b4d] bg-[#10141c] px-1.5 text-[10px] text-white cursor-pointer"
+          >
+            <option value="ease-in-out">Ease In-Out</option>
+            <option value="ease-out">Ease Out</option>
+            <option value="ease-in">Ease In</option>
+            <option value="linear">Linear</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => onAddKeyframeAtPlayhead(kfEasing)}
+            className="flex h-7 flex-1 items-center justify-center gap-1 rounded bg-[#2d8cff] px-2 text-[10.5px] font-semibold text-white hover:bg-[#459aff] cursor-pointer"
+          >
+            <Diamond className="h-3 w-3" /> Add / Update @ {clipElapsedSec.toFixed(1)}s
+          </button>
+        </div>
+
+        {kfPoints.length > 0 && (
+          <div className="space-y-1 pt-1">
+            <div className="flex items-center justify-between gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const prev = [...kfPoints].reverse().find(pt => pt.time < clipElapsedSec - 0.05);
+                  if (prev) onSeekToClipOffset(prev.time);
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#2f3848] bg-[#11161f] py-0.5 text-[9.5px] text-[#c5cdd9] hover:text-white cursor-pointer"
+              >
+                <ChevronLeft className="h-3 w-3" /> Prev ◆
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = kfPoints.find(pt => pt.time > clipElapsedSec + 0.05);
+                  if (next) onSeekToClipOffset(next.time);
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#2f3848] bg-[#11161f] py-0.5 text-[9.5px] text-[#c5cdd9] hover:text-white cursor-pointer"
+              >
+                Next ◆ <ChevronRight className="h-3 w-3" />
+              </button>
+            </div>
+            <div className="max-h-24 space-y-1 overflow-y-auto pr-0.5">
+              {kfPoints.map(pt => (
+                <div
+                  key={pt.id}
+                  className="flex items-center justify-between rounded border border-[#2a3342] bg-[#11151d] px-2 py-1 text-[9.5px]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSeekToClipOffset(pt.time)}
+                    className="flex items-center gap-1.5 text-left font-mono text-[#e5ecf6] hover:text-[#3b9bff] cursor-pointer"
+                  >
+                    <span className="text-[#facc15]">◆</span>
+                    <span>{pt.time.toFixed(2)}s</span>
+                    <span className="text-[#8692a6]">
+                      {Math.round(pt.scale)}% · {Math.round(pt.rotation)}°
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteKeyframe(pt.id)}
+                    className="text-[#788292] hover:text-[#ef4444] cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Quick DRIX Clip Actions: Reverse, Mirror, Flip V, Blend Mode */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-[11px] font-medium text-white">
           <span>Clip Actions &amp; Blend</span>
@@ -671,11 +799,80 @@ export function CapCutClipControls({
         </label>
       </div>
 
-      {/* CapCut Speed Curves (9 Curves incl. Velocity & Smooth Slow-Mo) */}
+      {/* Interactive Crop & Cinema Framing */}
+      <div className="space-y-2 border-t border-[#272e3b] pt-3">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-medium text-white">
+            <Crop className="h-3 w-3 text-[#38bdf8]" /> Precision Crop &amp; Framing
+          </span>
+          {(c.top > 0 || c.right > 0 || c.bottom > 0 || c.left > 0) && (
+            <button
+              type="button"
+              onClick={() => onUpdateCrop({ ...DEFAULT_CLIP_CROP })}
+              className="text-[9.5px] text-[#3b9bff] hover:underline cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {DRIX_CROP_PRESETS.map(p => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => onUpdateCrop({ ...p.crop })}
+              className="truncate rounded border border-[#2c3442] bg-[#181d26] px-1 py-1 text-[9px] text-[#bcc5d4] hover:border-[#2d8cff] hover:text-white cursor-pointer"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
+          {(
+            [
+              ["top", "Top"],
+              ["bottom", "Bottom"],
+              ["left", "Left"],
+              ["right", "Right"]
+            ] as Array<[keyof ClipCrop, string]>
+          ).map(([edge, label]) => (
+            <label key={edge} className="block space-y-0.5">
+              <div className="flex justify-between text-[9.5px]">
+                <span className="text-[#8a93a2]">{label}</span>
+                <span className="font-mono text-[#e2e7f0]">{c[edge]}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={45}
+                step={0.5}
+                value={c[edge]}
+                onChange={e => onUpdateCrop({ ...c, [edge]: Number(e.target.value) })}
+                className="studio-slider w-full"
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* DRIX Speed Ramp Curves + Live SVG Curve Visualizer */}
       <div className="space-y-1.5 border-t border-[#272e3b] pt-3">
         <div className="flex items-center justify-between text-[11px]">
-          <span className="font-medium text-white">Speed Curve (Velocity)</span>
+          <span className="font-medium text-white">Speed Ramp Curve</span>
           <span className="font-mono text-[10px] text-[#3b9bff]">{speedCurve}</span>
+        </div>
+        <div className="relative h-14 w-full overflow-hidden rounded border border-[#2c3442] bg-[#10141c] p-1">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
+            <line x1="0" y1="76" x2="100" y2="76" stroke="#263042" strokeWidth="1" strokeDasharray="3 3" />
+            <polyline fill="none" stroke="#2d8cff" strokeWidth="2.5" points={svgPolyline} />
+            <line x1={playProgressPct} y1="0" x2={playProgressPct} y2="100" stroke="#facc15" strokeWidth="1.5" />
+          </svg>
+          <span className="pointer-events-none absolute right-1.5 top-0.5 font-mono text-[8px] text-[#6d7a90]">
+            3.2×
+          </span>
+          <span className="pointer-events-none absolute bottom-0.5 right-1.5 font-mono text-[8px] text-[#6d7a90]">
+            0.3×
+          </span>
         </div>
         <div className="grid grid-cols-3 gap-1">
           {CAPCUT_SPEED_CURVES.map(sc => (
@@ -696,10 +893,10 @@ export function CapCutClipControls({
         </div>
       </div>
 
-      {/* CapCut In / Out / Combo Animations */}
+      {/* DRIX Motion Animations (In / Out / Combo) */}
       <div className="space-y-2 border-t border-[#272e3b] pt-3">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-white">Clip Animation</span>
+          <span className="text-[11px] font-medium text-white">Clip Motion Animation</span>
           <div className="flex gap-1 text-[9.5px]">
             {(["in", "out", "combo"] as const).map(t => (
               <button
@@ -791,7 +988,7 @@ export function CapCutClipControls({
         )}
       </div>
 
-      {/* CapCut Video Masks (8 Shapes + Scale/Position/Invert) */}
+      {/* DRIX Video Masks (8 Shapes + Scale/Position/Invert) */}
       <div className="space-y-2 border-t border-[#272e3b] pt-3">
         <div className="flex items-center justify-between text-[11px]">
           <span className="font-medium text-white">Video Mask</span>
@@ -875,7 +1072,124 @@ export function CapCutClipControls({
   );
 }
 
-// ── 5. CAPCUT ALL-IN-ONE "AUTO" MAGIC SUITE ────────────────────────────────
+// ── 5. DRIX STUDIO MULTI-TRACK AUDIO MIXER CONSOLE ─────────────────────────
+export function DrixAudioMixerPanel({
+  a1Volume,
+  a1Muted,
+  a2Volume,
+  a2Muted,
+  a3Muted,
+  masterMuted,
+  onChangeA1Volume,
+  onToggleA1Mute,
+  onChangeA2Volume,
+  onToggleA2Mute,
+  onToggleA3Mute,
+  onToggleMasterMute
+}: {
+  a1Volume: number;
+  a1Muted: boolean;
+  a2Volume: number;
+  a2Muted: boolean;
+  a3Muted: boolean;
+  masterMuted: boolean;
+  onChangeA1Volume: (v: number) => void;
+  onToggleA1Mute: () => void;
+  onChangeA2Volume: (v: number) => void;
+  onToggleA2Mute: () => void;
+  onToggleA3Mute: () => void;
+  onToggleMasterMute: () => void;
+}) {
+  return (
+    <div className="space-y-2.5 rounded-md border border-[#2c3442] bg-[#161b24] p-2.5">
+      <div className="flex items-center justify-between">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
+          <Sliders className="h-3.5 w-3.5 text-[#38bdf8]" /> DRIX 4-Bus Studio Mixer
+        </span>
+        <button
+          type="button"
+          onClick={onToggleMasterMute}
+          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[9.5px] font-semibold cursor-pointer ${
+            masterMuted ? "bg-[#ed1c2b] text-white" : "bg-[#222a38] text-[#c4ccd8] hover:text-white"
+          }`}
+        >
+          {masterMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+          {masterMuted ? "MASTER MUTED" : "MASTER ON"}
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <div className="space-y-1.5 rounded border border-[#283140] bg-[#11151d] p-2">
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="font-mono font-semibold text-[#4ade80]">A1 VID</span>
+            <button
+              type="button"
+              onClick={onToggleA1Mute}
+              className={`rounded px-1 text-[8.5px] font-bold cursor-pointer ${
+                a1Muted ? "bg-[#ed1c2b] text-white" : "bg-[#242c3a] text-[#9ea8b8]"
+              }`}
+            >
+              M
+            </button>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={200}
+            value={Math.round(a1Volume * 100)}
+            onChange={e => onChangeA1Volume(Number(e.target.value) / 100)}
+            className="studio-slider w-full"
+          />
+          <div className="text-center font-mono text-[9.5px] text-[#cfd6e3]">{Math.round(a1Volume * 100)}%</div>
+        </div>
+
+        <div className="space-y-1.5 rounded border border-[#283140] bg-[#11151d] p-2">
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="font-mono font-semibold text-[#38bdf8]">A2 MUS</span>
+            <button
+              type="button"
+              onClick={onToggleA2Mute}
+              className={`rounded px-1 text-[8.5px] font-bold cursor-pointer ${
+                a2Muted ? "bg-[#ed1c2b] text-white" : "bg-[#242c3a] text-[#9ea8b8]"
+              }`}
+            >
+              M
+            </button>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(a2Volume * 100)}
+            onChange={e => onChangeA2Volume(Number(e.target.value) / 100)}
+            className="studio-slider w-full"
+          />
+          <div className="text-center font-mono text-[9.5px] text-[#cfd6e3]">{Math.round(a2Volume * 100)}%</div>
+        </div>
+
+        <div className="space-y-1.5 rounded border border-[#283140] bg-[#11151d] p-2">
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="font-mono font-semibold text-[#f59e0b]">A3 SFX</span>
+            <button
+              type="button"
+              onClick={onToggleA3Mute}
+              className={`rounded px-1 text-[8.5px] font-bold cursor-pointer ${
+                a3Muted ? "bg-[#ed1c2b] text-white" : "bg-[#242c3a] text-[#9ea8b8]"
+              }`}
+            >
+              M
+            </button>
+          </div>
+          <div className="flex h-4 items-center justify-center font-mono text-[9px] text-[#8d97a8]">
+            {a3Muted ? "MUTED" : "ACTIVE"}
+          </div>
+          <div className="text-center font-mono text-[9.5px] text-[#cfd6e3]">0 dB</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 6. DRIX STUDIO QUICK-EDIT & AUTOMATION SUITE (100% DRIX BRANDED) ───────
 export function CapCutAutoSuitePanel({
   hasSelected,
   hasClips,
@@ -935,25 +1249,25 @@ export function CapCutAutoSuitePanel({
     <div className="space-y-3 border-b border-[#272e3b] pb-4">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-[12.5px] font-semibold text-white">CapCut Auto AI Suite</div>
+          <div className="text-[12.5px] font-semibold text-white">DRIX Studio Quick-Edit Suite</div>
           <p className="text-[10.5px] text-[#838d9c]">
-            One-click automated CapCut editing tools (all undoable with Ctrl+Z).
+            Deterministic studio DSP, pixel analysis &amp; motion presets (undoable with Ctrl+Z).
           </p>
         </div>
-        <Sparkles className="h-4 w-4 text-[#2d8cff]" />
+        <Sliders className="h-4 w-4 text-[#2d8cff]" />
       </div>
 
-      {/* 1-Click Auto Viral Edit Hero Action */}
+      {/* 1-Click DRIX Studio Polish */}
       <button
         type="button"
         disabled={!hasClips}
         onClick={onAutoViralEdit}
         className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-gradient-to-r from-[#ed1c2b] to-[#2d8cff] px-3 text-[12px] font-semibold text-white shadow-lg hover:brightness-110 disabled:opacity-40 cursor-pointer"
       >
-        <Wand2 className="h-4 w-4" /> 1-Click Auto Viral Edit
+        <Zap className="h-4 w-4" /> 1-Click DRIX Studio Polish
       </button>
 
-      {/* Core Auto Tools Grid */}
+      {/* Core Production Tools Grid */}
       <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
@@ -972,7 +1286,7 @@ export function CapCutAutoSuitePanel({
           className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
         >
           <Layers className="h-3.5 w-3.5 shrink-0 text-[#a855f7]" />
-          <span>Auto Cutout BG</span>
+          <span>Subject Cutout</span>
         </button>
 
         <button
@@ -981,8 +1295,8 @@ export function CapCutAutoSuitePanel({
           onClick={onAutoColorEnhance}
           className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
         >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#facc15]" />
-          <span>Auto Color</span>
+          <Sliders className="h-3.5 w-3.5 shrink-0 text-[#facc15]" />
+          <span>Auto Color Balance</span>
         </button>
 
         <button
@@ -992,7 +1306,7 @@ export function CapCutAutoSuitePanel({
           className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
         >
           <Activity className="h-3.5 w-3.5 shrink-0 text-[#fb7185]" />
-          <span>Auto Velocity</span>
+          <span>Velocity Ramp</span>
         </button>
 
         <button
@@ -1002,7 +1316,7 @@ export function CapCutAutoSuitePanel({
           className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
         >
           <Film className="h-3.5 w-3.5 shrink-0 text-[#34d399]" />
-          <span>Auto Zoom Cut</span>
+          <span>Dynamic Zoom</span>
         </button>
 
         <button
@@ -1012,7 +1326,7 @@ export function CapCutAutoSuitePanel({
           className="flex items-center gap-1.5 rounded-md border border-[#323d50] bg-[#1b2230] px-2.5 py-2 text-left text-[11px] font-medium text-white hover:border-[#2d8cff] disabled:opacity-40 cursor-pointer"
         >
           <Scissors className="h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
-          <span>{analyzingScenes ? "Scanning…" : "Auto Scene Cut"}</span>
+          <span>{analyzingScenes ? "Scanning…" : "Scene Split"}</span>
         </button>
       </div>
 
@@ -1022,15 +1336,15 @@ export function CapCutAutoSuitePanel({
           onClick={onSplitViralCaptions}
           className="flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#364459] bg-[#172334] text-[10.5px] font-medium text-[#b9d9ff] hover:bg-[#1f314a] cursor-pointer"
         >
-          <Captions className="h-3 w-3" /> Auto-Split Captions into Viral 3-Word Chunks
+          <Captions className="h-3 w-3" /> Split Captions into 3-Word Punch Chunks
         </button>
       )}
 
-      {/* Auto Beat Sync */}
+      {/* Beat Sync */}
       <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <AudioWaveform className="h-3.5 w-3.5 text-[#38bdf8]" /> Auto Beat Sync
+            <AudioWaveform className="h-3.5 w-3.5 text-[#38bdf8]" /> Beat Sync &amp; Markers
           </span>
           {beatCount > 0 && (
             <span className="font-mono text-[9.5px] text-[#4ade80]">
@@ -1045,7 +1359,7 @@ export function CapCutAutoSuitePanel({
             onClick={onAutoBeatDetect}
             className="h-7 rounded border border-[#3a4b62] bg-[#1d2c3f] text-[10.5px] font-medium text-white hover:bg-[#263b54] disabled:opacity-40 cursor-pointer"
           >
-            {analyzingBeats ? "Detecting…" : "Auto Generate Beats"}
+            {analyzingBeats ? "Detecting…" : "Detect Beats"}
           </button>
           <button
             type="button"
@@ -1053,12 +1367,12 @@ export function CapCutAutoSuitePanel({
             onClick={onAutoCutToBeats}
             className="h-7 rounded bg-[#b83b44] text-[10.5px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
           >
-            Auto Cut to Beats
+            Cut Clips to Beats
           </button>
         </div>
       </div>
 
-      {/* Auto Reframe */}
+      {/* Subject Reframe */}
       <div className="space-y-1.5 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
           <Crop className="h-3.5 w-3.5 text-[#f59e0b]" /> Auto Reframe (Subject Center + Blur Fill)
@@ -1066,10 +1380,10 @@ export function CapCutAutoSuitePanel({
         <div className="grid grid-cols-4 gap-1">
           {(
             [
-              ["9:16", "9:16 TikTok"],
-              ["4:5", "4:5 IG"],
+              ["9:16", "9:16 Vert"],
+              ["4:5", "4:5 Feed"],
               ["1:1", "1:1 Sq"],
-              ["16:9", "16:9 YT"]
+              ["16:9", "16:9 Wide"]
             ] as Array<[AspectRatio, string]>
           ).map(([ar, label]) => (
             <button
@@ -1085,11 +1399,11 @@ export function CapCutAutoSuitePanel({
         </div>
       </div>
 
-      {/* Auto Voice Enhance + Voice Changer */}
+      {/* DRIX Studio Voice FX */}
       <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Mic className="h-3.5 w-3.5 text-[#34d399]" /> Auto Voice &amp; Voice FX
+            <Mic className="h-3.5 w-3.5 text-[#34d399]" /> DRIX Studio Voice FX
           </span>
           <button
             type="button"
@@ -1097,7 +1411,7 @@ export function CapCutAutoSuitePanel({
             onClick={onAutoVoiceEnhance}
             className="rounded bg-[#1e4633] px-2 py-0.5 text-[9.5px] font-medium text-[#86efac] hover:bg-[#255940] disabled:opacity-40 cursor-pointer"
           >
-            Auto Enhance
+            Studio Vocal
           </button>
         </div>
         <div className="grid grid-cols-3 gap-1">

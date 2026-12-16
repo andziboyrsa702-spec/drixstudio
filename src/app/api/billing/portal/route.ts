@@ -17,11 +17,11 @@ export async function POST() {
     .maybeSingle();
   if (error) return NextResponse.json({ error: "Could not load your billing account." }, { status: 500 });
   if (!subscription?.stripe_customer_id) {
-    return NextResponse.json({ error: "No Stripe customer is linked to this account yet." }, { status: 409 });
+    return NextResponse.json({ error: "No DRIX STUDIO billing profile is linked to this account yet." }, { status: 409 });
   }
 
   const stripeKey = process.env.STRIPE_SECRET_KEY;
-  if (!stripeKey) return NextResponse.json({ error: "Stripe billing is not configured." }, { status: 503 });
+  if (!stripeKey) return NextResponse.json({ error: "DRIX STUDIO Billing is not configured." }, { status: 503 });
 
   const response = await fetch("https://api.stripe.com/v1/billing_portal/sessions", {
     method: "POST",
@@ -38,7 +38,7 @@ export async function POST() {
   });
   const payload = await response.json().catch(() => ({})) as { url?: string; error?: { message?: string } };
   if (!response.ok || !payload.url) {
-    return NextResponse.json({ error: payload.error?.message || "Could not open the Stripe billing portal." }, { status: 502 });
+    return NextResponse.json({ error: payload.error?.message || "Could not open the DRIX STUDIO billing portal." }, { status: 502 });
   }
   return NextResponse.json({ url: payload.url });
 }

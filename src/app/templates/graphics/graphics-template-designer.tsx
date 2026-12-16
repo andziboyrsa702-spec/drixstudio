@@ -113,7 +113,7 @@ const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
 ];
 
 const ARCHETYPE_OPTIONS: Array<{ value: LiveGraphicArchetype; label: string }> = [
-  { value: "split-editorial", label: "Canva / Vogue 50-50 Split Editorial" },
+  { value: "split-editorial", label: "50-50 Split Editorial" },
   { value: "arch-poster", label: "Kinfolk Arch Photo Frame Poster" },
   { value: "magazine-cover", label: "Vogue / GQ Magazine Masthead Cover" },
   { value: "polaroid-collage", label: "Multi-Polaroid Scrapbook Collage" },
@@ -877,7 +877,7 @@ export function GraphicsTemplateDesigner({
               DRIX Live Graphics &amp; Motion Studio
             </div>
             <p className="mt-0.5 text-[11px] text-[#8b95a5]">
-              Canva-style direct canvas layers · Adobe Essential Graphics live broadcast output · 1920×1080 transparent key
+              DRIX STUDIO direct canvas layers · Live broadcast graphics output · 1920×1080 transparent key
             </p>
           </div>
           <div className="flex items-center gap-1 border-l border-[#262c36] pl-3">
@@ -959,7 +959,7 @@ export function GraphicsTemplateDesigner({
         </div>
       )}
 
-      {/* Main 3-Zone Canva / Adobe Workspace */}
+      {/* Main 3-Zone DRIX STUDIO Graphics Workspace */}
       <div className="grid gap-3 xl:grid-cols-[310px_minmax(0,1fr)_320px]">
         {/* Left: Tool Rail + Drawer */}
         <aside className="flex min-h-[680px] overflow-hidden rounded-lg border border-[#262b34] bg-[#14171d]">
@@ -1222,7 +1222,7 @@ export function GraphicsTemplateDesigner({
                 <div>
                   <div className="text-[12px] font-semibold text-white">Add Live Canvas Elements</div>
                   <p className="mt-1 text-[10.5px] text-[#8690a0]">
-                    Drop Canva photo frames, typography, shapes, or on-air badges onto the stage. Double-click text layers to edit inline.
+                    Drop photo frames, typography, shapes, or on-air badges onto the stage. Double-click text layers to edit inline.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-2">
@@ -1870,7 +1870,7 @@ export function GraphicsTemplateDesigner({
           )}
         </section>
 
-        {/* Right: Adobe Essential Graphics Inspector */}
+        {/* Right: DRIX STUDIO Graphics Inspector */}
         <aside className="max-h-[780px] space-y-4 overflow-y-auto rounded-lg border border-[#262b34] bg-[#14171d] p-4">
           {selectedLayer ? (
             <div className="space-y-3">
@@ -1907,7 +1907,7 @@ export function GraphicsTemplateDesigner({
                     />
                   </label>
                   <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                    Layer Font (112 Canva &amp; Adobe Fonts)
+                    Layer Font (112 DRIX Studio Fonts)
                     <CanvaFontPicker
                       compact
                       value={selectedLayer.fontFamily ?? design.fontFamily ?? FONT_FAMILIES[0].value}
@@ -1915,7 +1915,7 @@ export function GraphicsTemplateDesigner({
                     />
                   </label>
                   <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                    Canva Text Effect
+                    DRIX Text Effect
                     <select
                       value={selectedLayer.textEffect ?? "none"}
                       onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as CanvaTextEffect })}
@@ -2168,7 +2168,7 @@ export function GraphicsTemplateDesigner({
 
               <div className="space-y-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">
-                  Typography (112 Canva &amp; Adobe Fonts)
+                  Typography (112 DRIX Studio Fonts)
                 </div>
                 <CanvaFontPicker
                   value={design.fontFamily ?? FONT_FAMILIES[0].value}

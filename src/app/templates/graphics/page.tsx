@@ -56,7 +56,7 @@ export default async function GraphicsTemplatesPage() {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Live Graphics & Motion Studio"
-      sectionSubtitle="Canva & Adobe-style live broadcast template designer with real-time layers, motion presets, transparent PNG export and instant Live Studio sync"
+      sectionSubtitle="DRIX STUDIO live broadcast & graphics designer with real-time layers, motion presets, transparent PNG export and instant Live Studio sync"
     >
       <GraphicsTemplateDesigner cloudBrandKits={cloudBrandKits} cloudLogos={cloudLogos} />
     </StudioShell>

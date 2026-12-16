@@ -811,7 +811,7 @@ export function LiveStudioClient({
           if (error) throw error;
         }
       } catch (error) {
-        setStatus(`Scene saved locally; cloud sync unavailable: ${error instanceof Error ? error.message : "Supabase error"}`);
+        setStatus(`Scene saved locally; cloud sync unavailable: ${error instanceof Error ? error.message : "DRIX STUDIO Cloud error"}`);
       }
     })();
   }, [targetProjectId, userId]);
@@ -871,7 +871,7 @@ export function LiveStudioClient({
           .subscribe();
       } catch (error) {
         if (active && localPresets.length) setScenePresets(localPresets);
-        if (active) setStatus(`Using local scene presets; cloud sync unavailable: ${error instanceof Error ? error.message : "Supabase error"}`);
+        if (active) setStatus(`Using local scene presets; cloud sync unavailable: ${error instanceof Error ? error.message : "DRIX STUDIO Cloud error"}`);
       }
     })();
     return () => {
@@ -1414,7 +1414,7 @@ export function LiveStudioClient({
   async function handleSaveRecordingToProject() {
     if (!recordedBlob || !targetProjectId) return;
     setSavingToProject(true);
-    setStatus("Uploading live recording to Supabase project Media Library…");
+    setStatus("Uploading live recording to DRIX STUDIO Media Library…");
     try {
       const supabase = createClient();
       const filename = `drix-live-${Date.now()}.webm`;
