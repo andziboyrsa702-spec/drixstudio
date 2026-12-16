@@ -25,6 +25,7 @@ import {
   Grid3x3,
   Image as ImageIcon,
   Keyboard,
+  Layers,
   List,
   Maximize2,
   Mic,
@@ -45,6 +46,7 @@ import {
   Search,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Square,
   Trash2,
   Type,
@@ -83,7 +85,11 @@ import {
   VoiceoverRecorderModal,
   type AttributeCopyFlags
 } from "@/components/drix-pro-modals";
-import { DrixProTimeline, type ProTimelineAssetOption } from "@/components/drix-pro-timeline";
+import {
+  DrixProTimeline,
+  type ProTimelineAssetOption,
+  type ProTimelineTool
+} from "@/components/drix-pro-timeline";
 import {
   alignClipsToBeats,
   alignScriptToSpeechSegments,
@@ -97,16 +103,24 @@ import {
   computeTrackAppendTime,
   createLiveVideoAudioRig,
   equalizeClipDurations,
+  extractWorkRange,
   findReplaceCaptions,
   getClipSequenceLength,
   getPipFrameClipPath,
   LETTERBOX_PRESETS,
   mergeShortCaptionCues,
+  moveSelectedClipsGroup,
   packTrackSequentially,
+  rateStretchClip,
   reorderClipByDirection,
   replaceClipMedia,
   reverseClipOrder,
+  rippleTrimClipEdge,
+  rollAdjacentEditPoint,
   shiftCaptionsTiming,
+  slipClipSource,
+  splitAllClipsAtTimestamp,
+  splitClipAtTimestamp,
   swapTimelineClips,
   type KenBurnsPresetId,
   type LiveVideoAudioRig
@@ -157,6 +171,7 @@ import {
   type ClipCrop,
   type ClipEffects,
   type ClipKeyframes,
+  type ClipLabelColor,
   type ClipMask,
   type ClipStabilization,
   type ClipTransform,
@@ -251,6 +266,8 @@ type TimelineClip = {
   colorWheels?: ClipColorWheels;
   pipFrame?: PipFrameKind;
   matteColor?: string;
+  labelColor?: ClipLabelColor;
+  disabled?: boolean;
   transform: ClipTransform;
   chromaKey: ClipChromaKey;
   keyframes: ClipKeyframes;
@@ -340,12 +357,17 @@ export function VideoEditor({
   const [past, setPast] = useState<TimelineClip[][]>([]);
   const [future, setFuture] = useState<TimelineClip[][]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
   const [selectedAudioId, setSelectedAudioId] = useState("");
   const [selectedCaptionId, setSelectedCaptionId] = useState("");
   const [magneticMode, setMagneticMode] = useState(true);
+  const [linkedSelection, setLinkedSelection] = useState(true);
+  const [workRange, setWorkRange] = useState<{ start: number; end: number } | null>(null);
   const [waveformCache, setWaveformCache] = useState<Record<string, number[]>>({});
   const [videoThumbnailCache, setVideoThumbnailCache] = useState<Record<string, string[]>>({});
   const thumbnailRequestsRef = useRef<Set<string>>(new Set());
+  const [mainVideoReady, setMainVideoReady] = useState(false);
+  const [videoBuffering, setVideoBuffering] = useState(false);
 
   const [overlays, setOverlays] = useState<OverlayLayer[]>([]);
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
@@ -375,8 +397,11 @@ export function VideoEditor({
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
   const [uhdSharpen, setUhdSharpen] = useState(false);
   const [directResizeMode, setDirectResizeMode] = useState(false);
-  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
-  const [rightPanelOpen, setRightPanelOpen] = useState(true);
+  const [leftPanelOpen, setLeftPanelOpen] = useState(() => initialTimeline.length === 0);
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  const [leftPanelWidth, setLeftPanelWidth] = useState(224);
+  const [rightPanelWidth, setRightPanelWidth] = useState(272);
+  const panelResizeDragRef = useRef<{ side: "left" | "right"; startX: number; startW: number } | null>(null);
   const [loopEnabled, setLoopEnabled] = useState(false);
   const [gridOverlayMode, setGridOverlayMode] = useState<"off" | "thirds" | "social-safe" | "crosshair">("off");
   const [showZebras, setShowZebras] = useState(false);
@@ -433,7 +458,7 @@ export function VideoEditor({
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
   }, []);
-  const [activeTool, setActiveTool] = useState<"select" | "razor">("select");
+  const [activeTool, setActiveTool] = useState<ProTimelineTool>("select");
   const scrubbingMiniBarRef = useRef(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("color");
   const [sceneAnalysis, setSceneAnalysis] = useState<VideoSceneAnalysis | null>(null);
@@ -448,7 +473,7 @@ export function VideoEditor({
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [autosaveEnabled, setAutosaveEnabled] = useState(true);
   const [timelineZoom, setTimelineZoom] = useState(1);
-  const [timelineHeight, setTimelineHeight] = useState(196);
+  const [timelineHeight, setTimelineHeight] = useState(250);
   const [trackState, setTrackState] = useState({
     v3Visible: true,
     v3Locked: false,
@@ -459,7 +484,12 @@ export function VideoEditor({
     a1Muted: false,
     a2Muted: false,
     a3Muted: false,
-    ccVisible: true
+    a1Solo: false,
+    a2Solo: false,
+    a3Solo: false,
+    ccVisible: true,
+    g1Visible: true,
+    g1Locked: false
   });
 
   const [playing, setPlaying] = useState(false);
@@ -537,6 +567,8 @@ export function VideoEditor({
           colorWheels: item.colorWheels,
           pipFrame: item.pipFrame,
           matteColor: item.matteColor,
+          labelColor: item.labelColor,
+          disabled: Boolean(item.disabled),
           transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
           chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
           keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
@@ -590,120 +622,197 @@ export function VideoEditor({
     [clips, selectedId]
   );
 
-  // Decode real waveform peaks for every timeline source, not only the selected clip.
-  // This keeps the A1 lane honest: each clip gets its own measured waveform as soon as decoding completes.
+  // Guarantee background extraction unlocks quickly even when a project starts empty or matte-only
+  useEffect(() => {
+    if (mainVideoReady) return;
+    if (!selected || selected.matteColor || !selected.url) {
+      const t = window.setTimeout(() => setMainVideoReady(true), 250);
+      return () => window.clearTimeout(t);
+    }
+    const safety = window.setTimeout(() => setMainVideoReady(true), 1400);
+    return () => window.clearTimeout(safety);
+  }, [mainVideoReady, selected]);
+
+  // Deferred, serialized audio waveform decoding:
+  // NEVER steals network bandwidth from the primary Program Monitor video stream!
+  // Waits until mainVideoReady, decodes 1 asset at a time, and skips double-downloading huge (>25MB) cloud videos.
   const waveformRequestsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    for (const clip of clips) {
-      if (!clip.url || waveformCache[clip.assetId] || waveformRequestsRef.current.has(clip.assetId)) continue;
-      waveformRequestsRef.current.add(clip.assetId);
-      void analyzeClipAudio(clip.url, { waveformBins: 192 })
-        .then(result => {
-          setWaveformCache(prev => prev[clip.assetId]
-            ? prev
-            : { ...prev, [clip.assetId]: result.waveformPeaks });
-        })
-        .catch(() => {
-          waveformRequestsRef.current.delete(clip.assetId);
-        });
-    }
-  }, [clips, waveformCache]);
+    if (!mainVideoReady || clips.length === 0) return;
+    let cancelled = false;
+    const queue = clips.filter(
+      c => c.url && !c.matteColor && !waveformCache[c.assetId] && !waveformRequestsRef.current.has(c.assetId)
+    );
+    if (queue.length === 0) return;
 
-  // Extract a small filmstrip from real source frames for each unique video asset.
-  // Canvas security/codec failures are intentionally non-fatal: the clip remains usable.
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        for (const clip of queue) {
+          if (cancelled) return;
+          if (waveformCache[clip.assetId] || waveformRequestsRef.current.has(clip.assetId)) continue;
+          waveformRequestsRef.current.add(clip.assetId);
+
+          const isLocalBlob = clip.url.startsWith("blob:");
+          const assetMeta = assets.find(a => a.id === clip.assetId);
+          const isHugeRemote = !isLocalBlob && Boolean(assetMeta?.sizeBytes && assetMeta.sizeBytes > 25 * 1024 * 1024);
+
+          if (isHugeRemote) {
+            // Instant studio contour without forcing a second 25MB+ full-file HTTP fetch over the player stream
+            let seed = 2166136261;
+            for (let i = 0; i < clip.assetId.length; i++) {
+              seed = Math.imul(seed ^ clip.assetId.charCodeAt(i), 16777619);
+            }
+            const contour = Array.from({ length: 120 }, (_, i) => {
+              seed = Math.imul(seed ^ (i + 1), 16777619);
+              const n = ((seed >>> 0) % 1000) / 1000;
+              const env = 0.35 + 0.55 * Math.abs(Math.sin(i * 0.22 + n * 1.4));
+              return Math.round(Math.max(10, Math.min(88, env * (40 + n * 52))));
+            });
+            if (!cancelled) {
+              setWaveformCache(prev => (prev[clip.assetId] ? prev : { ...prev, [clip.assetId]: contour }));
+            }
+            continue;
+          }
+
+          try {
+            const result = await analyzeClipAudio(clip.url, { waveformBins: 160 });
+            if (!cancelled) {
+              setWaveformCache(prev =>
+                prev[clip.assetId] ? prev : { ...prev, [clip.assetId]: result.waveformPeaks }
+              );
+            }
+          } catch {
+            waveformRequestsRef.current.delete(clip.assetId);
+          }
+        }
+      })();
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [mainVideoReady, clips, assets, waveformCache]);
+
+  // Per-Asset Serialized Filmstrip Sprite Cache (cached ONCE per assetId, sliced in memory for every trim/split!).
+  // Eliminates redundant remote video downloads when splitting, trimming, or duplicating clips.
   useEffect(() => {
-    const sources = new Map<string, { url: string; trimStart: number; trimEnd: number }>();
+    if (!mainVideoReady || clips.length === 0) return;
+    let cancelled = false;
+
+    const pendingAssets = new Map<string, string>();
     for (const clip of clips) {
-      const thumbnailKey = `${clip.id}:${clip.trimStart.toFixed(3)}:${clip.trimEnd.toFixed(3)}`;
-      if (clip.url && !videoThumbnailCache[thumbnailKey]) {
-        sources.set(thumbnailKey, { url: clip.url, trimStart: clip.trimStart, trimEnd: clip.trimEnd });
+      if (
+        clip.url &&
+        !clip.matteColor &&
+        !videoThumbnailCache[clip.assetId] &&
+        !thumbnailRequestsRef.current.has(clip.assetId)
+      ) {
+        pendingAssets.set(clip.assetId, clip.url);
       }
     }
+    if (pendingAssets.size === 0) return;
 
-    for (const [thumbnailKey, source] of sources) {
-      if (thumbnailRequestsRef.current.has(thumbnailKey)) continue;
-      thumbnailRequestsRef.current.add(thumbnailKey);
-      const { url, trimStart, trimEnd } = source;
-      const video = document.createElement("video");
-      video.crossOrigin = "anonymous";
-      video.muted = true;
-      video.preload = "auto";
-      video.playsInline = true;
-      let settled = false;
+    const extractOneAsset = (assetId: string, url: string) =>
+      new Promise<void>(resolveAsset => {
+        thumbnailRequestsRef.current.add(assetId);
+        const video = document.createElement("video");
+        if (!url.startsWith("blob:")) video.crossOrigin = "anonymous";
+        video.muted = true;
+        video.preload = "metadata";
+        video.playsInline = true;
+        let settled = false;
 
-      const finish = (frames: string[]) => {
-        if (settled) return;
-        settled = true;
-        setVideoThumbnailCache(prev => prev[thumbnailKey] ? prev : { ...prev, [thumbnailKey]: frames });
-        video.removeAttribute("src");
-        video.load();
-      };
-
-      video.onerror = () => finish([]);
-      video.onloadeddata = async () => {
-        const duration = Number.isFinite(video.duration) ? video.duration : 0;
-        if (!duration || video.videoWidth < 2 || video.videoHeight < 2) {
-          finish([]);
-          return;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = 112;
-        canvas.height = 63;
-        const context = canvas.getContext("2d");
-        if (!context) {
-          finish([]);
-          return;
-        }
-        const inPoint = Math.max(0, Math.min(duration, trimStart));
-        const outPoint = Math.max(inPoint, Math.min(duration, trimEnd > inPoint ? trimEnd : duration));
-        const span = Math.max(0, outPoint - inPoint);
-        const samples = Array.from({ length: 5 }, (_, index) =>
-          Math.min(Math.max(0, duration - 0.05), inPoint + span * ((index + 0.5) / 5))
-        );
-        const frames: string[] = [];
-        try {
-          for (const time of samples) {
-            await new Promise<void>((resolve, reject) => {
-              let settledSeek = false;
-              const cleanup = () => {
-                window.clearTimeout(timeout);
-                video.removeEventListener("seeked", onSeeked);
-                video.removeEventListener("error", onError);
-              };
-              const finishSeek = (error?: Error) => {
-                if (settledSeek) return;
-                settledSeek = true;
-                cleanup();
-                if (error) reject(error);
-                else resolve();
-              };
-              const onSeeked = () => finishSeek();
-              const onError = () => finishSeek(new Error("Frame seek failed"));
-              const timeout = window.setTimeout(
-                () => finishSeek(new Error("Frame seek timed out")),
-                5000
-              );
-              video.addEventListener("seeked", onSeeked, { once: true });
-              video.addEventListener("error", onError, { once: true });
-              if (Math.abs(video.currentTime - time) < 0.04 && video.readyState >= 2) {
-                finishSeek();
-              } else {
-                video.currentTime = time;
-              }
-            });
-            context.drawImage(video, 0, 0, canvas.width, canvas.height);
-            frames.push(canvas.toDataURL("image/jpeg", 0.62));
+        const finish = (frames: string[]) => {
+          if (settled) return;
+          settled = true;
+          if (!cancelled) {
+            setVideoThumbnailCache(prev => (prev[assetId] ? prev : { ...prev, [assetId]: frames }));
           }
-          finish(frames);
-        } catch {
-          finish(frames);
-        }
-      };
+          video.removeAttribute("src");
+          video.load();
+          resolveAsset();
+        };
 
-      video.src = url;
-      video.load();
-    }
-  }, [clips, videoThumbnailCache]);
+        const hardTimeout = window.setTimeout(() => finish([]), 12000);
+        video.onerror = () => {
+          window.clearTimeout(hardTimeout);
+          finish([]);
+        };
+        video.onloadeddata = async () => {
+          const duration = Number.isFinite(video.duration) ? video.duration : 0;
+          if (!duration || video.videoWidth < 2 || video.videoHeight < 2) {
+            window.clearTimeout(hardTimeout);
+            finish([]);
+            return;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = 96;
+          canvas.height = 54;
+          const context = canvas.getContext("2d");
+          if (!context) {
+            window.clearTimeout(hardTimeout);
+            finish([]);
+            return;
+          }
+          const sampleCount = 6;
+          const samples = Array.from({ length: sampleCount }, (_, index) =>
+            Math.min(Math.max(0, duration - 0.06), duration * ((index + 0.5) / sampleCount))
+          );
+          const frames: string[] = [];
+          try {
+            for (const time of samples) {
+              if (cancelled) break;
+              await new Promise<void>((resolve, reject) => {
+                let settledSeek = false;
+                const cleanup = () => {
+                  window.clearTimeout(timeout);
+                  video.removeEventListener("seeked", onSeeked);
+                  video.removeEventListener("error", onError);
+                };
+                const finishSeek = (error?: Error) => {
+                  if (settledSeek) return;
+                  settledSeek = true;
+                  cleanup();
+                  if (error) reject(error);
+                  else resolve();
+                };
+                const onSeeked = () => finishSeek();
+                const onError = () => finishSeek(new Error("Frame seek failed"));
+                const timeout = window.setTimeout(() => finishSeek(new Error("Frame seek timed out")), 3500);
+                video.addEventListener("seeked", onSeeked, { once: true });
+                video.addEventListener("error", onError, { once: true });
+                if (Math.abs(video.currentTime - time) < 0.05 && video.readyState >= 2) {
+                  finishSeek();
+                } else {
+                  video.currentTime = time;
+                }
+              });
+              context.drawImage(video, 0, 0, canvas.width, canvas.height);
+              frames.push(canvas.toDataURL("image/jpeg", 0.54));
+            }
+          } catch {
+            // keep partial frames
+          }
+          window.clearTimeout(hardTimeout);
+          finish(frames);
+        };
+
+        video.src = url;
+        video.load();
+      });
+
+    void (async () => {
+      for (const [assetId, url] of pendingAssets) {
+        if (cancelled) break;
+        await extractOneAsset(assetId, url);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mainVideoReady, clips, videoThumbnailCache]);
 
   const clipOffsets = useMemo(() => clips.map(clip => {
     const len = Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
@@ -756,6 +865,24 @@ export function VideoEditor({
           lastUiSyncRef.current = now;
           setClipTime(curVideoT);
           setSequencePlayhead(Math.min(sequenceDuration, derivedSeq));
+        }
+
+        // Work Area In/Out range loop support
+        if (loopEnabled && workRange && derivedSeq >= workRange.end - 0.03) {
+          const loopStart = Math.max(0, workRange.start);
+          const target = clips.find(c => c.trackId === "V1" && loopStart >= c.startTime && loopStart < c.startTime + getClipSequenceLength(c)) ?? sel;
+          const localIn = target.trimStart + Math.max(0, (loopStart - target.startTime) * (target.speed || 1));
+          if (target.id === sel.id) {
+            video.currentTime = localIn;
+            setClipTime(localIn);
+            setSequencePlayhead(loopStart);
+          } else {
+            pendingSeekRef.current = { clipId: target.id, localTime: localIn, sequenceTime: loopStart };
+            setSequencePlayhead(loopStart);
+            setSelectedId(target.id);
+          }
+          frame = window.requestAnimationFrame(tick);
+          return;
         }
 
         // Seamless clip cut-point handoff
@@ -821,7 +948,7 @@ export function VideoEditor({
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
-  }, [playing, playbackRate, sequenceDuration, loopEnabled, clips, selectedId]);
+  }, [playing, playbackRate, sequenceDuration, loopEnabled, workRange, clips, selectedId]);
 
   // Seamless Multi-Clip V1 Playback: switch active V1 clip when playhead crosses into another clip
   useEffect(() => {
@@ -1017,17 +1144,32 @@ export function VideoEditor({
 
     loadedVideoUrlRef.current = selected.url;
     let triedWithoutCors = false;
-    video.crossOrigin = "anonymous";
+    setVideoBuffering(true);
+    if (selected.url.startsWith("blob:")) {
+      video.removeAttribute("crossOrigin");
+    } else {
+      video.crossOrigin = "anonymous";
+    }
     video.preload = "auto";
     video.src = selected.url;
     video.load();
 
+    const onReady = () => {
+      setVideoBuffering(false);
+      setMainVideoReady(true);
+    };
+    const onWaiting = () => {
+      if (video.readyState < 3) setVideoBuffering(true);
+    };
     const onError = () => {
       if (!triedWithoutCors && video.crossOrigin === "anonymous") {
         triedWithoutCors = true;
         video.removeAttribute("crossOrigin");
         video.src = selected.url;
         video.load();
+      } else {
+        setVideoBuffering(false);
+        setMainVideoReady(true);
       }
     };
 
@@ -1065,9 +1207,17 @@ export function VideoEditor({
     };
 
     video.addEventListener("loadedmetadata", onMeta);
+    video.addEventListener("loadeddata", onReady);
+    video.addEventListener("canplay", onReady);
+    video.addEventListener("playing", onReady);
+    video.addEventListener("waiting", onWaiting);
     video.addEventListener("error", onError);
     return () => {
       video.removeEventListener("loadedmetadata", onMeta);
+      video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("canplay", onReady);
+      video.removeEventListener("playing", onReady);
+      video.removeEventListener("waiting", onWaiting);
       video.removeEventListener("error", onError);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1080,7 +1230,9 @@ export function VideoEditor({
     const video = videoRef.current;
     if (!video || !selected) return;
 
-    const shouldMute = masterMuted || trackState.a1Muted || selected.audio.muted;
+    const anyAudioSolo = trackState.a1Solo || trackState.a2Solo || trackState.a3Solo;
+    const a1MutedBySolo = anyAudioSolo && !trackState.a1Solo;
+    const shouldMute = masterMuted || trackState.a1Muted || a1MutedBySolo || selected.audio.muted || Boolean(selected.disabled);
     if (video.muted !== shouldMute) video.muted = shouldMute;
     const targetVol = Math.min(1, Math.max(0, selected.audio.volume));
     if (Math.abs(video.volume - targetVol) > 0.008) video.volume = targetVol;
@@ -1209,14 +1361,24 @@ export function VideoEditor({
   const primaryMusic = musicTracks[0] ?? null;
 
   useEffect(() => {
+    const anyAudioSolo = trackState.a1Solo || trackState.a2Solo || trackState.a3Solo;
     for (const track of musicTracks) {
       const asset = assets.find(item => item.id === track.assetId);
       const audio = track.id === primaryMusic?.id ? musicAudioRef.current : musicAudioRefs.current[track.id];
       if (!audio || !asset?.url) continue;
-      const shouldMute = masterMuted || track.muted ||
-        ((track.trackId ?? "A2") === "A2" ? trackState.a2Muted : trackState.a3Muted);
+      const isA2 = (track.trackId ?? "A2") === "A2";
+      const mutedBySolo = anyAudioSolo && !(isA2 ? trackState.a2Solo : trackState.a3Solo);
+      const shouldMute = masterMuted || track.muted || mutedBySolo ||
+        (isA2 ? trackState.a2Muted : trackState.a3Muted);
       if (audio.muted !== shouldMute) audio.muted = shouldMute;
-      const targetVol = Math.min(1, Math.max(0, track.duckOnSpeech ? track.volume * 0.35 : track.volume));
+      const localTime = Math.max(0, sequenceTime - track.startTime);
+      let fadeGain = 1;
+      const fi = track.fadeIn ?? 0;
+      const fo = track.fadeOut ?? 0;
+      if (fi > 0.01 && localTime < fi) fadeGain = Math.min(fadeGain, Math.max(0, localTime / fi));
+      if (fo > 0.01 && track.duration - localTime < fo) fadeGain = Math.min(fadeGain, Math.max(0, (track.duration - localTime) / fo));
+      const baseVol = track.duckOnSpeech ? track.volume * 0.35 : track.volume;
+      const targetVol = Math.min(1, Math.max(0, baseVol * fadeGain));
       if (Math.abs(audio.volume - targetVol) > 0.01) audio.volume = targetVol;
       const targetRate = Math.min(4, Math.max(0.25, playbackRate));
       if (Math.abs(audio.playbackRate - targetRate) > 0.01) audio.playbackRate = targetRate;
@@ -1225,13 +1387,12 @@ export function VideoEditor({
         if (!audio.paused) audio.pause();
         continue;
       }
-      const localTime = sequenceTime - track.startTime;
       if (Math.abs(audio.currentTime - localTime) > 0.38) {
         try { audio.currentTime = localTime; } catch { /* ignore */ }
       }
       if (audio.paused) void audio.play().catch(() => undefined);
     }
-  }, [musicTracks, assets, sequenceTime, playing, playbackRate, masterMuted, trackState.a2Muted, trackState.a3Muted, primaryMusic?.id]);
+  }, [musicTracks, assets, sequenceTime, playing, playbackRate, masterMuted, trackState.a1Solo, trackState.a2Solo, trackState.a3Solo, trackState.a2Muted, trackState.a3Muted, primaryMusic?.id]);
 
   const primaryMusicAsset = primaryMusic
     ? assets.find(a => a.id === primaryMusic.assetId) ?? null
@@ -1240,13 +1401,16 @@ export function VideoEditor({
   useEffect(() => {
     const audio = musicAudioRef.current;
     if (!audio || !primaryMusic) return;
-    audio.muted = masterMuted || primaryMusic.muted ||
-      ((primaryMusic.trackId ?? "A2") === "A2" ? trackState.a2Muted : trackState.a3Muted);
+    const anyAudioSolo = trackState.a1Solo || trackState.a2Solo || trackState.a3Solo;
+    const isA2 = (primaryMusic.trackId ?? "A2") === "A2";
+    const mutedBySolo = anyAudioSolo && !(isA2 ? trackState.a2Solo : trackState.a3Solo);
+    audio.muted = masterMuted || primaryMusic.muted || mutedBySolo ||
+      (isA2 ? trackState.a2Muted : trackState.a3Muted);
     audio.volume = Math.min(
       1,
       Math.max(0, primaryMusic.duckOnSpeech ? primaryMusic.volume * 0.35 : primaryMusic.volume)
     );
-  }, [masterMuted, trackState.a2Muted, trackState.a3Muted, primaryMusic]);
+  }, [masterMuted, trackState.a1Solo, trackState.a2Solo, trackState.a3Solo, trackState.a2Muted, trackState.a3Muted, primaryMusic]);
 
   const commit = useCallback(
     (next: TimelineClip[], nextSelected = selectedId, label = "Unsaved changes") => {
@@ -2888,6 +3052,317 @@ export function VideoEditor({
     );
   }
 
+  function handleTimelineSplitClipAt(clipId: string, sec: number) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
+    const res = splitClipAtTimestamp(clips, clipId, sec, crypto.randomUUID());
+    if (!res.splitCreated) {
+      setStatus("Click inside a clip (away from its very edges) to blade cut.");
+      return;
+    }
+    commit(res.clips, clipId, `Razor cut "${target.name}" at ${formatTimecode(sec, fps)}`);
+  }
+
+  function handleTimelineSplitAllAt(sec: number) {
+    const res = splitAllClipsAtTimestamp(
+      clips,
+      sec,
+      { V1: trackState.v1Locked, V2: trackState.v2Locked, V3: trackState.v3Locked },
+      () => crypto.randomUUID()
+    );
+    if (res.splitCount === 0) {
+      setStatus("No unlocked clips intersect that timestamp to cut.");
+      return;
+    }
+    commit(res.clips, selectedId, `Blade-cut ${res.splitCount} track(s) at ${formatTimecode(sec, fps)}`);
+  }
+
+  function handleTimelineRippleTrim(clipId: string, edge: "trimStart" | "trimEnd", nextTrimVal: number) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
+    setClips(prev => rippleTrimClipEdge(prev, clipId, edge, nextTrimVal));
+    setDirty(true);
+  }
+
+  function handleTimelineRollEdit(leftClipId: string, rightClipId: string, deltaSec: number) {
+    const left = clips.find(c => c.id === leftClipId);
+    if (!left || isTrackLocked(left.trackId)) return;
+    setClips(prev => rollAdjacentEditPoint(prev, leftClipId, rightClipId, deltaSec));
+    setDirty(true);
+  }
+
+  function handleTimelineSlipClip(clipId: string, deltaSourceSec: number) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
+    setClips(prev => prev.map(c => (c.id === clipId ? slipClipSource(c, deltaSourceSec) : c)));
+    setDirty(true);
+  }
+
+  function handleTimelineRateStretch(clipId: string, targetLenSec: number) {
+    const target = clips.find(c => c.id === clipId);
+    if (!target || isTrackLocked(target.trackId)) return;
+    setClips(prev => prev.map(c => (c.id === clipId ? rateStretchClip(c, targetLenSec) : c)));
+    setDirty(true);
+  }
+
+  function handleTimelineMoveSelectedGroup(ids: string[], deltaSec: number, finalize = false) {
+    const locked = { V1: trackState.v1Locked, V2: trackState.v2Locked, V3: trackState.v3Locked };
+    setClips(prev => moveSelectedClipsGroup(prev, ids, deltaSec, locked));
+    if (finalize) {
+      setDirty(true);
+      setStatus(`Moved ${ids.length} selected clip(s)`);
+    }
+  }
+
+  function handleTimelineDeleteSelectedGroup(ids: string[], ripple: boolean) {
+    const idSet = new Set(ids);
+    const unlockedIds = clips.filter(c => idSet.has(c.id) && !isTrackLocked(c.trackId)).map(c => c.id);
+    if (unlockedIds.length === 0) return;
+    const delSet = new Set(unlockedIds);
+    let remaining = clips.filter(c => !delSet.has(c.id));
+    if (ripple || magneticMode) {
+      remaining = packTrackSequentially(remaining, "V1");
+    }
+    const nextSel = remaining[0]?.id ?? "";
+    setSelectedClipIds(nextSel ? [nextSel] : []);
+    commit(remaining, nextSel, `${ripple ? "Ripple-deleted" : "Deleted"} ${unlockedIds.length} clip(s)`);
+  }
+
+  function handleTimelineSetClipSpeed(clipId: string, speed: number) {
+    const clamped = Number(Math.max(0.25, Math.min(4, speed)).toFixed(2));
+    const next = clips.map(c => (c.id === clipId ? { ...c, speed: clamped } : c));
+    commit(next, clipId, `Clip speed set to ${clamped}×`);
+  }
+
+  function handleTimelineSetClipLabelColor(ids: string[], color: ClipLabelColor) {
+    const idSet = new Set(ids);
+    const next = clips.map(c => (idSet.has(c.id) ? { ...c, labelColor: color } : c));
+    commit(next, selectedId, `Updated clip label color to ${color}`);
+  }
+
+  function handleTimelineToggleClipDisabled(ids: string[]) {
+    const idSet = new Set(ids);
+    const anyEnabled = clips.some(c => idSet.has(c.id) && !c.disabled);
+    const next = clips.map(c => (idSet.has(c.id) ? { ...c, disabled: anyEnabled } : c));
+    commit(next, selectedId, anyEnabled ? `Disabled ${ids.length} clip(s)` : `Enabled ${ids.length} clip(s)`);
+  }
+
+  function handleTimelineSetClipAudioVolume(clipId: string, volume: number) {
+    const clamped = Number(Math.max(0, Math.min(2, volume)).toFixed(2));
+    setClips(prev => prev.map(c => (c.id === clipId ? { ...c, audio: { ...c.audio, volume: clamped } } : c)));
+    setDirty(true);
+  }
+
+  function handleTimelineSetClipAudioFade(clipId: string, edge: "fadeIn" | "fadeOut", sec: number) {
+    const clamped = Number(Math.max(0, Math.min(6, sec)).toFixed(2));
+    setClips(prev => prev.map(c => (c.id === clipId ? { ...c, audio: { ...c.audio, [edge]: clamped } } : c)));
+    setDirty(true);
+  }
+
+  function handleTimelineSetClipOpacity(clipId: string, opacity: number) {
+    const clamped = Math.round(Math.max(0, Math.min(100, opacity)));
+    setClips(prev => prev.map(c => (c.id === clipId ? { ...c, transform: { ...c.transform, opacity: clamped } } : c)));
+    setDirty(true);
+  }
+
+  function handleTimelineUpdateMarker(markerId: string, patch: Partial<TimelineMarker>) {
+    setMarkers(prev =>
+      prev.map(m => (m.id === markerId ? { ...m, ...patch } : m)).sort((a, b) => a.time - b.time)
+    );
+    setDirty(true);
+  }
+
+  async function handleTimelineDropAsset(
+    assetId: string,
+    trackId: "V1" | "V2" | "V3" | "A2" | "A3",
+    startTimeSec: number
+  ) {
+    const asset = assets.find(a => a.id === assetId);
+    if (!asset?.url) return;
+    if (asset.type === "video" && (trackId === "V1" || trackId === "V2" || trackId === "V3")) {
+      if (isTrackLocked(trackId)) return;
+      const probed = await Promise.race([
+        probeVideoDuration(asset.url),
+        new Promise<number>(resolve => window.setTimeout(() => resolve(0), 1400))
+      ]);
+      const initDur = probed > 0 ? Number(probed.toFixed(2)) : 5;
+      const newClip: TimelineClip = {
+        id: crypto.randomUUID(),
+        assetId: asset.id,
+        trackId,
+        startTime: Number(Math.max(0, startTimeSec).toFixed(3)),
+        name: asset.name,
+        url: asset.url,
+        trimStart: 0,
+        trimEnd: initDur,
+        duration: initDur,
+        speed: 1,
+        speedCurve: "normal",
+        reversed: false,
+        transitionIn: "none",
+        transitionDuration: 0.6,
+        animation: { ...DEFAULT_CLIP_ANIMATION },
+        mask: { ...DEFAULT_CLIP_MASK },
+        crop: { ...DEFAULT_CLIP_CROP },
+        transform: trackId === "V1" ? { ...DEFAULT_TRANSFORM } : { ...DEFAULT_TRANSFORM, scale: 52, x: 20, y: 18 },
+        chromaKey: { ...DEFAULT_CHROMA_KEY },
+        keyframes: { ...DEFAULT_KEYFRAMES },
+        color: { ...DEFAULT_COLOR_GRADE },
+        effects: { ...DEFAULT_CLIP_EFFECTS },
+        audio: { ...DEFAULT_CLIP_AUDIO, muted: trackId !== "V1" }
+      };
+      let next = [...clips, newClip];
+      if (magneticMode && trackId === "V1") {
+        next = packTrackSequentially(next, "V1");
+      }
+      commit(next, newClip.id, `Dropped "${asset.name}" onto ${trackId} @ ${formatTimecode(startTimeSec, fps)}`);
+    } else if (asset.type === "audio") {
+      const lane = trackId === "A3" ? "A3" : "A2";
+      const track: AudioTrackClip = {
+        id: crypto.randomUUID(),
+        assetId: asset.id,
+        name: asset.name,
+        trackId: lane,
+        startTime: Number(Math.max(0, startTimeSec).toFixed(2)),
+        duration: 15,
+        volume: 0.85,
+        duckOnSpeech: false,
+        muted: false,
+        fadeIn: 0,
+        fadeOut: 0
+      };
+      setMusicTracks(prev => [...prev, track]);
+      setSelectedAudioId(track.id);
+      setDirty(true);
+      setStatus(`Dropped audio "${asset.name}" onto ${lane} @ ${formatTimecode(startTimeSec, fps)}`);
+    } else if (asset.type === "image") {
+      attachLogoOverlay(asset);
+    }
+  }
+
+  function handleTimelineDropDesktopFiles(
+    files: File[],
+    trackId: "V1" | "V2" | "V3" | "A2" | "A3",
+    startTimeSec: number
+  ) {
+    let cursor = startTimeSec;
+    for (const file of files) {
+      void handleInlineUpload(file, { trackId, startTime: cursor });
+      cursor += 4;
+    }
+  }
+
+  function handleTimelineExtractWorkRange(ripple: boolean) {
+    if (!workRange) return;
+    const next = extractWorkRange(clips, workRange.start, workRange.end, ripple, () => crypto.randomUUID());
+    setWorkRange(null);
+    commit(
+      next,
+      next[0]?.id ?? "",
+      ripple
+        ? `Ripple-extracted ${formatDuration(workRange.end - workRange.start)} range`
+        : `Lifted ${formatDuration(workRange.end - workRange.start)} range`
+    );
+  }
+
+  function handleTimelineAddTextAt(sec?: number) {
+    const start = Number((sec ?? sequenceTime).toFixed(2));
+    const end = Number((start + 4).toFixed(2));
+    const layer: TextLayer = {
+      id: crypto.randomUUID(),
+      text: "Title Headline",
+      subtitle: "DRIX STUDIO",
+      style: "title",
+      x: 50,
+      y: 78,
+      scale: 100,
+      fontSize: 34,
+      fontFamily: "Inter, sans-serif",
+      uppercase: false,
+      color: "#FFFFFF",
+      bgColor: "#000000",
+      bgOpacity: 60,
+      strokeColor: "#000000",
+      strokeWidth: 0,
+      animation: "fade",
+      startTime: start,
+      endTime: end,
+      opacity: 100
+    };
+    setTextLayers(prev => [...prev, layer]);
+    setSelectedCanvasItem({ kind: "text", id: layer.id });
+    setInspectorTab("overlay");
+    setRightPanelOpen(true);
+    setDirty(true);
+    setStatus(`Added title graphic at ${formatTimecode(start, fps)}`);
+  }
+
+  function handleTimelineUpdateTextLayer(id: string, patch: Partial<TextLayer>) {
+    setTextLayers(prev => prev.map(t => (t.id === id ? { ...t, ...patch } : t)));
+    setDirty(true);
+  }
+
+  function handleTimelineDeleteTextLayer(id: string) {
+    setTextLayers(prev => prev.filter(t => t.id !== id));
+    if (selectedCanvasItem?.kind === "text" && selectedCanvasItem.id === id) setSelectedCanvasItem(null);
+    setDirty(true);
+    setStatus("Deleted title layer");
+  }
+
+  function handleTimelineDuplicateTextLayer(id: string) {
+    const orig = textLayers.find(t => t.id === id);
+    if (!orig) return;
+    const dur = Math.max(0.5, orig.endTime - orig.startTime);
+    const copy: TextLayer = {
+      ...orig,
+      id: crypto.randomUUID(),
+      startTime: Number(orig.endTime.toFixed(2)),
+      endTime: Number((orig.endTime + dur).toFixed(2))
+    };
+    setTextLayers(prev => [...prev, copy]);
+    setSelectedCanvasItem({ kind: "text", id: copy.id });
+    setDirty(true);
+    setStatus("Duplicated title layer");
+  }
+
+  function handleTimelineDeleteKeyframe(clipId: string, keyframeId: string) {
+    setClips(prev =>
+      prev.map(c => {
+        if (c.id !== clipId) return c;
+        const nextPts = (c.keyframes.points ?? []).filter(pt => pt.id !== keyframeId);
+        return { ...c, keyframes: { ...c.keyframes, enabled: nextPts.length > 0, points: nextPts } };
+      })
+    );
+    setDirty(true);
+    setStatus("Deleted keyframe");
+  }
+
+  function applyWorkspacePreset(preset: "stage" | "edit" | "color" | "timeline") {
+    setMonitorExpanded(false);
+    if (preset === "stage") {
+      setLeftPanelOpen(false);
+      setRightPanelOpen(false);
+      setTimelineHeight(228);
+      setStatus("Workspace: Wide Stage (maximized monitor)");
+    } else if (preset === "edit") {
+      setLeftPanelOpen(true);
+      setRightPanelOpen(true);
+      setTimelineHeight(248);
+      setStatus("Workspace: Full Edit");
+    } else if (preset === "color") {
+      setLeftPanelOpen(false);
+      setRightPanelOpen(true);
+      setInspectorTab("color");
+      setTimelineHeight(200);
+      setStatus("Workspace: Color Grading & Scopes");
+    } else {
+      setLeftPanelOpen(false);
+      setRightPanelOpen(false);
+      setTimelineHeight(390);
+      setStatus("Workspace: Pro Timeline Workstation");
+    }
+  }
+
   function handleTimelineToggleClipMute(clipId: string) {
     const target = clips.find(c => c.id === clipId);
     if (!target) return;
@@ -3485,6 +3960,8 @@ export function VideoEditor({
         colorWheels: clip.colorWheels,
         pipFrame: clip.pipFrame,
         matteColor: clip.matteColor,
+        labelColor: clip.labelColor,
+        disabled: clip.disabled,
         transform: clip.transform,
         chromaKey: clip.chromaKey,
         keyframes: clip.keyframes,
@@ -3699,20 +4176,10 @@ export function VideoEditor({
     }
   }
 
-  async function handleInlineUpload(file: File) {
-    setUploadingInline(true);
-    setStatus(`Uploading ${file.name}…`);
-    try {
-      const supabase = createClient();
-      const cleaned = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-120);
-      const objectPath = `${projectId}/${crypto.randomUUID()}-${cleaned}`;
-      const { error: upErr } = await supabase.storage
-        .from("project-media")
-        .upload(objectPath, file, { contentType: file.type, upsert: false });
-      if (upErr) throw new Error(upErr.message);
-
-      const lowerName = file.name.toLowerCase();
-      const mType = file.type.startsWith("video/") || /\.(mp4|mov|mkv|webm|m4v)$/.test(lowerName)
+  async function handleInlineUpload(file: File, dropOptions?: { trackId?: "V1" | "V2" | "V3" | "A2" | "A3"; startTime?: number }) {
+    const lowerName = file.name.toLowerCase();
+    const mType: EditorAsset["type"] =
+      file.type.startsWith("video/") || /\.(mp4|mov|mkv|webm|m4v)$/.test(lowerName)
         ? "video"
         : file.type.startsWith("audio/") || /\.(mp3|wav|aac|m4a|flac|ogg)$/.test(lowerName)
           ? "audio"
@@ -3720,61 +4187,51 @@ export function VideoEditor({
             ? "image"
             : "other";
 
-      let durationMs: number | null = null;
-      let probedSec = 0;
-      let localPlaybackUrl: string | null = null;
-      if (mType === "video" || mType === "audio") {
-        localPlaybackUrl = URL.createObjectURL(file);
-        const secs = await probeVideoDuration(localPlaybackUrl);
-        if (secs > 0) {
-          probedSec = Number(secs.toFixed(2));
-          durationMs = Math.round(secs * 1000);
-        }
+    // ZERO-WAIT LOCAL MOUNT: create local object URL immediately so playback starts in <100ms
+    const localPlaybackUrl = URL.createObjectURL(file);
+    const tempAssetId = `local-${crypto.randomUUID()}`;
+
+    let probedSec = 0;
+    let durationMs: number | null = null;
+    if (mType === "video" || mType === "audio") {
+      const secs = await Promise.race([
+        probeVideoDuration(localPlaybackUrl),
+        new Promise<number>(resolve => window.setTimeout(() => resolve(0), 1500))
+      ]);
+      if (secs > 0) {
+        probedSec = Number(secs.toFixed(2));
+        durationMs = Math.round(secs * 1000);
       }
+    }
 
-      const { data: row, error: dbErr } = await supabase
-        .from("media_assets")
-        .insert({
-          project_id: projectId,
-          uploaded_by: userId,
-          bucket_id: "project-media",
-          object_path: objectPath,
-          original_filename: file.name,
-          media_type: mType,
-          mime_type: file.type,
-          size_bytes: file.size,
-          ...(durationMs ? { duration_ms: durationMs } : {})
-        })
-        .select("id, original_filename, media_type, mime_type, size_bytes")
-        .single();
-      if (dbErr || !row) throw new Error(dbErr?.message || "Failed to save media record.");
+    const optimisticAsset: EditorAsset = {
+      id: tempAssetId,
+      name: file.name,
+      type: mType,
+      mimeType: file.type || null,
+      sizeBytes: file.size,
+      url: localPlaybackUrl
+    };
+    setAssets(prev => [optimisticAsset, ...prev]);
+    setMediaTab(mType === "other" ? "video" : mType);
 
-      const { data: signed } = await supabase.storage
-        .from("project-media")
-        .createSignedUrl(objectPath, 3600);
-
-      // Prefer instant local blob URL during this editing session so newly uploaded videos play
-      // with zero network buffering stalls, zero cracking, and instant filmstrip thumbnails!
-      const usableUrl = localPlaybackUrl ?? signed?.signedUrl ?? null;
-      const added: EditorAsset = {
-        id: row.id,
-        name: row.original_filename,
-        type: row.media_type as EditorAsset["type"],
-        mimeType: row.mime_type,
-        sizeBytes: row.size_bytes,
-        url: usableUrl
-      };
-      setAssets(prev => [added, ...prev]);
-      setMediaTab(mType === "other" ? "video" : mType);
-      if (mType === "video" && added.url && clips.length === 0) {
-        const initDur = probedSec > 0 ? probedSec : 5;
+    if (mType === "video") {
+      const targetTrack =
+        dropOptions?.trackId === "V2" || dropOptions?.trackId === "V3" ? dropOptions.trackId : "V1";
+      const initDur = probedSec > 0 ? probedSec : 5;
+      const newClipId = crypto.randomUUID();
+      setClips(prev => {
+        const startAt =
+          dropOptions?.startTime !== undefined
+            ? Number(Math.max(0, dropOptions.startTime).toFixed(3))
+            : computeTrackAppendTime(prev, targetTrack);
         const newClip: TimelineClip = {
-          id: crypto.randomUUID(),
-          assetId: added.id,
-          trackId: "V1",
-          startTime: 0,
-          name: added.name,
-          url: added.url,
+          id: newClipId,
+          assetId: tempAssetId,
+          trackId: targetTrack,
+          startTime: startAt,
+          name: file.name,
+          url: localPlaybackUrl,
           trimStart: 0,
           trimEnd: initDur,
           duration: initDur,
@@ -3793,13 +4250,83 @@ export function VideoEditor({
           effects: { ...DEFAULT_CLIP_EFFECTS },
           audio: { ...DEFAULT_CLIP_AUDIO }
         };
-        setClips([newClip]);
-        setSelectedId(newClip.id);
-        setDirty(true);
-      }
-      setStatus(`Imported ${file.name}`);
+        return [...prev, newClip];
+      });
+      setSelectedId(newClipId);
+      setDirty(true);
+      setStatus(`Ready: ${file.name} (syncing to cloud…)`);
+    } else if (mType === "audio") {
+      const targetLane = dropOptions?.trackId === "A3" ? "A3" : "A2";
+      const newAudio: AudioTrackClip = {
+        id: crypto.randomUUID(),
+        assetId: tempAssetId,
+        name: file.name,
+        trackId: targetLane,
+        startTime: Number((dropOptions?.startTime ?? sequenceTime).toFixed(2)),
+        duration: probedSec > 0 ? probedSec : 12,
+        volume: 0.85,
+        duckOnSpeech: false,
+        muted: false,
+        fadeIn: 0,
+        fadeOut: 0
+      };
+      setMusicTracks(prev => [...prev, newAudio]);
+      setSelectedAudioId(newAudio.id);
+      setDirty(true);
+      setStatus(`Added audio ${file.name} (syncing to cloud…)`);
+    } else {
+      setStatus(`Loaded ${file.name} (syncing to cloud…)`);
+    }
+
+    // Background cloud persistence — NEVER blocks editing or instant local playback
+    setUploadingInline(true);
+    try {
+      const supabase = createClient();
+      const cleaned = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-120);
+      const objectPath = `${projectId}/${crypto.randomUUID()}-${cleaned}`;
+      const { error: upErr } = await supabase.storage
+        .from("project-media")
+        .upload(objectPath, file, { contentType: file.type, upsert: false });
+      if (upErr) throw new Error(upErr.message);
+
+      const { data: row, error: dbErr } = await supabase
+        .from("media_assets")
+        .insert({
+          project_id: projectId,
+          uploaded_by: userId,
+          bucket_id: "project-media",
+          object_path: objectPath,
+          original_filename: file.name,
+          media_type: mType,
+          mime_type: file.type,
+          size_bytes: file.size,
+          ...(durationMs ? { duration_ms: durationMs } : {})
+        })
+        .select("id, original_filename, media_type, mime_type, size_bytes")
+        .single();
+      if (dbErr || !row) throw new Error(dbErr?.message || "Failed to save media record.");
+
+      // Silently upgrade tempAssetId -> persisted DB row.id while keeping instant localPlaybackUrl active
+      setAssets(prev => prev.map(a => (a.id === tempAssetId ? { ...a, id: row.id } : a)));
+      setClips(prev => prev.map(c => (c.assetId === tempAssetId ? { ...c, assetId: row.id } : c)));
+      setMusicTracks(prev => prev.map(t => (t.assetId === tempAssetId ? { ...t, assetId: row.id } : t)));
+      setOverlays(prev => prev.map(o => (o.assetId === tempAssetId ? { ...o, assetId: row.id } : o)));
+      setWaveformCache(prev => {
+        if (!prev[tempAssetId]) return prev;
+        const next: Record<string, number[]> = { ...prev, [row.id]: prev[tempAssetId] };
+        delete next[tempAssetId];
+        return next;
+      });
+      setVideoThumbnailCache(prev => {
+        if (!prev[tempAssetId]) return prev;
+        const next: Record<string, string[]> = { ...prev, [row.id]: prev[tempAssetId] };
+        delete next[tempAssetId];
+        return next;
+      });
+      setDirty(true);
+      setStatus(`Synced ${file.name}`);
     } catch (err) {
-      setStatus(`Import failed: ${err instanceof Error ? err.message : "Error"}`);
+      setStatus(`Local ready (cloud sync skipped: ${err instanceof Error ? err.message : "offline"})`);
     } finally {
       setUploadingInline(false);
     }
@@ -3974,27 +4501,60 @@ export function VideoEditor({
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        handleTimelineSplitAllAt(sequenceTime);
+      } else if (e.shiftKey && e.key.toLowerCase() === "e" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        const targets = selectedClipIds.length > 0 ? selectedClipIds : selected ? [selected.id] : [];
+        if (targets.length > 0) handleTimelineToggleClipDisabled(targets);
+      } else if (e.key === "\\") {
+        e.preventDefault();
+        setTimelineZoom(1);
+        setStatus("Timeline zoomed to Fit (1.0×)");
       } else if (e.code === "Space") {
         e.preventDefault();
         togglePlay();
       } else if (e.key.toLowerCase() === "s" && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        splitAtPlayhead();
+        setSnapEnabled(v => !v);
+        setStatus("Toggled Magnetic Snap (S)");
       } else if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        splitAtPlayhead();
+        setActiveTool("razor");
+        setStatus("Razor Blade tool (C) — click any clip to cut, Shift+Click to cut all tracks");
+      } else if (e.key.toLowerCase() === "a" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setActiveTool("track-forward");
+        setStatus("Track Select Forward tool (A) — click to select clip & all clips to its right");
+      } else if (e.key.toLowerCase() === "b" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setActiveTool("ripple");
+        setStatus("Ripple Edit tool (B) — drag clip edges to ripple trim");
+      } else if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setActiveTool("roll");
+        setStatus("Rolling Edit tool (N) — drag shared edit boundary between adjacent clips");
+      } else if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setActiveTool("rate-stretch");
+        setStatus("Rate Stretch tool (R) — drag clip edge to speed up or slow down");
+      } else if (e.key.toLowerCase() === "y" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setActiveTool("slip");
+        setStatus("Slip tool (Y) — drag inside a clip to shift its source In/Out window");
+      } else if (e.key.toLowerCase() === "h" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setActiveTool("hand");
+        setStatus("Hand Pan tool (H) — drag to pan zoomed timeline");
       } else if (e.key.toLowerCase() === "i" && !e.ctrlKey && !e.metaKey && selected) {
         e.preventDefault();
-        if (clipTime < selected.trimEnd - 0.1) {
-          updateSelectedClip({ trimStart: Number(clipTime.toFixed(2)) });
-          setStatus(`Marked In point at ${formatTimecode(clipTime, fps)}`);
-        }
+        setWorkRange(prev => ({ start: Number(sequenceTime.toFixed(2)), end: Math.max(Number((sequenceTime + 0.5).toFixed(2)), prev?.end ?? sequenceDuration) }));
+        setStatus(`Set Work Area In at ${formatTimecode(sequenceTime, fps)}`);
       } else if (e.key.toLowerCase() === "o" && !e.ctrlKey && !e.metaKey && selected) {
         e.preventDefault();
-        if (clipTime > selected.trimStart + 0.1) {
-          updateSelectedClip({ trimEnd: Number(clipTime.toFixed(2)) });
-          setStatus(`Marked Out point at ${formatTimecode(clipTime, fps)}`);
-        }
+        setWorkRange(prev => ({ start: Math.min(prev?.start ?? 0, Number(Math.max(0, sequenceTime - 0.5).toFixed(2))), end: Number(sequenceTime.toFixed(2)) }));
+        setStatus(`Set Work Area Out at ${formatTimecode(sequenceTime, fps)}`);
       } else if (e.key.toLowerCase() === "k" && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         videoRef.current?.pause();
@@ -4020,10 +4580,11 @@ export function VideoEditor({
       } else if (e.key.toLowerCase() === "v" && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         setActiveTool("select");
-        setStatus("Selection tool (V)");
+        setStatus("Selection / Grab / Swap tool (V)");
       } else if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        addCaptionAtPlayhead();
+        setActiveTool("text");
+        setStatus("Caption & Title tool (T) — click C1 or G1 lane to insert");
       } else if (e.key.toLowerCase() === "m") {
         e.preventDefault();
         addMarkerAtPlayhead();
@@ -4053,10 +4614,13 @@ export function VideoEditor({
         setShortcutsOpen(v => !v);
       } else if ((e.key === "Delete" || e.key === "Backspace") && e.shiftKey) {
         e.preventDefault();
-        handleRippleDeleteSelected();
+        if (selectedClipIds.length > 1) handleTimelineDeleteSelectedGroup(selectedClipIds, true);
+        else handleRippleDeleteSelected();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        if (selectedAudioId && !selected) {
+        if (selectedClipIds.length > 1) {
+          handleTimelineDeleteSelectedGroup(selectedClipIds, false);
+        } else if (selectedAudioId && !selected) {
           setMusicTracks(prev => prev.filter(t => t.id !== selectedAudioId));
           setSelectedAudioId("");
           setDirty(true);
@@ -4257,7 +4821,7 @@ export function VideoEditor({
     sequenceDuration > 0 ? Math.min(100, Math.max(0, (sequenceTime / sequenceDuration) * 100)) : 0;
 
   return (
-    <div className="video-workstation flex h-screen flex-col overflow-hidden bg-[#121212] text-[#e2e2e2]">
+    <div className="video-workstation flex h-screen flex-col overflow-hidden bg-[#080808] text-[#e2e2e2]">
       {primaryMusicAsset?.url && (
         <audio ref={musicAudioRef} src={primaryMusicAsset.url} preload="auto" />
       )}
@@ -4269,7 +4833,7 @@ export function VideoEditor({
       })}
 
       {/* Top Ultra-Minimal Flat NLE Bar */}
-      <header className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#2b2b2b] bg-[#1a1a1a] px-3">
+      <header className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#1e1e1e] bg-[#0c0c0c] px-3">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/" title="Overview" className="opacity-90 hover:opacity-100">
             <DrixWordmark compact />
@@ -4281,36 +4845,50 @@ export function VideoEditor({
           >
             <ArrowLeft className="h-3 w-3" />
           </Link>
-          <nav className="flex items-center gap-4 text-[11.5px] font-medium">
+          <nav className="flex items-center gap-3 text-[11.5px] font-medium">
             <button
               type="button"
               onClick={() => uploadInputRef.current?.click()}
-              className="text-[#8f8f8f] hover:text-white cursor-pointer"
+              className="text-[#999999] hover:text-white cursor-pointer"
             >
               Import
             </button>
+            <div className="h-3.5 w-px bg-[#222222]" />
+            {(
+              [
+                { id: "stage", label: "Stage", active: !leftPanelOpen && !rightPanelOpen && !monitorExpanded && timelineHeight < 320 },
+                { id: "edit", label: "Edit", active: leftPanelOpen && rightPanelOpen && !monitorExpanded },
+                { id: "color", label: "Color", active: !leftPanelOpen && rightPanelOpen && inspectorTab === "color" },
+                { id: "timeline", label: "Timeline", active: !leftPanelOpen && !rightPanelOpen && timelineHeight >= 320 }
+              ] as const
+            ).map(ws => (
+              <button
+                key={ws.id}
+                type="button"
+                onClick={() => applyWorkspacePreset(ws.id)}
+                className={`py-1 cursor-pointer ${
+                  ws.active
+                    ? "border-b-2 border-[#ed1c2b] text-white"
+                    : "text-[#8a8a8a] hover:text-white"
+                }`}
+              >
+                {ws.label}
+              </button>
+            ))}
             <button
               type="button"
-              onClick={() => setInspectorTab(inspectorTab === "deliver" ? "color" : inspectorTab)}
-              className={`py-1 cursor-pointer ${
-                inspectorTab !== "deliver"
-                  ? "border-b-2 border-[#2d8cff] text-white"
-                  : "text-[#8f8f8f] hover:text-white"
-              }`}
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => setInspectorTab("deliver")}
+              onClick={() => {
+                setRightPanelOpen(true);
+                setInspectorTab("deliver");
+              }}
               disabled={clips.length === 0}
               className={`py-1 disabled:opacity-35 cursor-pointer ${
-                inspectorTab === "deliver"
-                  ? "border-b-2 border-[#2d8cff] text-white"
-                  : "text-[#8f8f8f] hover:text-white"
+                rightPanelOpen && inspectorTab === "deliver"
+                  ? "border-b-2 border-[#ed1c2b] text-white"
+                  : "text-[#8a8a8a] hover:text-white"
               }`}
             >
-              Export
+              Deliver
             </button>
           </nav>
         </div>
@@ -4324,7 +4902,7 @@ export function VideoEditor({
             className="max-w-[220px] truncate border-0 bg-transparent text-center text-[11.5px] font-medium text-[#c8c8c8] hover:text-white focus:outline-none cursor-pointer"
           >
             {otherProjects.map(p => (
-              <option key={p.id} value={p.id} className="bg-[#1d1d1d] text-[#e2e2e2]">
+              <option key={p.id} value={p.id} className="bg-[#0c0c0c] text-[#e2e2e2]">
                 {p.name}
               </option>
             ))}
@@ -4332,7 +4910,7 @@ export function VideoEditor({
           <span className="text-[11px] text-[#6d6d6d]">
             — {saving ? "Saving…" : dirty ? "Edited" : "Saved"}
           </span>
-          <span className="hidden font-mono text-[10px] text-[#5e5e5e] xl:inline">
+          <span className="hidden tabular-nums text-[10px] text-[#5e5e5e] xl:inline">
             ({exportRes.toUpperCase()} · {exportFps}fps)
           </span>
         </div>
@@ -4344,7 +4922,7 @@ export function VideoEditor({
             onClick={undo}
             disabled={!past.length}
             title="Undo (Ctrl+Z)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-25 cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#1c1c1c] hover:text-white disabled:opacity-25 cursor-pointer"
           >
             <Undo2 className="h-3.5 w-3.5" />
           </button>
@@ -4353,7 +4931,7 @@ export function VideoEditor({
             onClick={redo}
             disabled={!future.length}
             title="Redo (Ctrl+Shift+Z)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#2a2a2a] hover:text-white disabled:opacity-25 cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#1c1c1c] hover:text-white disabled:opacity-25 cursor-pointer"
           >
             <Redo2 className="h-3.5 w-3.5" />
           </button>
@@ -4361,7 +4939,7 @@ export function VideoEditor({
             type="button"
             onClick={() => setVoiceoverOpen(true)}
             title="Record Live Voiceover (Track A2)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#2a2a2a] hover:text-[#ed1c2b] cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#1c1c1c] hover:text-[#ed1c2b] cursor-pointer"
           >
             <Mic className="h-3.5 w-3.5" />
           </button>
@@ -4369,7 +4947,7 @@ export function VideoEditor({
             type="button"
             onClick={() => setShortcutsOpen(true)}
             title="Keyboard Shortcuts (?)"
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#2a2a2a] hover:text-white cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#8e8e8e] hover:bg-[#1c1c1c] hover:text-white cursor-pointer"
           >
             <Keyboard className="h-3.5 w-3.5" />
           </button>
@@ -4388,8 +4966,8 @@ export function VideoEditor({
             title="Save Project (Ctrl+S)"
             className={`inline-flex h-6 items-center gap-1 rounded-[3px] px-2 text-[11px] font-medium cursor-pointer ${
               dirty
-                ? "border border-[#3f4756] bg-[#242934] text-white hover:bg-[#2c3340]"
-                : "text-[#9c9c9c] hover:bg-[#2a2a2a] hover:text-white"
+                ? "border border-[#333333] bg-[#181818] text-white hover:bg-[#222222]"
+                : "text-[#9c9c9c] hover:bg-[#1c1c1c] hover:text-white"
             }`}
           >
             <Save className="h-3 w-3" />
@@ -4402,16 +4980,16 @@ export function VideoEditor({
               type="button"
               onClick={() => setQualityMenuOpen(v => !v)}
               title="Output resolution & frame rate"
-              className="inline-flex h-6 items-center gap-1 rounded-[3px] border border-[#313744] bg-[#20242c] px-2 font-mono text-[10px] font-medium text-[#e6eaf0] hover:border-[#4b5364] cursor-pointer"
+              className="inline-flex h-6 items-center gap-1 rounded-[3px] border border-[#262626] bg-[#141414] px-2 tabular-nums text-[10px] font-medium text-[#f0f0f0] hover:border-[#3e3e3e] cursor-pointer"
             >
               <span>{exportRes === "4k" ? "4K UHD" : exportRes === "1440p" ? "2K QHD" : exportRes.toUpperCase()}</span>
-              <ChevronDown className="h-3 w-3 text-[#98a0ae]" />
+              <ChevronDown className="h-3 w-3 text-[#969696]" />
             </button>
             {qualityMenuOpen && (
-              <div className="absolute right-0 top-8 z-50 w-56 space-y-2.5 rounded-[5px] border border-[#2f3542] bg-[#14171d] p-3 shadow-2xl">
+              <div className="absolute right-0 top-8 z-50 w-56 space-y-2.5 rounded-[5px] border border-[#262626] bg-[#0a0a0a] p-3 shadow-2xl">
                 <div className="text-[11px] font-semibold text-white">Output Quality</div>
                 <div className="space-y-1">
-                  <div className="text-[10px] text-[#8a92a1]">Resolution</div>
+                  <div className="text-[10px] text-[#8a8a8a]">Resolution</div>
                   <div className="grid grid-cols-2 gap-1">
                     {(
                       [
@@ -4430,8 +5008,8 @@ export function VideoEditor({
                         }}
                         className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
                           exportRes === resId
-                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                            : "border-[#2a2f39] bg-[#1a1d24] text-[#b8c1d1] hover:text-white"
+                            ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                            : "border-[#222222] bg-[#0e0e0e] text-[#bdbdbd] hover:text-white"
                         }`}
                       >
                         {lbl}
@@ -4440,7 +5018,7 @@ export function VideoEditor({
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <div className="text-[10px] text-[#8a92a1]">Frame rate</div>
+                  <div className="text-[10px] text-[#8a8a8a]">Frame rate</div>
                   <div className="grid grid-cols-3 gap-1">
                     {([24, 30, 60] as const).map(f => (
                       <button
@@ -4450,10 +5028,10 @@ export function VideoEditor({
                           setExportFps(f);
                           setDirty(true);
                         }}
-                        className={`rounded-[3px] border py-1 font-mono text-[10px] cursor-pointer ${
+                        className={`rounded-[3px] border py-1 tabular-nums text-[10px] cursor-pointer ${
                           exportFps === f
-                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                            : "border-[#2a2f39] bg-[#1a1d24] text-[#b8c1d1] hover:text-white"
+                            ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                            : "border-[#222222] bg-[#0e0e0e] text-[#bdbdbd] hover:text-white"
                         }`}
                       >
                         {f}fps
@@ -4461,7 +5039,7 @@ export function VideoEditor({
                     ))}
                   </div>
                 </div>
-                <label className="flex items-center justify-between border-t border-[#252a34] pt-2 text-[11px] text-[#cfd6e3] cursor-pointer">
+                <label className="flex items-center justify-between border-t border-[#1c1c1c] pt-2 text-[11px] text-[#d6d6d6] cursor-pointer">
                   <span>UHD Detail Sharpen</span>
                   <input
                     type="checkbox"
@@ -4486,6 +5064,7 @@ export function VideoEditor({
             disabled={clips.length === 0}
             onClick={() => {
               setQualityMenuOpen(false);
+              setRightPanelOpen(true);
               setInspectorTab("deliver");
             }}
             className="inline-flex h-6 items-center gap-1 rounded-[3px] bg-[#c91522] px-2.5 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-35 cursor-pointer"
@@ -4495,23 +5074,74 @@ export function VideoEditor({
         </div>
       </header>
 
-      {/* Upper 3-Column Docking Workspace */}
+      {/* Upper Maximized Pure-Black Docking Workspace with Collapsible Icon Rails & Resizable Splitters */}
       <div
         data-monitor-expanded={monitorExpanded ? "true" : undefined}
         data-panels-custom={!leftPanelOpen || !rightPanelOpen ? "true" : undefined}
-        className={`grid min-h-0 flex-1 grid-cols-1 gap-[3px] bg-[#111111] p-[3px] ${
-          monitorExpanded || (!leftPanelOpen && !rightPanelOpen)
-            ? ""
-            : leftPanelOpen && !rightPanelOpen
-              ? "lg:grid-cols-[216px_minmax(0,1fr)]"
-              : !leftPanelOpen && rightPanelOpen
-                ? "lg:grid-cols-[minmax(0,1fr)_272px]"
-                : "lg:grid-cols-[216px_minmax(0,1fr)_272px]"
-        }`}
+        className="flex min-h-0 flex-1 bg-[#000000]"
       >
-        {/* Left: Project Bin + Effects, Transitions & Canvas Drawer */}
-        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded || !leftPanelOpen ? "hidden" : ""}`}>
-          <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2a2a2a] bg-[#212121] px-2">
+        {/* Always-Visible Left Studio Tool Icon Rail (Every creative bin 1 click away, zero wasted width) */}
+        {!monitorExpanded && (
+          <nav
+            aria-label="Media and creative bins"
+            className="flex w-[44px] shrink-0 flex-col items-center gap-1 border-r border-[#1a1a1a] bg-[#060606] py-1.5 select-none"
+          >
+            <button
+              type="button"
+              onClick={() => uploadInputRef.current?.click()}
+              title="Import Video, Audio, or Images"
+              className="mb-1 flex h-8 w-8 items-center justify-center rounded-[3px] bg-[#c91522] text-white hover:bg-[#ed1c2b] cursor-pointer"
+            >
+              <UploadCloud className="h-3.5 w-3.5" />
+            </button>
+            {(
+              [
+                { id: "media", label: "Media", icon: Film },
+                { id: "templates", label: "Tmpl", icon: Grid2x2 },
+                { id: "text", label: "Text", icon: Type },
+                { id: "stickers", label: "Gfx", icon: ImageIcon },
+                { id: "effects", label: "FX", icon: SlidersHorizontal },
+                { id: "transitions", label: "Trans", icon: Layers },
+                { id: "canvas", label: "Stage", icon: Palette }
+              ] as const
+            ).map(item => {
+              const Icon = item.icon;
+              const isActive = leftPanelOpen && binSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (isActive) {
+                      setLeftPanelOpen(false);
+                    } else {
+                      setBinSection(item.id);
+                      setLeftPanelOpen(true);
+                    }
+                  }}
+                  title={`${item.label} Bin (Click again to collapse)`}
+                  className={`flex w-[36px] flex-col items-center justify-center gap-0.5 rounded-[3px] py-1.5 text-[9px] font-medium cursor-pointer ${
+                    isActive
+                      ? "bg-[#1a0a0c] text-[#ed1c2b] ring-1 ring-inset ring-[#ed1c2b]/50"
+                      : "text-[#808080] hover:bg-[#141414] hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* Left Collapsible & Resizable Bin Drawer */}
+        <aside
+          style={{ width: `${leftPanelWidth}px` }}
+          className={`flex min-h-0 shrink-0 flex-col border-r border-[#1a1a1a] bg-[#0a0a0a] ${
+            monitorExpanded || !leftPanelOpen ? "hidden" : ""
+          }`}
+        >
+          <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#1f1f1f] bg-[#0f0f0f] px-2">
             <div className="flex items-center gap-2 overflow-x-auto text-[11px]">
               {(
                 [
@@ -4531,7 +5161,7 @@ export function VideoEditor({
                   className={`h-7 shrink-0 cursor-pointer px-1 font-medium ${
                     binSection === sec.id
                       ? "border-b-2 border-[#ed1c2b] text-[#f2f4f8]"
-                      : "text-[#8a92a1] hover:text-[#d5dce8]"
+                      : "text-[#8a8a8a] hover:text-[#dedede]"
                   }`}
                 >
                   {sec.label}
@@ -4543,7 +5173,7 @@ export function VideoEditor({
               disabled={uploadingInline}
               onClick={() => uploadInputRef.current?.click()}
               title="Import Media"
-              className="inline-flex h-5 shrink-0 items-center gap-1 rounded-[2px] px-1.5 text-[10.5px] text-[#9c9c9c] hover:bg-[#2d2d2d] hover:text-white cursor-pointer"
+              className="inline-flex h-5 shrink-0 items-center gap-1 rounded-[2px] px-1.5 text-[10.5px] text-[#9c9c9c] hover:bg-[#222222] hover:text-white cursor-pointer"
             >
               <UploadCloud className="h-3 w-3" />
               {uploadingInline ? "…" : "Add"}
@@ -4551,12 +5181,15 @@ export function VideoEditor({
             <input
               ref={uploadInputRef}
               type="file"
+              multiple
               accept="video/mp4,video/quicktime,video/webm,audio/mpeg,audio/wav,audio/aac,audio/mp4,image/png,image/webp,image/jpeg"
               className="hidden"
               onChange={e => {
-                const f = e.target.files?.[0];
+                const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
-                if (f) void handleInlineUpload(f);
+                for (const f of files) {
+                  void handleInlineUpload(f);
+                }
               }}
             />
           </div>
@@ -4564,7 +5197,7 @@ export function VideoEditor({
           {binSection === "media" && (
             <>
               {/* Media Type Sub-tabs + Search */}
-              <div className="flex items-center justify-between border-b border-[#262626] bg-[#1a1a1a] px-2 py-1 text-[10.5px]">
+              <div className="flex items-center justify-between border-b border-[#1c1c1c] bg-[#0c0c0c] px-2 py-1 text-[10.5px]">
                 <div className="flex items-center gap-1">
                   {(
                     [
@@ -4579,7 +5212,7 @@ export function VideoEditor({
                       onClick={() => setMediaTab(t.id)}
                       className={`rounded-[2px] px-2 py-0.5 font-medium cursor-pointer ${
                         mediaTab === t.id
-                          ? "bg-[#2b2b2b] text-[#3b9bff]"
+                          ? "bg-[#1c1c1c] text-[#ed1c2b]"
                           : "text-[#7c7c7c] hover:text-[#d0d0d0]"
                       }`}
                     >
@@ -4587,12 +5220,12 @@ export function VideoEditor({
                     </button>
                   ))}
                 </div>
-                <span className="font-mono text-[9.5px] text-[#6d6d6d]">
+                <span className="tabular-nums text-[9.5px] text-[#6d6d6d]">
                   {filteredAssets.length} items
                 </span>
               </div>
 
-              <div className="border-b border-[#262626] bg-[#1a1a1a] px-2 py-1.5">
+              <div className="border-b border-[#1c1c1c] bg-[#0c0c0c] px-2 py-1.5">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6e6e6e]" />
                   <input
@@ -4601,17 +5234,17 @@ export function VideoEditor({
                     onChange={e => setMediaSearch(e.target.value)}
                     placeholder="Search bin…"
                     aria-label="Search media bin"
-                    className="h-6 w-full rounded-[2px] border border-[#2f2f2f] bg-[#131313] pl-6 pr-2 text-[11px] text-[#e0e0e0] placeholder:text-[#606060] focus:border-[#2d8cff] focus:outline-none"
+                    className="h-6 w-full rounded-[2px] border border-[#242424] bg-[#070707] pl-6 pr-2 text-[11px] text-[#e0e0e0] placeholder:text-[#606060] focus:border-[#ed1c2b] focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto bg-[#181818] p-2">
+              <div className="flex-1 overflow-y-auto bg-[#0a0a0a] p-2">
                 {mediaTab === "audio" && (
-                  <div className="mb-3 space-y-1.5 border-b border-[#262626] pb-2.5">
+                  <div className="mb-3 space-y-1.5 border-b border-[#1c1c1c] pb-2.5">
                     <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
                       <span>Built-in Sound FX</span>
-                      <span className="font-mono text-[9px] text-[#2ec28b]">48kHz WAV</span>
+                      <span className="tabular-nums text-[9px] text-[#2ec28b]">48kHz WAV</span>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {BUILTIN_SFX_PRESETS.map(sfx => (
@@ -4619,7 +5252,7 @@ export function VideoEditor({
                           key={sfx.id}
                           type="button"
                           onClick={() => addBuiltInSfx(sfx.id)}
-                          className="flex items-center justify-between rounded-[2px] border border-[#2a2a2a] bg-[#202020] px-1.5 py-1 text-left text-[10px] text-[#d6d6d6] hover:border-[#2ec28b] hover:text-white cursor-pointer"
+                          className="flex items-center justify-between rounded-[2px] border border-[#1f1f1f] bg-[#121212] px-1.5 py-1 text-left text-[10px] text-[#d6d6d6] hover:border-[#2ec28b] hover:text-white cursor-pointer"
                         >
                           <span className="truncate">{sfx.name}</span>
                           <Plus className="h-3 w-3 shrink-0 text-[#2ec28b]" />
@@ -4631,147 +5264,176 @@ export function VideoEditor({
 
                 {filteredAssets.length > 0 ? (
                   mediaViewMode === "grid" ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      {filteredAssets.map(asset => (
-                        <div
-                          key={asset.id}
-                          onDoubleClick={() => {
-                            if (!asset.url) return;
-                            if (asset.type === "video") void addVideoClip(asset);
-                            else if (asset.type === "audio") addMusicClip(asset);
-                            else attachLogoOverlay(asset);
-                          }}
-                          className="group relative flex flex-col overflow-hidden rounded-[2px] border border-[#2c2c2c] bg-[#222222] transition-colors hover:border-[#2d8cff]"
-                        >
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {filteredAssets.map(asset => {
+                        const cachedPoster = videoThumbnailCache[asset.id]?.[0];
+                        return (
                           <div
-                            className={`relative aspect-video w-full overflow-hidden ${
-                              asset.type === "image" ? "checkerboard" : "bg-[#0d0d0d]"
-                            }`}
+                            key={asset.id}
+                            draggable={Boolean(asset.url)}
+                            onDragStart={e => {
+                              e.dataTransfer.setData(
+                                "application/x-drix-asset",
+                                JSON.stringify({ id: asset.id, type: asset.type })
+                              );
+                              e.dataTransfer.effectAllowed = "copy";
+                            }}
+                            onDoubleClick={() => {
+                              if (!asset.url) return;
+                              if (asset.type === "video") void addVideoClip(asset);
+                              else if (asset.type === "audio") addMusicClip(asset);
+                              else attachLogoOverlay(asset);
+                            }}
+                            className="group relative flex cursor-grab flex-col overflow-hidden rounded-[2px] border border-[#222222] bg-[#0e0e0e] transition-colors hover:border-[#ed1c2b] active:cursor-grabbing"
                           >
-                            {asset.type === "video" && asset.url ? (
-                              <video
-                                src={`${asset.url}#t=0.4`}
-                                muted
-                                playsInline
-                                preload="metadata"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : asset.type === "image" && asset.url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={asset.url} alt="" className="h-full w-full object-contain p-1.5" />
-                            ) : asset.type === "audio" ? (
-                              <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#14231d]">
-                                <AudioLines className="h-5 w-5 text-[#2ec28b]" />
-                              </div>
-                            ) : (
-                              <div className="flex h-full w-full items-center justify-center">
-                                <Film className="h-5 w-5 text-[#5a5a5a]" />
-                              </div>
-                            )}
-                            <div className="absolute right-1 top-1 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                              {asset.type === "video" && (
+                            <div
+                              className={`relative aspect-video w-full overflow-hidden ${
+                                asset.type === "image" ? "checkerboard" : "bg-[#050505]"
+                              }`}
+                            >
+                              {asset.type === "video" && asset.url ? (
+                                cachedPoster ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={cachedPoster} alt="" draggable={false} className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#080808]">
+                                    <Film className="h-4 w-4 text-[#555555]" />
+                                    <span className="text-[9px] text-[#666666]">Drag to Timeline</span>
+                                  </div>
+                                )
+                              ) : asset.type === "image" && asset.url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={asset.url} alt="" draggable={false} className="h-full w-full object-contain p-1.5" />
+                              ) : asset.type === "audio" ? (
+                                <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#081b13]">
+                                  <AudioLines className="h-5 w-5 text-[#2ec28b]" />
+                                </div>
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center">
+                                  <Film className="h-5 w-5 text-[#5a5a5a]" />
+                                </div>
+                              )}
+                              <div className="absolute right-1 top-1 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                {asset.type === "video" && (
+                                  <button
+                                    type="button"
+                                    disabled={!asset.url}
+                                    onClick={() => void addPipOverlayClip(asset)}
+                                    title="Add as Picture-in-Picture overlay on V2"
+                                    className="flex h-5 items-center justify-center rounded-[2px] bg-[#0b0b0b]/90 px-1 tabular-nums text-[8.5px] font-semibold text-[#f0f0f0] ring-1 ring-[#444444]/60 hover:bg-[#1c1c1c] disabled:opacity-30 cursor-pointer"
+                                  >
+                                    PIP
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   disabled={!asset.url}
-                                  onClick={() => void addPipOverlayClip(asset)}
-                                  title="Add as Picture-in-Picture overlay on V2"
-                                  className="flex h-5 items-center justify-center rounded-[2px] bg-[#161a22]/90 px-1 font-mono text-[8.5px] font-bold text-[#38bdf8] ring-1 ring-[#38bdf8]/60 hover:bg-[#1f2937] disabled:opacity-30 cursor-pointer"
+                                  onClick={() =>
+                                    asset.type === "video"
+                                      ? void addVideoClip(asset)
+                                      : asset.type === "audio"
+                                        ? addMusicClip(asset)
+                                        : attachLogoOverlay(asset)
+                                  }
+                                  title="Add to timeline"
+                                  className="flex h-5 w-5 items-center justify-center rounded-[2px] bg-[#c91522] text-white disabled:opacity-30 cursor-pointer"
                                 >
-                                  PIP
+                                  <Plus className="h-3 w-3" />
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                disabled={!asset.url}
-                                onClick={() =>
-                                  asset.type === "video"
-                                    ? void addVideoClip(asset)
-                                    : asset.type === "audio"
-                                      ? addMusicClip(asset)
-                                      : attachLogoOverlay(asset)
-                                }
-                                title="Add to timeline"
-                                className="flex h-5 w-5 items-center justify-center rounded-[2px] bg-[#2d8cff] text-white disabled:opacity-30 cursor-pointer"
-                              >
-                                <Plus className="h-3 w-3" />
-                              </button>
+                              </div>
+                            </div>
+                            <div className="flex items-center justify-between gap-1 bg-[#111111] px-1.5 py-1">
+                              <span className="truncate text-[10px] text-[#d6d6d6]" title={asset.name}>
+                                {asset.name}
+                              </span>
+                              <span className="shrink-0 tabular-nums text-[9px] text-[#787878]">
+                                {formatBytes(asset.sizeBytes)}
+                              </span>
                             </div>
                           </div>
-                          <div className="flex items-center justify-between gap-1 bg-[#252525] px-1.5 py-1">
-                            <span className="truncate text-[10px] text-[#d6d6d6]" title={asset.name}>
-                              {asset.name}
-                            </span>
-                            <span className="shrink-0 font-mono text-[9px] text-[#888888]">
-                              {formatBytes(asset.sizeBytes)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      {filteredAssets.map(asset => (
-                        <div
-                          key={asset.id}
-                          className="flex items-center gap-2 rounded-[2px] border border-[#292929] bg-[#202020] p-1 hover:border-[#2d8cff]"
-                        >
+                      {filteredAssets.map(asset => {
+                        const cachedPoster = videoThumbnailCache[asset.id]?.[0];
+                        return (
                           <div
-                            className={`flex h-7 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[1px] ${
-                              asset.type === "image" ? "checkerboard" : "bg-[#0d0d0d]"
-                            }`}
+                            key={asset.id}
+                            draggable={Boolean(asset.url)}
+                            onDragStart={e => {
+                              e.dataTransfer.setData(
+                                "application/x-drix-asset",
+                                JSON.stringify({ id: asset.id, type: asset.type })
+                              );
+                              e.dataTransfer.effectAllowed = "copy";
+                            }}
+                            onDoubleClick={() => {
+                              if (!asset.url) return;
+                              if (asset.type === "video") void addVideoClip(asset);
+                              else if (asset.type === "audio") addMusicClip(asset);
+                              else attachLogoOverlay(asset);
+                            }}
+                            className="flex cursor-grab items-center gap-2 rounded-[2px] border border-[#1e1e1e] bg-[#0e0e0e] p-1 hover:border-[#ed1c2b] active:cursor-grabbing"
                           >
-                            {asset.type === "video" && asset.url ? (
-                              <video
-                                src={`${asset.url}#t=0.4`}
-                                muted
-                                playsInline
-                                preload="metadata"
-                                className="h-full w-full object-cover"
-                              />
-                            ) : asset.type === "image" && asset.url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={asset.url} alt="" className="h-full w-full object-contain p-0.5" />
-                            ) : asset.type === "audio" ? (
-                              <AudioLines className="h-3.5 w-3.5 text-[#2ec28b]" />
-                            ) : (
-                              <Film className="h-3.5 w-3.5 text-[#666666]" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[11px] text-[#dedede]" title={asset.name}>
-                              {asset.name}
+                            <div
+                              className={`flex h-7 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[1px] ${
+                                asset.type === "image" ? "checkerboard" : "bg-[#050505]"
+                              }`}
+                            >
+                              {asset.type === "video" && asset.url ? (
+                                cachedPoster ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={cachedPoster} alt="" draggable={false} className="h-full w-full object-cover" />
+                                ) : (
+                                  <Film className="h-3.5 w-3.5 text-[#666666]" />
+                                )
+                              ) : asset.type === "image" && asset.url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={asset.url} alt="" draggable={false} className="h-full w-full object-contain p-0.5" />
+                              ) : asset.type === "audio" ? (
+                                <AudioLines className="h-3.5 w-3.5 text-[#2ec28b]" />
+                              ) : (
+                                <Film className="h-3.5 w-3.5 text-[#666666]" />
+                              )}
                             </div>
-                            <div className="font-mono text-[9px] text-[#7a7a7a]">
-                              {formatBytes(asset.sizeBytes)}
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[11px] text-[#dedede]" title={asset.name}>
+                                {asset.name}
+                              </div>
+                              <div className="tabular-nums text-[9px] text-[#7a7a7a]">
+                                {formatBytes(asset.sizeBytes)}
+                              </div>
                             </div>
+                            <button
+                              type="button"
+                              disabled={!asset.url}
+                              onClick={() =>
+                                asset.type === "video"
+                                  ? void addVideoClip(asset)
+                                  : asset.type === "audio"
+                                    ? addMusicClip(asset)
+                                    : attachLogoOverlay(asset)
+                              }
+                              title="Add to timeline"
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a0a0a0] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            disabled={!asset.url}
-                            onClick={() =>
-                              asset.type === "video"
-                                ? void addVideoClip(asset)
-                                : asset.type === "audio"
-                                  ? addMusicClip(asset)
-                                  : attachLogoOverlay(asset)
-                            }
-                            title="Add to timeline"
-                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a0a0a0] hover:bg-[#2d8cff] hover:text-white cursor-pointer"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )
                 ) : (
-                  <div className="rounded-[2px] border border-dashed border-[#303030] bg-[#151515] p-4 text-center text-[11px] text-[#7a7a7a]">
+                  <div className="rounded-[2px] border border-dashed border-[#262626] bg-[#0a0a0a] p-4 text-center text-[11px] text-[#7a7a7a]">
                     {mediaSearch.trim() ? (
                       <>No {mediaTab} matches &ldquo;{mediaSearch}&rdquo;.</>
                     ) : (
                       <>
                         No {mediaTab} files yet. Click <strong>Add</strong> or visit{" "}
-                        <Link href="/media" className="text-[#3b9bff] underline">
+                        <Link href="/media" className="text-[#ed1c2b] underline">
                           Media Library
                         </Link>
                         .
@@ -4785,16 +5447,16 @@ export function VideoEditor({
 
           {/* 100+ VIDEO & BROADCAST TEMPLATES BIN */}
           {binSection === "templates" && (
-            <div className="flex flex-1 flex-col overflow-hidden bg-[#181818] p-2">
+            <div className="flex flex-1 flex-col overflow-hidden bg-[#0a0a0a] p-2">
               <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
                 <span>Video &amp; Motion Templates</span>
-                <span className="font-mono text-[9.5px] text-[#ed1c2b]">{LIVE_GRAPHIC_CATALOG.length}</span>
+                <span className="tabular-nums text-[9.5px] text-[#ed1c2b]">{LIVE_GRAPHIC_CATALOG.length}</span>
               </div>
               <input
                 value={templateBinSearch}
                 onChange={e => setTemplateBinSearch(e.target.value)}
                 placeholder="Search 100 templates…"
-                className="mb-1.5 h-6 w-full rounded-[2px] border border-[#2f2f2f] bg-[#121212] px-2 text-[10.5px] text-white"
+                className="mb-1.5 h-6 w-full rounded-[2px] border border-[#242424] bg-[#080808] px-2 text-[10.5px] text-white"
               />
               <div className="mb-2 flex flex-wrap gap-1">
                 {(["All", "Video", "Social", "Podcast", "Church", "Sports", "News", "Corporate", "Events"] as const).map(c => (
@@ -4826,11 +5488,11 @@ export function VideoEditor({
                     key={tpl.id}
                     type="button"
                     onClick={() => addVideoTemplateOverlay(tpl)}
-                    className="group w-full overflow-hidden rounded-[3px] border border-[#2b2b2b] bg-[#1e1e1e] text-left hover:border-[#ed1c2b] cursor-pointer"
+                    className="group w-full overflow-hidden rounded-[3px] border border-[#1e1e1e] bg-[#0e0e0e] text-left hover:border-[#ed1c2b] cursor-pointer"
                   >
                     <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0c10]">
                       <LiveGraphicCanvas template={tpl} scale={0.18} backdrop="stage" />
-                      <span className="absolute right-1 top-1 rounded bg-black/75 px-1 py-0.5 font-mono text-[8px] text-[#d5dce8]">
+                      <span className="absolute right-1 top-1 rounded bg-black/75 px-1 py-0.5 tabular-nums text-[8px] text-[#dedede]">
                         {tpl.aspectRatio ?? "16:9"}
                       </span>
                     </div>
@@ -4849,10 +5511,10 @@ export function VideoEditor({
 
           {/* DRIX STUDIO TEXT & TITLE PRESETS */}
           {binSection === "text" && (
-            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#181818] p-2.5">
+            <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#0a0a0a] p-2.5">
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
                 <span>DRIX Title Presets</span>
-                <span className="text-[#3b9bff]">14 Styles</span>
+                <span className="text-[#ed1c2b]">14 Styles</span>
               </div>
               <div className="grid grid-cols-1 gap-1.5">
                 {[
@@ -4919,7 +5581,7 @@ export function VideoEditor({
                   {
                     label: "Callout Punch Label",
                     sub: "Accent blue editorial callout",
-                    preset: { text: "BREAKDOWN →", style: "callout" as const, y: 24, fontSize: 18, fontFamily: "'Space Grotesk', sans-serif", textEffect: "none" as const, uppercase: true, color: "#FFFFFF", bgColor: "#2D8CFF", bgOpacity: 95, strokeColor: "#000000", strokeWidth: 0, animation: "slide-up" as const }
+                    preset: { text: "BREAKDOWN →", style: "callout" as const, y: 24, fontSize: 18, fontFamily: "'Space Grotesk', sans-serif", textEffect: "none" as const, uppercase: true, color: "#FFFFFF", bgColor: "#C91522", bgOpacity: 95, strokeColor: "#000000", strokeWidth: 0, animation: "slide-up" as const }
                   },
                   {
                     label: "Handwritten Note Caption",
@@ -4931,17 +5593,17 @@ export function VideoEditor({
                     key={item.label}
                     type="button"
                     onClick={() => addPresetTextLayer(item.preset)}
-                    className="flex items-center justify-between gap-2 rounded-[2px] border border-[#2a2a2a] bg-[#212121] px-2.5 py-2 text-left hover:border-[#2d8cff] cursor-pointer"
+                    className="flex items-center justify-between gap-2 rounded-[2px] border border-[#1f1f1f] bg-[#0f0f0f] px-2.5 py-2 text-left hover:border-[#ed1c2b] cursor-pointer"
                   >
                     <div className="min-w-0">
                       <div className="text-[11.5px] font-medium text-[#efefef]">{item.label}</div>
                       <div className="text-[10px] text-[#7a7a7a]">{item.sub}</div>
                     </div>
-                    <Plus className="h-3.5 w-3.5 shrink-0 text-[#3b9bff]" />
+                    <Plus className="h-3.5 w-3.5 shrink-0 text-[#ed1c2b]" />
                   </button>
                 ))}
               </div>
-              <div className="border-t border-[#262626] pt-2 text-[10px] text-[#757575]">
+              <div className="border-t border-[#1c1c1c] pt-2 text-[10px] text-[#757575]">
                 Tip: Open <strong>Graphics</strong> inspector on the right to choose from all 112 DRIX Studio fonts and 12 text effects.
               </div>
             </div>
@@ -4995,12 +5657,12 @@ export function VideoEditor({
 
           {/* DRIX ELEMENTS + DRIX CANVAS BACKDROP */}
           {binSection === "canvas" && (
-            <div className="flex-1 space-y-3 overflow-y-auto bg-[#181818] p-2.5">
+            <div className="flex-1 space-y-3 overflow-y-auto bg-[#0a0a0a] p-2.5">
               <div className="space-y-2.5">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa2b1]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#999999]">
                   Background Canvas
                 </div>
-                <div className="grid grid-cols-4 gap-1 rounded-[3px] border border-[#2a2f39] bg-[#111318] p-0.5 text-[10px]">
+                <div className="grid grid-cols-4 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[10px]">
                   {(
                     [
                       { id: "color", label: "Color" },
@@ -5023,7 +5685,7 @@ export function VideoEditor({
                         }
                       }}
                       className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-                        backdropSubTab === t.id ? "bg-[#c91522] text-white" : "text-[#949cab] hover:text-white"
+                        backdropSubTab === t.id ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
                       }`}
                     >
                       {t.label}
@@ -5068,8 +5730,8 @@ export function VideoEditor({
                         }}
                         className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
                           canvasBackdrop.mode === "color"
-                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                            : "border-[#2a2f39] bg-[#1c1f26] text-[#b4bcc9]"
+                            ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                            : "border-[#222222] bg-[#111111] text-[#b5b5b5]"
                         }`}
                       >
                         Solid Fill
@@ -5082,15 +5744,15 @@ export function VideoEditor({
                         }}
                         className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
                           canvasBackdrop.mode === "gradient"
-                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                            : "border-[#2a2f39] bg-[#1c1f26] text-[#b4bcc9]"
+                            ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                            : "border-[#222222] bg-[#111111] text-[#b5b5b5]"
                         }`}
                       >
                         Studio Gradient
                       </button>
                     </div>
                     <div className="flex items-center gap-3 pt-0.5">
-                      <label className="flex items-center gap-1.5 text-[10px] text-[#9ea6b4]">
+                      <label className="flex items-center gap-1.5 text-[10px] text-[#9e9e9e]">
                         <span>Primary</span>
                         <input
                           type="color"
@@ -5107,7 +5769,7 @@ export function VideoEditor({
                         />
                       </label>
                       {canvasBackdrop.mode === "gradient" && (
-                        <label className="flex items-center gap-1.5 text-[10px] text-[#9ea6b4]">
+                        <label className="flex items-center gap-1.5 text-[10px] text-[#9e9e9e]">
                           <span>End</span>
                           <input
                             type="color"
@@ -5129,7 +5791,7 @@ export function VideoEditor({
                     <button
                       type="button"
                       onClick={() => customBackdropInputRef.current?.click()}
-                      className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#343b48] bg-[#1d2129] text-[11px] font-medium text-white hover:border-[#555e70] cursor-pointer"
+                      className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#2a2a2a] bg-[#1d2129] text-[11px] font-medium text-white hover:border-[#555e70] cursor-pointer"
                     >
                       <UploadCloud className="h-3.5 w-3.5" /> Upload Custom Image
                     </button>
@@ -5166,7 +5828,7 @@ export function VideoEditor({
                           className={`overflow-hidden rounded-[3px] border cursor-pointer ${
                             canvasBackdrop.mode === "photo" && canvasBackdrop.photoUrl === photo.src
                               ? "border-[#ed1c2b]"
-                              : "border-[#2c313c]"
+                              : "border-[#242424]"
                           }`}
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -5198,8 +5860,8 @@ export function VideoEditor({
                           }}
                           className={`rounded-[3px] border py-1.5 text-[10px] font-medium cursor-pointer ${
                             canvasBackdrop.mode === "blur" && canvasBackdrop.blurAmount === amt
-                              ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                              : "border-[#2a2f39] bg-[#1c1f26] text-[#b4bcc9] hover:text-white"
+                              ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                              : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:text-white"
                           }`}
                         >
                           {lbl}
@@ -5208,8 +5870,8 @@ export function VideoEditor({
                     </div>
                     <label className="block space-y-1">
                       <div className="flex justify-between text-[10px]">
-                        <span className="text-[#949cab]">Blur Intensity</span>
-                        <span className="font-mono text-[#e8ecf2]">{canvasBackdrop.blurAmount}px</span>
+                        <span className="text-[#949494]">Blur Intensity</span>
+                        <span className="tabular-nums text-[#e8ecf2]">{canvasBackdrop.blurAmount}px</span>
                       </div>
                       <input
                         type="range"
@@ -5228,7 +5890,7 @@ export function VideoEditor({
 
                 {backdropSubTab === "brand" && (
                   <div className="space-y-2">
-                    <div className="text-[10px] text-[#8a92a1]">
+                    <div className="text-[10px] text-[#8a8a8a]">
                       Apply saved DRIX Brand Library identities or studio palettes as video backdrops.
                     </div>
                     <div className="space-y-1.5">
@@ -5258,7 +5920,7 @@ export function VideoEditor({
                             setDirty(true);
                             setStatus(`Applied brand background "${bg.name}"`);
                           }}
-                          className="flex w-full items-center gap-2 rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] p-1.5 text-left hover:border-[#ed1c2b] cursor-pointer"
+                          className="flex w-full items-center gap-2 rounded-[3px] border border-[#222222] bg-[#111111] p-1.5 text-left hover:border-[#ed1c2b] cursor-pointer"
                         >
                           <span
                             className="h-7 w-10 shrink-0 rounded-[2px] border border-white/15"
@@ -5266,7 +5928,7 @@ export function VideoEditor({
                           />
                           <div className="min-w-0">
                             <div className="truncate text-[11px] font-medium text-white">{bg.name}</div>
-                            <div className="text-[10px] text-[#828a99]">{bg.sub}</div>
+                            <div className="text-[10px] text-[#808080]">{bg.sub}</div>
                           </div>
                         </button>
                       ))}
@@ -5276,7 +5938,7 @@ export function VideoEditor({
               </div>
 
               {/* 12 DRIX & DRIX Surface Textures */}
-              <div className="space-y-1.5 border-t border-[#262626] pt-2.5">
+              <div className="space-y-1.5 border-t border-[#1c1c1c] pt-2.5">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
                   Surface &amp; Film Textures (12)
                 </div>
@@ -5287,7 +5949,7 @@ export function VideoEditor({
                     setDirty(true);
                     setStatus(`Surface texture: ${e.target.value}`);
                   }}
-                  className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#121212] px-2 text-[10.5px] text-white"
+                  className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#080808] px-2 text-[10.5px] text-white"
                 >
                   {SURFACE_TEXTURES.map(tex => (
                     <option key={tex.id} value={tex.id}>
@@ -5299,7 +5961,7 @@ export function VideoEditor({
                   <label className="block space-y-0.5">
                     <div className="flex justify-between text-[10px] text-[#8e8e8e]">
                       <span>Texture Opacity</span>
-                      <span className="font-mono text-[#d6d6d6]">{canvasBackdrop.textureOpacity ?? 28}%</span>
+                      <span className="tabular-nums text-[#d6d6d6]">{canvasBackdrop.textureOpacity ?? 28}%</span>
                     </div>
                     <input
                       type="range"
@@ -5316,7 +5978,7 @@ export function VideoEditor({
                 )}
               </div>
 
-              <div className="space-y-1.5 border-t border-[#262626] pt-2.5">
+              <div className="space-y-1.5 border-t border-[#1c1c1c] pt-2.5">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
                   DRIX Graphic Elements
                 </div>
@@ -5362,7 +6024,7 @@ export function VideoEditor({
                         width: 52,
                         height: 11,
                         fill: "#141820",
-                        accent: "#2D8CFF",
+                        accent: "#ED1C2B",
                         textColor: "#F3F4F6",
                         borderRadius: 2
                       }
@@ -5387,13 +6049,13 @@ export function VideoEditor({
                       key={el.title}
                       type="button"
                       onClick={() => addCanvasShapeElement(el.preset)}
-                      className="flex items-center justify-between rounded-[2px] border border-[#2a2a2a] bg-[#212121] px-2.5 py-2 text-left text-[11px] text-[#e0e0e0] hover:border-[#2d8cff] cursor-pointer"
+                      className="flex items-center justify-between rounded-[2px] border border-[#1f1f1f] bg-[#0f0f0f] px-2.5 py-2 text-left text-[11px] text-[#e0e0e0] hover:border-[#ed1c2b] cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <Square className="h-3 w-3 text-[#3b9bff]" />
+                        <Square className="h-3 w-3 text-[#ed1c2b]" />
                         {el.title}
                       </span>
-                      <Plus className="h-3.5 w-3.5 text-[#3b9bff]" />
+                      <Plus className="h-3.5 w-3.5 text-[#ed1c2b]" />
                     </button>
                   ))}
                 </div>
@@ -5402,14 +6064,14 @@ export function VideoEditor({
           )}
 
           {/* Bottom Bin Footer Bar (View Toggles) */}
-          <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#282828] bg-[#1e1e1e] px-2 text-[#808080]">
+          <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#1e1e1e] bg-[#0e0e0e] px-2 text-[#808080]">
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setMediaViewMode("list")}
                 title="List View"
                 className={`rounded-[2px] p-0.5 cursor-pointer ${
-                  mediaViewMode === "list" ? "text-[#3b9bff]" : "hover:text-white"
+                  mediaViewMode === "list" ? "text-[#ed1c2b]" : "hover:text-white"
                 }`}
               >
                 <List className="h-3 w-3" />
@@ -5419,25 +6081,48 @@ export function VideoEditor({
                 onClick={() => setMediaViewMode("grid")}
                 title="Icon / Grid View"
                 className={`rounded-[2px] p-0.5 cursor-pointer ${
-                  mediaViewMode === "grid" ? "text-[#3b9bff]" : "hover:text-white"
+                  mediaViewMode === "grid" ? "text-[#ed1c2b]" : "hover:text-white"
                 }`}
               >
                 <Grid2x2 className="h-3 w-3" />
               </button>
             </div>
-            <span className="text-[10px] text-[#7a8290]">Double-click to insert</span>
+            <span className="text-[10px] text-[#7a7a7a]">Double-click to insert</span>
           </div>
         </aside>
 
-        {/* Center: Program Monitor + Tick Scrubber + Clean Transport */}
-        <section className="flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d]">
-          <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-[#2a2a2a] bg-[#212121] px-2 text-[11px]">
+        {/* Left Vertical Width Resize Splitter */}
+        {!monitorExpanded && leftPanelOpen && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize left media bin width"
+            onPointerDown={e => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              panelResizeDragRef.current = { side: "left", startX: e.clientX, startW: leftPanelWidth };
+            }}
+            onPointerMove={e => {
+              const drag = panelResizeDragRef.current;
+              if (!drag || drag.side !== "left") return;
+              setLeftPanelWidth(Math.max(180, Math.min(380, Math.round(drag.startW + (e.clientX - drag.startX)))));
+            }}
+            onPointerUp={e => {
+              panelResizeDragRef.current = null;
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+            }}
+            className="w-[4px] shrink-0 cursor-ew-resize bg-[#000000] hover:bg-[#ed1c2b]/70 transition-colors select-none touch-none"
+          />
+        )}
+
+        {/* Center: Maximized Edge-to-Edge Pure-Black Program Monitor + Compact Broadcast Transport */}
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#000000]">
+          <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-[#1f1f1f] bg-[#0f0f0f] px-2 text-[11px]">
             <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setLeftPanelOpen(v => !v)}
                 title={leftPanelOpen ? "Hide Media Bin ([)" : "Show Media Bin ([)"}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] text-[#8d96a6] hover:bg-[#2c313b] hover:text-white cursor-pointer"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] text-[#8c8c8c] hover:bg-[#202020] hover:text-white cursor-pointer"
               >
                 {leftPanelOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5 text-[#ed1c2b]" />}
               </button>
@@ -5445,7 +6130,7 @@ export function VideoEditor({
                 Program: {projectName}
               </span>
               {selected && (
-                <span className="hidden truncate text-[10px] text-[#8a92a1] xl:inline">
+                <span className="hidden truncate text-[10px] text-[#8a8a8a] xl:inline">
                   {selected.name}
                 </span>
               )}
@@ -5459,10 +6144,10 @@ export function VideoEditor({
                     setAspectRatio(ratio);
                     setDirty(true);
                   }}
-                  className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
+                  className={`px-1 py-0.5 tabular-nums text-[10px] cursor-pointer ${
                     aspectRatio === ratio
                       ? "font-semibold text-[#ed1c2b]"
-                      : "text-[#838b9a] hover:text-[#e2e7f0]"
+                      : "text-[#828282] hover:text-[#ececec]"
                   }`}
                 >
                   {ratio}
@@ -5473,14 +6158,14 @@ export function VideoEditor({
                 value={monitorZoom}
                 onChange={e => setMonitorZoom(e.target.value as "fit" | "50" | "75" | "100" | "125" | "150")}
                 aria-label="Monitor zoom"
-                className="compact-ctrl h-5 border-0 bg-transparent px-1 font-mono text-[10px] text-[#b4bccb] hover:text-white focus:outline-none cursor-pointer"
+                className="compact-ctrl h-5 border-0 bg-transparent px-1 tabular-nums text-[10px] text-[#b5b5b5] hover:text-white focus:outline-none cursor-pointer"
               >
-                <option value="fit" className="bg-[#181b22]">Fit</option>
-                <option value="50" className="bg-[#181b22]">50%</option>
-                <option value="75" className="bg-[#181b22]">75%</option>
-                <option value="100" className="bg-[#181b22]">100%</option>
-                <option value="125" className="bg-[#181b22]">125%</option>
-                <option value="150" className="bg-[#181b22]">150%</option>
+                <option value="fit" className="bg-[#0c0c0c]">Fit</option>
+                <option value="50" className="bg-[#0c0c0c]">50%</option>
+                <option value="75" className="bg-[#0c0c0c]">75%</option>
+                <option value="100" className="bg-[#0c0c0c]">100%</option>
+                <option value="125" className="bg-[#0c0c0c]">125%</option>
+                <option value="150" className="bg-[#0c0c0c]">150%</option>
               </select>
               <button
                 type="button"
@@ -5490,8 +6175,8 @@ export function VideoEditor({
                   )
                 }
                 title={`Grid Overlay: ${gridOverlayMode} (Click to cycle Off / 3×3 Thirds / 9:16 Safe / Crosshair)`}
-                className={`inline-flex items-center gap-0.5 rounded-[2px] px-1 py-0.5 font-mono text-[9.5px] cursor-pointer ${
-                  gridOverlayMode !== "off" ? "bg-[#29171b] text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
+                className={`inline-flex items-center gap-0.5 rounded-[2px] px-1 py-0.5 tabular-nums text-[9.5px] cursor-pointer ${
+                  gridOverlayMode !== "off" ? "bg-[#220b0e] text-[#ed1c2b]" : "text-[#828282] hover:text-white"
                 }`}
               >
                 <Grid3x3 className="h-3 w-3" />
@@ -5502,8 +6187,8 @@ export function VideoEditor({
               <button
                 type="button"
                 onClick={() => setCompareGrade(v => !v)}
-                className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
-                  compareGrade ? "font-semibold text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
+                className={`px-1 py-0.5 tabular-nums text-[10px] cursor-pointer ${
+                  compareGrade ? "font-semibold text-[#ed1c2b]" : "text-[#828282] hover:text-white"
                 }`}
                 title="Draggable Split-Screen Raw vs Graded Comparison"
               >
@@ -5512,8 +6197,8 @@ export function VideoEditor({
               <button
                 type="button"
                 onClick={() => setSafeGuides(v => !v)}
-                className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
-                  safeGuides ? "font-semibold text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
+                className={`px-1 py-0.5 tabular-nums text-[10px] cursor-pointer ${
+                  safeGuides ? "font-semibold text-[#ed1c2b]" : "text-[#828282] hover:text-white"
                 }`}
                 title="Broadcast Safe Action & Title Margins"
               >
@@ -5523,8 +6208,8 @@ export function VideoEditor({
                 type="button"
                 onClick={() => setMonitorExpanded(v => !v)}
                 title={monitorExpanded ? "Restore Side Panels & Timeline (F)" : "Maximize Video Monitor (F)"}
-                className={`px-1 py-0.5 font-mono text-[10px] cursor-pointer ${
-                  monitorExpanded ? "font-semibold text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
+                className={`px-1 py-0.5 tabular-nums text-[10px] cursor-pointer ${
+                  monitorExpanded ? "font-semibold text-[#ed1c2b]" : "text-[#828282] hover:text-white"
                 }`}
               >
                 {monitorExpanded ? "Dock" : "Expand"}
@@ -5533,7 +6218,7 @@ export function VideoEditor({
                 type="button"
                 onClick={() => setRightPanelOpen(v => !v)}
                 title={rightPanelOpen ? "Hide Inspector (])" : "Show Inspector (])"}
-                className="flex h-5 w-5 items-center justify-center rounded-[2px] text-[#8d96a6] hover:bg-[#2c313b] hover:text-white cursor-pointer"
+                className="flex h-5 w-5 items-center justify-center rounded-[2px] text-[#8c8c8c] hover:bg-[#202020] hover:text-white cursor-pointer"
               >
                 {rightPanelOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5 text-[#ed1c2b]" />}
               </button>
@@ -5548,7 +6233,7 @@ export function VideoEditor({
                 }}
                 title={isMonitorFullscreen ? "Exit Fullscreen Monitor" : "Fullscreen Monitor"}
                 className={`p-0.5 cursor-pointer ${
-                  isMonitorFullscreen ? "text-[#ed1c2b]" : "text-[#838b9a] hover:text-white"
+                  isMonitorFullscreen ? "text-[#ed1c2b]" : "text-[#828282] hover:text-white"
                 }`}
               >
                 <Maximize2 className="h-3 w-3" />
@@ -5562,7 +6247,7 @@ export function VideoEditor({
               if (document.fullscreenElement) void document.exitFullscreen?.();
               else void monitorBoxRef.current?.requestFullscreen?.();
             }}
-            className="program-monitor-box relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0a0a0a] p-1"
+            className="program-monitor-box relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#000000] p-0"
           >
             <div
               data-aspect={aspectRatio}
@@ -5621,6 +6306,7 @@ export function VideoEditor({
                   const ty = kfEval.y + tr.translateYPct + an.translateYPct + mot.dyPct + stabEval.dyPct + (lockCam ? lockCam.lockDyPct : 0);
                   const rot = kfEval.rotation + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
                   const isVis =
+                    !selected.disabled &&
                     sequenceTime >= selected.startTime &&
                     sequenceTime < selected.startTime + clipLen &&
                     (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible);
@@ -5675,6 +6361,12 @@ export function VideoEditor({
                           mixBlendMode: (selected.transform.blendMode ?? "normal") as React.CSSProperties["mixBlendMode"]
                         }}
                       />
+                      {videoBuffering && !selected.matteColor && (
+                        <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5 rounded-[2px] border border-[#262626] bg-black/85 px-2 py-1 text-[10px] font-medium text-[#d4d4d4]">
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-[#ed1c2b]" />
+                          <span>Loading stream…</span>
+                        </div>
+                      )}
                       {/* Split-Screen A/B Raw Video Layer on Left of Divider */}
                       {compareGrade && !selected.matteColor && selected.url && (
                         <video
@@ -5866,7 +6558,7 @@ export function VideoEditor({
                     mixBlendMode: "screen"
                   }}
                 >
-                  <span className="absolute right-2.5 top-2.5 rounded bg-[#ed1c2b]/85 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white">
+                  <span className="absolute right-2.5 top-2.5 rounded bg-[#ed1c2b]/85 px-1.5 py-0.5 tabular-nums text-[9px] font-semibold uppercase tracking-wider text-white">
                     ZEBRA 95 IRE
                   </span>
                 </div>
@@ -5893,7 +6585,7 @@ export function VideoEditor({
                   <div className="absolute inset-x-0 top-0 h-[12%] border-b border-dashed border-amber-400/70 bg-amber-500/10" />
                   <div className="absolute inset-x-0 bottom-0 h-[22%] border-t border-dashed border-amber-400/70 bg-amber-500/10" />
                   <div className="absolute bottom-[22%] right-0 top-[25%] w-[16%] border-l border-dashed border-amber-400/70 bg-amber-500/10" />
-                  <span className="absolute left-2 top-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-amber-300">
+                  <span className="absolute left-2 top-1.5 rounded bg-black/75 px-1.5 py-0.5 tabular-nums text-[8.5px] uppercase text-amber-300">
                     9:16 Social UI Safe Zone
                   </span>
                 </div>
@@ -5921,14 +6613,14 @@ export function VideoEditor({
                     className="absolute inset-y-0 w-[2px] -translate-x-1/2 cursor-ew-resize bg-white shadow-[0_0_8px_rgba(0,0,0,0.9)]"
                     style={{ left: `${abSplitPct}%` }}
                   >
-                    <div className="absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-[#14171d]/90 font-mono text-[9px] font-bold text-white shadow">
+                    <div className="absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-[#0a0a0a]/90 tabular-nums text-[9px] font-bold text-white shadow">
                       A|B
                     </div>
                   </div>
-                  <span className="pointer-events-none absolute left-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-white">
+                  <span className="pointer-events-none absolute left-2.5 top-2.5 rounded bg-black/75 px-1.5 py-0.5 tabular-nums text-[9.5px] uppercase tracking-wider text-white">
                     RAW ORIGINAL
                   </span>
-                  <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-[#c91522]/90 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-white">
+                  <span className="pointer-events-none absolute right-2.5 top-2.5 rounded bg-[#c91522]/90 px-1.5 py-0.5 tabular-nums text-[9.5px] uppercase tracking-wider text-white">
                     GRADED · {selected.color.preset}
                   </span>
                 </div>
@@ -5995,8 +6687,8 @@ export function VideoEditor({
                   }}
                   className="absolute inset-0 z-25 cursor-move border border-[#ed1c2b]/80"
                 >
-                  <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-[3px] bg-black/75 px-2 py-0.5 text-[10px] font-medium text-[#e6eaf0]">
-                    Drag to position · Scroll or pull corner to resize (<span className="font-mono">{selected.transform.scale}%</span>)
+                  <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-[3px] bg-black/75 px-2 py-0.5 text-[10px] font-medium text-[#f0f0f0]">
+                    Drag to position · Scroll or pull corner to resize (<span className="tabular-nums">{selected.transform.scale}%</span>)
                   </div>
                   <div
                     onPointerDown={e => {
@@ -6199,7 +6891,7 @@ export function VideoEditor({
                 >
                   {playing ? "Pause" : "Play"}
                 </button>
-                <span className="font-mono text-[11px] text-[#9ec5ff]">
+                <span className="font-mono text-[11px] text-[#f0f0f0]">
                   {formatTimecode(sequenceTime, fps)} / {formatTimecode(sequenceDuration, fps)}
                 </span>
                 <button
@@ -6214,7 +6906,7 @@ export function VideoEditor({
           </div>
 
           {/* Compact Program Monitor Controls: Slim Scrubber + Unified Transport + Studio Dock */}
-          <div className="shrink-0 border-t border-[#282828] bg-[#1a1d24] px-2 py-1">
+          <div className="shrink-0 border-t border-[#1e1e1e] bg-[#0e0e0e] px-2 py-1">
             {/* Slim Tick-Marked Scrubber Bar */}
             <div
               role="slider"
@@ -6249,7 +6941,7 @@ export function VideoEditor({
                   e.currentTarget.releasePointerCapture(e.pointerId);
                 }
               }}
-              className="nle-ruler-ticks relative mb-1 flex h-3 w-full cursor-ew-resize items-center border-b border-[#2c313b] bg-[#12151b] touch-none select-none"
+              className="nle-ruler-ticks relative mb-1 flex h-3 w-full cursor-ew-resize items-center border-b border-[#2c313b] bg-[#070707] touch-none select-none"
             >
               {sequenceDuration > 0 && (
                 <div
@@ -6270,19 +6962,19 @@ export function VideoEditor({
                 <span className="font-mono text-[11px] font-semibold tracking-wider text-white">
                   {formatTimecode(sequenceTime, fps)}
                 </span>
-                <span className="font-mono text-[10px] text-[#7c8493]">
+                <span className="font-mono text-[10px] text-[#7c7c7c]">
                   / {formatTimecode(sequenceDuration, fps)}
                 </span>
                 <select
                   value={playbackRate}
                   onChange={e => setPlaybackRate(Number(e.target.value))}
                   aria-label="Playback speed"
-                  className="compact-ctrl h-5 border-0 bg-transparent px-1 font-mono text-[10px] text-[#aeb6c4] hover:text-white focus:outline-none cursor-pointer"
+                  className="compact-ctrl h-5 border-0 bg-transparent px-1 tabular-nums text-[10px] text-[#b0b0b0] hover:text-white focus:outline-none cursor-pointer"
                 >
-                  <option value={0.5} className="bg-[#181b22]">0.5×</option>
-                  <option value={1} className="bg-[#181b22]">1.0×</option>
-                  <option value={1.5} className="bg-[#181b22]">1.5×</option>
-                  <option value={2} className="bg-[#181b22]">2.0×</option>
+                  <option value={0.5} className="bg-[#0c0c0c]">0.5×</option>
+                  <option value={1} className="bg-[#0c0c0c]">1.0×</option>
+                  <option value={1.5} className="bg-[#0c0c0c]">1.5×</option>
+                  <option value={2} className="bg-[#0c0c0c]">2.0×</option>
                 </select>
               </div>
 
@@ -6292,7 +6984,7 @@ export function VideoEditor({
                   onClick={addMarkerAtPlayhead}
                   disabled={!clips.length}
                   title="Add Marker (M)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b5b5b5] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <Bookmark className="h-3.5 w-3.5" />
                 </button>
@@ -6301,7 +6993,7 @@ export function VideoEditor({
                   onClick={markInAtPlayhead}
                   disabled={!selected}
                   title="Mark In (I)"
-                  className="flex h-6 w-5 items-center justify-center rounded-[2px] font-mono text-[12px] font-semibold text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-5 items-center justify-center rounded-[2px] tabular-nums text-[12px] font-semibold text-[#b5b5b5] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   &#123;
                 </button>
@@ -6310,7 +7002,7 @@ export function VideoEditor({
                   onClick={markOutAtPlayhead}
                   disabled={!selected}
                   title="Mark Out (O)"
-                  className="flex h-6 w-5 items-center justify-center rounded-[2px] font-mono text-[12px] font-semibold text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-5 items-center justify-center rounded-[2px] tabular-nums text-[12px] font-semibold text-[#b5b5b5] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   &#125;
                 </button>
@@ -6320,7 +7012,7 @@ export function VideoEditor({
                   onClick={() => seekToSequenceTime(0)}
                   disabled={!clips.length}
                   title="Go to Start"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#cfcfcf] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <SkipBack className="h-3.5 w-3.5" />
                 </button>
@@ -6329,7 +7021,7 @@ export function VideoEditor({
                   onClick={() => stepFrame(-1)}
                   disabled={!selected}
                   title="Step Back 1 Frame (Left Arrow)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#cfcfcf] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -6348,7 +7040,7 @@ export function VideoEditor({
                   onClick={() => stepFrame(1)}
                   disabled={!selected}
                   title="Step Forward 1 Frame (Right Arrow)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#cfcfcf] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -6357,7 +7049,7 @@ export function VideoEditor({
                   onClick={() => seekToSequenceTime(sequenceDuration)}
                   disabled={!clips.length}
                   title="Go to End"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#c8cfd9] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#cfcfcf] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                 </button>
@@ -6366,7 +7058,7 @@ export function VideoEditor({
                   onClick={() => setLoopEnabled(v => !v)}
                   title="Loop Sequence Playback"
                   className={`flex h-6 w-6 items-center justify-center rounded-[2px] cursor-pointer ${
-                    loopEnabled ? "bg-[#2a171b] text-[#ed1c2b]" : "text-[#9ca5b4] hover:bg-[#2a2f3a] hover:text-white"
+                    loopEnabled ? "bg-[#220b0e] text-[#ed1c2b]" : "text-[#9ca5b4] hover:bg-[#1e1e1e] hover:text-white"
                   }`}
                 >
                   <Repeat className="h-3.5 w-3.5" />
@@ -6381,8 +7073,8 @@ export function VideoEditor({
                   title="Stamp / Remove Keyframe at Playhead"
                   className={`flex h-6 w-6 items-center justify-center rounded-[2px] disabled:opacity-30 cursor-pointer ${
                     selected && (selected.keyframes.points ?? []).some(pt => Math.abs(pt.time - Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1))) < 0.08)
-                      ? "bg-[#2a171b] text-[#ed1c2b]"
-                      : "text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white"
+                      ? "bg-[#220b0e] text-[#ed1c2b]"
+                      : "text-[#b5b5b5] hover:bg-[#1e1e1e] hover:text-white"
                   }`}
                 >
                   <Diamond className="h-3.5 w-3.5" />
@@ -6394,8 +7086,8 @@ export function VideoEditor({
                   title="Direct Video Resize & Pan on Stage"
                   className={`flex h-6 w-6 items-center justify-center rounded-[2px] disabled:opacity-30 cursor-pointer ${
                     directResizeMode
-                      ? "bg-[#2a171b] text-[#ed1c2b]"
-                      : "text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white"
+                      ? "bg-[#220b0e] text-[#ed1c2b]"
+                      : "text-[#b5b5b5] hover:bg-[#1e1e1e] hover:text-white"
                   }`}
                 >
                   <Move className="h-3.5 w-3.5" />
@@ -6405,7 +7097,7 @@ export function VideoEditor({
                   onClick={exportCurrentFrame}
                   disabled={!selected}
                   title="Export Frame (PNG Snapshot)"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white disabled:opacity-30 cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b5b5b5] hover:bg-[#1e1e1e] hover:text-white disabled:opacity-30 cursor-pointer"
                 >
                   <Camera className="h-3.5 w-3.5" />
                 </button>
@@ -6414,7 +7106,7 @@ export function VideoEditor({
                   onClick={() => setMasterMuted(m => !m)}
                   aria-label={masterMuted ? "Unmute" : "Mute"}
                   title="Toggle Master Audio Mute"
-                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b4bccb] hover:bg-[#2a2f3a] hover:text-white cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#b5b5b5] hover:bg-[#1e1e1e] hover:text-white cursor-pointer"
                 >
                   {masterMuted ? <VolumeX className="h-3.5 w-3.5 text-[#ef4444]" /> : <Volume2 className="h-3.5 w-3.5" />}
                 </button>
@@ -6422,7 +7114,7 @@ export function VideoEditor({
             </div>
 
             {/* Compact Quick Studio Feature Tool Strip */}
-            <div className="mt-1 flex items-center gap-1 overflow-x-auto border-t border-[#252a34] pt-1">
+            <div className="mt-1 flex items-center gap-1 overflow-x-auto border-t border-[#1c1c1c] pt-1">
               {(
                 [
                   {
@@ -6547,8 +7239,8 @@ export function VideoEditor({
                     onClick={tool.onClick}
                     className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-[3px] border px-2 text-[10px] font-medium cursor-pointer ${
                       tool.active
-                        ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                        : "border-[#2a2f39] bg-[#151820] text-[#c5ccd8] hover:border-[#464e5e] hover:text-white"
+                        ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                        : "border-[#222222] bg-[#101010] text-[#c8c8c8] hover:border-[#3a3a3a] hover:text-white"
                     }`}
                   >
                     <Icon className="h-3 w-3 shrink-0" />
@@ -6560,9 +7252,37 @@ export function VideoEditor({
           </div>
         </section>
 
-        {/* Right: Clean Text-Tabbed Precision Inspector */}
-        <aside className={`flex min-h-0 flex-col border border-[#2b2b2b] bg-[#1d1d1d] ${monitorExpanded || !rightPanelOpen ? "hidden" : ""}`}>
-          <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-b border-[#2a2a2a] bg-[#212121] px-2 text-[11px]">
+        {/* Right Vertical Width Resize Splitter */}
+        {!monitorExpanded && rightPanelOpen && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize right inspector width"
+            onPointerDown={e => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              panelResizeDragRef.current = { side: "right", startX: e.clientX, startW: rightPanelWidth };
+            }}
+            onPointerMove={e => {
+              const drag = panelResizeDragRef.current;
+              if (!drag || drag.side !== "right") return;
+              setRightPanelWidth(Math.max(220, Math.min(420, Math.round(drag.startW - (e.clientX - drag.startX)))));
+            }}
+            onPointerUp={e => {
+              panelResizeDragRef.current = null;
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+            }}
+            className="w-[4px] shrink-0 cursor-ew-resize bg-[#000000] hover:bg-[#ed1c2b]/70 transition-colors select-none touch-none"
+          />
+        )}
+
+        {/* Right Collapsible & Resizable Precision Inspector Drawer */}
+        <aside
+          style={{ width: `${rightPanelWidth}px` }}
+          className={`flex min-h-0 shrink-0 flex-col border-l border-[#1a1a1a] bg-[#0a0a0a] ${
+            monitorExpanded || !rightPanelOpen ? "hidden" : ""
+          }`}
+        >
+          <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-b border-[#1f1f1f] bg-[#0f0f0f] px-2 text-[11px]">
             {(
               [
                 { id: "video", label: "Effects" },
@@ -6582,7 +7302,7 @@ export function VideoEditor({
                 className={`h-7 shrink-0 px-1.5 font-medium cursor-pointer ${
                   inspectorTab === t.id
                     ? "border-b-2 border-[#ed1c2b] text-[#f2f4f8]"
-                    : "text-[#8a92a1] hover:text-[#d5dce8]"
+                    : "text-[#8a8a8a] hover:text-[#dedede]"
                 }`}
               >
                 {t.label}
@@ -6595,7 +7315,7 @@ export function VideoEditor({
             {inspectorTab === "video" &&
               (selected ? (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#272e3b] pb-2.5">
+                  <div className="flex items-center justify-between border-b border-[#1e1e1e] pb-2.5">
                     <div className="min-w-0">
                       <div className="text-[12.5px] font-medium text-white">Transform & trim</div>
                       <div className="truncate text-[11px] text-[#757575]">{selected.name}</div>
@@ -6622,7 +7342,7 @@ export function VideoEditor({
                         max={clipDuration || undefined}
                         value={Number(selected.trimStart.toFixed(2))}
                         onChange={e => trimClipById(selected.id, "trimStart", Number(e.target.value))}
-                        className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2.5 font-mono text-[11.5px] text-white"
+                        className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2.5 tabular-nums text-[11.5px] text-white"
                       />
                     </label>
                     <label className="space-y-1">
@@ -6634,7 +7354,7 @@ export function VideoEditor({
                         max={clipDuration || undefined}
                         value={Number(selected.trimEnd.toFixed(2))}
                         onChange={e => trimClipById(selected.id, "trimEnd", Number(e.target.value))}
-                        className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2.5 font-mono text-[11.5px] text-white"
+                        className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2.5 tabular-nums text-[11.5px] text-white"
                       />
                     </label>
                   </div>
@@ -6651,7 +7371,7 @@ export function VideoEditor({
                     <label key={ctrl.key} className="block space-y-1.5">
                       <div className="flex justify-between text-[11.5px]">
                         <span className="text-[#8a8a8a]">{ctrl.label}</span>
-                        <span className="font-mono text-[#e6e6e6]">
+                        <span className="tabular-nums text-[#e6e6e6]">
                           {selected.transform[ctrl.key]}
                           {ctrl.unit}
                         </span>
@@ -6671,13 +7391,13 @@ export function VideoEditor({
                     </label>
                   ))}
 
-                  <div className="grid grid-cols-2 gap-2.5 border-t border-[#262626] pt-3">
+                  <div className="grid grid-cols-2 gap-2.5 border-t border-[#1c1c1c] pt-3">
                     <label className="space-y-1">
                       <span className="text-[11px] text-[#8a8a8a]">Speed</span>
                       <select
                         value={selected.speed}
                         onChange={e => updateSelectedClip({ speed: Number(e.target.value) })}
-                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#141414] px-2 font-mono text-[11px]"
+                        className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#141414] px-2 tabular-nums text-[11px]"
                       >
                         <option value={0.5}>0.5×</option>
                         <option value={0.75}>0.75×</option>
@@ -6696,7 +7416,7 @@ export function VideoEditor({
                             transitionIn: e.target.value as TransitionKind
                           })
                         }
-                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#141414] px-2 text-[11px]"
+                        className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#141414] px-2 text-[11px]"
                       >
                         {DRIX_TRANSITIONS.map(t => (
                           <option key={t.id} value={t.id}>{t.label}</option>
@@ -6748,7 +7468,7 @@ export function VideoEditor({
                   />
 
                   {/* Motion Keyframes (Start -> End Interpolation) */}
-                  <div className="space-y-2.5 border-t border-[#272e3b] pt-3.5">
+                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-3.5">
                     <label className="flex items-center justify-between text-[12px]">
                       <span className="font-medium text-white">Keyframe motion (Start → End)</span>
                       <input
@@ -6786,11 +7506,11 @@ export function VideoEditor({
                       ))}
                     </div>
                     {selected.keyframes.enabled && (
-                      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#202530] p-2.5">
+                      <div className="space-y-2 rounded-md border border-[#242424] bg-[#121212] p-2.5">
                         <label className="block space-y-1">
                           <div className="flex justify-between text-[11px]">
                             <span className="text-[#8a8a8a]">End scale</span>
-                            <span className="font-mono">{selected.keyframes.endScale}%</span>
+                            <span className="tabular-nums">{selected.keyframes.endScale}%</span>
                           </div>
                           <input
                             type="range"
@@ -6818,7 +7538,7 @@ export function VideoEditor({
                                   keyframes: { ...selected.keyframes, endX: Number(e.target.value) }
                                 })
                               }
-                              className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px]"
+                              className="h-7 w-full rounded border border-[#2a2a2a] bg-[#060606] px-2 tabular-nums text-[11px]"
                             />
                           </label>
                           <label className="space-y-1">
@@ -6833,7 +7553,7 @@ export function VideoEditor({
                                   keyframes: { ...selected.keyframes, endY: Number(e.target.value) }
                                 })
                               }
-                              className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px]"
+                              className="h-7 w-full rounded border border-[#2a2a2a] bg-[#060606] px-2 tabular-nums text-[11px]"
                             />
                           </label>
                         </div>
@@ -6842,10 +7562,10 @@ export function VideoEditor({
                   </div>
 
                   {/* Smart Auto Background Removal & Pro Chroma Key Studio */}
-                  <div className="space-y-2.5 border-t border-[#272e3b] pt-3.5">
+                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-3.5">
                     <div className="flex items-center justify-between text-[12px]">
                       <span className="font-medium text-white">Background Removal</span>
-                      <span className="font-mono text-[9.5px] text-[#ed1c2b]">
+                      <span className="tabular-nums text-[9.5px] text-[#ed1c2b]">
                         {selected.chromaKey.enabled ? (selected.chromaKey.mode === "smart-auto" ? "SMART AUTO" : "CHROMA") : "OFF"}
                       </span>
                     </div>
@@ -6906,7 +7626,7 @@ export function VideoEditor({
                     </div>
 
                     {selected.chromaKey.enabled && (
-                      <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1b202a] p-2.5">
+                      <div className="space-y-2 rounded-md border border-[#242424] bg-[#1b202a] p-2.5">
                         {(selected.chromaKey.mode ?? "chroma") === "chroma" && (
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <span className="text-[#8a8a8a]">Key color</span>
@@ -6940,8 +7660,8 @@ export function VideoEditor({
                         )}
                         <label className="block space-y-0.5">
                           <div className="flex justify-between text-[10.5px]">
-                            <span className="text-[#96a0b0]">Sensitivity</span>
-                            <span className="font-mono">{Math.round(selected.chromaKey.similarity * 100)}%</span>
+                            <span className="text-[#949494]">Sensitivity</span>
+                            <span className="tabular-nums">{Math.round(selected.chromaKey.similarity * 100)}%</span>
                           </div>
                           <input
                             type="range"
@@ -6958,8 +7678,8 @@ export function VideoEditor({
                         </label>
                         <label className="block space-y-0.5">
                           <div className="flex justify-between text-[10.5px]">
-                            <span className="text-[#96a0b0]">Edge Smoothness</span>
-                            <span className="font-mono">{Math.round((selected.chromaKey.blend ?? 0.12) * 100)}%</span>
+                            <span className="text-[#949494]">Edge Smoothness</span>
+                            <span className="tabular-nums">{Math.round((selected.chromaKey.blend ?? 0.12) * 100)}%</span>
                           </div>
                           <input
                             type="range"
@@ -6976,8 +7696,8 @@ export function VideoEditor({
                         </label>
                         <label className="block space-y-0.5">
                           <div className="flex justify-between text-[10.5px]">
-                            <span className="text-[#96a0b0]">Spill Suppression</span>
-                            <span className="font-mono">{Math.round((selected.chromaKey.spillSuppression ?? 0.55) * 100)}%</span>
+                            <span className="text-[#949494]">Spill Suppression</span>
+                            <span className="tabular-nums">{Math.round((selected.chromaKey.spillSuppression ?? 0.55) * 100)}%</span>
                           </div>
                           <input
                             type="range"
@@ -6993,7 +7713,7 @@ export function VideoEditor({
                           />
                         </label>
                         <div className="space-y-1 border-t border-[#2a3240] pt-2">
-                          <div className="text-[10px] font-medium text-[#96a0b0]">Replace Background With:</div>
+                          <div className="text-[10px] font-medium text-[#949494]">Replace Background With:</div>
                           <div className="grid grid-cols-3 gap-1">
                             {STUDIO_TEMPLATE_PHOTOS.slice(0, 6).map(p => (
                               <button
@@ -7023,7 +7743,7 @@ export function VideoEditor({
                   <button
                     type="button"
                     onClick={insertFreezeFrame}
-                    className="flex h-8 w-full items-center justify-center rounded-md border border-[#374053] bg-[#222834] text-[12px] text-[#d4d4d4] hover:border-[#4a4a4a] hover:text-white cursor-pointer"
+                    className="flex h-8 w-full items-center justify-center rounded-md border border-[#374053] bg-[#222834] text-[12px] text-[#d4d4d4] hover:border-[#3c3c3c] hover:text-white cursor-pointer"
                   >
                     Insert freeze frame at playhead
                   </button>
@@ -7038,10 +7758,10 @@ export function VideoEditor({
             {inspectorTab === "color" &&
               (selected ? (
                 <div className="space-y-3.5">
-                  <div className="flex items-center justify-between border-b border-[#252b36] pb-2">
+                  <div className="flex items-center justify-between border-b border-[#1e1e1e] pb-2">
                     <div>
                       <span className="text-[12px] font-semibold text-white">DRIX Color</span>
-                      <div className="font-mono text-[9.5px] text-[#7c8799]">{selected.color.preset}</div>
+                      <div className="tabular-nums text-[9.5px] text-[#7c8799]">{selected.color.preset}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <input
@@ -7058,7 +7778,7 @@ export function VideoEditor({
                       <button
                         type="button"
                         onClick={autoBalanceColor}
-                        className="rounded-[3px] border border-[#323b4b] bg-[#202633] px-2 py-1 text-[10.5px] font-medium text-[#dce5f2] hover:border-[#2d8cff] hover:text-white cursor-pointer"
+                        className="rounded-[3px] border border-[#323b4b] bg-[#202633] px-2 py-1 text-[10.5px] font-medium text-[#dce5f2] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
                       >
                         Auto
                       </button>
@@ -7073,12 +7793,12 @@ export function VideoEditor({
                   </div>
 
                   {/* Input LUT Row */}
-                  <div className="flex items-center justify-between gap-2 rounded-[3px] border border-[#252c38] bg-[#12151b] px-2.5 py-1.5">
+                  <div className="flex items-center justify-between gap-2 rounded-[3px] border border-[#252c38] bg-[#070707] px-2.5 py-1.5">
                     <span className="text-[11px] text-[#8d98a9]">Input LUT</span>
                     <button
                       type="button"
                       onClick={() => lutInputRef.current?.click()}
-                      className="rounded-[2px] border border-[#323b4b] bg-[#1e2430] px-2 py-0.5 font-mono text-[10px] text-[#d6e0ee] hover:border-[#2d8cff] cursor-pointer"
+                      className="rounded-[2px] border border-[#323b4b] bg-[#1e2430] px-2 py-0.5 tabular-nums text-[10px] text-[#d6e0ee] hover:border-[#ed1c2b] cursor-pointer"
                     >
                       Import .cube
                     </button>
@@ -7086,7 +7806,7 @@ export function VideoEditor({
 
                   {/* Live Switchable RGB Histogram / Luma Waveform / RGB Parade Scope */}
                   <div className="overflow-hidden rounded-[3px] border border-[#252c38] bg-[#07090d]">
-                    <div className="flex items-center justify-between border-b border-[#1d232e] bg-[#0f1218] px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#6e798c]">
+                    <div className="flex items-center justify-between border-b border-[#1d232e] bg-[#0f1218] px-2 py-1 tabular-nums text-[9px] uppercase tracking-wider text-[#6e798c]">
                       <span>Live Scope</span>
                       <div className="flex items-center gap-1">
                         {(
@@ -7113,7 +7833,7 @@ export function VideoEditor({
                   </div>
 
                   {/* Interactive Primary Color Wheel */}
-                  <div className="rounded-[3px] border border-[#252c38] bg-[#12151b] p-2.5">
+                  <div className="rounded-[3px] border border-[#252c38] bg-[#070707] p-2.5">
                     <ColorWheel
                       label="Primary Color Balance Wheel"
                       temperature={selected.color.temperature}
@@ -7155,8 +7875,8 @@ export function VideoEditor({
                   />
 
                   {/* Spectrum-Graded Color Sliders */}
-                  <div className="space-y-2.5 border-t border-[#252b36] pt-2.5">
-                    <div className="font-mono text-[9.5px] uppercase tracking-wider text-[#788496]">
+                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-2.5">
+                    <div className="tabular-nums text-[9.5px] uppercase tracking-wider text-[#788496]">
                       Color
                     </div>
                     {(
@@ -7181,7 +7901,7 @@ export function VideoEditor({
                       <label key={ctrl.key} className="block space-y-1">
                         <div className="flex justify-between text-[11px]">
                           <span className="text-[#9ca7b8]">{ctrl.label}</span>
-                          <span className="font-mono text-[#3b9bff]">
+                          <span className="tabular-nums text-[#ed1c2b]">
                             {selected.color[ctrl.key] > 0 ? "+" : ""}
                             {selected.color[ctrl.key]}
                           </span>
@@ -7208,8 +7928,8 @@ export function VideoEditor({
                   </div>
 
                   {/* Light / Tone Controls */}
-                  <div className="space-y-2.5 border-t border-[#252b36] pt-2.5">
-                    <div className="font-mono text-[9.5px] uppercase tracking-wider text-[#788496]">
+                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-2.5">
+                    <div className="tabular-nums text-[9.5px] uppercase tracking-wider text-[#788496]">
                       Light
                     </div>
                     {(
@@ -7223,7 +7943,7 @@ export function VideoEditor({
                       <label key={ctrl.key} className="block space-y-1">
                         <div className="flex justify-between text-[11px]">
                           <span className="text-[#9ca7b8]">{ctrl.label}</span>
-                          <span className="font-mono text-[#dce4f0]">
+                          <span className="tabular-nums text-[#dce4f0]">
                             {selected.color[ctrl.key] > 0 ? "+" : ""}
                             {selected.color[ctrl.key]}
                           </span>
@@ -7249,8 +7969,8 @@ export function VideoEditor({
                   </div>
 
                   {/* Look Presets */}
-                  <div className="space-y-1.5 border-t border-[#252b36] pt-2.5">
-                    <div className="font-mono text-[9.5px] uppercase tracking-wider text-[#788496]">
+                  <div className="space-y-1.5 border-t border-[#1e1e1e] pt-2.5">
+                    <div className="tabular-nums text-[9.5px] uppercase tracking-wider text-[#788496]">
                       Look Presets
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -7263,7 +7983,7 @@ export function VideoEditor({
                           }
                           className={`rounded-[3px] border px-2 py-1 text-left text-[10.5px] cursor-pointer ${
                             selected.color.preset === presetName
-                              ? "border-[#2d8cff] bg-[#182940] text-[#dcebff]"
+                              ? "border-[#ed1c2b] bg-[#182940] text-[#dcebff]"
                               : "border-[#262d3a] bg-[#1b2029] text-[#96a1b2] hover:border-[#3c4658] hover:text-white"
                           }`}
                         >
@@ -7282,7 +8002,7 @@ export function VideoEditor({
             {/* AUDIO TAB */}
             {inspectorTab === "audio" && (
               <div className="space-y-4">
-                <div className="border-b border-[#272e3b] pb-2.5 text-[12.5px] font-medium text-white">
+                <div className="border-b border-[#1e1e1e] pb-2.5 text-[12.5px] font-medium text-white">
                   DRIX Studio Audio Mixer
                 </div>
 
@@ -7332,7 +8052,7 @@ export function VideoEditor({
                     <label className="block space-y-1.5">
                       <div className="flex justify-between text-[11.5px]">
                         <span className="text-[#8a8a8a]">Clip gain</span>
-                        <span className="font-mono text-[#e6e6e6]">
+                        <span className="tabular-nums text-[#e6e6e6]">
                           {Math.round(selected.audio.volume * 100)}%
                         </span>
                       </div>
@@ -7364,7 +8084,7 @@ export function VideoEditor({
                               audio: { ...selected.audio, fadeIn: Number(e.target.value) }
                             })
                           }
-                          className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2 font-mono text-[11.5px]"
+                          className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2 tabular-nums text-[11.5px]"
                         />
                       </label>
                       <label className="space-y-1">
@@ -7380,13 +8100,13 @@ export function VideoEditor({
                               audio: { ...selected.audio, fadeOut: Number(e.target.value) }
                             })
                           }
-                          className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2 font-mono text-[11.5px]"
+                          className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2 tabular-nums text-[11.5px]"
                         />
                       </label>
                     </div>
 
                     {/* DRIX Studio Voice FX & Noise Reduction */}
-                    <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+                    <div className="space-y-2 rounded-md border border-[#242424] bg-[#1a202b] p-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[11.5px] font-medium text-white">DRIX Studio Voice FX</span>
                         <button
@@ -7409,7 +8129,7 @@ export function VideoEditor({
                             title={ve.desc}
                             className={`truncate rounded border px-1.5 py-1 text-[10px] cursor-pointer ${
                               (selected.audio.voiceEffect ?? "none") === ve.id
-                                ? "border-[#2d8cff] bg-[#1b2938] text-white"
+                                ? "border-[#ed1c2b] bg-[#1b2938] text-white"
                                 : "border-[#2e3746] bg-[#131822] text-[#aeb7c4] hover:text-white"
                             }`}
                           >
@@ -7417,7 +8137,7 @@ export function VideoEditor({
                           </button>
                         ))}
                       </div>
-                      <div className="flex items-center justify-between text-[10.5px] text-[#b4bcc9]">
+                      <div className="flex items-center justify-between text-[10.5px] text-[#b5b5b5]">
                         <label className="inline-flex items-center gap-1.5 cursor-pointer">
                           <input
                             type="checkbox"
@@ -7425,7 +8145,7 @@ export function VideoEditor({
                             onChange={e =>
                               updateSelectedClip({ audio: { ...selected.audio, reduceNoise: e.target.checked } })
                             }
-                            className="accent-[#2d8cff]"
+                            className="accent-[#ed1c2b]"
                           />
                           <span>Reduce Noise</span>
                         </label>
@@ -7436,19 +8156,19 @@ export function VideoEditor({
                             onChange={e =>
                               updateSelectedClip({ audio: { ...selected.audio, normalizeLoudness: e.target.checked } })
                             }
-                            className="accent-[#2d8cff]"
+                            className="accent-[#ed1c2b]"
                           />
                           <span>Auto Loudness</span>
                         </label>
                       </div>
                     </div>
 
-                    <div className="space-y-2.5 rounded-md border border-[#2c3442] bg-[#1d222b] p-3">
+                    <div className="space-y-2.5 rounded-md border border-[#242424] bg-[#1d222b] p-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[11.5px] font-medium text-white">
                           Audio / Video Separation
                         </span>
-                        <span className="font-mono text-[10px] text-[#787878]">PCM WAV</span>
+                        <span className="tabular-nums text-[10px] text-[#787878]">PCM WAV</span>
                       </div>
                       <p className="text-[11px] leading-relaxed text-[#828282]">
                         Non-destructively extract the audio track from this video clip into an
@@ -7476,18 +8196,18 @@ export function VideoEditor({
                           type="button"
                           disabled={extractingAudio}
                           onClick={() => void handleExtractAudioFromClip(false)}
-                          className="h-8 rounded-md border border-[#374053] bg-[#252b38] px-2 text-[11px] font-medium text-[#e0e0e0] hover:border-[#444444] disabled:opacity-50 cursor-pointer"
+                          className="h-8 rounded-md border border-[#374053] bg-[#181818] px-2 text-[11px] font-medium text-[#e0e0e0] hover:border-[#444444] disabled:opacity-50 cursor-pointer"
                         >
                           Extract WAV only
                         </button>
                       </div>
                       {extractedStem && (
-                        <div className="flex items-center justify-between gap-2 rounded border border-[#2f3747] bg-[#151921] px-2.5 py-1.5">
+                        <div className="flex items-center justify-between gap-2 rounded border border-[#262626] bg-[#151921] px-2.5 py-1.5">
                           <div className="min-w-0">
                             <div className="truncate text-[11px] text-[#e6e6e6]">
                               {extractedStem.filename}
                             </div>
-                            <div className="font-mono text-[10px] text-[#7a7a7a]">
+                            <div className="tabular-nums text-[10px] text-[#7a7a7a]">
                               {formatBytes(extractedStem.size)}
                               {extractedStem.savedToLibrary ? " · Saved to Library" : ""}
                             </div>
@@ -7495,7 +8215,7 @@ export function VideoEditor({
                           <a
                             href={extractedStem.url}
                             download={extractedStem.filename}
-                            className="shrink-0 inline-flex items-center gap-1 rounded border border-[#394356] bg-[#252b38] px-2 py-1 text-[10.5px] text-white hover:border-[#4a4a4a]"
+                            className="shrink-0 inline-flex items-center gap-1 rounded border border-[#394356] bg-[#181818] px-2 py-1 text-[10.5px] text-white hover:border-[#3c3c3c]"
                           >
                             <Download className="h-3 w-3" /> WAV
                           </a>
@@ -7507,10 +8227,10 @@ export function VideoEditor({
                   <p className="text-[12px] text-[#757575]">Select a clip to adjust A1 gain.</p>
                 )}
 
-                <div className="space-y-3 border-t border-[#272e3b] pt-4">
+                <div className="space-y-3 border-t border-[#1e1e1e] pt-4">
                   <div className="text-[12px] font-medium text-[#b5b5b5]">A2 music bed</div>
                   {primaryMusic ? (
-                    <div className="space-y-3 rounded-md border border-[#2c3442] bg-[#202530] p-3">
+                    <div className="space-y-3 rounded-md border border-[#242424] bg-[#121212] p-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-[12px] font-medium text-white">
                           {primaryMusic.name}
@@ -7529,7 +8249,7 @@ export function VideoEditor({
                       <label className="block space-y-1">
                         <div className="flex justify-between text-[11.5px]">
                           <span className="text-[#8a8a8a]">Level</span>
-                          <span className="font-mono">{Math.round(primaryMusic.volume * 100)}%</span>
+                          <span className="tabular-nums">{Math.round(primaryMusic.volume * 100)}%</span>
                         </div>
                         <input
                           type="range"
@@ -7583,7 +8303,7 @@ export function VideoEditor({
             {/* GRAPHICS & DRIX STAGE INSPECTOR TAB */}
             {inspectorTab === "overlay" && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-[#262626] pb-2">
+                <div className="flex items-center justify-between border-b border-[#1c1c1c] pb-2">
                   <span className="text-[12px] font-medium text-white">Canvas &amp; Graphics</span>
                   <div className="flex items-center gap-1">
                     <button
@@ -7602,14 +8322,14 @@ export function VideoEditor({
                           animation: "pop"
                         });
                       }}
-                      className="rounded-[2px] border border-[#323232] bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#e0e0e0] hover:border-[#2d8cff] cursor-pointer"
+                      className="rounded-[2px] border border-[#262626] bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#e0e0e0] hover:border-[#ed1c2b] cursor-pointer"
                     >
                       + Text
                     </button>
                     <button
                       type="button"
                       onClick={() => setBinSection("canvas")}
-                      className="rounded-[2px] border border-[#323232] bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#3b9bff] hover:border-[#2d8cff] cursor-pointer"
+                      className="rounded-[2px] border border-[#262626] bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#ed1c2b] hover:border-[#ed1c2b] cursor-pointer"
                     >
                       Elements
                     </button>
@@ -7653,20 +8373,20 @@ export function VideoEditor({
                         value={selTpl.template.title}
                         onChange={e => updateTpl({ title: e.target.value })}
                         placeholder="Template headline"
-                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-2 text-[11px] text-white"
+                        className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#050505] px-2 text-[11px] text-white"
                       />
                       <input
                         value={selTpl.template.subtitle}
                         onChange={e => updateTpl({ subtitle: e.target.value })}
                         placeholder="Template subtitle"
-                        className="h-6 w-full rounded-[2px] border border-[#2c2c2c] bg-[#111111] px-2 text-[10.5px] text-[#cfcfcf]"
+                        className="h-6 w-full rounded-[2px] border border-[#222222] bg-[#050505] px-2 text-[10.5px] text-[#cfcfcf]"
                       />
                       <DrixFontPicker
                         compact
                         value={selTpl.template.fontFamily || "'Playfair Display', serif"}
                         onChange={fontStack => updateTpl({ fontFamily: fontStack })}
                       />
-                      <div className="grid grid-cols-2 gap-2 text-[10px] text-[#98a3b3]">
+                      <div className="grid grid-cols-2 gap-2 text-[10px] text-[#969696]">
                         <label className="space-y-0.5">
                           Start (s)
                           <input
@@ -7680,7 +8400,7 @@ export function VideoEditor({
                               );
                               setDirty(true);
                             }}
-                            className="h-6 w-full rounded border border-[#323232] bg-[#111111] px-1.5 font-mono text-white"
+                            className="h-6 w-full rounded border border-[#262626] bg-[#050505] px-1.5 tabular-nums text-white"
                           />
                         </label>
                         <label className="space-y-0.5">
@@ -7696,12 +8416,12 @@ export function VideoEditor({
                               );
                               setDirty(true);
                             }}
-                            className="h-6 w-full rounded border border-[#323232] bg-[#111111] px-1.5 font-mono text-white"
+                            className="h-6 w-full rounded border border-[#262626] bg-[#050505] px-1.5 tabular-nums text-white"
                           />
                         </label>
                       </div>
                       <div className="flex items-center gap-2">
-                        <label className="flex items-center gap-1 text-[10px] text-[#98a3b3]">
+                        <label className="flex items-center gap-1 text-[10px] text-[#969696]">
                           Accent
                           <input
                             type="color"
@@ -7710,7 +8430,7 @@ export function VideoEditor({
                             className="h-5 w-7 cursor-pointer border-0 bg-transparent"
                           />
                         </label>
-                        <label className="flex-1 text-[10px] text-[#98a3b3]">
+                        <label className="flex-1 text-[10px] text-[#969696]">
                           Opacity {selTpl.opacity}%
                           <input
                             type="range"
@@ -7739,9 +8459,9 @@ export function VideoEditor({
                       : textLayers[textLayers.length - 1] ?? null;
                   if (!selText) return null;
                   return (
-                    <div className="space-y-2.5 rounded-[2px] border border-[#2c2c2c] bg-[#161616] p-2.5">
+                    <div className="space-y-2.5 rounded-[2px] border border-[#222222] bg-[#161616] p-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[#3b9bff]">
+                        <span className="text-[11px] font-semibold text-[#ed1c2b]">
                           Text Layer ({textLayers.length})
                         </span>
                         <button
@@ -7760,7 +8480,7 @@ export function VideoEditor({
                         <select
                           value={selText.id}
                           onChange={e => setSelectedCanvasItem({ kind: "text", id: e.target.value })}
-                          className="h-6 w-full rounded-[2px] border border-[#2f2f2f] bg-[#121212] px-2 text-[10.5px]"
+                          className="h-6 w-full rounded-[2px] border border-[#242424] bg-[#080808] px-2 text-[10.5px]"
                         >
                           {textLayers.map(t => (
                             <option key={t.id} value={t.id}>{t.text}</option>
@@ -7776,7 +8496,7 @@ export function VideoEditor({
                           setDirty(true);
                         }}
                         placeholder="Heading text"
-                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-2 text-[11.5px] text-white focus:border-[#2d8cff] focus:outline-none"
+                        className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#050505] px-2 text-[11.5px] text-white focus:border-[#ed1c2b] focus:outline-none"
                       />
                       <input
                         value={selText.subtitle ?? ""}
@@ -7787,7 +8507,7 @@ export function VideoEditor({
                           setDirty(true);
                         }}
                         placeholder="Optional subtitle line"
-                        className="h-6 w-full rounded-[2px] border border-[#2c2c2c] bg-[#111111] px-2 text-[10.5px] text-[#cfcfcf] focus:border-[#2d8cff] focus:outline-none"
+                        className="h-6 w-full rounded-[2px] border border-[#222222] bg-[#050505] px-2 text-[10.5px] text-[#cfcfcf] focus:border-[#ed1c2b] focus:outline-none"
                       />
                       <div className="space-y-1">
                         <span className="text-[10px] text-[#888888]">DRIX Studio Font (112)</span>
@@ -7815,7 +8535,7 @@ export function VideoEditor({
                               );
                               setDirty(true);
                             }}
-                            className="h-6 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-1 text-[10px] text-white"
+                            className="h-6 w-full rounded-[2px] border border-[#262626] bg-[#050505] px-1 text-[10px] text-white"
                           >
                             {DRIX_TEXT_EFFECTS.map(ef => (
                               <option key={ef.id} value={ef.id}>
@@ -7851,7 +8571,7 @@ export function VideoEditor({
                               );
                               setDirty(true);
                             }}
-                            className="h-6 w-full cursor-pointer border border-[#323232] bg-transparent"
+                            className="h-6 w-full cursor-pointer border border-[#262626] bg-transparent"
                           />
                         </label>
                         <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
@@ -7865,7 +8585,7 @@ export function VideoEditor({
                               );
                               setDirty(true);
                             }}
-                            className="h-6 w-full cursor-pointer border border-[#323232] bg-transparent"
+                            className="h-6 w-full cursor-pointer border border-[#262626] bg-transparent"
                           />
                         </label>
                         <label className="flex flex-col gap-0.5 text-[10px] text-[#888888]">
@@ -7882,7 +8602,7 @@ export function VideoEditor({
                               );
                               setDirty(true);
                             }}
-                            className="h-6 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-1 text-[10px]"
+                            className="h-6 w-full rounded-[2px] border border-[#262626] bg-[#050505] px-1 text-[10px]"
                           >
                             <option value="none">None</option>
                             <option value="pop">Pop</option>
@@ -7895,7 +8615,7 @@ export function VideoEditor({
                         <label className="block space-y-1">
                           <div className="flex justify-between text-[10px] text-[#8e8e8e]">
                             <span>Size</span>
-                            <span className="font-mono">{selText.fontSize}px</span>
+                            <span className="tabular-nums">{selText.fontSize}px</span>
                           </div>
                           <input
                             type="range"
@@ -7916,7 +8636,7 @@ export function VideoEditor({
                         <label className="block space-y-1">
                           <div className="flex justify-between text-[10px] text-[#8e8e8e]">
                             <span>Box Fill</span>
-                            <span className="font-mono">{selText.bgOpacity}%</span>
+                            <span className="tabular-nums">{selText.bgOpacity}%</span>
                           </div>
                           <input
                             type="range"
@@ -7947,7 +8667,7 @@ export function VideoEditor({
                       : canvasShapes[canvasShapes.length - 1] ?? null;
                   if (!selShape) return null;
                   return (
-                    <div className="space-y-2 rounded-[2px] border border-[#2c2c2c] bg-[#161616] p-2.5">
+                    <div className="space-y-2 rounded-[2px] border border-[#222222] bg-[#161616] p-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-semibold text-[#e2aa3b]">
                           Graphic Element ({canvasShapes.length})
@@ -7973,7 +8693,7 @@ export function VideoEditor({
                           setDirty(true);
                         }}
                         placeholder="Badge / Bar Label"
-                        className="h-7 w-full rounded-[2px] border border-[#323232] bg-[#111111] px-2 text-[11px] text-white"
+                        className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#050505] px-2 text-[11px] text-white"
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <label className="flex items-center justify-between text-[10px] text-[#8e8e8e]">
@@ -8011,7 +8731,7 @@ export function VideoEditor({
 
                 {/* V2 Logo Overlay */}
                 {activeOverlay ? (
-                  <div className="space-y-3 rounded-[2px] border border-[#2c2c2c] bg-[#161616] p-2.5">
+                  <div className="space-y-3 rounded-[2px] border border-[#222222] bg-[#161616] p-2.5">
                     <div className="flex items-center justify-between">
                       <span className="truncate text-[11px] font-medium text-white">
                         V2 Logo: {activeOverlay.name}
@@ -8038,7 +8758,7 @@ export function VideoEditor({
                       <label key={ctrl.key} className="block space-y-1">
                         <div className="flex justify-between text-[10.5px]">
                           <span className="text-[#8a8a8a]">{ctrl.label}</span>
-                          <span className="font-mono">
+                          <span className="tabular-nums">
                             {activeOverlay[ctrl.key]}
                             {ctrl.unit}
                           </span>
@@ -8073,7 +8793,7 @@ export function VideoEditor({
             {/* CAPTIONS TAB */}
             {inspectorTab === "captions" && (
               <div className="space-y-3.5">
-                <div className="flex items-center justify-between border-b border-[#272e3b] pb-2.5">
+                <div className="flex items-center justify-between border-b border-[#1e1e1e] pb-2.5">
                   <span className="text-[12.5px] font-medium text-white">
                     Captions ({captions.length})
                   </span>
@@ -8098,7 +8818,7 @@ export function VideoEditor({
                   <button
                     type="button"
                     onClick={() => srtInputRef.current?.click()}
-                    className="rounded-md border border-[#343d4f] bg-[#202530] py-1.5 text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                    className="rounded-md border border-[#2a2a2a] bg-[#121212] py-1.5 text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
                   >
                     Import .SRT / .VTT
                   </button>
@@ -8121,20 +8841,20 @@ export function VideoEditor({
                       <button
                         type="button"
                         onClick={() => downloadSubtitles("srt")}
-                        className="rounded-md border border-[#343d4f] bg-[#222834] py-1 font-mono text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                        className="rounded-md border border-[#2a2a2a] bg-[#222834] py-1 tabular-nums text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
                       >
                         Export .SRT
                       </button>
                       <button
                         type="button"
                         onClick={() => downloadSubtitles("vtt")}
-                        className="rounded-md border border-[#343d4f] bg-[#222834] py-1 font-mono text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                        className="rounded-md border border-[#2a2a2a] bg-[#222834] py-1 tabular-nums text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
                       >
                         Export .VTT
                       </button>
                     </div>
                     {/* Batch Caption Timing, Merge, Auto-Cap & Find/Replace */}
-                    <div className="space-y-1.5 rounded-[4px] border border-[#2a2f39] bg-[#161920] p-2">
+                    <div className="space-y-1.5 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2">
                       <div className="grid grid-cols-4 gap-1 text-[9.5px]">
                         <button
                           type="button"
@@ -8143,7 +8863,7 @@ export function VideoEditor({
                             setDirty(true);
                             setStatus("Shifted all captions −0.25s");
                           }}
-                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 font-mono text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                          className="rounded border border-[#252525] bg-[#121212] py-1 tabular-nums text-[#d6d6d6] hover:border-[#ed1c2b] cursor-pointer"
                         >
                           −0.25s
                         </button>
@@ -8154,7 +8874,7 @@ export function VideoEditor({
                             setDirty(true);
                             setStatus("Shifted all captions +0.25s");
                           }}
-                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 font-mono text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                          className="rounded border border-[#252525] bg-[#121212] py-1 tabular-nums text-[#d6d6d6] hover:border-[#ed1c2b] cursor-pointer"
                         >
                           +0.25s
                         </button>
@@ -8165,7 +8885,7 @@ export function VideoEditor({
                             setDirty(true);
                             setStatus("Merged adjacent short caption cues");
                           }}
-                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                          className="rounded border border-[#252525] bg-[#121212] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] cursor-pointer"
                         >
                           Merge
                         </button>
@@ -8176,7 +8896,7 @@ export function VideoEditor({
                             setDirty(true);
                             setStatus("Auto-capitalized caption sentences");
                           }}
-                          className="rounded border border-[#2e3440] bg-[#1c2028] py-1 text-[#cfd6e3] hover:border-[#ed1c2b] cursor-pointer"
+                          className="rounded border border-[#252525] bg-[#121212] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] cursor-pointer"
                         >
                           Auto-Cap
                         </button>
@@ -8186,13 +8906,13 @@ export function VideoEditor({
                           value={captionFind}
                           onChange={e => setCaptionFind(e.target.value)}
                           placeholder="Find word…"
-                          className="h-7 rounded border border-[#2e3440] bg-[#101217] px-1.5 text-[10px] text-white"
+                          className="h-7 rounded border border-[#252525] bg-[#060606] px-1.5 text-[10px] text-white"
                         />
                         <input
                           value={captionReplace}
                           onChange={e => setCaptionReplace(e.target.value)}
                           placeholder="Replace…"
-                          className="h-7 rounded border border-[#2e3440] bg-[#101217] px-1.5 text-[10px] text-white"
+                          className="h-7 rounded border border-[#252525] bg-[#060606] px-1.5 text-[10px] text-white"
                         />
                         <button
                           type="button"
@@ -8221,7 +8941,7 @@ export function VideoEditor({
                       className={`rounded-md border py-1 text-[11px] capitalize cursor-pointer ${
                         captionStyle.position === pos
                           ? "border-[#ca4a53] bg-[#33272c] text-white"
-                          : "border-[#2c3442] bg-[#202530] text-[#808080]"
+                          : "border-[#242424] bg-[#121212] text-[#808080]"
                       }`}
                     >
                       {pos}
@@ -8230,10 +8950,10 @@ export function VideoEditor({
                 </div>
 
                 {/* 10 Dynamic DRIX Studio Caption Styles + Word Highlight */}
-                <div className="space-y-2 rounded-md border border-[#2c3442] bg-[#1a202b] p-2.5">
+                <div className="space-y-2 rounded-md border border-[#242424] bg-[#1a202b] p-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-white">DRIX Dynamic Caption Styles</span>
-                    <span className="font-mono text-[9.5px] text-[#facc15]">{captionStyle.preset}</span>
+                    <span className="tabular-nums text-[9.5px] text-[#facc15]">{captionStyle.preset}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-1">
                     {DRIX_CAPTION_STYLES.map(cs => (
@@ -8253,8 +8973,8 @@ export function VideoEditor({
                         }}
                         className={`rounded border px-2 py-1 text-left cursor-pointer ${
                           captionStyle.preset === cs.id
-                            ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                            : "border-[#2e3746] bg-[#131822] text-[#b4bcc9] hover:border-[#4b566d]"
+                            ? "border-[#ed1c2b] bg-[#1b2938] text-white"
+                            : "border-[#2e3746] bg-[#131822] text-[#b5b5b5] hover:border-[#4b566d]"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
@@ -8272,7 +8992,7 @@ export function VideoEditor({
                     <label className="space-y-0.5">
                       <div className="flex justify-between">
                         <span className="text-[#8a93a2]">Font Size</span>
-                        <span className="font-mono">{captionStyle.fontSize}px</span>
+                        <span className="tabular-nums">{captionStyle.fontSize}px</span>
                       </div>
                       <input
                         type="range"
@@ -8286,7 +9006,7 @@ export function VideoEditor({
                         className="studio-slider w-full"
                       />
                     </label>
-                    <label className="flex items-center justify-between gap-1 text-[#b4bcc9]">
+                    <label className="flex items-center justify-between gap-1 text-[#b5b5b5]">
                       <span>Word Pop</span>
                       <input
                         type="color"
@@ -8299,13 +9019,13 @@ export function VideoEditor({
                       />
                     </label>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#b4bcc9]">
+                  <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#b5b5b5]">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={captionStyle.karaokeWordHighlight}
                         onChange={e => setCaptionStyle(s => ({ ...s, karaokeWordHighlight: e.target.checked }))}
-                        className="accent-[#2d8cff]"
+                        className="accent-[#ed1c2b]"
                       />
                       <span>Karaoke Word Highlight</span>
                     </label>
@@ -8314,7 +9034,7 @@ export function VideoEditor({
                         type="checkbox"
                         checked={captionStyle.uppercase}
                         onChange={e => setCaptionStyle(s => ({ ...s, uppercase: e.target.checked }))}
-                        className="accent-[#2d8cff]"
+                        className="accent-[#ed1c2b]"
                       />
                       <span>ALL CAPS</span>
                     </label>
@@ -8334,7 +9054,7 @@ export function VideoEditor({
                   {captions.map(cue => (
                     <div
                       key={cue.id}
-                      className="space-y-1.5 rounded-md border border-[#2c3442] bg-[#202530] p-2.5"
+                      className="space-y-1.5 rounded-md border border-[#242424] bg-[#121212] p-2.5"
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <input
@@ -8346,9 +9066,9 @@ export function VideoEditor({
                             setDirty(true);
                           }}
                           placeholder="Speaker"
-                          className="h-6 w-24 rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-[11px] text-white"
+                          className="h-6 w-24 rounded border border-[#2a2a2a] bg-[#060606] px-1.5 text-[11px] text-white"
                         />
-                        <div className="flex items-center gap-1 font-mono text-[10.5px]">
+                        <div className="flex items-center gap-1 tabular-nums text-[10.5px]">
                           <input
                             type="number"
                             step="0.1"
@@ -8360,7 +9080,7 @@ export function VideoEditor({
                                 )
                               )
                             }
-                            className="h-6 w-12 rounded border border-[#343d4f] bg-[#11141a] px-1 text-center"
+                            className="h-6 w-12 rounded border border-[#2a2a2a] bg-[#060606] px-1 text-center"
                           />
                           <span>–</span>
                           <input
@@ -8374,7 +9094,7 @@ export function VideoEditor({
                                 )
                               )
                             }
-                            className="h-6 w-12 rounded border border-[#343d4f] bg-[#11141a] px-1 text-center"
+                            className="h-6 w-12 rounded border border-[#2a2a2a] bg-[#060606] px-1 text-center"
                           />
                         </div>
                         <button
@@ -8397,7 +9117,7 @@ export function VideoEditor({
                           );
                           setDirty(true);
                         }}
-                        className="w-full rounded border border-[#343d4f] bg-[#11141a] p-1.5 text-[12px] text-white focus:border-[#4a4a4a] focus:outline-none"
+                        className="w-full rounded border border-[#2a2a2a] bg-[#060606] p-1.5 text-[12px] text-white focus:border-[#3c3c3c] focus:outline-none"
                       />
                     </div>
                   ))}
@@ -8446,7 +9166,7 @@ export function VideoEditor({
                     updateSelectedClip({ audio: { ...selected.audio, normalizeLoudness: val } });
                   }}
                 />
-                <div className="border-b border-[#272e3b] pb-2.5">
+                <div className="border-b border-[#1e1e1e] pb-2.5">
                   <div className="text-[12.5px] font-medium text-white">Automated silence cut</div>
                   <p className="mt-0.5 text-[11px] text-[#757575]">
                     Non-destructive pause detection via real Web Audio analysis. Original media is
@@ -8459,7 +9179,7 @@ export function VideoEditor({
                     <label className="block space-y-1.5">
                       <div className="flex justify-between text-[11.5px]">
                         <span className="text-[#8a8a8a]">Silence threshold</span>
-                        <span className="font-mono text-[#e6e6e6]">{silenceThresholdDb} dB</span>
+                        <span className="tabular-nums text-[#e6e6e6]">{silenceThresholdDb} dB</span>
                       </div>
                       <input
                         type="range"
@@ -8475,7 +9195,7 @@ export function VideoEditor({
                     <label className="block space-y-1.5">
                       <div className="flex justify-between text-[11.5px]">
                         <span className="text-[#8a8a8a]">Minimum pause duration</span>
-                        <span className="font-mono text-[#e6e6e6]">{minSilenceSec.toFixed(1)}s</span>
+                        <span className="tabular-nums text-[#e6e6e6]">{minSilenceSec.toFixed(1)}s</span>
                       </div>
                       <input
                         type="range"
@@ -8492,29 +9212,29 @@ export function VideoEditor({
                       type="button"
                       disabled={analyzingAudio}
                       onClick={() => void runSilenceAnalysis()}
-                      className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-[#333333] bg-[#272e3c] text-[12px] font-medium text-white hover:border-[#555555] disabled:opacity-45 cursor-pointer"
+                      className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-[#333333] bg-[#272e3c] text-[12px] font-medium text-white hover:border-[#444444] disabled:opacity-45 cursor-pointer"
                     >
                       <Scissors className="h-3.5 w-3.5" />
                       {analyzingAudio ? "Analyzing audio…" : "Analyze selected clip"}
                     </button>
 
                     {silenceAnalysis && (
-                      <div className="space-y-3 rounded-md border border-[#2f3747] bg-[#202530] p-3">
+                      <div className="space-y-3 rounded-md border border-[#262626] bg-[#121212] p-3">
                         <div className="flex items-center justify-between text-[12px]">
                           <span className="text-[#9a9a9a]">Detected pauses</span>
-                          <span className="font-mono text-white">
+                          <span className="tabular-nums text-white">
                             {silenceAnalysis.removedPauses.length}
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-[12px]">
                           <span className="text-[#9a9a9a]">Time saved</span>
-                          <span className="font-mono text-[#4ec98c]">
+                          <span className="tabular-nums text-[#4ec98c]">
                             {silenceAnalysis.timeSavedSeconds}s
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-[12px]">
                           <span className="text-[#9a9a9a]">Resulting segments</span>
-                          <span className="font-mono text-white">
+                          <span className="tabular-nums text-white">
                             {silenceAnalysis.keptSegments.length}
                           </span>
                         </div>
@@ -8543,7 +9263,7 @@ export function VideoEditor({
                 )}
 
                 {/* Project Version History & Rollback */}
-                <div className="space-y-2.5 border-t border-[#272e3b] pt-4">
+                <div className="space-y-2.5 border-t border-[#1e1e1e] pt-4">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-medium text-white">
                       Version history ({versions.length})
@@ -8552,7 +9272,7 @@ export function VideoEditor({
                       type="button"
                       disabled={!clips.length}
                       onClick={saveVersionSnapshot}
-                      className="rounded border border-[#3b4559] bg-[#252b38] px-2 py-0.5 text-[11px] text-[#e0e0e0] hover:border-[#555555] disabled:opacity-35 cursor-pointer"
+                      className="rounded border border-[#2e2e2e] bg-[#181818] px-2 py-0.5 text-[11px] text-[#e0e0e0] hover:border-[#444444] disabled:opacity-35 cursor-pointer"
                     >
                       Save snapshot
                     </button>
@@ -8562,18 +9282,18 @@ export function VideoEditor({
                       {versions.map(v => (
                         <div
                           key={v.id}
-                          className="flex items-center justify-between rounded border border-[#2c3442] bg-[#202530] px-2.5 py-1.5 text-[11px]"
+                          className="flex items-center justify-between rounded border border-[#242424] bg-[#121212] px-2.5 py-1.5 text-[11px]"
                         >
                           <div>
                             <div className="font-medium text-[#e6e6e6]">{v.label}</div>
-                            <div className="font-mono text-[10px] text-[#707070]">
+                            <div className="tabular-nums text-[10px] text-[#707070]">
                               {v.clipCount} clips
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => restoreVersion(v)}
-                            className="rounded border border-[#3b4559] bg-[#1f1f1f] px-2 py-0.5 text-[10.5px] text-white hover:border-[#555555] cursor-pointer"
+                            className="rounded border border-[#2e2e2e] bg-[#141414] px-2 py-0.5 text-[10.5px] text-white hover:border-[#444444] cursor-pointer"
                           >
                             Restore
                           </button>
@@ -8592,7 +9312,7 @@ export function VideoEditor({
             {/* DELIVER TAB: INSTANT BAKED RENDER + CLOUD FFMPEG MP4 */}
             {inspectorTab === "deliver" && (
               <div className="space-y-4">
-                <div className="border-b border-[#272e3b] pb-2.5 text-[12.5px] font-medium text-white">
+                <div className="border-b border-[#1e1e1e] pb-2.5 text-[12.5px] font-medium text-white">
                   Render & export edited video
                 </div>
 
@@ -8605,7 +9325,7 @@ export function VideoEditor({
                         setExportRes(e.target.value as ProjectSpecs["resolution"]);
                         setDirty(true);
                       }}
-                      className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2 font-mono text-[11.5px]"
+                      className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2 tabular-nums text-[11.5px]"
                     >
                       <option value="720p">720p</option>
                       <option value="1080p">1080p</option>
@@ -8621,7 +9341,7 @@ export function VideoEditor({
                         setExportFps(Number(e.target.value) as ProjectSpecs["fps"]);
                         setDirty(true);
                       }}
-                      className="h-8 w-full rounded-md border border-[#323a4b] bg-[#11141a] px-2 font-mono text-[11.5px]"
+                      className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2 tabular-nums text-[11.5px]"
                     >
                       <option value={24}>24 fps</option>
                       <option value={25}>25 fps</option>
@@ -8633,7 +9353,7 @@ export function VideoEditor({
                 </div>
 
                 {/* Instant Local Baked Export */}
-                <div className="space-y-2.5 rounded-md border border-[#2f3747] bg-[#202530] p-3">
+                <div className="space-y-2.5 rounded-md border border-[#262626] bg-[#121212] p-3">
                   <div>
                     <div className="text-[12px] font-medium text-white">
                       Instant local render (all edits baked)
@@ -8655,7 +9375,7 @@ export function VideoEditor({
 
                   {localRendering && (
                     <div className="space-y-1">
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#11141a]">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#060606]">
                         <div
                           className="h-full bg-white transition-all"
                           style={{ width: `${Math.max(4, localProgress)}%` }}
@@ -8666,16 +9386,16 @@ export function VideoEditor({
                   )}
 
                   {localResult && (
-                    <div className="space-y-2 border-t border-[#2c3442] pt-2.5">
+                    <div className="space-y-2 border-t border-[#242424] pt-2.5">
                       <video
                         src={localResult.url}
                         controls
-                        className="aspect-video w-full rounded border border-[#343d4f] bg-black"
+                        className="aspect-video w-full rounded border border-[#2a2a2a] bg-black"
                       />
                       <a
                         href={localResult.url}
                         download={`${projectName.replace(/[^a-zA-Z0-9_-]+/g, "_")}_edited.${localResult.ext}`}
-                        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#363636] bg-[#1f1f1f] text-[12px] font-medium text-white hover:border-[#555555]"
+                        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#141414] text-[12px] font-medium text-white hover:border-[#444444]"
                       >
                         <Download className="h-3.5 w-3.5" />
                         Download edited .{localResult.ext.toUpperCase()} ({formatBytes(localResult.size)})
@@ -8685,7 +9405,7 @@ export function VideoEditor({
                 </div>
 
                 {/* Cloud FFmpeg Worker Export */}
-                <div className="space-y-2.5 rounded-md border border-[#2a313f] bg-[#1f242e] p-3">
+                <div className="space-y-2.5 rounded-md border border-[#222222] bg-[#121212] p-3">
                   <div>
                     <div className="text-[12px] font-medium text-[#e6e6e6]">
                       Cloud FFmpeg master (H.264 / AAC MP4)
@@ -8699,14 +9419,14 @@ export function VideoEditor({
                     type="button"
                     onClick={() => void queueCloudExport()}
                     disabled={saving || exportingCloud || clips.length === 0}
-                    className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#3b4559] bg-[#1d1d1d] text-[12px] font-medium text-white hover:border-[#4a4a4a] disabled:opacity-35 cursor-pointer"
+                    className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#0c0c0c] text-[12px] font-medium text-white hover:border-[#3c3c3c] disabled:opacity-35 cursor-pointer"
                   >
                     {exportingCloud ? "Queueing…" : "Queue cloud MP4 render"}
                   </button>
 
                   {exportJob && (
-                    <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
-                      <div className="flex items-center justify-between font-mono text-[11px]">
+                    <div className="space-y-2 border-t border-[#222222] pt-2.5">
+                      <div className="flex items-center justify-between tabular-nums text-[11px]">
                         <span className="text-[#8a8a8a]">Cloud job</span>
                         <span
                           className={
@@ -8720,7 +9440,7 @@ export function VideoEditor({
                           {exportJob.status} · {exportJob.progress}%
                         </span>
                       </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#11141a]">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#060606]">
                         <div
                           className="h-full bg-[#f2f2f2] transition-all"
                           style={{ width: `${Math.max(4, exportJob.progress)}%` }}
@@ -8734,13 +9454,13 @@ export function VideoEditor({
                           <video
                             src={exportJob.downloadUrl}
                             controls
-                            className="aspect-video w-full rounded border border-[#343d4f] bg-black"
+                            className="aspect-video w-full rounded border border-[#2a2a2a] bg-black"
                           />
                           <a
                             href={exportJob.downloadUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#363636] bg-[#1f1f1f] text-[12px] font-medium text-white hover:border-[#555555]"
+                            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#141414] text-[12px] font-medium text-white hover:border-[#444444]"
                           >
                             <Download className="h-3.5 w-3.5" />
                             Download cloud MP4
@@ -8813,15 +9533,15 @@ export function VideoEditor({
                   onOpenVoiceover={() => setVoiceoverOpen(true)}
                   onOpenDiagnostics={() => setDiagnosticsOpen(true)}
                 />
-                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                <section className="space-y-3 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="text-[13px] font-semibold text-white">DRIX Scene Cut Scanner</h3>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#929292]">
                         Scans video frames locally to detect hard camera cuts and luminance transitions so you can split multi-shot footage in one click.
                       </p>
                     </div>
-                    <span className="rounded border border-[#38506a] px-1.5 py-0.5 text-[9px] font-mono text-[#8fc4ff]">FRAME ANALYSIS</span>
+                    <span className="rounded border border-[#333333] px-1.5 py-0.5 text-[9px] tabular-nums text-[#d4d4d4]">FRAME ANALYSIS</span>
                   </div>
                   <button
                     type="button"
@@ -8836,13 +9556,13 @@ export function VideoEditor({
                   {sceneAnalysis && sceneAnalysisClipId === selected?.id && (
                     <div className="space-y-2">
                       <div className="grid grid-cols-2 gap-2">
-                        <div className="rounded border border-[#303a49] bg-[#10151c] p-2">
-                          <div className="text-[9px] uppercase tracking-wide text-[#7f8b9d]">Candidate cuts</div>
-                          <div className="mt-1 font-mono text-xl text-white">{sceneAnalysis.cuts.length}</div>
+                        <div className="rounded border border-[#242424] bg-[#070707] p-2">
+                          <div className="text-[9px] uppercase tracking-wide text-[#7d7d7d]">Candidate cuts</div>
+                          <div className="mt-1 tabular-nums text-xl text-white">{sceneAnalysis.cuts.length}</div>
                         </div>
-                        <div className="rounded border border-[#303a49] bg-[#10151c] p-2">
-                          <div className="text-[9px] uppercase tracking-wide text-[#7f8b9d]">Frames sampled</div>
-                          <div className="mt-1 font-mono text-xl text-white">{sceneAnalysis.samples.length}</div>
+                        <div className="rounded border border-[#242424] bg-[#070707] p-2">
+                          <div className="text-[9px] uppercase tracking-wide text-[#7d7d7d]">Frames sampled</div>
+                          <div className="mt-1 tabular-nums text-xl text-white">{sceneAnalysis.samples.length}</div>
                         </div>
                       </div>
                       <div className="max-h-36 space-y-1 overflow-y-auto">
@@ -8851,17 +9571,17 @@ export function VideoEditor({
                             key={time}
                             type="button"
                             onClick={() => seekToSequenceTime(selected.startTime + Math.max(0, time - selected.trimStart) / (selected.speed || 1))}
-                            className="flex w-full items-center justify-between rounded bg-[#222a35] px-2 py-1.5 text-left text-[10.5px] text-[#d8e2ef] hover:bg-[#2c394a]"
+                            className="flex w-full items-center justify-between rounded bg-[#161616] px-2 py-1.5 text-left text-[10.5px] text-[#e2e2e2] hover:bg-[#222222]"
                           >
                             <span>Scene boundary</span><span className="font-mono">{formatTimecode(time, fps)}</span>
                           </button>
-                        )) : <p className="text-[10.5px] text-[#8d98a8]">No candidate cuts found. Try a lower threshold by reviewing the source manually.</p>}
+                        )) : <p className="text-[10.5px] text-[#8c8c8c]">No candidate cuts found. Try a lower threshold by reviewing the source manually.</p>}
                       </div>
                       <button
                         type="button"
                         disabled={!selected || !sceneAnalysis.cuts.length || isTrackLocked(selected.trackId)}
                         onClick={splitSelectedAtDetectedScenes}
-                        className="h-9 w-full rounded bg-[#2d8cff] px-3 text-[11.5px] font-semibold text-white hover:bg-[#459aff] disabled:opacity-40"
+                        className="h-9 w-full rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40"
                       >
                         Apply detected cuts to timeline
                       </button>
@@ -8870,118 +9590,118 @@ export function VideoEditor({
                 </section>
 
                 {intelligenceReport && sceneAnalysisClipId === selected?.id && (
-                  <section className="space-y-3 rounded-md border border-[#3b4b61] bg-[#151c27] p-3">
+                  <section className="space-y-3 rounded-md border border-[#2e2e2e] bg-[#0d0d0d] p-3">
                     <div>
                       <h3 className="text-[13px] font-semibold text-white">DRIX Frame Telemetry &amp; Diagnostics</h3>
-                      <p className="mt-1 text-[10.5px] leading-relaxed text-[#929cab]">Measured luminance, contrast, clipping, and motion stability across sampled frames.</p>
+                      <p className="mt-1 text-[10.5px] leading-relaxed text-[#929292]">Measured luminance, contrast, clipping, and motion stability across sampled frames.</p>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded bg-[#10151c] p-2">
-                        <div className="text-[9px] uppercase text-[#7f8b9d]">Technical quality score</div>
-                        <div className="mt-1 font-mono text-xl text-white">{intelligenceReport.directorScore}/100</div>
+                      <div className="rounded bg-[#070707] p-2">
+                        <div className="text-[9px] uppercase text-[#7d7d7d]">Technical quality score</div>
+                        <div className="mt-1 tabular-nums text-xl text-white">{intelligenceReport.directorScore}/100</div>
                       </div>
-                      <div className="rounded bg-[#10151c] p-2">
-                        <div className="text-[9px] uppercase text-[#7f8b9d]">Motion variation</div>
+                      <div className="rounded bg-[#070707] p-2">
+                        <div className="text-[9px] uppercase text-[#7d7d7d]">Motion variation</div>
                         <div className="mt-1 text-[12px] font-semibold capitalize text-white">{intelligenceReport.motionProfile.stability}</div>
                       </div>
                     </div>
                     {intelligenceReport.frameDna && (
                       <div className="grid grid-cols-3 gap-1.5 text-center">
-                        <div className="rounded bg-[#10151c] p-2"><div className="text-[9px] text-[#8290a3]">Mean luma</div><div className="font-mono text-[11px] text-white">{intelligenceReport.frameDna.meanLuma.toFixed(3)}</div></div>
-                        <div className="rounded bg-[#10151c] p-2"><div className="text-[9px] text-[#8290a3]">Contrast</div><div className="font-mono text-[11px] text-white">{intelligenceReport.frameDna.contrast.toFixed(3)}</div></div>
-                        <div className="rounded bg-[#10151c] p-2"><div className="text-[9px] text-[#8290a3]">Clipped</div><div className="font-mono text-[11px] text-white">{intelligenceReport.frameDna.clippedPercent.toFixed(1)}%</div></div>
+                        <div className="rounded bg-[#070707] p-2"><div className="text-[9px] text-[#828282]">Mean luma</div><div className="tabular-nums text-[11px] text-white">{intelligenceReport.frameDna.meanLuma.toFixed(3)}</div></div>
+                        <div className="rounded bg-[#070707] p-2"><div className="text-[9px] text-[#828282]">Contrast</div><div className="tabular-nums text-[11px] text-white">{intelligenceReport.frameDna.contrast.toFixed(3)}</div></div>
+                        <div className="rounded bg-[#070707] p-2"><div className="text-[9px] text-[#828282]">Clipped</div><div className="tabular-nums text-[11px] text-white">{intelligenceReport.frameDna.clippedPercent.toFixed(1)}%</div></div>
                       </div>
                     )}
                     {intelligenceReport.findings.length > 0 && (
                       <div className="space-y-1.5">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-[#aab8ca]">Review findings</div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-[#aaaaaa]">Review findings</div>
                         {intelligenceReport.findings.slice(0, 8).map(finding => (
-                          <div key={finding.id} className="rounded border border-[#303a49] bg-[#10151c] p-2">
+                          <div key={finding.id} className="rounded border border-[#242424] bg-[#070707] p-2">
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[10.5px] font-medium text-white">{finding.title}</span>
-                              <span className="text-[9px] uppercase text-[#8fa8c6]">{finding.severity}</span>
+                              <span className="text-[9px] uppercase text-[#9a9a9a]">{finding.severity}</span>
                             </div>
-                            <p className="mt-1 text-[10px] leading-relaxed text-[#929cab]">{finding.detail}</p>
+                            <p className="mt-1 text-[10px] leading-relaxed text-[#929292]">{finding.detail}</p>
                           </div>
                         ))}
                       </div>
                     )}
                     <div className="space-y-1.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#aab8ca]">Feature implementation status</div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#aaaaaa]">Feature implementation status</div>
                       {intelligenceReport.capabilityStatus.map(item => (
-                        <div key={item.name} className="flex items-start gap-2 rounded bg-[#10151c] px-2 py-1.5">
+                        <div key={item.name} className="flex items-start gap-2 rounded bg-[#070707] px-2 py-1.5">
                           <span className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.status === "active" ? "bg-[#58c58b]" : item.status === "assistive" ? "bg-[#d5ad59]" : "bg-[#77869b]"}`} />
                           <div className="min-w-0">
-                            <div className="text-[10.5px] font-medium text-[#e0e7f0]">{item.name}</div>
-                            <div className="text-[9.5px] leading-relaxed text-[#8995a5]">{item.detail}</div>
+                            <div className="text-[10.5px] font-medium text-[#e8e8e8]">{item.name}</div>
+                            <div className="text-[9.5px] leading-relaxed text-[#888888]">{item.detail}</div>
                           </div>
                         </div>
                       ))}
                     </div>
                   </section>
                 )}
-                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                <section className="space-y-3 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
                   <div>
                     <h3 className="text-[13px] font-semibold text-white">Precision slip & roll editing</h3>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#929292]">
                       Slip changes the selected source in/out while keeping its timeline position and duration. Roll moves a shared edit point between adjacent clips while preserving the sequence end.
                     </p>
                   </div>
-                  <div className="rounded bg-[#10151c] px-2 py-2">
-                    <div className="text-[10px] text-[#929cab]">Selected source range</div>
+                  <div className="rounded bg-[#070707] px-2 py-2">
+                    <div className="text-[10px] text-[#929292]">Selected source range</div>
                     <div className="mt-1 font-mono text-[11px] text-white">
                       {selected ? `${formatTimecode(selected.trimStart, fps)} – ${formatTimecode(selected.trimEnd, fps)}` : "Select a clip"}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => slipSelectedSource(-10)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Slip −10 frames</button>
-                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => slipSelectedSource(10)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Slip +10 frames</button>
-                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => rollSelectedEdit(-1)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Roll −1 frame</button>
-                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => rollSelectedEdit(1)} className="h-8 rounded border border-[#3a4554] bg-[#10151c] text-[10.5px] text-[#dbe6f4] hover:border-[#5798d8] disabled:opacity-40">Roll +1 frame</button>
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => slipSelectedSource(-10)} className="h-8 rounded border border-[#2e2e2e] bg-[#070707] text-[10.5px] text-[#e5e5e5] hover:border-[#ed1c2b] disabled:opacity-40">Slip −10 frames</button>
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => slipSelectedSource(10)} className="h-8 rounded border border-[#2e2e2e] bg-[#070707] text-[10.5px] text-[#e5e5e5] hover:border-[#ed1c2b] disabled:opacity-40">Slip +10 frames</button>
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => rollSelectedEdit(-1)} className="h-8 rounded border border-[#2e2e2e] bg-[#070707] text-[10.5px] text-[#e5e5e5] hover:border-[#ed1c2b] disabled:opacity-40">Roll −1 frame</button>
+                    <button type="button" disabled={!selected || isTrackLocked(selected.trackId)} onClick={() => rollSelectedEdit(1)} className="h-8 rounded border border-[#2e2e2e] bg-[#070707] text-[10.5px] text-[#e5e5e5] hover:border-[#ed1c2b] disabled:opacity-40">Roll +1 frame</button>
                   </div>
-                  <p className="text-[10px] leading-relaxed text-[#7f8b9d]">Slip is bounded by source duration. Roll is enabled only when a following clip is directly adjacent on the same track; use Undo to reverse any edit.</p>
+                  <p className="text-[10px] leading-relaxed text-[#7d7d7d]">Slip is bounded by source duration. Roll is enabled only when a following clip is directly adjacent on the same track; use Undo to reverse any edit.</p>
                 </section>
 
-                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                <section className="space-y-3 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
                   <div>
                     <h3 className="text-[13px] font-semibold text-white">Multi-angle program cutting</h3>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#929292]">
                       Place synchronized camera sources on V2/V3, select an angle and cut it into the V1 program at the playhead. This is a manual angle switch; source synchronization and audio matching remain your responsibility.
                     </p>
                   </div>
                   {selected && selected.trackId !== "V1" ? (
                     <>
-                      <div className="flex items-center justify-between rounded bg-[#10151c] px-2 py-2 text-[10.5px]">
-                        <span className="text-[#929cab]">Selected angle</span>
+                      <div className="flex items-center justify-between rounded bg-[#070707] px-2 py-2 text-[10.5px]">
+                        <span className="text-[#929292]">Selected angle</span>
                         <span className="max-w-[65%] truncate font-medium text-white">{selected.name} · {selected.trackId}</span>
                       </div>
                       <button
                         type="button"
                         disabled={isTrackLocked("V1") || isTrackLocked(selected.trackId) || sequenceTime < selected.startTime || sequenceTime >= selected.startTime + Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1))}
                         onClick={cutSelectedAngleToProgram}
-                        className="h-9 w-full rounded border border-[#3978b7] bg-[#17395b] text-[11.5px] font-semibold text-white hover:bg-[#204b75] disabled:opacity-40"
+                        className="h-9 w-full rounded border border-[#ed1c2b] bg-[#220b0e] text-[11.5px] font-semibold text-white hover:bg-[#300f14] disabled:opacity-40"
                       >
                         Cut selected camera to V1 at playhead
                       </button>
                     </>
                   ) : (
-                    <p className="rounded bg-[#10151c] px-2 py-2 text-[10.5px] text-[#929cab]">Select a camera clip on V2 or V3 and position the playhead inside it.</p>
+                    <p className="rounded bg-[#070707] px-2 py-2 text-[10.5px] text-[#929292]">Select a camera clip on V2 or V3 and position the playhead inside it.</p>
                   )}
                 </section>
 
-                <section className="space-y-3 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                <section className="space-y-3 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
                   <div>
                     <h3 className="text-[13px] font-semibold text-white">Social & delivery reframing</h3>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#929cab]">
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#929292]">
                       Creates a centered crop for a delivery ratio. This does not track a face or move the crop automatically; fine-tune X/Y in Effects.
                     </p>
                   </div>
                   <label className="block space-y-1">
-                    <span className="text-[10.5px] text-[#aab4c2]">Target frame</span>
+                    <span className="text-[10.5px] text-[#aaaaaa]">Target frame</span>
                     <select
                       value={reframeTarget}
                       onChange={event => setReframeTarget(event.target.value as AspectRatio)}
-                      className="h-9 w-full rounded border border-[#3a4554] bg-[#10151c] px-2 text-[11.5px] text-white"
+                      className="h-9 w-full rounded border border-[#2e2e2e] bg-[#070707] px-2 text-[11.5px] text-white"
                     >
                       <option value="16:9">16:9 · Widescreen</option>
                       <option value="9:16">9:16 · Vertical</option>
@@ -8993,26 +9713,26 @@ export function VideoEditor({
                     type="button"
                     disabled={!selected || !videoRef.current || isTrackLocked(selected.trackId)}
                     onClick={applyCenterCropReframe}
-                    className="h-9 w-full rounded border border-[#3a78b7] bg-[#1c3b59] text-[11.5px] font-semibold text-white hover:bg-[#254d73] disabled:opacity-40"
+                    className="h-9 w-full rounded border border-[#ed1c2b] bg-[#220b0e] text-[11.5px] font-semibold text-white hover:bg-[#300f14] disabled:opacity-40"
                   >
                     Apply centered crop to selected clip
                   </button>
                 </section>
 
                 {sceneAnalysis && sceneAnalysisClipId === selected?.id && sceneAnalysis.samples.length > 0 && (
-                  <section className="space-y-2 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                  <section className="space-y-2 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
                     <h3 className="text-[12px] font-semibold text-white">Shot exposure screening</h3>
-                    <p className="text-[10.5px] leading-relaxed text-[#929cab]">Measured from sampled frames. Use the Color scopes and visual review before making grading decisions.</p>
+                    <p className="text-[10.5px] leading-relaxed text-[#929292]">Measured from sampled frames. Use the Color scopes and visual review before making grading decisions.</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded bg-[#10151c] p-2">
-                        <div className="text-[9px] text-[#7f8b9d]">Average luma</div>
-                        <div className="font-mono text-[14px] text-white">
+                      <div className="rounded bg-[#070707] p-2">
+                        <div className="text-[9px] text-[#7d7d7d]">Average luma</div>
+                        <div className="tabular-nums text-[14px] text-white">
                           {(sceneAnalysis.samples.reduce((sum, sample) => sum + sample.meanLuma, 0) / sceneAnalysis.samples.length * 100).toFixed(1)}%
                         </div>
                       </div>
-                      <div className="rounded bg-[#10151c] p-2">
-                        <div className="text-[9px] text-[#7f8b9d]">Clipped pixels</div>
-                        <div className="font-mono text-[14px] text-white">
+                      <div className="rounded bg-[#070707] p-2">
+                        <div className="text-[9px] text-[#7d7d7d]">Clipped pixels</div>
+                        <div className="tabular-nums text-[14px] text-white">
                           {(sceneAnalysis.samples.reduce((sum, sample) => sum + sample.clippedPercent, 0) / sceneAnalysis.samples.length).toFixed(2)}%
                         </div>
                       </div>
@@ -9020,9 +9740,9 @@ export function VideoEditor({
                   </section>
                 )}
 
-                <section className="space-y-2 rounded-md border border-[#303a49] bg-[#171c24] p-3">
+                <section className="space-y-2 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
                   <h3 className="text-[12px] font-semibold text-white">Professional workflow status</h3>
-                  <ul className="space-y-1.5 text-[10.5px] leading-relaxed text-[#aab4c2]">
+                  <ul className="space-y-1.5 text-[10.5px] leading-relaxed text-[#aaaaaa]">
                     <li>Available here: multitrack editing, multi-point keyframes, precision crop, 31 transitions, 26 animations, 8 masks, LUT import, colour scopes, dynamic captions, 4-bus studio audio mixer, markers, versions, local rendering and DRIX Cloud renders.</li>
                     <li>DRIX Desktop adds local hardware export acceleration, native audio routing, and direct workspace folder sync.</li>
                     <li>Browser scene analysis requires media that permits frame access; cross-origin media without CORS permission cannot be analyzed.</li>
@@ -9032,9 +9752,56 @@ export function VideoEditor({
             )}
           </div>
         </aside>
+
+        {/* Always-Visible Right Inspector Icon Rail (Every Inspector Panel 1 Click Away!) */}
+        {!monitorExpanded && (
+          <nav
+            aria-label="Inspector tools"
+            className="flex w-[44px] shrink-0 flex-col items-center gap-1 border-l border-[#1a1a1a] bg-[#060606] py-1.5 select-none"
+          >
+            {(
+              [
+                { id: "video", label: "FX", icon: Crop },
+                { id: "color", label: "Color", icon: Palette },
+                { id: "overlay", label: "Gfx", icon: ImageIcon },
+                { id: "audio", label: "Audio", icon: AudioWaveform },
+                { id: "captions", label: "Sub", icon: Captions },
+                { id: "autocut", label: "Cut", icon: Scissors },
+                { id: "pro", label: "Pro", icon: Activity },
+                { id: "deliver", label: "Export", icon: Download }
+              ] as const
+            ).map(item => {
+              const Icon = item.icon;
+              const isActive = rightPanelOpen && inspectorTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (isActive) {
+                      setRightPanelOpen(false);
+                    } else {
+                      setInspectorTab(item.id);
+                      setRightPanelOpen(true);
+                    }
+                  }}
+                  title={`${item.label} Inspector (Click again to collapse)`}
+                  className={`flex w-[36px] flex-col items-center justify-center gap-0.5 rounded-[3px] py-1.5 text-[9px] font-medium cursor-pointer ${
+                    isActive
+                      ? "bg-[#1a0a0c] text-[#ed1c2b] ring-1 ring-inset ring-[#ed1c2b]/50"
+                      : "text-[#808080] hover:bg-[#141414] hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
 
-      {/* Draggable Horizontal Resize Splitter Bar between Video Monitor and Timeline */}
+      {/* Draggable Horizontal Resize Splitter Bar between Video Monitor and Pro Timeline */}
       {!monitorExpanded && (
         <div
           role="separator"
@@ -9049,7 +9816,7 @@ export function VideoEditor({
             const drag = timelineResizeDragRef.current;
             if (!drag) return;
             const deltaY = drag.startY - e.clientY;
-            setTimelineHeight(Math.max(130, Math.min(460, Math.round(drag.startH + deltaY))));
+            setTimelineHeight(Math.max(150, Math.min(560, Math.round(drag.startH + deltaY))));
           }}
           onPointerUp={e => {
             timelineResizeDragRef.current = null;
@@ -9057,13 +9824,13 @@ export function VideoEditor({
               e.currentTarget.releasePointerCapture(e.pointerId);
             }
           }}
-          className="group flex h-[6px] shrink-0 cursor-ns-resize items-center justify-center bg-[#111318] hover:bg-[#232833] select-none touch-none"
+          className="group flex h-[6px] shrink-0 cursor-ns-resize items-center justify-center border-y border-[#191919] bg-[#050505] hover:bg-[#141414] select-none touch-none"
         >
-          <div className="h-[2px] w-14 rounded-full bg-[#363d4b] transition-colors group-hover:bg-[#ed1c2b]" />
+          <div className="h-[2px] w-16 rounded-full bg-[#2e2e2e] transition-colors group-hover:bg-[#ed1c2b]" />
         </div>
       )}
 
-      {/* Redesigned DRIX STUDIO Pro Multi-Track Timeline (Grab, Swap, Direct Transitions, Right-Click Delete) */}
+      {/* Pure-Black DRIX Pro Multi-Track Timeline Workstation */}
       {!monitorExpanded && (
         <DrixProTimeline
           projectName={projectName}
@@ -9071,24 +9838,30 @@ export function VideoEditor({
           fps={fps}
           clips={clips}
           selectedId={selectedId}
+          selectedClipIds={selectedClipIds}
           selectedAudioId={selectedAudioId}
           selectedCaptionId={selectedCaptionId}
           musicTracks={musicTracks}
           captions={captions}
+          textLayers={textLayers}
           markers={markers}
+          detectedBeats={detectedBeats}
+          workRange={workRange}
           activeOverlay={activeOverlay}
           assets={assets}
           waveformCache={waveformCache}
-          videoThumbnailCache={videoThumbnailCache}
+          assetThumbCache={videoThumbnailCache}
           trackState={trackState}
           sequenceTime={sequenceTime}
           sequenceDuration={sequenceDuration}
           clipTime={clipTime}
           playing={playing}
           masterMuted={masterMuted}
+          loopEnabled={loopEnabled}
           activeTool={activeTool}
           snapEnabled={snapEnabled}
           magneticMode={magneticMode}
+          linkedSelection={linkedSelection}
           timelineZoom={timelineZoom}
           timelineHeight={timelineHeight}
           canUndo={past.length > 0}
@@ -9098,6 +9871,14 @@ export function VideoEditor({
           hasCover={Boolean(projectCover?.dataUrl)}
           onSelectClip={id => {
             setSelectedId(id);
+            setSelectedClipIds(id ? [id] : []);
+            setSelectedAudioId("");
+            setSelectedCaptionId("");
+          }}
+          onSelectClips={(ids, primaryId) => {
+            setSelectedClipIds(ids);
+            if (primaryId) setSelectedId(primaryId);
+            else if (ids[0]) setSelectedId(ids[0]);
             setSelectedAudioId("");
             setSelectedCaptionId("");
           }}
@@ -9112,7 +9893,18 @@ export function VideoEditor({
           }}
           onSetActiveTool={tool => {
             setActiveTool(tool);
-            setStatus(tool === "razor" ? "Razor Split tool (C) — click any clip to split" : "Select / Grab / Swap tool (V)");
+            const hint: Record<ProTimelineTool, string> = {
+              select: "Selection / Grab / Swap / Marquee tool (V)",
+              "track-forward": "Track Select Forward tool (A) — click to select clip & everything right",
+              ripple: "Ripple Edit tool (B) — drag edges to auto-ripple downstream clips",
+              roll: "Rolling Edit tool (N) — drag shared cut boundary between adjacent clips",
+              "rate-stretch": "Rate Stretch tool (R) — drag clip edge to change speed visually",
+              razor: "Razor Blade tool (C) — click anywhere on a clip to cut · Shift+Click cuts all tracks",
+              slip: "Slip tool (Y) — drag inside clip to slide source In/Out without moving clip",
+              text: "Text & Caption tool (T) — click C1 or G1 lane to insert at cursor",
+              hand: "Hand Pan tool (H) — click and drag to pan zoomed timeline"
+            };
+            setStatus(hint[tool]);
           }}
           onToggleSnap={() => setSnapEnabled(s => !s)}
           onToggleMagneticMode={() => {
@@ -9126,6 +9918,8 @@ export function VideoEditor({
               return next;
             });
           }}
+          onToggleLinkedSelection={() => setLinkedSelection(v => !v)}
+          onToggleLoop={() => setLoopEnabled(v => !v)}
           onSetZoom={z => setTimelineZoom(z)}
           onSetHeight={h => setTimelineHeight(h)}
           onSeek={seekToSequenceTime}
@@ -9133,12 +9927,20 @@ export function VideoEditor({
           onRedo={redo}
           onToggleTrackState={key => setTrackState(s => ({ ...s, [key]: !s[key] }))}
           onSplitAtPlayhead={splitAtPlayhead}
+          onSplitClipAt={handleTimelineSplitClipAt}
+          onSplitAllAt={handleTimelineSplitAllAt}
           onSplitAllTracks={handleSplitAllTracks}
           onRippleTrimStart={handleTrimStartToPlayhead}
           onRippleTrimEnd={handleTrimEndToPlayhead}
+          onRippleTrimClip={handleTimelineRippleTrim}
+          onRollEdit={handleTimelineRollEdit}
+          onSlipClip={handleTimelineSlipClip}
+          onRateStretchClip={handleTimelineRateStretch}
           onDuplicateClip={handleTimelineDuplicateClip}
           onDeleteClip={handleTimelineDeleteClip}
           onRippleDeleteClip={handleTimelineRippleDeleteClip}
+          onDeleteSelectedGroup={handleTimelineDeleteSelectedGroup}
+          onMoveSelectedGroup={handleTimelineMoveSelectedGroup}
           onCloseAllGaps={handleCloseAllGaps}
           onMoveClip={handleTimelineMoveClip}
           onTrimClip={handleTimelineTrimClip}
@@ -9152,6 +9954,12 @@ export function VideoEditor({
             );
             commit(next, selectedId, `Applied "${kind}" (${dur.toFixed(1)}s) to all cuts`);
           }}
+          onSetClipSpeed={handleTimelineSetClipSpeed}
+          onSetClipLabelColor={handleTimelineSetClipLabelColor}
+          onToggleClipDisabled={handleTimelineToggleClipDisabled}
+          onSetClipAudioVolume={handleTimelineSetClipAudioVolume}
+          onSetClipAudioFade={handleTimelineSetClipAudioFade}
+          onSetClipOpacity={handleTimelineSetClipOpacity}
           onToggleClipMute={handleTimelineToggleClipMute}
           onToggleClipReverse={handleTimelineToggleClipReverse}
           onExtractAudioToA2={handleTimelineExtractAudio}
@@ -9170,8 +9978,15 @@ export function VideoEditor({
           onDeleteCaption={handleTimelineDeleteCaption}
           onDuplicateCaption={handleTimelineDuplicateCaption}
           onAddCaptionAt={handleTimelineAddCaptionAt}
+          onAddTextAt={handleTimelineAddTextAt}
+          onUpdateTextLayer={handleTimelineUpdateTextLayer}
+          onDeleteTextLayer={handleTimelineDeleteTextLayer}
+          onDuplicateTextLayer={handleTimelineDuplicateTextLayer}
           onAddMarkerAt={handleTimelineAddMarkerAt}
+          onUpdateMarker={handleTimelineUpdateMarker}
           onDeleteMarker={handleTimelineDeleteMarker}
+          onSetWorkRange={setWorkRange}
+          onExtractWorkRange={handleTimelineExtractWorkRange}
           onUpdateOverlayTiming={(startTime, endTime) => {
             if (!activeOverlay) return;
             setOverlays([{ ...activeOverlay, startTime, endTime }]);
@@ -9182,12 +9997,25 @@ export function VideoEditor({
             setDirty(true);
             setStatus("Deleted logo overlay");
           }}
-          onInsertMatteAt={() => handleInsertColorMatte("#090a0d", "Black Title Slate")}
+          onDropAssetOnTrack={(assetId, trackId, startTimeSec) =>
+            void handleTimelineDropAsset(assetId, trackId, startTimeSec)
+          }
+          onDropDesktopFiles={handleTimelineDropDesktopFiles}
+          onInsertMatteAt={() => handleInsertColorMatte("#000000", "Black Title Slate")}
+          onInsertFreezeFrame={insertFreezeFrame}
+          onAlignToBeats={handleAlignToBeats}
+          onEqualizeDurations={handleEqualizeDurations}
+          onReverseClipOrder={handleReverseClipOrder}
+          onStampKeyframe={handleTogglePlayheadKeyframe}
+          onDeleteKeyframe={handleTimelineDeleteKeyframe}
           onOpenSmartClipper={() => void handleSmartClipper()}
           onOpenCoverModal={() => setCoverModalOpen(true)}
           onOpenVoiceoverModal={() => setVoiceoverOpen(true)}
           onOpenAudioGenModal={() => setAudioGenOpen(true)}
-          onFocusInspectorTab={tab => setInspectorTab(tab)}
+          onFocusInspectorTab={tab => {
+            setInspectorTab(tab);
+            setRightPanelOpen(true);
+          }}
         />
       )}
 

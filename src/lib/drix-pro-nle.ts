@@ -754,3 +754,317 @@ export function replaceClipMedia<
     };
   });
 }
+
+// ── 11. PRO WORKSTATION TIMELINE ENGINE (RIPPLE, ROLL, SLIP, RATE-STRETCH, RAZOR, MARQUEE, WORK RANGE) ──
+
+/**
+ * Slices a per-asset cached filmstrip array proportionally to a clip's [trimStart, trimEnd] window
+ * in O(1) memory so splitting or trimming a clip never re-downloads video frames over the network.
+ */
+export function getAssetFilmstripSlice(
+  assetFrames: string[] | undefined,
+  trimStart: number,
+  trimEnd: number,
+  duration: number,
+  outputCount = 5
+): string[] {
+  if (!assetFrames || assetFrames.length === 0) return [];
+  const total = duration > 0 ? duration : trimEnd > 0 ? trimEnd : 1;
+  const startFrac = Math.max(0, Math.min(1, trimStart / total));
+  const endFrac = Math.max(startFrac, Math.min(1, (trimEnd > trimStart ? trimEnd : total) / total));
+  const count = Math.max(1, Math.min(12, outputCount));
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const frac = startFrac + (endFrac - startFrac) * ((i + 0.5) / count);
+    const idx = Math.min(assetFrames.length - 1, Math.max(0, Math.floor(frac * assetFrames.length)));
+    out.push(assetFrames[idx]);
+  }
+  return out;
+}
+
+/**
+ * Ripple Edit Tool (B): trims a clip's In or Out edge and automatically shifts all downstream
+ * clips on the same track by the exact duration delta so gaps never open and clips never collide.
+ */
+export function rippleTrimClipEdge<T extends SimpleTimelineClip>(
+  clips: T[],
+  clipId: string,
+  edge: "trimStart" | "trimEnd",
+  nextTrimValue: number
+): T[] {
+  const target = clips.find(c => c.id === clipId);
+  if (!target) return clips;
+  const speed = Math.max(0.1, target.speed || 1);
+  const oldLen = getClipSequenceLength(target);
+  const maxDur = target.duration > 0 ? target.duration : Math.max(target.trimEnd, nextTrimValue + 10);
+
+  let nextTrimStart = target.trimStart;
+  let nextTrimEnd = target.trimEnd > target.trimStart ? target.trimEnd : maxDur;
+
+  if (edge === "trimStart") {
+    nextTrimStart = Number(Math.max(0, Math.min(nextTrimEnd - 0.15, nextTrimValue)).toFixed(2));
+  } else {
+    nextTrimEnd = Number(Math.max(nextTrimStart + 0.15, Math.min(maxDur, nextTrimValue)).toFixed(2));
+  }
+
+  const newLen = Math.max(0.1, (nextTrimEnd - nextTrimStart) / speed);
+  const deltaSeq = newLen - oldLen;
+
+  return clips.map(c => {
+    if (c.id === clipId) {
+      return { ...c, trimStart: nextTrimStart, trimEnd: nextTrimEnd };
+    }
+    if (c.trackId === target.trackId && c.startTime >= target.startTime + oldLen - 0.05) {
+      return { ...c, startTime: Number(Math.max(0, c.startTime + deltaSeq).toFixed(3)) };
+    }
+    return c;
+  });
+}
+
+/**
+ * Rolling Edit Tool (N): moves the shared cut boundary between two adjacent clips on the same track
+ * by deltaSec (in sequence seconds), extending one while shortening the other with zero duration drift.
+ */
+export function rollAdjacentEditPoint<T extends SimpleTimelineClip>(
+  clips: T[],
+  leftClipId: string,
+  rightClipId: string,
+  deltaSec: number
+): T[] {
+  const left = clips.find(c => c.id === leftClipId);
+  const right = clips.find(c => c.id === rightClipId);
+  if (!left || !right || left.trackId !== right.trackId) return clips;
+
+  const leftSpeed = Math.max(0.1, left.speed || 1);
+  const rightSpeed = Math.max(0.1, right.speed || 1);
+  const leftMax = left.duration > 0 ? left.duration : left.trimEnd + 30;
+
+  // Compute safe delta bounds so neither clip collapses below 0.15s or exceeds source media
+  const maxGrowLeft = (leftMax - left.trimEnd) / leftSpeed;
+  const maxShrinkLeft = (left.trimEnd - left.trimStart - 0.15) / leftSpeed;
+  const maxGrowRight = right.trimStart / rightSpeed;
+  const maxShrinkRight = (right.trimEnd - right.trimStart - 0.15) / rightSpeed;
+
+  const clampedDelta = Math.max(
+    -Math.min(maxShrinkLeft, maxGrowRight),
+    Math.min(Math.min(maxGrowLeft, maxShrinkRight), deltaSec)
+  );
+  if (Math.abs(clampedDelta) < 0.005) return clips;
+
+  const nextLeftEnd = Number(Math.min(leftMax, Math.max(left.trimStart + 0.15, left.trimEnd + clampedDelta * leftSpeed)).toFixed(2));
+  const nextRightStart = Number(Math.max(0, Math.min(right.trimEnd - 0.15, right.trimStart + clampedDelta * rightSpeed)).toFixed(2));
+  const nextRightPos = Number(Math.max(0, right.startTime + clampedDelta).toFixed(3));
+
+  return clips.map(c => {
+    if (c.id === leftClipId) return { ...c, trimEnd: nextLeftEnd };
+    if (c.id === rightClipId) return { ...c, trimStart: nextRightStart, startTime: nextRightPos };
+    return c;
+  });
+}
+
+/**
+ * Slip Tool (Y): slides a clip's [trimStart, trimEnd] source window by deltaSourceSec
+ * while keeping its exact timeline startTime and duration completely locked.
+ */
+export function slipClipSource<T extends SimpleTimelineClip>(
+  clip: T,
+  deltaSourceSec: number
+): T {
+  const maxDur = clip.duration > 0 ? clip.duration : clip.trimEnd;
+  const span = Math.max(0.1, (clip.trimEnd > clip.trimStart ? clip.trimEnd : maxDur) - clip.trimStart);
+  if (maxDur <= span + 0.01) return clip;
+  const nextStart = Math.max(0, Math.min(maxDur - span, clip.trimStart + deltaSourceSec));
+  return {
+    ...clip,
+    trimStart: Number(nextStart.toFixed(2)),
+    trimEnd: Number((nextStart + span).toFixed(2))
+  };
+}
+
+/**
+ * Rate Stretch Tool (R): adjusts a clip's playback speed (clamped 0.25x..4.0x)
+ * so its timeline duration fits targetSequenceLengthSec cleanly.
+ */
+export function rateStretchClip<T extends SimpleTimelineClip>(
+  clip: T,
+  targetSequenceLengthSec: number
+): T {
+  const srcSpan = Math.max(0.15, (clip.trimEnd > clip.trimStart ? clip.trimEnd : clip.duration || 5) - clip.trimStart);
+  const safeTarget = Math.max(0.2, targetSequenceLengthSec);
+  const nextSpeed = Number(Math.max(0.25, Math.min(4, srcSpan / safeTarget)).toFixed(2));
+  return { ...clip, speed: nextSpeed };
+}
+
+/**
+ * Track Select Forward Tool (A): returns IDs of all clips starting at or after anchorStartTime
+ * (optionally constrained to a single video track).
+ */
+export function selectTrackForward<T extends SimpleTimelineClip>(
+  clips: T[],
+  anchorStartTime: number,
+  trackFilter?: "V1" | "V2" | "V3"
+): string[] {
+  return clips
+    .filter(c => c.startTime >= anchorStartTime - 0.02 && (!trackFilter || c.trackId === trackFilter))
+    .sort((a, b) => a.startTime - b.startTime)
+    .map(c => c.id);
+}
+
+/**
+ * Splits a specific clip at an exact sequence timestamp (used by the Razor Blade click tool).
+ */
+export function splitClipAtTimestamp<T extends SimpleTimelineClip & { name: string }>(
+  clips: T[],
+  clipId: string,
+  sequenceSec: number,
+  newClipId: string
+): { clips: T[]; splitCreated: boolean } {
+  const idx = clips.findIndex(c => c.id === clipId);
+  if (idx === -1) return { clips, splitCreated: false };
+  const c = clips[idx];
+  const speed = Math.max(0.1, c.speed || 1);
+  const len = getClipSequenceLength(c);
+  if (sequenceSec <= c.startTime + 0.1 || sequenceSec >= c.startTime + len - 0.1) {
+    return { clips, splitCreated: false };
+  }
+  const splitSrc = Number((c.trimStart + (sequenceSec - c.startTime) * speed).toFixed(2));
+  const leftPart: T = { ...c, trimEnd: splitSrc };
+  const rightPart: T = {
+    ...c,
+    id: newClipId,
+    name: c.name.endsWith(" (B)") ? c.name : `${c.name} (B)`,
+    startTime: Number(sequenceSec.toFixed(3)),
+    trimStart: splitSrc
+  };
+  const next = [...clips.slice(0, idx), leftPart, rightPart, ...clips.slice(idx + 1)];
+  return { clips: next, splitCreated: true };
+}
+
+/**
+ * Splits all unlocked clips intersecting sequenceSec across V1, V2, and V3 simultaneously.
+ */
+export function splitAllClipsAtTimestamp<T extends SimpleTimelineClip & { name: string }>(
+  clips: T[],
+  sequenceSec: number,
+  lockedTracks: Partial<Record<"V1" | "V2" | "V3", boolean>>,
+  idFactory: () => string
+): { clips: T[]; splitCount: number } {
+  const next: T[] = [];
+  let splitCount = 0;
+  for (const c of clips) {
+    const len = getClipSequenceLength(c);
+    if (
+      !lockedTracks[c.trackId] &&
+      sequenceSec > c.startTime + 0.1 &&
+      sequenceSec < c.startTime + len - 0.1
+    ) {
+      const speed = Math.max(0.1, c.speed || 1);
+      const splitSrc = Number((c.trimStart + (sequenceSec - c.startTime) * speed).toFixed(2));
+      next.push({ ...c, trimEnd: splitSrc });
+      next.push({
+        ...c,
+        id: idFactory(),
+        name: c.name.endsWith(" (B)") ? c.name : `${c.name} (B)`,
+        startTime: Number(sequenceSec.toFixed(3)),
+        trimStart: splitSrc
+      });
+      splitCount++;
+    } else {
+      next.push(c);
+    }
+  }
+  return { clips: next, splitCount };
+}
+
+/**
+ * Moves a multi-selected group of clips horizontally together while preserving relative timing
+ * and clamping the earliest selected clip at 0.000s.
+ */
+export function moveSelectedClipsGroup<T extends SimpleTimelineClip>(
+  clips: T[],
+  selectedIds: string[],
+  deltaSec: number,
+  lockedTracks: Partial<Record<"V1" | "V2" | "V3", boolean>> = {}
+): T[] {
+  const idSet = new Set(selectedIds);
+  const movable = clips.filter(c => idSet.has(c.id) && !lockedTracks[c.trackId]);
+  if (movable.length === 0) return clips;
+  const minStart = Math.min(...movable.map(c => c.startTime));
+  const clampedDelta = Math.max(-minStart, deltaSec);
+  return clips.map(c =>
+    idSet.has(c.id) && !lockedTracks[c.trackId]
+      ? { ...c, startTime: Number(Math.max(0, c.startTime + clampedDelta).toFixed(3)) }
+      : c
+  );
+}
+
+/**
+ * Lift or Ripple-Extract a Work Area [rangeStart, rangeEnd] out of unlocked clips on V1..V3.
+ */
+export function extractWorkRange<T extends SimpleTimelineClip & { name: string }>(
+  clips: T[],
+  rangeStart: number,
+  rangeEnd: number,
+  ripple: boolean,
+  idFactory: () => string
+): T[] {
+  const start = Math.max(0, Math.min(rangeStart, rangeEnd));
+  const end = Math.max(start, Math.max(rangeStart, rangeEnd));
+  const span = end - start;
+  if (span < 0.08) return clips;
+
+  const out: T[] = [];
+  for (const c of clips) {
+    const speed = Math.max(0.1, c.speed || 1);
+    const len = getClipSequenceLength(c);
+    const cEnd = c.startTime + len;
+
+    // Completely before range
+    if (cEnd <= start + 0.01) {
+      out.push(c);
+      continue;
+    }
+    // Completely after range
+    if (c.startTime >= end - 0.01) {
+      out.push(ripple ? { ...c, startTime: Number(Math.max(0, c.startTime - span).toFixed(3)) } : c);
+      continue;
+    }
+    // Completely inside range -> remove
+    if (c.startTime >= start - 0.01 && cEnd <= end + 0.01) {
+      continue;
+    }
+    // Clip spans across the entire range -> split into left + right segments
+    if (c.startTime < start && cEnd > end) {
+      const leftTrimEnd = Number((c.trimStart + (start - c.startTime) * speed).toFixed(2));
+      const rightTrimStart = Number((c.trimStart + (end - c.startTime) * speed).toFixed(2));
+      out.push({ ...c, trimEnd: leftTrimEnd });
+      out.push({
+        ...c,
+        id: idFactory(),
+        name: `${c.name} (B)`,
+        startTime: Number((ripple ? start : end).toFixed(3)),
+        trimStart: rightTrimStart
+      });
+      continue;
+    }
+    // Overlaps left side of range -> trim end
+    if (c.startTime < start && cEnd > start) {
+      const leftTrimEnd = Number((c.trimStart + (start - c.startTime) * speed).toFixed(2));
+      out.push({ ...c, trimEnd: Math.max(c.trimStart + 0.1, leftTrimEnd) });
+      continue;
+    }
+    // Overlaps right side of range -> trim start
+    if (c.startTime < end && cEnd > end) {
+      const rightTrimStart = Number((c.trimStart + (end - c.startTime) * speed).toFixed(2));
+      const nextTrimEnd = c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 5;
+      if (nextTrimEnd - rightTrimStart > 0.1) {
+        out.push({
+          ...c,
+          startTime: Number((ripple ? start : end).toFixed(3)),
+          trimStart: rightTrimStart
+        });
+      }
+    }
+  }
+  return out;
+}

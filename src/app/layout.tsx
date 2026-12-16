@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090a0d",
+  themeColor: "#000000",
   colorScheme: "dark"
 };
 
@@ -27,9 +27,16 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <head>
+        <link
+          rel="preload"
+          href="/fonts/drix-inter-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
         <link rel="stylesheet" href="/fonts/display-fonts.css" />
       </head>
-      <body className="min-h-screen bg-[#090a0d] text-[#f5f6f8] antialiased selection:bg-white/20 selection:text-white">
+      <body className="min-h-screen bg-[#000000] text-[#f4f4f4] antialiased selection:bg-[#ed1c2b]/30 selection:text-white">
         {children}
       </body>
     </html>

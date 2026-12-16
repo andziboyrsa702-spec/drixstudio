@@ -467,6 +467,16 @@ export type OverlayLayer = {
   endTime: number;
 };
 
+export type ClipLabelColor =
+  | "graphite"
+  | "crimson"
+  | "amber"
+  | "emerald"
+  | "teal"
+  | "steel"
+  | "sand"
+  | "rose";
+
 export type AudioTrackClip = {
   id: string;
   assetId: string;
@@ -477,6 +487,9 @@ export type AudioTrackClip = {
   volume: number;
   duckOnSpeech: boolean;
   muted: boolean;
+  fadeIn?: number;
+  fadeOut?: number;
+  labelColor?: ClipLabelColor;
 };
 
 export type TransitionKind =
@@ -572,8 +585,8 @@ export type CanvasBackdrop = {
 
 export const DEFAULT_CANVAS_BACKDROP: CanvasBackdrop = {
   mode: "black",
-  color: "#111318",
-  gradientEnd: "#1e293b",
+  color: "#000000",
+  gradientEnd: "#141414",
   blurAmount: 18,
   photoUrl: "/templates/photos/podcast-studio.jpg",
   texture: "none",
@@ -687,6 +700,8 @@ export type SavedTimelineItem = {
   pipFrame?: PipFrameKind;
   isAdjustmentLayer?: boolean;
   matteColor?: string;
+  labelColor?: ClipLabelColor;
+  disabled?: boolean;
   transform?: Partial<ClipTransform>;
   chromaKey?: Partial<ClipChromaKey>;
   keyframes?: Partial<ClipKeyframes>;

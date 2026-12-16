@@ -56,14 +56,24 @@ import {
   computeProjectDiagnostics,
   computeTrackAppendTime,
   equalizeClipDurations,
+  extractWorkRange,
   findReplaceCaptions,
+  getAssetFilmstripSlice,
   getPipFrameClipPath,
   mergeShortCaptionCues,
+  moveSelectedClipsGroup,
   packTrackSequentially,
+  rateStretchClip,
   reorderClipByDirection,
   replaceClipMedia,
   reverseClipOrder,
+  rippleTrimClipEdge,
+  rollAdjacentEditPoint,
+  selectTrackForward,
   shiftCaptionsTiming,
+  slipClipSource,
+  splitAllClipsAtTimestamp,
+  splitClipAtTimestamp,
   swapTimelineClips
 } from "../drix-pro-nle.js";
 import { COLOR_PRESETS, DEFAULT_COLOR_GRADE, DEFAULT_COLOR_WHEELS, evaluateSpeedCurve } from "../types.js";
@@ -482,4 +492,99 @@ test("DRIX Pro Timeline engine: append without overlap, magnetic pack, drag-to-s
   assert.equal(updated.name, "Replacement_4K.mp4");
   assert.equal(updated.startTime, 3);
   assert.equal(updated.trimEnd, 4.5);
+});
+
+test("Pro Workstation Timeline Section 11: filmstrip slicing, ripple, roll, slip, rate stretch, razor, marquee group move, and work-range lift/extract", () => {
+  // 1. O(1) cached per-asset filmstrip slicing across trimmed ranges
+  const assetFrames = ["f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7"];
+  const secondHalf = getAssetFilmstripSlice(assetFrames, 5, 10, 10, 4);
+  assert.equal(secondHalf.length, 4);
+  assert.deepEqual(secondHalf, ["f4", "f5", "f6", "f7"]);
+  assert.deepEqual(getAssetFilmstripSlice(undefined, 0, 5, 10, 4), []);
+
+  // 2. Ripple Trim (B): shortening clip A shifts downstream clip B earlier with zero gap
+  const seq = [
+    { id: "c1", name: "Shot A", trackId: "V1" as const, startTime: 0, trimStart: 0, trimEnd: 5, duration: 10, speed: 1 },
+    { id: "c2", name: "Shot B", trackId: "V1" as const, startTime: 5, trimStart: 2, trimEnd: 7, duration: 10, speed: 1 },
+    { id: "c3", name: "B-Roll", trackId: "V2" as const, startTime: 2, trimStart: 0, trimEnd: 4, duration: 8, speed: 1 }
+  ];
+  const rippled = rippleTrimClipEdge(seq, "c1", "trimEnd", 3.5);
+  assert.equal(rippled.find(c => c.id === "c1")?.trimEnd, 3.5);
+  assert.equal(rippled.find(c => c.id === "c2")?.startTime, 3.5);
+  assert.equal(rippled.find(c => c.id === "c3")?.startTime, 2); // V2 untouched
+
+  // 3. Rolling Edit (N): shifts cut boundary without changing total V1 duration
+  const rolled = rollAdjacentEditPoint(seq, "c1", "c2", 1.5);
+  const rLeft = rolled.find(c => c.id === "c1")!;
+  const rRight = rolled.find(c => c.id === "c2")!;
+  assert.equal(rLeft.trimEnd, 6.5);
+  assert.equal(rRight.trimStart, 3.5);
+  assert.equal(rRight.startTime, 6.5);
+  // Total duration remains 10s (6.5 + (7 - 3.5))
+  assert.equal((rLeft.trimEnd - rLeft.trimStart) + (rRight.trimEnd - rRight.trimStart), 10);
+
+  // 4. Slip Tool (Y): slides source in/out window while keeping timeline start & duration locked
+  const slipped = slipClipSource(seq[1], 1.5);
+  assert.equal(slipped.startTime, 5);
+  assert.equal(slipped.trimStart, 3.5);
+  assert.equal(slipped.trimEnd, 8.5);
+  // Clamps cleanly at media duration boundary
+  const slippedMax = slipClipSource(seq[1], 20);
+  assert.equal(slippedMax.trimEnd, 10);
+  assert.equal(slippedMax.trimStart, 5);
+
+  // 5. Rate Stretch Tool (R): adjusts clip playback speed to fit target timeline duration
+  const stretchedFast = rateStretchClip(seq[0], 2.5);
+  assert.equal(stretchedFast.speed, 2);
+  const stretchedClamped = rateStretchClip(seq[0], 100);
+  assert.equal(stretchedClamped.speed, 0.25);
+
+  // 6. Track Select Forward (A): selects clips at/after anchor (all tracks or filtered track)
+  assert.deepEqual(selectTrackForward(seq, 2), ["c3", "c2"]);
+  assert.deepEqual(selectTrackForward(seq, 2, "V1"), ["c2"]);
+
+  // 7. Razor Blade split single clip & split all unlocked tracks
+  const singleSplit = splitClipAtTimestamp(seq, "c1", 2.5, "c1-b");
+  assert.equal(singleSplit.splitCreated, true);
+  assert.equal(singleSplit.clips.length, 4);
+  assert.equal(singleSplit.clips.find(c => c.id === "c1")?.trimEnd, 2.5);
+  assert.equal(singleSplit.clips.find(c => c.id === "c1-b")?.startTime, 2.5);
+  assert.equal(singleSplit.clips.find(c => c.id === "c1-b")?.trimStart, 2.5);
+
+  let uid = 0;
+  const allSplit = splitAllClipsAtTimestamp(seq, 3.0, { V2: true }, () => `sp-${++uid}`);
+  assert.equal(allSplit.splitCount, 1); // Only V1 split because V2 is locked
+  assert.equal(allSplit.clips.length, 4);
+
+  // 8. Marquee multi-clip group move clamps earliest selected clip at 0s & respects locks
+  const movedGroup = moveSelectedClipsGroup(seq, ["c2", "c3"], -5, { V2: false });
+  assert.equal(movedGroup.find(c => c.id === "c3")?.startTime, 0); // clamped delta = -2
+  assert.equal(movedGroup.find(c => c.id === "c2")?.startTime, 3);
+
+  // 9. Work Area Lift (ripple=false) vs Extract (ripple=true) including mid-clip splitting
+  let liftUid = 0;
+  const lifted = extractWorkRange(
+    [{ id: "m1", name: "Master", trackId: "V1" as const, startTime: 0, trimStart: 0, trimEnd: 10, duration: 10, speed: 1 }],
+    3,
+    6,
+    false,
+    () => `lift-${++liftUid}`
+  );
+  assert.equal(lifted.length, 2);
+  assert.equal(lifted[0].trimEnd, 3);
+  assert.equal(lifted[1].startTime, 6); // Leaves gap [3,6]
+  assert.equal(lifted[1].trimStart, 6);
+
+  let extUid = 0;
+  const extracted = extractWorkRange(
+    [{ id: "m1", name: "Master", trackId: "V1" as const, startTime: 0, trimStart: 0, trimEnd: 10, duration: 10, speed: 1 }],
+    3,
+    6,
+    true,
+    () => `ext-${++extUid}`
+  );
+  assert.equal(extracted.length, 2);
+  assert.equal(extracted[0].trimEnd, 3);
+  assert.equal(extracted[1].startTime, 3); // Rippled shut!
+  assert.equal(extracted[1].trimStart, 6);
 });

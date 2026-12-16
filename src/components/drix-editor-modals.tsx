@@ -207,10 +207,10 @@ export function AutoCaptionsStudioModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[560px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
+        className="w-full max-w-[560px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#252932] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
           <div className="flex items-center gap-2">
             <Captions className="h-4 w-4 text-[#ed1c2b]" />
             <h3 className="text-[13px] font-semibold text-white">Auto Captions Studio</h3>
@@ -219,7 +219,7 @@ export function AutoCaptionsStudioModal({
             type="button"
             onClick={onClose}
             aria-label="Close Auto Captions"
-            className="rounded p-1 text-[#8a92a1] hover:bg-[#22262f] hover:text-white cursor-pointer"
+            className="rounded p-1 text-[#8a8a8a] hover:bg-[#191919] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -227,7 +227,7 @@ export function AutoCaptionsStudioModal({
 
         <div className="max-h-[75vh] space-y-3 overflow-y-auto p-4">
           {/* 3 Real Working Caption Modes */}
-          <div className="grid grid-cols-3 gap-1 rounded-[4px] border border-[#282d37] bg-[#0f1116] p-0.5 text-[11px]">
+          <div className="grid grid-cols-3 gap-1 rounded-[4px] border border-[#282d37] bg-[#050505] p-0.5 text-[11px]">
             {(
               [
                 ["auto", "Auto Transcribe"],
@@ -240,7 +240,7 @@ export function AutoCaptionsStudioModal({
                 type="button"
                 onClick={() => setMode(id)}
                 className={`rounded-[3px] py-1.5 font-medium cursor-pointer ${
-                  mode === id ? "bg-[#c91522] text-white" : "text-[#949cab] hover:text-white"
+                  mode === id ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
                 }`}
               >
                 {lbl}
@@ -256,12 +256,12 @@ export function AutoCaptionsStudioModal({
 
           {mode === "auto" && (
             <>
-              <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#262b35] bg-[#1a1d24] px-3 py-2.5">
-                <span className="text-[12px] font-medium text-[#e6eaf0]">Generate from</span>
+              <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] px-3 py-2.5">
+                <span className="text-[12px] font-medium text-[#f0f0f0]">Generate from</span>
                 <select
                   value={source}
                   onChange={e => setSource(e.target.value as "video" | "audio" | "both")}
-                  className="h-7 rounded-[3px] border border-[#323845] bg-[#101217] px-2 text-[11px] text-white cursor-pointer"
+                  className="h-7 rounded-[3px] border border-[#282828] bg-[#060606] px-2 text-[11px] text-white cursor-pointer"
                 >
                   <option value="video">Video audio</option>
                   <option value="audio" disabled={!hasVoiceoverTrack}>
@@ -273,14 +273,14 @@ export function AutoCaptionsStudioModal({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#262b35] bg-[#1a1d24] px-3 py-2.5">
-                <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#e6eaf0]">
-                  <Languages className="h-3.5 w-3.5 text-[#9ca4b2]" /> Spoken language
+              <div className="flex items-center justify-between gap-3 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] px-3 py-2.5">
+                <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#f0f0f0]">
+                  <Languages className="h-3.5 w-3.5 text-[#9c9c9c]" /> Spoken language
                 </span>
                 <select
                   value={language}
                   onChange={e => setLanguage(e.target.value)}
-                  className="h-7 rounded-[3px] border border-[#323845] bg-[#101217] px-2 text-[11px] text-white cursor-pointer"
+                  className="h-7 rounded-[3px] border border-[#282828] bg-[#060606] px-2 text-[11px] text-white cursor-pointer"
                 >
                   {CAPTION_LANGUAGES.map(lang => (
                     <option key={lang.code} value={lang.code}>
@@ -293,11 +293,11 @@ export function AutoCaptionsStudioModal({
           )}
 
           {mode === "local-script" && (
-            <div className="space-y-2 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
-              <div className="text-[11px] font-medium text-[#e6eaf0]">
+            <div className="space-y-2 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] p-3">
+              <div className="text-[11px] font-medium text-[#f0f0f0]">
                 Offline Audio Speech-Timing &amp; Script Sync
               </div>
-              <p className="text-[10.5px] leading-relaxed text-[#949cab]">
+              <p className="text-[10.5px] leading-relaxed text-[#949494]">
                 Scans your clip&apos;s actual Web Audio waveform to detect every spoken phrase. Paste your script below to sync every word automatically, or leave blank to stamp timed cues across each spoken burst.
               </p>
               <textarea
@@ -305,33 +305,33 @@ export function AutoCaptionsStudioModal({
                 value={scriptText}
                 onChange={e => setScriptText(e.target.value)}
                 placeholder="Optional: paste your spoken script here to align words onto detected audio speech segments…"
-                className="w-full rounded-[3px] border border-[#313744] bg-[#101217] p-2 text-[11px] text-white"
+                className="w-full rounded-[3px] border border-[#262626] bg-[#060606] p-2 text-[11px] text-white"
               />
             </div>
           )}
 
           {mode === "dictate" && (
-            <div className="space-y-2.5 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
+            <div className="space-y-2.5 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] p-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-[#e6eaf0]">Live Microphone Speech-to-Captions</span>
+                <span className="text-[11px] font-medium text-[#f0f0f0]">Live Microphone Speech-to-Captions</span>
                 <button
                   type="button"
                   onClick={toggleDictation}
                   className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 text-[11px] font-semibold text-white cursor-pointer ${
-                    dictating ? "bg-[#ed1c2b]" : "border border-[#384050] bg-[#222731] hover:bg-[#2c3340]"
+                    dictating ? "bg-[#ed1c2b]" : "border border-[#2c2c2c] bg-[#161616] hover:bg-[#222222]"
                   }`}
                 >
                   {dictating ? <Square className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
                   {dictating ? "Stop Listening" : "Start Listening"}
                 </button>
               </div>
-              {dictateStatus && <p className="text-[10.5px] text-[#b4bccb]">{dictateStatus}</p>}
+              {dictateStatus && <p className="text-[10.5px] text-[#b5b5b5]">{dictateStatus}</p>}
               {dictatedCues.length > 0 && (
-                <div className="max-h-28 space-y-1 overflow-y-auto rounded-[3px] border border-[#2a2f39] bg-[#101217] p-2">
+                <div className="max-h-28 space-y-1 overflow-y-auto rounded-[3px] border border-[#222222] bg-[#060606] p-2">
                   {dictatedCues.map(c => (
                     <div key={c.id} className="flex justify-between gap-2 text-[10.5px]">
                       <span className="truncate text-white">{c.text}</span>
-                      <span className="shrink-0 font-mono text-[#8a92a1]">
+                      <span className="shrink-0 tabular-nums text-[#8a8a8a]">
                         {c.start.toFixed(1)}s–{c.end.toFixed(1)}s
                       </span>
                     </div>
@@ -342,10 +342,10 @@ export function AutoCaptionsStudioModal({
           )}
 
           {/* Visual Templates Grid */}
-          <div className="space-y-2 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
+          <div className="space-y-2 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-medium text-[#e6eaf0]">Caption templates</span>
-              <span className="text-[10px] text-[#8a92a1]">{DRIX_CAPTION_STYLES.length} styles</span>
+              <span className="text-[12px] font-medium text-[#f0f0f0]">Caption templates</span>
+              <span className="text-[10px] text-[#8a8a8a]">{DRIX_CAPTION_STYLES.length} styles</span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {DRIX_CAPTION_STYLES.map(cs => {
@@ -362,7 +362,7 @@ export function AutoCaptionsStudioModal({
                     className={`flex flex-col justify-between rounded-[4px] border p-2 text-left cursor-pointer ${
                       active
                         ? "border-[#ed1c2b] bg-[#24161a]"
-                        : "border-[#2c323e] bg-[#12151b] hover:border-[#495162]"
+                        : "border-[#2c323e] bg-[#070707] hover:border-[#495162]"
                     }`}
                   >
                     <div
@@ -385,7 +385,7 @@ export function AutoCaptionsStudioModal({
                         </span>
                       </span>
                     </div>
-                    <span className="mt-1.5 truncate text-[10px] font-medium text-[#d4dae5]">{cs.label}</span>
+                    <span className="mt-1.5 truncate text-[10px] font-medium text-[#dcdcdc]">{cs.label}</span>
                   </button>
                 );
               })}
@@ -393,7 +393,7 @@ export function AutoCaptionsStudioModal({
           </div>
 
           {/* Collapsible Advanced Options */}
-          <div className="rounded-[4px] border border-[#262b35] bg-[#1a1d24]">
+          <div className="rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e]">
             <button
               type="button"
               onClick={() => setShowAdvanced(v => !v)}
@@ -403,7 +403,7 @@ export function AutoCaptionsStudioModal({
               {showAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
             {showAdvanced && (
-              <div className="space-y-2.5 border-t border-[#262b35] p-3 text-[11px] text-[#c0c8d6]">
+              <div className="space-y-2.5 border-t border-[#1e1e1e] p-3 text-[11px] text-[#c0c8d6]">
                 <div className="flex items-center justify-between gap-2">
                   <span>Words per caption line</span>
                   <div className="flex gap-1">
@@ -421,8 +421,8 @@ export function AutoCaptionsStudioModal({
                         onClick={() => setMaxWordsPerCue(val)}
                         className={`rounded-[3px] border px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
                           maxWordsPerCue === val
-                            ? "border-[#ed1c2b] bg-[#2a171b] text-white"
-                            : "border-[#313744] bg-[#11141a] text-[#9aa2b1]"
+                            ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                            : "border-[#262626] bg-[#060606] text-[#999999]"
                         }`}
                       >
                         {lbl}
@@ -471,11 +471,11 @@ export function AutoCaptionsStudioModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#252932] px-4 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-[#1c1c1c] px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-[4px] border border-[#313744] bg-[#1b1f27] px-3.5 text-[12px] font-medium text-[#cfd6e3] hover:text-white cursor-pointer"
+            className="h-9 rounded-[4px] border border-[#262626] bg-[#111111] px-3.5 text-[12px] font-medium text-[#d6d6d6] hover:text-white cursor-pointer"
           >
             Cancel
           </button>
@@ -619,10 +619,10 @@ export function CoverThumbnailModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[540px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
+        className="w-full max-w-[540px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#252932] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
           <div className="flex items-center gap-2">
             <ImageIcon className="h-4 w-4 text-[#ed1c2b]" />
             <h3 className="text-[13px] font-semibold text-white">Video Cover &amp; Thumbnail</h3>
@@ -631,7 +631,7 @@ export function CoverThumbnailModal({
             type="button"
             onClick={onClose}
             aria-label="Close Cover Picker"
-            className="rounded p-1 text-[#8a92a1] hover:bg-[#22262f] hover:text-white cursor-pointer"
+            className="rounded p-1 text-[#8a8a8a] hover:bg-[#191919] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -664,10 +664,10 @@ export function CoverThumbnailModal({
                     setCustomImgUrl(null);
                     setScrubSec(t);
                   }}
-                  className={`rounded-[3px] border py-1 font-mono text-[10px] cursor-pointer ${
+                  className={`rounded-[3px] border py-1 tabular-nums text-[10px] cursor-pointer ${
                     Math.abs(scrubSec - t) < 0.15
-                      ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                      : "border-[#2a2f39] bg-[#1a1d24] text-[#9ea6b4] hover:text-white"
+                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                      : "border-[#222222] bg-[#0e0e0e] text-[#9e9e9e] hover:text-white"
                   }`}
                 >
                   {t.toFixed(1)}s
@@ -679,8 +679,8 @@ export function CoverThumbnailModal({
           <div className="flex items-center gap-2">
             <label className="flex-1 space-y-1">
               <div className="flex justify-between text-[11px]">
-                <span className="text-[#9ca4b2]">Fine frame scrub</span>
-                <span className="font-mono text-white">{scrubSec.toFixed(2)}s</span>
+                <span className="text-[#9c9c9c]">Fine frame scrub</span>
+                <span className="tabular-nums text-white">{scrubSec.toFixed(2)}s</span>
               </div>
               <input
                 type="range"
@@ -698,7 +698,7 @@ export function CoverThumbnailModal({
             <button
               type="button"
               onClick={() => uploadRef.current?.click()}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[3px] border border-[#343b48] bg-[#1c2028] px-2.5 text-[11px] font-medium text-[#e6eaf0] hover:border-[#555e70] cursor-pointer"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[3px] border border-[#2a2a2a] bg-[#121212] px-2.5 text-[11px] font-medium text-[#f0f0f0] hover:border-[#555e70] cursor-pointer"
             >
               <UploadCloud className="h-3.5 w-3.5" /> Upload Image
             </button>
@@ -725,7 +725,7 @@ export function CoverThumbnailModal({
               value={coverTitle}
               onChange={e => setCoverTitle(e.target.value)}
               placeholder="Optional cover title overlay…"
-              className="h-8 rounded-[3px] border border-[#313744] bg-[#101217] px-2.5 text-[11px] text-white"
+              className="h-8 rounded-[3px] border border-[#262626] bg-[#060606] px-2.5 text-[11px] text-white"
             />
             <div className="flex gap-1">
               {(["top", "center", "bottom"] as const).map(pos => (
@@ -735,8 +735,8 @@ export function CoverThumbnailModal({
                   onClick={() => setTitlePos(pos)}
                   className={`rounded-[3px] border px-2 text-[10px] font-medium capitalize cursor-pointer ${
                     titlePos === pos
-                      ? "border-[#ed1c2b] bg-[#2a171b] text-white"
-                      : "border-[#2e3440] bg-[#1a1d24] text-[#9aa2b1]"
+                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                      : "border-[#252525] bg-[#0e0e0e] text-[#999999]"
                   }`}
                 >
                   {pos}
@@ -746,12 +746,12 @@ export function CoverThumbnailModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-[#252932] px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-[#1c1c1c] px-4 py-3">
           {dataUrl ? (
             <a
               href={dataUrl}
               download="drix-studio-cover.png"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#323845] bg-[#1c2028] px-3 text-[11px] font-medium text-[#dce2ec] hover:text-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[#282828] bg-[#121212] px-3 text-[11px] font-medium text-[#dce2ec] hover:text-white"
             >
               <Download className="h-3.5 w-3.5" /> Download PNG
             </a>
@@ -762,7 +762,7 @@ export function CoverThumbnailModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 rounded-[3px] border border-[#313744] bg-[#1b1f27] px-3 text-[11px] font-medium text-[#cfd6e3] hover:text-white cursor-pointer"
+              className="h-8 rounded-[3px] border border-[#262626] bg-[#111111] px-3 text-[11px] font-medium text-[#d6d6d6] hover:text-white cursor-pointer"
             >
               Cancel
             </button>
@@ -852,10 +852,10 @@ export function StabilizeTrackModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[520px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
+        className="w-full max-w-[520px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#252932] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
           <div className="flex items-center gap-2">
             {tab === "stabilize" ? (
               <Activity className="h-4 w-4 text-[#ed1c2b]" />
@@ -870,19 +870,19 @@ export function StabilizeTrackModal({
             type="button"
             onClick={onClose}
             aria-label="Close Stabilize and Tracking"
-            className="rounded p-1 text-[#8a92a1] hover:bg-[#22262f] hover:text-white cursor-pointer"
+            className="rounded p-1 text-[#8a8a8a] hover:bg-[#191919] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-3 p-4">
-          <div className="grid grid-cols-2 gap-1 rounded-[4px] border border-[#282d37] bg-[#0f1116] p-0.5 text-[11px]">
+          <div className="grid grid-cols-2 gap-1 rounded-[4px] border border-[#282d37] bg-[#050505] p-0.5 text-[11px]">
             <button
               type="button"
               onClick={() => setTab("stabilize")}
               className={`rounded-[3px] py-1.5 font-medium cursor-pointer ${
-                tab === "stabilize" ? "bg-[#c91522] text-white" : "text-[#949cab] hover:text-white"
+                tab === "stabilize" ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
               }`}
             >
               Stabilize
@@ -891,7 +891,7 @@ export function StabilizeTrackModal({
               type="button"
               onClick={() => setTab("track")}
               className={`rounded-[3px] py-1.5 font-medium cursor-pointer ${
-                tab === "track" ? "bg-[#c91522] text-white" : "text-[#949cab] hover:text-white"
+                tab === "track" ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
               }`}
             >
               Camera Tracking
@@ -899,7 +899,7 @@ export function StabilizeTrackModal({
           </div>
 
           {!hasSelected ? (
-            <p className="py-8 text-center text-[12px] text-[#8a92a1]">
+            <p className="py-8 text-center text-[12px] text-[#8a8a8a]">
               Select a video clip on the timeline to analyze.
             </p>
           ) : tab === "stabilize" ? (
@@ -922,22 +922,22 @@ export function StabilizeTrackModal({
                     onClick={() => setStrength(opt.id)}
                     className={`rounded-[4px] border p-2.5 text-left cursor-pointer ${
                       strength === opt.id
-                        ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                        : "border-[#2a2f39] bg-[#1a1d24] text-[#cfd6e3] hover:border-[#464e5e]"
+                        ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                        : "border-[#222222] bg-[#0e0e0e] text-[#d6d6d6] hover:border-[#3a3a3a]"
                     }`}
                   >
                     <div className="text-[11px] font-semibold">{opt.label}</div>
-                    <div className="mt-0.5 text-[10px] text-[#8a92a1]">{opt.note}</div>
+                    <div className="mt-0.5 text-[10px] text-[#8a8a8a]">{opt.note}</div>
                   </button>
                 ))}
               </div>
 
               {stabilization?.enabled && (
-                <div className="flex items-center justify-between rounded-[4px] border border-[#2a2f39] bg-[#181b22] px-3 py-2 text-[11px]">
-                  <span className="text-[#c5cdd9]">
+                <div className="flex items-center justify-between rounded-[4px] border border-[#222222] bg-[#0c0c0c] px-3 py-2 text-[11px]">
+                  <span className="text-[#cccccc]">
                     Active: <strong>{stabilization.strength}</strong> ·{" "}
-                    <span className="font-mono">{stabilization.samples.length}</span> frames ·{" "}
-                    <span className="font-mono">{stabilization.zoomScale.toFixed(2)}×</span> zoom
+                    <span className="tabular-nums">{stabilization.samples.length}</span> frames ·{" "}
+                    <span className="tabular-nums">{stabilization.zoomScale.toFixed(2)}×</span> zoom
                   </span>
                   <button
                     type="button"
@@ -951,9 +951,9 @@ export function StabilizeTrackModal({
 
               {busy && (
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[10px] text-[#9ca4b2]">
+                  <div className="flex justify-between text-[10px] text-[#9c9c9c]">
                     <span>Scanning frames…</span>
-                    <span className="font-mono">{progressPct}%</span>
+                    <span className="tabular-nums">{progressPct}%</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded bg-[#1f232c]">
                     <div className="h-full bg-[#ed1c2b] transition-all" style={{ width: `${progressPct}%` }} />
@@ -993,7 +993,7 @@ export function StabilizeTrackModal({
                     setTargetY(45);
                   }
                 }}
-                className="relative aspect-video w-full cursor-crosshair overflow-hidden rounded-[4px] border border-[#313744] bg-[#0c0e13]"
+                className="relative aspect-video w-full cursor-crosshair overflow-hidden rounded-[4px] border border-[#262626] bg-[#0c0e13]"
                 style={{
                   backgroundImage:
                     "linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)",
@@ -1014,7 +1014,7 @@ export function StabilizeTrackModal({
                 >
                   <Crosshair className="h-5 w-5 text-[#ed1c2b]" />
                 </div>
-                <span className="pointer-events-none absolute bottom-1.5 right-2 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                <span className="pointer-events-none absolute bottom-1.5 right-2 rounded bg-black/75 px-1.5 py-0.5 tabular-nums text-[10px] text-white">
                   Target X {targetX}% · Y {targetY}%
                 </span>
               </div>
@@ -1025,24 +1025,24 @@ export function StabilizeTrackModal({
                   onClick={() => setTrackMode("lock-camera")}
                   className={`rounded-[4px] border p-2 text-left cursor-pointer ${
                     trackMode === "lock-camera"
-                      ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                      : "border-[#2a2f39] bg-[#1a1d24] text-[#cfd6e3]"
+                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                      : "border-[#222222] bg-[#0e0e0e] text-[#d6d6d6]"
                   }`}
                 >
                   <div className="text-[11px] font-semibold">Lock Camera</div>
-                  <div className="text-[10px] text-[#8a92a1]">Keep subject centered</div>
+                  <div className="text-[10px] text-[#8a8a8a]">Keep subject centered</div>
                 </button>
                 <button
                   type="button"
                   onClick={() => setTrackMode("attach-overlay")}
                   className={`rounded-[4px] border p-2 text-left cursor-pointer ${
                     trackMode === "attach-overlay"
-                      ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                      : "border-[#2a2f39] bg-[#1a1d24] text-[#cfd6e3]"
+                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                      : "border-[#222222] bg-[#0e0e0e] text-[#d6d6d6]"
                   }`}
                 >
                   <div className="text-[11px] font-semibold">Pin Graphic</div>
-                  <div className="text-[10px] text-[#8a92a1]">Text / overlay follows subject</div>
+                  <div className="text-[10px] text-[#8a8a8a]">Text / overlay follows subject</div>
                 </button>
               </div>
 
@@ -1050,7 +1050,7 @@ export function StabilizeTrackModal({
                 <select
                   value={attachedValue}
                   onChange={e => setAttachedValue(e.target.value)}
-                  className="h-8 w-full rounded-[3px] border border-[#313744] bg-[#101217] px-2 text-[11px] text-white"
+                  className="h-8 w-full rounded-[3px] border border-[#262626] bg-[#060606] px-2 text-[11px] text-white"
                 >
                   <option value="">Select text layer or overlay to attach…</option>
                   {textLayers.map(t => (
@@ -1067,9 +1067,9 @@ export function StabilizeTrackModal({
               )}
 
               {cameraTrack?.enabled && (
-                <div className="flex items-center justify-between rounded-[4px] border border-[#2a2f39] bg-[#181b22] px-3 py-2 text-[11px]">
-                  <span className="text-[#c5cdd9]">
-                    Tracked <span className="font-mono">{cameraTrack.points.length}</span> keyframes ({cameraTrack.mode})
+                <div className="flex items-center justify-between rounded-[4px] border border-[#222222] bg-[#0c0c0c] px-3 py-2 text-[11px]">
+                  <span className="text-[#cccccc]">
+                    Tracked <span className="tabular-nums">{cameraTrack.points.length}</span> keyframes ({cameraTrack.mode})
                   </span>
                   <button
                     type="button"
@@ -1083,9 +1083,9 @@ export function StabilizeTrackModal({
 
               {busy && (
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[10px] text-[#9ca4b2]">
+                  <div className="flex justify-between text-[10px] text-[#9c9c9c]">
                     <span>Tracking target across frames…</span>
-                    <span className="font-mono">{progressPct}%</span>
+                    <span className="tabular-nums">{progressPct}%</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded bg-[#1f232c]">
                     <div className="h-full bg-[#ed1c2b] transition-all" style={{ width: `${progressPct}%` }} />
@@ -1190,10 +1190,10 @@ export function StudioAudioGeneratorModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[540px] rounded-[6px] border border-[#2c313c] bg-[#14171d] shadow-2xl"
+        className="w-full max-w-[540px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#252932] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
           <div className="flex items-center gap-2">
             <AudioWaveform className="h-4 w-4 text-[#ed1c2b]" />
             <h3 className="text-[13px] font-semibold text-white">DRIX Studio Audio Generator</h3>
@@ -1202,7 +1202,7 @@ export function StudioAudioGeneratorModal({
             type="button"
             onClick={onClose}
             aria-label="Close Studio Audio Generator"
-            className="rounded p-1 text-[#8a92a1] hover:bg-[#22262f] hover:text-white cursor-pointer"
+            className="rounded p-1 text-[#8a8a8a] hover:bg-[#191919] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1221,7 +1221,7 @@ export function StudioAudioGeneratorModal({
                 }
               }}
               placeholder="e.g. broadcast news bed, warm lo-fi groove, cinema drone, soft rain…"
-              className="h-8 w-full rounded-[3px] border border-[#313744] bg-[#0f1116] px-2.5 text-[11px] text-white"
+              className="h-8 w-full rounded-[3px] border border-[#262626] bg-[#050505] px-2.5 text-[11px] text-white"
             />
           </div>
 
@@ -1237,24 +1237,24 @@ export function StudioAudioGeneratorModal({
                 }}
                 className={`rounded-[4px] border p-2 text-left cursor-pointer ${
                   presetId === p.id
-                    ? "border-[#ed1c2b] bg-[#29171b] text-white"
-                    : "border-[#2a2f39] bg-[#1a1d24] text-[#d4dae5] hover:border-[#464e5e]"
+                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                    : "border-[#222222] bg-[#0e0e0e] text-[#dcdcdc] hover:border-[#3a3a3a]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="truncate text-[11px] font-medium">{p.label}</span>
-                  <span className="text-[9px] text-[#8a92a1]">{p.category}</span>
+                  <span className="text-[9px] text-[#8a8a8a]">{p.category}</span>
                 </div>
                 <div className="mt-0.5 truncate text-[10px] text-[#7f8896]">{p.desc}</div>
               </button>
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 rounded-[4px] border border-[#262b35] bg-[#1a1d24] p-3">
+          <div className="grid grid-cols-2 gap-3 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] p-3">
             <label className="space-y-1">
               <div className="flex justify-between text-[11px]">
-                <span className="text-[#9ca4b2]">Duration</span>
-                <span className="font-mono text-white">{durationSec}s</span>
+                <span className="text-[#9c9c9c]">Duration</span>
+                <span className="tabular-nums text-white">{durationSec}s</span>
               </div>
               <input
                 type="range"
@@ -1268,8 +1268,8 @@ export function StudioAudioGeneratorModal({
             </label>
             <label className="space-y-1">
               <div className="flex justify-between text-[11px]">
-                <span className="text-[#9ca4b2]">Tempo</span>
-                <span className="font-mono text-white">{bpm} BPM</span>
+                <span className="text-[#9c9c9c]">Tempo</span>
+                <span className="tabular-nums text-white">{bpm} BPM</span>
               </div>
               <input
                 type="range"
@@ -1282,7 +1282,7 @@ export function StudioAudioGeneratorModal({
               />
             </label>
             <div className="space-y-1">
-              <span className="text-[11px] text-[#9ca4b2]">Tone character</span>
+              <span className="text-[11px] text-[#9c9c9c]">Tone character</span>
               <div className="grid grid-cols-3 gap-1">
                 {(["dark", "neutral", "bright"] as const).map(t => (
                   <button
@@ -1291,8 +1291,8 @@ export function StudioAudioGeneratorModal({
                     onClick={() => setTone(t)}
                     className={`rounded-[3px] border py-1 text-[10px] font-medium capitalize cursor-pointer ${
                       tone === t
-                        ? "border-[#ed1c2b] bg-[#2a171b] text-white"
-                        : "border-[#313744] bg-[#11141a] text-[#9aa2b1]"
+                        ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                        : "border-[#262626] bg-[#060606] text-[#999999]"
                     }`}
                   >
                     {t}
@@ -1301,7 +1301,7 @@ export function StudioAudioGeneratorModal({
               </div>
             </div>
             <div className="space-y-1">
-              <span className="text-[11px] text-[#9ca4b2]">Target track</span>
+              <span className="text-[11px] text-[#9c9c9c]">Target track</span>
               <div className="grid grid-cols-2 gap-1">
                 {(["A2", "A3"] as const).map(l => (
                   <button
@@ -1310,8 +1310,8 @@ export function StudioAudioGeneratorModal({
                     onClick={() => setLane(l)}
                     className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
                       lane === l
-                        ? "border-[#ed1c2b] bg-[#2a171b] text-white"
-                        : "border-[#313744] bg-[#11141a] text-[#9aa2b1]"
+                        ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                        : "border-[#262626] bg-[#060606] text-[#999999]"
                     }`}
                   >
                     {l === "A2" ? "A2 Music" : "A3 SFX"}
@@ -1322,11 +1322,11 @@ export function StudioAudioGeneratorModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-[#252932] px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-[#1c1c1c] px-4 py-3">
           <button
             type="button"
             onClick={handlePreview}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-[#343b48] bg-[#1c2028] px-3.5 text-[11px] font-medium text-white hover:border-[#555e70] cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-[#2a2a2a] bg-[#121212] px-3.5 text-[11px] font-medium text-white hover:border-[#555e70] cursor-pointer"
           >
             {playingPreview ? <Square className="h-3.5 w-3.5 text-[#ed1c2b]" /> : <Play className="h-3.5 w-3.5" />}
             {playingPreview ? "Stop Preview" : "Preview WAV"}

@@ -94,8 +94,8 @@ export function DrixWordmark({ compact = false }: { compact?: boolean }) {
         className="h-[30px] w-[30px] shrink-0 object-contain"
       />
       {!compact && (
-        <span className="text-[13px] font-semibold tracking-[0.16em] text-[#f1f5f9]">
-          DRIX <span className="font-normal text-[#8b96a9]">STUDIO</span>
+        <span className="text-[13px] font-semibold tracking-[0.14em] text-[#f4f4f4]">
+          DRIX <span className="font-normal text-[#858585]">STUDIO</span>
         </span>
       )}
     </span>

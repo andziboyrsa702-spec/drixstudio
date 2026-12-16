@@ -28,7 +28,7 @@ export default async function EditorPage({ params }: Props) {
       .select("id, original_filename, media_type, mime_type, object_path, size_bytes")
       .eq("media_type", "image")
       .order("created_at", { ascending: false })
-      .limit(150),
+      .limit(40),
     supabase.from("edit_sessions").select("timeline").eq("project_id", projectId).maybeSingle(),
     supabase
       .from("projects")
@@ -50,21 +50,30 @@ export default async function EditorPage({ params }: Props) {
     return true;
   });
 
-  const assets = await Promise.all(
-    combinedMedia.map(async a => {
-      const { data } = await supabase.storage
-        .from("project-media")
-        .createSignedUrl(a.object_path, 3600);
-      return {
-        id: a.id,
-        name: a.original_filename,
-        type: a.media_type as "video" | "audio" | "image" | "other",
-        mimeType: a.mime_type,
-        sizeBytes: a.size_bytes,
-        url: data?.signedUrl ?? null
-      };
-    })
-  );
+  // Single batched signed-URL RPC instead of N sequential storage round-trips (eliminates multi-second load stall)
+  const signedMap = new Map<string, string>();
+  if (combinedMedia.length > 0) {
+    const paths = combinedMedia.map(a => a.object_path);
+    const { data: batchSigned } = await supabase.storage
+      .from("project-media")
+      .createSignedUrls(paths, 3600);
+    if (Array.isArray(batchSigned)) {
+      for (const item of batchSigned) {
+        if (item.path && item.signedUrl) {
+          signedMap.set(item.path, item.signedUrl);
+        }
+      }
+    }
+  }
+
+  const assets = combinedMedia.map(a => ({
+    id: a.id,
+    name: a.original_filename,
+    type: a.media_type as "video" | "audio" | "image" | "other",
+    mimeType: a.mime_type,
+    sizeBytes: a.size_bytes,
+    url: signedMap.get(a.object_path) ?? null
+  }));
 
   const preferenceData = preferenceRow?.preferences && typeof preferenceRow.preferences === "object" ? preferenceRow.preferences as Record<string, unknown> : {};
   const autosaveSeconds = Math.max(5, Math.min(120, Number(preferenceData.autosaveSeconds) || 15));
