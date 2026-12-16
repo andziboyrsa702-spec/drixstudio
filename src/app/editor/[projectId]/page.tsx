@@ -17,7 +17,7 @@ export default async function EditorPage({ params }: Props) {
 
   if (!project) notFound();
 
-  const [{ data: media }, { data: sharedLogos }, { data: session }, { data: allProjects }, { data: preferenceRow }] = await Promise.all([
+  const [{ data: media }, { data: sharedLogos }, { data: session }, { data: allProjects }, { data: preferenceRow }, { data: brandKitRows }] = await Promise.all([
     supabase
       .from("media_assets")
       .select("id, original_filename, media_type, mime_type, object_path, size_bytes")
@@ -35,7 +35,12 @@ export default async function EditorPage({ params }: Props) {
       .select("id, name")
       .order("updated_at", { ascending: false })
       .limit(20),
-    supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle()
+    supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle(),
+    supabase
+      .from("brand_kits")
+      .select("id, name, identity")
+      .order("updated_at", { ascending: false })
+      .limit(12)
   ]);
 
   const seenAssetIds = new Set<string>();
@@ -69,12 +74,24 @@ export default async function EditorPage({ params }: Props) {
     : [];
   const { specs } = parseProjectDescription(project.description);
 
+  const brandKits = (brandKitRows ?? []).map(row => {
+    const idObj = row.identity && typeof row.identity === "object" ? (row.identity as Record<string, unknown>) : {};
+    return {
+      id: String(row.id),
+      name: String(row.name || "Brand Kit"),
+      primaryColor: typeof idObj.primaryColor === "string" ? idObj.primaryColor : "#f5f6f8",
+      accentColor: typeof idObj.accentColor === "string" ? idObj.accentColor : "#c91522",
+      surfaceColor: typeof idObj.surfaceColor === "string" ? idObj.surfaceColor : "#101216"
+    };
+  });
+
   return (
     <VideoEditor
       projectId={project.id}
       projectName={project.name}
       projectSpecs={specs}
       otherProjects={allProjects ?? []}
+      brandKits={brandKits}
       userId={user.id}
       autosaveSeconds={autosaveSeconds}
       initialAssets={assets}

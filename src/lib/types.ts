@@ -305,6 +305,44 @@ export const DEFAULT_CLIP_CROP: ClipCrop = {
   left: 0
 };
 
+export type StabilizationStrength = "off" | "minimal" | "recommended" | "most-stable";
+
+export type StabilizationSample = {
+  time: number;
+  dxPct: number;
+  dyPct: number;
+};
+
+export type ClipStabilization = {
+  enabled: boolean;
+  strength: StabilizationStrength;
+  zoomScale: number; // e.g. 1.04..1.16 to hide stabilized edge borders
+  maxShakePx?: number;
+  samples: StabilizationSample[];
+};
+
+export type CameraTrackPoint = {
+  time: number;
+  x: number; // 0..100 % in frame
+  y: number; // 0..100 % in frame
+};
+
+export type ClipCameraTrack = {
+  enabled: boolean;
+  mode: "lock-camera" | "attach-overlay";
+  targetX: number; // 0..100
+  targetY: number; // 0..100
+  attachedItemKind?: "text" | "sticker";
+  attachedItemId?: string;
+  points: CameraTrackPoint[];
+};
+
+export type ProjectCoverMeta = {
+  dataUrl?: string;
+  timeSec?: number;
+  title?: string;
+};
+
 export type TimelineVersionSnapshot = {
   id: string;
   label: string;
@@ -545,6 +583,7 @@ export type SequenceMeta = {
   stickers?: StickerLayer[];
   templateOverlays?: VideoTemplateOverlay[];
   canvasBackdrop?: CanvasBackdrop;
+  cover?: ProjectCoverMeta;
   musicTracks?: AudioTrackClip[];
   trackStates?: {
     v1Visible?: boolean;
@@ -572,6 +611,8 @@ export type SavedTimelineItem = {
   animation?: Partial<ClipAnimation>;
   mask?: Partial<ClipMask>;
   crop?: Partial<ClipCrop>;
+  stabilization?: ClipStabilization;
+  cameraTrack?: ClipCameraTrack;
   transform?: Partial<ClipTransform>;
   chromaKey?: Partial<ClipChromaKey>;
   keyframes?: Partial<ClipKeyframes>;

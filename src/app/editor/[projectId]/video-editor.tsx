@@ -4,14 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   ArrowLeft,
   AudioLines,
+  AudioWaveform,
   Bookmark,
   Camera,
+  Captions,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
+  Crop,
+  Crosshair,
+  Diamond,
   Download,
+  Droplets,
   Eye,
   EyeOff,
   Film,
@@ -23,8 +31,10 @@ import {
   Magnet,
   Maximize2,
   MousePointer2,
+  Move,
   MoveLeft,
   MoveRight,
+  Palette,
   Pause,
   Play,
   Plus,
@@ -59,6 +69,13 @@ import {
   CapCutTransitionsBin,
   DrixAudioMixerPanel
 } from "@/components/capcut-panels";
+import {
+  AutoCaptionsStudioModal,
+  CoverThumbnailModal,
+  StabilizeTrackModal,
+  StudioAudioGeneratorModal,
+  type AutoCaptionOptions
+} from "@/components/drix-capcut-modals";
 import { CanvaFontPicker } from "@/components/canva-font-picker";
 import { LiveGraphicCanvas } from "@/components/live-graphic-canvas";
 import { VideoBgRemovalCanvas } from "@/components/video-bg-removal-canvas";
@@ -98,19 +115,23 @@ import {
   type CaptionStylePreset,
   type ClipAnimation,
   type ClipAudioSettings,
+  type ClipCameraTrack,
   type ClipChromaKey,
   type ClipColorGrade,
   type ClipCrop,
   type ClipEffects,
   type ClipKeyframes,
   type ClipMask,
+  type ClipStabilization,
   type ClipTransform,
   type KeyframeEasing,
   type KeyframePoint,
   type OverlayLayer,
+  type ProjectCoverMeta,
   type ProjectSpecs,
   type SavedTimelineItem,
   type SpeedCurvePreset,
+  type StabilizationStrength,
   type StickerLayer,
   type TextLayer,
   type TimelineMarker,
@@ -125,10 +146,15 @@ import {
   CAPCUT_VOICE_EFFECTS,
   analyzeAutoColorFromPixels,
   analyzeAutoReframeFromPixels,
+  analyzeCameraTracking,
+  analyzeVideoStabilization,
+  cleanCaptionFillerWords,
   detectAudioBeatsFromSamples,
+  evaluateCameraTrackAtTime,
   evaluateClipAnimationState,
   evaluateEffectMotion,
   evaluateKeyframeTrack,
+  evaluateStabilizationOffset,
   evaluateTransitionState,
   generateCapCutSfxWav,
   getActiveCaptionWordIndex,
@@ -136,7 +162,8 @@ import {
   getMaskClipPathCss,
   splitCaptionsIntoViralChunks,
   type CapCutSfxId,
-  type CapCutStickerDef
+  type CapCutStickerDef,
+  type SampledVideoFrame
 } from "@/lib/capcut-engine";
 import {
   exportToSRT,
@@ -180,6 +207,8 @@ type TimelineClip = {
   animation: ClipAnimation;
   mask: ClipMask;
   crop: ClipCrop;
+  stabilization?: ClipStabilization;
+  cameraTrack?: ClipCameraTrack;
   transform: ClipTransform;
   chromaKey: ClipChromaKey;
   keyframes: ClipKeyframes;
@@ -226,6 +255,7 @@ export function VideoEditor({
   projectName,
   projectSpecs,
   otherProjects,
+  brandKits = [],
   userId,
   autosaveSeconds,
   initialAssets,
@@ -235,6 +265,13 @@ export function VideoEditor({
   projectName: string;
   projectSpecs: ProjectSpecs;
   otherProjects: { id: string; name: string }[];
+  brandKits?: Array<{
+    id: string;
+    name: string;
+    primaryColor: string;
+    accentColor: string;
+    surfaceColor: string;
+  }>;
   userId: string;
   autosaveSeconds: number;
   initialAssets: EditorAsset[];
@@ -277,6 +314,19 @@ export function VideoEditor({
   const [analyzingBeats, setAnalyzingBeats] = useState(false);
   const [detectedBeats, setDetectedBeats] = useState<number[]>([]);
   const [estimatedBpm, setEstimatedBpm] = useState(0);
+  const [autoCaptionsOpen, setAutoCaptionsOpen] = useState(false);
+  const [coverModalOpen, setCoverModalOpen] = useState(false);
+  const [projectCover, setProjectCover] = useState<ProjectCoverMeta | undefined>(undefined);
+  const [stabTrackModal, setStabTrackModal] = useState<null | "stabilize" | "track">(null);
+  const [stabTrackBusy, setStabTrackBusy] = useState(false);
+  const [stabTrackProgress, setStabTrackProgress] = useState(0);
+  const [audioGenOpen, setAudioGenOpen] = useState(false);
+  const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+  const [uhdSharpen, setUhdSharpen] = useState(false);
+  const [directResizeMode, setDirectResizeMode] = useState(false);
+  const [backdropSubTab, setBackdropSubTab] = useState<"color" | "image" | "blur" | "brand">("color");
+  const customBackdropInputRef = useRef<HTMLInputElement>(null);
+  const stageDragRef = useRef<{ mode: "move" | "scale"; startX: number; startY: number; origX: number; origY: number; origScale: number } | null>(null);
   const srtInputRef = useRef<HTMLInputElement>(null);
   const lutInputRef = useRef<HTMLInputElement>(null);
   const [captionStyle, setCaptionStyle] = useState<{
@@ -412,6 +462,8 @@ export function VideoEditor({
           animation: { ...DEFAULT_CLIP_ANIMATION, ...(item.animation ?? {}) },
           mask: { ...DEFAULT_CLIP_MASK, ...(item.mask ?? {}) },
           crop: { ...DEFAULT_CLIP_CROP, ...(item.crop ?? {}) },
+          stabilization: item.stabilization,
+          cameraTrack: item.cameraTrack,
           transform: { ...DEFAULT_TRANSFORM, ...(item.transform ?? {}) },
           chromaKey: { ...DEFAULT_CHROMA_KEY, ...(item.chromaKey ?? {}) },
           keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
@@ -450,6 +502,7 @@ export function VideoEditor({
       if (Array.isArray(meta.stickers)) setStickers(meta.stickers);
       if (Array.isArray(meta.templateOverlays)) setTemplateOverlays(meta.templateOverlays);
       if (meta.canvasBackdrop) setCanvasBackdrop({ ...DEFAULT_CANVAS_BACKDROP, ...meta.canvasBackdrop });
+      if (meta.cover) setProjectCover(meta.cover);
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
       if (meta.trackStates) setTrackState(current => ({ ...current, ...meta.trackStates }));
       if (Array.isArray(meta.versions)) setVersions(meta.versions);
@@ -1990,26 +2043,248 @@ export function VideoEditor({
     }
   }
 
-  async function runCloudTranscribe() {
+  async function runCloudTranscribe(opts?: Partial<AutoCaptionOptions>) {
     if (!selected) return;
     setTranscribing(true);
-    setStatus("Requesting speech-to-text transcription…");
+    setStatus("Running DRIX STUDIO Speech-to-Text…");
     try {
+      let targetAssetId = selected.assetId;
+      if (opts?.source === "audio") {
+        const voiceTrack = musicTracks.find(t => (t.trackId ?? "A2") === "A2") ?? musicTracks[0];
+        if (voiceTrack?.assetId) targetAssetId = voiceTrack.assetId;
+      }
+      if (opts?.preset) {
+        const styleDef = CAPCUT_CAPTION_STYLES.find(s => s.id === opts.preset);
+        if (styleDef) {
+          setCaptionStyle(s => ({
+            ...s,
+            preset: styleDef.id,
+            highlightColor: styleDef.highlightColor,
+            uppercase: opts.uppercase ?? styleDef.uppercase,
+            karaokeWordHighlight: opts.karaokeHighlight ?? styleDef.karaoke,
+            background: styleDef.bgColor !== "transparent"
+          }));
+        }
+      }
       const res = await fetch("/api/transcribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, assetId: selected.assetId })
+        body: JSON.stringify({
+          projectId,
+          assetId: targetAssetId,
+          ...(opts?.language && opts.language !== "auto" ? { language: opts.language } : {})
+        })
       });
-      const json = (await res.json()) as { captions?: CaptionCue[]; error?: string; provider?: string };
+      const json = (await res.json()) as { captions?: CaptionCue[]; error?: string };
       if (!res.ok) throw new Error(json.error || "Transcription unavailable.");
-      const imported = json.captions ?? [];
-      setCaptions(imported);
+      let imported = json.captions ?? [];
+      if (opts?.removeFillers) {
+        imported = cleanCaptionFillerWords(imported);
+      }
+      if (opts?.maxWordsPerCue && opts.maxWordsPerCue > 0) {
+        imported = splitCaptionsIntoViralChunks(imported, opts.maxWordsPerCue);
+      }
+      setCaptions(prev => (opts?.clearExisting === false ? [...prev, ...imported].sort((a, b) => a.start - b.start) : imported));
       setDirty(true);
-      setStatus(`Transcribed ${imported.length} caption cues via ${json.provider}.`);
+      setAutoCaptionsOpen(false);
+      setInspectorTab("captions");
+      setStatus(`Generated ${imported.length} caption cues via DRIX STUDIO Speech-to-Text.`);
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Transcription failed.");
     } finally {
       setTranscribing(false);
+    }
+  }
+
+  async function sampleClipFramesForOptical(
+    url: string,
+    startSec: number,
+    endSec: number,
+    sampleCount: number,
+    onProg: (pct: number) => void
+  ): Promise<SampledVideoFrame[]> {
+    const v = document.createElement("video");
+    v.crossOrigin = "anonymous";
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.src = url;
+    await new Promise<void>((resolve, reject) => {
+      v.onloadedmetadata = () => resolve();
+      v.onerror = () => reject(new Error("Could not load clip for optical frame analysis."));
+    });
+    const w = 96;
+    const h = 54;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return [];
+    const span = Math.max(0.2, (endSec > startSec ? endSec : v.duration || 4) - startSec);
+    const n = Math.max(6, Math.min(36, sampleCount));
+    const frames: SampledVideoFrame[] = [];
+    for (let i = 0; i < n; i++) {
+      const rel = (i / Math.max(1, n - 1)) * span;
+      const target = Math.min(v.duration || startSec + span, startSec + rel);
+      await new Promise<void>(resolve => {
+        const done = () => {
+          v.removeEventListener("seeked", done);
+          resolve();
+        };
+        v.addEventListener("seeked", done);
+        v.currentTime = target;
+      });
+      ctx.drawImage(v, 0, 0, w, h);
+      const { data } = ctx.getImageData(0, 0, w, h);
+      frames.push({ time: rel, width: w, height: h, rgba: new Uint8ClampedArray(data) });
+      onProg(Math.round(((i + 1) / n) * 100));
+    }
+    v.src = "";
+    return frames;
+  }
+
+  async function handleRunStabilize(strength: StabilizationStrength) {
+    if (!selected?.url) return;
+    if (strength === "off") {
+      updateSelectedClip({ stabilization: { enabled: false, strength: "off", zoomScale: 1, maxShakePx: 0, samples: [] } });
+      setStatus("Optical stabilization disabled.");
+      return;
+    }
+    setStabTrackBusy(true);
+    setStabTrackProgress(4);
+    try {
+      const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 6;
+      const frames = await sampleClipFramesForOptical(selected.url, selected.trimStart, clipEnd, 24, setStabTrackProgress);
+      const stab = analyzeVideoStabilization(frames, strength);
+      updateSelectedClip({ stabilization: stab });
+      setStatus(`Stabilized "${selected.name}" (${strength}, ${stab.samples.length} frames, ${stab.zoomScale.toFixed(2)}× safety crop).`);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not stabilize clip.");
+    } finally {
+      setStabTrackBusy(false);
+    }
+  }
+
+  async function handleRunCameraTrack(opts: {
+    targetX: number;
+    targetY: number;
+    mode: "lock-camera" | "attach-overlay";
+    attachedItemKind?: "text" | "sticker";
+    attachedItemId?: string;
+  }) {
+    if (!selected?.url) return;
+    setStabTrackBusy(true);
+    setStabTrackProgress(4);
+    try {
+      const clipEnd = selected.trimEnd > selected.trimStart ? selected.trimEnd : selected.duration || 6;
+      const frames = await sampleClipFramesForOptical(selected.url, selected.trimStart, clipEnd, 24, setStabTrackProgress);
+      const points = analyzeCameraTracking(frames, opts.targetX, opts.targetY);
+      const track: ClipCameraTrack = {
+        enabled: true,
+        mode: opts.mode,
+        targetX: opts.targetX,
+        targetY: opts.targetY,
+        attachedItemKind: opts.attachedItemKind,
+        attachedItemId: opts.attachedItemId,
+        points
+      };
+      updateSelectedClip({ cameraTrack: track });
+      setStatus(
+        opts.mode === "lock-camera"
+          ? `Camera locked to subject across ${points.length} tracked frames.`
+          : `Pinned graphic to tracked target across ${points.length} frames.`
+      );
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Camera tracking failed.");
+    } finally {
+      setStabTrackBusy(false);
+    }
+  }
+
+  async function handleSmartClipper() {
+    if (!selected?.url || isTrackLocked(selected.trackId)) {
+      setStatus("Select an unlocked video clip on V1 to run Smart Clipper.");
+      return;
+    }
+    setAnalyzingAudio(true);
+    setStatus("Smart Clipper scanning dialogue pauses & highlights…");
+    try {
+      const result = await analyzeClipAudio(selected.url, {
+        thresholdDb: silenceThresholdDb,
+        minSilenceSec
+      });
+      setSilenceAnalysis(result);
+      if (result.removedPauses.length > 0 && result.keptSegments.length > 0) {
+        const idx = clips.findIndex(c => c.id === selected.id);
+        let cursor = selected.startTime;
+        const segments: TimelineClip[] = result.keptSegments.map((seg, i) => {
+          const item: TimelineClip = {
+            ...selected,
+            id: i === 0 ? selected.id : crypto.randomUUID(),
+            name: `${selected.name} · Clip ${i + 1}`,
+            startTime: Number(cursor.toFixed(3)),
+            trimStart: Number(seg.start.toFixed(2)),
+            trimEnd: Number(seg.end.toFixed(2))
+          };
+          cursor += Math.max(0.1, (item.trimEnd - item.trimStart) / (item.speed || 1));
+          return item;
+        });
+        const next = [...clips];
+        next.splice(idx, 1, ...segments);
+        commit(next, segments[0]?.id ?? selected.id, `Smart Clipper trimmed ${result.removedPauses.length} pauses (${result.timeSavedSeconds}s saved) into ${segments.length} tight clips.`);
+      } else {
+        setInspectorTab("autocut");
+        setStatus("No dead pauses found at current threshold — adjust threshold in Studio Tools or run Scene Split.");
+      }
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Smart Clipper could not analyze clip audio.");
+    } finally {
+      setAnalyzingAudio(false);
+    }
+  }
+
+  function handleInsertGeneratedAudio(
+    wavBytes: Uint8Array,
+    label: string,
+    durationSec: number,
+    lane: "A2" | "A3"
+  ) {
+    const assetId = `drix-gen-audio-${crypto.randomUUID().slice(0, 8)}`;
+    const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" });
+    const url = URL.createObjectURL(blob);
+    const asset: EditorAsset = {
+      id: assetId,
+      name: `${label}.wav`,
+      type: "audio",
+      mimeType: "audio/wav",
+      sizeBytes: wavBytes.byteLength,
+      url
+    };
+    setAssets(prev => [asset, ...prev]);
+    const track: AudioTrackClip = {
+      id: crypto.randomUUID(),
+      assetId,
+      name: label,
+      trackId: lane,
+      startTime: Number(sequenceTime.toFixed(2)),
+      duration: durationSec,
+      volume: lane === "A2" ? 0.55 : 0.85,
+      duckOnSpeech: lane === "A2",
+      muted: false
+    };
+    setMusicTracks(prev => [...prev, track]);
+    setDirty(true);
+    setStatus(`Generated "${label}" (${durationSec}s) on ${lane} at ${formatTimecode(sequenceTime, fps)}.`);
+  }
+
+  function handleTogglePlayheadKeyframe() {
+    if (!selected) return;
+    const elapsed = Number(Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1)).toFixed(2));
+    const existing = (selected.keyframes.points ?? []).find(pt => Math.abs(pt.time - elapsed) < 0.08);
+    if (existing) {
+      handleDeleteKeyframe(existing.id);
+    } else {
+      handleAddKeyframeAtPlayhead("ease-in-out");
     }
   }
 
@@ -2180,6 +2455,8 @@ export function VideoEditor({
         animation: clip.animation,
         mask: clip.mask,
         crop: clip.crop,
+        stabilization: clip.stabilization,
+        cameraTrack: clip.cameraTrack,
         transform: clip.transform,
         chromaKey: clip.chromaKey,
         keyframes: clip.keyframes,
@@ -2201,6 +2478,7 @@ export function VideoEditor({
                 stickers,
                 templateOverlays,
                 canvasBackdrop,
+                cover: projectCover,
                 musicTracks,
                 trackStates: {
                   v1Visible: trackState.v1Visible,
@@ -2248,6 +2526,7 @@ export function VideoEditor({
     stickers,
     templateOverlays,
     canvasBackdrop,
+    projectCover,
     musicTracks,
     trackState,
     versions,
@@ -2310,6 +2589,8 @@ export function VideoEditor({
           animation: c.animation,
           mask: c.mask,
           crop: c.crop,
+          stabilization: c.stabilization,
+          cameraTrack: c.cameraTrack,
           transform: c.transform,
           chromaKey: c.chromaKey,
           keyframes: c.keyframes,
@@ -2999,14 +3280,111 @@ export function VideoEditor({
             onClick={() => void saveTimeline()}
             disabled={saving}
             title="Save Project (Ctrl+S)"
-            className={`inline-flex h-6 items-center gap-1 rounded-[2px] px-2 text-[11px] font-medium cursor-pointer ${
+            className={`inline-flex h-6 items-center gap-1 rounded-[3px] px-2 text-[11px] font-medium cursor-pointer ${
               dirty
-                ? "bg-[#2d8cff] text-white hover:bg-[#4199ff]"
+                ? "border border-[#3f4756] bg-[#242934] text-white hover:bg-[#2c3340]"
                 : "text-[#9c9c9c] hover:bg-[#2a2a2a] hover:text-white"
             }`}
           >
             <Save className="h-3 w-3" />
             <span className="hidden sm:inline">{dirty ? "Save" : "Saved"}</span>
+          </button>
+
+          {/* Top Bar Resolution / UHD Quality Dropdown + Primary Export Button */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setQualityMenuOpen(v => !v)}
+              title="Output resolution & frame rate"
+              className="inline-flex h-6 items-center gap-1 rounded-[3px] border border-[#313744] bg-[#20242c] px-2 font-mono text-[10px] font-medium text-[#e6eaf0] hover:border-[#4b5364] cursor-pointer"
+            >
+              <span>{exportRes === "4k" ? "4K UHD" : exportRes === "1440p" ? "2K QHD" : exportRes.toUpperCase()}</span>
+              <ChevronDown className="h-3 w-3 text-[#98a0ae]" />
+            </button>
+            {qualityMenuOpen && (
+              <div className="absolute right-0 top-8 z-50 w-56 space-y-2.5 rounded-[5px] border border-[#2f3542] bg-[#14171d] p-3 shadow-2xl">
+                <div className="text-[11px] font-semibold text-white">Output Quality</div>
+                <div className="space-y-1">
+                  <div className="text-[10px] text-[#8a92a1]">Resolution</div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {(
+                      [
+                        ["720p", "720p HD"],
+                        ["1080p", "1080p FHD"],
+                        ["1440p", "2K QHD"],
+                        ["4k", "4K UHD"]
+                      ] as const
+                    ).map(([resId, lbl]) => (
+                      <button
+                        key={resId}
+                        type="button"
+                        onClick={() => {
+                          setExportRes(resId);
+                          setDirty(true);
+                        }}
+                        className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
+                          exportRes === resId
+                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                            : "border-[#2a2f39] bg-[#1a1d24] text-[#b8c1d1] hover:text-white"
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-[10px] text-[#8a92a1]">Frame rate</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([24, 30, 60] as const).map(f => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => {
+                          setExportFps(f);
+                          setDirty(true);
+                        }}
+                        className={`rounded-[3px] border py-1 font-mono text-[10px] cursor-pointer ${
+                          exportFps === f
+                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                            : "border-[#2a2f39] bg-[#1a1d24] text-[#b8c1d1] hover:text-white"
+                        }`}
+                      >
+                        {f}fps
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="flex items-center justify-between border-t border-[#252a34] pt-2 text-[11px] text-[#cfd6e3] cursor-pointer">
+                  <span>UHD Detail Sharpen</span>
+                  <input
+                    type="checkbox"
+                    checked={uhdSharpen}
+                    onChange={e => {
+                      const on = e.target.checked;
+                      setUhdSharpen(on);
+                      if (selected) {
+                        updateSelectedClip({
+                          effects: { ...selected.effects, clarity: on ? Math.max(24, selected.effects.clarity ?? 0) : 0 }
+                        });
+                      }
+                    }}
+                    className="accent-[#ed1c2b]"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={clips.length === 0}
+            onClick={() => {
+              setQualityMenuOpen(false);
+              setInspectorTab("deliver");
+            }}
+            className="inline-flex h-6 items-center gap-1 rounded-[3px] bg-[#c91522] px-2.5 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-35 cursor-pointer"
+          >
+            Export
           </button>
         </div>
       </header>
@@ -3505,106 +3883,281 @@ export function VideoEditor({
           {/* CANVA ELEMENTS + CAPCUT CANVAS BACKDROP */}
           {binSection === "canvas" && (
             <div className="flex-1 space-y-3 overflow-y-auto bg-[#181818] p-2.5">
-              <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                  Canvas Backdrop Fill
+              <div className="space-y-2.5">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa2b1]">
+                  Background Canvas
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-4 gap-1 rounded-[3px] border border-[#2a2f39] bg-[#111318] p-0.5 text-[10px]">
                   {(
                     [
-                      { id: "black", label: "Studio Black" },
-                      { id: "blur", label: "Blur Fill" },
-                      { id: "color", label: "Solid Color" },
-                      { id: "gradient", label: "Gradient" },
-                      { id: "photo", label: "Studio Photo" }
+                      { id: "color", label: "Color" },
+                      { id: "image", label: "Image" },
+                      { id: "blur", label: "Blur" },
+                      { id: "brand", label: "Brand" }
                     ] as const
-                  ).map(m => (
+                  ).map(t => (
                     <button
-                      key={m.id}
+                      key={t.id}
                       type="button"
                       onClick={() => {
-                        setCanvasBackdrop(prev => ({ ...prev, mode: m.id }));
-                        setDirty(true);
-                        setStatus(`Canvas backdrop set to ${m.label}`);
+                        setBackdropSubTab(t.id);
+                        if (t.id === "blur") {
+                          setCanvasBackdrop(prev => ({ ...prev, mode: "blur" }));
+                          setDirty(true);
+                        } else if (t.id === "image") {
+                          setCanvasBackdrop(prev => ({ ...prev, mode: "photo" }));
+                          setDirty(true);
+                        }
                       }}
-                      className={`rounded-[2px] border px-2 py-1.5 text-left text-[10.5px] cursor-pointer ${
-                        canvasBackdrop.mode === m.id
-                          ? "border-[#2d8cff] bg-[#1b2938] text-white"
-                          : "border-[#2a2a2a] bg-[#212121] text-[#c4c4c4] hover:border-[#444444]"
+                      className={`rounded-[2px] py-1 font-medium cursor-pointer ${
+                        backdropSubTab === t.id ? "bg-[#c91522] text-white" : "text-[#949cab] hover:text-white"
                       }`}
                     >
-                      {m.label}
+                      {t.label}
                     </button>
                   ))}
                 </div>
-                {canvasBackdrop.mode === "blur" && (
-                  <label className="block space-y-1 pt-1">
-                    <div className="flex justify-between text-[10.5px]">
-                      <span className="text-[#8e8e8e]">Blur Radius</span>
-                      <span className="font-mono text-[#d6d6d6]">{canvasBackdrop.blurAmount}px</span>
+
+                {backdropSubTab === "color" && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {[
+                        { label: "Black", hex: "#090a0d", mode: "black" as const },
+                        { label: "Graphite", hex: "#171a20", mode: "color" as const },
+                        { label: "Slate", hex: "#1e293b", mode: "color" as const },
+                        { label: "Crimson", hex: "#991b1b", mode: "color" as const },
+                        { label: "Ivory", hex: "#f1efe9", mode: "color" as const }
+                      ].map(sw => (
+                        <button
+                          key={sw.label}
+                          type="button"
+                          title={sw.label}
+                          onClick={() => {
+                            setCanvasBackdrop(prev => ({ ...prev, mode: sw.mode, color: sw.hex }));
+                            setDirty(true);
+                            setStatus(`Backdrop color: ${sw.label}`);
+                          }}
+                          className={`h-7 rounded-[3px] border cursor-pointer ${
+                            canvasBackdrop.color === sw.hex && (canvasBackdrop.mode === "color" || canvasBackdrop.mode === "black")
+                              ? "border-[#ed1c2b] ring-1 ring-[#ed1c2b]"
+                              : "border-white/15"
+                          }`}
+                          style={{ backgroundColor: sw.hex }}
+                        />
+                      ))}
                     </div>
-                    <input
-                      type="range"
-                      min={6}
-                      max={34}
-                      value={canvasBackdrop.blurAmount}
-                      onChange={e => {
-                        setCanvasBackdrop(prev => ({ ...prev, blurAmount: Number(e.target.value) }));
-                        setDirty(true);
-                      }}
-                      className="studio-slider w-full"
-                    />
-                  </label>
-                )}
-                {(canvasBackdrop.mode === "color" || canvasBackdrop.mode === "gradient") && (
-                  <div className="flex items-center gap-3 pt-1">
-                    <label className="flex items-center gap-1.5 text-[10.5px] text-[#9c9c9c]">
-                      <span>Primary</span>
-                      <input
-                        type="color"
-                        value={canvasBackdrop.color}
-                        onChange={e => {
-                          setCanvasBackdrop(prev => ({ ...prev, color: e.target.value }));
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCanvasBackdrop(prev => ({ ...prev, mode: "color" }));
                           setDirty(true);
                         }}
-                        className="h-6 w-8 cursor-pointer border-0 bg-transparent"
-                      />
-                    </label>
-                    {canvasBackdrop.mode === "gradient" && (
-                      <label className="flex items-center gap-1.5 text-[10.5px] text-[#9c9c9c]">
-                        <span>End</span>
+                        className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
+                          canvasBackdrop.mode === "color"
+                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                            : "border-[#2a2f39] bg-[#1c1f26] text-[#b4bcc9]"
+                        }`}
+                      >
+                        Solid Fill
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCanvasBackdrop(prev => ({ ...prev, mode: "gradient" }));
+                          setDirty(true);
+                        }}
+                        className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
+                          canvasBackdrop.mode === "gradient"
+                            ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                            : "border-[#2a2f39] bg-[#1c1f26] text-[#b4bcc9]"
+                        }`}
+                      >
+                        Studio Gradient
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-3 pt-0.5">
+                      <label className="flex items-center gap-1.5 text-[10px] text-[#9ea6b4]">
+                        <span>Primary</span>
                         <input
                           type="color"
-                          value={canvasBackdrop.gradientEnd}
+                          value={canvasBackdrop.color}
                           onChange={e => {
-                            setCanvasBackdrop(prev => ({ ...prev, gradientEnd: e.target.value }));
+                            setCanvasBackdrop(prev => ({
+                              ...prev,
+                              mode: prev.mode === "gradient" ? "gradient" : "color",
+                              color: e.target.value
+                            }));
                             setDirty(true);
                           }}
                           className="h-6 w-8 cursor-pointer border-0 bg-transparent"
                         />
                       </label>
-                    )}
+                      {canvasBackdrop.mode === "gradient" && (
+                        <label className="flex items-center gap-1.5 text-[10px] text-[#9ea6b4]">
+                          <span>End</span>
+                          <input
+                            type="color"
+                            value={canvasBackdrop.gradientEnd}
+                            onChange={e => {
+                              setCanvasBackdrop(prev => ({ ...prev, gradientEnd: e.target.value }));
+                              setDirty(true);
+                            }}
+                            className="h-6 w-8 cursor-pointer border-0 bg-transparent"
+                          />
+                        </label>
+                      )}
+                    </div>
                   </div>
                 )}
-                {canvasBackdrop.mode === "photo" && (
-                  <div className="grid grid-cols-2 gap-1 pt-1">
-                    {STUDIO_TEMPLATE_PHOTOS.map(photo => (
-                      <button
-                        key={photo.id}
-                        type="button"
-                        onClick={() => {
-                          setCanvasBackdrop(prev => ({ ...prev, mode: "photo", photoUrl: photo.src }));
+
+                {backdropSubTab === "image" && (
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => customBackdropInputRef.current?.click()}
+                      className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#343b48] bg-[#1d2129] text-[11px] font-medium text-white hover:border-[#555e70] cursor-pointer"
+                    >
+                      <UploadCloud className="h-3.5 w-3.5" /> Upload Custom Image
+                    </button>
+                    <input
+                      ref={customBackdropInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={e => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            setCanvasBackdrop(prev => ({ ...prev, mode: "photo", photoUrl: reader.result as string }));
+                            setDirty(true);
+                            setStatus(`Custom background applied: ${f.name}`);
+                          }
+                        };
+                        reader.readAsDataURL(f);
+                      }}
+                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {STUDIO_TEMPLATE_PHOTOS.map(photo => (
+                        <button
+                          key={photo.id}
+                          type="button"
+                          onClick={() => {
+                            setCanvasBackdrop(prev => ({ ...prev, mode: "photo", photoUrl: photo.src }));
+                            setDirty(true);
+                            setStatus(`Backdrop image: ${photo.name}`);
+                          }}
+                          className={`overflow-hidden rounded-[3px] border cursor-pointer ${
+                            canvasBackdrop.mode === "photo" && canvasBackdrop.photoUrl === photo.src
+                              ? "border-[#ed1c2b]"
+                              : "border-[#2c313c]"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={photo.src} alt={photo.name} className="h-11 w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {backdropSubTab === "blur" && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          ["Subtle", 8],
+                          ["Soft", 14],
+                          ["Medium", 22],
+                          ["Heavy", 32]
+                        ] as const
+                      ).map(([lbl, amt]) => (
+                        <button
+                          key={lbl}
+                          type="button"
+                          onClick={() => {
+                            setCanvasBackdrop(prev => ({ ...prev, mode: "blur", blurAmount: amt }));
+                            setDirty(true);
+                            setStatus(`Blur background: ${lbl} (${amt}px)`);
+                          }}
+                          className={`rounded-[3px] border py-1.5 text-[10px] font-medium cursor-pointer ${
+                            canvasBackdrop.mode === "blur" && canvasBackdrop.blurAmount === amt
+                              ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                              : "border-[#2a2f39] bg-[#1c1f26] text-[#b4bcc9] hover:text-white"
+                          }`}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="block space-y-1">
+                      <div className="flex justify-between text-[10px]">
+                        <span className="text-[#949cab]">Blur Intensity</span>
+                        <span className="font-mono text-[#e8ecf2]">{canvasBackdrop.blurAmount}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={6}
+                        max={34}
+                        value={canvasBackdrop.blurAmount}
+                        onChange={e => {
+                          setCanvasBackdrop(prev => ({ ...prev, mode: "blur", blurAmount: Number(e.target.value) }));
                           setDirty(true);
-                          setStatus(`Backdrop photo: ${photo.name}`);
                         }}
-                        className={`overflow-hidden rounded-[2px] border cursor-pointer ${
-                          canvasBackdrop.photoUrl === photo.src ? "border-[#ed1c2b]" : "border-[#2f2f2f]"
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={photo.src} alt={photo.name} className="h-10 w-full object-cover" />
-                      </button>
-                    ))}
+                        className="studio-slider w-full"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {backdropSubTab === "brand" && (
+                  <div className="space-y-2">
+                    <div className="text-[10px] text-[#8a92a1]">
+                      Apply saved DRIX Brand Library identities or studio palettes as video backdrops.
+                    </div>
+                    <div className="space-y-1.5">
+                      {[
+                        ...brandKits.map(kit => ({
+                          id: kit.id,
+                          name: kit.name,
+                          start: kit.surfaceColor,
+                          end: kit.accentColor,
+                          sub: "Saved Brand Kit"
+                        })),
+                        { id: "drix-obsidian", name: "DRIX Broadcast Matte", start: "#090a0d", end: "#22262e", sub: "Studio Palette" },
+                        { id: "drix-crimson", name: "DRIX On-Air Crimson", start: "#14171d", end: "#5c1118", sub: "Studio Palette" },
+                        { id: "drix-slate", name: "DRIX Newsroom Slate", start: "#0f172a", end: "#1e293b", sub: "Studio Palette" },
+                        { id: "drix-editorial", name: "DRIX Editorial Stone", start: "#1c1917", end: "#44403c", sub: "Studio Palette" }
+                      ].map(bg => (
+                        <button
+                          key={bg.id}
+                          type="button"
+                          onClick={() => {
+                            setCanvasBackdrop(prev => ({
+                              ...prev,
+                              mode: "gradient",
+                              color: bg.start,
+                              gradientEnd: bg.end
+                            }));
+                            setDirty(true);
+                            setStatus(`Applied brand background "${bg.name}"`);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-[3px] border border-[#2a2f39] bg-[#1c1f26] p-1.5 text-left hover:border-[#ed1c2b] cursor-pointer"
+                        >
+                          <span
+                            className="h-7 w-10 shrink-0 rounded-[2px] border border-white/15"
+                            style={{ background: `linear-gradient(135deg, ${bg.start}, ${bg.end})` }}
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-medium text-white">{bg.name}</div>
+                            <div className="text-[10px] text-[#828a99]">{bg.sub}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -3900,9 +4453,12 @@ export function VideoEditor({
                   const an = evaluateClipAnimationState(selected.animation, elapsedInClip, clipLen);
                   const mot = evaluateEffectMotion(selected.effects.motion, elapsedInClip);
                   const kfEval = evaluateKeyframeTrack(selected.keyframes, selected.transform, elapsedInClip, clipLen);
-                  const sc = kfEval.scale * tr.scale * an.scale * mot.scale;
-                  const tx = kfEval.x + tr.translateXPct + an.translateXPct + mot.dxPct;
-                  const ty = kfEval.y + tr.translateYPct + an.translateYPct + mot.dyPct;
+                  const stabEval = evaluateStabilizationOffset(selected.stabilization, elapsedInClip);
+                  const trackEval = evaluateCameraTrackAtTime(selected.cameraTrack, elapsedInClip);
+                  const lockCam = selected.cameraTrack?.mode === "lock-camera" && trackEval ? trackEval : null;
+                  const sc = kfEval.scale * tr.scale * an.scale * mot.scale * stabEval.scale * (lockCam ? lockCam.lockScale : 1);
+                  const tx = kfEval.x + tr.translateXPct + an.translateXPct + mot.dxPct + stabEval.dxPct + (lockCam ? lockCam.lockDxPct : 0);
+                  const ty = kfEval.y + tr.translateYPct + an.translateYPct + mot.dyPct + stabEval.dyPct + (lockCam ? lockCam.lockDyPct : 0);
                   const rot = kfEval.rotation + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
                   const isVis =
                     sequenceTime >= selected.startTime &&
@@ -4062,12 +4618,104 @@ export function VideoEditor({
                 accent={canvasBackdrop.color}
               />
 
-              {/* Interactive Canva / CapCut Direct-Manipulation Canvas (Templates, Text, Shapes & V2 Logo) */}
+              {/* Direct Stage Video Pan & Corner Resize Mode */}
+              {selected && directResizeMode && (
+                <div
+                  onPointerDown={e => {
+                    e.stopPropagation();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    stageDragRef.current = {
+                      mode: "move",
+                      startX: e.clientX,
+                      startY: e.clientY,
+                      origX: selected.transform.x,
+                      origY: selected.transform.y,
+                      origScale: selected.transform.scale
+                    };
+                  }}
+                  onPointerMove={e => {
+                    const drag = stageDragRef.current;
+                    if (!drag) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    if (drag.mode === "move") {
+                      const dxPct = ((e.clientX - drag.startX) / Math.max(1, rect.width)) * 100;
+                      const dyPct = ((e.clientY - drag.startY) / Math.max(1, rect.height)) * 100;
+                      updateSelectedClip({
+                        transform: {
+                          ...selected.transform,
+                          x: Number(Math.max(-50, Math.min(50, drag.origX + dxPct)).toFixed(1)),
+                          y: Number(Math.max(-50, Math.min(50, drag.origY + dyPct)).toFixed(1))
+                        }
+                      });
+                    } else {
+                      const delta = ((e.clientX - drag.startX) + (e.clientY - drag.startY)) * 0.45;
+                      updateSelectedClip({
+                        transform: {
+                          ...selected.transform,
+                          scale: Math.round(Math.max(30, Math.min(240, drag.origScale + delta)))
+                        }
+                      });
+                    }
+                  }}
+                  onPointerUp={() => {
+                    stageDragRef.current = null;
+                  }}
+                  onWheel={e => {
+                    e.preventDefault();
+                    const step = e.deltaY < 0 ? 4 : -4;
+                    updateSelectedClip({
+                      transform: {
+                        ...selected.transform,
+                        scale: Math.round(Math.max(30, Math.min(240, selected.transform.scale + step)))
+                      }
+                    });
+                  }}
+                  className="absolute inset-0 z-25 cursor-move border border-[#ed1c2b]/80"
+                >
+                  <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-[3px] bg-black/75 px-2 py-0.5 text-[10px] font-medium text-[#e6eaf0]">
+                    Drag to position · Scroll or pull corner to resize (<span className="font-mono">{selected.transform.scale}%</span>)
+                  </div>
+                  <div
+                    onPointerDown={e => {
+                      e.stopPropagation();
+                      e.currentTarget.parentElement?.setPointerCapture(e.pointerId);
+                      stageDragRef.current = {
+                        mode: "scale",
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        origX: selected.transform.x,
+                        origY: selected.transform.y,
+                        origScale: selected.transform.scale
+                      };
+                    }}
+                    title="Drag corner to resize video"
+                    className="absolute bottom-2 right-2 h-4 w-4 cursor-nwse-resize rounded-[2px] border-2 border-white bg-[#ed1c2b] shadow"
+                  />
+                </div>
+              )}
+
+              {/* Interactive Direct-Manipulation Canvas (Templates, Text, Shapes & Overlays) */}
               <CanvasStageOverlay
                 sequenceTime={sequenceTime}
-                textLayers={textLayers}
+                textLayers={(() => {
+                  if (!selected?.cameraTrack?.enabled || selected.cameraTrack.mode !== "attach-overlay" || selected.cameraTrack.attachedItemKind !== "text") {
+                    return textLayers;
+                  }
+                  const el = Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1));
+                  const trk = evaluateCameraTrackAtTime(selected.cameraTrack, el);
+                  if (!trk) return textLayers;
+                  return textLayers.map(t => (t.id === selected.cameraTrack?.attachedItemId ? { ...t, x: trk.x, y: trk.y } : t));
+                })()}
                 canvasShapes={canvasShapes}
-                stickers={stickers}
+                stickers={(() => {
+                  if (!selected?.cameraTrack?.enabled || selected.cameraTrack.mode !== "attach-overlay" || selected.cameraTrack.attachedItemKind !== "sticker") {
+                    return stickers;
+                  }
+                  const el = Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1));
+                  const trk = evaluateCameraTrackAtTime(selected.cameraTrack, el);
+                  if (!trk) return stickers;
+                  return stickers.map(st => (st.id === selected.cameraTrack?.attachedItemId ? { ...st, x: trk.x, y: trk.y } : st));
+                })()}
                 templateOverlays={templateOverlays}
                 activeOverlay={activeOverlay}
                 activeOverlayUrl={activeOverlayAsset?.url ?? null}
@@ -4413,6 +5061,32 @@ export function VideoEditor({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
+                  onClick={handleTogglePlayheadKeyframe}
+                  disabled={!selected}
+                  title="Stamp / Remove Keyframe at Playhead"
+                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] disabled:opacity-30 cursor-pointer ${
+                    selected && (selected.keyframes.points ?? []).some(pt => Math.abs(pt.time - Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1))) < 0.08)
+                      ? "bg-[#2a171b] text-[#ed1c2b]"
+                      : "text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white"
+                  }`}
+                >
+                  <Diamond className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectResizeMode(v => !v)}
+                  disabled={!selected}
+                  title="Direct Video Resize & Pan on Stage"
+                  className={`flex h-6 w-6 items-center justify-center rounded-[2px] disabled:opacity-30 cursor-pointer ${
+                    directResizeMode
+                      ? "bg-[#2a171b] text-[#ed1c2b]"
+                      : "text-[#b4b4b4] hover:bg-[#2a2a2a] hover:text-white"
+                  }`}
+                >
+                  <Move className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={exportCurrentFrame}
                   disabled={!selected}
                   title="Export Frame (PNG Snapshot)"
@@ -4430,6 +5104,109 @@ export function VideoEditor({
                   {masterMuted ? <VolumeX className="h-3.5 w-3.5 text-[#ef4444]" /> : <Volume2 className="h-3.5 w-3.5" />}
                 </button>
               </div>
+            </div>
+
+            {/* Row 4: Quick Studio Feature Tool Strip */}
+            <div className="mt-1.5 flex items-center gap-1 overflow-x-auto border-t border-[#262a33] pt-1.5">
+              {(
+                [
+                  {
+                    id: "transform",
+                    label: "Transform",
+                    icon: Crop,
+                    active: directResizeMode,
+                    onClick: () => {
+                      setDirectResizeMode(v => !v);
+                      setInspectorTab("video");
+                    }
+                  },
+                  {
+                    id: "reframe",
+                    label: "Auto Reframe",
+                    icon: Maximize2,
+                    active: false,
+                    onClick: () => handleAutoReframe(aspectRatio === "9:16" ? "16:9" : "9:16")
+                  },
+                  {
+                    id: "stabilize",
+                    label: "Stabilize",
+                    icon: Activity,
+                    active: Boolean(selected?.stabilization?.enabled),
+                    onClick: () => setStabTrackModal("stabilize")
+                  },
+                  {
+                    id: "track",
+                    label: "Camera Track",
+                    icon: Crosshair,
+                    active: Boolean(selected?.cameraTrack?.enabled),
+                    onClick: () => setStabTrackModal("track")
+                  },
+                  {
+                    id: "captions",
+                    label: "Auto Captions",
+                    icon: Captions,
+                    active: autoCaptionsOpen,
+                    onClick: () => setAutoCaptionsOpen(true)
+                  },
+                  {
+                    id: "background",
+                    label: "Background",
+                    icon: Palette,
+                    active: binSection === "canvas",
+                    onClick: () => setBinSection("canvas")
+                  },
+                  {
+                    id: "blur-bg",
+                    label: "Blur Fill",
+                    icon: Droplets,
+                    active: canvasBackdrop.mode === "blur",
+                    onClick: () => {
+                      setBinSection("canvas");
+                      setBackdropSubTab("blur");
+                      setCanvasBackdrop(prev => ({ ...prev, mode: "blur" }));
+                      setDirty(true);
+                    }
+                  },
+                  {
+                    id: "audiogen",
+                    label: "Audio Gen",
+                    icon: AudioWaveform,
+                    active: audioGenOpen,
+                    onClick: () => setAudioGenOpen(true)
+                  },
+                  {
+                    id: "cover",
+                    label: "Cover",
+                    icon: ImageIcon,
+                    active: Boolean(projectCover?.dataUrl),
+                    onClick: () => setCoverModalOpen(true)
+                  },
+                  {
+                    id: "clipper",
+                    label: analyzingAudio ? "Clipping…" : "Smart Clipper",
+                    icon: Scissors,
+                    active: false,
+                    onClick: () => void handleSmartClipper()
+                  }
+                ] as const
+              ).map(tool => {
+                const Icon = tool.icon;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    onClick={tool.onClick}
+                    className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 text-[10px] font-medium cursor-pointer ${
+                      tool.active
+                        ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                        : "border-[#2a2f39] bg-[#1a1d24] text-[#c5ccd8] hover:border-[#464e5e] hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-3 w-3 shrink-0" />
+                    <span>{tool.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -5915,10 +6692,10 @@ export function VideoEditor({
                   <button
                     type="button"
                     disabled={!selected || transcribing}
-                    onClick={() => void runCloudTranscribe()}
-                    className="rounded-md border border-[#3b4559] bg-[#262d3a] py-1.5 text-[11px] font-medium text-white hover:border-[#555555] disabled:opacity-40 cursor-pointer"
+                    onClick={() => setAutoCaptionsOpen(true)}
+                    className="rounded-[3px] bg-[#c91522] py-1.5 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
                   >
-                    {transcribing ? "Transcribing…" : "Auto-transcribe"}
+                    {transcribing ? "Transcribing…" : "Auto Captions Studio"}
                   </button>
                   <button
                     type="button"
@@ -6168,7 +6945,7 @@ export function VideoEditor({
                   reduceNoise={Boolean(selected?.audio.reduceNoise)}
                   normalizeLoudness={Boolean(selected?.audio.normalizeLoudness)}
                   onAutoViralEdit={handleAutoViralEdit}
-                  onAutoCaptions={() => void runCloudTranscribe()}
+                  onAutoCaptions={() => setAutoCaptionsOpen(true)}
                   onSplitViralCaptions={handleSplitViralCaptions}
                   onAutoBeatDetect={() => void handleAutoBeatDetect()}
                   onAutoCutToBeats={handleAutoCutToBeats}
@@ -6966,19 +7743,56 @@ export function VideoEditor({
                 </div>
               </div>
 
-              {/* V1 Primary Header with Dual Blue Source-Patching Badges (68px) */}
-              <div className="flex h-[68px] items-center justify-between border-b-2 border-[#333333] px-1.5">
-                <div className="flex items-center gap-1">
-                  <span className="flex h-7 w-6 items-center justify-center rounded-[1px] bg-[#1e74b8] font-mono text-[9.5px] font-semibold text-white">
+              {/* V1 Primary Header with Mute, Smart Clipper, & Cover Quick Controls (68px) */}
+              <div className="flex h-[68px] flex-col justify-between border-b-2 border-[#333333] px-1.5 py-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="flex h-5 items-center rounded-[2px] bg-[#c91522] px-1.5 font-mono text-[9.5px] font-semibold text-white">
                     V1
                   </span>
-                  <span className="flex h-7 w-6 items-center justify-center rounded-[1px] bg-[#1e74b8] font-mono text-[9.5px] font-semibold text-white">
-                    V1
-                  </span>
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => setTrackState(s => ({ ...s, v1Locked: !s.v1Locked }))} title="Lock V1" className="text-[#8e8e8e] hover:text-white cursor-pointer">{trackState.v1Locked ? <Lock className="h-3 w-3 text-[#ed1c2b]" /> : <Unlock className="h-3 w-3" />}</button>
+                    <button type="button" onClick={() => setTrackState(s => ({ ...s, v1Visible: !s.v1Visible }))} title="Hide V1" className="text-[#8e8e8e] hover:text-white cursor-pointer">{trackState.v1Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ef4444]" />}</button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 pr-0.5">
-                  <button type="button" onClick={() => setTrackState(s => ({ ...s, v1Locked: !s.v1Locked }))} className="text-[#8e8e8e] hover:text-white cursor-pointer">{trackState.v1Locked ? <Lock className="h-3 w-3 text-[#3b9bff]" /> : <Unlock className="h-3 w-3" />}</button>
-                  <button type="button" onClick={() => setTrackState(s => ({ ...s, v1Visible: !s.v1Visible }))} className="text-[#8e8e8e] hover:text-white cursor-pointer">{trackState.v1Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ef4444]" />}</button>
+                <div className="grid grid-cols-3 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setTrackState(s => ({ ...s, a1Muted: !s.a1Muted }))}
+                    title="Mute Clip Audio"
+                    className={`flex h-6 flex-col items-center justify-center rounded-[2px] border text-[8.5px] cursor-pointer ${
+                      trackState.a1Muted
+                        ? "border-[#ed1c2b] bg-[#29171b] text-white"
+                        : "border-[#2e333d] bg-[#1a1d24] text-[#b4bccb] hover:text-white"
+                    }`}
+                  >
+                    {trackState.a1Muted ? <VolumeX className="h-2.5 w-2.5" /> : <Volume2 className="h-2.5 w-2.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selected || analyzingAudio}
+                    onClick={() => void handleSmartClipper()}
+                    title="Smart Clipper (Auto trim pauses)"
+                    className="flex h-6 flex-col items-center justify-center rounded-[2px] border border-[#2e333d] bg-[#1a1d24] text-[8.5px] text-[#b4bccb] hover:border-[#ed1c2b] hover:text-white disabled:opacity-35 cursor-pointer"
+                  >
+                    <Scissors className="h-2.5 w-2.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCoverModalOpen(true)}
+                    title="Set Video Cover / Thumbnail"
+                    className={`flex h-6 items-center justify-center overflow-hidden rounded-[2px] border text-[8.5px] cursor-pointer ${
+                      projectCover?.dataUrl
+                        ? "border-[#ed1c2b]"
+                        : "border-[#2e333d] bg-[#1a1d24] text-[#b4bccb] hover:border-[#ed1c2b] hover:text-white"
+                    }`}
+                  >
+                    {projectCover?.dataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={projectCover.dataUrl} alt="Cover" className="h-full w-full object-cover" />
+                    ) : (
+                      <ImageIcon className="h-2.5 w-2.5" />
+                    )}
+                  </button>
                 </div>
               </div>
 
@@ -7457,6 +8271,60 @@ export function VideoEditor({
           </div>
         </div>
       </section>
+
+      {/* DRIX STUDIO Interactive Feature Modals */}
+      <AutoCaptionsStudioModal
+        open={autoCaptionsOpen}
+        onClose={() => setAutoCaptionsOpen(false)}
+        transcribing={transcribing}
+        hasVideoClip={Boolean(selected)}
+        hasVoiceoverTrack={musicTracks.length > 0}
+        currentPreset={captionStyle.preset}
+        onGenerate={opts => void runCloudTranscribe(opts)}
+      />
+
+      <CoverThumbnailModal
+        open={coverModalOpen}
+        onClose={() => setCoverModalOpen(false)}
+        videoUrl={selected?.url}
+        durationSec={selected ? (selected.duration || selected.trimEnd || 10) : sequenceDuration || 10}
+        initialCover={projectCover}
+        onSaveCover={nextCover => {
+          setProjectCover(nextCover);
+          setDirty(true);
+          setStatus("Saved project cover thumbnail.");
+        }}
+      />
+
+      <StabilizeTrackModal
+        open={stabTrackModal !== null}
+        initialTab={stabTrackModal ?? "stabilize"}
+        onClose={() => setStabTrackModal(null)}
+        hasSelected={Boolean(selected)}
+        clipName={selected?.name}
+        stabilization={selected?.stabilization}
+        cameraTrack={selected?.cameraTrack}
+        textLayers={textLayers}
+        stickers={stickers}
+        busy={stabTrackBusy}
+        progressPct={stabTrackProgress}
+        onRunStabilize={strength => void handleRunStabilize(strength)}
+        onClearStabilize={() => {
+          updateSelectedClip({ stabilization: { enabled: false, strength: "off", zoomScale: 1, maxShakePx: 0, samples: [] } });
+          setStatus("Cleared optical stabilization.");
+        }}
+        onRunCameraTrack={opts => void handleRunCameraTrack(opts)}
+        onClearCameraTrack={() => {
+          updateSelectedClip({ cameraTrack: undefined });
+          setStatus("Cleared camera tracking.");
+        }}
+      />
+
+      <StudioAudioGeneratorModal
+        open={audioGenOpen}
+        onClose={() => setAudioGenOpen(false)}
+        onInsertTrack={handleInsertGeneratedAudio}
+      />
     </div>
   );
 }

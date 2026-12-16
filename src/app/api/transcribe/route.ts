@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Sign in to transcribe media." }, { status: 401 });
   }
 
-  let body: { projectId?: string; assetId?: string };
+  let body: { projectId?: string; assetId?: string; language?: string };
   try {
     body = await request.json();
   } catch {
@@ -32,6 +32,10 @@ export async function POST(request: Request) {
 
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
   const assetId = typeof body.assetId === "string" ? body.assetId : "";
+  const language =
+    typeof body.language === "string" && /^[a-z]{2}$/i.test(body.language.trim())
+      ? body.language.trim().toLowerCase()
+      : "";
   if (!projectId || !assetId) {
     return NextResponse.json({ error: "projectId and assetId are required." }, { status: 400 });
   }
@@ -113,6 +117,9 @@ export async function POST(request: Request) {
     form.append("model", process.env.GROQ_TRANSCRIPTION_MODEL || "whisper-large-v3-turbo");
     form.append("response_format", "verbose_json");
     form.append("timestamp_granularities[]", "segment");
+    if (language) {
+      form.append("language", language);
+    }
 
     const groqRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
       method: "POST",
@@ -128,13 +135,13 @@ export async function POST(request: Request) {
       segments?: Array<{ start: number; end: number; text: string }>;
     };
     const captions: Utterance[] = (groqJson.segments ?? []).map((segment, i) => ({
-      id: `groq-${i}-${Date.now()}`,
+      id: `drix-cap-${i}-${Date.now()}`,
       start: Number(segment.start.toFixed(2)),
       end: Number(segment.end.toFixed(2)),
       speaker: "Speaker",
       text: segment.text.trim()
     }));
-    return NextResponse.json({ provider: "groq", model: process.env.GROQ_TRANSCRIPTION_MODEL || "whisper-large-v3-turbo", captions });
+    return NextResponse.json({ provider: "DRIX STUDIO Speech-to-Text", captions });
   } catch (err) {
     await releaseReservation();
     return NextResponse.json(

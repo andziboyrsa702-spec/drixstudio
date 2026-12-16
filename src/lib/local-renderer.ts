@@ -8,12 +8,14 @@ import {
   type CaptionStylePreset,
   type ClipAnimation,
   type ClipAudioSettings,
+  type ClipCameraTrack,
   type ClipChromaKey,
   type ClipColorGrade,
   type ClipCrop,
   type ClipEffects,
   type ClipKeyframes,
   type ClipMask,
+  type ClipStabilization,
   type ClipTransform,
   type OverlayLayer,
   type SpeedCurvePreset,
@@ -31,9 +33,11 @@ import {
   applyCanvasMaskPath,
   connectVoiceEffectChain,
   drawStickerIconToCanvas,
+  evaluateCameraTrackAtTime,
   evaluateClipAnimationState,
   evaluateEffectMotion,
   evaluateKeyframeTrack,
+  evaluateStabilizationOffset,
   evaluateStickerAnimation,
   evaluateTransitionState,
   getActiveCaptionWordIndex,
@@ -52,6 +56,8 @@ export type RenderableClip = {
   animation?: ClipAnimation;
   mask?: ClipMask;
   crop?: ClipCrop;
+  stabilization?: ClipStabilization;
+  cameraTrack?: ClipCameraTrack;
   transform: ClipTransform;
   chromaKey?: ClipChromaKey;
   keyframes?: ClipKeyframes;
@@ -305,11 +311,22 @@ export async function renderSequenceLocally(
       }
 
       const kfEval = evaluateKeyframeTrack(activeClip.keyframes, activeClip.transform, elapsedInClip, clipOutLen);
-      const userScale = (kfEval.scale / 100) * tr.scale * an.scale * mot.scale;
+      const stabEval = evaluateStabilizationOffset(activeClip.stabilization, elapsedInClip);
+      const trackEval = evaluateCameraTrackAtTime(activeClip.cameraTrack, elapsedInClip);
+      const lockCamera = activeClip.cameraTrack?.mode === "lock-camera" && trackEval ? trackEval : null;
+      const userScale =
+        (kfEval.scale / 100) *
+        tr.scale *
+        an.scale *
+        mot.scale *
+        stabEval.scale *
+        (lockCamera ? lockCamera.lockScale : 1);
       const drawW = vw * baseScale * userScale;
       const drawH = vh * baseScale * userScale;
-      const totalOffsetX = ((kfEval.x + tr.translateXPct + an.translateXPct + mot.dxPct) / 100) * width;
-      const totalOffsetY = ((kfEval.y + tr.translateYPct + an.translateYPct + mot.dyPct) / 100) * height;
+      const totalOffsetX =
+        ((kfEval.x + tr.translateXPct + an.translateXPct + mot.dxPct + stabEval.dxPct + (lockCamera ? lockCamera.lockDxPct : 0)) / 100) * width;
+      const totalOffsetY =
+        ((kfEval.y + tr.translateYPct + an.translateYPct + mot.dyPct + stabEval.dyPct + (lockCamera ? lockCamera.lockDyPct : 0)) / 100) * height;
       const totalRotation = kfEval.rotation + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
 
       const fadeAlpha = Math.max(
@@ -534,7 +551,13 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    // Rich Animated Text Layers (112 Canva Fonts + 12 Text Effects!)
+    const elapsedForTrack = Math.max(0, (videoEl.currentTime - activeClip.trimStart) / (activeClip.speed || 1));
+    const attachedTrack =
+      activeClip.cameraTrack?.enabled && activeClip.cameraTrack.mode === "attach-overlay"
+        ? evaluateCameraTrackAtTime(activeClip.cameraTrack, elapsedForTrack)
+        : null;
+
+    // Rich Animated Text Layers (112 Studio Fonts + 12 Text Effects!)
     for (const layer of textLayers) {
       if (currentSeqSec < layer.startTime || currentSeqSec > layer.endTime) continue;
       ctx.save();
@@ -552,8 +575,12 @@ export async function renderSequenceLocally(
         animScale = 0.72 + 0.28 * Math.min(1, animP * 1.15);
       }
 
-      const cx = (width * layer.x) / 100;
-      const cy = (height * layer.y) / 100 + yShift;
+      const pinnedText =
+        attachedTrack &&
+        activeClip.cameraTrack?.attachedItemKind === "text" &&
+        activeClip.cameraTrack?.attachedItemId === layer.id;
+      const cx = (width * (pinnedText ? attachedTrack.x : layer.x)) / 100;
+      const cy = (height * (pinnedText ? attachedTrack.y : layer.y)) / 100 + yShift;
       const pxSize = Math.round(((layer.fontSize || 28) * (layer.scale || 100)) / 100 * (width / 720));
       const labelText = layer.uppercase ? layer.text.toUpperCase() : layer.text;
 
@@ -594,8 +621,12 @@ export async function renderSequenceLocally(
     for (const stk of stickers) {
       if (currentSeqSec < stk.startTime || currentSeqSec > stk.endTime) continue;
       const anim = evaluateStickerAnimation(stk.animation, Math.max(0, currentSeqSec - stk.startTime));
-      const sx = (width * stk.x) / 100;
-      const sy = (height * stk.y) / 100 + anim.dyPx * (height / 720);
+      const pinnedStk =
+        attachedTrack &&
+        activeClip.cameraTrack?.attachedItemKind === "sticker" &&
+        activeClip.cameraTrack?.attachedItemId === stk.id;
+      const sx = (width * (pinnedStk ? attachedTrack.x : stk.x)) / 100;
+      const sy = (height * (pinnedStk ? attachedTrack.y : stk.y)) / 100 + anim.dyPx * (height / 720);
       const scale = ((stk.scale || 100) / 100) * anim.scale * (width / 720);
       const iconKind = resolveStickerIconKind(stk.stickerId, stk.iconKind);
       const fg = stk.textColor || "#ffffff";

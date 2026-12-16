@@ -9,23 +9,28 @@
 
 import type {
   BlendMode,
+  CameraTrackPoint,
   CaptionCue,
   CaptionStylePreset,
   ClipAnimation,
   ClipAnimationCombo,
   ClipAnimationIn,
   ClipAnimationOut,
+  ClipCameraTrack,
   ClipColorGrade,
   ClipCrop,
   ClipEffectMotion,
   ClipEffects,
   ClipKeyframes,
   ClipMask,
+  ClipStabilization,
   ClipTransform,
   KeyframeEasing,
   KeyframePoint,
   MaskShapeKind,
   SpeedCurvePreset,
+  StabilizationSample,
+  StabilizationStrength,
   StickerIconKind,
   StickerLayer,
   TransitionKind,
@@ -1595,4 +1600,491 @@ export function sampleSpeedCurvePoints(preset: SpeedCurvePreset, steps = 28): Ar
     out.push({ x: Number((t * 100).toFixed(1)), y: Number((normY * 100).toFixed(1)), rate });
   }
   return out;
+}
+
+// ── 13. SPOKEN LANGUAGES & FILLER-WORD CLEANUP FOR AUTO CAPTIONS ───────────
+export const CAPTION_LANGUAGES: Array<{ code: string; label: string }> = [
+  { code: "auto", label: "Auto detect" },
+  { code: "en", label: "English" },
+  { code: "zu", label: "isiZulu" },
+  { code: "xh", label: "isiXhosa" },
+  { code: "af", label: "Afrikaans" },
+  { code: "st", label: "Sesotho" },
+  { code: "fr", label: "French" },
+  { code: "es", label: "Spanish" },
+  { code: "pt", label: "Portuguese" },
+  { code: "sw", label: "Swahili" },
+  { code: "ar", label: "Arabic" },
+  { code: "hi", label: "Hindi" },
+  { code: "zh", label: "Mandarin Chinese" },
+  { code: "de", label: "German" },
+  { code: "ja", label: "Japanese" }
+];
+
+/** Removes common verbal filler words ("um", "uh", "erm", "ah") while preserving cue timing. */
+export function cleanCaptionFillerWords(cues: CaptionCue[]): CaptionCue[] {
+  const fillerRe = /\b(um+|uh+|erm+|ah+|hmm+)\b[,.!?]*/gi;
+  return cues
+    .map(cue => {
+      const cleaned = cue.text
+        .replace(fillerRe, " ")
+        .replace(/\s{2,}/g, " ")
+        .replace(/^\s*[,;:\-]+\s*/, "")
+        .trim();
+      return { ...cue, text: cleaned };
+    })
+    .filter(cue => cue.text.length > 0);
+}
+
+// ── 14. OPTICAL VIDEO STABILIZATION ENGINE (CLIENT-SIDE FRAME ANALYSIS) ────
+export type SampledVideoFrame = {
+  time: number;
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
+};
+
+function computeLuminanceProjections(rgba: Uint8ClampedArray, w: number, h: number) {
+  const rowMean = new Float32Array(h);
+  const colMean = new Float32Array(w);
+  for (let y = 0; y < h; y++) {
+    let rSum = 0;
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      const idx = (rowOff + x) * 4;
+      const lum = 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
+      rSum += lum;
+      colMean[x] += lum;
+    }
+    rowMean[y] = rSum / Math.max(1, w);
+  }
+  for (let x = 0; x < w; x++) colMean[x] /= Math.max(1, h);
+  return { rowMean, colMean };
+}
+
+function estimateShift1D(prev: Float32Array, curr: Float32Array, maxShift: number): number {
+  const n = Math.min(prev.length, curr.length);
+  const margin = Math.min(maxShift, Math.floor(n / 4));
+  let bestShift = 0;
+  let bestErr = Number.POSITIVE_INFINITY;
+  for (let s = -margin; s <= margin; s++) {
+    let err = 0;
+    let count = 0;
+    for (let i = margin; i < n - margin; i++) {
+      const diff = curr[i + s] - prev[i];
+      err += diff * diff;
+      count++;
+    }
+    const mse = count > 0 ? err / count : Number.POSITIVE_INFINITY;
+    if (mse < bestErr) {
+      bestErr = mse;
+      bestShift = s;
+    }
+  }
+  return bestShift;
+}
+
+/**
+ * Estimates frame-to-frame camera shake via 1D integral projection correlation,
+ * computes a Gaussian-smoothed camera path, and outputs inverse counter-shake offsets.
+ */
+export function analyzeVideoStabilization(
+  frames: SampledVideoFrame[],
+  strength: StabilizationStrength
+): ClipStabilization {
+  if (strength === "off" || frames.length < 2) {
+    return { enabled: false, strength: "off", zoomScale: 1, maxShakePx: 0, samples: [] };
+  }
+
+  const w = Math.max(16, frames[0].width);
+  const h = Math.max(16, frames[0].height);
+  const maxShiftX = Math.max(3, Math.round(w * 0.1));
+  const maxShiftY = Math.max(3, Math.round(h * 0.1));
+
+  const cumX: number[] = [0];
+  const cumY: number[] = [0];
+  let prevProj = computeLuminanceProjections(frames[0].rgba, w, h);
+
+  for (let i = 1; i < frames.length; i++) {
+    const currProj = computeLuminanceProjections(frames[i].rgba, w, h);
+    const dx = estimateShift1D(prevProj.colMean, currProj.colMean, maxShiftX);
+    const dy = estimateShift1D(prevProj.rowMean, currProj.rowMean, maxShiftY);
+    cumX.push(cumX[i - 1] + dx);
+    cumY.push(cumY[i - 1] + dy);
+    prevProj = currProj;
+  }
+
+  const radius = strength === "minimal" ? 2 : strength === "recommended" ? 4 : 7;
+  const maxCompPct = strength === "minimal" ? 2.2 : strength === "recommended" ? 4.5 : 7.0;
+  const zoomScale = strength === "minimal" ? 1.05 : strength === "recommended" ? 1.1 : 1.15;
+
+  const samples: StabilizationSample[] = [];
+  let peakShake = 0;
+
+  for (let i = 0; i < frames.length; i++) {
+    let smoothX = 0;
+    let smoothY = 0;
+    let wSum = 0;
+    for (let k = Math.max(0, i - radius); k <= Math.min(frames.length - 1, i + radius); k++) {
+      const dist = (k - i) / Math.max(1, radius);
+      const wt = Math.exp(-2 * dist * dist);
+      smoothX += cumX[k] * wt;
+      smoothY += cumY[k] * wt;
+      wSum += wt;
+    }
+    smoothX /= Math.max(1e-6, wSum);
+    smoothY /= Math.max(1e-6, wSum);
+
+    const shakeX = cumX[i] - smoothX;
+    const shakeY = cumY[i] - smoothY;
+    peakShake = Math.max(peakShake, Math.hypot(shakeX, shakeY));
+
+    const compXPct = Math.max(-maxCompPct, Math.min(maxCompPct, (-shakeX / w) * 100));
+    const compYPct = Math.max(-maxCompPct, Math.min(maxCompPct, (-shakeY / h) * 100));
+    samples.push({
+      time: Number(frames[i].time.toFixed(3)),
+      dxPct: Number(compXPct.toFixed(2)),
+      dyPct: Number(compYPct.toFixed(2))
+    });
+  }
+
+  return {
+    enabled: true,
+    strength,
+    zoomScale,
+    maxShakePx: Number(peakShake.toFixed(1)),
+    samples
+  };
+}
+
+export function evaluateStabilizationOffset(
+  stab: ClipStabilization | undefined,
+  elapsedSec: number
+): { dxPct: number; dyPct: number; scale: number } {
+  if (!stab || !stab.enabled || stab.strength === "off" || stab.samples.length === 0) {
+    return { dxPct: 0, dyPct: 0, scale: 1 };
+  }
+  const pts = stab.samples;
+  if (elapsedSec <= pts[0].time) {
+    return { dxPct: pts[0].dxPct, dyPct: pts[0].dyPct, scale: stab.zoomScale || 1.08 };
+  }
+  const last = pts[pts.length - 1];
+  if (elapsedSec >= last.time) {
+    return { dxPct: last.dxPct, dyPct: last.dyPct, scale: stab.zoomScale || 1.08 };
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (elapsedSec >= a.time && elapsedSec <= b.time) {
+      const k = (elapsedSec - a.time) / Math.max(0.001, b.time - a.time);
+      return {
+        dxPct: a.dxPct + (b.dxPct - a.dxPct) * k,
+        dyPct: a.dyPct + (b.dyPct - a.dyPct) * k,
+        scale: stab.zoomScale || 1.08
+      };
+    }
+  }
+  return { dxPct: 0, dyPct: 0, scale: stab.zoomScale || 1.08 };
+}
+
+// ── 15. OPTICAL CAMERA / POINT TRACKING ENGINE ─────────────────────────────
+export function analyzeCameraTracking(
+  frames: SampledVideoFrame[],
+  targetXPct: number,
+  targetYPct: number
+): CameraTrackPoint[] {
+  if (frames.length === 0) return [];
+  const w = Math.max(16, frames[0].width);
+  const h = Math.max(16, frames[0].height);
+  const patchR = Math.max(3, Math.round(Math.min(w, h) * 0.1));
+  const searchR = Math.max(4, Math.round(Math.min(w, h) * 0.16));
+
+  let cx = Math.max(patchR, Math.min(w - patchR - 1, Math.round((targetXPct / 100) * w)));
+  let cy = Math.max(patchR, Math.min(h - patchR - 1, Math.round((targetYPct / 100) * h)));
+
+  const sampleLum = (rgba: Uint8ClampedArray, x: number, y: number) => {
+    const idx = (y * w + x) * 4;
+    return 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
+  };
+
+  const patchSize = (patchR * 2 + 1) * (patchR * 2 + 1);
+  const refPatch = new Float32Array(patchSize);
+  const fillPatch = (rgba: Uint8ClampedArray, px: number, py: number, out: Float32Array) => {
+    let k = 0;
+    for (let dy = -patchR; dy <= patchR; dy++) {
+      for (let dx = -patchR; dx <= patchR; dx++) {
+        out[k++] = sampleLum(rgba, px + dx, py + dy);
+      }
+    }
+  };
+  fillPatch(frames[0].rgba, cx, cy, refPatch);
+
+  const points: CameraTrackPoint[] = [
+    { time: Number(frames[0].time.toFixed(3)), x: Number(((cx / w) * 100).toFixed(2)), y: Number(((cy / h) * 100).toFixed(2)) }
+  ];
+
+  const currPatch = new Float32Array(patchSize);
+  for (let f = 1; f < frames.length; f++) {
+    const rgba = frames[f].rgba;
+    let bestX = cx;
+    let bestY = cy;
+    let bestSad = Number.POSITIVE_INFINITY;
+
+    const minX = Math.max(patchR, cx - searchR);
+    const maxX = Math.min(w - patchR - 1, cx + searchR);
+    const minY = Math.max(patchR, cy - searchR);
+    const maxY = Math.min(h - patchR - 1, cy + searchR);
+
+    for (let sy = minY; sy <= maxY; sy += 2) {
+      for (let sx = minX; sx <= maxX; sx += 2) {
+        let sad = 0;
+        let k = 0;
+        for (let dy = -patchR; dy <= patchR; dy++) {
+          for (let dx = -patchR; dx <= patchR; dx++) {
+            sad += Math.abs(sampleLum(rgba, sx + dx, sy + dy) - refPatch[k++]);
+          }
+        }
+        const distPenalty = Math.hypot(sx - cx, sy - cy) * 1.2;
+        if (sad + distPenalty < bestSad) {
+          bestSad = sad + distPenalty;
+          bestX = sx;
+          bestY = sy;
+        }
+      }
+    }
+
+    cx = Math.round(cx * 0.25 + bestX * 0.75);
+    cy = Math.round(cy * 0.25 + bestY * 0.75);
+    fillPatch(rgba, cx, cy, currPatch);
+    for (let k = 0; k < patchSize; k++) {
+      refPatch[k] = refPatch[k] * 0.85 + currPatch[k] * 0.15;
+    }
+
+    points.push({
+      time: Number(frames[f].time.toFixed(3)),
+      x: Number(((cx / w) * 100).toFixed(2)),
+      y: Number(((cy / h) * 100).toFixed(2))
+    });
+  }
+
+  return points;
+}
+
+export function evaluateCameraTrackAtTime(
+  track: ClipCameraTrack | undefined,
+  elapsedSec: number
+): { x: number; y: number; lockDxPct: number; lockDyPct: number; lockScale: number } | null {
+  if (!track || !track.enabled || track.points.length === 0) return null;
+  const pts = track.points;
+  let x = pts[0].x;
+  let y = pts[0].y;
+  if (elapsedSec >= pts[pts.length - 1].time) {
+    x = pts[pts.length - 1].x;
+    y = pts[pts.length - 1].y;
+  } else if (elapsedSec > pts[0].time) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (elapsedSec >= a.time && elapsedSec <= b.time) {
+        const k = (elapsedSec - a.time) / Math.max(0.001, b.time - a.time);
+        x = a.x + (b.x - a.x) * k;
+        y = a.y + (b.y - a.y) * k;
+        break;
+      }
+    }
+  }
+  const lockDxPct = Math.max(-18, Math.min(18, 50 - x));
+  const lockDyPct = Math.max(-18, Math.min(18, 50 - y));
+  return { x, y, lockDxPct, lockDyPct, lockScale: 1.18 };
+}
+
+// ── 16. DRIX STUDIO AUDIO GENERATOR (SYNTHESIZED BEDS, BEATS & AMBIENCE) ───
+export type StudioAudioGenPresetId =
+  | "lofi-beat"
+  | "broadcast-bed"
+  | "cinema-drone"
+  | "tech-pulse"
+  | "podcast-intro"
+  | "sub-impact"
+  | "riser-sweep"
+  | "ambient-pad"
+  | "studio-room"
+  | "soft-rain";
+
+export type StudioAudioGenPreset = {
+  id: StudioAudioGenPresetId;
+  label: string;
+  category: "Music Bed" | "Rhythm" | "Cinema" | "Ambience";
+  defaultBpm: number;
+  defaultDuration: number;
+  desc: string;
+};
+
+export const DRIX_AUDIO_GENERATOR_PRESETS: StudioAudioGenPreset[] = [
+  { id: "lofi-beat", label: "Warm Lo-Fi Groove", category: "Rhythm", defaultBpm: 90, defaultDuration: 8, desc: "Warm electric chords + kick/snare pocket" },
+  { id: "broadcast-bed", label: "Broadcast News Bed", category: "Music Bed", defaultBpm: 118, defaultDuration: 8, desc: "Tight newsroom pulse & muted brass bass" },
+  { id: "cinema-drone", label: "Cinema Tension Drone", category: "Cinema", defaultBpm: 80, defaultDuration: 8, desc: "Deep dark sub drone & harmonic shimmer" },
+  { id: "tech-pulse", label: "Modern Tech Pulse", category: "Rhythm", defaultBpm: 122, defaultDuration: 8, desc: "Driving arpeggiated synth & crisp hats" },
+  { id: "podcast-intro", label: "Podcast Intro Chord", category: "Music Bed", defaultBpm: 100, defaultDuration: 6, desc: "Clean electric piano studio bumper" },
+  { id: "sub-impact", label: "Sub-Bass Impact Hit", category: "Cinema", defaultBpm: 100, defaultDuration: 3, desc: "Deep theatrical boom & sub tail" },
+  { id: "riser-sweep", label: "Cinematic Riser Sweep", category: "Cinema", defaultBpm: 120, defaultDuration: 4, desc: "Filtered build-up sweep for cuts" },
+  { id: "ambient-pad", label: "Documentary Pad", category: "Ambience", defaultBpm: 85, defaultDuration: 10, desc: "Smooth warm atmospheric backing pad" },
+  { id: "studio-room", label: "Warm Room Tone", category: "Ambience", defaultBpm: 80, defaultDuration: 8, desc: "Subtle natural noise floor for dialogue" },
+  { id: "soft-rain", label: "Soft Studio Rain", category: "Ambience", defaultBpm: 80, defaultDuration: 10, desc: "Filtered pink-noise rain ambience" }
+];
+
+export function matchAudioPresetFromPrompt(prompt: string): StudioAudioGenPresetId {
+  const q = prompt.toLowerCase();
+  if (/rain|storm|water|nature/.test(q)) return "soft-rain";
+  if (/room|tone|quiet|noise/.test(q)) return "studio-room";
+  if (/news|broadcast|headline|report/.test(q)) return "broadcast-bed";
+  if (/podcast|intro|bumper|jingle|chord/.test(q)) return "podcast-intro";
+  if (/impact|boom|drop|hit|punch/.test(q)) return "sub-impact";
+  if (/riser|build|sweep|whoosh|transition/.test(q)) return "riser-sweep";
+  if (/drone|dark|tension|thriller|suspense/.test(q)) return "cinema-drone";
+  if (/tech|fast|electronic|energetic|upbeat|pulse/.test(q)) return "tech-pulse";
+  if (/ambient|pad|calm|doc|soft|chill/.test(q)) return "ambient-pad";
+  return "lofi-beat";
+}
+
+/** Synthesizes real stereo 16-bit PCM WAV bytes for the Studio Audio Generator. */
+export function generateStudioAudioTrackWav(
+  presetId: StudioAudioGenPresetId,
+  options?: { durationSec?: number; bpm?: number; tone?: "dark" | "neutral" | "bright"; sampleRate?: number }
+): Uint8Array {
+  const sr = options?.sampleRate ?? 22050;
+  const dur = Math.max(2, Math.min(16, options?.durationSec ?? 6));
+  const bpm = Math.max(70, Math.min(150, options?.bpm ?? 100));
+  const toneMul = options?.tone === "dark" ? 0.85 : options?.tone === "bright" ? 1.15 : 1.0;
+  const frames = Math.floor(sr * dur);
+  const left = new Float32Array(frames);
+  const right = new Float32Array(frames);
+
+  const beatSec = 60 / bpm;
+  let noiseState = 2463534242;
+  const nextNoise = () => {
+    noiseState ^= noiseState << 13;
+    noiseState ^= noiseState >>> 17;
+    noiseState ^= noiseState << 5;
+    return ((noiseState >>> 0) / 4294967295) * 2 - 1;
+  };
+  let lpL = 0;
+  let lpR = 0;
+
+  for (let i = 0; i < frames; i++) {
+    const t = i / sr;
+    const beatPos = (t % beatSec) / beatSec;
+    const barBeat = Math.floor(t / beatSec) % 4;
+    const fadeIn = Math.min(1, t / 0.12);
+    const fadeOut = Math.min(1, (dur - t) / 0.25);
+    const env = fadeIn * fadeOut;
+
+    let sL = 0;
+    let sR = 0;
+
+    if (presetId === "lofi-beat" || presetId === "podcast-intro") {
+      const chords = [
+        [220, 261.63, 329.63, 392.0],
+        [174.61, 220, 261.63, 329.63],
+        [196.0, 246.94, 293.66, 349.23],
+        [164.81, 196.0, 246.94, 293.66]
+      ];
+      const chord = chords[Math.floor(t / (beatSec * 2)) % chords.length];
+      const chordEnv = Math.exp(-((t % (beatSec * 2)) / (beatSec * 1.4)));
+      for (let c = 0; c < chord.length; c++) {
+        const f = chord[c] * toneMul;
+        const val = Math.sin(2 * Math.PI * f * t + c * 0.4) * 0.14 * (0.55 + 0.45 * chordEnv);
+        sL += val * (c % 2 === 0 ? 1.05 : 0.85);
+        sR += val * (c % 2 === 0 ? 0.85 : 1.05);
+      }
+      if (presetId === "lofi-beat") {
+        if (barBeat === 0 || barBeat === 2) {
+          const kickT = beatPos * beatSec;
+          const kickF = 115 * Math.exp(-kickT * 24) + 46;
+          const kick = Math.sin(2 * Math.PI * kickF * kickT) * Math.exp(-kickT * 10) * 0.45;
+          sL += kick;
+          sR += kick;
+        } else {
+          const snT = beatPos * beatSec;
+          const sn = nextNoise() * Math.exp(-snT * 22) * 0.22;
+          sL += sn;
+          sR += sn;
+        }
+      }
+    } else if (presetId === "broadcast-bed" || presetId === "tech-pulse") {
+      const step = Math.floor((t / beatSec) * 2) % 8;
+      const arp = [146.83, 174.61, 220, 261.63, 220, 174.61, 196, 174.61];
+      const freq = arp[step] * toneMul;
+      const stepT = (t % (beatSec / 2)) / (beatSec / 2);
+      const pluck = Math.sin(2 * Math.PI * freq * t) * Math.exp(-stepT * 5.5) * 0.28;
+      const sub = Math.sin(2 * Math.PI * (73.42 * toneMul) * t) * 0.25;
+      const hat = nextNoise() * Math.exp(-stepT * 24) * (presetId === "tech-pulse" ? 0.16 : 0.08);
+      sL = pluck * 1.05 + sub + hat * 0.8;
+      sR = pluck * 0.92 + sub + hat * 1.1;
+    } else if (presetId === "cinema-drone" || presetId === "ambient-pad") {
+      const base = (presetId === "cinema-drone" ? 55 : 130.81) * toneMul;
+      const lfo = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.22 * t);
+      sL =
+        Math.sin(2 * Math.PI * base * t) * 0.3 +
+        Math.sin(2 * Math.PI * base * 1.5 * t) * 0.18 * lfo +
+        Math.sin(2 * Math.PI * base * 2.005 * t) * 0.12;
+      sR =
+        Math.sin(2 * Math.PI * base * 0.998 * t) * 0.3 +
+        Math.sin(2 * Math.PI * base * 1.503 * t) * 0.18 * (1 - lfo * 0.4) +
+        Math.sin(2 * Math.PI * base * 2.0 * t) * 0.12;
+    } else if (presetId === "sub-impact") {
+      const f = (120 * Math.exp(-t * 5.5) + 34) * toneMul;
+      const body = Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 1.6) * 0.72;
+      const crack = nextNoise() * Math.exp(-t * 28) * 0.28;
+      sL = body + crack;
+      sR = body + crack * 0.9;
+    } else if (presetId === "riser-sweep") {
+      const p = t / dur;
+      const f = (90 + p * p * 1200) * toneMul;
+      const n = nextNoise() * p * 0.35;
+      const tone = Math.sin(2 * Math.PI * f * t) * p * 0.35;
+      sL = tone + n * 0.9;
+      sR = tone + n * 1.1;
+    } else {
+      const alpha = presetId === "soft-rain" ? 0.14 * toneMul : 0.04;
+      const gain = presetId === "soft-rain" ? 0.26 : 0.09;
+      lpL += alpha * (nextNoise() - lpL);
+      lpR += alpha * (nextNoise() - lpR);
+      sL = lpL * gain;
+      sR = lpR * gain;
+    }
+
+    left[i] = Math.max(-0.95, Math.min(0.95, sL * env));
+    right[i] = Math.max(-0.95, Math.min(0.95, sR * env));
+  }
+
+  const numChannels = 2;
+  const bytesPerSample = 2;
+  const dataSize = frames * numChannels * bytesPerSample;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buf);
+  const writeStr = (off: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * numChannels * bytesPerSample, true);
+  view.setUint16(32, numChannels * bytesPerSample, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataSize, true);
+  let pos = 44;
+  for (let i = 0; i < frames; i++) {
+    view.setInt16(pos, Math.round(left[i] * 32767), true);
+    pos += 2;
+    view.setInt16(pos, Math.round(right[i] * 32767), true);
+    pos += 2;
+  }
+  return new Uint8Array(buf);
 }

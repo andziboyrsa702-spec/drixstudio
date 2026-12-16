@@ -13,19 +13,28 @@ import {
   CAPCUT_TRANSITIONS,
   CAPCUT_VIDEO_EFFECTS,
   CAPCUT_VOICE_EFFECTS,
+  CAPTION_LANGUAGES,
+  DRIX_AUDIO_GENERATOR_PRESETS,
   DRIX_CROP_PRESETS,
   analyzeAutoColorFromPixels,
   analyzeAutoReframeFromPixels,
+  analyzeCameraTracking,
+  analyzeVideoStabilization,
+  cleanCaptionFillerWords,
   detectAudioBeatsFromSamples,
+  evaluateCameraTrackAtTime,
   evaluateClipAnimationState,
   evaluateEffectMotion,
   evaluateKeyframeTrack,
+  evaluateStabilizationOffset,
   evaluateStickerAnimation,
   evaluateTransitionState,
   generateCapCutSfxWav,
+  generateStudioAudioTrackWav,
   getActiveCaptionWordIndex,
   getCropClipPathCss,
   getMaskClipPathCss,
+  matchAudioPresetFromPrompt,
   resolveStickerIconKind,
   sampleSpeedCurvePoints,
   splitCaptionsIntoViralChunks
@@ -210,4 +219,73 @@ test("broadcast overlays use pure vector iconKind with zero emojis and zero purp
   for (const f of CAPCUT_FILTERS) {
     assert.equal(bannedColors.has(f.swatch.toLowerCase()), false, `Banned filter swatch color in ${f.name}`);
   }
+});
+
+test("optical video stabilization, camera tracking, studio audio generator, and filler cleanup work deterministically", () => {
+  const makeBlockFrame = (time: number, bx: number, by: number, w = 32, h = 24) => {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const inside = Math.abs(x - bx) <= 3 && Math.abs(y - by) <= 3;
+        const v = inside ? 240 : 20;
+        rgba[idx] = v;
+        rgba[idx + 1] = v;
+        rgba[idx + 2] = v;
+        rgba[idx + 3] = 255;
+      }
+    }
+    return { time, width: w, height: h, rgba };
+  };
+
+  // Stabilization on jittery frames
+  const shaky = [
+    makeBlockFrame(0, 16, 12),
+    makeBlockFrame(0.5, 19, 12),
+    makeBlockFrame(1.0, 13, 12),
+    makeBlockFrame(1.5, 18, 12),
+    makeBlockFrame(2.0, 16, 12)
+  ];
+  const stab = analyzeVideoStabilization(shaky, "recommended");
+  assert.equal(stab.enabled, true);
+  assert.equal(stab.samples.length, shaky.length);
+  assert.ok(stab.zoomScale > 1.05);
+  const off = evaluateStabilizationOffset(stab, 0.75);
+  assert.ok(Number.isFinite(off.dxPct) && Number.isFinite(off.dyPct) && off.scale > 1);
+
+  // Camera tracking on steadily moving subject
+  const moving = [
+    makeBlockFrame(0, 10, 12),
+    makeBlockFrame(0.5, 13, 12),
+    makeBlockFrame(1.0, 16, 12),
+    makeBlockFrame(1.5, 19, 12)
+  ];
+  const pts = analyzeCameraTracking(moving, (10 / 32) * 100, (12 / 24) * 100);
+  assert.equal(pts.length, moving.length);
+  assert.ok(pts[pts.length - 1].x > pts[0].x, `Expected tracker x to move right: ${pts[0].x} -> ${pts[pts.length - 1].x}`);
+  const trkEval = evaluateCameraTrackAtTime(
+    { enabled: true, mode: "lock-camera", targetX: 31, targetY: 50, points: pts },
+    0.75
+  );
+  assert.ok(trkEval && Number.isFinite(trkEval.lockDxPct) && trkEval.lockScale > 1);
+
+  // Studio Audio Generator across all 10 presets
+  assert.equal(DRIX_AUDIO_GENERATOR_PRESETS.length, 10);
+  assert.equal(matchAudioPresetFromPrompt("soft studio rain ambience"), "soft-rain");
+  assert.equal(matchAudioPresetFromPrompt("broadcast news bed"), "broadcast-bed");
+  for (const preset of DRIX_AUDIO_GENERATOR_PRESETS) {
+    const wav = generateStudioAudioTrackWav(preset.id, { durationSec: 2, bpm: preset.defaultBpm, sampleRate: 11025 });
+    assert.ok(wav.byteLength > 4000, `Audio generator WAV too small for ${preset.id}`);
+    assert.equal(String.fromCharCode(wav[0], wav[1], wav[2], wav[3]), "RIFF");
+    assert.equal(String.fromCharCode(wav[8], wav[9], wav[10], wav[11]), "WAVE");
+  }
+
+  // Spoken languages & filler-word cleanup
+  assert.ok(CAPTION_LANGUAGES.length >= 12);
+  const cleaned = cleanCaptionFillerWords([
+    { id: "c1", start: 0, end: 2, speaker: "Speaker", text: "Um, welcome uh everyone to DRIX Studio" },
+    { id: "c2", start: 2, end: 3, speaker: "Speaker", text: "uhh hmm" }
+  ]);
+  assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].text, "welcome everyone to DRIX Studio");
 });
