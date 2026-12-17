@@ -30,11 +30,10 @@ import {
 } from "./types";
 import { getTransitionProgress } from "./timeline-engine";
 import { applyBackgroundRemovalToImageData } from "./background-removal";
-import { drawStyledCanvasText, drawSurfaceTextureOverlay } from "./drix-fonts-textures";
+import { drawStyledCanvasText, drawSurfaceTextureOverlay, ensureDRIXFontLoaded } from "./drix-fonts-textures";
 import { buildColorWheelFilterCss, LETTERBOX_PRESETS } from "./drix-pro-nle";
 import { drawLiveGraphicTemplate } from "./live-graphic-template";
 import {
-  DRIX_CAPTION_STYLES,
   applyCanvasMaskPath,
   connectVoiceEffectChain,
   drawStickerIconToCanvas,
@@ -45,7 +44,8 @@ import {
   evaluateStabilizationOffset,
   evaluateStickerAnimation,
   evaluateTransitionState,
-  getActiveCaptionWordIndex,
+  getActiveCaptionWordState,
+  getCaptionStyleDef,
   resolveStickerIconKind
 } from "./drix-engine";
 
@@ -98,6 +98,8 @@ export type LocalRenderOptions = {
     preset?: CaptionStylePreset;
     highlightColor?: string;
     karaokeWordHighlight?: boolean;
+    showSpeaker?: boolean;
+    syncOffsetMs?: number;
   };
   onProgress: (pct: number, label: string) => void;
 };
@@ -732,15 +734,20 @@ export async function renderSequenceLocally(
       ctx.restore();
     }
 
-    const cue = captions.find(c => currentSeqSec >= c.start && currentSeqSec <= c.end);
+    const captionTime = currentSeqSec + (captionStyle.syncOffsetMs ?? 0) / 1000;
+    const cue = captions.find(c => captionTime >= c.start && captionTime <= c.end);
     if (cue && cue.text.trim()) {
-      const styleDef =
-        DRIX_CAPTION_STYLES.find(s => s.id === captionStyle.preset) ?? DRIX_CAPTION_STYLES[0];
+      const styleDef = getCaptionStyleDef(captionStyle.preset);
+      ensureDRIXFontLoaded(styleDef.fontFamily);
       const useKaraoke = captionStyle.karaokeWordHighlight ?? styleDef.karaoke;
       const highlightColor = captionStyle.highlightColor || styleDef.highlightColor;
+      const isUpper = captionStyle.uppercase ?? styleDef.uppercase;
+      const mode = styleDef.highlightMode;
+
       ctx.save();
       const pxSize = Math.round(((captionStyle.fontSize || 20) / 18) * Math.max(26, height * 0.04));
-      ctx.font = `800 ${pxSize}px ${styleDef.fontFamily}`;
+      const fontStylePrefix = styleDef.italic ? "italic " : "";
+      ctx.font = `${fontStylePrefix}${styleDef.fontWeight} ${pxSize}px ${styleDef.fontFamily}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const yPos =
@@ -750,55 +757,206 @@ export async function renderSequenceLocally(
             ? height * 0.5
             : height * 0.88;
 
-      const rawText = (cue.speaker ? `${cue.speaker}: ` : "") + cue.text;
-      const displayText = captionStyle.uppercase || styleDef.uppercase ? rawText.toUpperCase() : rawText;
+      const speakerPrefix = captionStyle.showSpeaker && cue.speaker ? `${cue.speaker}: ` : "";
+      const wordState = getActiveCaptionWordState(cue, currentSeqSec, captionStyle.syncOffsetMs ?? 0);
+      const rawWords = wordState.words.map(w => (isUpper ? w.toUpperCase() : w));
+      const visibleWords =
+        useKaraoke && mode === "typewriter"
+          ? rawWords.slice(0, Math.max(1, wordState.activeIndex + 1))
+          : rawWords;
 
-      if (useKaraoke) {
-        const words = displayText.trim().split(/\s+/).filter(Boolean);
-        const activeWordIdx = getActiveCaptionWordIndex(cue, currentSeqSec);
-        const spaceW = ctx.measureText(" ").width;
-        const wordWidths = words.map(w => ctx.measureText(w).width);
-        const totalW = wordWidths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, words.length - 1);
-        if (styleDef.bgColor !== "transparent") {
-          ctx.fillStyle = styleDef.bgColor;
-          ctx.fillRect(width / 2 - totalW / 2 - 18, yPos - pxSize * 0.72, totalW + 36, pxSize * 1.44);
+      const showBg =
+        styleDef.bgColor !== "transparent" ||
+        (captionStyle.background && styleDef.id === "classic-box");
+      const resolvedBg =
+        styleDef.bgColor !== "transparent" ? styleDef.bgColor : "rgba(0,0,0,0.82)";
+
+      if (useKaraoke && visibleWords.length > 0) {
+        const prefixText = isUpper ? speakerPrefix.toUpperCase() : speakerPrefix;
+        const prefixW = prefixText ? ctx.measureText(prefixText).width : 0;
+        const spaceW = ctx.measureText(" ").width * 1.12;
+        const wordWidths = visibleWords.map(w => ctx.measureText(w).width);
+        const cursorExtra = mode === "typewriter" ? pxSize * 0.52 : 0;
+        const totalW =
+          prefixW +
+          wordWidths.reduce((a, b) => a + b, 0) +
+          spaceW * Math.max(0, visibleWords.length - 1) +
+          cursorExtra;
+        const maxLineW = width - 84;
+        const fitScale = totalW > maxLineW && totalW > 0 ? maxLineW / totalW : 1;
+
+        ctx.save();
+        ctx.translate(width / 2, yPos);
+        if (fitScale < 1) ctx.scale(fitScale, fitScale);
+
+        const boxPadX = Math.round(pxSize * 0.58);
+        const boxPadY = Math.round(pxSize * 0.36);
+        const boxW = totalW + boxPadX * 2;
+        const boxH = pxSize + boxPadY * 2;
+        const boxRad = Math.min(boxH / 2, styleDef.bgRadiusPx ?? 8);
+
+        if (showBg) {
+          ctx.fillStyle = resolvedBg;
+          ctx.beginPath();
+          ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, boxRad);
+          ctx.fill();
+          if (styleDef.bgBorderColor) {
+            ctx.strokeStyle = styleDef.bgBorderColor;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+          if (styleDef.accentBarColor) {
+            ctx.fillStyle = styleDef.accentBarColor;
+            ctx.fillRect(-boxW / 2, -boxH / 2, 5, boxH);
+          }
         }
-        let cursorX = width / 2 - totalW / 2;
+
+        let cursorX = -totalW / 2;
         ctx.textAlign = "left";
-        for (let wi = 0; wi < words.length; wi++) {
-          const w = words[wi];
+        if (prefixText) {
+          ctx.globalAlpha = 0.78;
+          ctx.fillStyle = styleDef.textColor;
+          ctx.fillText(prefixText, cursorX, 0);
+          ctx.globalAlpha = 1;
+          cursorX += prefixW;
+        }
+
+        for (let wi = 0; wi < visibleWords.length; wi++) {
+          const w = visibleWords[wi];
           const wWidth = wordWidths[wi];
-          const isActive = wi === activeWordIdx;
-          if (isActive && styleDef.id === "highlight-pill") {
-            ctx.fillStyle = highlightColor;
+          const isActive = wi === wordState.activeIndex;
+          const isSpoken = wi < wordState.activeIndex;
+          const isUpcoming = wi > wordState.activeIndex;
+
+          ctx.save();
+          const cx = cursorX + wWidth / 2;
+          ctx.translate(cx, 0);
+          if (isActive && mode === "kinetic-slant") {
+            ctx.transform(1, 0, -0.1, 1, 0, -2);
+            ctx.scale(1.08, 1.08);
+          } else if (isActive && styleDef.wordMotion !== "steady") {
+            const boost = styleDef.wordMotion === "pop" || styleDef.wordMotion === "bounce" ? 1.08 : 1.04;
+            ctx.scale(boost, boost);
+          }
+          ctx.translate(-cx, 0);
+
+          if (mode === "spotlight" && !isActive) {
+            ctx.globalAlpha = isSpoken ? 0.56 : 0.36;
+          }
+
+          if (isActive && (mode === "pill" || mode === "box-invert")) {
+            const pX = Math.round(pxSize * 0.24);
+            const pY = Math.round(pxSize * 0.22);
+            ctx.fillStyle = styleDef.highlightBgColor || highlightColor;
             ctx.beginPath();
-            ctx.roundRect(cursorX - 6, yPos - pxSize * 0.62, wWidth + 12, pxSize * 1.24, 8);
+            ctx.roundRect(
+              cursorX - pX,
+              -pxSize / 2 - pY * 0.5,
+              wWidth + pX * 2,
+              pxSize + pY,
+              mode === "pill" ? Math.round(pxSize * 0.24) : 3
+            );
             ctx.fill();
           }
-          if (styleDef.strokeColor !== "transparent") {
-            ctx.lineWidth = Math.max(4, pxSize * 0.14);
-            ctx.strokeStyle = styleDef.strokeColor;
-            ctx.lineJoin = "round";
-            ctx.strokeText(w, cursorX, yPos);
+
+          if (isActive && styleDef.glowColor) {
+            ctx.shadowColor = styleDef.glowColor;
+            ctx.shadowBlur = 14;
+          } else {
+            ctx.shadowColor = "rgba(0,0,0,0.88)";
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetY = 3;
           }
-          ctx.fillStyle =
-            isActive && styleDef.id !== "highlight-pill" ? highlightColor : styleDef.textColor;
-          ctx.fillText(w, cursorX, yPos);
+
+          if (mode === "outline-fill" && !isActive) {
+            ctx.lineWidth = Math.max(2, pxSize * 0.06);
+            ctx.strokeStyle = styleDef.strokeColor || "#ffffff";
+            ctx.lineJoin = "round";
+            ctx.strokeText(w, cursorX, 0);
+          } else {
+            if (styleDef.strokeColor !== "transparent" && !(isActive && (mode === "pill" || mode === "box-invert"))) {
+              ctx.lineWidth = Math.max(3, pxSize * ((styleDef.strokeWidthPx ?? 2) * 0.048));
+              ctx.strokeStyle = styleDef.strokeColor;
+              ctx.lineJoin = "round";
+              ctx.strokeText(w, cursorX, 0);
+            }
+
+            if (isActive && mode === "metallic-foil") {
+              const stops = styleDef.foilStops ?? ["#ffffff", highlightColor, "#b45309"];
+              const grad = ctx.createLinearGradient(cursorX, -pxSize / 2, cursorX + wWidth, pxSize / 2);
+              grad.addColorStop(0, stops[0]);
+              grad.addColorStop(0.5, stops[1]);
+              grad.addColorStop(1, stops[2]);
+              ctx.fillStyle = grad;
+              ctx.fillText(w, cursorX, 0);
+            } else if (isActive && mode === "karaoke-sweep") {
+              ctx.fillStyle = styleDef.upcomingColor || styleDef.textColor;
+              ctx.fillText(w, cursorX, 0);
+              const sweepW = Math.max(2, wWidth * Math.max(0.08, Math.min(1, wordState.wordProgress)));
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(cursorX - 2, -pxSize, sweepW + 2, pxSize * 2);
+              ctx.clip();
+              ctx.fillStyle = highlightColor;
+              ctx.fillText(w, cursorX, 0);
+              ctx.restore();
+            } else if (isActive && (mode === "pill" || mode === "box-invert")) {
+              ctx.shadowBlur = 0;
+              ctx.shadowOffsetY = 0;
+              ctx.fillStyle = styleDef.highlightTextColor || "#ffffff";
+              ctx.fillText(w, cursorX, 0);
+            } else if (isActive) {
+              ctx.fillStyle = highlightColor;
+              ctx.fillText(w, cursorX, 0);
+            } else if (isUpcoming && styleDef.upcomingColor) {
+              ctx.fillStyle = styleDef.upcomingColor;
+              ctx.fillText(w, cursorX, 0);
+            } else if (isSpoken && styleDef.spokenColor) {
+              ctx.fillStyle = styleDef.spokenColor;
+              ctx.fillText(w, cursorX, 0);
+            } else {
+              ctx.fillStyle = styleDef.textColor;
+              ctx.fillText(w, cursorX, 0);
+            }
+          }
+
+          if (isActive && mode === "underline") {
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = styleDef.underlineColor || highlightColor;
+            ctx.fillRect(cursorX, pxSize * 0.52, wWidth, Math.max(3, Math.round(pxSize * 0.1)));
+          }
+
+          ctx.restore();
           cursorX += wWidth + spaceW;
         }
+
+        if (mode === "typewriter") {
+          ctx.fillStyle = highlightColor;
+          ctx.fillRect(cursorX, -pxSize * 0.42, Math.max(6, pxSize * 0.34), pxSize * 0.86);
+        }
+
+        ctx.restore();
       } else {
+        const displayText = isUpper ? `${speakerPrefix}${cue.text}`.toUpperCase() : `${speakerPrefix}${cue.text}`;
         const metrics = ctx.measureText(displayText);
-        const padX = 18;
-        const padY = 10;
+        const padX = Math.round(pxSize * 0.6);
+        const padY = Math.round(pxSize * 0.34);
         const boxW = Math.min(width - 48, metrics.width + padX * 2);
         const boxH = pxSize + padY * 2;
-        if (captionStyle.background || styleDef.bgColor !== "transparent") {
-          ctx.fillStyle = styleDef.bgColor !== "transparent" ? styleDef.bgColor : "rgba(0,0,0,0.78)";
-          ctx.fillRect(width / 2 - boxW / 2, yPos - boxH / 2, boxW, boxH);
+        if (showBg) {
+          ctx.fillStyle = resolvedBg;
+          ctx.beginPath();
+          ctx.roundRect(width / 2 - boxW / 2, yPos - boxH / 2, boxW, boxH, Math.min(boxH / 2, styleDef.bgRadiusPx ?? 6));
+          ctx.fill();
+          if (styleDef.accentBarColor) {
+            ctx.fillStyle = styleDef.accentBarColor;
+            ctx.fillRect(width / 2 - boxW / 2, yPos - boxH / 2, 5, boxH);
+          }
         }
         if (styleDef.strokeColor !== "transparent") {
-          ctx.lineWidth = Math.max(3, pxSize * 0.12);
+          ctx.lineWidth = Math.max(3, pxSize * 0.11);
           ctx.strokeStyle = styleDef.strokeColor;
+          ctx.lineJoin = "round";
           ctx.strokeText(displayText, width / 2, yPos, width - 64);
         }
         ctx.fillStyle = captionStyle.accentColor || styleDef.textColor;

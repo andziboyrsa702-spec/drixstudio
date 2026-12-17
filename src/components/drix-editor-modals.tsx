@@ -32,10 +32,12 @@ import {
   DRIX_CAPTION_STYLES,
   CAPTION_LANGUAGES,
   DRIX_AUDIO_GENERATOR_PRESETS,
+  estimateCaptionWordTimings,
   generateStudioAudioTrackWav,
   matchAudioPresetFromPrompt,
   type StudioAudioGenPresetId
 } from "@/lib/drix-engine";
+import { DrixCaptionTemplateGallery } from "@/components/drix-caption-renderer";
 
 // ── 1. AUTO CAPTIONS STUDIO MODAL (CLOUD + OFFLINE AUDIO SYNC + LIVE VOICE) ─
 export type AutoCaptionOptions = {
@@ -71,6 +73,7 @@ export function AutoCaptionsStudioModal({
   hasVoiceoverTrack,
   currentPreset,
   currentSeqSec,
+  sampleText,
   onGenerate,
   onAppendDictatedCues
 }: {
@@ -82,6 +85,7 @@ export function AutoCaptionsStudioModal({
   hasVoiceoverTrack: boolean;
   currentPreset: CaptionStylePreset;
   currentSeqSec: number;
+  sampleText?: string;
   onGenerate: (opts: AutoCaptionOptions) => void;
   onAppendDictatedCues: (cues: CaptionCue[], opts: AutoCaptionOptions) => void;
 }) {
@@ -164,8 +168,9 @@ export function AutoCaptionsStudioModal({
               id: `drix-dict-${Date.now()}-${i}`,
               start: startSec,
               end: endSec,
-              speaker: "Speaker",
-              text: transcript
+              speaker: "",
+              text: transcript,
+              words: estimateCaptionWordTimings(transcript, startSec, endSec)
             }
           ]);
         }
@@ -207,13 +212,16 @@ export function AutoCaptionsStudioModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[560px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
+        className="w-full max-w-[780px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
           <div className="flex items-center gap-2">
             <Captions className="h-4 w-4 text-[#ed1c2b]" />
             <h3 className="text-[13px] font-semibold text-white">Auto Captions Studio</h3>
+            <span className="rounded border border-[#262626] bg-[#121212] px-1.5 py-0.5 text-[9.5px] font-medium text-[#b5b5b5]">
+              {DRIX_CAPTION_STYLES.length} Pro Templates · Word-Level Sync
+            </span>
           </div>
           <button
             type="button"
@@ -341,55 +349,24 @@ export function AutoCaptionsStudioModal({
             </div>
           )}
 
-          {/* Visual Templates Grid */}
-          <div className="space-y-2 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] p-3">
+          {/* 54 Live Animated Studio Caption Templates */}
+          <div className="space-y-2 rounded-[5px] border border-[#1e1e1e] bg-[#0c0c0c] p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-medium text-[#f0f0f0]">Caption templates</span>
-              <span className="text-[10px] text-[#8a8a8a]">{DRIX_CAPTION_STYLES.length} styles</span>
+              <span className="text-[12px] font-semibold text-[#f5f5f5]">Caption Templates</span>
+              <span className="text-[10px] text-[#8a8a8a]">
+                {DRIX_CAPTION_STYLES.length} styles · Live animated word sync preview
+              </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {DRIX_CAPTION_STYLES.map(cs => {
-                const active = preset === cs.id;
-                return (
-                  <button
-                    key={cs.id}
-                    type="button"
-                    onClick={() => {
-                      setPreset(cs.id);
-                      setUppercase(cs.uppercase);
-                      setKaraokeHighlight(cs.karaoke);
-                    }}
-                    className={`flex flex-col justify-between rounded-[4px] border p-2 text-left cursor-pointer ${
-                      active
-                        ? "border-[#ed1c2b] bg-[#24161a]"
-                        : "border-[#2c323e] bg-[#070707] hover:border-[#495162]"
-                    }`}
-                  >
-                    <div
-                      className="flex h-10 w-full items-center justify-center rounded-[3px] px-1.5 text-center"
-                      style={{
-                        backgroundColor: cs.bgColor === "transparent" ? "#0b0d11" : cs.bgColor,
-                        fontFamily: cs.fontFamily
-                      }}
-                    >
-                      <span
-                        className="truncate text-[11px] font-bold tracking-tight"
-                        style={{
-                          color: cs.textColor,
-                          textShadow: cs.strokeColor !== "transparent" ? `0 1px 3px ${cs.strokeColor}` : undefined
-                        }}
-                      >
-                        {cs.uppercase ? "DRIX " : "Drix "}
-                        <span style={{ color: cs.highlightColor }}>
-                          {cs.uppercase ? "STUDIO" : "Studio"}
-                        </span>
-                      </span>
-                    </div>
-                    <span className="mt-1.5 truncate text-[10px] font-medium text-[#dcdcdc]">{cs.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <DrixCaptionTemplateGallery
+              variant="modal"
+              selectedPreset={preset}
+              sampleText={sampleText}
+              onSelectPreset={cs => {
+                setPreset(cs.id);
+                setUppercase(cs.uppercase);
+                setKaraokeHighlight(cs.karaoke);
+              }}
+            />
           </div>
 
           {/* Collapsible Advanced Options */}

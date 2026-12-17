@@ -11,7 +11,7 @@ import type {
   BlendMode,
   CameraTrackPoint,
   CaptionCue,
-  CaptionStylePreset,
+  CaptionWordTiming,
   ClipAnimation,
   ClipAnimationCombo,
   ClipAnimationIn,
@@ -943,62 +943,228 @@ export function applyCanvasMaskPath(
   return true;
 }
 
-// ── 6. 10 VIRAL DRIX CAPTION STYLES + KARAOKE TIMING ─────────────────────
-export type DrixCaptionStyleDef = {
-  id: CaptionStylePreset;
-  label: string;
-  desc: string;
-  fontFamily: string;
-  textColor: string;
-  highlightColor: string;
-  bgColor: string;
-  strokeColor: string;
-  uppercase: boolean;
-  karaoke: boolean;
-};
+// ── 6. 54 ART-DIRECTED DRIX CAPTION TEMPLATES + MILLISECOND WORD SYNC ──────
+export {
+  DRIX_CAPTION_CATEGORIES,
+  DRIX_CAPTION_STYLES,
+  getCaptionStyleDef,
+  type CaptionHighlightMode,
+  type CaptionTemplateCategory,
+  type CaptionWordMotion,
+  type DrixCaptionStyleDef
+} from "./drix-caption-templates";
 
-export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
-  { id: "hormozi-pop", label: "DRIX Bold Pop", desc: "Bold word-pop amber/white", fontFamily: "'Montserrat', sans-serif", textColor: "#ffffff", highlightColor: "#eab308", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
-  { id: "mrbeast-punch", label: "DRIX Impact", desc: "Thick outline condensed display", fontFamily: "'Bebas Neue', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "transparent", strokeColor: "#000000", uppercase: true, karaoke: true },
-  { id: "karaoke-neon", label: "DRIX Broadcast Slate", desc: "Crisp broadcast dark slate bar", fontFamily: "'Space Grotesk', sans-serif", textColor: "#f1f5f9", highlightColor: "#ed1c2b", bgColor: "rgba(9,10,13,0.78)", strokeColor: "#000000", uppercase: true, karaoke: true },
-  { id: "highlight-pill", label: "Highlight Pill", desc: "Active word crimson badge", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ed1c2b", bgColor: "rgba(0,0,0,0.68)", strokeColor: "transparent", uppercase: false, karaoke: true },
-  { id: "comic-bounce", label: "High-Contrast", desc: "High-visibility studio caption", fontFamily: "'Montserrat', sans-serif", textColor: "#f8fafc", highlightColor: "#d97706", bgColor: "transparent", strokeColor: "#090a0d", uppercase: true, karaoke: true },
-  { id: "classic-box", label: "Classic Box", desc: "Clean broadcast dark box", fontFamily: "'Inter', sans-serif", textColor: "#ffffff", highlightColor: "#ffffff", bgColor: "rgba(0,0,0,0.82)", strokeColor: "transparent", uppercase: false, karaoke: false },
-  { id: "minimal-clean", label: "Minimal Drop", desc: "Subtle shadow sans captions", fontFamily: "'Space Grotesk', sans-serif", textColor: "#ffffff", highlightColor: "#93c5fd", bgColor: "transparent", strokeColor: "rgba(0,0,0,0.85)", uppercase: false, karaoke: true },
-  { id: "netflix-sub", label: "Cinema Sub", desc: "Film subtitle soft yellow", fontFamily: "'Inter', sans-serif", textColor: "#f8fafc", highlightColor: "#fde047", bgColor: "transparent", strokeColor: "#000000", uppercase: false, karaoke: false },
-  { id: "editorial-serif", label: "Editorial Serif", desc: "Luxury Cormorant magazine sub", fontFamily: "'Cormorant Garamond', serif", textColor: "#fffbeb", highlightColor: "#fbbf24", bgColor: "rgba(15,15,20,0.45)", strokeColor: "transparent", uppercase: false, karaoke: true },
-  { id: "typewriter-mono", label: "Docu Mono", desc: "Documentary IBM Plex Mono", fontFamily: "'IBM Plex Mono', monospace", textColor: "#f1f5f9", highlightColor: "#4ade80", bgColor: "rgba(10,14,18,0.85)", strokeColor: "transparent", uppercase: true, karaoke: true }
-];
-
-export function getActiveCaptionWordIndex(cue: CaptionCue, currentSec: number): number {
-  const words = cue.text.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= 1) return 0;
-  const span = Math.max(0.1, cue.end - cue.start);
-  const progress = Math.max(0, Math.min(0.9999, (currentSec - cue.start) / span));
-  return Math.floor(progress * words.length);
+/**
+ * Estimates syllable/character-weighted word timings when a cue does not yet
+ * carry speech-recognition word timestamps (e.g. manually typed or legacy cues).
+ */
+export function estimateCaptionWordTimings(
+  text: string,
+  start: number,
+  end: number
+): CaptionWordTiming[] {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+  const safeStart = Math.max(0, Number.isFinite(start) ? start : 0);
+  const totalDur = Math.max(0.12, (Number.isFinite(end) ? end : safeStart + 1) - safeStart);
+  const weights = tokens.map(t => {
+    const letters = t.replace(/[^a-zA-Z0-9\u00C0-\u024F]/g, "").length;
+    const punctBoost = /[.!?]$/.test(t) ? 2.4 : /[,;:]$/.test(t) ? 1.2 : 0;
+    return Math.max(2, letters) + punctBoost;
+  });
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || tokens.length;
+  let cursor = safeStart;
+  return tokens.map((word, idx) => {
+    const dur = (weights[idx] / totalWeight) * totalDur;
+    const wStart = cursor;
+    const wEnd = idx === tokens.length - 1 ? safeStart + totalDur : cursor + dur;
+    cursor = wEnd;
+    return {
+      word,
+      start: Number(wStart.toFixed(3)),
+      end: Number(Math.max(wStart + 0.04, wEnd).toFixed(3))
+    };
+  });
 }
 
-/** Splits long caption cues into punchy 2-4 word viral DRIX chunks. */
+export type CaptionActiveWordState = {
+  words: string[];
+  activeIndex: number;
+  /** Progress 0..1 through the active spoken word (powers karaoke sweeps & pop springs). */
+  wordProgress: number;
+  /** Number of words already spoken (inclusive of active word). */
+  spokenCount: number;
+  /** True when the speaker is in a brief silence gap between words. */
+  inGap: boolean;
+};
+
+/**
+ * Resolves exact word-level speech synchronization at `currentSec`.
+ * Uses real ASR per-word timestamps (`cue.words`) when present; falls back to
+ * character-weighted timing on manually authored cues.
+ */
+export function getActiveCaptionWordState(
+  cue: CaptionCue,
+  currentSec: number,
+  syncOffsetMs = 0
+): CaptionActiveWordState {
+  const textTokens = cue.text.trim().split(/\s+/).filter(Boolean);
+  if (textTokens.length === 0) {
+    return { words: [], activeIndex: 0, wordProgress: 0, spokenCount: 0, inGap: false };
+  }
+
+  // Slight +18ms perceptual lead so visual word onset matches human audio perception cleanly
+  const t = currentSec + (syncOffsetMs || 0) / 1000 + 0.018;
+
+  const hasExactWords =
+    Array.isArray(cue.words) &&
+    cue.words.length === textTokens.length &&
+    cue.words.every(w => Number.isFinite(w.start) && Number.isFinite(w.end));
+
+  const timings = hasExactWords
+    ? (cue.words as CaptionWordTiming[])
+    : estimateCaptionWordTimings(cue.text, cue.start, cue.end);
+
+  if (timings.length === 1) {
+    const w = timings[0];
+    const span = Math.max(0.05, w.end - w.start);
+    const wordProgress = Math.max(0, Math.min(1, (t - w.start) / span));
+    return {
+      words: textTokens,
+      activeIndex: 0,
+      wordProgress,
+      spokenCount: t >= w.start ? 1 : 0,
+      inGap: false
+    };
+  }
+
+  // Before first spoken word starts
+  if (t <= timings[0].start) {
+    return {
+      words: textTokens,
+      activeIndex: 0,
+      wordProgress: 0,
+      spokenCount: 1,
+      inGap: t < timings[0].start - 0.12
+    };
+  }
+
+  // Exact match inside a word's [start, end] interval
+  for (let i = 0; i < timings.length; i++) {
+    const w = timings[i];
+    if (t >= w.start && t <= w.end) {
+      const span = Math.max(0.04, w.end - w.start);
+      const wordProgress = Math.max(0, Math.min(1, (t - w.start) / span));
+      return {
+        words: textTokens,
+        activeIndex: i,
+        wordProgress,
+        spokenCount: i + 1,
+        inGap: false
+      };
+    }
+    // Check if playhead is inside a speech pause between word i and word i+1
+    const next = timings[i + 1];
+    if (next && t > w.end && t < next.start) {
+      const gap = next.start - w.end;
+      // Hold on the completed word through a pause, handing off just 25ms before next word hits
+      if (next.start - t <= 0.025) {
+        return {
+          words: textTokens,
+          activeIndex: i + 1,
+          wordProgress: 0.05,
+          spokenCount: i + 2,
+          inGap: false
+        };
+      }
+      return {
+        words: textTokens,
+        activeIndex: i,
+        wordProgress: 1,
+        spokenCount: i + 1,
+        inGap: gap > 0.18
+      };
+    }
+  }
+
+  // Past the last word
+  const lastIdx = timings.length - 1;
+  return {
+    words: textTokens,
+    activeIndex: lastIdx,
+    wordProgress: 1,
+    spokenCount: timings.length,
+    inGap: false
+  };
+}
+
+export function getActiveCaptionWordIndex(
+  cue: CaptionCue,
+  currentSec: number,
+  syncOffsetMs = 0
+): number {
+  return getActiveCaptionWordState(cue, currentSec, syncOffsetMs).activeIndex;
+}
+
+/**
+ * Splits long caption cues into punchy 2-4 word DRIX chunks while preserving
+ * exact millisecond per-word timestamps and breaking naturally at speech pauses.
+ */
 export function splitCaptionsIntoViralChunks(cues: CaptionCue[], maxWordsPerCue = 3): CaptionCue[] {
   const limit = Math.max(1, Math.min(8, Math.round(maxWordsPerCue)));
   const result: CaptionCue[] = [];
   for (const cue of cues) {
-    const words = cue.text.trim().split(/\s+/).filter(Boolean);
-    if (words.length <= limit) {
-      result.push(cue);
+    const textTokens = cue.text.trim().split(/\s+/).filter(Boolean);
+    if (textTokens.length === 0) continue;
+
+    const hasExactWords =
+      Array.isArray(cue.words) &&
+      cue.words.length === textTokens.length &&
+      cue.words.every(w => Number.isFinite(w.start) && Number.isFinite(w.end));
+
+    if (textTokens.length <= limit) {
+      result.push(
+        hasExactWords
+          ? cue
+          : { ...cue, words: estimateCaptionWordTimings(cue.text, cue.start, cue.end) }
+      );
       continue;
     }
-    const chunkCount = Math.ceil(words.length / limit);
-    const totalDur = Math.max(0.2, cue.end - cue.start);
-    const step = totalDur / chunkCount;
-    for (let i = 0; i < chunkCount; i++) {
-      const slice = words.slice(i * limit, (i + 1) * limit).join(" ");
+
+    const timings = hasExactWords
+      ? (cue.words as CaptionWordTiming[])
+      : estimateCaptionWordTimings(cue.text, cue.start, cue.end);
+
+    const groups: CaptionWordTiming[][] = [];
+    let current: CaptionWordTiming[] = [];
+
+    for (let i = 0; i < timings.length; i++) {
+      const w = timings[i];
+      const prev = current[current.length - 1];
+      const naturalPause = hasExactWords && prev && w.start - prev.end > 0.45;
+      if (current.length > 0 && (current.length >= limit || naturalPause)) {
+        groups.push(current);
+        current = [];
+      }
+      current.push(w);
+      if (hasExactWords && /[.!?]$/.test(w.word) && current.length >= 2 && i < timings.length - 1) {
+        groups.push(current);
+        current = [];
+      }
+    }
+    if (current.length > 0) groups.push(current);
+
+    for (let g = 0; g < groups.length; g++) {
+      const chunkWords = groups[g];
+      const cStart = chunkWords[0].start;
+      const cEnd = Math.max(cStart + 0.12, chunkWords[chunkWords.length - 1].end);
       result.push({
-        id: `${cue.id}-chunk-${i}`,
+        id: `${cue.id}-chunk-${g}`,
         speaker: cue.speaker,
-        start: Number((cue.start + i * step).toFixed(2)),
-        end: Number((cue.start + (i + 1) * step).toFixed(2)),
-        text: slice
+        start: Number(cStart.toFixed(3)),
+        end: Number(cEnd.toFixed(3)),
+        text: chunkWords.map(w => w.word).join(" "),
+        words: chunkWords
       });
     }
   }
@@ -1890,11 +2056,28 @@ export const CAPTION_LANGUAGES: Array<{ code: string; label: string }> = [
   { code: "ja", label: "Japanese" }
 ];
 
-/** Removes common verbal filler words ("um", "uh", "erm", "ah") while preserving cue timing. */
+/** Removes common verbal filler words ("um", "uh", "erm", "ah") while preserving exact per-word cue timing. */
 export function cleanCaptionFillerWords(cues: CaptionCue[]): CaptionCue[] {
   const fillerRe = /\b(um+|uh+|erm+|ah+|hmm+)\b[,.!?]*/gi;
+  const exactFillerWordRe = /^(um+|uh+|erm+|ah+|hmm+)[,.!?;:\-]*$/i;
   return cues
     .map(cue => {
+      if (Array.isArray(cue.words) && cue.words.length > 0) {
+        const keptWords = cue.words.filter(w => !exactFillerWordRe.test(w.word.trim()));
+        if (keptWords.length === 0) return { ...cue, text: "", words: [] };
+        const text = keptWords
+          .map(w => w.word)
+          .join(" ")
+          .replace(/^\s*[,;:\-]+\s*/, "")
+          .trim();
+        return {
+          ...cue,
+          start: keptWords[0].start,
+          end: Math.max(keptWords[0].start + 0.12, keptWords[keptWords.length - 1].end),
+          text,
+          words: keptWords
+        };
+      }
       const cleaned = cue.text
         .replace(fillerRe, " ")
         .replace(/\s{2,}/g, " ")

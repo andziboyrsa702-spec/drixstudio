@@ -76,6 +76,10 @@ import {
   type AutoCaptionOptions
 } from "@/components/drix-editor-modals";
 import {
+  DrixCaptionStageOverlay,
+  DrixCaptionTemplateGallery
+} from "@/components/drix-caption-renderer";
+import {
   CopyPasteAttributesModal,
   KeyboardShortcutsModal,
   ProAudioEqPanel,
@@ -214,7 +218,6 @@ import {
   evaluateKeyframeTrack,
   evaluateStabilizationOffset,
   generateDrixSfxWav,
-  getActiveCaptionWordIndex,
   getCropClipPathCss,
   getMaskClipPathCss,
   splitCaptionsIntoViralChunks,
@@ -497,15 +500,19 @@ export function VideoEditor({
     preset: CaptionStylePreset;
     highlightColor: string;
     karaokeWordHighlight: boolean;
+    showSpeaker: boolean;
+    syncOffsetMs: number;
   }>({
-    fontSize: 20,
+    fontSize: 22,
     position: "bottom",
     background: true,
     uppercase: true,
     accentColor: "#FFFFFF",
     preset: "hormozi-pop",
     highlightColor: "#facc15",
-    karaokeWordHighlight: true
+    karaokeWordHighlight: true,
+    showSpeaker: false,
+    syncOffsetMs: 0
   });
 
   const [mediaTab, setMediaTab] = useState<MediaTab>("video");
@@ -687,7 +694,9 @@ export function VideoEditor({
           ...meta.captionStyle,
           preset: meta.captionStyle?.preset ?? prev.preset,
           highlightColor: meta.captionStyle?.highlightColor ?? prev.highlightColor,
-          karaokeWordHighlight: meta.captionStyle?.karaokeWordHighlight ?? prev.karaokeWordHighlight
+          karaokeWordHighlight: meta.captionStyle?.karaokeWordHighlight ?? prev.karaokeWordHighlight,
+          showSpeaker: meta.captionStyle?.showSpeaker ?? prev.showSpeaker,
+          syncOffsetMs: meta.captionStyle?.syncOffsetMs ?? prev.syncOffsetMs
         }));
       }
       if (Array.isArray(meta.markers)) setMarkers(meta.markers);
@@ -1027,8 +1036,8 @@ export function VideoEditor({
         const curVideoT = video.currentTime;
         const derivedSeq = sel.startTime + Math.max(0, (curVideoT - sel.trimStart) / speed);
 
-        // Throttle React state updates to ~30fps so main-thread UI never starves audio decoding
-        if (now - lastUiSyncRef.current >= 32) {
+        // Smooth 50Hz UI sync for millisecond-accurate word-level caption lock without starving audio decode
+        if (now - lastUiSyncRef.current >= 20) {
           lastUiSyncRef.current = now;
           setClipTime(curVideoT);
           setSequencePlayhead(Math.min(sequenceDuration, derivedSeq));
@@ -1220,8 +1229,9 @@ export function VideoEditor({
 
   const activeCaption = useMemo(() => {
     if (!trackState.ccVisible) return null;
-    return captions.find(c => sequenceTime >= c.start && sequenceTime <= c.end) ?? null;
-  }, [captions, sequenceTime, trackState.ccVisible]);
+    const syncedTime = sequenceTime + (captionStyle.syncOffsetMs || 0) / 1000;
+    return captions.find(c => syncedTime >= c.start - 0.02 && syncedTime <= c.end + 0.02) ?? null;
+  }, [captions, sequenceTime, trackState.ccVisible, captionStyle.syncOffsetMs]);
 
   // Live Real Luma / RGB Histogram Scope in Color Tab
   useEffect(() => {
@@ -2831,13 +2841,26 @@ export function VideoEditor({
       }
       // When compactWav was sliced from segTrimStart, returned timestamps already start at 0 relative to trimStart!
       const rawCaptions = json.captions ?? [];
+      const clipSpeed = Math.max(0.1, selected.speed || 1);
+      const mapClipTimeToSeq = (t: number) => {
+        const rel = compactWav ? Math.max(0, t) : Math.max(0, t - selected.trimStart);
+        return Number((selected.startTime + rel / clipSpeed).toFixed(3));
+      };
       let imported = rawCaptions.map(c => {
-        const relStart = compactWav ? Math.max(0, c.start) : Math.max(0, c.start - selected.trimStart);
-        const relEnd = compactWav ? Math.max(relStart + 0.2, c.end) : Math.max(relStart + 0.2, c.end - selected.trimStart);
+        const mappedStart = mapClipTimeToSeq(c.start);
+        const mappedEnd = Math.max(mappedStart + 0.14, mapClipTimeToSeq(c.end));
+        const mappedWords = Array.isArray(c.words) && c.words.length > 0
+          ? c.words.map(w => {
+              const ws = mapClipTimeToSeq(w.start);
+              const we = Math.max(ws + 0.04, mapClipTimeToSeq(w.end));
+              return { word: w.word, start: ws, end: Number(we.toFixed(3)) };
+            })
+          : undefined;
         return {
           ...c,
-          start: Number((selected.startTime + relStart / (selected.speed || 1)).toFixed(2)),
-          end: Number((selected.startTime + relEnd / (selected.speed || 1)).toFixed(2))
+          start: mappedWords ? mappedWords[0].start : mappedStart,
+          end: mappedWords ? Math.max(mappedWords[0].start + 0.12, mappedWords[mappedWords.length - 1].end) : Number(mappedEnd.toFixed(3)),
+          ...(mappedWords ? { words: mappedWords } : {})
         };
       });
       if (opts?.removeFillers) {
@@ -7402,78 +7425,13 @@ export function VideoEditor({
                 }}
               />
 
-              {activeCaption &&
-                (() => {
-                  const styleDef =
-                    DRIX_CAPTION_STYLES.find(s => s.id === captionStyle.preset) ?? DRIX_CAPTION_STYLES[0];
-                  const words = activeCaption.text.trim().split(/\s+/).filter(Boolean);
-                  const activeWordIdx = getActiveCaptionWordIndex(activeCaption, sequenceTime);
-                  const highlightColor = captionStyle.highlightColor || styleDef.highlightColor;
-                  const useKaraoke = captionStyle.karaokeWordHighlight ?? styleDef.karaoke;
-                  return (
-                    <div
-                      className={`pointer-events-none absolute inset-x-5 z-25 flex justify-center text-center ${
-                        captionStyle.position === "top"
-                          ? "top-5"
-                          : captionStyle.position === "center"
-                            ? "top-1/2 -translate-y-1/2"
-                            : "bottom-5"
-                      }`}
-                    >
-                      <span
-                        className={`inline-flex flex-wrap items-center justify-center gap-x-[0.38em] gap-y-0.5 rounded-md px-3 py-1 font-extrabold leading-tight ${
-                          captionStyle.uppercase || styleDef.uppercase ? "uppercase tracking-wide" : ""
-                        }`}
-                        style={{
-                          fontSize: `${captionStyle.fontSize}px`,
-                          fontFamily: styleDef.fontFamily,
-                          color: styleDef.textColor,
-                          backgroundColor:
-                            styleDef.bgColor !== "transparent"
-                              ? styleDef.bgColor
-                              : captionStyle.background && styleDef.id === "classic-box"
-                                ? "rgba(0,0,0,0.8)"
-                                : "transparent",
-                          textShadow:
-                            styleDef.strokeColor !== "transparent"
-                              ? `-2px -2px 0 ${styleDef.strokeColor}, 2px -2px 0 ${styleDef.strokeColor}, -2px 2px 0 ${styleDef.strokeColor}, 2px 2px 0 ${styleDef.strokeColor}, 0 4px 12px rgba(0,0,0,0.9)`
-                              : "0 2px 8px rgba(0,0,0,0.9)"
-                        }}
-                      >
-                        {activeCaption.speaker && (
-                          <span className="mr-1 text-[0.78em] opacity-75">{activeCaption.speaker}:</span>
-                        )}
-                        {useKaraoke && words.length > 0 ? (
-                          words.map((word, wi) => {
-                            const isActive = wi === activeWordIdx;
-                            return (
-                              <span
-                                key={`${word}-${wi}`}
-                                style={
-                                  isActive
-                                    ? styleDef.id === "highlight-pill"
-                                      ? { backgroundColor: highlightColor, color: "#ffffff", borderRadius: "5px", padding: "0 6px" }
-                                      : {
-                                          color: highlightColor,
-                                          transform: "scale(1.1)",
-                                          padding: "0 0.1em",
-                                          display: "inline-block",
-                                          filter: styleDef.id === "karaoke-neon" ? `drop-shadow(0 0 8px ${highlightColor})` : undefined
-                                        }
-                                    : undefined
-                                }
-                              >
-                                {word}
-                              </span>
-                            );
-                          })
-                        ) : (
-                          activeCaption.text
-                        )}
-                      </span>
-                    </div>
-                  );
-                })()}
+              {activeCaption && (
+                <DrixCaptionStageOverlay
+                  cue={activeCaption}
+                  currentSec={sequenceTime}
+                  captionStyle={captionStyle}
+                />
+              )}
 
               {safeGuides && (
                 <>
@@ -9566,55 +9524,42 @@ export function VideoEditor({
                   ))}
                 </div>
 
-                {/* 10 Dynamic DRIX Studio Caption Styles + Word Highlight */}
-                <div className="space-y-2 rounded-md border border-[#242424] bg-[#1a202b] p-2.5">
+                {/* 54 Dynamic DRIX Studio Caption Templates + Exact Word-Level Sync */}
+                <div className="space-y-2.5 rounded-md border border-[#222222] bg-[#0a0a0a] p-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-white">DRIX Dynamic Caption Styles</span>
-                    <span className="tabular-nums text-[9.5px] text-[#facc15]">{captionStyle.preset}</span>
+                    <span className="text-[11px] font-semibold text-white">
+                      DRIX Caption Templates ({DRIX_CAPTION_STYLES.length})
+                    </span>
+                    <span className="tabular-nums text-[9.5px] font-medium text-[#ed1c2b]">
+                      Word-Level Sync
+                    </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1">
-                    {DRIX_CAPTION_STYLES.map(cs => (
-                      <button
-                        key={cs.id}
-                        type="button"
-                        onClick={() => {
-                          setCaptionStyle(s => ({
-                            ...s,
-                            preset: cs.id,
-                            highlightColor: cs.highlightColor,
-                            uppercase: cs.uppercase,
-                            karaokeWordHighlight: cs.karaoke,
-                            background: cs.bgColor !== "transparent"
-                          }));
-                          setDirty(true);
-                        }}
-                        className={`rounded border px-2 py-1 text-left cursor-pointer ${
-                          captionStyle.preset === cs.id
-                            ? "border-[#ed1c2b] bg-[#1b2938] text-white"
-                            : "border-[#2e3746] bg-[#131822] text-[#b5b5b5] hover:border-[#4b566d]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="truncate text-[10px] font-semibold">{cs.label}</span>
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/25"
-                            style={{ backgroundColor: cs.highlightColor }}
-                          />
-                        </div>
-                        <div className="truncate text-[8.5px] text-[#7c8799]">{cs.desc}</div>
-                      </button>
-                    ))}
-                  </div>
+                  <DrixCaptionTemplateGallery
+                    variant="inspector"
+                    selectedPreset={captionStyle.preset}
+                    sampleText={activeCaption?.text || captions[0]?.text}
+                    onSelectPreset={cs => {
+                      setCaptionStyle(s => ({
+                        ...s,
+                        preset: cs.id,
+                        highlightColor: cs.highlightColor,
+                        uppercase: cs.uppercase,
+                        karaokeWordHighlight: cs.karaoke,
+                        background: cs.bgColor !== "transparent"
+                      }));
+                      setDirty(true);
+                    }}
+                  />
                   <div className="grid grid-cols-2 gap-2 pt-1 text-[10.5px]">
                     <label className="space-y-0.5">
                       <div className="flex justify-between">
-                        <span className="text-[#8a93a2]">Font Size</span>
-                        <span className="tabular-nums">{captionStyle.fontSize}px</span>
+                        <span className="text-[#8d8d8d]">Font Size</span>
+                        <span className="tabular-nums text-white">{captionStyle.fontSize}px</span>
                       </div>
                       <input
                         type="range"
                         min={14}
-                        max={42}
+                        max={46}
                         value={captionStyle.fontSize}
                         onChange={e => {
                           setCaptionStyle(s => ({ ...s, fontSize: Number(e.target.value) }));
@@ -9636,33 +9581,71 @@ export function VideoEditor({
                       />
                     </label>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#b5b5b5]">
+                  <label className="block space-y-0.5 text-[10.5px]">
+                    <div className="flex justify-between">
+                      <span className="text-[#8d8d8d]">Speech Sync Fine-Tune</span>
+                      <span className="tabular-nums text-[#d4d4d4]">
+                        {captionStyle.syncOffsetMs > 0 ? `+${captionStyle.syncOffsetMs}ms` : `${captionStyle.syncOffsetMs}ms`}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-300}
+                      max={300}
+                      step={10}
+                      value={captionStyle.syncOffsetMs}
+                      onChange={e => {
+                        setCaptionStyle(s => ({ ...s, syncOffsetMs: Number(e.target.value) }));
+                        setDirty(true);
+                      }}
+                      className="studio-slider w-full"
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#b5b5b5]">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={captionStyle.karaokeWordHighlight}
-                        onChange={e => setCaptionStyle(s => ({ ...s, karaokeWordHighlight: e.target.checked }))}
+                        onChange={e => {
+                          setCaptionStyle(s => ({ ...s, karaokeWordHighlight: e.target.checked }));
+                          setDirty(true);
+                        }}
                         className="accent-[#ed1c2b]"
                       />
-                      <span>Karaoke Word Highlight</span>
+                      <span>Word Sync</span>
                     </label>
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={captionStyle.uppercase}
-                        onChange={e => setCaptionStyle(s => ({ ...s, uppercase: e.target.checked }))}
+                        onChange={e => {
+                          setCaptionStyle(s => ({ ...s, uppercase: e.target.checked }));
+                          setDirty(true);
+                        }}
                         className="accent-[#ed1c2b]"
                       />
                       <span>ALL CAPS</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={captionStyle.showSpeaker}
+                        onChange={e => {
+                          setCaptionStyle(s => ({ ...s, showSpeaker: e.target.checked }));
+                          setDirty(true);
+                        }}
+                        className="accent-[#ed1c2b]"
+                      />
+                      <span>Speaker</span>
                     </label>
                   </div>
                   {captions.length > 0 && (
                     <button
                       type="button"
                       onClick={handleSplitViralCaptions}
-                      className="h-7 w-full rounded border border-[#394b63] bg-[#172536] text-[10.5px] font-medium text-[#b9d9ff] hover:bg-[#1f334a] cursor-pointer"
+                      className="h-7 w-full rounded border border-[#2c2c2c] bg-[#141414] text-[10.5px] font-medium text-[#e8e8e8] hover:border-[#ed1c2b] hover:bg-[#1f0b0e] hover:text-white cursor-pointer"
                     >
-                      Auto-Split into Viral 3-Word Captions
+                      Auto-Split into Punchy 3-Word Captions
                     </button>
                   )}
                 </div>
@@ -9693,7 +9676,7 @@ export function VideoEditor({
                             onChange={e =>
                               setCaptions(prev =>
                                 prev.map(c =>
-                                  c.id === cue.id ? { ...c, start: Number(e.target.value) } : c
+                                  c.id === cue.id ? { ...c, start: Number(e.target.value), words: undefined } : c
                                 )
                               )
                             }
@@ -9707,7 +9690,7 @@ export function VideoEditor({
                             onChange={e =>
                               setCaptions(prev =>
                                 prev.map(c =>
-                                  c.id === cue.id ? { ...c, end: Number(e.target.value) } : c
+                                  c.id === cue.id ? { ...c, end: Number(e.target.value), words: undefined } : c
                                 )
                               )
                             }
@@ -9730,7 +9713,7 @@ export function VideoEditor({
                         value={cue.text}
                         onChange={e => {
                           setCaptions(prev =>
-                            prev.map(c => (c.id === cue.id ? { ...c, text: e.target.value } : c))
+                            prev.map(c => (c.id === cue.id ? { ...c, text: e.target.value, words: undefined } : c))
                           );
                           setDirty(true);
                         }}
@@ -10657,6 +10640,7 @@ export function VideoEditor({
         hasVoiceoverTrack={musicTracks.length > 0}
         currentPreset={captionStyle.preset}
         currentSeqSec={sequenceTime}
+        sampleText={activeCaption?.text || captions[0]?.text}
         onGenerate={opts => void runCloudTranscribe(opts)}
         onAppendDictatedCues={handleAppendDictatedCues}
       />

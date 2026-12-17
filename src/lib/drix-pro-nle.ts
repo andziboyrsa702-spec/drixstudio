@@ -8,6 +8,7 @@
 
 import type {
   CaptionCue,
+  CaptionWordTiming,
   ClipColorGrade,
   ClipColorWheels,
   ClipEq5,
@@ -222,6 +223,31 @@ export function getPipFrameClipPath(kind: PipFrameKind | undefined): string | un
  * If the user provides a script/transcript, aligns words proportionally across each speech burst;
  * otherwise creates editable timestamped dialogue cues for every detected spoken interval.
  */
+function buildWeightedWordTimings(text: string, start: number, end: number): CaptionWordTiming[] {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+  const safeStart = Math.max(0, start);
+  const totalDur = Math.max(0.15, end - safeStart);
+  const weights = tokens.map(t => {
+    const letters = t.replace(/[^a-zA-Z0-9\u00C0-\u024F]/g, "").length;
+    const punctBoost = /[.!?]$/.test(t) ? 2.4 : /[,;:]$/.test(t) ? 1.2 : 0;
+    return Math.max(2, letters) + punctBoost;
+  });
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || tokens.length;
+  let cursor = safeStart;
+  return tokens.map((word, idx) => {
+    const dur = (weights[idx] / totalWeight) * totalDur;
+    const wStart = cursor;
+    const wEnd = idx === tokens.length - 1 ? safeStart + totalDur : cursor + dur;
+    cursor = wEnd;
+    return {
+      word,
+      start: Number(wStart.toFixed(3)),
+      end: Number(Math.max(wStart + 0.04, wEnd).toFixed(3))
+    };
+  });
+}
+
 export function alignScriptToSpeechSegments(
   segments: Array<{ start: number; end: number }>,
   scriptText?: string,
@@ -244,12 +270,16 @@ export function alignScriptToSpeechSegments(
       const parts = Math.max(1, Math.round(span / 2.4));
       const step = span / parts;
       for (let i = 0; i < parts; i++) {
+        const cStart = Number((seg.start + i * step).toFixed(3));
+        const cEnd = Number((seg.start + (i + 1) * step).toFixed(3));
+        const text = `Dialogue segment ${counter}`;
         cues.push({
           id: `drix-local-${counter}-${Math.round(seg.start * 100)}`,
-          start: Number((seg.start + i * step).toFixed(2)),
-          end: Number((seg.start + (i + 1) * step).toFixed(2)),
-          speaker: "Speaker",
-          text: `Dialogue segment ${counter}`
+          start: cStart,
+          end: cEnd,
+          speaker: "",
+          text,
+          words: buildWeightedWordTimings(text, cStart, cEnd)
         });
         counter++;
       }
@@ -272,17 +302,17 @@ export function alignScriptToSpeechSegments(
     const segWords = words.slice(wordIdx, Math.min(words.length, wordIdx + share));
     wordIdx += segWords.length;
 
-    const chunkCount = Math.max(1, Math.ceil(segWords.length / limit));
-    const step = segDur / chunkCount;
-    for (let c = 0; c < chunkCount; c++) {
-      const text = segWords.slice(c * limit, (c + 1) * limit).join(" ");
-      if (!text) continue;
+    const segTimings = buildWeightedWordTimings(segWords.join(" "), seg.start, seg.end);
+    for (let c = 0; c < segTimings.length; c += limit) {
+      const chunkWords = segTimings.slice(c, c + limit);
+      if (chunkWords.length === 0) continue;
       cues.push({
-        id: `drix-align-${sIdx}-${c}-${Math.round(seg.start * 100)}`,
-        start: Number((seg.start + c * step).toFixed(2)),
-        end: Number((seg.start + (c + 1) * step).toFixed(2)),
-        speaker: "Speaker",
-        text
+        id: `drix-align-${sIdx}-${Math.floor(c / limit)}-${Math.round(seg.start * 100)}`,
+        start: chunkWords[0].start,
+        end: chunkWords[chunkWords.length - 1].end,
+        speaker: "",
+        text: chunkWords.map(w => w.word).join(" "),
+        words: chunkWords
       });
     }
   }
@@ -291,9 +321,21 @@ export function alignScriptToSpeechSegments(
 
 export function shiftCaptionsTiming(cues: CaptionCue[], deltaSec: number): CaptionCue[] {
   return cues.map(c => {
-    const start = Math.max(0, Number((c.start + deltaSec).toFixed(2)));
+    const rawStart = c.start + deltaSec;
+    const start = Math.max(0, Number(rawStart.toFixed(3)));
+    const actualShift = start - c.start;
     const dur = Math.max(0.2, c.end - c.start);
-    return { ...c, start, end: Number((start + dur).toFixed(2)) };
+    const shiftedWords = c.words?.map(w => ({
+      ...w,
+      start: Math.max(0, Number((w.start + actualShift).toFixed(3))),
+      end: Math.max(0.04, Number((w.end + actualShift).toFixed(3)))
+    }));
+    return {
+      ...c,
+      start,
+      end: Number((start + dur).toFixed(3)),
+      ...(shiftedWords ? { words: shiftedWords } : {})
+    };
   });
 }
 
@@ -307,7 +349,13 @@ export function findReplaceCaptions(cues: CaptionCue[], find: string, replaceWit
     const matches = c.text.match(re);
     if (!matches) return c;
     count += matches.length;
-    return { ...c, text: c.text.replace(re, replaceWith) };
+    const replacedText = c.text.replace(re, replaceWith);
+    const replacedWords = c.words ? buildWeightedWordTimings(replacedText, c.start, c.end) : undefined;
+    return {
+      ...c,
+      text: replacedText,
+      ...(replacedWords ? { words: replacedWords } : {})
+    };
   });
   return { cues: next, count };
 }
@@ -319,10 +367,13 @@ export function mergeShortCaptionCues(cues: CaptionCue[], minDurSec = 1.2): Capt
   for (const cue of sorted) {
     const prev = out[out.length - 1];
     if (prev && prev.end - prev.start < minDurSec && cue.start - prev.end <= 0.45) {
+      const prevWords = prev.words ?? buildWeightedWordTimings(prev.text, prev.start, prev.end);
+      const nextWords = cue.words ?? buildWeightedWordTimings(cue.text, cue.start, cue.end);
       prev.end = cue.end;
       prev.text = `${prev.text} ${cue.text}`.trim();
+      prev.words = [...prevWords, ...nextWords];
     } else {
-      out.push({ ...cue });
+      out.push({ ...cue, ...(cue.words ? { words: cue.words.map(w => ({ ...w })) } : {}) });
     }
   }
   return out;
@@ -332,7 +383,11 @@ export function autoCapitalizeCaptions(cues: CaptionCue[]): CaptionCue[] {
   return cues.map(c => {
     const trimmed = c.text.trim();
     if (!trimmed) return c;
-    return { ...c, text: trimmed[0].toUpperCase() + trimmed.slice(1) };
+    const capText = trimmed[0].toUpperCase() + trimmed.slice(1);
+    const words = c.words?.map((w, idx) =>
+      idx === 0 && w.word.length > 0 ? { ...w, word: w.word[0].toUpperCase() + w.word.slice(1) } : w
+    );
+    return { ...c, text: capText, ...(words ? { words } : {}) };
   });
 }
 

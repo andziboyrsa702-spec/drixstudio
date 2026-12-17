@@ -194,6 +194,7 @@ export type VoiceEffectPreset =
   | "lo-fi-radio";
 
 export type CaptionStylePreset =
+  // Legacy 10 (fully backward-compatible)
   | "classic-box"
   | "hormozi-pop"
   | "mrbeast-punch"
@@ -203,7 +204,58 @@ export type CaptionStylePreset =
   | "netflix-sub"
   | "comic-bounce"
   | "editorial-serif"
-  | "typewriter-mono";
+  | "typewriter-mono"
+  // Viral Creator (additional 6)
+  | "emerald-cash"
+  | "cobalt-pulse"
+  | "lime-volt"
+  | "solar-flare"
+  | "hollow-punch"
+  | "spotlight-hook"
+  // Luxury Editorial (additional 8)
+  | "gold-foil-serif"
+  | "paris-atelier"
+  | "milano-italiana"
+  | "obsidian-velvet"
+  | "ivory-press"
+  | "rose-copper"
+  | "imperial-cinzel"
+  | "atelier-italic"
+  // Cinema & Film (additional 7)
+  | "kodak-35mm"
+  | "anamorphic-bar"
+  | "noir-monochrome"
+  | "imax-trailer"
+  | "festival-gold"
+  | "director-cut"
+  | "golden-hour"
+  // Broadcast & News (additional 6)
+  | "breaking-crimson"
+  | "headline-ticker"
+  | "sports-arena"
+  | "network-blue"
+  | "market-wire"
+  | "anchor-glass"
+  // Modern Minimal (additional 6)
+  | "frosted-apple"
+  | "swiss-grid"
+  | "ceramic-white"
+  | "whisper-fade"
+  | "nordic-slate"
+  | "monolith-pure"
+  // Kinetic & Bold (6)
+  | "street-block"
+  | "chrome-slam"
+  | "fire-kinetic"
+  | "poster-tall"
+  | "vapor-outline"
+  | "marker-raw"
+  // Tech & Docu (additional 5)
+  | "cyber-hud"
+  | "code-cursor"
+  | "orbital-sci"
+  | "docu-archive"
+  | "handwritten-vlog";
 
 export type StickerIconKind =
   | "play"
@@ -441,12 +493,20 @@ export type ClipAudioSettings = {
   eq5?: ClipEq5;
 };
 
+export type CaptionWordTiming = {
+  word: string;
+  start: number;
+  end: number;
+};
+
 export type CaptionCue = {
   id: string;
   start: number;
   end: number;
   speaker: string;
   text: string;
+  /** Exact per-word timestamps from speech recognition (seconds, sequence time). */
+  words?: CaptionWordTiming[];
 };
 
 export type TimelineMarker = {
@@ -655,6 +715,8 @@ export type SequenceMeta = {
     preset?: CaptionStylePreset;
     highlightColor?: string;
     karaokeWordHighlight?: boolean;
+    showSpeaker?: boolean;
+    syncOffsetMs?: number;
   };
   markers?: TimelineMarker[];
   overlays?: OverlayLayer[];

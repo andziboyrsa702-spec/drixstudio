@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getEntitlements } from "@/lib/entitlements";
 import { resolvePlanTier } from "@/lib/entitlement-access";
 
+import type { CaptionWordTiming } from "@/lib/types";
+
 export const maxDuration = 60;
 
 type Utterance = {
@@ -13,7 +15,152 @@ type Utterance = {
   end: number;
   speaker: string;
   text: string;
+  words?: CaptionWordTiming[];
 };
+
+function normalizeWordTimings(
+  rawWords: Array<{ word?: string; start?: number; end?: number }>
+): CaptionWordTiming[] {
+  const out: CaptionWordTiming[] = [];
+  for (const raw of rawWords) {
+    const token = String(raw?.word ?? "").trim();
+    if (!token) continue;
+    const start = Number.isFinite(raw.start) ? Math.max(0, Number(raw.start)) : out.length > 0 ? out[out.length - 1].end : 0;
+    const end = Number.isFinite(raw.end) ? Math.max(start + 0.04, Number(raw.end)) : start + 0.22;
+    // Merge standalone punctuation onto the previous word so cue.text tokens stay 1:1 with cue.words
+    if (/^[,.;:!?\u2026)\]"]+$/u.test(token) && out.length > 0) {
+      const prev = out[out.length - 1];
+      prev.word = `${prev.word}${token}`;
+      prev.end = Number(Math.max(prev.end, end).toFixed(3));
+      continue;
+    }
+    // Split multi-word tokens cleanly if a provider returned spaces inside one word slot
+    const parts = token.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) {
+      out.push({
+        word: parts[0],
+        start: Number(start.toFixed(3)),
+        end: Number(end.toFixed(3))
+      });
+    } else {
+      const step = Math.max(0.05, (end - start) / parts.length);
+      for (let i = 0; i < parts.length; i++) {
+        out.push({
+          word: parts[i],
+          start: Number((start + i * step).toFixed(3)),
+          end: Number((start + (i + 1) * step).toFixed(3))
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function buildEstimatedWords(text: string, start: number, end: number): CaptionWordTiming[] {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+  const safeStart = Math.max(0, start);
+  const totalDur = Math.max(0.15, end - safeStart);
+  const weights = tokens.map(t => {
+    const letters = t.replace(/[^a-zA-Z0-9\u00C0-\u024F]/g, "").length;
+    const punctBoost = /[.!?]$/.test(t) ? 2.4 : /[,;:]$/.test(t) ? 1.2 : 0;
+    return Math.max(2, letters) + punctBoost;
+  });
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || tokens.length;
+  let cursor = safeStart;
+  return tokens.map((word, idx) => {
+    const dur = (weights[idx] / totalWeight) * totalDur;
+    const wStart = cursor;
+    const wEnd = idx === tokens.length - 1 ? safeStart + totalDur : cursor + dur;
+    cursor = wEnd;
+    return {
+      word,
+      start: Number(wStart.toFixed(3)),
+      end: Number(Math.max(wStart + 0.04, wEnd).toFixed(3))
+    };
+  });
+}
+
+function groupWordsIntoUtterances(
+  words: CaptionWordTiming[],
+  segments: Array<{ start: number; end: number; text: string }>
+): Utterance[] {
+  const stamp = Date.now();
+  if (words.length === 0) return [];
+
+  if (segments.length > 0) {
+    const buckets: CaptionWordTiming[][] = segments.map(() => []);
+    let segCursor = 0;
+    for (const w of words) {
+      const mid = (w.start + w.end) * 0.5;
+      while (segCursor < segments.length - 1 && mid > segments[segCursor].end + 0.06) {
+        segCursor++;
+      }
+      buckets[segCursor].push(w);
+    }
+    const utterances: Utterance[] = [];
+    for (let i = 0; i < segments.length; i++) {
+      const segWords = buckets[i];
+      if (segWords.length > 0) {
+        const text = segWords.map(w => w.word).join(" ").trim();
+        const start = segWords[0].start;
+        const end = Math.max(start + 0.12, segWords[segWords.length - 1].end);
+        utterances.push({
+          id: `drix-cap-${utterances.length}-${stamp}`,
+          start: Number(start.toFixed(3)),
+          end: Number(end.toFixed(3)),
+          speaker: "",
+          text,
+          words: segWords
+        });
+      } else if (segments[i].text.trim()) {
+        const sStart = Math.max(0, segments[i].start);
+        const sEnd = Math.max(sStart + 0.25, segments[i].end);
+        const segText = segments[i].text.trim();
+        utterances.push({
+          id: `drix-cap-${utterances.length}-${stamp}`,
+          start: Number(sStart.toFixed(3)),
+          end: Number(sEnd.toFixed(3)),
+          speaker: "",
+          text: segText,
+          words: buildEstimatedWords(segText, sStart, sEnd)
+        });
+      }
+    }
+    if (utterances.length > 0) return utterances;
+  }
+
+  // Fallback grouping directly from word timings using natural speech pauses & sentence ends
+  const utterances: Utterance[] = [];
+  let current: CaptionWordTiming[] = [];
+  const flush = () => {
+    if (current.length === 0) return;
+    const start = current[0].start;
+    const end = Math.max(start + 0.12, current[current.length - 1].end);
+    utterances.push({
+      id: `drix-cap-${utterances.length}-${stamp}`,
+      start: Number(start.toFixed(3)),
+      end: Number(end.toFixed(3)),
+      speaker: "",
+      text: current.map(w => w.word).join(" "),
+      words: current
+    });
+    current = [];
+  };
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const prev = current[current.length - 1];
+    if (prev && (w.start - prev.end > 0.5 || current.length >= 8)) {
+      flush();
+    }
+    current.push(w);
+    if (/[.!?]$/.test(w.word) && current.length >= 2) {
+      flush();
+    }
+  }
+  flush();
+  return utterances;
+}
 
 async function transcribeWithGroq(
   blob: Blob,
@@ -29,6 +176,7 @@ async function transcribeWithGroq(
   form.append("file", blob, filename || "audio.wav");
   form.append("model", process.env.GROQ_TRANSCRIPTION_MODEL || "whisper-large-v3-turbo");
   form.append("response_format", "verbose_json");
+  form.append("timestamp_granularities[]", "word");
   form.append("timestamp_granularities[]", "segment");
   if (language) {
     form.append("language", language);
@@ -56,20 +204,35 @@ async function transcribeWithGroq(
       }
       const groqJson = (await groqRes.json()) as {
         text?: string;
+        words?: Array<{ word: string; start: number; end: number }>;
         segments?: Array<{ start: number; end: number; text: string }>;
       };
       const segments = (groqJson.segments ?? []).filter(s => s.text && s.text.trim().length > 0);
+      const wordTimings = normalizeWordTimings(groqJson.words ?? []);
+
+      if (wordTimings.length > 0) {
+        return { ok: true, captions: groupWordsIntoUtterances(wordTimings, segments) };
+      }
+
       if (segments.length > 0) {
-        const captions: Utterance[] = segments.map((segment, i) => ({
-          id: `drix-cap-${i}-${Date.now()}`,
-          start: Number(Math.max(0, segment.start).toFixed(2)),
-          end: Number(Math.max(segment.start + 0.25, segment.end).toFixed(2)),
-          speaker: "Speaker",
-          text: segment.text.trim()
-        }));
+        const stamp = Date.now();
+        const captions: Utterance[] = segments.map((segment, i) => {
+          const start = Number(Math.max(0, segment.start).toFixed(3));
+          const end = Number(Math.max(segment.start + 0.25, segment.end).toFixed(3));
+          const text = segment.text.trim();
+          return {
+            id: `drix-cap-${i}-${stamp}`,
+            start,
+            end,
+            speaker: "",
+            text,
+            words: buildEstimatedWords(text, start, end)
+          };
+        });
         return { ok: true, captions };
       }
       if (groqJson.text && groqJson.text.trim().length > 0) {
+        const text = groqJson.text.trim();
         return {
           ok: true,
           captions: [
@@ -77,8 +240,9 @@ async function transcribeWithGroq(
               id: `drix-cap-0-${Date.now()}`,
               start: 0,
               end: 4,
-              speaker: "Speaker",
-              text: groqJson.text.trim()
+              speaker: "",
+              text,
+              words: buildEstimatedWords(text, 0, 4)
             }
           ]
         };
@@ -111,9 +275,10 @@ async function transcribeWithGemini(
     const model = process.env.GEMINI_TRANSCRIPTION_MODEL || "gemini-2.5-flash";
     const langHint = language ? ` Spoken language ISO code: ${language}.` : "";
     const prompt =
-      `Transcribe all spoken dialogue in this audio accurately.${langHint} ` +
-      `Return ONLY valid JSON array of objects with exact fields {"start": number, "end": number, "text": string} in seconds. ` +
-      `Split into natural short phrases (2-6 seconds each). If there is no speech, return [].`;
+      `Transcribe all spoken dialogue in this audio with exact millisecond speech synchronization.${langHint} ` +
+      `Return ONLY valid JSON array of objects with fields {"start": number, "end": number, "text": string, "words": [{"word": string, "start": number, "end": number}]} in seconds. ` +
+      `Each word's start and end MUST match the exact moment the person speaks that word. ` +
+      `Split into natural short phrases (1.5-4 seconds each). If there is no speech, return [].`;
 
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
@@ -146,19 +311,31 @@ async function transcribeWithGemini(
     };
     const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "[]";
     const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-    const parsed = JSON.parse(cleaned) as Array<{ start?: number; end?: number; text?: string }>;
+    const parsed = JSON.parse(cleaned) as Array<{
+      start?: number;
+      end?: number;
+      text?: string;
+      words?: Array<{ word?: string; start?: number; end?: number }>;
+    }>;
     if (!Array.isArray(parsed)) return { ok: true, captions: [] };
+    const stamp = Date.now();
     const captions: Utterance[] = parsed
       .filter(item => typeof item?.text === "string" && item.text.trim().length > 0)
       .map((item, i) => {
         const start = Number.isFinite(item.start) ? Math.max(0, Number(item.start)) : i * 2.5;
         const end = Number.isFinite(item.end) ? Math.max(start + 0.3, Number(item.end)) : start + 2.5;
+        const normalizedWords = Array.isArray(item.words) ? normalizeWordTimings(item.words) : [];
+        const text = normalizedWords.length > 0 ? normalizedWords.map(w => w.word).join(" ") : String(item.text).trim();
+        const words = normalizedWords.length > 0 ? normalizedWords : buildEstimatedWords(text, start, end);
+        const cueStart = words.length > 0 ? words[0].start : start;
+        const cueEnd = words.length > 0 ? Math.max(cueStart + 0.15, words[words.length - 1].end) : end;
         return {
-          id: `drix-gem-${i}-${Date.now()}`,
-          start: Number(start.toFixed(2)),
-          end: Number(end.toFixed(2)),
-          speaker: "Speaker",
-          text: String(item.text).trim()
+          id: `drix-gem-${i}-${stamp}`,
+          start: Number(cueStart.toFixed(3)),
+          end: Number(cueEnd.toFixed(3)),
+          speaker: "",
+          text,
+          words
         };
       });
     return { ok: true, captions };

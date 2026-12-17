@@ -4,6 +4,7 @@ import {
   DRIX_ANIMATIONS_COMBO,
   DRIX_ANIMATIONS_IN,
   DRIX_ANIMATIONS_OUT,
+  DRIX_CAPTION_CATEGORIES,
   DRIX_CAPTION_STYLES,
   DRIX_FILTERS,
   DRIX_MASKS,
@@ -25,6 +26,7 @@ import {
   computeSpeechWavSampleRate,
   detectAudioBeatsFromSamples,
   encodeMonoPcm16Wav,
+  estimateCaptionWordTimings,
   evaluateCameraTrackAtTime,
   evaluateClipAnimationState,
   evaluateDualTransitionLayers,
@@ -36,6 +38,8 @@ import {
   generateDrixSfxWav,
   generateStudioAudioTrackWav,
   getActiveCaptionWordIndex,
+  getActiveCaptionWordState,
+  getCaptionStyleDef,
   getCropClipPathCss,
   getMaskClipPathCss,
   matchAudioPresetFromPrompt,
@@ -82,6 +86,7 @@ import {
 } from "../drix-pro-nle.js";
 import { COLOR_PRESETS, DEFAULT_COLOR_GRADE, DEFAULT_COLOR_WHEELS, evaluateSpeedCurve } from "../types.js";
 import { buildMediaCacheKey, selectPrefetchAssetOrder } from "../drix-media-cache.js";
+import { DRIX_FONTS } from "../drix-fonts-textures.js";
 
 test("DRIX catalogs ship full transitions, animations, effects, filters, masks, stickers, SFX and voice presets", () => {
   assert.ok(DRIX_TRANSITIONS.length >= 30);
@@ -91,7 +96,8 @@ test("DRIX catalogs ship full transitions, animations, effects, filters, masks, 
   assert.ok(DRIX_VIDEO_EFFECTS.length >= 24);
   assert.ok(DRIX_FILTERS.length >= 20);
   assert.equal(DRIX_MASKS.length, 8);
-  assert.equal(DRIX_CAPTION_STYLES.length, 10);
+  assert.ok(DRIX_CAPTION_STYLES.length >= 50, `Expected at least 50 caption templates, got ${DRIX_CAPTION_STYLES.length}`);
+  assert.equal(DRIX_CAPTION_STYLES.length, 54);
   assert.ok(DRIX_STICKERS.length >= 36);
   assert.equal(DRIX_SFX_LIBRARY.length, 12);
   assert.equal(DRIX_VOICE_EFFECTS.length, 9);
@@ -659,4 +665,115 @@ test("Dual-clip A->B transition engine, ResizeObserver monitor stage sizing, and
     "c2"
   );
   assert.deepEqual(prefetch.map(p => p.assetId), ["a2", "a1", "a3"]);
+});
+
+test("54 advanced DRIX caption templates have unique IDs, studio fonts, zero emojis, zero banned colors, and millisecond word-level speech sync", () => {
+  const emojiRegex = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
+  const bannedColors = new Set(["#7c3aed", "#a855f7", "#c084fc", "#ec4899", "#fb7185", "#e11d48"]);
+  const validFontNames = new Set(DRIX_FONTS.map(f => f.name.toLowerCase()));
+
+  assert.equal(DRIX_CAPTION_STYLES.length, 54);
+  const seenIds = new Set<string>();
+  const categoryCounts = new Map<string, number>();
+
+  for (const cs of DRIX_CAPTION_STYLES) {
+    assert.equal(seenIds.has(cs.id), false, `Duplicate caption template ID: ${cs.id}`);
+    seenIds.add(cs.id);
+    categoryCounts.set(cs.category, (categoryCounts.get(cs.category) ?? 0) + 1);
+    assert.equal(getCaptionStyleDef(cs.id).id, cs.id);
+    assert.equal(emojiRegex.test(cs.label), false, `Emoji in label of ${cs.id}`);
+    assert.equal(emojiRegex.test(cs.desc), false, `Emoji in desc of ${cs.id}`);
+    assert.equal(/capcut|canva|adobe/i.test(`${cs.label} ${cs.desc}`), false, `Third-party brand in ${cs.id}`);
+
+    const primaryFont = cs.fontFamily.split(",")[0].trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+    assert.ok(validFontNames.has(primaryFont), `Font "${primaryFont}" on template ${cs.id} not registered in DRIX_FONTS`);
+
+    for (const colorVal of [
+      cs.textColor,
+      cs.spokenColor,
+      cs.upcomingColor,
+      cs.highlightColor,
+      cs.highlightTextColor,
+      cs.highlightBgColor,
+      cs.bgColor,
+      cs.accentBarColor,
+      cs.underlineColor,
+      cs.strokeColor
+    ]) {
+      if (colorVal) {
+        assert.equal(bannedColors.has(colorVal.toLowerCase()), false, `Banned color ${colorVal} in ${cs.id}`);
+      }
+    }
+  }
+
+  for (const cat of DRIX_CAPTION_CATEGORIES) {
+    assert.ok((categoryCounts.get(cat) ?? 0) >= 6, `Category ${cat} should have at least 6 templates`);
+  }
+
+  // Verify exact millisecond word-level tracking with uneven cadence & pause between words
+  const exactCue = {
+    id: "sync-1",
+    start: 1.0,
+    end: 3.4,
+    speaker: "",
+    text: "Watch how fast this syncs",
+    words: [
+      { word: "Watch", start: 1.0, end: 1.35 },
+      { word: "how", start: 1.38, end: 1.52 },
+      { word: "fast", start: 1.55, end: 1.85 },
+      // 0.75s dramatic speaker pause before "this"
+      { word: "this", start: 2.6, end: 2.85 },
+      { word: "syncs", start: 2.88, end: 3.4 }
+    ]
+  };
+
+  assert.equal(getActiveCaptionWordIndex(exactCue, 1.05), 0);
+  assert.equal(getActiveCaptionWordIndex(exactCue, 1.44), 1);
+  assert.equal(getActiveCaptionWordIndex(exactCue, 1.7), 2);
+  // During the 0.75s speech pause at 2.15s, active word stays locked on "fast" (index 2) rather than drifting ahead!
+  const pauseState = getActiveCaptionWordState(exactCue, 2.15);
+  assert.equal(pauseState.activeIndex, 2);
+  assert.equal(pauseState.inGap, true);
+  // Immediately locks onto "this" when speaker resumes at 2.62s
+  const resumeState = getActiveCaptionWordState(exactCue, 2.62);
+  assert.equal(resumeState.activeIndex, 3);
+  assert.equal(resumeState.inGap, false);
+  // Positive syncOffsetMs shifts highlight earlier by requested milliseconds
+  assert.equal(getActiveCaptionWordIndex(exactCue, 2.5, 150), 3);
+
+  // Viral chunking preserves exact word timestamps and breaks naturally on the 0.75s pause!
+  const pauseChunked = splitCaptionsIntoViralChunks([exactCue], 4);
+  assert.equal(pauseChunked.length, 2);
+  assert.equal(pauseChunked[0].text, "Watch how fast");
+  assert.equal(pauseChunked[0].start, 1.0);
+  assert.equal(pauseChunked[0].end, 1.85);
+  assert.equal(pauseChunked[0].words?.length, 3);
+  assert.equal(pauseChunked[1].text, "this syncs");
+  assert.equal(pauseChunked[1].start, 2.6);
+  assert.equal(pauseChunked[1].end, 3.4);
+
+  // Filler cleanup removes "um" from both text AND exact word timings
+  const cleaned = cleanCaptionFillerWords([
+    {
+      id: "fill-1",
+      start: 0.0,
+      end: 1.5,
+      speaker: "",
+      text: "Um hello world",
+      words: [
+        { word: "Um", start: 0.0, end: 0.35 },
+        { word: "hello", start: 0.4, end: 0.9 },
+        { word: "world", start: 0.95, end: 1.5 }
+      ]
+    }
+  ]);
+  assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].text, "hello world");
+  assert.equal(cleaned[0].start, 0.4);
+  assert.equal(cleaned[0].words?.length, 2);
+
+  // Character-weighted fallback gives longer words proportionally more time than short words
+  const est = estimateCaptionWordTimings("A extraordinary", 0, 2.0);
+  assert.equal(est.length, 2);
+  assert.ok(est[1].end - est[1].start > (est[0].end - est[0].start) * 3);
 });
