@@ -122,7 +122,10 @@ export function LiveStudioClient({
   const [scenePresetName, setScenePresetName] = useState("");
   const [selectedScenePresetId, setSelectedScenePresetId] = useState("");
   const [transition, setTransition] = useState<TransitionType>("cut");
-  const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("hd-720p30");
+  const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("fullhd-1080p30");
+  const [liveTelemetry, setLiveTelemetry] = useState<{ fps: number; bitrateKbps: number; uptimeSec: number; transport: "desktop" | "web" | null }>({ fps: 0, bitrateKbps: 0, uptimeSec: 0, transport: null });
+  const webRtmpSessionIdRef = useRef<string | null>(null);
+  const webRtmpPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [graphics, setGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [customGraphicPreview, setCustomGraphicPreview] = useState<LiveGraphicCommand | null>(null);
@@ -628,6 +631,18 @@ export function LiveStudioClient({
       monitorGainNode.connect(ctx.destination);
       const destination = ctx.createMediaStreamDestination();
       compressor.connect(destination);
+      // Continuous ultra-quiet stereo carrier guarantees YouTube, Facebook, Twitch & Instagram
+      // always receive valid 48 kHz AAC audio even before a microphone is connected.
+      try {
+        const carrier = ctx.createConstantSource();
+        const carrierGain = ctx.createGain();
+        carrierGain.gain.value = 0.00001;
+        carrier.connect(carrierGain);
+        carrierGain.connect(masterGainNode);
+        carrier.start();
+      } catch {
+        // ignore if unsupported
+      }
       masterGainRef.current = masterGainNode;
       masterCompressorRef.current = compressor;
       masterHighPassRef.current = highPass;
@@ -990,6 +1005,8 @@ export function LiveStudioClient({
         const dw = sw * scale;
         const dh = sh * scale;
         g.save();
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
         g.beginPath();
         g.rect(x, y, w, h);
         g.clip();
@@ -1269,70 +1286,190 @@ export function LiveStudioClient({
         onRtmpStatus?: (callback: (event: { state: string; detail: string; at?: number } | string) => void) => () => void;
       };
     }).drixDesktop;
-    if (!desktop?.startRtmpDestinations && !desktop?.startRtmpOutput) {
-      setStatus("Your live broadcast is ready! Open DRIX STUDIO Desktop to push live video & audio straight to your connected channel.");
-      return;
-    }
     const canvas = programCanvasRef.current;
     if (!canvas) return;
     setRtmpOutputStarting(true);
     setRtmpDestinationStatuses({});
+
+    // Ensure continuous 48 kHz broadcast audio bus exists even if no mic is connected yet
     try {
-      const result: { ok: boolean; error?: string; failed?: { id: string; error: string }[] } = desktop.startRtmpDestinations
-        ? await desktop.startRtmpDestinations(targets, { preset: encoderPreset })
-        : targets.length === 1 && desktop.startRtmpOutput
-          ? await desktop.startRtmpOutput(targets[0].url, { preset: encoderPreset })
-          : { ok: false, error: "This desktop build does not support multiple destinations." };
-      if (!result.ok) throw new Error(result.error || "Could not start an RTMP destination.");
-      if (result.failed?.length) {
-        setRtmpDestinationStatuses(current => {
-          const updated = { ...current };
-          result.failed?.forEach(item => { updated[item.id] = { state: "error", detail: item.error }; });
-          return updated;
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = audioCtxRef.current ?? new AC();
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") await ctx.resume();
+      ensureBroadcastBus(ctx);
+    } catch {
+      // proceed — server relay also attaches silent audio safety fallback
+    }
+
+    const useDesktopBridge = Boolean(desktop?.startRtmpDestinations || desktop?.startRtmpOutput);
+    const profile = resolveBroadcastEncoderProfile(encoderPreset);
+
+    try {
+      if (useDesktopBridge && desktop) {
+        const result: { ok: boolean; error?: string; failed?: { id: string; error: string }[] } = desktop.startRtmpDestinations
+          ? await desktop.startRtmpDestinations(targets, { preset: encoderPreset })
+          : targets.length === 1 && desktop.startRtmpOutput
+            ? await desktop.startRtmpOutput(targets[0].url, { preset: encoderPreset })
+            : { ok: false, error: "This desktop build does not support multiple destinations." };
+        if (!result.ok) throw new Error(result.error || "Could not start an RTMP destination.");
+        if (result.failed?.length) {
+          setRtmpDestinationStatuses(current => {
+            const updated = { ...current };
+            result.failed?.forEach(item => { updated[item.id] = { state: "error", detail: item.error }; });
+            return updated;
+          });
+        }
+      } else {
+        // Seamless Browser Live Streaming via DRIX Server FFmpeg RTMP Relay!
+        const hasAudioTrack = Boolean(mixDestRef.current && mixDestRef.current.stream.getAudioTracks().length > 0);
+        const startRes = await fetch("/api/live/rtmp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ destinations: targets, preset: encoderPreset, hasAudioTrack })
         });
+        const startJson = (await startRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          failed?: Array<{ id: string; error: string }>;
+          session?: { sessionId: string; destinations: Array<{ id: string; state: string; detail: string; fps: number; bitrateKbps: number }>; uptimeSec: number };
+        };
+        if (!startRes.ok || !startJson.ok || !startJson.session?.sessionId) {
+          throw new Error(startJson.error || "Could not start live broadcast relay.");
+        }
+        webRtmpSessionIdRef.current = startJson.session.sessionId;
+        if (startJson.failed?.length) {
+          setRtmpDestinationStatuses(current => {
+            const updated = { ...current };
+            startJson.failed?.forEach(item => { updated[item.id] = { state: "error", detail: item.error }; });
+            return updated;
+          });
+        }
       }
-      const profile = resolveBroadcastEncoderProfile(encoderPreset);
+
       const stream = canvas.captureStream(profile.fps);
       if (mixDestRef.current) {
         mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
       }
-      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
-        ? "video/webm;codecs=vp8,opus"
-        : "video/webm";
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: profile.captureBitrate });
+      const mimeCandidates = [
+        "video/webm;codecs=h264,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm;codecs=vp9,opus",
+        "video/webm"
+      ];
+      const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || "video/webm";
+      const recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: profile.captureBitrate,
+        audioBitsPerSecond: 192_000
+      });
       rtmpWriteQueueRef.current = Promise.resolve();
       recorder.ondataavailable = event => {
         if (!event.data.size) return;
         rtmpWriteQueueRef.current = rtmpWriteQueueRef.current.then(async () => {
           const chunk = await event.data.arrayBuffer();
-          if (desktop.writeRtmpDestinationChunk) desktop.writeRtmpDestinationChunk(chunk);
-          else desktop.writeRtmpChunk?.(chunk);
+          if (useDesktopBridge && desktop) {
+            if (desktop.writeRtmpDestinationChunk) desktop.writeRtmpDestinationChunk(chunk);
+            else desktop.writeRtmpChunk?.(chunk);
+          } else if (webRtmpSessionIdRef.current) {
+            const sid = webRtmpSessionIdRef.current;
+            const putRes = await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/octet-stream" },
+              body: chunk
+            });
+            const putJson = (await putRes.json().catch(() => ({}))) as {
+              ok?: boolean;
+              error?: string;
+              session?: {
+                active: boolean;
+                uptimeSec: number;
+                destinations: Array<{ id: string; state: string; detail: string; fps: number; bitrateKbps: number }>;
+              };
+            };
+            if (putJson.session) {
+              const statusMap: Record<string, { state: string; detail: string }> = {};
+              let bestFps = 0;
+              let bestKbps = 0;
+              let anyPublishing = false;
+              for (const d of putJson.session.destinations) {
+                statusMap[d.id] = { state: d.state, detail: d.detail };
+                if (d.state === "publishing") anyPublishing = true;
+                bestFps = Math.max(bestFps, d.fps || 0);
+                bestKbps = Math.max(bestKbps, d.bitrateKbps || 0);
+              }
+              setRtmpDestinationStatuses(statusMap);
+              setLiveTelemetry({
+                fps: bestFps,
+                bitrateKbps: bestKbps,
+                uptimeSec: putJson.session.uptimeSec,
+                transport: "web"
+              });
+              if (anyPublishing) {
+                setRtmpConnectionState("publishing");
+                setRtmpConnectionDetail(`LIVE · ${profile.width}×${profile.height} · ${bestFps || profile.fps} fps · ${bestKbps || Math.round(profile.captureBitrate / 1000)} kbps`);
+              }
+            }
+            if (!putRes.ok || !putJson.ok) {
+              throw new Error(putJson.error || "Live broadcast connection dropped.");
+            }
+          }
         }).catch(error => {
-          setStatus(`RTMP transport error: ${error instanceof Error ? error.message : "Unable to forward media chunk"}`);
+          const msg = error instanceof Error ? error.message : "Unable to forward media chunk";
+          setStatus(`Live stream alert: ${msg}`);
+          setRtmpConnectionDetail(msg);
+          if (!useDesktopBridge && rtmpRecorderRef.current?.state === "recording") {
+            rtmpRecorderRef.current.stop();
+          }
         });
       };
       recorder.onstop = () => {
+        if (webRtmpPollTimerRef.current) {
+          clearInterval(webRtmpPollTimerRef.current);
+          webRtmpPollTimerRef.current = null;
+        }
         void rtmpWriteQueueRef.current.finally(async () => {
           const finishedRecorder = rtmpRecorderRef.current;
           finishedRecorder?.stream.getTracks().forEach(track => track.stop());
           rtmpRecorderRef.current = null;
-          if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
-          else await desktop.stopRtmpOutput?.();
+          if (useDesktopBridge && desktop) {
+            if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
+            else await desktop.stopRtmpOutput?.();
+          } else if (webRtmpSessionIdRef.current) {
+            const sid = webRtmpSessionIdRef.current;
+            webRtmpSessionIdRef.current = null;
+            await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, { method: "DELETE" }).catch(() => {});
+          }
           setRtmpOutputLive(false);
-          setStatus("RTMP output stopped.");
+          setLiveTelemetry({ fps: 0, bitrateKbps: 0, uptimeSec: 0, transport: null });
+          if (rtmpAutoReconnectEnabledRef.current) {
+            scheduleRtmpReconnect("Live broadcast stream disconnected.");
+          } else {
+            setRtmpConnectionState("standby");
+            setStatus("Live broadcast stopped cleanly.");
+          }
         });
       };
       rtmpRecorderRef.current = recorder;
-      recorder.start(1000);
+      recorder.start(500);
       setRtmpOutputLive(true);
       setRtmpConnectionState("connecting");
-      setRtmpConnectionDetail("FFmpeg started; waiting for ingest connection.");
-      setStatus("RTMP publisher started. Waiting for the ingest server to accept the stream.");
+      setLiveTelemetry({ fps: profile.fps, bitrateKbps: Math.round(profile.captureBitrate / 1000), uptimeSec: 0, transport: useDesktopBridge ? "desktop" : "web" });
+      setRtmpConnectionDetail(`Starting ${profile.label} (${profile.videoBitrate}) broadcast…`);
+      setStatus(`Going LIVE (${profile.label} · ${targets.length} channel${targets.length > 1 ? "s" : ""})…`);
     } catch (error) {
-      if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
-      else await desktop.stopRtmpOutput?.();
+      if (useDesktopBridge && desktop) {
+        if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
+        else await desktop.stopRtmpOutput?.();
+      } else if (webRtmpSessionIdRef.current) {
+        const sid = webRtmpSessionIdRef.current;
+        webRtmpSessionIdRef.current = null;
+        await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, { method: "DELETE" }).catch(() => {});
+      }
       const message = error instanceof Error ? error.message : "Unknown error";
-      setStatus(`RTMP start failed: ${message}`);
+      setRtmpConnectionState("error");
+      setRtmpConnectionDetail(message);
+      setStatus(`Go Live failed: ${message}`);
       if (rtmpAutoReconnectEnabledRef.current) scheduleRtmpReconnect(message);
     } finally {
       setRtmpOutputStarting(false);
@@ -1485,9 +1622,26 @@ export function LiveStudioClient({
       <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2e3645] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#1d222b] px-2.5 py-1 text-[12px] font-medium text-white">
-            <Radio className={`h-3.5 w-3.5 ${recording ? "text-[#ef4444]" : "text-[#8b949e]"}`} />
-            {recording ? `Recording ${formatDuration(recSeconds)}` : "Live Studio · Ready"}
+            <Radio className={`h-3.5 w-3.5 ${rtmpOutputLive || recording ? "text-[#ef4444]" : "text-[#8b949e]"}`} />
+            {rtmpOutputLive
+              ? `ON AIR · ${formatDuration(liveTelemetry.uptimeSec)} · ${liveTelemetry.fps || resolveBroadcastEncoderProfile(encoderPreset).fps}fps`
+              : recording
+                ? `Recording ${formatDuration(recSeconds)}`
+                : "Live Studio · Ready"}
           </span>
+          <select
+            value={encoderPreset}
+            onChange={e => setEncoderPreset(e.target.value as BroadcastEncoderPreset)}
+            disabled={rtmpOutputLive || rtmpOutputStarting || recording || ndiOutputLive || ndiOutputStarting}
+            aria-label="Live Broadcast Quality"
+            className="h-8 rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-[#e0e0e0]"
+          >
+            {Object.values(BROADCAST_ENCODER_PROFILES).map(p => (
+              <option key={p.id} value={p.id}>
+                {p.label} · {p.videoBitrate}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={toggleRecording}

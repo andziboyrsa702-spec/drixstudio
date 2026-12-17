@@ -1,10 +1,10 @@
-export type BroadcastEncoderPreset = "hd-720p30" | "fullhd-1080p30" | "fullhd-1080p60";
+export type BroadcastEncoderPreset = "hd-720p30" | "fullhd-1080p30" | "fullhd-1080p60" | "qhd-1440p30";
 
 export type BroadcastEncoderProfile = {
   id: BroadcastEncoderPreset;
   label: string;
-  width: 1280 | 1920;
-  height: 720 | 1080;
+  width: 1280 | 1920 | 2560;
+  height: 720 | 1080 | 1440;
   fps: 30 | 60;
   videoBitrate: string;
   captureBitrate: number;
@@ -52,6 +52,19 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     maxVideoBitrate: "10000k",
     bufferSize: "18000k",
     audioBitrate: "192k",
+    keyframeInterval: 2
+  },
+  "qhd-1440p30": {
+    id: "qhd-1440p30",
+    label: "2K QHD · 1440p30",
+    width: 2560,
+    height: 1440,
+    fps: 30,
+    videoBitrate: "12000k",
+    captureBitrate: 16_000_000,
+    maxVideoBitrate: "13500k",
+    bufferSize: "24000k",
+    audioBitrate: "256k",
     keyframeInterval: 2
   }
 };

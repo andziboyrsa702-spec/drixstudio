@@ -80,6 +80,22 @@ import {
   DrixCaptionTemplateGallery
 } from "@/components/drix-caption-renderer";
 import {
+  AdjustmentLayersPanel,
+  LiveProVfxCanvas,
+  LumetriProColorPanel,
+  ProVfxStudioPanel
+} from "@/components/drix-pro-vfx-panels";
+import {
+  DEFAULT_PRO_VFX,
+  drawVectorscopeToCanvas,
+  hasActiveProVfx,
+  mergeProVfxWithAdjustments,
+  parseCubeLutText,
+  type AdjustmentLayer,
+  type ClipProVfx,
+  type RoomReverbPreset
+} from "@/lib/drix-pro-vfx";
+import {
   CopyPasteAttributesModal,
   KeyboardShortcutsModal,
   ProAudioEqPanel,
@@ -235,7 +251,7 @@ import {
   formatTimecode,
   parseSubtitles
 } from "@/lib/timecode";
-import { renderSequenceLocally, triggerBrowserFileDownload } from "@/lib/local-renderer";
+import { renderSequenceLocally, triggerBrowserFileDownload, type ExportQualityTier } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
 import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
@@ -288,6 +304,7 @@ type TimelineClip = {
   keyframes: ClipKeyframes;
   color: ClipColorGrade;
   effects: ClipEffects;
+  proVfx?: ClipProVfx;
   audio: ClipAudioSettings;
 };
 
@@ -474,7 +491,9 @@ export function VideoEditor({
   const [loopEnabled, setLoopEnabled] = useState(false);
   const [gridOverlayMode, setGridOverlayMode] = useState<"off" | "thirds" | "social-safe" | "crosshair">("off");
   const [showZebras, setShowZebras] = useState(false);
-  const [scopeMode, setScopeMode] = useState<"histogram" | "waveform" | "parade">("histogram");
+  const [scopeMode, setScopeMode] = useState<"histogram" | "waveform" | "parade" | "vectorscope">("histogram");
+  const [adjustmentLayers, setAdjustmentLayers] = useState<AdjustmentLayer[]>([]);
+  const [penMaskDrawing, setPenMaskDrawing] = useState(false);
   const [abSplitPct, setAbSplitPct] = useState(50);
   const [captionModalFeedback, setCaptionModalFeedback] = useState("");
   const [captionFind, setCaptionFind] = useState("");
@@ -618,6 +637,7 @@ export function VideoEditor({
   const [exportJob, setExportJob] = useState<ExportJobState | null>(null);
   const [exportRes, setExportRes] = useState(projectSpecs.resolution);
   const [exportFps, setExportFps] = useState(projectSpecs.fps);
+  const [exportQuality, setExportQuality] = useState<ExportQualityTier>("high");
 
   // Instant Local Baked Render state
   const [localRendering, setLocalRendering] = useState(false);
@@ -675,6 +695,7 @@ export function VideoEditor({
           keyframes: { ...DEFAULT_KEYFRAMES, ...(item.keyframes ?? {}) },
           color: { ...DEFAULT_COLOR_GRADE, ...(item.color ?? {}) },
           effects: { ...DEFAULT_CLIP_EFFECTS, ...(item.effects ?? {}) },
+          proVfx: item.proVfx,
           audio: { ...DEFAULT_CLIP_AUDIO, ...(item.audio ?? {}) }
         }
       ];
@@ -715,6 +736,8 @@ export function VideoEditor({
       if (meta.letterbox) setLetterbox(meta.letterbox);
       if (typeof meta.timecodeBurnIn === "boolean") setTimecodeBurnIn(meta.timecodeBurnIn);
       if (Array.isArray(meta.mosaicBoxes)) setMosaicBoxes(meta.mosaicBoxes);
+      if (Array.isArray(meta.adjustmentLayers)) setAdjustmentLayers(meta.adjustmentLayers);
+      if (meta.exportQuality) setExportQuality(meta.exportQuality);
       if (Array.isArray(meta.musicTracks)) setMusicTracks(meta.musicTracks);
       if (meta.trackStates) setTrackState(current => ({ ...current, ...meta.trackStates }));
       if (Array.isArray(meta.versions)) setVersions(meta.versions);
@@ -1271,7 +1294,9 @@ export function VideoEditor({
         sampleCtx.filter = buildVideoFilterCss(selected.color, selected.effects);
         sampleCtx.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
         const { data } = sampleCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height);
-        if (scopeMode === "waveform") {
+        if (scopeMode === "vectorscope") {
+          drawVectorscopeToCanvas(scope, data);
+        } else if (scopeMode === "waveform") {
           sCtx.fillStyle = "rgba(220, 232, 248, 0.28)";
           for (let x = 0; x < sampleCanvas.width; x++) {
             const sx = (x / sampleCanvas.width) * scope.width;
@@ -1429,6 +1454,9 @@ export function VideoEditor({
       Math.abs(selected.audio.pan || 0) > 0.02 ||
       (selected.audio.voiceEffect && selected.audio.voiceEffect !== "none") ||
       Boolean(selected.audio.reduceNoise) ||
+      Boolean(selected.audio.enhanceSpeech) ||
+      Boolean(selected.audio.deReverb) ||
+      Boolean(selected.audio.roomReverb && selected.audio.roomReverb !== "none") ||
       Boolean(selected.audio.normalizeLoudness);
     // Attach real Live Web Audio 5-Band EQ + Pan + Voice FX DSP per persistent deck <video> element
     let rig = deckAudioRigsRef.current.get(video) ?? null;
@@ -1448,6 +1476,9 @@ export function VideoEditor({
         muted: shouldMute,
         voiceEffect: selected.audio.voiceEffect,
         reduceNoise: selected.audio.reduceNoise,
+        enhanceSpeech: selected.audio.enhanceSpeech,
+        deReverb: selected.audio.deReverb,
+        roomReverb: selected.audio.roomReverb,
         normalizeLoudness: selected.audio.normalizeLoudness
       });
     }
@@ -4285,6 +4316,7 @@ export function VideoEditor({
         keyframes: clip.keyframes,
         color: clip.color,
         effects: clip.effects,
+        proVfx: clip.proVfx,
         audio: clip.audio,
         ...(idx === 0
           ? {
@@ -4292,6 +4324,7 @@ export function VideoEditor({
                 aspectRatio,
                 fps: exportFps,
                 resolution: exportRes,
+                exportQuality,
                 captions,
                 captionStyle,
                 markers,
@@ -4305,6 +4338,7 @@ export function VideoEditor({
                 letterbox,
                 timecodeBurnIn,
                 mosaicBoxes,
+                adjustmentLayers,
                 musicTracks,
                 trackStates: {
                   v1Visible: trackState.v1Visible,
@@ -4343,6 +4377,7 @@ export function VideoEditor({
     aspectRatio,
     exportFps,
     exportRes,
+    exportQuality,
     captions,
     captionStyle,
     markers,
@@ -4356,6 +4391,7 @@ export function VideoEditor({
     letterbox,
     timecodeBurnIn,
     mosaicBoxes,
+    adjustmentLayers,
     musicTracks,
     trackState,
     versions,
@@ -4494,6 +4530,7 @@ export function VideoEditor({
             keyframes: c.keyframes,
             color: c.color,
             effects: c.effects,
+            proVfx: c.proVfx,
             audio: c.audio
           };
         })
@@ -4503,6 +4540,7 @@ export function VideoEditor({
         clips: preparedClips,
         aspectRatio,
         resolution: exportRes,
+        exportQuality,
         videoFitMode,
         a1Muted: trackState.a1Muted,
         fps: exportFps,
@@ -4514,6 +4552,7 @@ export function VideoEditor({
         canvasShapes,
         stickers,
         templateOverlays,
+        adjustmentLayers,
         canvasBackdrop,
         letterbox,
         timecodeBurnIn,
@@ -5042,53 +5081,26 @@ export function VideoEditor({
     if (!selected) return;
     try {
       const text = await file.text();
-      const lines = text.split(/\r?\n/);
-      let sumR = 0;
-      let sumG = 0;
-      let sumB = 0;
-      let count = 0;
-      let minLuma = 1;
-      let maxLuma = 0;
-      for (const raw of lines) {
-        const line = raw.trim();
-        if (!line || line.startsWith("#") || /^[A-Z_]+/.test(line)) continue;
-        const parts = line.split(/\s+/).map(Number);
-        if (parts.length === 3 && parts.every(n => Number.isFinite(n))) {
-          sumR += parts[0];
-          sumG += parts[1];
-          sumB += parts[2];
-          const luma = 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2];
-          if (luma < minLuma) minLuma = luma;
-          if (luma > maxLuma) maxLuma = luma;
-          count += 1;
-        }
-      }
-      if (count < 8) {
-        setStatus("Invalid .cube LUT file (no RGB table entries found).");
+      const parsedLut = parseCubeLutText(text, file.name.replace(/\.cube$/i, "").slice(0, 32));
+      if (!parsedLut) {
+        setStatus("Invalid .cube 3D LUT file (expected LUT_3D_SIZE and RGB table entries).");
         return;
       }
-      const avgR = sumR / count;
-      const avgG = sumG / count;
-      const avgB = sumB / count;
-      const avgLuma = 0.2126 * avgR + 0.7152 * avgG + 0.0722 * avgB;
-      const exposure = Math.max(-50, Math.min(50, Math.round((avgLuma - 0.5) * 90)));
-      const contrast = Math.max(-40, Math.min(60, Math.round(((maxLuma - minLuma) - 0.92) * 85)));
-      const temperature = Math.max(-50, Math.min(50, Math.round((avgR - avgB) * 140)));
-      const tint = Math.max(-50, Math.min(50, Math.round((avgG - (avgR + avgB) / 2) * 140)));
-      const lutName = file.name.replace(/\.cube$/i, "").slice(0, 28);
       updateSelectedClip({
         color: {
           ...selected.color,
-          preset: `LUT: ${lutName}`,
-          exposure,
-          contrast,
-          temperature,
-          tint
+          preset: `3D LUT: ${parsedLut.name}`
+        },
+        proVfx: {
+          ...(selected.proVfx ?? {}),
+          cubeLut: parsedLut
         }
       });
-      setStatus(`Imported .cube LUT "${file.name}" (${count} entries) and applied to ${selected.name}`);
+      setStatus(`Loaded true ${parsedLut.size}×${parsedLut.size}×${parsedLut.size} 3D LUT "${parsedLut.name}".`);
+      return;
     } catch {
       setStatus("Could not read .cube LUT file.");
+      return;
     }
   }
 
@@ -6865,7 +6877,25 @@ export function VideoEditor({
                   const pipClip = getPipFrameClipPath(selected.pipFrame);
                   const cropClip = getCropClipPathCss(selected.crop);
                   const activeClipPath = tr.clipPathCss || maskClip || pipClip || cropClip;
-                  const transformCss = `translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%) scale(${(sc / 100).toFixed(3)}) rotate(${rot.toFixed(2)}deg) scaleX(${selected.transform.flipH ? -1 : 1}) scaleY(${selected.transform.flipV ? -1 : 1})`;
+                  const mergedLiveVfx = mergeProVfxWithAdjustments(selected.proVfx, adjustmentLayers, sequenceTime);
+                  const hasLiveProVfx =
+                    hasActiveProVfx(mergedLiveVfx) ||
+                    adjustmentLayers.some(
+                      a =>
+                        a.enabled &&
+                        sequenceTime >= a.startTime &&
+                        sequenceTime <= a.endTime &&
+                        (Math.abs(a.exposure ?? 0) > 0.5 ||
+                          Math.abs(a.contrast ?? 0) > 0.5 ||
+                          Math.abs(a.saturation ?? 0) > 0.5)
+                    );
+                  const tiltX = mergedLiveVfx.tilt3dX ?? 0;
+                  const tiltY = mergedLiveVfx.tilt3dY ?? 0;
+                  const tilt3dPrefix =
+                    Math.abs(tiltX) > 0.2 || Math.abs(tiltY) > 0.2
+                      ? `perspective(900px) rotateX(${tiltX.toFixed(1)}deg) rotateY(${tiltY.toFixed(1)}deg) `
+                      : "";
+                  const transformCss = `${tilt3dPrefix}translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%) scale(${(sc / 100).toFixed(3)}) rotate(${rot.toFixed(2)}deg) scaleX(${selected.transform.flipH ? -1 : 1}) scaleY(${selected.transform.flipV ? -1 : 1})`;
                   const flashAlpha = Math.max(tr.flashAlpha, mot.flashAlpha);
                   const flashColor = tr.flashAlpha >= mot.flashAlpha ? tr.flashColor || "#ffffff" : "#ffffff";
                   const outTransformCss = `translate(${outTr.translateXPct.toFixed(2)}%, ${outTr.translateYPct.toFixed(2)}%) scale(${outTr.scale.toFixed(3)}) rotate(${outTr.rotateDeg.toFixed(2)}deg)`;
@@ -7012,7 +7042,7 @@ export function VideoEditor({
                                 ? {
                                     zIndex: selected.trackId === "V1" ? 2 : selected.trackId === "V2" ? 3 : 4,
                                     filter: fullFilter,
-                                    opacity: selected.matteColor || selected.chromaKey.enabled ? 0 : isVis ? effOpacity : 0,
+                                    opacity: selected.matteColor || selected.chromaKey.enabled || hasLiveProVfx ? 0 : isVis ? effOpacity : 0,
                                     transform: transformCss,
                                     clipPath: activeClipPath,
                                     mixBlendMode: (selected.transform.blendMode ?? "normal") as React.CSSProperties["mixBlendMode"]
@@ -7113,6 +7143,49 @@ export function VideoEditor({
                           transformCss={transformCss}
                           opacity={effOpacity}
                         />
+                      )}
+                      {hasLiveProVfx && !selected.chromaKey.enabled && !selected.matteColor && (
+                        <LiveProVfxCanvas
+                          videoRef={videoRef}
+                          clipVfx={selected.proVfx}
+                          adjustmentLayers={adjustmentLayers}
+                          sequenceTime={sequenceTime}
+                          filterCss={fullFilter}
+                          transformCss={transformCss}
+                          clipPath={activeClipPath}
+                          opacity={isVis ? effOpacity : 0}
+                          videoFitMode={videoFitMode}
+                        />
+                      )}
+                      {penMaskDrawing && selected && (
+                        <div
+                          onClick={e => {
+                            e.stopPropagation();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const px = Number(Math.max(0, Math.min(100, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100)).toFixed(1));
+                            const py = Number(Math.max(0, Math.min(100, ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100)).toFixed(1));
+                            const pts = [...(selected.mask.customPoints ?? []), { x: px, y: py }];
+                            updateSelectedClip({ mask: { ...selected.mask, kind: "pen", customPoints: pts } });
+                          }}
+                          className="absolute inset-0 z-30 cursor-crosshair border border-dashed border-[#ed1c2b]"
+                        >
+                          <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded bg-black/85 px-2.5 py-0.5 text-[10px] font-medium text-white">
+                            Pen Mask Active · Click points on video ({selected.mask.customPoints?.length ?? 0} pts)
+                          </div>
+                          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none h-full w-full">
+                            {(selected.mask.customPoints?.length ?? 0) >= 2 && (
+                              <polygon
+                                points={(selected.mask.customPoints ?? []).map(p => `${p.x},${p.y}`).join(" ")}
+                                fill="rgba(237,28,43,0.14)"
+                                stroke="#ed1c2b"
+                                strokeWidth="0.6"
+                              />
+                            )}
+                            {(selected.mask.customPoints ?? []).map((p, idx) => (
+                              <circle key={idx} cx={p.x} cy={p.y} r="1.2" fill="#ffffff" stroke="#ed1c2b" strokeWidth="0.4" />
+                            ))}
+                          </svg>
+                        </div>
                       )}
                       {flashAlpha > 0.01 && (
                         <div
@@ -8239,17 +8312,24 @@ export function VideoEditor({
                   {/* Smart Auto Background Removal & Pro Chroma Key Studio */}
                   <div className="space-y-2.5 border-t border-[#1e1e1e] pt-3.5">
                     <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-medium text-white">Background Removal</span>
+                      <span className="font-medium text-white">Background &amp; Luma Key</span>
                       <span className="tabular-nums text-[9.5px] text-[#ed1c2b]">
-                        {selected.chromaKey.enabled ? (selected.chromaKey.mode === "smart-auto" ? "SMART AUTO" : "CHROMA") : "OFF"}
+                        {selected.chromaKey.enabled
+                          ? selected.chromaKey.mode === "smart-auto"
+                            ? "SMART AUTO"
+                            : selected.chromaKey.mode === "luma"
+                              ? "LUMA KEY"
+                              : "CHROMA"
+                          : "OFF"}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1">
+                    <div className="grid grid-cols-4 gap-1">
                       {(
                         [
                           ["off", "Off"],
-                          ["smart-auto", "Auto Remove"],
-                          ["chroma", "Chroma Key"]
+                          ["smart-auto", "Auto"],
+                          ["chroma", "Chroma"],
+                          ["luma", "Luma"]
                         ] as const
                       ).map(([modeKey, modeLabel]) => {
                         const isActive =
@@ -8302,7 +8382,7 @@ export function VideoEditor({
 
                     {selected.chromaKey.enabled && (
                       <div className="space-y-2 rounded-md border border-[#242424] bg-[#1b202a] p-2.5">
-                        {(selected.chromaKey.mode ?? "chroma") === "chroma" && (
+                        {(selected.chromaKey.mode ?? "chroma") !== "smart-auto" && (
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <span className="text-[#8a8a8a]">Key color</span>
                             <div className="flex items-center gap-1">
@@ -8415,6 +8495,87 @@ export function VideoEditor({
                     )}
                   </div>
 
+                  {/* Freehand Pen Polygon Mask Tool */}
+                  <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#070707] p-2.5 text-[10.5px]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white">Freehand Pen Mask</span>
+                      <span className="tabular-nums text-[9px] text-[#8d8d8d]">
+                        {selected.mask.kind === "pen" ? `${selected.mask.customPoints?.length ?? 0} vertices` : "Inactive"}
+                      </span>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPenMaskDrawing(v => !v);
+                          if (!penMaskDrawing) {
+                            setStatus("Pen Mask active — click vertices directly on the Program Monitor.");
+                          }
+                        }}
+                        className={`flex-1 rounded border py-1 text-[10px] font-semibold cursor-pointer ${
+                          penMaskDrawing
+                            ? "border-[#ed1c2b] bg-[#ed1c2b] text-white"
+                            : "border-[#2a2a2a] bg-[#141414] text-[#e0e0e0] hover:border-[#ed1c2b]"
+                        }`}
+                      >
+                        {penMaskDrawing ? "Done Drawing" : "Draw Pen Mask"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPenMaskDrawing(false);
+                          updateSelectedClip({ mask: { ...selected.mask, kind: "none", customPoints: [] } });
+                        }}
+                        className="rounded border border-[#2a2a2a] bg-[#141414] px-2.5 py-1 text-[10px] text-[#a3a3a3] hover:text-white cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Full Adobe-Grade Pro VFX Engine (Distort/Warp, 3D Tilt, Pro Blur, Light Rays, Flare, Particles, Echo, Track Matte, Bezier) */}
+                  <ProVfxStudioPanel
+                    vfx={selected.proVfx}
+                    onChange={nextVfx => {
+                      updateSelectedClip({ proVfx: nextVfx });
+                      setDirty(true);
+                    }}
+                    onReset={() => {
+                      updateSelectedClip({ proVfx: { ...DEFAULT_PRO_VFX } });
+                      setStatus("Reset clip Pro VFX.");
+                    }}
+                  />
+
+                  {/* Global Timeline Adjustment Layers */}
+                  <AdjustmentLayersPanel
+                    layers={adjustmentLayers}
+                    totalDuration={sequenceDuration}
+                    onAdd={() => {
+                      const nextLayer: AdjustmentLayer = {
+                        id: crypto.randomUUID(),
+                        name: `Adjustment Layer ${adjustmentLayers.length + 1}`,
+                        startTime: 0,
+                        endTime: Math.max(5, Number(sequenceDuration.toFixed(1))),
+                        enabled: true,
+                        opacity: 100,
+                        exposure: 0,
+                        contrast: 10,
+                        saturation: 8
+                      };
+                      setAdjustmentLayers(prev => [...prev, nextLayer]);
+                      setDirty(true);
+                      setStatus(`Added ${nextLayer.name} across timeline.`);
+                    }}
+                    onUpdate={(id, patch) => {
+                      setAdjustmentLayers(prev => prev.map(l => (l.id === id ? { ...l, ...patch } : l)));
+                      setDirty(true);
+                    }}
+                    onDelete={id => {
+                      setAdjustmentLayers(prev => prev.filter(l => l.id !== id));
+                      setDirty(true);
+                    }}
+                  />
+
                   <button
                     type="button"
                     onClick={insertFreezeFrame}
@@ -8488,7 +8649,8 @@ export function VideoEditor({
                           [
                             ["histogram", "Hist"],
                             ["waveform", "Wave"],
-                            ["parade", "Parade"]
+                            ["parade", "Parade"],
+                            ["vectorscope", "Vec"]
                           ] as const
                         ).map(([m, lbl]) => (
                           <button
@@ -8547,6 +8709,15 @@ export function VideoEditor({
                     onAutoWhiteBalance={handleAutoWhiteBalance}
                     onMatchPreviousClip={() => void handleMatchPreviousClip()}
                     onToggleZebras={() => setShowZebras(v => !v)}
+                  />
+
+                  {/* Lumetri Pro Color: True 3D .cube LUTs, 5-Point RGB Curves, HSL Secondary / Leave Color & Two-Tone Tint */}
+                  <LumetriProColorPanel
+                    vfx={selected.proVfx}
+                    onChange={nextVfx => {
+                      updateSelectedClip({ proVfx: nextVfx });
+                      setDirty(true);
+                    }}
                   />
 
                   {/* Spectrum-Graded Color Sliders */}
@@ -8836,6 +9007,48 @@ export function VideoEditor({
                           <span>Auto Loudness</span>
                         </label>
                       </div>
+                      <div className="flex items-center justify-between border-t border-[#262c38] pt-2 text-[10.5px] text-[#c8c8c8]">
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selected.audio.enhanceSpeech)}
+                            onChange={e =>
+                              updateSelectedClip({ audio: { ...selected.audio, enhanceSpeech: e.target.checked } })
+                            }
+                            className="accent-[#ed1c2b]"
+                          />
+                          <span className="font-medium text-white">Enhance Speech</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selected.audio.deReverb)}
+                            onChange={e =>
+                              updateSelectedClip({ audio: { ...selected.audio, deReverb: e.target.checked } })
+                            }
+                            className="accent-[#ed1c2b]"
+                          />
+                          <span>DeReverb</span>
+                        </label>
+                      </div>
+                      <label className="flex items-center justify-between gap-2 text-[10.5px] text-[#b5b5b5]">
+                        <span>Acoustic Room Reverb</span>
+                        <select
+                          value={selected.audio.roomReverb ?? "none"}
+                          onChange={e =>
+                            updateSelectedClip({
+                              audio: { ...selected.audio, roomReverb: e.target.value as RoomReverbPreset }
+                            })
+                          }
+                          className="h-7 rounded border border-[#2d3544] bg-[#0d1017] px-2 text-[10px] text-white"
+                        >
+                          <option value="none">Dry (Off)</option>
+                          <option value="studio-booth">Studio Booth</option>
+                          <option value="plate">Vintage Plate</option>
+                          <option value="concert-hall">Concert Hall</option>
+                          <option value="cathedral">Cathedral Space</option>
+                        </select>
+                      </label>
                     </div>
 
                     <div className="space-y-2.5 rounded-md border border-[#242424] bg-[#1d222b] p-3">
@@ -10097,6 +10310,31 @@ export function VideoEditor({
                     </select>
                   </label>
                 </div>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[#808080]">Video &amp; Audio Quality</span>
+                    <span className="font-mono text-[10px] text-[#ed1c2b]">
+                      {exportQuality === "master"
+                        ? "Master Bitrate · 256k AAC"
+                        : exportQuality === "high"
+                          ? "Studio HD · 256k AAC"
+                          : "Web Fast · 192k AAC"}
+                    </span>
+                  </div>
+                  <select
+                    value={exportQuality}
+                    onChange={e => {
+                      setExportQuality(e.target.value as ExportQualityTier);
+                      setDirty(true);
+                    }}
+                    className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2 text-[11.5px] text-white"
+                  >
+                    <option value="standard">Web Compact (Smaller File · Fast Share)</option>
+                    <option value="high">Studio High HD (Recommended · Sharp 16–42 Mbps)</option>
+                    <option value="master">Broadcast Master (Maximum Sharpness · Up to 58 Mbps)</option>
+                  </select>
+                </label>
 
                 {/* One-Click Direct Save to Device Storage */}
                 <div className="space-y-2.5 rounded-md border border-[#262626] bg-[#0c0c0c] p-3">

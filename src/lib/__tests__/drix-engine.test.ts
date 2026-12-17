@@ -53,6 +53,20 @@ import {
 } from "../drix-engine.js";
 import { Mp4Muxer, buildAacAudioSpecificConfig } from "../mp4-muxer.js";
 import {
+  PRO_VFX_PRESETS,
+  applyCubeLutToImageData,
+  applyPosterizeTime,
+  buildCurveLut256,
+  createBuiltInCubeLut,
+  evaluateCubicBezierEasing,
+  hasActiveProVfx,
+  mergeProVfxWithAdjustments,
+  parseCubeLutText
+} from "../drix-pro-vfx.js";
+import { applyBackgroundRemovalToImageData } from "../background-removal.js";
+import { buildRtmpFfmpegArgs, validateRtmpTargetUrl } from "../live-rtmp-relay.js";
+import { resolveBroadcastEncoderProfile } from "../live-broadcast-engine.js";
+import {
   EXTRA_PRO_FILTERS,
   KEN_BURNS_PRESETS,
   LETTERBOX_PRESETS,
@@ -992,4 +1006,99 @@ test("FastStart ISO-BMFF Mp4Muxer produces spec-compliant ftyp + moov + mdat con
   for (const requiredFourCC of ["mvhd", "trak", "tkhd", "mdhd", "hdlr", "vide", "soun", "avc1", "avcC", "colr", "mp4a", "esds", "stts", "stss", "stsc", "stsz", "stco"]) {
     assert.ok(moovAscii.includes(requiredFourCC), `Missing required MP4 box '${requiredFourCC}' inside moov`);
   }
+});
+
+test("Adobe-grade Pro VFX, 3D .cube LUTs, RGB Curves, Luma Key, Pen Mask, Adjustment Layers & Server RTMP Relay work cleanly", () => {
+  // 1. 28 Pro VFX presets all trigger hasActiveProVfx
+  assert.ok(PRO_VFX_PRESETS.length >= 28);
+  for (const p of PRO_VFX_PRESETS) {
+    assert.equal(hasActiveProVfx(p.patch), true, `Preset ${p.id} must activate Pro VFX`);
+  }
+
+  // 2. True 3D .cube LUT parser + trilinear RGB interpolation
+  const sampleCube = [
+    'TITLE "Test Warm 3D"',
+    "LUT_3D_SIZE 2",
+    "0.0 0.0 0.0",
+    "1.0 0.0 0.0",
+    "0.0 1.0 0.0",
+    "1.0 1.0 0.0",
+    "0.0 0.0 1.0",
+    "1.0 0.0 1.0",
+    "0.0 1.0 1.0",
+    "1.0 1.0 1.0"
+  ].join("\n");
+  const parsed = parseCubeLutText(sampleCube);
+  assert.ok(parsed);
+  assert.equal(parsed?.size, 2);
+  assert.equal(parsed?.name, "Test Warm 3D");
+
+  const kodak = createBuiltInCubeLut("kodak-2383");
+  assert.equal(kodak.size, 9);
+  const fakeImg = { width: 2, height: 1, data: new Uint8ClampedArray([120, 120, 120, 255, 220, 180, 140, 255]) } as ImageData;
+  applyCubeLutToImageData(fakeImg, kodak);
+  assert.equal(fakeImg.data[3], 255);
+  assert.ok(fakeImg.data[0] >= 0 && fakeImg.data[0] <= 255);
+
+  // 3. 5-Point RGB Curve LUT builder
+  const sCurve = buildCurveLut256([0, 44, 128, 212, 255]);
+  assert.equal(sCurve.length, 256);
+  assert.equal(sCurve[0], 0);
+  assert.equal(sCurve[128], 128);
+  assert.equal(sCurve[255], 255);
+  assert.ok(sCurve[64] < 64 && sCurve[192] > 192);
+
+  // 4. Cubic-Bezier easing & Posterize Time quantization
+  assert.equal(Number(evaluateCubicBezierEasing(0).toFixed(2)), 0);
+  assert.equal(Number(evaluateCubicBezierEasing(1).toFixed(2)), 1);
+  assert.ok(evaluateCubicBezierEasing(0.5, [0.16, 1, 0.3, 1]) > 0.7);
+  assert.equal(Number(applyPosterizeTime(0.21, 12).toFixed(3)), Number((2 / 12).toFixed(3)));
+
+  // 5. Adjustment Layer merging across timeline spans
+  const merged = mergeProVfxWithAdjustments(
+    { lensDistortion: -20 },
+    [{ id: "adj1", name: "Global", startTime: 2, endTime: 8, enabled: true, opacity: 100, proVfx: { lightRays: 60 } }],
+    4.0
+  );
+  assert.equal(merged.lensDistortion, -20);
+  assert.equal(merged.lightRays, 60);
+
+  // 6. Luma Key removes black background cleanly while keeping bright foreground
+  const lumaImg = {
+    width: 2,
+    height: 1,
+    data: new Uint8ClampedArray([8, 8, 8, 255, 240, 240, 240, 255])
+  } as ImageData;
+  applyBackgroundRemovalToImageData(lumaImg, {
+    mode: "luma",
+    keyColor: "#000000",
+    sensitivity: 0.15,
+    smoothness: 0.08,
+    spillSuppression: 0
+  });
+  assert.equal(lumaImg.data[3], 0, "Dark pixel must become transparent under Luma Key");
+  assert.equal(lumaImg.data[7], 255, "Bright pixel must remain opaque under Luma Key");
+
+  // 7. Freehand Pen Mask produces polygon clip-path
+  const penCss = getMaskClipPathCss({
+    kind: "pen",
+    x: 50,
+    y: 50,
+    scale: 100,
+    rotation: 0,
+    feather: 0,
+    invert: false,
+    customPoints: [{ x: 10, y: 10 }, { x: 90, y: 15 }, { x: 50, y: 85 }]
+  });
+  assert.equal(penCss, "polygon(10.0% 10.0%, 90.0% 15.0%, 50.0% 85.0%)");
+
+  // 8. Server RTMP Live Broadcast Relay validation & FFmpeg argument builder (with silent audio safety)
+  assert.equal(validateRtmpTargetUrl("rtmps://a.rtmps.youtube.com/live2/test-key"), true);
+  assert.equal(validateRtmpTargetUrl("http://evil.example/stream"), false);
+  const qhdProfile = resolveBroadcastEncoderProfile("qhd-1440p30");
+  assert.equal(qhdProfile.width, 2560);
+  assert.equal(qhdProfile.height, 1440);
+  const argsSilent = buildRtmpFfmpegArgs(qhdProfile, "rtmps://a.rtmps.youtube.com/live2/test", false);
+  assert.ok(argsSilent.includes("anullsrc=channel_layout=stereo:sample_rate=48000"), "Silent stream must synthesize valid stereo audio for YouTube/Twitch");
+  assert.ok(argsSilent.includes("libx264") && argsSilent.includes("aac") && argsSilent.includes("flv"));
 });

@@ -6,7 +6,7 @@
  * 3. One-click Photo/Logo Background Removal (returns true transparent PNG Data URL)
  */
 
-export type BackgroundRemovalMode = "off" | "chroma" | "smart-auto";
+export type BackgroundRemovalMode = "off" | "chroma" | "smart-auto" | "luma";
 
 export type BackgroundRemovalConfig = {
   mode: BackgroundRemovalMode;
@@ -90,6 +90,26 @@ export function applyBackgroundRemovalToImageData(
 ): ImageData {
   if (config.mode === "off") return imgData;
   const { data, width, height } = imgData;
+
+  // Adobe Luma Key: cleanly removes dark blacks (or bright whites when keyColor is light)
+  if (config.mode === "luma") {
+    const [kr, kg, kb] = parseHexRgb(config.keyColor || "#000000");
+    const keyDark = 0.299 * kr + 0.587 * kg + 0.114 * kb < 128;
+    const threshold = Math.max(10, Math.min(230, config.sensitivity * 255));
+    const feather = Math.max(8, Math.min(100, config.smoothness * 255));
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      const dist = keyDark ? lum : 255 - lum;
+      if (dist <= threshold) {
+        data[i + 3] = 0;
+      } else if (dist < threshold + feather) {
+        const alphaFactor = (dist - threshold) / feather;
+        data[i + 3] = Math.round(data[i + 3] * alphaFactor);
+      }
+    }
+    return imgData;
+  }
+
   const seeds: Array<[number, number, number]> =
     config.mode === "smart-auto"
       ? samplePerimeterSeeds(data, width, height)

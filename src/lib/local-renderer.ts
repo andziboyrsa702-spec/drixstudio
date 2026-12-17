@@ -35,6 +35,15 @@ import { buildColorWheelFilterCss, LETTERBOX_PRESETS } from "./drix-pro-nle";
 import { drawLiveGraphicTemplate } from "./live-graphic-template";
 import { Mp4Muxer } from "./mp4-muxer";
 import {
+  applyPosterizeTime,
+  applyProVfxToCanvas,
+  hasActiveProVfx,
+  mergeProVfxWithAdjustments,
+  type AdjustmentLayer,
+  type ClipProVfx,
+  type ProVfxScratchState
+} from "./drix-pro-vfx";
+import {
   applyCanvasMaskPath,
   connectVoiceEffectChain,
   drawStickerIconToCanvas,
@@ -74,13 +83,17 @@ export type RenderableClip = {
   keyframes?: ClipKeyframes;
   color: ClipColorGrade;
   effects?: ClipEffects;
+  proVfx?: ClipProVfx;
   audio: ClipAudioSettings;
 };
+
+export type ExportQualityTier = "standard" | "high" | "master";
 
 export type LocalRenderOptions = {
   clips: RenderableClip[];
   aspectRatio: AspectRatio;
   resolution?: "720p" | "1080p" | "1440p" | "4k";
+  exportQuality?: ExportQualityTier;
   videoFitMode?: "cover" | "contain";
   a1Muted?: boolean;
   fps: number;
@@ -89,6 +102,7 @@ export type LocalRenderOptions = {
   canvasShapes?: CanvasShape[];
   stickers?: StickerLayer[];
   templateOverlays?: VideoTemplateOverlay[];
+  adjustmentLayers?: AdjustmentLayer[];
   canvasBackdrop?: CanvasBackdrop;
   letterbox?: LetterboxKind;
   timecodeBurnIn?: boolean;
@@ -128,8 +142,16 @@ function getCanvasSize(
   resolution: "720p" | "1080p" | "1440p" | "4k" = "1080p",
   cap720p = false
 ): { width: number; height: number } {
-  const shortSide =
-    cap720p || resolution === "720p" ? 720 : 1080;
+  // True full-resolution export: 720p, 1080p Full HD, 1440p 2K QHD, and 4K 2160p UHD!
+  const shortSide = cap720p
+    ? 720
+    : resolution === "720p"
+      ? 720
+      : resolution === "1440p"
+        ? 1440
+        : resolution === "4k"
+          ? 2160
+          : 1080;
   if (aspect === "9:16") {
     const w = shortSide;
     return { width: evenDim(w), height: evenDim((w * 16) / 9) };
@@ -142,6 +164,23 @@ function getCanvasSize(
     return { width: evenDim(shortSide), height: evenDim(shortSide) };
   }
   return { width: evenDim((shortSide * 16) / 9), height: evenDim(shortSide) };
+}
+
+function computeTargetVideoBitrate(
+  width: number,
+  height: number,
+  fps: number,
+  tier: ExportQualityTier = "high"
+): number {
+  const pixels = width * height;
+  const fpsBoost = fps >= 50 ? 1.35 : 1.0;
+  let baseMbps = 16; // crisp 1080p Studio High default
+  if (pixels >= 3840 * 2000) baseMbps = 42; // True 4K UHD
+  else if (pixels >= 2500 * 1400) baseMbps = 26; // True 2K QHD
+  else if (pixels <= 1280 * 800) baseMbps = 9; // Crisp 720p HD
+
+  const tierMul = tier === "master" ? 1.45 : tier === "standard" ? 0.65 : 1.0;
+  return Math.round(baseMbps * tierMul * fpsBoost * 1_000_000);
 }
 
 /** Triggers an immediate browser file save straight into the user's Downloads / Storage folder. */
@@ -216,6 +255,7 @@ type FrameSurfaceResources = {
   grainPattern: CanvasPattern | null;
   logoImg: HTMLImageElement | null;
   backdropPhotoImg: HTMLImageElement | null;
+  proVfxScratch: ProVfxScratchState;
 };
 
 function createFrameResources(
@@ -227,18 +267,28 @@ function createFrameResources(
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Could not initialize 2D compositing canvas.");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   const glowCanvas = document.createElement("canvas");
   glowCanvas.width = width;
   glowCanvas.height = height;
   const glowCtx = glowCanvas.getContext("2d");
+  if (glowCtx) {
+    glowCtx.imageSmoothingEnabled = true;
+    glowCtx.imageSmoothingQuality = "high";
+  }
 
   const keyCanvas = document.createElement("canvas");
   keyCanvas.width = width;
   keyCanvas.height = height;
   const keyCtx = keyCanvas.getContext("2d", { willReadFrequently: true });
+  if (keyCtx) {
+    keyCtx.imageSmoothingEnabled = true;
+    keyCtx.imageSmoothingQuality = "high";
+  }
 
   const grainCanvas = document.createElement("canvas");
   grainCanvas.width = 128;
@@ -267,7 +317,8 @@ function createFrameResources(
     keyCtx,
     grainPattern,
     logoImg,
-    backdropPhotoImg
+    backdropPhotoImg,
+    proVfxScratch: {}
   };
 }
 
@@ -558,6 +609,48 @@ function paintCompositedFrame(params: {
     ctx.fillStyle = grainPattern;
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
+  }
+
+  // Adobe-Grade Pro VFX + Adjustment Layers (Distort/Warp, Pro Blur, Light Rays, Lens Flare,
+  // Particles, Echo Trails, 3D .cube LUT, RGB Curves, HSL Secondary, Leave Color, Track Matte!)
+  const mergedProVfx = mergeProVfxWithAdjustments(
+    activeClip?.proVfx,
+    options.adjustmentLayers,
+    currentSeqSec
+  );
+  if (hasActiveProVfx(mergedProVfx)) {
+    applyProVfxToCanvas(res.canvas, ctx, mergedProVfx, currentSeqSec, res.proVfxScratch);
+  }
+
+  // Adjustment Layer basic color adjustments (exposure / contrast / saturation)
+  if (options.adjustmentLayers && options.adjustmentLayers.length > 0) {
+    for (const adj of options.adjustmentLayers) {
+      if (!adj.enabled || currentSeqSec < adj.startTime || currentSeqSec > adj.endTime) continue;
+      const exp = adj.exposure ?? 0;
+      const con = adj.contrast ?? 0;
+      const sat = adj.saturation ?? 0;
+      if (Math.abs(exp) > 0.5 || Math.abs(con) > 0.5 || Math.abs(sat) > 0.5) {
+        const b = Math.max(0.3, Math.min(2.2, 1 + exp / 100));
+        const c = Math.max(0.3, Math.min(2.2, 1 + con / 100));
+        const s = Math.max(0, Math.min(2.5, 1 + sat / 100));
+        const tmp = res.proVfxScratch.auxCanvas || document.createElement("canvas");
+        res.proVfxScratch.auxCanvas = tmp;
+        if (tmp.width !== width || tmp.height !== height) {
+          tmp.width = width;
+          tmp.height = height;
+        }
+        const tg = tmp.getContext("2d");
+        if (tg) {
+          tg.clearRect(0, 0, width, height);
+          tg.drawImage(res.canvas, 0, 0);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, (adj.opacity ?? 100) / 100));
+          ctx.filter = `brightness(${b.toFixed(3)}) contrast(${c.toFixed(3)}) saturate(${s.toFixed(3)})`;
+          ctx.drawImage(tmp, 0, 0);
+          ctx.restore();
+        }
+      }
+    }
   }
 
   // V2 Transparent PNG Logo Overlay
@@ -1446,15 +1539,24 @@ async function selectWebCodecsVideoConfig(
   bitrate: number
 ): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
-  // Strictly Level 4.2 / Level 4.0 profiles (100% legal for 720p & 1080p up to 60fps!)
-  const codecs = [
-    "avc1.4d002a", // Main Profile Level 4.2
-    "avc1.64002a", // High Profile Level 4.2
-    "avc1.42002a", // Baseline Profile Level 4.2
-    "avc1.4d0028", // Main Profile Level 4.0
-    "avc1.640028", // High Profile Level 4.0
-    "avc1.420028"  // Baseline Profile Level 4.0
-  ];
+  const isHighRes = width * height > 1920 * 1080;
+  // Use H.264 Level 5.2 / 5.1 for 1440p & 4K UHD, and High/Main Level 4.2 / 4.0 for 1080p & 720p
+  const codecs = isHighRes
+    ? [
+        "avc1.640034", // High Profile Level 5.2 (4K60)
+        "avc1.640033", // High Profile Level 5.1 (4K30 / 1440p60)
+        "avc1.4d0033", // Main Profile Level 5.1
+        "avc1.640032", // High Profile Level 5.0
+        "avc1.420033"  // Baseline Profile Level 5.1
+      ]
+    : [
+        "avc1.64002a", // High Profile Level 4.2 (best 1080p60 visual quality!)
+        "avc1.4d002a", // Main Profile Level 4.2
+        "avc1.42002a", // Baseline Profile Level 4.2
+        "avc1.640028", // High Profile Level 4.0
+        "avc1.4d0028", // Main Profile Level 4.0
+        "avc1.420028"  // Baseline Profile Level 4.0
+      ];
   for (const accel of ["prefer-hardware", "no-preference"] as const) {
     for (const codec of codecs) {
       const cfg: VideoEncoderConfig = {
@@ -1482,18 +1584,20 @@ async function selectWebCodecsVideoConfig(
 
 async function selectWebCodecsAudioConfig(): Promise<AudioEncoderConfig | null> {
   if (typeof AudioEncoder === "undefined" || typeof AudioData === "undefined") return null;
-  for (const sampleRate of [48000, 44100]) {
-    const cfg: AudioEncoderConfig = {
-      codec: "mp4a.40.2",
-      sampleRate,
-      numberOfChannels: 2,
-      bitrate: 192_000
-    };
-    try {
-      const res = await AudioEncoder.isConfigSupported(cfg);
-      if (res.supported && res.config) return res.config;
-    } catch {
-      // try next sample rate
+  for (const bitrate of [256_000, 192_000]) {
+    for (const sampleRate of [48000, 44100]) {
+      const cfg: AudioEncoderConfig = {
+        codec: "mp4a.40.2",
+        sampleRate,
+        numberOfChannels: 2,
+        bitrate
+      };
+      try {
+        const res = await AudioEncoder.isConfigSupported(cfg);
+        if (res.supported && res.config) return res.config;
+      } catch {
+        // try next rate
+      }
     }
   }
   return null;
@@ -1619,7 +1723,12 @@ async function renderOfflineStereoAudio(
       gain,
       offlineCtx.destination,
       c.audio.voiceEffect,
-      Boolean(c.audio.reduceNoise)
+      Boolean(c.audio.reduceNoise),
+      {
+        enhanceSpeech: Boolean(c.audio.enhanceSpeech),
+        deReverb: Boolean(c.audio.deReverb),
+        roomReverb: c.audio.roomReverb
+      }
     );
 
     const safeOffset = Math.max(0, Math.min(c.trimStart, Math.max(0, buf.duration - 0.02)));
@@ -1660,10 +1769,30 @@ async function renderSequenceWithWebCodecs(
 ): Promise<{ blob: Blob; url: string; ext: string; mimeType: string } | null> {
   const fps = Math.min(60, Math.max(24, Math.round(options.fps || 30)));
   const resolution = options.resolution ?? "1080p";
-  const { width, height } = getCanvasSize(options.aspectRatio, resolution, false);
-  const bitrate = resolution === "720p" ? 5_500_000 : 8_500_000;
+  const qualityTier: ExportQualityTier = options.exportQuality ?? "high";
 
-  const videoCfg = await selectWebCodecsVideoConfig(width, height, fps, bitrate);
+  // Try exact requested resolution (including true 4K UHD & 1440p QHD); gracefully step down ONLY if GPU rejects 4K
+  const resFallbacks: Array<"720p" | "1080p" | "1440p" | "4k"> =
+    resolution === "4k"
+      ? ["4k", "1440p", "1080p"]
+      : resolution === "1440p"
+        ? ["1440p", "1080p"]
+        : [resolution];
+
+  let width = 1920;
+  let height = 1080;
+  let videoCfg: VideoEncoderConfig | null = null;
+  for (const candidateRes of resFallbacks) {
+    const dims = getCanvasSize(options.aspectRatio, candidateRes, false);
+    const bitrate = computeTargetVideoBitrate(dims.width, dims.height, fps, qualityTier);
+    const cfg = await selectWebCodecsVideoConfig(dims.width, dims.height, fps, bitrate);
+    if (cfg) {
+      width = dims.width;
+      height = dims.height;
+      videoCfg = cfg;
+      break;
+    }
+  }
   if (!videoCfg) return null;
 
   const audioCfg = await selectWebCodecsAudioConfig();
@@ -1702,7 +1831,7 @@ async function renderSequenceWithWebCodecs(
     video: { width, height, fps },
     audio:
       audioCfg && renderedAudio
-        ? { sampleRate: audioSampleRate, channels: 2, bitrate: 192_000 }
+        ? { sampleRate: audioSampleRate, channels: 2, bitrate: audioCfg.bitrate || 256_000 }
         : null
   });
 
@@ -1838,11 +1967,12 @@ async function renderSequenceWithWebCodecs(
       if (activeEntry && !activeEntry.clip.matteColor && activeEntry.clip.url) {
         const c = activeEntry.clip;
         const speed = Math.max(0.25, Math.min(4, c.speed || 1));
-        const clipProgress = Math.max(0, Math.min(1, elapsedInClip / Math.max(0.01, activeEntry.lenSec)));
-        let sourceSec = c.trimStart + elapsedInClip * speed;
+        const posterizedElapsed = applyPosterizeTime(elapsedInClip, c.proVfx?.posterizeFps);
+        const clipProgress = Math.max(0, Math.min(1, posterizedElapsed / Math.max(0.01, activeEntry.lenSec)));
+        let sourceSec = c.trimStart + posterizedElapsed * speed;
         if (c.speedCurve && c.speedCurve !== "normal") {
           const avgCurve = (1 + evaluateSpeedCurve(c.speedCurve, clipProgress)) * 0.5;
-          sourceSec = c.trimStart + elapsedInClip * speed * avgCurve;
+          sourceSec = c.trimStart + posterizedElapsed * speed * avgCurve;
         }
         if (c.reversed) {
           sourceSec = c.trimEnd - (sourceSec - c.trimStart);
@@ -1957,7 +2087,12 @@ async function renderSequenceWithMediaRecorderFallback(
     clipGain,
     dest,
     clips[0]?.audio.voiceEffect,
-    Boolean(clips[0]?.audio.reduceNoise)
+    Boolean(clips[0]?.audio.reduceNoise),
+    {
+      enhanceSpeech: Boolean(clips[0]?.audio.enhanceSpeech),
+      deReverb: Boolean(clips[0]?.audio.deReverb),
+      roomReverb: clips[0]?.audio.roomReverb
+    }
   );
 
   let musicEl: HTMLAudioElement | null = null;
@@ -1981,8 +2116,8 @@ async function renderSequenceWithMediaRecorderFallback(
   const { mimeType, ext } = pickSupportedFallbackMime();
   const recorder = new MediaRecorder(combinedStream, {
     ...(mimeType ? { mimeType } : {}),
-    videoBitsPerSecond: 5_000_000,
-    audioBitsPerSecond: 192_000
+    videoBitsPerSecond: 10_000_000,
+    audioBitsPerSecond: 256_000
   });
 
   const chunks: BlobPart[] = [];

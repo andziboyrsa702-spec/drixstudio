@@ -17,6 +17,7 @@ import type {
   PipFrameKind,
   VoiceEffectPreset
 } from "./types";
+import type { RoomReverbPreset } from "./drix-pro-vfx";
 import { connectVoiceEffectChain } from "./drix-engine";
 
 // ── 1. 12 ADDITIONAL PRO CINEMA LUT SWATCHES (TOTAL 32 LOOKS) ──────────────
@@ -406,6 +407,9 @@ export type LiveVideoAudioRig = {
     muted?: boolean;
     voiceEffect?: VoiceEffectPreset;
     reduceNoise?: boolean;
+    enhanceSpeech?: boolean;
+    deReverb?: boolean;
+    roomReverb?: RoomReverbPreset;
     normalizeLoudness?: boolean;
   }) => void;
 };
@@ -470,7 +474,7 @@ export function createLiveVideoAudioRig(videoEl: HTMLVideoElement): LiveVideoAud
       const targetGain = opts.muted ? 0 : Math.max(0, Math.min(2, opts.volume ?? 1));
       gain.gain.setTargetAtTime(targetGain, now, 0.015);
 
-      const sig = `${opts.voiceEffect ?? "none"}|${opts.reduceNoise ? 1 : 0}|${opts.normalizeLoudness ? 1 : 0}`;
+      const sig = `${opts.voiceEffect ?? "none"}|${opts.reduceNoise ? 1 : 0}|${opts.normalizeLoudness ? 1 : 0}|${opts.enhanceSpeech ? 1 : 0}|${opts.deReverb ? 1 : 0}|${opts.roomReverb ?? "none"}`;
       if (sig !== currentVoiceSig) {
         currentVoiceSig = sig;
         try {
@@ -491,7 +495,12 @@ export function createLiveVideoAudioRig(videoEl: HTMLVideoElement): LiveVideoAud
           voiceIn,
           targetNode,
           opts.voiceEffect ?? "none",
-          Boolean(opts.reduceNoise)
+          Boolean(opts.reduceNoise),
+          {
+            enhanceSpeech: Boolean(opts.enhanceSpeech),
+            deReverb: Boolean(opts.deReverb),
+            roomReverb: opts.roomReverb
+          }
         );
       }
     }

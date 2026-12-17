@@ -1,5 +1,6 @@
 import type { DrixTextEffect, SurfaceTextureKind } from "./drix-fonts-textures";
 import type { LiveGraphicTemplate } from "./live-graphic-template";
+import type { AdjustmentLayer, ClipProVfx, RoomReverbPreset } from "./drix-pro-vfx";
 
 export type ProjectType =
   | "podcast"
@@ -160,7 +161,8 @@ export type MaskShapeKind =
   | "rectangle"
   | "heart"
   | "star"
-  | "diamond";
+  | "diamond"
+  | "pen";
 
 export type ClipMask = {
   kind: MaskShapeKind;
@@ -170,6 +172,8 @@ export type ClipMask = {
   rotation: number; // -180..180
   feather: number;  // 0..50
   invert: boolean;
+  /** Optional freehand Pen tool polygon/bezier vertices in 0..100% frame coordinates */
+  customPoints?: Array<{ x: number; y: number }>;
 };
 
 export const DEFAULT_CLIP_MASK: ClipMask = {
@@ -308,7 +312,7 @@ export type StickerLayer = {
 
 export type ClipChromaKey = {
   enabled: boolean;
-  mode?: "chroma" | "smart-auto";
+  mode?: "chroma" | "smart-auto" | "luma";
   color: string;             // hex e.g. #00b140
   similarity: number;        // 0.05..0.65
   blend: number;             // 0.0..0.35 (edge feather smoothness)
@@ -481,6 +485,9 @@ export type ClipAudioSettings = {
   fadeOut: number;     // seconds
   voiceEffect?: VoiceEffectPreset;
   reduceNoise?: boolean;
+  enhanceSpeech?: boolean;
+  deReverb?: boolean;
+  roomReverb?: RoomReverbPreset;
   normalizeLoudness?: boolean;
   keepPitch?: boolean;
   pitchSemitones?: number; // -12..12
@@ -724,6 +731,8 @@ export type SequenceMeta = {
   letterbox?: LetterboxKind;
   timecodeBurnIn?: boolean;
   mosaicBoxes?: MosaicBlurBox[];
+  adjustmentLayers?: AdjustmentLayer[];
+  exportQuality?: "standard" | "high" | "master";
   musicTracks?: AudioTrackClip[];
   trackStates?: {
     v1Visible?: boolean;
@@ -764,6 +773,7 @@ export type SavedTimelineItem = {
   keyframes?: Partial<ClipKeyframes>;
   color?: Partial<ClipColorGrade>;
   effects?: Partial<ClipEffects>;
+  proVfx?: ClipProVfx;
   audio?: Partial<ClipAudioSettings>;
   sequenceMeta?: SequenceMeta;
 };

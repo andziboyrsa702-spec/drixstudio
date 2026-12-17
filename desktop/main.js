@@ -784,10 +784,26 @@ function sendRtmpStatus(state, detail = "") {
   mainWindow.webContents.send("drix:rtmp-status", { state, detail, at: Date.now() });
 }
 
+function resolveDesktopFfmpegPath() {
+  const envBin = (process.env.FFMPEG_PATH || "").trim();
+  if (envBin && fs.existsSync(envBin)) return envBin;
+  const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  const candidates = [
+    path.join(__dirname, "..", "node_modules", "ffmpeg-static", exe),
+    path.join(process.resourcesPath || "", "app-server", "node_modules", "ffmpeg-static", exe),
+    path.join(__dirname, "node_modules", "ffmpeg-static", exe)
+  ];
+  for (const c of candidates) {
+    if (c && fs.existsSync(c)) return c;
+  }
+  return "ffmpeg";
+}
+
 const RTMP_ENCODER_PROFILES = {
   "hd-720p30": { width: 1280, height: 720, fps: 30, bitrate: "4500k", maxrate: "5000k", bufsize: "9000k", audio: "160k" },
   "fullhd-1080p30": { width: 1920, height: 1080, fps: 30, bitrate: "6000k", maxrate: "6500k", bufsize: "12000k", audio: "192k" },
-  "fullhd-1080p60": { width: 1920, height: 1080, fps: 60, bitrate: "9000k", maxrate: "10000k", bufsize: "18000k", audio: "192k" }
+  "fullhd-1080p60": { width: 1920, height: 1080, fps: 60, bitrate: "9000k", maxrate: "10000k", bufsize: "18000k", audio: "192k" },
+  "qhd-1440p30": { width: 2560, height: 1440, fps: 30, bitrate: "12000k", maxrate: "13500k", bufsize: "24000k", audio: "256k" }
 };
 
 // Multi-destination RTMP fan-out with bounded retry and a small WebM replay window.
@@ -836,7 +852,7 @@ function spawnRtmpDestination(id, record, replayInput = false) {
     }, 10000);
 
     try {
-      child = spawn("ffmpeg", args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+      child = spawn(resolveDesktopFfmpegPath(), args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
       record.child = child;
       record.writeBlocked = false;
       child.once("spawn", () => {
@@ -1028,7 +1044,7 @@ handleTrustedIpc("drix:start-rtmp-output", async (_evt, ingestUrl, options = {})
     : RTMP_ENCODER_PROFILES["hd-720p30"];
   rtmpStats.targetFps = profile.fps;
   return await new Promise(resolve => {
-    const child = spawn("ffmpeg", [
+    const child = spawn(resolveDesktopFfmpegPath(), [
       "-hide_banner", "-loglevel", "warning",
       "-progress", "pipe:2", "-stats_period", "2",
       "-fflags", "+genpts",

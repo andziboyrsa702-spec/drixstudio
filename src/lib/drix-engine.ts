@@ -36,6 +36,7 @@ import type {
   TransitionKind,
   VoiceEffectPreset
 } from "./types";
+import { buildSyntheticReverbImpulse, type RoomReverbPreset } from "./drix-pro-vfx";
 
 // ── 1. 31 CATEGORIZED DRIX TRANSITIONS ───────────────────────────────────
 export type TransitionCategory =
@@ -867,6 +868,11 @@ export function getMaskClipPathCss(mask: ClipMask | undefined): string | undefin
       }
       return `polygon(${pts.join(", ")})`;
     }
+    case "pen": {
+      const pts = mask.customPoints;
+      if (!pts || pts.length < 3) return undefined;
+      return `polygon(${pts.map(p => `${p.x.toFixed(1)}% ${p.y.toFixed(1)}%`).join(", ")})`;
+    }
     default:
       return undefined;
   }
@@ -936,6 +942,18 @@ export function applyCanvasMaskPath(
       }
       ctx.closePath();
       break;
+    case "pen": {
+      const pts = mask.customPoints;
+      if (!pts || pts.length < 3) return false;
+      for (let i = 0; i < pts.length; i++) {
+        const px = (pts[i].x / 100) * width;
+        const py = (pts[i].y / 100) * height;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      break;
+    }
     default:
       return false;
   }
@@ -1618,20 +1636,99 @@ export function connectVoiceEffectChain(
   sourceNode: AudioNode,
   destinationNode: AudioNode,
   preset: VoiceEffectPreset | undefined,
-  reduceNoise = false
+  reduceNoise = false,
+  proAudio?: { enhanceSpeech?: boolean; deReverb?: boolean; roomReverb?: RoomReverbPreset }
 ): void {
   let tail: AudioNode = sourceNode;
 
-  if (reduceNoise) {
+  if (reduceNoise || proAudio?.enhanceSpeech) {
     const hp = audioCtx.createBiquadFilter();
     hp.type = "highpass";
-    hp.frequency.value = 95;
+    hp.frequency.value = proAudio?.enhanceSpeech ? 85 : 95;
     const lp = audioCtx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.frequency.value = 9500;
+    lp.frequency.value = proAudio?.enhanceSpeech ? 13500 : 9500;
     tail.connect(hp);
     hp.connect(lp);
     tail = lp;
+  }
+
+  // Adobe-grade Enhance Speech studio vocal chain (mud cut + vocal clarity + air + broadcast compressor)
+  if (proAudio?.enhanceSpeech) {
+    const mudCut = audioCtx.createBiquadFilter();
+    mudCut.type = "peaking";
+    mudCut.frequency.value = 280;
+    mudCut.Q.value = 1.4;
+    mudCut.gain.value = -3.8;
+
+    const clarity = audioCtx.createBiquadFilter();
+    clarity.type = "peaking";
+    clarity.frequency.value = 3200;
+    clarity.Q.value = 1.1;
+    clarity.gain.value = 4.2;
+
+    const air = audioCtx.createBiquadFilter();
+    air.type = "highshelf";
+    air.frequency.value = 10500;
+    air.gain.value = 2.6;
+
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -20;
+    comp.knee.value = 10;
+    comp.ratio.value = 4.0;
+    comp.attack.value = 0.006;
+    comp.release.value = 0.14;
+
+    tail.connect(mudCut);
+    mudCut.connect(clarity);
+    clarity.connect(air);
+    air.connect(comp);
+    tail = comp;
+  }
+
+  // DeReverb room-resonance & boxy tail suppression
+  if (proAudio?.deReverb) {
+    const boxCut = audioCtx.createBiquadFilter();
+    boxCut.type = "peaking";
+    boxCut.frequency.value = 520;
+    boxCut.Q.value = 1.6;
+    boxCut.gain.value = -4.5;
+
+    const roomRoll = audioCtx.createBiquadFilter();
+    roomRoll.type = "highshelf";
+    roomRoll.frequency.value = 6800;
+    roomRoll.gain.value = -2.2;
+
+    const tightComp = audioCtx.createDynamicsCompressor();
+    tightComp.threshold.value = -28;
+    tightComp.ratio.value = 2.8;
+    tightComp.attack.value = 0.002;
+    tightComp.release.value = 0.06;
+
+    tail.connect(boxCut);
+    boxCut.connect(roomRoll);
+    roomRoll.connect(tightComp);
+    tail = tightComp;
+  }
+
+  // Real Convolution Acoustic Room Reverb (Studio Booth / Plate / Concert Hall / Cathedral)
+  if (proAudio?.roomReverb && proAudio.roomReverb !== "none" && typeof audioCtx.createConvolver === "function") {
+    const ir = buildSyntheticReverbImpulse(audioCtx, proAudio.roomReverb);
+    if (ir) {
+      const convolver = audioCtx.createConvolver();
+      convolver.buffer = ir;
+      const wet = audioCtx.createGain();
+      wet.gain.value = proAudio.roomReverb === "studio-booth" ? 0.22 : proAudio.roomReverb === "plate" ? 0.34 : 0.42;
+      const dry = audioCtx.createGain();
+      dry.gain.value = 0.88;
+      const sum = audioCtx.createGain();
+      tail.connect(dry);
+      dry.connect(sum);
+      tail.connect(convolver);
+      convolver.connect(wet);
+      wet.connect(sum);
+      tail = sum;
+    }
   }
 
   switch (preset) {
