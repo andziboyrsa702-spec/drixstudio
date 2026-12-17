@@ -48,11 +48,32 @@ export type CaptionHighlightMode =
 export type CaptionWordMotion =
   | "pop"
   | "bounce"
+  | "elastic-jelly"
+  | "zoom-slam"
+  | "drop-in"
+  | "flip-3d"
+  | "wave-float"
   | "lift"
   | "snap"
   | "glow-pulse"
   | "slide-up"
   | "steady";
+
+export type CaptionArtEffect =
+  | "none"
+  | "comic-3d"
+  | "sticker-cutout"
+  | "neon-tube"
+  | "rgb-glitch"
+  | "vhs-retro"
+  | "ransom-zine"
+  | "fire-ember"
+  | "double-shadow-pop"
+  | "hollow-echo"
+  | "gold-emboss"
+  | "chrome-bevel"
+  | "paper-note"
+  | "glass-prism";
 
 export type DrixCaptionStyleDef = {
   id: CaptionStylePreset;
@@ -61,6 +82,14 @@ export type DrixCaptionStyleDef = {
   category: CaptionTemplateCategory;
   /** Structural format engine controlling composition, hierarchy & framing */
   layoutMode: CaptionLayoutMode;
+  /** Distinct multi-layer visual text art treatment (3D extrusion, die-cut stickers, neon tube, RGB glitch, ransom cutout, etc.) */
+  artEffect?: CaptionArtEffect;
+  /** Optional rotating multi-color palette cycling across active spoken words */
+  colorCycle?: string[];
+  /** Marks the 36 most visually distinct Signature Showcase templates shown first in the gallery */
+  featured?: boolean;
+  /** Expressive sample words tailored to this design's visual identity in the picker */
+  previewPhrase?: string[];
   fontFamily: string;
   /** Optional contrasting display / italic serif / script font for active punch word */
   accentFontFamily?: string;
@@ -100,6 +129,37 @@ export type DrixCaptionStyleDef = {
   /** Canvas export foil/gradient color stops */
   foilStops?: [string, string, string];
 };
+
+export const DRIX_CAPTION_ART_EFFECTS: Array<{ id: CaptionArtEffect; label: string }> = [
+  { id: "comic-3d", label: "3D Comic" },
+  { id: "sticker-cutout", label: "Die-Cut Sticker" },
+  { id: "neon-tube", label: "Neon Tube" },
+  { id: "rgb-glitch", label: "RGB Glitch" },
+  { id: "vhs-retro", label: "VHS 90s" },
+  { id: "ransom-zine", label: "Cutout Zine" },
+  { id: "fire-ember", label: "Fire Ember" },
+  { id: "double-shadow-pop", label: "Pop Offset" },
+  { id: "hollow-echo", label: "Hollow Echo" },
+  { id: "gold-emboss", label: "Gold Emboss" },
+  { id: "chrome-bevel", label: "Liquid Chrome" },
+  { id: "paper-note", label: "Paper Note" },
+  { id: "glass-prism", label: "Glass Prism" }
+];
+
+export const DRIX_CAPTION_MOTIONS: Array<{ id: CaptionWordMotion; label: string }> = [
+  { id: "pop", label: "Pop In" },
+  { id: "elastic-jelly", label: "Elastic Jelly" },
+  { id: "zoom-slam", label: "Zoom Slam" },
+  { id: "drop-in", label: "Gravity Drop" },
+  { id: "flip-3d", label: "Flip 3D" },
+  { id: "wave-float", label: "Wave Float" },
+  { id: "bounce", label: "Bounce" },
+  { id: "slide-up", label: "Slide Up" },
+  { id: "lift", label: "Editorial Lift" },
+  { id: "snap", label: "Broadcast Snap" },
+  { id: "glow-pulse", label: "Glow Pulse" },
+  { id: "steady", label: "Steady" }
+];
 
 export const DRIX_CAPTION_CATEGORIES: CaptionTemplateCategory[] = [
   "Viral Creator",
@@ -1379,14 +1439,390 @@ const CORE_CAPTION_STYLES: DrixCaptionStyleDef[] = [
 ];
 
 /**
+ * 36 Radically Distinct Signature Showcase Treatments.
+ * Every featured template pairs a unique art effect, multi-color cycle, kinetic physics,
+ * and structural layout so users see unmistakable creative variety immediately on load.
+ */
+const SIGNATURE_CAPTION_UPGRADES: Record<string, Partial<DrixCaptionStyleDef>> = {
+  "hormozi-pop": {
+    featured: true,
+    label: "Tri-Color 3D Pop",
+    desc: "Multi-color gold/mint/sky word cycling with heavy 3D comic extrusion & elastic pop",
+    artEffect: "comic-3d",
+    colorCycle: ["#facc15", "#22c55e", "#38bdf8"],
+    wordMotion: "elastic-jelly",
+    previewPhrase: ["STOP", "SCROLLING"]
+  },
+  "comic-bounce": {
+    featured: true,
+    label: "Die-Cut Sticker Pop",
+    desc: "Physical white vinyl die-cut sticker borders with alternating tilt & tri-color energy",
+    artEffect: "sticker-cutout",
+    colorCycle: ["#facc15", "#fb923c", "#4ade80"],
+    wordMotion: "elastic-jelly",
+    previewPhrase: ["WAIT", "FOR IT"]
+  },
+  "marker-raw": {
+    featured: true,
+    label: "Ransom Zine Cutout",
+    desc: "Magazine collage tiles giving every word its own angled paper & ink cutout badge",
+    artEffect: "ransom-zine",
+    wordMotion: "drop-in",
+    previewPhrase: ["REAL", "TALK"]
+  },
+  "mrbeast-punch": {
+    featured: true,
+    label: "Impact Pop Offset",
+    desc: "Tall Anton display slamming down with stacked crimson & pitch-black 3D pop shadows",
+    artEffect: "double-shadow-pop",
+    wordMotion: "zoom-slam",
+    previewPhrase: ["NO", "WAY"]
+  },
+  "fire-kinetic": {
+    featured: true,
+    label: "Blazing Fire Ember",
+    desc: "Molten vertical flame gradient lettering with glowing ember bloom on each beat",
+    artEffect: "fire-ember",
+    wordMotion: "zoom-slam",
+    previewPhrase: ["PURE", "FIRE"]
+  },
+  "tech-audiowide-neon": {
+    featured: true,
+    label: "Dual-Layer Neon Tube",
+    desc: "Incandescent pure-white glass core radiating a vivid multi-halo cyan neon glow",
+    artEffect: "neon-tube",
+    wordMotion: "glow-pulse",
+    previewPhrase: ["NIGHT", "MODE"]
+  },
+  "cyber-hud": {
+    featured: true,
+    label: "RGB Chromatic Glitch",
+    desc: "Split cyan & crimson RGB aberration with tactical corner viewfinder brackets",
+    artEffect: "rgb-glitch",
+    wordMotion: "snap",
+    previewPhrase: ["GLITCH", "LIVE"]
+  },
+  "docu-archive": {
+    featured: true,
+    label: "VHS 90s Tape",
+    desc: "Retro analog scanline CRT overlay with warm phosphor tape bloom & timecode vibe",
+    artEffect: "vhs-retro",
+    wordMotion: "steady",
+    previewPhrase: ["PLAY", "1998"]
+  },
+  "vapor-outline": {
+    featured: true,
+    label: "Hollow Ghost Echo",
+    desc: "Solid gold active words floating over a crisp trailing hollow outline echo",
+    artEffect: "hollow-echo",
+    wordMotion: "bounce",
+    previewPhrase: ["DROP", "BEAT"]
+  },
+  "chrome-slam": {
+    featured: true,
+    label: "Liquid Chrome 3D",
+    desc: "Horizon-reflected liquid chrome lettering flipping into view in 3D perspective",
+    artEffect: "chrome-bevel",
+    wordMotion: "flip-3d",
+    previewPhrase: ["NEXT", "LEVEL"]
+  },
+  "gold-foil-serif": {
+    featured: true,
+    label: "24K Gold Emboss",
+    desc: "Sculpted luxury 24K embossed Playfair gold bevel with warm champagne gleam",
+    artEffect: "gold-emboss",
+    wordMotion: "lift",
+    previewPhrase: ["Pure", "Gold"]
+  },
+  "handwritten-vlog": {
+    featured: true,
+    label: "Notebook Paper Note",
+    desc: "Warm ruled cream paper sticky card with handwritten ink & yellow highlighter accent",
+    artEffect: "paper-note",
+    wordMotion: "wave-float",
+    previewPhrase: ["My", "Secret"]
+  },
+  "frosted-apple": {
+    featured: true,
+    label: "Liquid Glass Prism",
+    desc: "Frosted translucent glass capsule with crisp specular top edge & spotlight focus",
+    artEffect: "glass-prism",
+    wordMotion: "lift",
+    previewPhrase: ["Clean", "Focus"]
+  },
+  "stacked-gold-apex": {
+    featured: true,
+    label: "2-Tier Stacked 3D",
+    desc: "Context words stacked above a giant 3D extruded tri-color punch word below",
+    artEffect: "comic-3d",
+    colorCycle: ["#facc15", "#38bdf8", "#4ade80"],
+    wordMotion: "zoom-slam",
+    previewPhrase: ["WATCH", "THIS"]
+  },
+  "hero-single-crimson": {
+    featured: true,
+    label: "Single Hero Slam",
+    desc: "Oversized single-word centerpiece slamming full-impact on every spoken beat",
+    artEffect: "double-shadow-pop",
+    wordMotion: "zoom-slam",
+    previewPhrase: ["BOOM"]
+  },
+  "hero-single-gold": {
+    featured: true,
+    label: "Single Sticker Hero",
+    desc: "Giant physical white die-cut sticker popping one high-retention word at a time",
+    artEffect: "sticker-cutout",
+    colorCycle: ["#facc15", "#4ade80", "#38bdf8"],
+    wordMotion: "elastic-jelly",
+    previewPhrase: ["WOW"]
+  },
+  "dual-sans-caveat-gold": {
+    featured: true,
+    label: "Bold Sans + Script",
+    desc: "Geometric uppercase sans colliding with flowing handwritten script on key words",
+    wordMotion: "wave-float",
+    previewPhrase: ["PURE", "Magic"]
+  },
+  "dual-bebas-playfair-crimson": {
+    featured: true,
+    label: "Tall Caps + Luxury Serif",
+    desc: "Condensed impact headlines paired with oversized italic Playfair editorial accents",
+    artEffect: "double-shadow-pop",
+    wordMotion: "flip-3d",
+    previewPhrase: ["NEW", "Era"]
+  },
+  "breaking-crimson": {
+    featured: true,
+    label: "Breaking News Chyron",
+    desc: "Live studio crimson NEWS tag paired with a crisp broadcast anchor ticker strip",
+    wordMotion: "snap",
+    previewPhrase: ["ON", "AIR"]
+  },
+  "ivory-press": {
+    featured: true,
+    label: "Editorial Magazine Card",
+    desc: "Alabaster gallery issue card with hairline masthead rule & fine serif ink",
+    artEffect: "paper-note",
+    wordMotion: "steady",
+    previewPhrase: ["Issue", "Zero"]
+  },
+  "bubble-amber-creator": {
+    featured: true,
+    label: "Creator Speech Bubble",
+    desc: "Floating dialogue bubble with pointer tail, 3D punch ink & elastic comic energy",
+    artEffect: "comic-3d",
+    wordMotion: "elastic-jelly",
+    previewPhrase: ["HOT", "TAKE"]
+  },
+  "bubble-light-chat": {
+    featured: true,
+    label: "Social Chat Bubble",
+    desc: "Clean modern message bubble with pointer tail & vibrant cobalt active text",
+    wordMotion: "pop",
+    previewPhrase: ["No", "Way!"]
+  },
+  "tape-label-amber": {
+    featured: true,
+    label: "Angled Hazard Tape",
+    desc: "Tilted industrial yellow gaffer tape strip with high-contrast carbon slam ink",
+    artEffect: "double-shadow-pop",
+    wordMotion: "drop-in",
+    previewPhrase: ["BIG", "SECRET"]
+  },
+  "tape-label-crimson": {
+    featured: true,
+    label: "Angled Crimson Tape",
+    desc: "Tilted studio crimson vinyl label strip locking onto high-energy hooks",
+    wordMotion: "snap",
+    previewPhrase: ["MUST", "SEE"]
+  },
+  "split-ribbon-gold": {
+    featured: true,
+    label: "Tilted Sticker Ribbon",
+    desc: "Active spoken word kicks into an angled die-cut gold sticker while neighbors stay level",
+    artEffect: "sticker-cutout",
+    wordMotion: "elastic-jelly",
+    previewPhrase: ["LEVEL", "UP"]
+  },
+  "vertical-tower-gold": {
+    featured: true,
+    label: "Vertical 9:16 Tower",
+    desc: "Centered vertical word tower built for short-form Reels with tri-color 3D drops",
+    artEffect: "comic-3d",
+    colorCycle: ["#facc15", "#ed1c2b", "#38bdf8"],
+    wordMotion: "drop-in",
+    previewPhrase: ["NEVER", "STOP"]
+  },
+  "anamorphic-bar": {
+    featured: true,
+    label: "2.39:1 Cinema Strip",
+    desc: "Full-width theatrical letterbox ribbon framed with ultra-thin silver cinema rules",
+    wordMotion: "steady",
+    previewPhrase: ["ACT", "ONE"]
+  },
+  "highlight-pill": {
+    featured: true,
+    label: "Sliding Crimson Pill",
+    desc: "Crisp broadcast crimson pill gliding word-by-word over frosted dark prism glass",
+    artEffect: "glass-prism",
+    wordMotion: "snap",
+    previewPhrase: ["Watch", "Now"]
+  },
+  "viral-brush-gold": {
+    featured: true,
+    label: "Highlighter Marker Swipe",
+    desc: "Diagonal hand-painted yellow highlighter stroke swiping behind each active word",
+    wordMotion: "pop",
+    previewPhrase: ["Key", "Point"]
+  },
+  "viral-blur-emerald": {
+    featured: true,
+    label: "Cinema Depth Blur",
+    desc: "Surrounding words fall softly out of focus while the spoken word snaps razor-sharp",
+    artEffect: "glass-prism",
+    wordMotion: "lift",
+    previewPhrase: ["STAY", "SHARP"]
+  },
+  "cobalt-pulse": {
+    featured: true,
+    label: "Neon Karaoke Sweep",
+    desc: "Glowing electric-blue neon fill sweeping left-to-right across every syllable",
+    artEffect: "neon-tube",
+    wordMotion: "wave-float",
+    previewPhrase: ["LIVE", "FLOW"]
+  },
+  "typewriter-mono": {
+    featured: true,
+    label: "Terminal Phosphor Cursor",
+    desc: "Live word-by-word phosphor terminal reveal with scanline texture & blinking cursor",
+    artEffect: "vhs-retro",
+    wordMotion: "snap",
+    previewPhrase: ["RUN", "LIVE"]
+  },
+  "street-block": {
+    featured: true,
+    label: "Street Cutout Collage",
+    desc: "Avant-garde Syne streetwear cutout blocks slamming dynamically on every word",
+    artEffect: "ransom-zine",
+    wordMotion: "zoom-slam",
+    previewPhrase: ["RAW", "CUT"]
+  },
+  "kinetic-bungee-3d": {
+    featured: true,
+    label: "3D Arcade Extrusion",
+    desc: "Chunky Bungee 3D arcade lettering flipping in perspective with tri-color pops",
+    artEffect: "comic-3d",
+    colorCycle: ["#38bdf8", "#facc15", "#ed1c2b"],
+    wordMotion: "flip-3d",
+    previewPhrase: ["GAME", "OVER"]
+  },
+  "hollow-punch": {
+    featured: true,
+    label: "Hollow Echo Crimson",
+    desc: "Outlined letters ignite solid crimson with a crisp trailing hollow silhouette echo",
+    artEffect: "hollow-echo",
+    wordMotion: "zoom-slam",
+    previewPhrase: ["FULL", "SEND"]
+  },
+  "hud-viewfinder-crimson": {
+    featured: true,
+    label: "Camera REC Viewfinder",
+    desc: "Broadcast camera viewfinder brackets with retro scanlines & live REC telemetry",
+    artEffect: "vhs-retro",
+    wordMotion: "snap",
+    previewPhrase: ["REC", "24FPS"]
+  }
+};
+
+const EXTRA_PREVIEW_PHRASES: string[][] = [
+  ["WATCH", "THIS"],
+  ["BIG", "MOVE"],
+  ["PURE", "CRAFT"],
+  ["STAY", "TUNED"],
+  ["NEXT", "UP"],
+  ["ALL", "IN"],
+  ["GAME", "ON"],
+  ["MAKE", "IT"],
+  ["GO", "LIVE"],
+  ["TOP", "TIER"]
+];
+
+function enrichCaptionTemplate(base: DrixCaptionStyleDef, idx: number): DrixCaptionStyleDef {
+  const sig = SIGNATURE_CAPTION_UPGRADES[base.id];
+  if (sig) {
+    return {
+      ...base,
+      ...sig,
+      artEffect: sig.artEffect ?? base.artEffect ?? "none"
+    };
+  }
+
+  // Deterministically enrich the remaining 168 templates so every category feels rich and varied
+  let artEffect: CaptionArtEffect = base.artEffect ?? "none";
+  let wordMotion: CaptionWordMotion = base.wordMotion;
+  let colorCycle: string[] | undefined = base.colorCycle;
+
+  if (artEffect === "none") {
+    if (base.highlightMode === "glow" && (base.category === "Tech & HUD" || base.category === "Street & Kinetic")) {
+      artEffect = idx % 2 === 0 ? "neon-tube" : "rgb-glitch";
+    } else if (base.highlightMode === "metallic-foil") {
+      artEffect = base.category === "Luxury & Fashion" ? "gold-emboss" : "chrome-bevel";
+    } else if (base.highlightMode === "outline-fill") {
+      artEffect = "hollow-echo";
+    } else if (base.highlightMode === "kinetic-slant") {
+      artEffect = idx % 3 === 0 ? "comic-3d" : idx % 3 === 1 ? "double-shadow-pop" : "fire-ember";
+    } else if (base.layoutMode === "split-ribbon") {
+      artEffect = idx % 2 === 0 ? "sticker-cutout" : "double-shadow-pop";
+    } else if (base.layoutMode === "hud-bracket") {
+      artEffect = idx % 2 === 0 ? "rgb-glitch" : "vhs-retro";
+    } else if (base.category === "Glass & Minimal" && base.bgBlurPx && base.bgBlurPx >= 8) {
+      artEffect = "glass-prism";
+    } else if (base.category === "Viral Creator" && idx % 4 === 0) {
+      artEffect = "sticker-cutout";
+      colorCycle = ["#facc15", "#4ade80", "#38bdf8"];
+    } else if (base.category === "Viral Creator" && idx % 4 === 2) {
+      artEffect = "comic-3d";
+      colorCycle = ["#fde047", "#fb923c", "#ed1c2b"];
+    } else if (base.category === "Stacked & Hero" && idx % 3 === 0) {
+      artEffect = "comic-3d";
+    } else if (base.category === "Dialogue & Social" && base.layoutMode === "magazine-card") {
+      artEffect = "paper-note";
+    }
+  }
+
+  // Upgrade repetitive plain pop/bounce motions into expressive kinetic curves across the catalog
+  if (wordMotion === "pop" && idx % 5 === 1) wordMotion = "elastic-jelly";
+  else if (wordMotion === "pop" && idx % 5 === 3) wordMotion = "zoom-slam";
+  else if (wordMotion === "bounce" && idx % 4 === 1) wordMotion = "drop-in";
+  else if (wordMotion === "bounce" && idx % 4 === 3) wordMotion = "flip-3d";
+  else if (wordMotion === "lift" && idx % 4 === 2) wordMotion = "wave-float";
+
+  const rawPhrase = EXTRA_PREVIEW_PHRASES[idx % EXTRA_PREVIEW_PHRASES.length];
+  const previewPhrase =
+    base.layoutMode === "hero-word"
+      ? [base.uppercase ? rawPhrase[0] : rawPhrase[0][0] + rawPhrase[0].slice(1).toLowerCase()]
+      : base.uppercase
+        ? rawPhrase
+        : rawPhrase.map(w => w[0] + w.slice(1).toLowerCase());
+
+  return {
+    ...base,
+    artEffect,
+    wordMotion,
+    ...(colorCycle ? { colorCycle } : {}),
+    previewPhrase
+  };
+}
+
+/**
  * 204 Art-Directed Multi-Format DRIX STUDIO Auto Caption Templates
- * Spanning 10 categories, 12 distinct structural layouts, 16 highlight engines,
- * and 50+ curated studio typefaces.
+ * Spanning 36 Signature Showcases, 10 categories, 12 distinct structural layouts,
+ * 14 visual text art effects, 16 highlight engines, 12 kinetic motions, and 50+ studio typefaces.
  */
 export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
   ...CORE_CAPTION_STYLES,
   ...DRIX_CAPTION_STYLES_EXTENDED
-];
+].map((tpl, idx) => enrichCaptionTemplate(tpl, idx));
 
 export function getCaptionStyleDef(preset?: CaptionStylePreset | string): DrixCaptionStyleDef {
   if (!preset) return DRIX_CAPTION_STYLES[0];

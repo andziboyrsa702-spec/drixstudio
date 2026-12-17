@@ -199,6 +199,7 @@ import {
   type VoiceEffectPreset
 } from "@/lib/types";
 import {
+  DRIX_CAPTION_MOTIONS,
   DRIX_CAPTION_STYLES,
   DRIX_TRANSITIONS,
   DRIX_VOICE_EFFECTS,
@@ -503,6 +504,7 @@ export function VideoEditor({
     karaokeWordHighlight: boolean;
     showSpeaker: boolean;
     syncOffsetMs: number;
+    wordMotionOverride: string;
   }>({
     fontSize: 22,
     position: "bottom",
@@ -513,7 +515,8 @@ export function VideoEditor({
     highlightColor: "#facc15",
     karaokeWordHighlight: true,
     showSpeaker: false,
-    syncOffsetMs: 0
+    syncOffsetMs: 0,
+    wordMotionOverride: "auto"
   });
 
   const [mediaTab, setMediaTab] = useState<MediaTab>("video");
@@ -697,7 +700,8 @@ export function VideoEditor({
           highlightColor: meta.captionStyle?.highlightColor ?? prev.highlightColor,
           karaokeWordHighlight: meta.captionStyle?.karaokeWordHighlight ?? prev.karaokeWordHighlight,
           showSpeaker: meta.captionStyle?.showSpeaker ?? prev.showSpeaker,
-          syncOffsetMs: meta.captionStyle?.syncOffsetMs ?? prev.syncOffsetMs
+          syncOffsetMs: meta.captionStyle?.syncOffsetMs ?? prev.syncOffsetMs,
+          wordMotionOverride: meta.captionStyle?.wordMotionOverride ?? prev.wordMotionOverride
         }));
       }
       if (Array.isArray(meta.markers)) setMarkers(meta.markers);
@@ -9634,6 +9638,7 @@ export function VideoEditor({
                     variant="inspector"
                     selectedPreset={captionStyle.preset}
                     sampleText={activeCaption?.text || captions[0]?.text}
+                    wordMotionOverride={captionStyle.wordMotionOverride}
                     onSelectPreset={cs => {
                       setCaptionStyle(s => ({
                         ...s,
@@ -9641,11 +9646,56 @@ export function VideoEditor({
                         highlightColor: cs.highlightColor,
                         uppercase: cs.uppercase,
                         karaokeWordHighlight: cs.karaoke,
-                        background: cs.bgColor !== "transparent"
+                        background: cs.bgColor !== "transparent",
+                        wordMotionOverride: "auto"
                       }));
                       setDirty(true);
                     }}
                   />
+                  <div className="space-y-1 pt-0.5 text-[10.5px]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#8d8d8d]">Word Animation</span>
+                      <span className="text-[9px] text-[#a3a3a3]">
+                        {captionStyle.wordMotionOverride === "auto"
+                          ? "Template Default"
+                          : DRIX_CAPTION_MOTIONS.find(m => m.id === captionStyle.wordMotionOverride)?.label ||
+                            captionStyle.wordMotionOverride}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCaptionStyle(s => ({ ...s, wordMotionOverride: "auto" }));
+                          setDirty(true);
+                        }}
+                        className={`rounded-[3px] border px-1.5 py-0.5 text-[9px] font-medium cursor-pointer ${
+                          captionStyle.wordMotionOverride === "auto"
+                            ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                            : "border-[#222222] bg-[#0a0a0a] text-[#969696] hover:text-white"
+                        }`}
+                      >
+                        Auto
+                      </button>
+                      {DRIX_CAPTION_MOTIONS.slice(0, 8).map(mot => (
+                        <button
+                          key={mot.id}
+                          type="button"
+                          onClick={() => {
+                            setCaptionStyle(s => ({ ...s, wordMotionOverride: mot.id }));
+                            setDirty(true);
+                          }}
+                          className={`rounded-[3px] border px-1.5 py-0.5 text-[9px] font-medium cursor-pointer ${
+                            captionStyle.wordMotionOverride === mot.id
+                              ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                              : "border-[#222222] bg-[#0a0a0a] text-[#969696] hover:text-white"
+                          }`}
+                        >
+                          {mot.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-2 pt-1 text-[10.5px]">
                     <label className="space-y-0.5">
                       <div className="flex justify-between">

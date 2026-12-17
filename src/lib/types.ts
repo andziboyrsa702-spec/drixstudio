@@ -711,6 +711,7 @@ export type SequenceMeta = {
     karaokeWordHighlight?: boolean;
     showSpeaker?: boolean;
     syncOffsetMs?: number;
+    wordMotionOverride?: string;
   };
   markers?: TimelineMarker[];
   overlays?: OverlayLayer[];

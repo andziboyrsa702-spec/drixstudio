@@ -4,8 +4,10 @@ import {
   DRIX_ANIMATIONS_COMBO,
   DRIX_ANIMATIONS_IN,
   DRIX_ANIMATIONS_OUT,
+  DRIX_CAPTION_ART_EFFECTS,
   DRIX_CAPTION_CATEGORIES,
   DRIX_CAPTION_LAYOUTS,
+  DRIX_CAPTION_MOTIONS,
   DRIX_CAPTION_STYLES,
   DRIX_FILTERS,
   DRIX_MASKS,
@@ -49,6 +51,7 @@ import {
   sampleSpeedCurvePoints,
   splitCaptionsIntoViralChunks
 } from "../drix-engine.js";
+import { Mp4Muxer, buildAacAudioSpecificConfig } from "../mp4-muxer.js";
 import {
   EXTRA_PRO_FILTERS,
   KEN_BURNS_PRESETS,
@@ -737,6 +740,25 @@ test("204 multi-format DRIX caption templates span 12 layouts, 10 categories, st
     assert.ok((layoutCounts.get(lay.id) ?? 0) >= 4, `Layout ${lay.id} should have at least 4 templates, got ${layoutCounts.get(lay.id)}`);
   }
 
+  // Verify 36 radically distinct Signature Showcase templates covering >= 10 art effects & >= 8 layouts
+  const featuredStyles = DRIX_CAPTION_STYLES.filter(cs => cs.featured);
+  assert.ok(featuredStyles.length >= 36, `Expected >= 36 featured Signature templates, got ${featuredStyles.length}`);
+  const featuredArtEffects = new Set(featuredStyles.map(cs => cs.artEffect).filter(e => e && e !== "none"));
+  const featuredLayouts = new Set(featuredStyles.map(cs => cs.layoutMode));
+  assert.ok(featuredArtEffects.size >= 12, `Expected >= 12 distinct art effects across Signature templates, got ${featuredArtEffects.size}`);
+  assert.ok(featuredLayouts.size >= 10, `Expected >= 10 distinct layouts across Signature templates, got ${featuredLayouts.size}`);
+  assert.equal(DRIX_CAPTION_ART_EFFECTS.length, 13);
+  assert.equal(DRIX_CAPTION_MOTIONS.length, 12);
+
+  // Verify every colorCycle swatch also avoids banned colors
+  for (const cs of DRIX_CAPTION_STYLES) {
+    if (cs.colorCycle) {
+      for (const hex of cs.colorCycle) {
+        assert.equal(bannedColors.has(hex.toLowerCase()), false, `Banned colorCycle ${hex} in ${cs.id}`);
+      }
+    }
+  }
+
   // Verify zero-render instant download fast-path decision logic
   const cleanClip = {
     url: "blob:http://localhost:4003/clip-1",
@@ -913,4 +935,61 @@ test("OBS-style social platform connect, signed external-browser OAuth tickets, 
   await deleteUserConnection(testUser, "instagram");
   const afterDelete = await listUserConnections(testUser);
   assert.equal(afterDelete.length, 0);
+});
+
+test("FastStart ISO-BMFF Mp4Muxer produces spec-compliant ftyp + moov + mdat container with H.264 & AAC-LC tracks", () => {
+  // Verify exact MPEG-4 AAC-LC AudioSpecificConfig bytes (48kHz stereo = 0x11 0x90, 44.1kHz stereo = 0x12 0x10)
+  const asc48 = buildAacAudioSpecificConfig(48000, 2);
+  assert.deepEqual(Array.from(asc48), [0x11, 0x90]);
+  const asc44 = buildAacAudioSpecificConfig(44100, 2);
+  assert.deepEqual(Array.from(asc44), [0x12, 0x10]);
+
+  // Feed synthetic Annex-B keyframe (SPS + PPS + IDR) + AVCC P-frames + AAC frames to verify auto-AVCC conversion & interleaving
+  const muxer = new Mp4Muxer({
+    video: { width: 1920, height: 1080, fps: 30 },
+    audio: { sampleRate: 48000, channels: 2, bitrate: 192000 }
+  });
+
+  // Synthetic Annex-B keyframe with SPS(type 7), PPS(type 8), IDR(type 5)
+  const annexBKey = new Uint8Array([
+    0, 0, 0, 1, 0x67, 0x4d, 0x00, 0x2a, 0x95, 0xa8, // SPS
+    0, 0, 0, 1, 0x68, 0xee, 0x3c, 0x80,             // PPS
+    0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00, 0x11, 0x22  // IDR slice
+  ]);
+  muxer.addVideoSample({ data: annexBKey, timestampUs: 0, durationUs: 33333, isKey: true });
+
+  // Synthetic AVCC P-frame (4-byte length prefix + coded slice)
+  const avccP = new Uint8Array([0, 0, 0, 6, 0x41, 0x9a, 0x01, 0x02, 0x03, 0x04]);
+  muxer.addVideoSample({ data: avccP, timestampUs: 33333, durationUs: 33333, isKey: false });
+  muxer.addVideoSample({ data: avccP, timestampUs: 66666, durationUs: 33334, isKey: false });
+
+  // Synthetic AAC audio frames
+  const aacFrame = new Uint8Array([0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c]);
+  muxer.addAudioSample({ data: aacFrame, timestampUs: 0, durationUs: 21333 });
+  muxer.addAudioSample({ data: aacFrame, timestampUs: 21333, durationUs: 21333 });
+  muxer.addAudioSample({ data: aacFrame, timestampUs: 42666, durationUs: 21333 });
+
+  const mp4 = muxer.finalize();
+  assert.ok(mp4.byteLength > 400);
+
+  // Walk top-level MP4 boxes and verify exact FastStart order: ftyp -> moov -> mdat summing exactly to file length
+  const dv = new DataView(mp4.buffer, mp4.byteOffset, mp4.byteLength);
+  const topBoxes: Array<{ type: string; offset: number; size: number }> = [];
+  let pos = 0;
+  while (pos < mp4.byteLength) {
+    const size = dv.getUint32(pos, false);
+    const type = String.fromCharCode(mp4[pos + 4], mp4[pos + 5], mp4[pos + 6], mp4[pos + 7]);
+    assert.ok(size >= 8, `Invalid MP4 box size ${size} at offset ${pos}`);
+    topBoxes.push({ type, offset: pos, size });
+    pos += size;
+  }
+  assert.equal(pos, mp4.byteLength, "Top-level MP4 box sizes must sum cleanly to total byteLength");
+  assert.deepEqual(topBoxes.map(b => b.type), ["ftyp", "moov", "mdat"]);
+
+  // Verify essential ISO-BMFF sub-boxes exist inside moov
+  const moovSlice = mp4.subarray(topBoxes[1].offset, topBoxes[1].offset + topBoxes[1].size);
+  const moovAscii = Buffer.from(moovSlice).toString("latin1");
+  for (const requiredFourCC of ["mvhd", "trak", "tkhd", "mdhd", "hdlr", "vide", "soun", "avc1", "avcC", "colr", "mp4a", "esds", "stts", "stss", "stsc", "stsz", "stco"]) {
+    assert.ok(moovAscii.includes(requiredFourCC), `Missing required MP4 box '${requiredFourCC}' inside moov`);
+  }
 });

@@ -945,10 +945,13 @@ export function applyCanvasMaskPath(
 
 // ── 6. 204 ART-DIRECTED MULTI-FORMAT DRIX CAPTION TEMPLATES + WORD SYNC ────
 export {
+  DRIX_CAPTION_ART_EFFECTS,
   DRIX_CAPTION_CATEGORIES,
   DRIX_CAPTION_LAYOUTS,
+  DRIX_CAPTION_MOTIONS,
   DRIX_CAPTION_STYLES,
   getCaptionStyleDef,
+  type CaptionArtEffect,
   type CaptionHighlightMode,
   type CaptionLayoutMode,
   type CaptionTemplateCategory,
