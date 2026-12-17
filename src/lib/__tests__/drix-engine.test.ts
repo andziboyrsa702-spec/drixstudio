@@ -22,6 +22,7 @@ import {
   analyzeVideoStabilization,
   cleanCaptionFillerWords,
   computeMonitorStageSize,
+  computeSpeechWavSampleRate,
   detectAudioBeatsFromSamples,
   encodeMonoPcm16Wav,
   evaluateCameraTrackAtTime,
@@ -80,6 +81,7 @@ import {
   swapTimelineClips
 } from "../drix-pro-nle.js";
 import { COLOR_PRESETS, DEFAULT_COLOR_GRADE, DEFAULT_COLOR_WHEELS, evaluateSpeedCurve } from "../types.js";
+import { buildMediaCacheKey, selectPrefetchAssetOrder } from "../drix-media-cache.js";
 
 test("DRIX catalogs ship full transitions, animations, effects, filters, masks, stickers, SFX and voice presets", () => {
   assert.ok(DRIX_TRANSITIONS.length >= 30);
@@ -641,4 +643,20 @@ test("Dual-clip A->B transition engine, ResizeObserver monitor stage sizing, and
   assert.equal(dv.getUint16(22, true), 1); // mono
   assert.equal(dv.getUint32(24, true), 16000); // 16 kHz
   assert.equal(dv.getUint16(34, true), 16); // 16-bit PCM
+
+  // 4. Adaptive speech sample rate keeps WAV under middleware cap, and media cache key / prefetch ordering are deterministic
+  assert.equal(computeSpeechWavSampleRate(90), 16000);
+  assert.equal(computeSpeechWavSampleRate(360), 8000);
+  assert.equal(buildMediaCacheKey("asset-123/abc"), "https://drix-local.cache/media/asset-123_abc");
+  const prefetch = selectPrefetchAssetOrder(
+    [
+      { id: "c1", assetId: "a1", url: "https://ex/1.mp4", trackId: "V1", startTime: 0 },
+      { id: "c2", assetId: "a2", url: "https://ex/2.mp4", trackId: "V1", startTime: 5 },
+      { id: "c3", assetId: "a2", url: "https://ex/2.mp4", trackId: "V1", startTime: 10 },
+      { id: "c4", assetId: "a3", url: "https://ex/3.mp4", trackId: "V2", startTime: 2 },
+      { id: "m1", assetId: "m1", url: "", trackId: "V1", startTime: 12, matteColor: "#000" }
+    ],
+    "c2"
+  );
+  assert.deepEqual(prefetch.map(p => p.assetId), ["a2", "a1", "a3"]);
 });

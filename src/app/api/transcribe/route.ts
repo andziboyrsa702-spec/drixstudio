@@ -34,50 +34,65 @@ async function transcribeWithGroq(
     form.append("language", language);
   }
 
-  try {
-    const groqRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${groqKey}` },
-      body: form,
-      signal: AbortSignal.timeout(45000)
-    });
-    if (!groqRes.ok) {
-      const detail = (await groqRes.text()).slice(0, 260);
-      return { ok: false, error: `Groq Whisper (${groqRes.status}): ${detail}` };
-    }
-    const groqJson = (await groqRes.json()) as {
-      text?: string;
-      segments?: Array<{ start: number; end: number; text: string }>;
-    };
-    const segments = (groqJson.segments ?? []).filter(s => s.text && s.text.trim().length > 0);
-    if (segments.length > 0) {
-      const captions: Utterance[] = segments.map((segment, i) => ({
-        id: `drix-cap-${i}-${Date.now()}`,
-        start: Number(Math.max(0, segment.start).toFixed(2)),
-        end: Number(Math.max(segment.start + 0.25, segment.end).toFixed(2)),
-        speaker: "Speaker",
-        text: segment.text.trim()
-      }));
-      return { ok: true, captions };
-    }
-    if (groqJson.text && groqJson.text.trim().length > 0) {
-      return {
-        ok: true,
-        captions: [
-          {
-            id: `drix-cap-0-${Date.now()}`,
-            start: 0,
-            end: 4,
-            speaker: "Speaker",
-            text: groqJson.text.trim()
-          }
-        ]
+  const describeErr = (err: unknown, fallback: string) => {
+    if (!(err instanceof Error)) return fallback;
+    const cause = (err as Error & { cause?: { message?: string; code?: string } }).cause;
+    const extra = cause?.code || cause?.message;
+    return extra ? `${err.message} (${extra})` : err.message;
+  };
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const groqRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${groqKey}` },
+        body: form,
+        signal: AbortSignal.timeout(45000)
+      });
+      if (!groqRes.ok) {
+        const detail = (await groqRes.text()).slice(0, 260);
+        if (attempt === 0 && groqRes.status >= 500) continue;
+        return { ok: false, error: `Groq Whisper (${groqRes.status}): ${detail}` };
+      }
+      const groqJson = (await groqRes.json()) as {
+        text?: string;
+        segments?: Array<{ start: number; end: number; text: string }>;
       };
+      const segments = (groqJson.segments ?? []).filter(s => s.text && s.text.trim().length > 0);
+      if (segments.length > 0) {
+        const captions: Utterance[] = segments.map((segment, i) => ({
+          id: `drix-cap-${i}-${Date.now()}`,
+          start: Number(Math.max(0, segment.start).toFixed(2)),
+          end: Number(Math.max(segment.start + 0.25, segment.end).toFixed(2)),
+          speaker: "Speaker",
+          text: segment.text.trim()
+        }));
+        return { ok: true, captions };
+      }
+      if (groqJson.text && groqJson.text.trim().length > 0) {
+        return {
+          ok: true,
+          captions: [
+            {
+              id: `drix-cap-0-${Date.now()}`,
+              start: 0,
+              end: 4,
+              speaker: "Speaker",
+              text: groqJson.text.trim()
+            }
+          ]
+        };
+      }
+      return { ok: true, captions: [] };
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, 350));
+        continue;
+      }
+      return { ok: false, error: describeErr(err, "Groq request failed") };
     }
-    return { ok: true, captions: [] };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Groq request failed" };
   }
+  return { ok: false, error: "Groq transcription failed after retry." };
 }
 
 async function transcribeWithGemini(

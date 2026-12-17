@@ -490,6 +490,14 @@ export function encodeMonoPcm16Wav(samples: Float32Array, sampleRate = 16000): U
   return new Uint8Array(buffer);
 }
 
+/**
+ * Selects an optimal mono PCM sample rate so extracted speech WAV stays under ~7.6 MB
+ * (well below Next.js middleware and Whisper limits) while maximizing speech clarity.
+ */
+export function computeSpeechWavSampleRate(durationSec: number): 16000 | 8000 {
+  return durationSec > 235 ? 8000 : 16000;
+}
+
 // ── 2. 26 CLIP ANIMATIONS (IN / OUT / COMBO) ───────────────────────────────
 export const DRIX_ANIMATIONS_IN: Array<{ id: ClipAnimationIn; label: string }> = [
   { id: "none", label: "None" },
