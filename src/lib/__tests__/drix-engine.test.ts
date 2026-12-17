@@ -64,7 +64,7 @@ import {
   parseCubeLutText
 } from "../drix-pro-vfx.js";
 import { applyBackgroundRemovalToImageData } from "../background-removal.js";
-import { buildRtmpFfmpegArgs, validateRtmpTargetUrl } from "../live-rtmp-relay.js";
+import { buildRtmpFfmpegArgs, validateRtmpTargetUrl, verifyRtmpRelayToken } from "../live-rtmp-relay.js";
 import { resolveBroadcastEncoderProfile } from "../live-broadcast-engine.js";
 import {
   EXTRA_PRO_FILTERS,
@@ -1100,5 +1100,8 @@ test("Adobe-grade Pro VFX, 3D .cube LUTs, RGB Curves, Luma Key, Pen Mask, Adjust
   assert.equal(qhdProfile.height, 1440);
   const argsSilent = buildRtmpFfmpegArgs(qhdProfile, "rtmps://a.rtmps.youtube.com/live2/test", false);
   assert.ok(argsSilent.includes("anullsrc=channel_layout=stereo:sample_rate=48000"), "Silent stream must synthesize valid stereo audio for YouTube/Twitch");
+  assert.ok(argsSilent.includes("matroska"), "Demuxer must use matroska to accept both WebM VP8/VP9 and Chrome H.264/Opus chunks");
+  assert.ok(argsSilent.includes("-rtmp_live") && argsSilent.includes("live"));
   assert.ok(argsSilent.includes("libx264") && argsSilent.includes("aac") && argsSilent.includes("flv"));
+  assert.equal(verifyRtmpRelayToken("missing-session", "bad-token"), null);
 });

@@ -834,12 +834,15 @@ function spawnRtmpDestination(id, record, replayInput = false) {
     const { profile, url } = record;
     const args = [
       "-hide_banner", "-loglevel", "warning", "-progress", "pipe:2", "-stats_period", "2",
-      "-fflags", "+genpts", "-f", "webm", "-i", "pipe:0",
+      "-fflags", "+genpts+discardcorrupt", "-analyzeduration", "2000000", "-probesize", "2000000",
+      "-f", "matroska", "-i", "pipe:0",
       "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
       "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
       "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps * 2),
       "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
-      "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000", "-f", "flv", url
+      "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000",
+      "-max_muxing_queue_size", "1024", "-flvflags", "no_duration_filesize", "-rtmp_live", "live",
+      "-f", "flv", url
     ];
     let child;
     let settled = false;

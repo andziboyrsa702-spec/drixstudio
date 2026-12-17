@@ -579,6 +579,8 @@ export function VideoEditor({
   const [activeTool, setActiveTool] = useState<ProTimelineTool>("select");
   const scrubbingMiniBarRef = useRef(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("color");
+  const [editSubTab, setEditSubTab] = useState<"transform" | "animate" | "vfx" | "keying">("transform");
+  const [colorSubTab, setColorSubTab] = useState<"basic" | "curves" | "looks">("basic");
   const [sceneAnalysis, setSceneAnalysis] = useState<VideoSceneAnalysis | null>(null);
   const [sceneAnalysisClipId, setSceneAnalysisClipId] = useState("");
   const [sceneScanBusy, setSceneScanBusy] = useState(false);
@@ -5524,10 +5526,10 @@ export function VideoEditor({
                 { id: "media", label: "Media", icon: Film },
                 { id: "templates", label: "Tmpl", icon: Grid2x2 },
                 { id: "text", label: "Text", icon: Type },
-                { id: "stickers", label: "Gfx", icon: ImageIcon },
-                { id: "effects", label: "FX", icon: SlidersHorizontal },
+                { id: "stickers", label: "Stickers", icon: ImageIcon },
+                { id: "effects", label: "Optics", icon: SlidersHorizontal },
                 { id: "transitions", label: "Trans", icon: Layers },
-                { id: "canvas", label: "Stage", icon: Palette }
+                { id: "canvas", label: "Canvas", icon: Palette }
               ] as const
             ).map(item => {
               const Icon = item.icon;
@@ -5573,8 +5575,8 @@ export function VideoEditor({
                   { id: "media", label: "Media" },
                   { id: "templates", label: "Templates" },
                   { id: "text", label: "Text" },
-                  { id: "stickers", label: "Overlays" },
-                  { id: "effects", label: "Effects" },
+                  { id: "stickers", label: "Stickers" },
+                  { id: "effects", label: "Optics" },
                   { id: "transitions", label: "Trans" },
                   { id: "canvas", label: "Canvas" }
                 ] as const
@@ -6043,21 +6045,14 @@ export function VideoEditor({
             />
           )}
 
-          {/* DRIX VIDEO EFFECTS (24) + FILTERS (20) + RETOUCH */}
+          {/* DRIX OPTICAL EFFECTS (24) + PORTRAIT RETOUCH */}
           {binSection === "effects" && (
             <DrixEffectsFiltersBin
               hasSelected={Boolean(selected)}
               effects={selected?.effects}
-              color={selected?.color}
               onUpdateEffects={nextFx => {
                 updateSelectedClip({ effects: nextFx });
-                setStatus(`Updated visual effect: ${nextFx.preset}`);
-              }}
-              onApplyFilter={presetName => {
-                const preset = COLOR_PRESETS[presetName];
-                if (!preset) return;
-                updateSelectedClip({ color: { ...preset, preset: presetName } });
-                setStatus(`Applied filter "${presetName}"`);
+                setStatus(`Updated optical effect: ${nextFx.preset}`);
               }}
             />
           )}
@@ -7859,28 +7854,11 @@ export function VideoEditor({
               </div>
             </div>
 
-            {/* Compact Quick Studio Feature Tool Strip */}
+            {/* Compact Quick Studio Modals Strip (Unique tools only — zero sidebar duplicates) */}
             {showQuickTools && (
             <div className="mt-0.5 flex items-center gap-1 overflow-x-auto border-t border-[#191919] pt-0.5">
               {(
                 [
-                  {
-                    id: "transform",
-                    label: "Transform",
-                    icon: Crop,
-                    active: directResizeMode,
-                    onClick: () => {
-                      setDirectResizeMode(v => !v);
-                      setInspectorTab("video");
-                    }
-                  },
-                  {
-                    id: "reframe",
-                    label: "Auto Reframe",
-                    icon: Maximize2,
-                    active: false,
-                    onClick: () => handleAutoReframe(aspectRatio === "9:16" ? "16:9" : "9:16")
-                  },
                   {
                     id: "stabilize",
                     label: "Stabilize",
@@ -7899,46 +7877,6 @@ export function VideoEditor({
                     onClick: () => {
                       setTrackPreviewFrameUrl(captureCurrentFramePreview());
                       setStabTrackModal("track");
-                    }
-                  },
-                  {
-                    id: "captions",
-                    label: "Auto Captions",
-                    icon: Captions,
-                    active: autoCaptionsOpen,
-                    onClick: () => {
-                      setCaptionModalFeedback("");
-                      setAutoCaptionsOpen(true);
-                    }
-                  },
-                  {
-                    id: "voiceover",
-                    label: "Voiceover",
-                    icon: Mic,
-                    active: voiceoverOpen,
-                    onClick: () => setVoiceoverOpen(true)
-                  },
-                  {
-                    id: "background",
-                    label: "Background",
-                    icon: Palette,
-                    active: binSection === "canvas" && leftPanelOpen,
-                    onClick: () => {
-                      setLeftPanelOpen(true);
-                      setBinSection("canvas");
-                    }
-                  },
-                  {
-                    id: "blur-bg",
-                    label: "Blur Fill",
-                    icon: Droplets,
-                    active: canvasBackdrop.mode === "blur",
-                    onClick: () => {
-                      setLeftPanelOpen(true);
-                      setBinSection("canvas");
-                      setBackdropSubTab("blur");
-                      setCanvasBackdrop(prev => ({ ...prev, mode: "blur" }));
-                      setDirty(true);
                     }
                   },
                   {
@@ -7968,13 +7906,6 @@ export function VideoEditor({
                     icon: Copy,
                     active: copyPasteOpen,
                     onClick: () => setCopyPasteOpen(true)
-                  },
-                  {
-                    id: "diagnostics",
-                    label: "Diagnostics",
-                    icon: Film,
-                    active: diagnosticsOpen,
-                    onClick: () => setDiagnosticsOpen(true)
                   }
                 ] as const
               ).map(tool => {
@@ -8033,7 +7964,7 @@ export function VideoEditor({
           <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-b border-[#1f1f1f] bg-[#0f0f0f] px-2 text-[11px]">
             {(
               [
-                { id: "video", label: "Effects" },
+                { id: "video", label: "Edit" },
                 { id: "color", label: "DRIX Color" },
                 { id: "overlay", label: "Graphics" },
                 { id: "audio", label: "Audio" },
@@ -8059,258 +7990,241 @@ export function VideoEditor({
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 text-[12.5px]">
-            {/* VIDEO TAB */}
+            {/* EDIT & PRO VFX TAB (Clean 4-Sub-Tab Layout: Transform | Animate | Pro VFX | Keying) */}
             {inspectorTab === "video" &&
               (selected ? (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#1e1e1e] pb-2.5">
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between border-b border-[#1e1e1e] pb-2">
                     <div className="min-w-0">
-                      <div className="text-[12.5px] font-medium text-white">Transform & trim</div>
-                      <div className="truncate text-[11px] text-[#757575]">{selected.name}</div>
+                      <div className="text-[12px] font-semibold text-white">Clip Edit &amp; VFX</div>
+                      <div className="truncate text-[10.5px] text-[#757575]">{selected.name}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() =>
                         updateSelectedClip({ transform: { ...DEFAULT_TRANSFORM }, speed: 1 })
                       }
-                      title="Reset"
+                      title="Reset Transform & Speed"
                       className="rounded p-1 text-[#7a7a7a] hover:bg-[#30282c] hover:text-white cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <label className="space-y-1">
-                      <span className="text-[11px] text-[#808080]">In (sec)</span>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min={0}
-                        max={clipDuration || undefined}
-                        value={Number(selected.trimStart.toFixed(2))}
-                        onChange={e => trimClipById(selected.id, "trimStart", Number(e.target.value))}
-                        className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2.5 tabular-nums text-[11.5px] text-white"
-                      />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="text-[11px] text-[#808080]">Out (sec)</span>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min={selected.trimStart}
-                        max={clipDuration || undefined}
-                        value={Number(selected.trimEnd.toFixed(2))}
-                        onChange={e => trimClipById(selected.id, "trimEnd", Number(e.target.value))}
-                        className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2.5 tabular-nums text-[11.5px] text-white"
-                      />
-                    </label>
+                  {/* 4 Focused Sub-Tabs — zero vertical wall, zero repeated sections */}
+                  <div className="grid grid-cols-4 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[10px]">
+                    {(
+                      [
+                        ["transform", "Transform"],
+                        ["animate", "Animate"],
+                        ["vfx", "Pro VFX"],
+                        ["keying", "Keying"]
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setEditSubTab(id)}
+                        className={`truncate rounded-[2px] py-1 font-medium cursor-pointer ${
+                          editSubTab === id ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
 
-                  {(
-                    [
-                      { key: "scale", label: "Scale", min: 25, max: 250, unit: "%" },
-                      { key: "x", label: "Position X", min: -50, max: 50, unit: "%" },
-                      { key: "y", label: "Position Y", min: -50, max: 50, unit: "%" },
-                      { key: "rotation", label: "Rotation", min: -180, max: 180, unit: "°" },
-                      { key: "opacity", label: "Opacity", min: 0, max: 100, unit: "%" }
-                    ] as const
-                  ).map(ctrl => (
-                    <label key={ctrl.key} className="block space-y-1.5">
-                      <div className="flex justify-between text-[11.5px]">
-                        <span className="text-[#8a8a8a]">{ctrl.label}</span>
-                        <span className="tabular-nums text-[#e6e6e6]">
-                          {selected.transform[ctrl.key]}
-                          {ctrl.unit}
-                        </span>
+                  {/* SUB-TAB 1: TRANSFORM, TRIM & SPEED */}
+                  {editSubTab === "transform" && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-[#808080]">In (sec)</span>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min={0}
+                            max={clipDuration || undefined}
+                            value={Number(selected.trimStart.toFixed(2))}
+                            onChange={e => trimClipById(selected.id, "trimStart", Number(e.target.value))}
+                            className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2.5 tabular-nums text-[11.5px] text-white"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-[#808080]">Out (sec)</span>
+                          <input
+                            type="number"
+                            step="0.1"
+                            min={selected.trimStart}
+                            max={clipDuration || undefined}
+                            value={Number(selected.trimEnd.toFixed(2))}
+                            onChange={e => trimClipById(selected.id, "trimEnd", Number(e.target.value))}
+                            className="h-8 w-full rounded-md border border-[#282828] bg-[#060606] px-2.5 tabular-nums text-[11.5px] text-white"
+                          />
+                        </label>
                       </div>
-                      <input
-                        type="range"
-                        min={ctrl.min}
-                        max={ctrl.max}
-                        value={selected.transform[ctrl.key]}
-                        onChange={e =>
-                          updateSelectedClip({
-                            transform: { ...selected.transform, [ctrl.key]: Number(e.target.value) }
-                          })
-                        }
-                        className="studio-slider w-full"
-                      />
-                    </label>
-                  ))}
 
-                  <div className="grid grid-cols-2 gap-2.5 border-t border-[#1c1c1c] pt-3">
-                    <label className="space-y-1">
-                      <span className="text-[11px] text-[#8a8a8a]">Speed</span>
-                      <select
-                        value={selected.speed}
-                        onChange={e => updateSelectedClip({ speed: Number(e.target.value) })}
-                        className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#141414] px-2 tabular-nums text-[11px]"
-                      >
-                        <option value={0.5}>0.5×</option>
-                        <option value={0.75}>0.75×</option>
-                        <option value={1}>1.0×</option>
-                        <option value={1.25}>1.25×</option>
-                        <option value={1.5}>1.5×</option>
-                        <option value={2}>2.0×</option>
-                      </select>
-                    </label>
-                    <label className="space-y-1">
-                      <span className="text-[11px] text-[#8a8a8a]">Transition in</span>
-                      <select
-                        value={selected.transitionIn}
-                        onChange={e =>
-                          updateSelectedClip({
-                            transitionIn: e.target.value as TransitionKind
-                          })
-                        }
-                        className="h-7 w-full rounded-[2px] border border-[#262626] bg-[#141414] px-2 text-[11px]"
-                      >
-                        {DRIX_TRANSITIONS.map(t => (
-                          <option key={t.id} value={t.id}>{t.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  {/* DRIX Pro Clip Controls: Keyframes, Crop, Speed Ramp Graph, Animations & Masks */}
-                  <DrixClipControls
-                    animation={selected.animation}
-                    mask={selected.mask}
-                    crop={selected.crop}
-                    keyframes={selected.keyframes}
-                    clipElapsedSec={Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1))}
-                    clipDurationSec={Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1))}
-                    blendMode={selected.transform.blendMode}
-                    flipH={selected.transform.flipH}
-                    flipV={Boolean(selected.transform.flipV)}
-                    reversed={selected.reversed}
-                    speedCurve={selected.speedCurve}
-                    onUpdateAnimation={nextAnim => {
-                      updateSelectedClip({ animation: nextAnim });
-                      setStatus("Updated clip animation");
-                    }}
-                    onUpdateMask={nextMask => {
-                      updateSelectedClip({ mask: nextMask });
-                      setStatus(`Updated video mask: ${nextMask.kind}`);
-                    }}
-                    onUpdateCrop={nextCrop => {
-                      updateSelectedClip({ crop: nextCrop });
-                      setStatus("Updated clip crop framing");
-                    }}
-                    onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
-                    onDeleteKeyframe={handleDeleteKeyframe}
-                    onClearKeyframes={handleClearKeyframes}
-                    onSeekToClipOffset={handleSeekToClipOffset}
-                    onUpdateTransform={patch => {
-                      updateSelectedClip({ transform: { ...selected.transform, ...patch } });
-                    }}
-                    onToggleReverse={() => {
-                      updateSelectedClip({ reversed: !selected.reversed });
-                      setStatus(!selected.reversed ? "Clip Reverse playback enabled" : "Clip Reverse playback disabled");
-                    }}
-                    onSelectSpeedCurve={curve => {
-                      updateSelectedClip({ speedCurve: curve });
-                      setStatus(`Applied speed curve: ${curve}`);
-                    }}
-                  />
-
-                  {/* Motion Keyframes (Start -> End Interpolation) */}
-                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-3.5">
-                    <label className="flex items-center justify-between text-[12px]">
-                      <span className="font-medium text-white">Keyframe motion (Start → End)</span>
-                      <input
-                        type="checkbox"
-                        checked={selected.keyframes.enabled}
-                        onChange={e =>
-                          updateSelectedClip({
-                            keyframes: { ...selected.keyframes, enabled: e.target.checked }
-                          })
-                        }
-                        className="accent-[#ca4a53]"
-                      />
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {[
-                        { label: "Smooth Zoom In", startScale: 100, endScale: 118, endX: 0, endY: 0 },
-                        { label: "Ken Burns Drift", startScale: 108, endScale: 122, endX: 6, endY: -3 },
-                        { label: "Punch-In Hook", startScale: 100, endScale: 132, endX: 0, endY: -4 },
-                        { label: "Slow Pull Out", startScale: 120, endScale: 100, endX: 0, endY: 0 }
-                      ].map(p => (
-                        <button
-                          key={p.label}
-                          type="button"
-                          onClick={() => {
-                            updateSelectedClip({
-                              transform: { ...selected.transform, scale: p.startScale, x: 0, y: 0 },
-                              keyframes: { enabled: true, endScale: p.endScale, endX: p.endX, endY: p.endY }
-                            });
-                            setStatus(`Applied motion preset: ${p.label}`);
-                          }}
-                          className="studio-keycap rounded px-2 py-1 text-left text-[10.5px] text-[#d6d6d6] hover:text-white cursor-pointer"
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
-                    {selected.keyframes.enabled && (
-                      <div className="space-y-2 rounded-md border border-[#242424] bg-[#121212] p-2.5">
-                        <label className="block space-y-1">
-                          <div className="flex justify-between text-[11px]">
-                            <span className="text-[#8a8a8a]">End scale</span>
-                            <span className="tabular-nums">{selected.keyframes.endScale}%</span>
+                      {(
+                        [
+                          { key: "scale", label: "Scale", min: 25, max: 250, unit: "%" },
+                          { key: "x", label: "Position X", min: -50, max: 50, unit: "%" },
+                          { key: "y", label: "Position Y", min: -50, max: 50, unit: "%" },
+                          { key: "rotation", label: "Rotation", min: -180, max: 180, unit: "°" },
+                          { key: "opacity", label: "Opacity", min: 0, max: 100, unit: "%" }
+                        ] as const
+                      ).map(ctrl => (
+                        <label key={ctrl.key} className="block space-y-1.5">
+                          <div className="flex justify-between text-[11.5px]">
+                            <span className="text-[#8a8a8a]">{ctrl.label}</span>
+                            <span className="tabular-nums text-[#e6e6e6]">
+                              {selected.transform[ctrl.key]}
+                              {ctrl.unit}
+                            </span>
                           </div>
                           <input
                             type="range"
-                            min={50}
-                            max={250}
-                            value={selected.keyframes.endScale}
+                            min={ctrl.min}
+                            max={ctrl.max}
+                            value={selected.transform[ctrl.key]}
                             onChange={e =>
                               updateSelectedClip({
-                                keyframes: { ...selected.keyframes, endScale: Number(e.target.value) }
+                                transform: { ...selected.transform, [ctrl.key]: Number(e.target.value) }
                               })
                             }
                             className="studio-slider w-full"
                           />
                         </label>
-                        <div className="grid grid-cols-2 gap-2">
-                          <label className="space-y-1">
-                            <span className="text-[10.5px] text-[#8a8a8a]">End X%</span>
-                            <input
-                              type="number"
-                              min={-50}
-                              max={50}
-                              value={selected.keyframes.endX}
-                              onChange={e =>
-                                updateSelectedClip({
-                                  keyframes: { ...selected.keyframes, endX: Number(e.target.value) }
-                                })
-                              }
-                              className="h-7 w-full rounded border border-[#2a2a2a] bg-[#060606] px-2 tabular-nums text-[11px]"
-                            />
-                          </label>
-                          <label className="space-y-1">
-                            <span className="text-[10.5px] text-[#8a8a8a]">End Y%</span>
-                            <input
-                              type="number"
-                              min={-50}
-                              max={50}
-                              value={selected.keyframes.endY}
-                              onChange={e =>
-                                updateSelectedClip({
-                                  keyframes: { ...selected.keyframes, endY: Number(e.target.value) }
-                                })
-                              }
-                              className="h-7 w-full rounded border border-[#2a2a2a] bg-[#060606] px-2 tabular-nums text-[11px]"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                      ))}
 
-                  {/* Smart Auto Background Removal & Pro Chroma Key Studio */}
-                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-3.5">
+                      <label className="flex items-center justify-between gap-2 border-t border-[#1c1c1c] pt-3">
+                        <span className="text-[11px] text-[#8a8a8a]">Playback Speed</span>
+                        <select
+                          value={selected.speed}
+                          onChange={e => updateSelectedClip({ speed: Number(e.target.value) })}
+                          className="h-7 w-28 rounded-[2px] border border-[#262626] bg-[#141414] px-2 tabular-nums text-[11px]"
+                        >
+                          <option value={0.5}>0.5×</option>
+                          <option value={0.75}>0.75×</option>
+                          <option value={1}>1.0×</option>
+                          <option value={1.25}>1.25×</option>
+                          <option value={1.5}>1.5×</option>
+                          <option value={2}>2.0×</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {/* SUB-TAB 2: MOTION, KEYFRAMES, SPEED RAMP, CROP & UNIFIED MASK (incl. Pen Mask) */}
+                  {editSubTab === "animate" && (
+                    <DrixClipControls
+                      animation={selected.animation}
+                      mask={selected.mask}
+                      crop={selected.crop}
+                      keyframes={selected.keyframes}
+                      clipElapsedSec={Math.max(0, (clipTime - selected.trimStart) / (selected.speed || 1))}
+                      clipDurationSec={Math.max(0.1, (selected.trimEnd - selected.trimStart) / (selected.speed || 1))}
+                      blendMode={selected.transform.blendMode}
+                      flipH={selected.transform.flipH}
+                      flipV={Boolean(selected.transform.flipV)}
+                      reversed={selected.reversed}
+                      speedCurve={selected.speedCurve}
+                      penMaskDrawing={penMaskDrawing}
+                      onUpdateAnimation={nextAnim => {
+                        updateSelectedClip({ animation: nextAnim });
+                        setStatus("Updated clip animation");
+                      }}
+                      onUpdateMask={nextMask => {
+                        updateSelectedClip({ mask: nextMask });
+                        setStatus(`Updated video mask: ${nextMask.kind}`);
+                      }}
+                      onTogglePenMask={() => {
+                        setPenMaskDrawing(v => !v);
+                        if (!penMaskDrawing) {
+                          setStatus("Pen Mask active — click vertices directly on the Program Monitor.");
+                        }
+                      }}
+                      onClearPenMask={() => {
+                        setPenMaskDrawing(false);
+                        updateSelectedClip({ mask: { ...selected.mask, kind: "none", customPoints: [] } });
+                      }}
+                      onUpdateCrop={nextCrop => {
+                        updateSelectedClip({ crop: nextCrop });
+                        setStatus("Updated clip crop framing");
+                      }}
+                      onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+                      onDeleteKeyframe={handleDeleteKeyframe}
+                      onClearKeyframes={handleClearKeyframes}
+                      onApplyMotionPreset={p => {
+                        updateSelectedClip({
+                          transform: { ...selected.transform, scale: p.startScale, x: 0, y: 0 },
+                          keyframes: { enabled: true, endScale: p.endScale, endX: p.endX, endY: p.endY }
+                        });
+                        setStatus(`Applied motion preset: ${p.label}`);
+                      }}
+                      onSeekToClipOffset={handleSeekToClipOffset}
+                      onUpdateTransform={patch => {
+                        updateSelectedClip({ transform: { ...selected.transform, ...patch } });
+                      }}
+                      onToggleReverse={() => {
+                        updateSelectedClip({ reversed: !selected.reversed });
+                        setStatus(!selected.reversed ? "Clip Reverse playback enabled" : "Clip Reverse playback disabled");
+                      }}
+                      onSelectSpeedCurve={curve => {
+                        updateSelectedClip({ speedCurve: curve });
+                        setStatus(`Applied speed curve: ${curve}`);
+                      }}
+                    />
+                  )}
+
+                  {/* SUB-TAB 3: PRO VFX STUDIO & ADJUSTMENT LAYERS */}
+                  {editSubTab === "vfx" && (
+                    <div className="space-y-3">
+                      <ProVfxStudioPanel
+                        vfx={selected.proVfx}
+                        onChange={nextVfx => {
+                          updateSelectedClip({ proVfx: nextVfx });
+                          setDirty(true);
+                        }}
+                        onReset={() => {
+                          updateSelectedClip({ proVfx: { ...DEFAULT_PRO_VFX } });
+                          setStatus("Reset clip Pro VFX.");
+                        }}
+                      />
+
+                      <AdjustmentLayersPanel
+                        layers={adjustmentLayers}
+                        totalDuration={sequenceDuration}
+                        onAdd={() => {
+                          const nextLayer: AdjustmentLayer = {
+                            id: crypto.randomUUID(),
+                            name: `Adjustment Layer ${adjustmentLayers.length + 1}`,
+                            startTime: 0,
+                            endTime: Math.max(5, Number(sequenceDuration.toFixed(1))),
+                            enabled: true,
+                            opacity: 100,
+                            exposure: 0,
+                            contrast: 10,
+                            saturation: 8
+                          };
+                          setAdjustmentLayers(prev => [...prev, nextLayer]);
+                          setDirty(true);
+                          setStatus(`Added ${nextLayer.name} across timeline.`);
+                        }}
+                        onUpdate={(id, patch) => {
+                          setAdjustmentLayers(prev => prev.map(l => (l.id === id ? { ...l, ...patch } : l)));
+                          setDirty(true);
+                        }}
+                        onDelete={id => {
+                          setAdjustmentLayers(prev => prev.filter(l => l.id !== id));
+                          setDirty(true);
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {/* SUB-TAB 4: SMART AUTO BACKGROUND, CHROMA & LUMA KEY */}
+                  {editSubTab === "keying" && (
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-[12px]">
                       <span className="font-medium text-white">Background &amp; Luma Key</span>
                       <span className="tabular-nums text-[9.5px] text-[#ed1c2b]">
@@ -8364,7 +8278,9 @@ export function VideoEditor({
                                 setStatus(
                                   modeKey === "smart-auto"
                                     ? "Smart Auto Background Removal active — pick any studio backdrop below."
-                                    : "Chroma Key active — adjust key color, tolerance & spill suppression."
+                                    : modeKey === "luma"
+                                      ? "Luma Key active — adjust brightness threshold & edge smoothness."
+                                      : "Chroma Key active — adjust key color, tolerance & spill suppression."
                                 );
                               }
                             }}
@@ -8494,123 +8410,24 @@ export function VideoEditor({
                       </div>
                     )}
                   </div>
-
-                  {/* Freehand Pen Polygon Mask Tool */}
-                  <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#070707] p-2.5 text-[10.5px]">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-white">Freehand Pen Mask</span>
-                      <span className="tabular-nums text-[9px] text-[#8d8d8d]">
-                        {selected.mask.kind === "pen" ? `${selected.mask.customPoints?.length ?? 0} vertices` : "Inactive"}
-                      </span>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPenMaskDrawing(v => !v);
-                          if (!penMaskDrawing) {
-                            setStatus("Pen Mask active — click vertices directly on the Program Monitor.");
-                          }
-                        }}
-                        className={`flex-1 rounded border py-1 text-[10px] font-semibold cursor-pointer ${
-                          penMaskDrawing
-                            ? "border-[#ed1c2b] bg-[#ed1c2b] text-white"
-                            : "border-[#2a2a2a] bg-[#141414] text-[#e0e0e0] hover:border-[#ed1c2b]"
-                        }`}
-                      >
-                        {penMaskDrawing ? "Done Drawing" : "Draw Pen Mask"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPenMaskDrawing(false);
-                          updateSelectedClip({ mask: { ...selected.mask, kind: "none", customPoints: [] } });
-                        }}
-                        className="rounded border border-[#2a2a2a] bg-[#141414] px-2.5 py-1 text-[10px] text-[#a3a3a3] hover:text-white cursor-pointer"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Full Adobe-Grade Pro VFX Engine (Distort/Warp, 3D Tilt, Pro Blur, Light Rays, Flare, Particles, Echo, Track Matte, Bezier) */}
-                  <ProVfxStudioPanel
-                    vfx={selected.proVfx}
-                    onChange={nextVfx => {
-                      updateSelectedClip({ proVfx: nextVfx });
-                      setDirty(true);
-                    }}
-                    onReset={() => {
-                      updateSelectedClip({ proVfx: { ...DEFAULT_PRO_VFX } });
-                      setStatus("Reset clip Pro VFX.");
-                    }}
-                  />
-
-                  {/* Global Timeline Adjustment Layers */}
-                  <AdjustmentLayersPanel
-                    layers={adjustmentLayers}
-                    totalDuration={sequenceDuration}
-                    onAdd={() => {
-                      const nextLayer: AdjustmentLayer = {
-                        id: crypto.randomUUID(),
-                        name: `Adjustment Layer ${adjustmentLayers.length + 1}`,
-                        startTime: 0,
-                        endTime: Math.max(5, Number(sequenceDuration.toFixed(1))),
-                        enabled: true,
-                        opacity: 100,
-                        exposure: 0,
-                        contrast: 10,
-                        saturation: 8
-                      };
-                      setAdjustmentLayers(prev => [...prev, nextLayer]);
-                      setDirty(true);
-                      setStatus(`Added ${nextLayer.name} across timeline.`);
-                    }}
-                    onUpdate={(id, patch) => {
-                      setAdjustmentLayers(prev => prev.map(l => (l.id === id ? { ...l, ...patch } : l)));
-                      setDirty(true);
-                    }}
-                    onDelete={id => {
-                      setAdjustmentLayers(prev => prev.filter(l => l.id !== id));
-                      setDirty(true);
-                    }}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={insertFreezeFrame}
-                    className="flex h-8 w-full items-center justify-center rounded-md border border-[#374053] bg-[#222834] text-[12px] text-[#d4d4d4] hover:border-[#3c3c3c] hover:text-white cursor-pointer"
-                  >
-                    Insert freeze frame at playhead
-                  </button>
+                  )}
                 </div>
               ) : (
                 <p className="py-10 text-center text-[12.5px] text-[#707070]">
-                  Select a clip on V1 to adjust transform controls.
+                  Select a clip on V1 to edit transform, animation, VFX, or keying.
                 </p>
               ))}
 
-            {/* DRIX COLOR TAB: RGB SCOPE + INTERACTIVE COLOR WHEEL + SPECTRUM SLIDERS */}
+            {/* DRIX COLOR TAB: LIVE SCOPES + TABBED BASIC/WHEELS | LUT & CURVES | LOOKS */}
             {inspectorTab === "color" &&
               (selected ? (
-                <div className="space-y-3.5">
+                <div className="space-y-3">
                   <div className="flex items-center justify-between border-b border-[#1e1e1e] pb-2">
                     <div>
                       <span className="text-[12px] font-semibold text-white">DRIX Color</span>
                       <div className="tabular-nums text-[9.5px] text-[#7c8799]">{selected.color.preset}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <input
-                        ref={lutInputRef}
-                        type="file"
-                        accept=".cube"
-                        className="hidden"
-                        onChange={e => {
-                          const f = e.target.files?.[0];
-                          if (f) void handleImportCubeLut(f);
-                          e.target.value = "";
-                        }}
-                      />
                       <button
                         type="button"
                         onClick={autoBalanceColor}
@@ -8628,19 +8445,7 @@ export function VideoEditor({
                     </div>
                   </div>
 
-                  {/* Input LUT Row */}
-                  <div className="flex items-center justify-between gap-2 rounded-[3px] border border-[#252c38] bg-[#070707] px-2.5 py-1.5">
-                    <span className="text-[11px] text-[#8d98a9]">Input LUT</span>
-                    <button
-                      type="button"
-                      onClick={() => lutInputRef.current?.click()}
-                      className="rounded-[2px] border border-[#323b4b] bg-[#1e2430] px-2 py-0.5 tabular-nums text-[10px] text-[#d6e0ee] hover:border-[#ed1c2b] cursor-pointer"
-                    >
-                      Import .cube
-                    </button>
-                  </div>
-
-                  {/* Live Switchable RGB Histogram / Luma Waveform / RGB Parade Scope */}
+                  {/* Live Switchable RGB Histogram / Luma Waveform / RGB Parade / Vectorscope */}
                   <div className="overflow-hidden rounded-[3px] border border-[#252c38] bg-[#07090d]">
                     <div className="flex items-center justify-between border-b border-[#1d232e] bg-[#0f1218] px-2 py-1 tabular-nums text-[9px] uppercase tracking-wider text-[#6e798c]">
                       <span>Live Scope</span>
@@ -8669,175 +8474,208 @@ export function VideoEditor({
                     <canvas ref={scopeCanvasRef} width={280} height={88} className="block h-[88px] w-full" />
                   </div>
 
-                  {/* Interactive Primary Color Wheel */}
-                  <div className="rounded-[3px] border border-[#252c38] bg-[#070707] p-2.5">
-                    <ColorWheel
-                      label="Primary Color Balance Wheel"
-                      temperature={selected.color.temperature}
-                      tint={selected.color.tint}
-                      exposure={selected.color.exposure}
-                      size={146}
-                      onChange={({ temperature, tint }) =>
-                        updateSelectedClip({
-                          color: {
-                            ...selected.color,
-                            preset: "Custom",
-                            temperature,
-                            tint
-                          }
-                        })
-                      }
-                      onReset={() =>
-                        updateSelectedClip({
-                          color: {
-                            ...selected.color,
-                            preset: "Custom",
-                            temperature: 0,
-                            tint: 0
-                          }
-                        })
-                      }
-                    />
-                  </div>
-
-                  {/* 3-Way Lift / Gamma / Gain Color Wheels + Auto WB + Match Prev Clip + Zebras */}
-                  <ProColorWheelsPanel
-                    wheels={selected.colorWheels}
-                    showZebras={showZebras}
-                    hasMultipleClips={clips.length > 1}
-                    onChangeWheels={nextW => updateSelectedClip({ colorWheels: nextW })}
-                    onAutoWhiteBalance={handleAutoWhiteBalance}
-                    onMatchPreviousClip={() => void handleMatchPreviousClip()}
-                    onToggleZebras={() => setShowZebras(v => !v)}
-                  />
-
-                  {/* Lumetri Pro Color: True 3D .cube LUTs, 5-Point RGB Curves, HSL Secondary / Leave Color & Two-Tone Tint */}
-                  <LumetriProColorPanel
-                    vfx={selected.proVfx}
-                    onChange={nextVfx => {
-                      updateSelectedClip({ proVfx: nextVfx });
-                      setDirty(true);
-                    }}
-                  />
-
-                  {/* Spectrum-Graded Color Sliders */}
-                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-2.5">
-                    <div className="tabular-nums text-[9.5px] uppercase tracking-wider text-[#788496]">
-                      Color
-                    </div>
+                  {/* 3 Focused Color Sub-Tabs — zero scrolling clutter, zero duplicate .cube loaders */}
+                  <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[10px]">
                     {(
                       [
-                        {
-                          key: "temperature",
-                          label: "Temperature",
-                          track: "linear-gradient(90deg, #3b82f6 0%, #64748b 50%, #f59e0b 100%)"
-                        },
-                        {
-                          key: "tint",
-                          label: "Tint",
-                          track: "linear-gradient(90deg, #22c55e 0%, #64748b 50%, #d946ef 100%)"
-                        },
-                        {
-                          key: "saturation",
-                          label: "Saturation",
-                          track: "linear-gradient(90deg, #525866 0%, #7f8ca3 50%, #ef4444 75%, #3b82f6 100%)"
-                        }
+                        ["basic", "Basic & Wheels"],
+                        ["curves", "3D LUT & Curves"],
+                        ["looks", `Looks (${Object.keys(COLOR_PRESETS).length})`]
                       ] as const
-                    ).map(ctrl => (
-                      <label key={ctrl.key} className="block space-y-1">
-                        <div className="flex justify-between text-[11px]">
-                          <span className="text-[#9ca7b8]">{ctrl.label}</span>
-                          <span className="tabular-nums text-[#ed1c2b]">
-                            {selected.color[ctrl.key] > 0 ? "+" : ""}
-                            {selected.color[ctrl.key]}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={-100}
-                          max={100}
-                          value={selected.color[ctrl.key]}
-                          onChange={e =>
-                            updateSelectedClip({
-                              color: {
-                                ...selected.color,
-                                preset: "Custom",
-                                [ctrl.key]: Number(e.target.value)
-                              }
-                            })
-                          }
-                          style={{ background: ctrl.track }}
-                          className="nle-spectrum-slider w-full"
-                        />
-                      </label>
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setColorSubTab(id)}
+                        className={`truncate rounded-[2px] py-1 font-medium cursor-pointer ${
+                          colorSubTab === id ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
+                        }`}
+                      >
+                        {label}
+                      </button>
                     ))}
                   </div>
 
-                  {/* Light / Tone Controls */}
-                  <div className="space-y-2.5 border-t border-[#1e1e1e] pt-2.5">
-                    <div className="tabular-nums text-[9.5px] uppercase tracking-wider text-[#788496]">
-                      Light
-                    </div>
-                    {(
-                      [
-                        { key: "exposure", label: "Exposure" },
-                        { key: "contrast", label: "Contrast" },
-                        { key: "highlights", label: "Highlights" },
-                        { key: "shadows", label: "Shadows" }
-                      ] as const
-                    ).map(ctrl => (
-                      <label key={ctrl.key} className="block space-y-1">
-                        <div className="flex justify-between text-[11px]">
-                          <span className="text-[#9ca7b8]">{ctrl.label}</span>
-                          <span className="tabular-nums text-[#dce4f0]">
-                            {selected.color[ctrl.key] > 0 ? "+" : ""}
-                            {selected.color[ctrl.key]}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={-100}
-                          max={100}
-                          value={selected.color[ctrl.key]}
-                          onChange={e =>
+                  {colorSubTab === "basic" && (
+                    <div className="space-y-3">
+                      <div className="rounded-[3px] border border-[#252c38] bg-[#070707] p-2.5">
+                        <ColorWheel
+                          label="Primary Color Balance Wheel"
+                          temperature={selected.color.temperature}
+                          tint={selected.color.tint}
+                          exposure={selected.color.exposure}
+                          size={146}
+                          onChange={({ temperature, tint }) =>
                             updateSelectedClip({
                               color: {
                                 ...selected.color,
                                 preset: "Custom",
-                                [ctrl.key]: Number(e.target.value)
+                                temperature,
+                                tint
                               }
+                            })
+                          }
+                          onReset={() =>
+                            updateSelectedClip({
+                              color: {
+                                ...selected.color,
+                                preset: "Custom",
+                                temperature: 0,
+                                tint: 0
+                              }
+                            })
+                          }
+                        />
+                      </div>
+
+                      <ProColorWheelsPanel
+                        wheels={selected.colorWheels}
+                        showZebras={showZebras}
+                        hasMultipleClips={clips.length > 1}
+                        onChangeWheels={nextW => updateSelectedClip({ colorWheels: nextW })}
+                        onAutoWhiteBalance={handleAutoWhiteBalance}
+                        onMatchPreviousClip={() => void handleMatchPreviousClip()}
+                        onToggleZebras={() => setShowZebras(v => !v)}
+                      />
+
+                      <div className="space-y-2.5 border-t border-[#1e1e1e] pt-2.5">
+                        <div className="tabular-nums text-[9.5px] uppercase tracking-wider text-[#788496]">
+                          Color &amp; Tone
+                        </div>
+                        {(
+                          [
+                            {
+                              key: "temperature",
+                              label: "Temperature",
+                              track: "linear-gradient(90deg, #3b82f6 0%, #64748b 50%, #f59e0b 100%)"
+                            },
+                            {
+                              key: "tint",
+                              label: "Tint",
+                              track: "linear-gradient(90deg, #22c55e 0%, #64748b 50%, #d946ef 100%)"
+                            },
+                            {
+                              key: "saturation",
+                              label: "Saturation",
+                              track: "linear-gradient(90deg, #525866 0%, #7f8ca3 50%, #ef4444 75%, #3b82f6 100%)"
+                            }
+                          ] as const
+                        ).map(ctrl => (
+                          <label key={ctrl.key} className="block space-y-1">
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-[#9ca7b8]">{ctrl.label}</span>
+                              <span className="tabular-nums text-[#ed1c2b]">
+                                {selected.color[ctrl.key] > 0 ? "+" : ""}
+                                {selected.color[ctrl.key]}
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-100}
+                              max={100}
+                              value={selected.color[ctrl.key]}
+                              onChange={e =>
+                                updateSelectedClip({
+                                  color: {
+                                    ...selected.color,
+                                    preset: "Custom",
+                                    [ctrl.key]: Number(e.target.value)
+                                  }
+                                })
+                              }
+                              style={{ background: ctrl.track }}
+                              className="nle-spectrum-slider w-full"
+                            />
+                          </label>
+                        ))}
+                        {(
+                          [
+                            { key: "exposure", label: "Exposure" },
+                            { key: "contrast", label: "Contrast" },
+                            { key: "highlights", label: "Highlights" },
+                            { key: "shadows", label: "Shadows" }
+                          ] as const
+                        ).map(ctrl => (
+                          <label key={ctrl.key} className="block space-y-1">
+                            <div className="flex justify-between text-[11px]">
+                              <span className="text-[#9ca7b8]">{ctrl.label}</span>
+                              <span className="tabular-nums text-[#dce4f0]">
+                                {selected.color[ctrl.key] > 0 ? "+" : ""}
+                                {selected.color[ctrl.key]}
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-100}
+                              max={100}
+                              value={selected.color[ctrl.key]}
+                              onChange={e =>
+                                updateSelectedClip({
+                                  color: {
+                                    ...selected.color,
+                                    preset: "Custom",
+                                    [ctrl.key]: Number(e.target.value)
+                                  }
+                                })
+                              }
+                              className="studio-slider w-full"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {colorSubTab === "curves" && (
+                    <LumetriProColorPanel
+                      vfx={selected.proVfx}
+                      onChange={nextVfx => {
+                        updateSelectedClip({ proVfx: nextVfx });
+                        setDirty(true);
+                      }}
+                    />
+                  )}
+
+                  {colorSubTab === "looks" && (
+                    <div className="space-y-2.5">
+                      <label className="block space-y-1 rounded-[3px] border border-[#222222] bg-[#111111] p-2.5">
+                        <div className="flex justify-between text-[11px]">
+                          <span className="text-[#9e9e9e]">Look Intensity</span>
+                          <span className="tabular-nums text-[#eef1f6]">{selected.effects.filterIntensity ?? 100}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={selected.effects.filterIntensity ?? 100}
+                          onChange={e =>
+                            updateSelectedClip({
+                              effects: { ...selected.effects, filterIntensity: Number(e.target.value) }
                             })
                           }
                           className="studio-slider w-full"
                         />
                       </label>
-                    ))}
-                  </div>
-
-                  {/* Look Presets */}
-                  <div className="space-y-1.5 border-t border-[#1e1e1e] pt-2.5">
-                    <div className="tabular-nums text-[9.5px] uppercase tracking-wider text-[#788496]">
-                      Look Presets
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {Object.entries(COLOR_PRESETS).map(([presetName, vals]) => (
+                          <button
+                            key={presetName}
+                            type="button"
+                            onClick={() =>
+                              updateSelectedClip({ color: { ...vals, preset: presetName } })
+                            }
+                            className={`rounded-[3px] border px-2 py-1.5 text-left text-[10.5px] cursor-pointer ${
+                              selected.color.preset === presetName
+                                ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                                : "border-[#262d3a] bg-[#13171f] text-[#b4bcc8] hover:border-[#3c4658] hover:text-white"
+                            }`}
+                          >
+                            {presetName}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {Object.entries(COLOR_PRESETS).map(([presetName, vals]) => (
-                        <button
-                          key={presetName}
-                          type="button"
-                          onClick={() =>
-                            updateSelectedClip({ color: { ...vals, preset: presetName } })
-                          }
-                          className={`rounded-[3px] border px-2 py-1 text-left text-[10.5px] cursor-pointer ${
-                            selected.color.preset === presetName
-                              ? "border-[#ed1c2b] bg-[#182940] text-[#dcebff]"
-                              : "border-[#262d3a] bg-[#1b2029] text-[#96a1b2] hover:border-[#3c4658] hover:text-white"
-                          }`}
-                        >
-                          {presetName}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  )}
                 </div>
               ) : (
                 <p className="py-10 text-center text-[12px] text-[#758195]">
@@ -8895,27 +8733,6 @@ export function VideoEditor({
 
                 {selected ? (
                   <div className="space-y-3.5">
-                    <label className="block space-y-1.5">
-                      <div className="flex justify-between text-[11.5px]">
-                        <span className="text-[#8a8a8a]">Clip gain</span>
-                        <span className="tabular-nums text-[#e6e6e6]">
-                          {Math.round(selected.audio.volume * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={200}
-                        value={Math.round(selected.audio.volume * 100)}
-                        onChange={e =>
-                          updateSelectedClip({
-                            audio: { ...selected.audio, volume: Number(e.target.value) / 100 }
-                          })
-                        }
-                        className="studio-slider w-full"
-                      />
-                    </label>
-
                     <div className="grid grid-cols-2 gap-2.5">
                       <label className="space-y-1">
                         <span className="text-[11px] text-[#808080]">Fade in (s)</span>
@@ -9134,27 +8951,6 @@ export function VideoEditor({
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <label className="block space-y-1">
-                        <div className="flex justify-between text-[11.5px]">
-                          <span className="text-[#8a8a8a]">Level</span>
-                          <span className="tabular-nums">{Math.round(primaryMusic.volume * 100)}%</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={Math.round(primaryMusic.volume * 100)}
-                          onChange={e => {
-                            setMusicTracks(prev =>
-                              prev.map((m, i) =>
-                                i === 0 ? { ...m, volume: Number(e.target.value) / 100 } : m
-                              )
-                            );
-                            setDirty(true);
-                          }}
-                          className="studio-slider w-full"
-                        />
-                      </label>
                       <label className="flex items-center justify-between text-[11.5px] text-[#b0b0b0]">
                         <span>Auto-duck under dialogue</span>
                         <input
@@ -10084,46 +9880,24 @@ export function VideoEditor({
               </div>
             )}
 
-            {/* DRIX AUTO AI SUITE + AUTOMATED SILENCE & FIRST-CUT ENGINE */}
+            {/* DRIX STUDIO AUTOMATION + SILENCE CUT + VERSION HISTORY */}
             {inspectorTab === "autocut" && (
               <div className="space-y-4">
                 <DrixAutoSuitePanel
                   hasSelected={Boolean(selected)}
                   hasClips={clips.length > 0}
-                  transcribing={transcribing}
                   analyzingBeats={analyzingBeats}
                   beatCount={detectedBeats.length}
                   estimatedBpm={estimatedBpm}
                   analyzingScenes={sceneScanBusy}
                   hasCaptions={captions.length > 0}
-                  voiceEffect={selected?.audio.voiceEffect ?? "none"}
-                  reduceNoise={Boolean(selected?.audio.reduceNoise)}
-                  normalizeLoudness={Boolean(selected?.audio.normalizeLoudness)}
                   onAutoViralEdit={handleAutoViralEdit}
-                  onAutoCaptions={() => setAutoCaptionsOpen(true)}
                   onSplitViralCaptions={handleSplitViralCaptions}
                   onAutoBeatDetect={() => void handleAutoBeatDetect()}
                   onAutoCutToBeats={handleAutoCutToBeats}
-                  onAutoVelocity={handleAutoVelocity}
                   onAutoReframe={handleAutoReframe}
-                  onAutoCutout={handleAutoCutout}
-                  onAutoColorEnhance={handleAutoColorEnhance}
                   onAutoSceneSplit={() => void analyzeSelectedScenes()}
                   onAutoDynamicZoom={handleAutoDynamicZoom}
-                  onAutoVoiceEnhance={handleAutoVoiceEnhance}
-                  onSelectVoiceEffect={effect => {
-                    if (!selected) return;
-                    updateSelectedClip({ audio: { ...selected.audio, voiceEffect: effect } });
-                    setStatus(`Applied voice effect: ${effect}`);
-                  }}
-                  onToggleReduceNoise={val => {
-                    if (!selected) return;
-                    updateSelectedClip({ audio: { ...selected.audio, reduceNoise: val } });
-                  }}
-                  onToggleNormalize={val => {
-                    if (!selected) return;
-                    updateSelectedClip({ audio: { ...selected.audio, normalizeLoudness: val } });
-                  }}
                 />
                 <div className="border-b border-[#1e1e1e] pb-2.5">
                   <div className="text-[12.5px] font-medium text-white">Automated silence cut</div>
@@ -10683,36 +10457,6 @@ export function VideoEditor({
                   )}
                 </section>
 
-                <section className="space-y-3 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
-                  <div>
-                    <h3 className="text-[13px] font-semibold text-white">Social & delivery reframing</h3>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#929292]">
-                      Creates a centered crop for a delivery ratio. This does not track a face or move the crop automatically; fine-tune X/Y in Effects.
-                    </p>
-                  </div>
-                  <label className="block space-y-1">
-                    <span className="text-[10.5px] text-[#aaaaaa]">Target frame</span>
-                    <select
-                      value={reframeTarget}
-                      onChange={event => setReframeTarget(event.target.value as AspectRatio)}
-                      className="h-9 w-full rounded border border-[#2e2e2e] bg-[#070707] px-2 text-[11.5px] text-white"
-                    >
-                      <option value="16:9">16:9 · Widescreen</option>
-                      <option value="9:16">9:16 · Vertical</option>
-                      <option value="4:5">4:5 · Portrait</option>
-                      <option value="1:1">1:1 · Square</option>
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    disabled={!selected || !videoRef.current || isTrackLocked(selected.trackId)}
-                    onClick={applyCenterCropReframe}
-                    className="h-9 w-full rounded border border-[#ed1c2b] bg-[#220b0e] text-[11.5px] font-semibold text-white hover:bg-[#300f14] disabled:opacity-40"
-                  >
-                    Apply centered crop to selected clip
-                  </button>
-                </section>
-
                 {sceneAnalysis && sceneAnalysisClipId === selected?.id && sceneAnalysis.samples.length > 0 && (
                   <section className="space-y-2 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
                     <h3 className="text-[12px] font-semibold text-white">Shot exposure screening</h3>
@@ -10733,15 +10477,6 @@ export function VideoEditor({
                     </div>
                   </section>
                 )}
-
-                <section className="space-y-2 rounded-md border border-[#242424] bg-[#0c0c0c] p-3">
-                  <h3 className="text-[12px] font-semibold text-white">Professional workflow status</h3>
-                  <ul className="space-y-1.5 text-[10.5px] leading-relaxed text-[#aaaaaa]">
-                    <li>Available here: multitrack editing, multi-point keyframes, precision crop, 31 transitions, 26 animations, 8 masks, LUT import, colour scopes, dynamic captions, 4-bus studio audio mixer, markers, versions, local rendering and DRIX Cloud renders.</li>
-                    <li>DRIX Desktop adds local hardware export acceleration, native audio routing, and direct workspace folder sync.</li>
-                    <li>Browser scene analysis requires media that permits frame access; cross-origin media without CORS permission cannot be analyzed.</li>
-                  </ul>
-                </section>
               </div>
             )}
           </div>
@@ -10755,12 +10490,12 @@ export function VideoEditor({
           >
             {(
               [
-                { id: "video", label: "FX", icon: Crop },
+                { id: "video", label: "Edit", icon: Crop },
                 { id: "color", label: "Color", icon: Palette },
                 { id: "overlay", label: "Gfx", icon: ImageIcon },
                 { id: "audio", label: "Audio", icon: AudioWaveform },
                 { id: "captions", label: "Sub", icon: Captions },
-                { id: "autocut", label: "Cut", icon: Scissors },
+                { id: "autocut", label: "Tools", icon: Scissors },
                 { id: "pro", label: "Pro", icon: Activity },
                 { id: "deliver", label: "Export", icon: Download }
               ] as const

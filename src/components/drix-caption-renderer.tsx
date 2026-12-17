@@ -494,7 +494,12 @@ export function DrixCaptionWordStrip({
         mode === "kinetic-slant",
         layout === "split-ribbon" ? styleDef.activeWordTiltDeg ?? -2.8 : undefined
       );
-      if (tx) wordStyle.transform = tx;
+      if (tx) {
+        wordStyle.transform = tx;
+        // Reserve slight breathing room so scaled active words never collide with adjacent words
+        wordStyle.marginLeft = compact ? "0.06em" : "0.1em";
+        wordStyle.marginRight = compact ? "0.06em" : "0.1em";
+      }
     }
 
     // ── ART EFFECT: HOLLOW GHOST ECHO LAYER ──
@@ -916,8 +921,8 @@ export function DrixCaptionWordStrip({
     <span
       className={`inline-flex max-w-full flex-wrap items-baseline justify-center ${
         art === "ransom-zine" || art === "sticker-cutout"
-          ? "gap-x-[0.42em] gap-y-[0.2em]"
-          : "gap-x-[0.34em] gap-y-[0.14em]"
+          ? "gap-x-[0.52em] gap-y-[0.22em]"
+          : "gap-x-[0.44em] gap-y-[0.16em]"
       }`}
       style={containerStyle}
     >

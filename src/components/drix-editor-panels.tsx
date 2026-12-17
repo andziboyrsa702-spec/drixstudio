@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  Activity,
   AudioWaveform,
   Captions,
   ChevronLeft,
@@ -12,8 +11,6 @@ import {
   Film,
   FlipHorizontal,
   FlipVertical,
-  Layers,
-  Mic,
   Play,
   Plus,
   Rewind,
@@ -24,14 +21,12 @@ import {
   VolumeX
 } from "lucide-react";
 import {
-  COLOR_PRESETS,
   DEFAULT_CLIP_ANIMATION,
   DEFAULT_CLIP_CROP,
   DEFAULT_CLIP_MASK,
   type AspectRatio,
   type BlendMode,
   type ClipAnimation,
-  type ClipColorGrade,
   type ClipCrop,
   type ClipEffectMotion,
   type ClipEffects,
@@ -39,22 +34,19 @@ import {
   type ClipMask,
   type KeyframeEasing,
   type SpeedCurvePreset,
-  type TransitionKind,
-  type VoiceEffectPreset
+  type TransitionKind
 } from "@/lib/types";
 import {
   DRIX_ANIMATIONS_COMBO,
   DRIX_ANIMATIONS_IN,
   DRIX_ANIMATIONS_OUT,
   DRIX_BLEND_MODES,
-  DRIX_FILTERS,
   DRIX_MASKS,
   DRIX_SFX_LIBRARY,
   DRIX_SPEED_CURVES,
   DRIX_STICKERS,
   DRIX_TRANSITIONS,
   DRIX_VIDEO_EFFECTS,
-  DRIX_VOICE_EFFECTS,
   DRIX_CROP_PRESETS,
   sampleSpeedCurvePoints,
   type DrixSfxId,
@@ -265,21 +257,17 @@ export function DrixTransitionsBin({
   );
 }
 
-// ── 2. DRIX OPTICAL EFFECTS (24) + COLOR LOOKS (20) + PORTRAIT RETOUCH ─────
+// ── 2. DRIX OPTICAL EFFECTS (24) + PORTRAIT RETOUCH (Color Looks live in DRIX Color) ─
 export function DrixEffectsFiltersBin({
   hasSelected,
   effects,
-  color,
-  onUpdateEffects,
-  onApplyFilter
+  onUpdateEffects
 }: {
   hasSelected: boolean;
   effects?: ClipEffects;
-  color?: ClipColorGrade;
   onUpdateEffects: (patch: ClipEffects) => void;
-  onApplyFilter: (presetName: string) => void;
 }) {
-  const [subTab, setSubTab] = useState<"effects" | "filters" | "beauty">("effects");
+  const [subTab, setSubTab] = useState<"effects" | "beauty">("effects");
   const [fxTag, setFxTag] = useState<string>("All");
 
   const tags = ["All", "Optical", "Film", "Signal", "Lens", "Cinema", "Portrait"];
@@ -290,12 +278,11 @@ export function DrixEffectsFiltersBin({
 
   return (
     <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#0a0a0a] p-2.5">
-      <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[11px]">
+      <div className="grid grid-cols-2 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[11px]">
         {(
           [
             { id: "effects", label: `Optics (${DRIX_VIDEO_EFFECTS.length})` },
-            { id: "filters", label: `Looks (${DRIX_FILTERS.length})` },
-            { id: "beauty", label: "Retouch" }
+            { id: "beauty", label: "Portrait Retouch" }
           ] as const
         ).map(t => (
           <button
@@ -424,57 +411,6 @@ export function DrixEffectsFiltersBin({
             </div>
           )}
         </>
-      )}
-
-      {subTab === "filters" && (
-        <div className="space-y-2.5">
-          {hasSelected && effects && (
-            <label className="block space-y-1 rounded-[3px] border border-[#222222] bg-[#111111] p-2.5">
-              <div className="flex justify-between text-[11px]">
-                <span className="text-[#9e9e9e]">Look Intensity</span>
-                <span className="tabular-nums text-[#eef1f6]">{effects.filterIntensity ?? 100}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={effects.filterIntensity ?? 100}
-                onChange={e =>
-                  onUpdateEffects({ ...effects, filterIntensity: Number(e.target.value) })
-                }
-                className="studio-slider w-full"
-              />
-            </label>
-          )}
-          <div className="grid grid-cols-2 gap-1.5">
-            {DRIX_FILTERS.map(f => {
-              const active = color?.preset === f.name;
-              const exists = f.name in COLOR_PRESETS;
-              return (
-                <button
-                  key={f.name}
-                  type="button"
-                  disabled={!hasSelected || !exists}
-                  onClick={() => onApplyFilter(f.name)}
-                  className={`flex items-center gap-2 rounded-[3px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
-                    active
-                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                      : "border-[#222222] bg-[#121212] text-[#dce0e8] hover:border-[#424957]"
-                  }`}
-                >
-                  <span
-                    className="h-6 w-3.5 shrink-0 rounded-[2px] border border-white/15"
-                    style={{ background: f.swatch }}
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate text-[11px] font-medium">{f.name}</div>
-                    <div className="text-[10px] text-[#7e8796]">{f.category}</div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       )}
 
       {subTab === "beauty" && (
@@ -697,7 +633,7 @@ export function DrixStickersSfxBin({
   );
 }
 
-// ── 4. DRIX PRO CLIP CONTROLS (KEYFRAMES, CROP, SPEED GRAPH, ANIMS, MASKS) ─
+// ── 4. DRIX PRO CLIP CONTROLS (TABBED: MOTION, KEYFRAMES, SPEED, CROP & MASK) ─
 export function DrixClipControls({
   animation,
   mask,
@@ -710,12 +646,16 @@ export function DrixClipControls({
   flipV,
   reversed,
   speedCurve,
+  penMaskDrawing,
   onUpdateAnimation,
   onUpdateMask,
+  onTogglePenMask,
+  onClearPenMask,
   onUpdateCrop,
   onAddKeyframeAtPlayhead,
   onDeleteKeyframe,
   onClearKeyframes,
+  onApplyMotionPreset,
   onSeekToClipOffset,
   onUpdateTransform,
   onToggleReverse,
@@ -732,17 +672,22 @@ export function DrixClipControls({
   flipV: boolean;
   reversed: boolean;
   speedCurve: SpeedCurvePreset;
+  penMaskDrawing?: boolean;
   onUpdateAnimation: (next: ClipAnimation) => void;
   onUpdateMask: (next: ClipMask) => void;
+  onTogglePenMask?: () => void;
+  onClearPenMask?: () => void;
   onUpdateCrop: (next: ClipCrop) => void;
   onAddKeyframeAtPlayhead: (easing: KeyframeEasing) => void;
   onDeleteKeyframe: (id: string) => void;
   onClearKeyframes: () => void;
+  onApplyMotionPreset?: (preset: { label: string; startScale: number; endScale: number; endX: number; endY: number }) => void;
   onSeekToClipOffset: (sec: number) => void;
   onUpdateTransform: (patch: { flipH?: boolean; flipV?: boolean; blendMode?: BlendMode }) => void;
   onToggleReverse: () => void;
   onSelectSpeedCurve: (curve: SpeedCurvePreset) => void;
 }) {
+  const [sectionTab, setSectionTab] = useState<"motion" | "keyframes" | "speed" | "mask">("motion");
   const [animTab, setAnimTab] = useState<"in" | "out" | "combo">("in");
   const [kfEasing, setKfEasing] = useState<KeyframeEasing>("ease-in-out");
   const anim: ClipAnimation = { ...DEFAULT_CLIP_ANIMATION, ...animation };
@@ -754,9 +699,33 @@ export function DrixClipControls({
   const playProgressPct = Math.max(0, Math.min(100, (clipElapsedSec / Math.max(0.1, clipDurationSec)) * 100));
 
   return (
-    <div className="space-y-3.5 border-t border-[#1e1e1e] pt-3.5">
-      {/* Multi-Point Keyframe Diamond Editor */}
-      <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+    <div className="space-y-3">
+      {/* Compact 4-Section Switcher (eliminates long scrolling wall) */}
+      <div className="grid grid-cols-4 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[10px]">
+        {(
+          [
+            ["motion", "Motion"],
+            ["keyframes", `Keys${kfPoints.length ? ` (${kfPoints.length})` : ""}`],
+            ["speed", "Speed"],
+            ["mask", "Crop & Mask"]
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSectionTab(id)}
+            className={`truncate rounded-[2px] py-1 font-medium cursor-pointer ${
+              sectionTab === id ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: KEYFRAMES (Unified Multi-Point Diamonds + 1-Click Camera Motion Presets) */}
+      {sectionTab === "keyframes" && (
+      <div className="space-y-2.5 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
             <Diamond className="h-3.5 w-3.5 text-[#c8d0dc]" /> Keyframes ({kfPoints.length})
@@ -771,7 +740,7 @@ export function DrixClipControls({
             </button>
           )}
         </div>
-        <p className="text-[11px] leading-snug text-[#8b93a2]">
+        <p className="text-[10.5px] leading-snug text-[#8b93a2]">
           Position the playhead, adjust Scale, Position, Rotation, or Opacity, then stamp a keyframe.
         </p>
         <div className="flex items-center gap-1.5">
@@ -794,6 +763,31 @@ export function DrixClipControls({
             <Diamond className="h-3 w-3" /> Stamp @ <span className="tabular-nums">{clipElapsedSec.toFixed(1)}s</span>
           </button>
         </div>
+
+        {onApplyMotionPreset && (
+          <div className="space-y-1.5 border-t border-[#1e1e1e] pt-2">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8a8a8a]">
+              Quick Camera Moves
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { label: "Smooth Zoom In", startScale: 100, endScale: 118, endX: 0, endY: 0 },
+                { label: "Ken Burns Drift", startScale: 108, endScale: 122, endX: 6, endY: -3 },
+                { label: "Punch-In Hook", startScale: 100, endScale: 132, endX: 0, endY: -4 },
+                { label: "Slow Pull Out", startScale: 120, endScale: 100, endX: 0, endY: 0 }
+              ].map(p => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => onApplyMotionPreset(p)}
+                  className="rounded-[3px] border border-[#242424] bg-[#121212] px-2 py-1 text-left text-[10px] text-[#d6d6d6] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {kfPoints.length > 0 && (
           <div className="space-y-1.5 pt-1">
@@ -849,334 +843,373 @@ export function DrixClipControls({
           </div>
         )}
       </div>
+      )}
 
-      {/* Quick Clip Actions: Reverse, Mirror, Flip V, Blend Mode */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-white">
-          <span>Clip Actions &amp; Blend</span>
-          <span className="text-[10px] font-medium text-[#969696]">{blendMode ?? "Normal"}</span>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleReverse}
-            className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
-              reversed
-                ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
-            }`}
-          >
-            <Rewind className="h-3 w-3" /> {reversed ? "Reversed" : "Reverse"}
-          </button>
-          <button
-            type="button"
-            onClick={() => onUpdateTransform({ flipH: !flipH })}
-            className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
-              flipH
-                ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
-            }`}
-          >
-            <FlipHorizontal className="h-3 w-3" /> Mirror
-          </button>
-          <button
-            type="button"
-            onClick={() => onUpdateTransform({ flipV: !flipV })}
-            className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
-              flipV
-                ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
-            }`}
-          >
-            <FlipVertical className="h-3 w-3" /> Flip V
-          </button>
-        </div>
-
-        <label className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-[#949494]">Blend Mode</span>
-          <select
-            value={blendMode ?? "normal"}
-            onChange={e => onUpdateTransform({ blendMode: e.target.value as BlendMode })}
-            className="h-7 rounded-[3px] border border-[#262626] bg-[#060606] px-2 text-[11px] text-white cursor-pointer"
-          >
-            {DRIX_BLEND_MODES.map(bm => (
-              <option key={bm.id} value={bm.id}>
-                {bm.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {/* Interactive Crop & Cinema Framing */}
-      <div className="space-y-2 border-t border-[#1e1e1e] pt-3">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-            <Crop className="h-3.5 w-3.5 text-[#bdbdbd]" /> Precision Crop &amp; Framing
-          </span>
-          {(c.top > 0 || c.right > 0 || c.bottom > 0 || c.left > 0) && (
+      {/* TAB 2: MOTION & BLEND (Flip/Mirror/Blend + Clip Animations In/Out/Combo) */}
+      {sectionTab === "motion" && (
+      <div className="space-y-3">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-white">
+            <span>Flip &amp; Blend Mode</span>
+            <span className="text-[10px] font-medium text-[#969696]">{blendMode ?? "Normal"}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() => onUpdateCrop({ ...DEFAULT_CLIP_CROP })}
-              className="text-[10px] text-[#c8d0dc] hover:text-white hover:underline cursor-pointer"
+              onClick={() => onUpdateTransform({ flipH: !flipH })}
+              className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
+                flipH
+                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                  : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
+              }`}
             >
-              Reset
+              <FlipHorizontal className="h-3 w-3" /> Mirror H
             </button>
+            <button
+              type="button"
+              onClick={() => onUpdateTransform({ flipV: !flipV })}
+              className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
+                flipV
+                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                  : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
+              }`}
+            >
+              <FlipVertical className="h-3 w-3" /> Flip V
+            </button>
+          </div>
+          <label className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-[#949494]">Blend Mode</span>
+            <select
+              value={blendMode ?? "normal"}
+              onChange={e => onUpdateTransform({ blendMode: e.target.value as BlendMode })}
+              className="h-7 rounded-[3px] border border-[#262626] bg-[#060606] px-2 text-[11px] text-white cursor-pointer"
+            >
+              {DRIX_BLEND_MODES.map(bm => (
+                <option key={bm.id} value={bm.id}>
+                  {bm.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {/* Motion Animations (In / Out / Combo) */}
+        <div className="space-y-2 border-t border-[#1e1e1e] pt-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-white">Clip Animation</span>
+            <div className="flex gap-1 text-[10px]">
+              {(["in", "out", "combo"] as const).map(t => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setAnimTab(t)}
+                  className={`rounded-[3px] px-2 py-0.5 font-medium uppercase cursor-pointer ${
+                    animTab === t ? "bg-[#c91522] text-white" : "bg-[#111111] text-[#8e8e8e] hover:text-white"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1">
+            {animTab === "in" &&
+              DRIX_ANIMATIONS_IN.map(a => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => onUpdateAnimation({ ...anim, in: a.id })}
+                  className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
+                    anim.in === a.id
+                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                      : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                  }`}
+                >
+                  {a.label}
+                </button>
+              ))}
+            {animTab === "out" &&
+              DRIX_ANIMATIONS_OUT.map(a => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => onUpdateAnimation({ ...anim, out: a.id })}
+                  className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
+                    anim.out === a.id
+                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                      : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                  }`}
+                >
+                  {a.label}
+                </button>
+              ))}
+            {animTab === "combo" &&
+              DRIX_ANIMATIONS_COMBO.map(a => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => onUpdateAnimation({ ...anim, combo: a.id })}
+                  className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
+                    anim.combo === a.id
+                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                      : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                  }`}
+                >
+                  {a.label}
+                </button>
+              ))}
+          </div>
+
+          {(animTab === "in" || animTab === "out") && (
+            <label className="block space-y-1">
+              <div className="flex justify-between text-[11px]">
+                <span className="text-[#949494]">{animTab === "in" ? "In" : "Out"} Duration</span>
+                <span className="tabular-nums text-white">
+                  {(animTab === "in" ? anim.inDuration : anim.outDuration).toFixed(1)}s
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.2}
+                max={2.0}
+                step={0.1}
+                value={animTab === "in" ? anim.inDuration : anim.outDuration}
+                onChange={e =>
+                  onUpdateAnimation(
+                    animTab === "in"
+                      ? { ...anim, inDuration: Number(e.target.value) }
+                      : { ...anim, outDuration: Number(e.target.value) }
+                  )
+                }
+                className="studio-slider w-full"
+              />
+            </label>
           )}
         </div>
-        <div className="grid grid-cols-5 gap-1">
-          {DRIX_CROP_PRESETS.map(p => (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => onUpdateCrop({ ...p.crop })}
-              className="truncate rounded-[3px] border border-[#222222] bg-[#111111] px-1 py-1 text-[10px] font-medium text-[#bcc4d2] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
-          {(
-            [
-              ["top", "Top"],
-              ["bottom", "Bottom"],
-              ["left", "Left"],
-              ["right", "Right"]
-            ] as Array<[keyof ClipCrop, string]>
-          ).map(([edge, label]) => (
-            <label key={edge} className="block space-y-0.5">
-              <div className="flex justify-between text-[10px]">
-                <span className="text-[#949494]">{label}</span>
-                <span className="tabular-nums text-[#ececec]">{c[edge]}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={45}
-                step={0.5}
-                value={c[edge]}
-                onChange={e => onUpdateCrop({ ...c, [edge]: Number(e.target.value) })}
-                className="studio-slider w-full"
-              />
-            </label>
-          ))}
-        </div>
       </div>
+      )}
 
-      {/* Speed Ramp Curves + Live SVG Curve Visualizer */}
-      <div className="space-y-1.5 border-t border-[#1e1e1e] pt-3">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="font-semibold text-white">Speed Ramp Curve</span>
-          <span className="text-[10px] font-medium text-[#969696]">{speedCurve}</span>
-        </div>
-        <div className="relative h-14 w-full overflow-hidden rounded-[3px] border border-[#222222] bg-[#0e1015] p-1">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
-            <line x1="0" y1="76" x2="100" y2="76" stroke="#282d38" strokeWidth="1" strokeDasharray="3 3" />
-            <polyline fill="none" stroke="#e5e9f0" strokeWidth="2.2" points={svgPolyline} />
-            <line x1={playProgressPct} y1="0" x2={playProgressPct} y2="100" stroke="#ed1c2b" strokeWidth="1.5" />
-          </svg>
-          <span className="pointer-events-none absolute right-1.5 top-0.5 tabular-nums text-[9px] text-[#7c7c7c]">
-            3.2×
-          </span>
-          <span className="pointer-events-none absolute bottom-0.5 right-1.5 tabular-nums text-[9px] text-[#7c7c7c]">
-            0.3×
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {DRIX_SPEED_CURVES.map(sc => (
-            <button
-              key={sc.id}
-              type="button"
-              onClick={() => onSelectSpeedCurve(sc.id)}
-              className={`rounded-[3px] border px-1.5 py-1 text-left cursor-pointer ${
-                speedCurve === sc.id
-                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
-              }`}
-            >
-              <div className="truncate text-[10px] font-medium">{sc.label}</div>
-              <div className="truncate text-[10px] text-[#7d8696]">{sc.badge}</div>
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* TAB 3: SPEED RAMP CURVE & REVERSE PLAYBACK */}
+      {sectionTab === "speed" && (
+      <div className="space-y-2.5">
+        <button
+          type="button"
+          onClick={onToggleReverse}
+          className={`flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
+            reversed
+              ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+              : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
+          }`}
+        >
+          <Rewind className="h-3 w-3" /> {reversed ? "Reverse Playback Active" : "Reverse Clip Playback"}
+        </button>
 
-      {/* Motion Animations (In / Out / Combo) */}
-      <div className="space-y-2 border-t border-[#1e1e1e] pt-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold text-white">Clip Motion</span>
-          <div className="flex gap-1 text-[10px]">
-            {(["in", "out", "combo"] as const).map(t => (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-white">Speed Ramp Curve</span>
+            <span className="text-[10px] font-medium text-[#969696]">{speedCurve}</span>
+          </div>
+          <div className="relative h-14 w-full overflow-hidden rounded-[3px] border border-[#222222] bg-[#0e1015] p-1">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
+              <line x1="0" y1="76" x2="100" y2="76" stroke="#282d38" strokeWidth="1" strokeDasharray="3 3" />
+              <polyline fill="none" stroke="#e5e9f0" strokeWidth="2.2" points={svgPolyline} />
+              <line x1={playProgressPct} y1="0" x2={playProgressPct} y2="100" stroke="#ed1c2b" strokeWidth="1.5" />
+            </svg>
+            <span className="pointer-events-none absolute right-1.5 top-0.5 tabular-nums text-[9px] text-[#7c7c7c]">
+              3.2×
+            </span>
+            <span className="pointer-events-none absolute bottom-0.5 right-1.5 tabular-nums text-[9px] text-[#7c7c7c]">
+              0.3×
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {DRIX_SPEED_CURVES.map(sc => (
               <button
-                key={t}
+                key={sc.id}
                 type="button"
-                onClick={() => setAnimTab(t)}
-                className={`rounded-[3px] px-2 py-0.5 font-medium uppercase cursor-pointer ${
-                  animTab === t ? "bg-[#c91522] text-white" : "bg-[#111111] text-[#8e8e8e] hover:text-white"
+                onClick={() => onSelectSpeedCurve(sc.id)}
+                className={`rounded-[3px] border px-1.5 py-1 text-left cursor-pointer ${
+                  speedCurve === sc.id
+                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                    : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
                 }`}
               >
-                {t}
+                <div className="truncate text-[10px] font-medium">{sc.label}</div>
+                <div className="truncate text-[10px] text-[#7d8696]">{sc.badge}</div>
               </button>
             ))}
           </div>
         </div>
-
-        <div className="grid grid-cols-3 gap-1">
-          {animTab === "in" &&
-            DRIX_ANIMATIONS_IN.map(a => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => onUpdateAnimation({ ...anim, in: a.id })}
-                className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
-                  anim.in === a.id
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
-                }`}
-              >
-                {a.label}
-              </button>
-            ))}
-          {animTab === "out" &&
-            DRIX_ANIMATIONS_OUT.map(a => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => onUpdateAnimation({ ...anim, out: a.id })}
-                className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
-                  anim.out === a.id
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
-                }`}
-              >
-                {a.label}
-              </button>
-            ))}
-          {animTab === "combo" &&
-            DRIX_ANIMATIONS_COMBO.map(a => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => onUpdateAnimation({ ...anim, combo: a.id })}
-                className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
-                  anim.combo === a.id
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
-                }`}
-              >
-                {a.label}
-              </button>
-            ))}
-        </div>
-
-        {(animTab === "in" || animTab === "out") && (
-          <label className="block space-y-1">
-            <div className="flex justify-between text-[11px]">
-              <span className="text-[#949494]">{animTab === "in" ? "In" : "Out"} Duration</span>
-              <span className="tabular-nums text-white">
-                {(animTab === "in" ? anim.inDuration : anim.outDuration).toFixed(1)}s
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0.2}
-              max={2.0}
-              step={0.1}
-              value={animTab === "in" ? anim.inDuration : anim.outDuration}
-              onChange={e =>
-                onUpdateAnimation(
-                  animTab === "in"
-                    ? { ...anim, inDuration: Number(e.target.value) }
-                    : { ...anim, outDuration: Number(e.target.value) }
-                )
-              }
-              className="studio-slider w-full"
-            />
-          </label>
-        )}
       </div>
+      )}
 
-      {/* Video Masks (8 Shapes + Scale/Position/Invert) */}
-      <div className="space-y-2 border-t border-[#1e1e1e] pt-3">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="font-semibold text-white">Video Mask</span>
-          <span className="text-[10px] font-medium text-[#969696]">{m.kind}</span>
-        </div>
-        <div className="grid grid-cols-4 gap-1">
-          {DRIX_MASKS.map(mk => (
-            <button
-              key={mk.id}
-              type="button"
-              onClick={() => onUpdateMask({ ...m, kind: mk.id })}
-              className={`truncate rounded-[3px] border px-1 py-1 text-[10px] font-medium cursor-pointer ${
-                m.kind === mk.id
-                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
-              }`}
-            >
-              {mk.label}
-            </button>
-          ))}
-        </div>
-        {m.kind !== "none" && (
-          <div className="space-y-1.5 rounded-[3px] border border-[#222222] bg-[#0b0b0b] p-2">
-            <label className="block space-y-0.5">
-              <div className="flex justify-between text-[10px]">
-                <span className="text-[#949494]">Mask Size</span>
-                <span className="tabular-nums text-[#e8ecf2]">{m.scale}%</span>
-              </div>
-              <input
-                type="range"
-                min={15}
-                max={120}
-                value={m.scale}
-                onChange={e => onUpdateMask({ ...m, scale: Number(e.target.value) })}
-                className="studio-slider w-full"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-0.5">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-[#949494]">Pos X</span>
-                  <span className="tabular-nums text-[#e8ecf2]">{m.x}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={m.x}
-                  onChange={e => onUpdateMask({ ...m, x: Number(e.target.value) })}
-                  className="studio-slider w-full"
-                />
-              </label>
-              <label className="block space-y-0.5">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-[#949494]">Pos Y</span>
-                  <span className="tabular-nums text-[#e8ecf2]">{m.y}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={m.y}
-                  onChange={e => onUpdateMask({ ...m, y: Number(e.target.value) })}
-                  className="studio-slider w-full"
-                />
-              </label>
-            </div>
-            <label className="flex items-center justify-between text-[11px] text-[#c2c9d4]">
-              <span>Invert Mask</span>
-              <input
-                type="checkbox"
-                checked={m.invert}
-                onChange={e => onUpdateMask({ ...m, invert: e.target.checked })}
-                className="accent-[#ed1c2b]"
-              />
-            </label>
+      {/* TAB 4: PRECISION CROP + VIDEO SHAPES + FREEHAND PEN MASK */}
+      {sectionTab === "mask" && (
+      <div className="space-y-3">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+              <Crop className="h-3.5 w-3.5 text-[#bdbdbd]" /> Precision Crop
+            </span>
+            {(c.top > 0 || c.right > 0 || c.bottom > 0 || c.left > 0) && (
+              <button
+                type="button"
+                onClick={() => onUpdateCrop({ ...DEFAULT_CLIP_CROP })}
+                className="text-[10px] text-[#c8d0dc] hover:text-white hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
           </div>
-        )}
+          <div className="grid grid-cols-5 gap-1">
+            {DRIX_CROP_PRESETS.map(p => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => onUpdateCrop({ ...p.crop })}
+                className="truncate rounded-[3px] border border-[#222222] bg-[#111111] px-1 py-1 text-[10px] font-medium text-[#bcc4d2] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
+            {(
+              [
+                ["top", "Top"],
+                ["bottom", "Bottom"],
+                ["left", "Left"],
+                ["right", "Right"]
+              ] as Array<[keyof ClipCrop, string]>
+            ).map(([edge, label]) => (
+              <label key={edge} className="block space-y-0.5">
+                <div className="flex justify-between text-[10px]">
+                  <span className="text-[#949494]">{label}</span>
+                  <span className="tabular-nums text-[#ececec]">{c[edge]}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={45}
+                  step={0.5}
+                  value={c[edge]}
+                  onChange={e => onUpdateCrop({ ...c, [edge]: Number(e.target.value) })}
+                  className="studio-slider w-full"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {/* Unified Video Mask (8 Shapes + Freehand Pen Polygon Mask) */}
+        <div className="space-y-2 border-t border-[#1e1e1e] pt-2.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-white">Video &amp; Pen Mask</span>
+            <span className="text-[10px] font-medium text-[#969696]">
+              {m.kind === "pen" ? `Pen (${m.customPoints?.length ?? 0} pts)` : m.kind}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-1">
+            {DRIX_MASKS.map(mk => (
+              <button
+                key={mk.id}
+                type="button"
+                onClick={() => onUpdateMask({ ...m, kind: mk.id })}
+                className={`truncate rounded-[3px] border px-1 py-1 text-[10px] font-medium cursor-pointer ${
+                  m.kind === mk.id
+                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
+                    : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                }`}
+              >
+                {mk.label}
+              </button>
+            ))}
+          </div>
+          {onTogglePenMask && onClearPenMask && (
+            <div className="flex gap-1.5 pt-0.5">
+              <button
+                type="button"
+                onClick={onTogglePenMask}
+                className={`flex-1 rounded-[3px] border py-1 text-[10px] font-semibold cursor-pointer ${
+                  penMaskDrawing
+                    ? "border-[#ed1c2b] bg-[#ed1c2b] text-white"
+                    : "border-[#2a2a2a] bg-[#141414] text-[#e0e0e0] hover:border-[#ed1c2b]"
+                }`}
+              >
+                {penMaskDrawing ? "Done Drawing Pen Mask" : "Draw Freehand Pen Mask"}
+              </button>
+              {m.kind === "pen" && (
+                <button
+                  type="button"
+                  onClick={onClearPenMask}
+                  className="rounded-[3px] border border-[#2a2a2a] bg-[#141414] px-2.5 py-1 text-[10px] text-[#a3a3a3] hover:text-white cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
+          {m.kind !== "none" && m.kind !== "pen" && (
+            <div className="space-y-1.5 rounded-[3px] border border-[#222222] bg-[#0b0b0b] p-2">
+              <label className="block space-y-0.5">
+                <div className="flex justify-between text-[10px]">
+                  <span className="text-[#949494]">Mask Size</span>
+                  <span className="tabular-nums text-[#e8ecf2]">{m.scale}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={15}
+                  max={120}
+                  value={m.scale}
+                  onChange={e => onUpdateMask({ ...m, scale: Number(e.target.value) })}
+                  className="studio-slider w-full"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-0.5">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-[#949494]">Pos X</span>
+                    <span className="tabular-nums text-[#e8ecf2]">{m.x}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={m.x}
+                    onChange={e => onUpdateMask({ ...m, x: Number(e.target.value) })}
+                    className="studio-slider w-full"
+                  />
+                </label>
+                <label className="block space-y-0.5">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-[#949494]">Pos Y</span>
+                    <span className="tabular-nums text-[#e8ecf2]">{m.y}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={m.y}
+                    onChange={e => onUpdateMask({ ...m, y: Number(e.target.value) })}
+                    className="studio-slider w-full"
+                  />
+                </label>
+              </div>
+              <label className="flex items-center justify-between text-[11px] text-[#c2c9d4]">
+                <span>Invert Mask</span>
+                <input
+                  type="checkbox"
+                  checked={m.invert}
+                  onChange={e => onUpdateMask({ ...m, invert: e.target.checked })}
+                  className="accent-[#ed1c2b]"
+                />
+              </label>
+            </div>
+          )}
+        </div>
       </div>
+      )}
     </div>
   );
 }
@@ -1298,75 +1331,51 @@ export function DrixAudioMixerPanel({
   );
 }
 
-// ── 6. DRIX STUDIO QUICK-EDIT & PRODUCTION SUITE ───────────────────────────
+// ── 6. DRIX STUDIO AUTOMATION SUITE (Dedicated Smart Tools — zero duplicate Audio/Color/Keying) ─
 export function DrixAutoSuitePanel({
   hasSelected,
   hasClips,
-  transcribing,
   analyzingBeats,
   beatCount,
   estimatedBpm,
   analyzingScenes,
   hasCaptions,
-  voiceEffect,
-  reduceNoise,
-  normalizeLoudness,
   onAutoViralEdit,
-  onAutoCaptions,
   onSplitViralCaptions,
   onAutoBeatDetect,
   onAutoCutToBeats,
-  onAutoVelocity,
   onAutoReframe,
-  onAutoCutout,
-  onAutoColorEnhance,
   onAutoSceneSplit,
-  onAutoDynamicZoom,
-  onAutoVoiceEnhance,
-  onSelectVoiceEffect,
-  onToggleReduceNoise,
-  onToggleNormalize
+  onAutoDynamicZoom
 }: {
   hasSelected: boolean;
   hasClips: boolean;
-  transcribing: boolean;
   analyzingBeats: boolean;
   beatCount: number;
   estimatedBpm: number;
   analyzingScenes: boolean;
   hasCaptions: boolean;
-  voiceEffect: VoiceEffectPreset;
-  reduceNoise: boolean;
-  normalizeLoudness: boolean;
   onAutoViralEdit: () => void;
-  onAutoCaptions: () => void;
   onSplitViralCaptions: () => void;
   onAutoBeatDetect: () => void;
   onAutoCutToBeats: () => void;
-  onAutoVelocity: () => void;
   onAutoReframe: (aspect: AspectRatio) => void;
-  onAutoCutout: () => void;
-  onAutoColorEnhance: () => void;
   onAutoSceneSplit: () => void;
   onAutoDynamicZoom: () => void;
-  onAutoVoiceEnhance: () => void;
-  onSelectVoiceEffect: (effect: VoiceEffectPreset) => void;
-  onToggleReduceNoise: (val: boolean) => void;
-  onToggleNormalize: (val: boolean) => void;
 }) {
   return (
     <div className="space-y-3 border-b border-[#1e1e1e] pb-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[12px] font-semibold text-white">Studio Quick Tools</div>
+          <div className="text-[12px] font-semibold text-white">Studio Automation</div>
           <p className="mt-0.5 text-[11px] leading-snug text-[#8a8a8a]">
-            Fast pacing, color balance, audio leveling, and caption workflows.
+            One-click pacing, beat sync, scene detection, and social reframe.
           </p>
         </div>
         <Sliders className="mt-0.5 h-4 w-4 shrink-0 text-[#8a8a8a]" />
       </div>
 
-      {/* Primary Studio Action — solid DRIX broadcast crimson, zero gradients */}
+      {/* Primary Studio Action */}
       <button
         type="button"
         disabled={!hasClips}
@@ -1376,48 +1385,8 @@ export function DrixAutoSuitePanel({
         <Sliders className="h-3.5 w-3.5" /> Apply Studio Polish
       </button>
 
-      {/* Core Production Tools Grid — uniform matte charcoal & broadcast silver icons */}
+      {/* Focused Automation Actions (Voice FX lives in Audio; Keying lives in Edit; Color lives in Color) */}
       <div className="grid grid-cols-2 gap-1.5">
-        <button
-          type="button"
-          disabled={!hasSelected || transcribing}
-          onClick={onAutoCaptions}
-          className="flex items-center gap-2 rounded-[4px] border border-[#242424] bg-[#0e0e0e] px-2.5 py-2 text-left text-[11px] font-medium text-[#f0f0f0] hover:border-[#3e3e3e] hover:bg-[#181818] disabled:opacity-40 cursor-pointer"
-        >
-          <Captions className="h-3.5 w-3.5 shrink-0 text-[#b5b5b5]" />
-          <span>{transcribing ? "Transcribing…" : "Auto Captions"}</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasSelected}
-          onClick={onAutoCutout}
-          className="flex items-center gap-2 rounded-[4px] border border-[#242424] bg-[#0e0e0e] px-2.5 py-2 text-left text-[11px] font-medium text-[#f0f0f0] hover:border-[#3e3e3e] hover:bg-[#181818] disabled:opacity-40 cursor-pointer"
-        >
-          <Layers className="h-3.5 w-3.5 shrink-0 text-[#b5b5b5]" />
-          <span>Subject Cutout</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasSelected}
-          onClick={onAutoColorEnhance}
-          className="flex items-center gap-2 rounded-[4px] border border-[#242424] bg-[#0e0e0e] px-2.5 py-2 text-left text-[11px] font-medium text-[#f0f0f0] hover:border-[#3e3e3e] hover:bg-[#181818] disabled:opacity-40 cursor-pointer"
-        >
-          <Sliders className="h-3.5 w-3.5 shrink-0 text-[#b5b5b5]" />
-          <span>Auto Color</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasSelected}
-          onClick={onAutoVelocity}
-          className="flex items-center gap-2 rounded-[4px] border border-[#242424] bg-[#0e0e0e] px-2.5 py-2 text-left text-[11px] font-medium text-[#f0f0f0] hover:border-[#3e3e3e] hover:bg-[#181818] disabled:opacity-40 cursor-pointer"
-        >
-          <Activity className="h-3.5 w-3.5 shrink-0 text-[#b5b5b5]" />
-          <span>Velocity Ramp</span>
-        </button>
-
         <button
           type="button"
           disabled={!hasClips}
@@ -1505,64 +1474,6 @@ export function DrixAutoSuitePanel({
               {label}
             </button>
           ))}
-        </div>
-      </div>
-
-      {/* Studio Voice FX */}
-      <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Mic className="h-3.5 w-3.5 text-[#b5b5b5]" /> Studio Voice FX
-          </span>
-          <button
-            type="button"
-            disabled={!hasSelected}
-            onClick={onAutoVoiceEnhance}
-            className="rounded-[3px] border border-[#3a4150] bg-[#161616] px-2 py-0.5 text-[10px] font-medium text-[#f0f0f0] hover:bg-[#2c3240] disabled:opacity-40 cursor-pointer"
-          >
-            Broadcast Vocal
-          </button>
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {DRIX_VOICE_EFFECTS.map(ve => (
-            <button
-              key={ve.id}
-              type="button"
-              disabled={!hasSelected}
-              onClick={() => onSelectVoiceEffect(ve.id)}
-              title={ve.desc}
-              className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer disabled:opacity-40 ${
-                voiceEffect === ve.id
-                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#222222] bg-[#111111] text-[#adb6c4] hover:text-white"
-              }`}
-            >
-              {ve.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[#b5b5b5]">
-          <label className="inline-flex items-center gap-1.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={reduceNoise}
-              disabled={!hasSelected}
-              onChange={e => onToggleReduceNoise(e.target.checked)}
-              className="accent-[#ed1c2b]"
-            />
-            <span>Reduce Noise</span>
-          </label>
-          <label className="inline-flex items-center gap-1.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={normalizeLoudness}
-              disabled={!hasSelected}
-              onChange={e => onToggleNormalize(e.target.checked)}
-              className="accent-[#ed1c2b]"
-            />
-            <Volume2 className="h-3 w-3 text-[#8a8a8a]" />
-            <span>Auto Level</span>
-          </label>
         </div>
       </div>
     </div>

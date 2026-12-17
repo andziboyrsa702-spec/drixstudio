@@ -4,12 +4,33 @@ import {
   getRtmpRelayStatus,
   startRtmpRelaySession,
   stopRtmpRelaySession,
+  verifyRtmpRelayToken,
   writeRtmpRelayChunk
 } from "@/lib/live-rtmp-relay";
 import type { BroadcastEncoderPreset } from "@/lib/live-broadcast-engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+async function resolveSessionAuth(
+  request: Request,
+  sessionId: string
+): Promise<{ userId: string; endedError?: string } | null> {
+  // Fast in-memory token verification avoids calling Supabase Auth twice per second
+  // on every 500ms media chunk (which caused transient 401 drops mid-stream).
+  const token = (request.headers.get("x-drix-stream-token") || "").trim();
+  if (sessionId && token) {
+    const verified = verifyRtmpRelayToken(sessionId, token);
+    if (verified) return verified;
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  return { userId: user.id };
+}
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -50,27 +71,27 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const { searchParams } = new URL(request.url);
   const sessionId = (searchParams.get("sessionId") || "").trim();
   if (!sessionId) {
     return NextResponse.json({ error: "Missing sessionId." }, { status: 400 });
   }
 
+  const auth = await resolveSessionAuth(request, sessionId);
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (auth.endedError) {
+    return NextResponse.json({ ok: false, error: auth.endedError }, { status: 409 });
+  }
+
   const arr = await request.arrayBuffer();
   if (arr.byteLength === 0) {
-    const status = getRtmpRelayStatus(sessionId, user.id);
+    const status = getRtmpRelayStatus(sessionId, auth.userId);
     return NextResponse.json({ ok: Boolean(status?.active), session: status });
   }
 
-  const res = writeRtmpRelayChunk(sessionId, user.id, new Uint8Array(arr));
+  const res = writeRtmpRelayChunk(sessionId, auth.userId, new Uint8Array(arr));
   if (!res.ok) {
     return NextResponse.json(res, { status: 409 });
   }
@@ -78,17 +99,14 @@ export async function PUT(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const { searchParams } = new URL(request.url);
+  const sessionId = (searchParams.get("sessionId") || "").trim();
+  const auth = await resolveSessionAuth(request, sessionId);
+  if (!auth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { searchParams } = new URL(request.url);
-  const sessionId = (searchParams.get("sessionId") || "").trim();
-  const session = sessionId ? getRtmpRelayStatus(sessionId, user.id) : null;
+  const session = sessionId ? getRtmpRelayStatus(sessionId, auth.userId) : null;
   if (!session) {
     return NextResponse.json({ active: false, session: null });
   }
@@ -96,19 +114,15 @@ export async function GET(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const { searchParams } = new URL(request.url);
   const sessionId = (searchParams.get("sessionId") || "").trim();
   if (!sessionId) {
     return NextResponse.json({ ok: false, error: "Missing sessionId." }, { status: 400 });
   }
-  stopRtmpRelaySession(sessionId, user.id);
+  const auth = await resolveSessionAuth(request, sessionId);
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  stopRtmpRelaySession(sessionId, auth.userId);
   return NextResponse.json({ ok: true });
 }

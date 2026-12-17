@@ -54,6 +54,7 @@ type DestinationRuntime = {
 type RelaySession = {
   id: string;
   userId: string;
+  ingestToken: string;
   preset: BroadcastEncoderPreset;
   profile: BroadcastEncoderProfile;
   ffmpegSource: "env" | "bundled" | "system";
@@ -62,10 +63,64 @@ type RelaySession = {
   destinations: Map<string, DestinationRuntime>;
 };
 
+type EndedRelayRecord = {
+  ingestToken: string;
+  userId: string;
+  error: string;
+  endedAt: number;
+};
+
 const globalStore = globalThis as unknown as {
   __drixRtmpRelaySessions?: Map<string, RelaySession>;
+  __drixRtmpRelayEnded?: Map<string, EndedRelayRecord>;
   __drixRtmpRelayJanitor?: ReturnType<typeof setInterval>;
 };
+
+function getEndedMap(): Map<string, EndedRelayRecord> {
+  if (!globalStore.__drixRtmpRelayEnded) {
+    globalStore.__drixRtmpRelayEnded = new Map<string, EndedRelayRecord>();
+  }
+  return globalStore.__drixRtmpRelayEnded;
+}
+
+function recordEndedSession(session: RelaySession, error: string): void {
+  const ended = getEndedMap();
+  ended.set(session.id, {
+    ingestToken: session.ingestToken,
+    userId: session.userId,
+    error,
+    endedAt: Date.now()
+  });
+  if (ended.size > 50) {
+    const oldestKey = ended.keys().next().value;
+    if (oldestKey) ended.delete(oldestKey);
+  }
+}
+
+function timingSafeTokenMatch(expected: string, provided: string): boolean {
+  if (!expected || !provided || expected.length !== provided.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(provided, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+export function verifyRtmpRelayToken(
+  sessionId: string,
+  token: string
+): { userId: string; endedError?: string } | null {
+  if (!sessionId || !token) return null;
+  const session = getSessionMap().get(sessionId);
+  if (session && timingSafeTokenMatch(session.ingestToken, token)) {
+    return { userId: session.userId };
+  }
+  const ended = getEndedMap().get(sessionId);
+  if (ended && timingSafeTokenMatch(ended.ingestToken, token)) {
+    return { userId: ended.userId, endedError: ended.error };
+  }
+  return null;
+}
 
 function getSessionMap(): Map<string, RelaySession> {
   if (!globalStore.__drixRtmpRelaySessions) {
@@ -78,6 +133,11 @@ function getSessionMap(): Map<string, RelaySession> {
         // Automatically reclaim stale sessions if browser tab closes without calling DELETE
         if (now - session.lastChunkAt > 45_000) {
           stopRtmpRelaySession(sid, session.userId);
+        }
+      }
+      for (const [sid, rec] of globalStore.__drixRtmpRelayEnded ?? []) {
+        if (now - rec.endedAt > 60_000) {
+          globalStore.__drixRtmpRelayEnded?.delete(sid);
         }
       }
     }, 15_000);
@@ -108,8 +168,10 @@ export function buildRtmpFfmpegArgs(
     "-progress", "pipe:2",
     "-stats_period", "1",
     "-fflags", "+genpts+discardcorrupt",
+    "-analyzeduration", "2000000",
+    "-probesize", "2000000",
     "-thread_queue_size", "512",
-    "-f", "webm",
+    "-f", "matroska",
     "-i", "pipe:0"
   ];
 
@@ -140,7 +202,9 @@ export function buildRtmpFfmpegArgs(
     "-b:a", profile.audioBitrate,
     "-ar", "48000",
     "-ac", "2",
+    "-max_muxing_queue_size", "1024",
     "-flvflags", "no_duration_filesize",
+    "-rtmp_live", "live",
     "-f", "flv",
     rtmpUrl
   );
@@ -205,6 +269,7 @@ export async function startRtmpRelaySession(options: {
 }): Promise<{
   ok: boolean;
   session?: RelaySessionSnapshot;
+  ingestToken?: string;
   started: string[];
   failed: Array<{ id: string; error: string }>;
   error?: string;
@@ -233,10 +298,12 @@ export async function startRtmpRelaySession(options: {
   const profile = resolveBroadcastEncoderProfile(options.preset ?? "fullhd-1080p30");
   const ffmpeg = resolveFfmpegExecutable();
   const sessionId = crypto.randomUUID();
+  const ingestToken = crypto.randomBytes(24).toString("hex");
   const now = Date.now();
   const session: RelaySession = {
     id: sessionId,
     userId: options.userId,
+    ingestToken,
     preset: profile.id,
     profile,
     ffmpegSource: ffmpeg.source,
@@ -368,6 +435,7 @@ export async function startRtmpRelaySession(options: {
   return {
     ok: true,
     session: snapshotSession(session),
+    ingestToken,
     started,
     failed
   };
@@ -380,15 +448,23 @@ export function writeRtmpRelayChunk(
 ): { ok: boolean; session?: RelaySessionSnapshot; error?: string } {
   const session = getSessionMap().get(sessionId);
   if (!session || session.userId !== userId) {
+    const ended = getEndedMap().get(sessionId);
+    if (ended && ended.userId === userId) {
+      return { ok: false, error: ended.error };
+    }
     return { ok: false, error: "Live stream session not found or already stopped." };
   }
   session.lastChunkAt = Date.now();
   const buf = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
 
   let anyWritable = false;
+  let lastErrorDetail = "";
   for (const dest of session.destinations.values()) {
     const child = dest.child;
-    if (!child?.stdin?.writable) continue;
+    if (!child?.stdin?.writable) {
+      if (dest.detail && !lastErrorDetail) lastErrorDetail = dest.detail;
+      continue;
+    }
     anyWritable = true;
     if (child.stdin.writableLength > 10 * 1024 * 1024) {
       dest.state = "backpressure";
@@ -408,14 +484,19 @@ export function writeRtmpRelayChunk(
     } catch (err) {
       dest.state = "transport-error";
       dest.detail = err instanceof Error ? err.message : "Write error";
+      lastErrorDetail = dest.detail;
     }
   }
 
-  return {
-    ok: anyWritable,
-    session: snapshotSession(session),
-    ...(anyWritable ? {} : { error: "All live stream destinations disconnected." })
-  };
+  const snap = snapshotSession(session);
+  if (!anyWritable) {
+    const errMsg = lastErrorDetail || "All live stream destinations disconnected. Check your stream key or internet connection.";
+    recordEndedSession(session, errMsg);
+    getSessionMap().delete(sessionId);
+    return { ok: false, session: snap, error: errMsg };
+  }
+
+  return { ok: true, session: snap };
 }
 
 export function getRtmpRelayStatus(sessionId: string, userId: string): RelaySessionSnapshot | null {
@@ -429,6 +510,7 @@ export function stopRtmpRelaySession(sessionId: string, userId: string): boolean
   const session = map.get(sessionId);
   if (!session || session.userId !== userId) return false;
   map.delete(sessionId);
+  recordEndedSession(session, "Live broadcast stopped cleanly.");
 
   for (const dest of session.destinations.values()) {
     dest.intentionalStop = true;

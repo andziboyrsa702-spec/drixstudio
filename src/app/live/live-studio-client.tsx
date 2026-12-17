@@ -125,6 +125,8 @@ export function LiveStudioClient({
   const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("fullhd-1080p30");
   const [liveTelemetry, setLiveTelemetry] = useState<{ fps: number; bitrateKbps: number; uptimeSec: number; transport: "desktop" | "web" | null }>({ fps: 0, bitrateKbps: 0, uptimeSec: 0, transport: null });
   const webRtmpSessionIdRef = useRef<string | null>(null);
+  const webRtmpTokenRef = useRef<string | null>(null);
+  const webRtmpAbortedRef = useRef(false);
   const webRtmpPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [graphics, setGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
@@ -631,14 +633,17 @@ export function LiveStudioClient({
       monitorGainNode.connect(ctx.destination);
       const destination = ctx.createMediaStreamDestination();
       compressor.connect(destination);
-      // Continuous ultra-quiet stereo carrier guarantees YouTube, Facebook, Twitch & Instagram
-      // always receive valid 48 kHz AAC audio even before a microphone is connected.
+      // Continuous ultra-quiet non-DC stereo carrier (-86 dB at 200 Hz, connected directly to
+      // broadcast destination so neither master mute nor the 80 Hz HPF can silence the audio clock).
+      // Guarantees YouTube, Facebook, Twitch & Instagram always receive valid 48 kHz AAC packets.
       try {
-        const carrier = ctx.createConstantSource();
+        const carrier = ctx.createOscillator();
+        carrier.type = "sine";
+        carrier.frequency.value = 200;
         const carrierGain = ctx.createGain();
-        carrierGain.gain.value = 0.00001;
+        carrierGain.gain.value = 0.00005;
         carrier.connect(carrierGain);
-        carrierGain.connect(masterGainNode);
+        carrierGain.connect(destination);
         carrier.start();
       } catch {
         // ignore if unsupported
@@ -1325,19 +1330,23 @@ export function LiveStudioClient({
         const hasAudioTrack = Boolean(mixDestRef.current && mixDestRef.current.stream.getAudioTracks().length > 0);
         const startRes = await fetch("/api/live/rtmp", {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ destinations: targets, preset: encoderPreset, hasAudioTrack })
         });
         const startJson = (await startRes.json().catch(() => ({}))) as {
           ok?: boolean;
           error?: string;
+          ingestToken?: string;
           failed?: Array<{ id: string; error: string }>;
           session?: { sessionId: string; destinations: Array<{ id: string; state: string; detail: string; fps: number; bitrateKbps: number }>; uptimeSec: number };
         };
         if (!startRes.ok || !startJson.ok || !startJson.session?.sessionId) {
           throw new Error(startJson.error || "Could not start live broadcast relay.");
         }
+        webRtmpAbortedRef.current = false;
         webRtmpSessionIdRef.current = startJson.session.sessionId;
+        webRtmpTokenRef.current = startJson.ingestToken || null;
         if (startJson.failed?.length) {
           setRtmpDestinationStatuses(current => {
             const updated = { ...current };
@@ -1351,10 +1360,11 @@ export function LiveStudioClient({
       if (mixDestRef.current) {
         mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
       }
+      // Prefer VP8+Opus first: most reliable Chromium MediaRecorder -> FFmpeg matroska live stream
       const mimeCandidates = [
-        "video/webm;codecs=h264,opus",
         "video/webm;codecs=vp8,opus",
         "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=h264,opus",
         "video/webm"
       ];
       const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || "video/webm";
@@ -1366,16 +1376,22 @@ export function LiveStudioClient({
       rtmpWriteQueueRef.current = Promise.resolve();
       recorder.ondataavailable = event => {
         if (!event.data.size) return;
+        if (!useDesktopBridge && (webRtmpAbortedRef.current || !webRtmpSessionIdRef.current)) return;
         rtmpWriteQueueRef.current = rtmpWriteQueueRef.current.then(async () => {
+          if (!useDesktopBridge && (webRtmpAbortedRef.current || !webRtmpSessionIdRef.current)) return;
           const chunk = await event.data.arrayBuffer();
           if (useDesktopBridge && desktop) {
             if (desktop.writeRtmpDestinationChunk) desktop.writeRtmpDestinationChunk(chunk);
             else desktop.writeRtmpChunk?.(chunk);
-          } else if (webRtmpSessionIdRef.current) {
+          } else if (webRtmpSessionIdRef.current && !webRtmpAbortedRef.current) {
             const sid = webRtmpSessionIdRef.current;
+            const token = webRtmpTokenRef.current;
+            const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
+            if (token) headers["X-Drix-Stream-Token"] = token;
             const putRes = await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, {
               method: "PUT",
-              headers: { "Content-Type": "application/octet-stream" },
+              credentials: "same-origin",
+              headers,
               body: chunk
             });
             const putJson = (await putRes.json().catch(() => ({}))) as {
@@ -1411,15 +1427,34 @@ export function LiveStudioClient({
               }
             }
             if (!putRes.ok || !putJson.ok) {
-              throw new Error(putJson.error || "Live broadcast connection dropped.");
+              // Immediately abort all queued chunks so the browser never spams repeated 401/409 requests
+              webRtmpAbortedRef.current = true;
+              webRtmpSessionIdRef.current = null;
+              webRtmpTokenRef.current = null;
+              const errMsg = putJson.error || (putRes.status === 401 ? "Session expired — please sign in again." : "Live broadcast connection dropped.");
+              if (
+                putRes.status === 401 ||
+                /401|403|unauthorized|invalid|rejected|stream key|error opening output|connection refused/i.test(errMsg)
+              ) {
+                rtmpAutoReconnectEnabledRef.current = false;
+              }
+              throw new Error(errMsg);
             }
           }
         }).catch(error => {
           const msg = error instanceof Error ? error.message : "Unable to forward media chunk";
+          webRtmpAbortedRef.current = true;
+          webRtmpSessionIdRef.current = null;
+          webRtmpTokenRef.current = null;
+          setRtmpConnectionState("error");
           setStatus(`Live stream alert: ${msg}`);
           setRtmpConnectionDetail(msg);
           if (!useDesktopBridge && rtmpRecorderRef.current?.state === "recording") {
-            rtmpRecorderRef.current.stop();
+            try {
+              rtmpRecorderRef.current.stop();
+            } catch {
+              // ignore
+            }
           }
         });
       };
@@ -1428,6 +1463,7 @@ export function LiveStudioClient({
           clearInterval(webRtmpPollTimerRef.current);
           webRtmpPollTimerRef.current = null;
         }
+        const hadAbortError = webRtmpAbortedRef.current;
         void rtmpWriteQueueRef.current.finally(async () => {
           const finishedRecorder = rtmpRecorderRef.current;
           finishedRecorder?.stream.getTracks().forEach(track => track.stop());
@@ -1437,14 +1473,22 @@ export function LiveStudioClient({
             else await desktop.stopRtmpOutput?.();
           } else if (webRtmpSessionIdRef.current) {
             const sid = webRtmpSessionIdRef.current;
+            const token = webRtmpTokenRef.current;
             webRtmpSessionIdRef.current = null;
-            await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, { method: "DELETE" }).catch(() => {});
+            webRtmpTokenRef.current = null;
+            const headers: Record<string, string> = {};
+            if (token) headers["X-Drix-Stream-Token"] = token;
+            await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, {
+              method: "DELETE",
+              credentials: "same-origin",
+              headers
+            }).catch(() => {});
           }
           setRtmpOutputLive(false);
           setLiveTelemetry({ fps: 0, bitrateKbps: 0, uptimeSec: 0, transport: null });
           if (rtmpAutoReconnectEnabledRef.current) {
             scheduleRtmpReconnect("Live broadcast stream disconnected.");
-          } else {
+          } else if (!hadAbortError) {
             setRtmpConnectionState("standby");
             setStatus("Live broadcast stopped cleanly.");
           }
@@ -1463,8 +1507,16 @@ export function LiveStudioClient({
         else await desktop.stopRtmpOutput?.();
       } else if (webRtmpSessionIdRef.current) {
         const sid = webRtmpSessionIdRef.current;
+        const token = webRtmpTokenRef.current;
         webRtmpSessionIdRef.current = null;
-        await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, { method: "DELETE" }).catch(() => {});
+        webRtmpTokenRef.current = null;
+        const headers: Record<string, string> = {};
+        if (token) headers["X-Drix-Stream-Token"] = token;
+        await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, {
+          method: "DELETE",
+          credentials: "same-origin",
+          headers
+        }).catch(() => {});
       }
       const message = error instanceof Error ? error.message : "Unknown error";
       setRtmpConnectionState("error");
