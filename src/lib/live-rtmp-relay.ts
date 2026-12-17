@@ -1,5 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
+import net from "node:net";
+import tls from "node:tls";
 import { resolveFfmpegExecutable } from "./ffmpeg-path";
 import {
   resolveBroadcastEncoderProfile,
@@ -41,6 +43,9 @@ type DestinationRuntime = {
   id: string;
   url: string;
   child: ChildProcess | null;
+  closeTunnel: (() => void) | null;
+  tunnelConnected: boolean;
+  tunnelError: string;
   state: RelayDestinationState;
   detail: string;
   frames: number;
@@ -156,10 +161,138 @@ export function validateRtmpTargetUrl(url: string): boolean {
   return true;
 }
 
+export type ParsedRtmpsTarget = {
+  host: string;
+  port: number;
+  pathAndQuery: string;
+  app: string;
+  tcUrl: string;
+};
+
+/**
+ * Parses an rtmps:// URL so Node.js can terminate TLS 1.2/1.3 using OpenSSL (with SNI + system CA),
+ * bypassing Windows ffmpeg-static GnuTLS "Error in the pull function / I/O error" handshakes on
+ * YouTube, Facebook, Instagram, Twitch, and TikTok ingest servers.
+ */
+export function parseRtmpsTargetUrl(rawUrl: string): ParsedRtmpsTarget | null {
+  const trimmed = rawUrl.trim();
+  if (!/^rtmps:\/\//i.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed.replace(/^rtmps:\/\//i, "https://"));
+    if (!parsed.hostname) return null;
+    const port = parsed.port ? Number(parsed.port) : 443;
+    const pathname = parsed.pathname || "/";
+    const segments = pathname.split("/").filter(Boolean);
+    const app = segments[0] || "";
+    const hostPort = parsed.port ? `${parsed.hostname}:${parsed.port}` : parsed.hostname;
+    const tcUrl = app ? `rtmps://${hostPort}/${app}` : `rtmps://${hostPort}`;
+    return {
+      host: parsed.hostname,
+      port,
+      pathAndQuery: `${pathname}${parsed.search}`,
+      app,
+      tcUrl
+    };
+  } catch {
+    return null;
+  }
+}
+
+type RtmpsTunnelHandle = {
+  localRtmpUrl: string;
+  app: string;
+  tcUrl: string;
+  close: () => void;
+};
+
+function openRtmpsTlsTunnel(
+  parsed: ParsedRtmpsTarget,
+  callbacks: { onSecureConnect: () => void; onError: (msg: string) => void }
+): Promise<RtmpsTunnelHandle> {
+  return new Promise((resolve, reject) => {
+    const sockets = new Set<net.Socket>();
+    const server = net.createServer(clientSock => {
+      sockets.add(clientSock);
+      clientSock.setNoDelay(true);
+
+      const upstream = tls.connect({
+        host: parsed.host,
+        port: parsed.port,
+        servername: parsed.host,
+        rejectUnauthorized: true
+      });
+      sockets.add(upstream);
+      upstream.setNoDelay(true);
+
+      upstream.once("secureConnect", () => {
+        callbacks.onSecureConnect();
+      });
+
+      upstream.on("error", err => {
+        callbacks.onError(err.message || `TLS connection to ${parsed.host}:${parsed.port} failed.`);
+        clientSock.destroy();
+      });
+
+      clientSock.on("error", () => {
+        upstream.destroy();
+      });
+
+      clientSock.pipe(upstream);
+      upstream.pipe(clientSock);
+
+      const cleanupPair = () => {
+        sockets.delete(clientSock);
+        sockets.delete(upstream);
+        if (!clientSock.destroyed) clientSock.destroy();
+        if (!upstream.destroyed) upstream.destroy();
+      };
+      clientSock.once("close", cleanupPair);
+      upstream.once("close", cleanupPair);
+    });
+
+    server.once("error", err => {
+      reject(err);
+    });
+
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") {
+        server.close();
+        reject(new Error("Could not bind local RTMPS TLS tunnel port."));
+        return;
+      }
+      let closed = false;
+      resolve({
+        localRtmpUrl: `rtmp://127.0.0.1:${addr.port}${parsed.pathAndQuery}`,
+        app: parsed.app,
+        tcUrl: parsed.tcUrl,
+        close: () => {
+          if (closed) return;
+          closed = true;
+          for (const s of sockets) {
+            try {
+              s.destroy();
+            } catch {
+              // ignore
+            }
+          }
+          sockets.clear();
+          try {
+            server.close();
+          } catch {
+            // ignore
+          }
+        }
+      });
+    });
+  });
+}
+
 export function buildRtmpFfmpegArgs(
   profile: BroadcastEncoderProfile,
   rtmpUrl: string,
-  hasAudioTrack: boolean
+  hasAudioTrack: boolean,
+  rtmpOverrides?: { app?: string; tcUrl?: string }
 ): string[] {
   const gop = String(profile.fps * (profile.keyframeInterval || 2));
   const args: string[] = [
@@ -203,11 +336,17 @@ export function buildRtmpFfmpegArgs(
     "-ar", "48000",
     "-ac", "2",
     "-max_muxing_queue_size", "1024",
-    "-flvflags", "no_duration_filesize",
-    "-rtmp_live", "live",
-    "-f", "flv",
-    rtmpUrl
+    "-flvflags", "no_duration_filesize"
   );
+
+  if (rtmpOverrides?.app) {
+    args.push("-rtmp_app", rtmpOverrides.app);
+  }
+  if (rtmpOverrides?.tcUrl) {
+    args.push("-rtmp_tcurl", rtmpOverrides.tcUrl);
+  }
+
+  args.push("-f", "flv", rtmpUrl);
 
   return args;
 }
@@ -317,24 +456,59 @@ export async function startRtmpRelaySession(options: {
 
   await Promise.all(
     cleanTargets.map(
-      target =>
-        new Promise<void>(resolve => {
-          const runtime: DestinationRuntime = {
-            id: target.id,
-            url: target.url.trim(),
-            child: null,
-            state: "connecting",
-            detail: "Connecting to live broadcast server…",
-            frames: 0,
-            fps: 0,
-            bitrateKbps: 0,
-            bytesWritten: 0,
-            writeBlocked: false,
-            intentionalStop: false
-          };
-          session.destinations.set(target.id, runtime);
+      async target => {
+        const runtime: DestinationRuntime = {
+          id: target.id,
+          url: target.url.trim(),
+          child: null,
+          closeTunnel: null,
+          tunnelConnected: false,
+          tunnelError: "",
+          state: "connecting",
+          detail: "Connecting to live broadcast server…",
+          frames: 0,
+          fps: 0,
+          bitrateKbps: 0,
+          bytesWritten: 0,
+          writeBlocked: false,
+          intentionalStop: false
+        };
+        session.destinations.set(target.id, runtime);
 
-          const args = buildRtmpFfmpegArgs(profile, runtime.url, options.hasAudioTrack !== false);
+        // Bridge rtmps:// through Node's native OpenSSL TLS 1.3 tunnel so Windows ffmpeg-static
+        // never hits GnuTLS "Error in the pull function / I/O error" on YouTube/Facebook/IG/Twitch.
+        let ffmpegTargetUrl = runtime.url;
+        let rtmpOverrides: { app?: string; tcUrl?: string } | undefined;
+        const rtmpsParsed = parseRtmpsTargetUrl(runtime.url);
+        if (rtmpsParsed) {
+          try {
+            const tunnel = await openRtmpsTlsTunnel(rtmpsParsed, {
+              onSecureConnect: () => {
+                runtime.tunnelConnected = true;
+              },
+              onError: msg => {
+                runtime.tunnelError = msg;
+              }
+            });
+            runtime.closeTunnel = tunnel.close;
+            ffmpegTargetUrl = tunnel.localRtmpUrl;
+            rtmpOverrides = { app: tunnel.app, tcUrl: tunnel.tcUrl };
+          } catch (err) {
+            const errMsg = err instanceof Error ? err.message : "Could not initialize TLS tunnel.";
+            runtime.state = "error";
+            runtime.detail = errMsg;
+            failed.push({ id: target.id, error: errMsg });
+            return;
+          }
+        }
+
+        await new Promise<void>(resolve => {
+          const args = buildRtmpFfmpegArgs(
+            profile,
+            ffmpegTargetUrl,
+            options.hasAudioTrack !== false,
+            rtmpOverrides
+          );
           let settled = false;
           const finish = (ok: boolean, errMsg?: string) => {
             if (settled) return;
@@ -343,6 +517,8 @@ export async function startRtmpRelaySession(options: {
             if (ok) {
               started.push(target.id);
             } else {
+              runtime.closeTunnel?.();
+              runtime.closeTunnel = null;
               runtime.state = "error";
               runtime.detail = errMsg || "Could not start live broadcast encoder.";
               failed.push({ id: target.id, error: runtime.detail });
@@ -391,34 +567,45 @@ export async function startRtmpRelaySession(options: {
             child.stderr?.on("data", chunk => {
               const text = String(chunk);
               parseProgressLine(runtime, text);
-              errTail = (errTail + text).slice(-1200);
-              if (/connection refused|timed out|could not connect|403|401|server returned 4|error opening output|broken pipe/i.test(text)) {
+              errTail = (errTail + text).slice(-2000);
+              if (/connection refused|timed out|could not connect|403|401|server returned 4|broken pipe/i.test(text)) {
                 runtime.detail = text.trim().split(/\r?\n/).pop()?.slice(0, 180) || runtime.detail;
               }
             });
 
             child.once("close", code => {
               if (runtime.child === child) runtime.child = null;
+              runtime.closeTunnel?.();
+              runtime.closeTunnel = null;
               if (runtime.intentionalStop || code === 0) {
                 runtime.state = "stopped";
                 runtime.detail = "Stream stopped cleanly.";
               } else {
                 runtime.state = "error";
-                const lastErr = errTail
+                const cleanedLines = errTail
                   .split(/\r?\n/)
                   .map(l => l.trim())
-                  .filter(l => l && !/^(frame|fps|stream_|bitrate|total_size|out_time|dup_frames|drop_frames|speed|progress)=/.test(l))
-                  .pop();
-                runtime.detail = lastErr
-                  ? `Stream disconnected: ${lastErr.slice(0, 160)}`
-                  : `Stream disconnected (code ${code ?? "unknown"}). Check your stream key or internet connection.`;
+                  .filter(l => l && !/^(frame|fps|stream_|bitrate|total_size|out_time|dup_frames|drop_frames|speed|progress)=/.test(l));
+                const joined = cleanedLines.join(" | ");
+                if (runtime.tunnelError) {
+                  runtime.detail = `Could not reach streaming server: ${runtime.tunnelError}`;
+                } else if (runtime.tunnelConnected && /error opening output|i\/o error/i.test(joined)) {
+                  runtime.detail =
+                    "Streaming server rejected the stream key or closed the channel. Double-check your Stream Key (or reconnect your account) and make sure Live is enabled on your channel.";
+                } else {
+                  const lastErr = cleanedLines.pop();
+                  runtime.detail = lastErr
+                    ? `Stream disconnected: ${lastErr.slice(0, 160)}`
+                    : `Stream disconnected (code ${code ?? "unknown"}). Check your stream key or internet connection.`;
+                }
               }
               if (!settled) finish(false, runtime.detail);
             });
           } catch (err) {
             finish(false, err instanceof Error ? err.message : "Could not launch FFmpeg.");
           }
-        })
+        });
+      }
     )
   );
 
@@ -516,7 +703,11 @@ export function stopRtmpRelaySession(sessionId: string, userId: string): boolean
     dest.intentionalStop = true;
     dest.state = "stopped";
     const child = dest.child;
-    if (!child) continue;
+    if (!child) {
+      dest.closeTunnel?.();
+      dest.closeTunnel = null;
+      continue;
+    }
     try {
       child.stdin?.end();
       setTimeout(() => {
@@ -525,6 +716,8 @@ export function stopRtmpRelaySession(sessionId: string, userId: string): boolean
         } catch {
           // ignore
         }
+        dest.closeTunnel?.();
+        dest.closeTunnel = null;
       }, 3000);
     } catch {
       try {
@@ -532,6 +725,8 @@ export function stopRtmpRelaySession(sessionId: string, userId: string): boolean
       } catch {
         // ignore
       }
+      dest.closeTunnel?.();
+      dest.closeTunnel = null;
     }
   }
   return true;

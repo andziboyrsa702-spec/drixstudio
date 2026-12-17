@@ -64,7 +64,7 @@ import {
   parseCubeLutText
 } from "../drix-pro-vfx.js";
 import { applyBackgroundRemovalToImageData } from "../background-removal.js";
-import { buildRtmpFfmpegArgs, validateRtmpTargetUrl, verifyRtmpRelayToken } from "../live-rtmp-relay.js";
+import { buildRtmpFfmpegArgs, parseRtmpsTargetUrl, validateRtmpTargetUrl, verifyRtmpRelayToken } from "../live-rtmp-relay.js";
 import { resolveBroadcastEncoderProfile } from "../live-broadcast-engine.js";
 import {
   EXTRA_PRO_FILTERS,
@@ -1098,10 +1098,23 @@ test("Adobe-grade Pro VFX, 3D .cube LUTs, RGB Curves, Luma Key, Pen Mask, Adjust
   const qhdProfile = resolveBroadcastEncoderProfile("qhd-1440p30");
   assert.equal(qhdProfile.width, 2560);
   assert.equal(qhdProfile.height, 1440);
-  const argsSilent = buildRtmpFfmpegArgs(qhdProfile, "rtmps://a.rtmps.youtube.com/live2/test", false);
+  const parsedYt = parseRtmpsTargetUrl("rtmps://a.rtmps.youtube.com/live2/test-key");
+  assert.ok(parsedYt);
+  assert.equal(parsedYt?.host, "a.rtmps.youtube.com");
+  assert.equal(parsedYt?.port, 443);
+  assert.equal(parsedYt?.app, "live2");
+  assert.equal(parsedYt?.tcUrl, "rtmps://a.rtmps.youtube.com/live2");
+  assert.equal(parseRtmpsTargetUrl("rtmp://a.rtmp.youtube.com/live2/test-key"), null);
+
+  const argsSilent = buildRtmpFfmpegArgs(qhdProfile, "rtmp://127.0.0.1:45555/live2/test", false, {
+    app: "live2",
+    tcUrl: "rtmps://a.rtmps.youtube.com/live2"
+  });
   assert.ok(argsSilent.includes("anullsrc=channel_layout=stereo:sample_rate=48000"), "Silent stream must synthesize valid stereo audio for YouTube/Twitch");
   assert.ok(argsSilent.includes("matroska"), "Demuxer must use matroska to accept both WebM VP8/VP9 and Chrome H.264/Opus chunks");
-  assert.ok(argsSilent.includes("-rtmp_live") && argsSilent.includes("live"));
+  assert.ok(!argsSilent.includes("-rtmp_live"), "Must not pass playback-only -rtmp_live flag on RTMP publish output");
+  assert.ok(argsSilent.includes("-rtmp_app") && argsSilent.includes("live2"));
+  assert.ok(argsSilent.includes("-rtmp_tcurl") && argsSilent.includes("rtmps://a.rtmps.youtube.com/live2"));
   assert.ok(argsSilent.includes("libx264") && argsSilent.includes("aac") && argsSilent.includes("flv"));
   assert.equal(verifyRtmpRelayToken("missing-session", "bad-token"), null);
 });

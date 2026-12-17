@@ -12,6 +12,7 @@ const {
 const http = require("node:http");
 const https = require("node:https");
 const net = require("node:net");
+const tls = require("node:tls");
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFile, spawn } = require("node:child_process");
@@ -829,9 +830,92 @@ function cacheRtmpDestinationChunk(chunk) {
   return media;
 }
 
-function spawnRtmpDestination(id, record, replayInput = false) {
+function openDesktopRtmpsTlsTunnel(rawUrl) {
+  const trimmed = String(rawUrl || "").trim();
+  if (!/^rtmps:\/\//i.test(trimmed)) return Promise.resolve(null);
+  let parsed;
+  try {
+    parsed = new URL(trimmed.replace(/^rtmps:\/\//i, "https://"));
+  } catch {
+    return Promise.resolve(null);
+  }
+  const host = parsed.hostname;
+  const port = parsed.port ? Number(parsed.port) : 443;
+  const pathname = parsed.pathname || "/";
+  const segments = pathname.split("/").filter(Boolean);
+  const app = segments[0] || "";
+  const hostPort = parsed.port ? `${host}:${parsed.port}` : host;
+  const tcUrl = app ? `rtmps://${hostPort}/${app}` : `rtmps://${hostPort}`;
+  return new Promise((resolve, reject) => {
+    const sockets = new Set();
+    const server = net.createServer(clientSock => {
+      sockets.add(clientSock);
+      clientSock.setNoDelay(true);
+      const upstream = tls.connect({ host, port, servername: host, rejectUnauthorized: true });
+      sockets.add(upstream);
+      upstream.setNoDelay(true);
+      upstream.on("error", () => clientSock.destroy());
+      clientSock.on("error", () => upstream.destroy());
+      clientSock.pipe(upstream);
+      upstream.pipe(clientSock);
+      const clean = () => {
+        sockets.delete(clientSock);
+        sockets.delete(upstream);
+        if (!clientSock.destroyed) clientSock.destroy();
+        if (!upstream.destroyed) upstream.destroy();
+      };
+      clientSock.once("close", clean);
+      upstream.once("close", clean);
+    });
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") {
+        server.close();
+        reject(new Error("Could not bind desktop RTMPS TLS tunnel."));
+        return;
+      }
+      let closed = false;
+      resolve({
+        localRtmpUrl: `rtmp://127.0.0.1:${addr.port}${pathname}${parsed.search}`,
+        app,
+        tcUrl,
+        close: () => {
+          if (closed) return;
+          closed = true;
+          for (const s of sockets) {
+            try { s.destroy(); } catch {}
+          }
+          sockets.clear();
+          try { server.close(); } catch {}
+        }
+      });
+    });
+  });
+}
+
+async function spawnRtmpDestination(id, record, replayInput = false) {
+  let targetUrl = record.url;
+  let rtmpApp = "";
+  let rtmpTcUrl = "";
+  if (record.closeTunnel) {
+    record.closeTunnel();
+    record.closeTunnel = null;
+  }
+  try {
+    const tunnel = await openDesktopRtmpsTlsTunnel(record.url);
+    if (tunnel) {
+      record.closeTunnel = tunnel.close;
+      targetUrl = tunnel.localRtmpUrl;
+      rtmpApp = tunnel.app;
+      rtmpTcUrl = tunnel.tcUrl;
+    }
+  } catch (err) {
+    sendRtmpDestinationStatus(id, "error", err.message || "Could not open RTMPS TLS tunnel.");
+    return { ok: false, error: err.message || "Could not open RTMPS TLS tunnel." };
+  }
   return new Promise(resolve => {
-    const { profile, url } = record;
+    const { profile } = record;
     const args = [
       "-hide_banner", "-loglevel", "warning", "-progress", "pipe:2", "-stats_period", "2",
       "-fflags", "+genpts+discardcorrupt", "-analyzeduration", "2000000", "-probesize", "2000000",
@@ -841,9 +925,11 @@ function spawnRtmpDestination(id, record, replayInput = false) {
       "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps * 2),
       "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
       "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000",
-      "-max_muxing_queue_size", "1024", "-flvflags", "no_duration_filesize", "-rtmp_live", "live",
-      "-f", "flv", url
+      "-max_muxing_queue_size", "1024", "-flvflags", "no_duration_filesize"
     ];
+    if (rtmpApp) args.push("-rtmp_app", rtmpApp);
+    if (rtmpTcUrl) args.push("-rtmp_tcurl", rtmpTcUrl);
+    args.push("-f", "flv", targetUrl);
     let child;
     let settled = false;
     const startupTimeout = setTimeout(() => {
@@ -904,6 +990,10 @@ function spawnRtmpDestination(id, record, replayInput = false) {
       child.once("close", (code, signal) => {
         clearTimeout(startupTimeout);
         if (record.child === child) record.child = null;
+        if (record.closeTunnel) {
+          record.closeTunnel();
+          record.closeTunnel = null;
+        }
         const exitCode = code === null ? 1 : code;
         if (shouldRetryRtmpDestination({
           intentionalStop: record.intentionalStop,
