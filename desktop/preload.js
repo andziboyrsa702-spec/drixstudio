@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("drixDesktop", {
   openRecentProject: route => ipcRenderer.invoke("drix:open-recent-project", route),
   chooseMediaFiles: () => ipcRenderer.invoke("drix:choose-media"),
   openLocalFolder: folder => ipcRenderer.invoke("drix:open-local-folder", folder),
+  openExternalUrl: url => ipcRenderer.invoke("drix:open-external-url", url),
   updatePreferences: preferences => ipcRenderer.invoke("drix:update-preferences", preferences),
   checkForUpdates: () => ipcRenderer.invoke("drix:check-updates"),
   onUpdateStatus: callback => { const listener = (_event, message) => callback(message); ipcRenderer.on("drix:update-status", listener); return () => ipcRenderer.removeListener("drix:update-status", listener); },

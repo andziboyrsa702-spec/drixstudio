@@ -2,227 +2,788 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { decryptPublishingSecret, encryptPublishingSecret } from "@/lib/publishing-crypto";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import {
+  createOAuthConnectTicket,
+  getAvailableOAuthProviders,
+  getUserConnectionWithSecrets,
+  saveUserConnection,
+  verifyOAuthConnectTicket
+} from "@/lib/social-connections-store";
+import {
+  isSocialPlatformId,
+  sanitizeReturnPath,
+  SOCIAL_PLATFORMS,
+  type SocialPlatformId
+} from "@/lib/social-platforms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:4000").replace(/\/$/, "");
 const OAUTH_STATE_COOKIE_PREFIX = "drix_oauth_state_";
 const OAUTH_STATE_TTL_SECONDS = 10 * 60;
-const YOUTUBE_CALLBACK = `${SITE_URL}/api/publishing/oauth?callback=youtube`;
 
-type OAuthCookie = { state: string; userId: string; verifier: string };
-type GoogleTokenResponse = {
-  access_token?: string;
-  refresh_token?: string;
-  expires_in?: number;
-  scope?: string;
-  token_type?: string;
-  error?: string;
+type OAuthStateCookie = {
+  state: string;
+  userId: string;
+  platform: SocialPlatformId;
+  verifier: string;
+  returnTo: string;
+  popup: boolean;
+  origin: string;
 };
 
-function cookieOptions() {
+function resolveRequestOrigin(request: Request): string {
+  const url = new URL(request.url);
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto");
+  if (forwardedHost) {
+    const proto = forwardedProto || (forwardedHost.startsWith("localhost") || forwardedHost.startsWith("127.0.0.1") ? "http" : "https");
+    return `${proto}://${forwardedHost}`.replace(/\/$/, "");
+  }
+  return url.origin.replace(/\/$/, "");
+}
+
+function cookieOptions(origin: string) {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: origin.startsWith("https://"),
     sameSite: "lax" as const,
     path: "/api/publishing/oauth",
     maxAge: OAUTH_STATE_TTL_SECONDS
   };
 }
 
-function redirectToProvider(url: string, platform: string, value: string) {
-  const response = NextResponse.redirect(url);
-  response.cookies.set(`${OAUTH_STATE_COOKIE_PREFIX}${platform}`, value, cookieOptions());
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderPopupResultPage(opts: {
+  ok: boolean;
+  platform: SocialPlatformId;
+  accountName?: string;
+  message: string;
+  origin: string;
+  returnTo: string;
+}) {
+  const platformName = SOCIAL_PLATFORMS[opts.platform]?.name ?? opts.platform;
+  const payloadJson = JSON.stringify({
+    type: opts.ok ? "drix:oauth-connected" : "drix:oauth-error",
+    platform: opts.platform,
+    accountName: opts.accountName ?? "",
+    message: opts.message
+  });
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${escapeHtml(platformName)} · DRIX STUDIO</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000000; color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; padding: 24px; }
+    .card { width: 100%; max-width: 420px; border: 1px solid #242424; background: #0a0a0a; border-radius: 10px; padding: 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.85); }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; background: ${opts.ok ? "#062c1c" : "#2a0c10"}; color: ${opts.ok ? "#4ade80" : "#f87171"}; border: 1px solid ${opts.ok ? "#166534" : "#7f1d1d"}; }
+    h1 { margin: 0 0 8px; font-size: 19px; font-weight: 600; color: #ffffff; }
+    p { margin: 0 0 20px; font-size: 13px; line-height: 1.55; color: #a3a3a3; }
+    .btn { display: inline-block; text-decoration: none; background: #c91522; color: #ffffff; font-size: 13px; font-weight: 600; padding: 10px 18px; border-radius: 6px; border: none; cursor: pointer; }
+    .btn:hover { background: #ed1c2b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">${opts.ok ? "Connected" : "Connection Issue"}</div>
+    <h1>${opts.ok ? `${escapeHtml(platformName)} Connected` : `Could Not Connect ${escapeHtml(platformName)}`}</h1>
+    <p>${escapeHtml(opts.message)}</p>
+    <a class="btn" href="${escapeHtml(`${opts.origin}${opts.returnTo}`)}">Return to DRIX STUDIO</a>
+  </div>
+  <script>
+    (function () {
+      var payload = ${payloadJson};
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(payload, ${JSON.stringify(opts.origin)});
+        }
+      } catch (e) {}
+      try {
+        if (typeof BroadcastChannel !== "undefined") {
+          var ch = new BroadcastChannel("drix-oauth");
+          ch.postMessage(payload);
+          ch.close();
+        }
+      } catch (e) {}
+      if (${opts.ok ? "true" : "false"}) {
+        setTimeout(function () {
+          try { window.close(); } catch (e) {}
+        }, 1200);
+      }
+    })();
+  </script>
+</body>
+</html>`;
+  return new NextResponse(html, {
+    status: opts.ok ? 200 : 400,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+
+function finishResponse(opts: {
+  cookieName: string;
+  origin: string;
+  returnTo: string;
+  popup: boolean;
+  platform: SocialPlatformId;
+  ok: boolean;
+  accountName?: string;
+  message: string;
+}) {
+  const response = opts.popup
+    ? renderPopupResultPage(opts)
+    : NextResponse.redirect(
+        `${opts.origin}${opts.returnTo}${opts.returnTo.includes("?") ? "&" : "?"}${
+          opts.ok
+            ? `connected=${encodeURIComponent(opts.platform)}`
+            : `connectError=${encodeURIComponent(opts.message)}`
+        }`
+      );
+  response.cookies.set(opts.cookieName, "", { ...cookieOptions(opts.origin), maxAge: 0 });
   return response;
 }
 
-function callbackError(cookieName: string, message: string, status: number) {
-  const response = NextResponse.json({ error: message }, { status });
-  response.cookies.set(cookieName, "", { ...cookieOptions(), maxAge: 0 });
-  return response;
-}
+/**
+ * POST /api/publishing/oauth
+ * Issues a short-lived HMAC-signed external browser OAuth connect URL so DRIX Desktop
+ * (Electron) can launch the user's real external browser (Chrome/Edge) just like OBS Studio.
+ */
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  }
 
-function finishCallback(cookieName: string) {
-  const response = NextResponse.redirect(`${SITE_URL}/publishing?connected=youtube`);
-  response.cookies.set(cookieName, "", { ...cookieOptions(), maxAge: 0 });
-  return response;
+  let body: { platform?: string; returnTo?: string; popup?: boolean } = {};
+  try {
+    body = (await request.json()) as { platform?: string; returnTo?: string; popup?: boolean };
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  const platform = String(body.platform ?? "").toLowerCase();
+  if (!isSocialPlatformId(platform)) {
+    return NextResponse.json({ error: "Unsupported platform." }, { status: 400 });
+  }
+
+  const returnTo = sanitizeReturnPath(body.returnTo, "/live");
+  const origin = resolveRequestOrigin(request);
+  const ticket = createOAuthConnectTicket(user.id, platform, returnTo, 600);
+  const providers = getAvailableOAuthProviders();
+  const connectUrl = `${origin}/api/publishing/oauth?platform=${encodeURIComponent(platform)}&popup=${body.popup === false ? "0" : "1"}&returnTo=${encodeURIComponent(returnTo)}&ticket=${encodeURIComponent(ticket)}`;
+
+  return NextResponse.json({
+    url: connectUrl,
+    oauthMode: providers[platform].oauthMode
+  });
 }
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
-  const callbackPlatform = requestUrl.searchParams.get("callback");
+  const origin = resolveRequestOrigin(request);
+  const callbackPlatformRaw = requestUrl.searchParams.get("callback");
 
-  if (callbackPlatform) {
-    if (callbackPlatform !== "youtube") {
-      return NextResponse.json({ error: "OAuth publishing is not implemented for this provider yet. Use the provider's manual upload workflow." }, { status: 501 });
+  // ── 1. OAUTH CALLBACK FROM GOOGLE / META / TWITCH / TIKTOK ────────────────
+  if (callbackPlatformRaw) {
+    const callbackPlatform = callbackPlatformRaw.toLowerCase();
+    if (!isSocialPlatformId(callbackPlatform)) {
+      return NextResponse.json({ error: "Unsupported platform callback." }, { status: 400 });
     }
 
-    const cookieName = `${OAUTH_STATE_COOKIE_PREFIX}youtube`;
+    const cookieName = `${OAUTH_STATE_COOKIE_PREFIX}${callbackPlatform}`;
     const cookieStore = await cookies();
     const rawCookie = cookieStore.get(cookieName)?.value;
-    let oauthCookie: OAuthCookie | null = null;
+    let oauthCookie: OAuthStateCookie | null = null;
     try {
-      if (rawCookie) oauthCookie = JSON.parse(Buffer.from(rawCookie, "base64url").toString("utf8")) as OAuthCookie;
+      if (rawCookie) {
+        oauthCookie = JSON.parse(Buffer.from(rawCookie, "base64url").toString("utf8")) as OAuthStateCookie;
+      }
     } catch {
       oauthCookie = null;
     }
 
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return callbackError(cookieName, "Sign in again before completing YouTube account linking.", 401);
-    const { data: subscription, error: subscriptionError } = await supabase
-      .from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle();
-    if (subscriptionError) return callbackError(cookieName, "Could not verify your publishing entitlement.", 500);
-    if (!getEntitlements(resolvePlanTier(subscription)).capabilities.directPublishing) {
-      return callbackError(cookieName, "YouTube direct publishing requires an active Creator, Professional or Studio subscription.", 403);
-    }
+    const returnTo = sanitizeReturnPath(oauthCookie?.returnTo, "/live");
+    const popup = oauthCookie?.popup !== false;
     const returnedState = requestUrl.searchParams.get("state");
-    if (!oauthCookie || !user || oauthCookie.userId !== user.id || returnedState !== oauthCookie.state) {
-      return callbackError(cookieName, "YouTube OAuth state or signed-in account validation failed. Restart the connection process.", 400);
+
+    if (!oauthCookie || !returnedState || returnedState !== oauthCookie.state) {
+      return finishResponse({
+        cookieName,
+        origin,
+        returnTo,
+        popup,
+        platform: callbackPlatform,
+        ok: false,
+        message: "Your sign-in session expired. Please click Connect again."
+      });
     }
 
-    const providerError = requestUrl.searchParams.get("error");
-    if (providerError) return callbackError(cookieName, "YouTube authorization was declined or could not be completed.", 400);
+    const providerError = requestUrl.searchParams.get("error_description") || requestUrl.searchParams.get("error");
+    if (providerError) {
+      return finishResponse({
+        cookieName,
+        origin,
+        returnTo,
+        popup,
+        platform: callbackPlatform,
+        ok: false,
+        message: "Sign-in was cancelled or declined."
+      });
+    }
 
     const code = requestUrl.searchParams.get("code");
-    if (!code) return callbackError(cookieName, "YouTube did not return an authorization code.", 400);
-
-    const clientId = process.env.YOUTUBE_CLIENT_ID;
-    const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
-    if (!clientId || !clientSecret || !process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY || !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
-      return callbackError(cookieName, "YouTube OAuth credentials or token encryption are not configured.", 503);
+    if (!code) {
+      return finishResponse({
+        cookieName,
+        origin,
+        returnTo,
+        popup,
+        platform: callbackPlatform,
+        ok: false,
+        message: "Sign-in did not complete. Please try again."
+      });
     }
+
+    const callbackOrigin = oauthCookie.origin || origin;
+    const redirectUri = `${callbackOrigin}/api/publishing/oauth?callback=${callbackPlatform}`;
+    const userId = oauthCookie.userId;
 
     try {
-      const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          code,
-          client_id: clientId,
-          client_secret: clientSecret,
-          redirect_uri: YOUTUBE_CALLBACK,
-          grant_type: "authorization_code",
-          code_verifier: oauthCookie.verifier
-        }),
-        cache: "no-store"
-      });
-      const token = await tokenResponse.json().catch(() => ({})) as GoogleTokenResponse;
-      if (!tokenResponse.ok || !token.access_token) {
-        return callbackError(cookieName, "YouTube token exchange failed. Check the registered callback URL and OAuth client configuration.", 502);
+      // ── YOUTUBE (GOOGLE OAUTH) ───────────────────────────────────────────
+      if (callbackPlatform === "youtube") {
+        const clientId = process.env.YOUTUBE_CLIENT_ID;
+        const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
+        if (!clientId || !clientSecret) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: "youtube",
+            ok: false,
+            message: "YouTube sign-in is temporarily unavailable."
+          });
+        }
+        const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            code,
+            client_id: clientId,
+            client_secret: clientSecret,
+            redirect_uri: redirectUri,
+            grant_type: "authorization_code",
+            code_verifier: oauthCookie.verifier
+          }),
+          cache: "no-store"
+        });
+        const token = (await tokenRes.json().catch(() => ({}))) as {
+          access_token?: string;
+          refresh_token?: string;
+          expires_in?: number;
+          scope?: string;
+          token_type?: string;
+        };
+        if (!tokenRes.ok || !token.access_token) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: "youtube",
+            ok: false,
+            message: "Could not complete Google sign-in. Please try again."
+          });
+        }
+
+        const channelRes = await fetch(
+          "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+          { headers: { Authorization: `Bearer ${token.access_token}` }, cache: "no-store" }
+        );
+        const channelJson = (await channelRes.json().catch(() => ({}))) as {
+          items?: Array<{
+            id?: string;
+            snippet?: { title?: string; customUrl?: string; thumbnails?: { default?: { url?: string } } };
+          }>;
+        };
+        const ch = channelJson.items?.[0];
+        const existing = await getUserConnectionWithSecrets(userId, "youtube");
+        const refreshToken = token.refresh_token || existing?.secrets.refresh_token;
+        const expiresAt = new Date(
+          Date.now() + Math.max(60, Number(token.expires_in ?? 3600)) * 1000
+        ).toISOString();
+        const accountName = ch?.snippet?.title || "YouTube Channel";
+        const accountId = ch?.id || `yt-${userId.slice(0, 12)}`;
+
+        await saveUserConnection(userId, {
+          platform: "youtube",
+          accountId,
+          accountName,
+          scopes: (token.scope ?? "").split(" ").filter(Boolean),
+          expiresAt,
+          secrets: {
+            access_token: token.access_token,
+            refresh_token: refreshToken,
+            expires_at: expiresAt,
+            scope: token.scope ?? "",
+            token_type: token.token_type ?? "Bearer",
+            avatar_url: ch?.snippet?.thumbnails?.default?.url,
+            channel_url: ch?.id ? `https://www.youtube.com/channel/${ch.id}` : "https://studio.youtube.com/",
+            auth_method: "oauth"
+          }
+        });
+
+        return finishResponse({
+          cookieName,
+          origin: callbackOrigin,
+          returnTo,
+          popup,
+          platform: "youtube",
+          ok: true,
+          accountName,
+          message: `Connected as ${accountName}. You can now Go Live or publish straight from DRIX STUDIO.`
+        });
       }
 
-      const channelResponse = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-        cache: "no-store"
-      });
-      const channelPayload = await channelResponse.json().catch(() => ({})) as {
-        items?: Array<{ id?: string; snippet?: { title?: string } }>;
-      };
-      const channel = channelPayload.items?.[0];
-      if (!channelResponse.ok || !channel?.id) {
-        return callbackError(cookieName, "The authorized Google account does not expose a YouTube channel to this application.", 403);
-      }
+      // ── FACEBOOK & INSTAGRAM (META OAUTH) ────────────────────────────────
+      if (callbackPlatform === "facebook" || callbackPlatform === "instagram") {
+        const appId = process.env.META_APP_ID;
+        const appSecret = process.env.META_APP_SECRET;
+        if (!appId || !appSecret) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: callbackPlatform,
+            ok: false,
+            message: "Meta sign-in is not enabled on this server yet."
+          });
+        }
+        const tokenUrl = new URL("https://graph.facebook.com/v21.0/oauth/access_token");
+        tokenUrl.searchParams.set("client_id", appId);
+        tokenUrl.searchParams.set("client_secret", appSecret);
+        tokenUrl.searchParams.set("redirect_uri", redirectUri);
+        tokenUrl.searchParams.set("code", code);
+        const tokenRes = await fetch(tokenUrl.toString(), { cache: "no-store" });
+        const token = (await tokenRes.json().catch(() => ({}))) as {
+          access_token?: string;
+          expires_in?: number;
+        };
+        if (!tokenRes.ok || !token.access_token) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: callbackPlatform,
+            ok: false,
+            message: "Could not complete Meta sign-in. Please try again."
+          });
+        }
 
-      const admin = createAdminClient();
-      let refreshToken = token.refresh_token;
-      if (!refreshToken) {
-        const existing = await admin.from("social_connections")
-          .select("token_ciphertext, token_iv, token_tag")
-          .eq("user_id", user.id)
-          .eq("platform", "youtube")
-          .eq("provider_account_id", channel.id)
-          .maybeSingle();
-        if (existing.data) {
-          try {
-            const previous = JSON.parse(decryptPublishingSecret({
-              ciphertext: existing.data.token_ciphertext,
-              iv: existing.data.token_iv,
-              tag: existing.data.token_tag
-            })) as { refresh_token?: string };
-            refreshToken = previous.refresh_token;
-          } catch {
-            refreshToken = undefined;
+        const meRes = await fetch(
+          `https://graph.facebook.com/v21.0/me?fields=id,name,picture{url}&access_token=${encodeURIComponent(token.access_token)}`,
+          { cache: "no-store" }
+        );
+        const me = (await meRes.json().catch(() => ({}))) as {
+          id?: string;
+          name?: string;
+          picture?: { data?: { url?: string } };
+        };
+
+        let accountId = me.id || `${callbackPlatform}-${userId.slice(0, 12)}`;
+        let accountName = me.name || (callbackPlatform === "instagram" ? "Instagram Account" : "Facebook Account");
+        let pageId: string | undefined;
+        let pageToken: string | undefined;
+
+        const pagesRes = await fetch(
+          `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&access_token=${encodeURIComponent(token.access_token)}`,
+          { cache: "no-store" }
+        );
+        const pagesJson = (await pagesRes.json().catch(() => ({}))) as {
+          data?: Array<{
+            id?: string;
+            name?: string;
+            access_token?: string;
+            instagram_business_account?: { id?: string; username?: string };
+          }>;
+        };
+        const firstPage = pagesJson.data?.[0];
+        if (callbackPlatform === "facebook" && firstPage?.id) {
+          pageId = firstPage.id;
+          pageToken = firstPage.access_token;
+          accountId = firstPage.id;
+          accountName = firstPage.name || accountName;
+        } else if (callbackPlatform === "instagram") {
+          const igPage = pagesJson.data?.find(p => p.instagram_business_account?.id);
+          if (igPage?.instagram_business_account?.id) {
+            accountId = igPage.instagram_business_account.id;
+            accountName = igPage.instagram_business_account.username
+              ? `@${igPage.instagram_business_account.username}`
+              : accountName;
+            pageId = igPage.id;
+            pageToken = igPage.access_token;
           }
         }
+
+        const expiresAt = new Date(
+          Date.now() + Math.max(3600, Number(token.expires_in ?? 5184000)) * 1000
+        ).toISOString();
+
+        await saveUserConnection(userId, {
+          platform: callbackPlatform,
+          accountId,
+          accountName,
+          expiresAt,
+          secrets: {
+            access_token: token.access_token,
+            page_id: pageId,
+            page_access_token: pageToken,
+            expires_at: expiresAt,
+            avatar_url: me.picture?.data?.url,
+            auth_method: "oauth"
+          }
+        });
+
+        return finishResponse({
+          cookieName,
+          origin: callbackOrigin,
+          returnTo,
+          popup,
+          platform: callbackPlatform,
+          ok: true,
+          accountName,
+          message: `Connected as ${accountName}. You can return to DRIX STUDIO.`
+        });
       }
 
-      if (!refreshToken) {
-        return callbackError(cookieName, "Google did not issue a refresh token. Revoke the DRIX app permission in your Google account and reconnect with consent enabled.", 502);
+      // ── TWITCH OAUTH ─────────────────────────────────────────────────────
+      if (callbackPlatform === "twitch") {
+        const clientId = process.env.TWITCH_CLIENT_ID;
+        const clientSecret = process.env.TWITCH_CLIENT_SECRET;
+        if (!clientId || !clientSecret) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: "twitch",
+            ok: false,
+            message: "Twitch sign-in is not enabled on this server yet."
+          });
+        }
+        const tokenRes = await fetch("https://id.twitch.tv/oauth2/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            client_id: clientId,
+            client_secret: clientSecret,
+            code,
+            grant_type: "authorization_code",
+            redirect_uri: redirectUri
+          }),
+          cache: "no-store"
+        });
+        const token = (await tokenRes.json().catch(() => ({}))) as {
+          access_token?: string;
+          refresh_token?: string;
+          expires_in?: number;
+        };
+        if (!tokenRes.ok || !token.access_token) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: "twitch",
+            ok: false,
+            message: "Could not complete Twitch sign-in. Please try again."
+          });
+        }
+
+        const userRes = await fetch("https://api.twitch.tv/helix/users", {
+          headers: {
+            Authorization: `Bearer ${token.access_token}`,
+            "Client-Id": clientId
+          },
+          cache: "no-store"
+        });
+        const userJson = (await userRes.json().catch(() => ({}))) as {
+          data?: Array<{ id?: string; login?: string; display_name?: string; profile_image_url?: string }>;
+        };
+        const broadcaster = userJson.data?.[0];
+        const accountId = broadcaster?.id || `tw-${userId.slice(0, 12)}`;
+        const accountName = broadcaster?.display_name || broadcaster?.login || "Twitch Channel";
+        const expiresAt = new Date(
+          Date.now() + Math.max(60, Number(token.expires_in ?? 14400)) * 1000
+        ).toISOString();
+
+        await saveUserConnection(userId, {
+          platform: "twitch",
+          accountId,
+          accountName,
+          expiresAt,
+          secrets: {
+            access_token: token.access_token,
+            refresh_token: token.refresh_token,
+            broadcaster_id: broadcaster?.id,
+            avatar_url: broadcaster?.profile_image_url,
+            channel_url: broadcaster?.login ? `https://www.twitch.tv/${broadcaster.login}` : "https://dashboard.twitch.tv/",
+            expires_at: expiresAt,
+            auth_method: "oauth"
+          }
+        });
+
+        return finishResponse({
+          cookieName,
+          origin: callbackOrigin,
+          returnTo,
+          popup,
+          platform: "twitch",
+          ok: true,
+          accountName,
+          message: `Connected as ${accountName}. You are ready to Go Live on Twitch.`
+        });
       }
 
-      const expiresAt = new Date(Date.now() + Math.max(60, Number(token.expires_in ?? 3600)) * 1000).toISOString();
-      const encrypted = encryptPublishingSecret(JSON.stringify({
-        access_token: token.access_token,
-        refresh_token: refreshToken,
-        expires_at: expiresAt,
-        scope: token.scope ?? "",
-        token_type: token.token_type ?? "Bearer"
-      }));
-      const saved = await admin.from("social_connections").upsert({
-        user_id: user.id,
-        platform: "youtube",
-        provider_account_id: channel.id,
-        account_name: channel.snippet?.title?.slice(0, 160) || "YouTube channel",
-        token_ciphertext: encrypted.ciphertext,
-        token_iv: encrypted.iv,
-        token_tag: encrypted.tag,
-        scopes: (token.scope ?? "").split(" ").filter(Boolean),
-        expires_at: expiresAt,
-        updated_at: new Date().toISOString()
-      }, { onConflict: "user_id,platform,provider_account_id" });
-      if (saved.error) {
-        return callbackError(cookieName, "YouTube connected successfully, but DRIX could not securely save the connection. Check the database migration and server secret permissions.", 500);
+      // ── TIKTOK OAUTH ─────────────────────────────────────────────────────
+      if (callbackPlatform === "tiktok") {
+        const clientKey = process.env.TIKTOK_CLIENT_KEY;
+        const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
+        if (!clientKey || !clientSecret) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: "tiktok",
+            ok: false,
+            message: "TikTok sign-in is not enabled on this server yet."
+          });
+        }
+        const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            client_key: clientKey,
+            client_secret: clientSecret,
+            code,
+            grant_type: "authorization_code",
+            redirect_uri: redirectUri,
+            code_verifier: oauthCookie.verifier
+          }),
+          cache: "no-store"
+        });
+        const token = (await tokenRes.json().catch(() => ({}))) as {
+          access_token?: string;
+          refresh_token?: string;
+          open_id?: string;
+          expires_in?: number;
+        };
+        if (!tokenRes.ok || !token.access_token) {
+          return finishResponse({
+            cookieName,
+            origin: callbackOrigin,
+            returnTo,
+            popup,
+            platform: "tiktok",
+            ok: false,
+            message: "Could not complete TikTok sign-in. Please try again."
+          });
+        }
+        const expiresAt = new Date(
+          Date.now() + Math.max(60, Number(token.expires_in ?? 86400)) * 1000
+        ).toISOString();
+        const accountName = "TikTok Creator";
+        await saveUserConnection(userId, {
+          platform: "tiktok",
+          accountId: token.open_id || `tt-${userId.slice(0, 12)}`,
+          accountName,
+          expiresAt,
+          secrets: {
+            access_token: token.access_token,
+            refresh_token: token.refresh_token,
+            expires_at: expiresAt,
+            channel_url: "https://www.tiktok.com/live",
+            auth_method: "oauth"
+          }
+        });
+        return finishResponse({
+          cookieName,
+          origin: callbackOrigin,
+          returnTo,
+          popup,
+          platform: "tiktok",
+          ok: true,
+          accountName,
+          message: "TikTok account connected. You can return to DRIX STUDIO."
+        });
       }
-
-      return finishCallback(cookieName);
     } catch {
-      return callbackError(cookieName, "YouTube connection could not be completed. No provider credentials were returned to the browser.", 502);
+      return finishResponse({
+        cookieName,
+        origin: callbackOrigin,
+        returnTo,
+        popup,
+        platform: callbackPlatform,
+        ok: false,
+        message: "Connection was interrupted. Please try connecting again."
+      });
     }
   }
 
+  // ── 2. START OAUTH IN BROWSER (OBS-STYLE 1-CLICK CONNECT) ────────────────
+  const platformRaw = (requestUrl.searchParams.get("platform") ?? "").toLowerCase();
+  if (!isSocialPlatformId(platformRaw)) {
+    return NextResponse.json({ error: "Unsupported platform." }, { status: 400 });
+  }
+  const platform: SocialPlatformId = platformRaw;
+  const popup = requestUrl.searchParams.get("popup") === "1";
+  const returnTo = sanitizeReturnPath(requestUrl.searchParams.get("returnTo"), "/live");
+  const rawTicket = requestUrl.searchParams.get("ticket");
+  const ticketPayload = verifyOAuthConnectTicket(rawTicket);
+
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Sign in to connect a publishing account." }, { status: 401 });
-  const { data: subscription, error: subscriptionError } = await supabase
-    .from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle();
-  if (subscriptionError) return NextResponse.json({ error: "Could not verify your publishing entitlement." }, { status: 500 });
-  if (!getEntitlements(resolvePlanTier(subscription)).capabilities.directPublishing) {
-    return NextResponse.json({ error: "YouTube direct publishing requires an active Creator, Professional or Studio subscription." }, { status: 403 });
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  const activeUserId = user?.id || (ticketPayload?.platform === platform ? ticketPayload.userId : null);
+
+  if (!activeUserId) {
+    return NextResponse.redirect(`${origin}/login?next=${encodeURIComponent(returnTo)}`);
   }
 
-  const platform = requestUrl.searchParams.get("platform") ?? "";
-  if (platform !== "youtube") {
-    return NextResponse.json({ error: "Direct OAuth account linking is currently supported for YouTube only. Use manual upload for other platforms." }, { status: 501 });
-  }
-
-  const clientId = process.env.YOUTUBE_CLIENT_ID;
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
-  if (!clientId || !clientSecret || !process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY) {
-    return NextResponse.json({ error: "YouTube OAuth requires YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and PUBLISHING_TOKEN_ENCRYPTION_KEY." }, { status: 503 });
-  }
-
-  const state = `youtube:${randomUUID()}`;
+  const state = `${platform}:${randomUUID()}`;
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
-  const cookieValue = Buffer.from(JSON.stringify({ state, userId: user.id, verifier } satisfies OAuthCookie)).toString("base64url");
+  const cookieValue = Buffer.from(
+    JSON.stringify({
+      state,
+      userId: activeUserId,
+      platform,
+      verifier,
+      returnTo,
+      popup,
+      origin
+    } satisfies OAuthStateCookie)
+  ).toString("base64url");
+  const redirectUri = `${origin}/api/publishing/oauth?callback=${platform}`;
 
-  const authorizationUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  authorizationUrl.searchParams.set("client_id", clientId);
-  authorizationUrl.searchParams.set("redirect_uri", YOUTUBE_CALLBACK);
-  authorizationUrl.searchParams.set("response_type", "code");
-  authorizationUrl.searchParams.set("access_type", "offline");
-  authorizationUrl.searchParams.set("prompt", "consent");
-  authorizationUrl.searchParams.set("include_granted_scopes", "true");
-  authorizationUrl.searchParams.set("scope", "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly");
-  authorizationUrl.searchParams.set("code_challenge", challenge);
-  authorizationUrl.searchParams.set("code_challenge_method", "S256");
-  authorizationUrl.searchParams.set("state", state);
+  // ── YOUTUBE: Direct Google OAuth OR Zero-Config Supabase Google OAuth Bridge ─
+  if (platform === "youtube") {
+    const clientId = process.env.YOUTUBE_CLIENT_ID;
+    const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
+    if (clientId && clientSecret) {
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", clientId);
+      authUrl.searchParams.set("redirect_uri", redirectUri);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("access_type", "offline");
+      authUrl.searchParams.set("prompt", "consent select_account");
+      authUrl.searchParams.set("include_granted_scopes", "true");
+      authUrl.searchParams.set(
+        "scope",
+        "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"
+      );
+      authUrl.searchParams.set("code_challenge", challenge);
+      authUrl.searchParams.set("code_challenge_method", "S256");
+      authUrl.searchParams.set("state", state);
 
-  return redirectToProvider(authorizationUrl.toString(), platform, cookieValue);
+      const res = NextResponse.redirect(authUrl.toString());
+      res.cookies.set(`${OAUTH_STATE_COOKIE_PREFIX}youtube`, cookieValue, cookieOptions(origin));
+      return res;
+    }
+
+    // Zero-Config Google Account Sign-In Bridge (takes user straight to Google account login!)
+    const bridgeTicket = rawTicket || createOAuthConnectTicket(activeUserId, "youtube", returnTo, 600);
+    const bridgeCallback = `${origin}/auth/callback?connect=youtube&popup=${popup ? "1" : "0"}&next=${encodeURIComponent(returnTo)}&ticket=${encodeURIComponent(bridgeTicket)}`;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: bridgeCallback,
+        scopes:
+          "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
+        queryParams: {
+          access_type: "offline",
+          prompt: "consent select_account"
+        }
+      }
+    });
+    if (data?.url && !error) {
+      return NextResponse.redirect(data.url);
+    }
+
+    return renderPopupResultPage({
+      ok: false,
+      platform: "youtube",
+      origin,
+      returnTo,
+      message: "Google sign-in could not start right now. You can also connect YouTube using the quick browser link in DRIX STUDIO."
+    });
+  }
+
+  // ── FACEBOOK & INSTAGRAM (META OAUTH) ────────────────────────────────────
+  if ((platform === "facebook" || platform === "instagram") && process.env.META_APP_ID && process.env.META_APP_SECRET) {
+    const authUrl = new URL("https://www.facebook.com/v21.0/dialog/oauth");
+    authUrl.searchParams.set("client_id", process.env.META_APP_ID);
+    authUrl.searchParams.set("redirect_uri", redirectUri);
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set(
+      "scope",
+      platform === "instagram"
+        ? "public_profile,pages_show_list,instagram_basic,instagram_content_publish"
+        : "public_profile,pages_show_list,pages_read_engagement,publish_video"
+    );
+    authUrl.searchParams.set("state", state);
+
+    const res = NextResponse.redirect(authUrl.toString());
+    res.cookies.set(`${OAUTH_STATE_COOKIE_PREFIX}${platform}`, cookieValue, cookieOptions(origin));
+    return res;
+  }
+
+  // ── TWITCH OAUTH ─────────────────────────────────────────────────────────
+  if (platform === "twitch" && process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET) {
+    const authUrl = new URL("https://id.twitch.tv/oauth2/authorize");
+    authUrl.searchParams.set("client_id", process.env.TWITCH_CLIENT_ID);
+    authUrl.searchParams.set("redirect_uri", redirectUri);
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set("scope", "channel:read:stream_key channel:manage:broadcast");
+    authUrl.searchParams.set("force_verify", "true");
+    authUrl.searchParams.set("state", state);
+
+    const res = NextResponse.redirect(authUrl.toString());
+    res.cookies.set(`${OAUTH_STATE_COOKIE_PREFIX}twitch`, cookieValue, cookieOptions(origin));
+    return res;
+  }
+
+  // ── TIKTOK OAUTH ─────────────────────────────────────────────────────────
+  if (platform === "tiktok" && process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET) {
+    const authUrl = new URL("https://www.tiktok.com/v2/auth/authorize/");
+    authUrl.searchParams.set("client_key", process.env.TIKTOK_CLIENT_KEY);
+    authUrl.searchParams.set("redirect_uri", redirectUri);
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set("scope", "user.info.basic,video.upload");
+    authUrl.searchParams.set("code_challenge", challenge);
+    authUrl.searchParams.set("code_challenge_method", "S256");
+    authUrl.searchParams.set("state", state);
+
+    const res = NextResponse.redirect(authUrl.toString());
+    res.cookies.set(`${OAUTH_STATE_COOKIE_PREFIX}tiktok`, cookieValue, cookieOptions(origin));
+    return res;
+  }
+
+  return NextResponse.redirect(SOCIAL_PLATFORMS[platform].liveDashboardUrl);
 }

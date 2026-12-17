@@ -1,0 +1,801 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  KeyRound,
+  Link2,
+  Loader2,
+  LogOut,
+  Radio,
+  Square,
+  X
+} from "lucide-react";
+import {
+  SOCIAL_PLATFORM_LIST,
+  SOCIAL_PLATFORMS,
+  type SocialPlatformId
+} from "@/lib/social-platforms";
+
+export type ConnectedSocialAccount = {
+  platform: SocialPlatformId;
+  accountId: string;
+  accountName: string;
+  avatarUrl: string | null;
+  channelUrl: string | null;
+  authMethod: "oauth" | "stream-key";
+  liveReady: boolean;
+  expiresAt: string | null;
+};
+
+export type ProviderOAuthMap = Record<
+  SocialPlatformId,
+  { oauthMode: "direct" | "google-bridge" | "guided" }
+>;
+
+export type ActiveLiveTarget = {
+  platform: SocialPlatformId;
+  accountName: string;
+  ingestUrl: string;
+  watchUrl: string | null;
+  broadcastId?: string;
+};
+
+type DrixDesktopBridge = {
+  isDesktop?: boolean;
+  openExternalUrl?: (url: string) => Promise<{ ok: boolean; error?: string }>;
+};
+
+function getDesktopBridge(): DrixDesktopBridge | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as Window & { drixDesktop?: DrixDesktopBridge }).drixDesktop;
+}
+
+function PlatformIcon({ platform }: { platform: SocialPlatformId }) {
+  switch (platform) {
+    case "youtube":
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <path
+            fill="#ed1c2b"
+            d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.4-1.9.5-3.9.5-5.8 0-1.9-.1-3.9-.5-5.8Z"
+          />
+          <path fill="#ffffff" d="M9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+        </svg>
+      );
+    case "facebook":
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#1877f2" />
+          <path
+            fill="#ffffff"
+            d="M15.4 12.8l.5-3.2h-3.1V7.5c0-.9.4-1.7 1.8-1.7H16V3.1s-1.3-.2-2.5-.2c-2.5 0-4.2 1.5-4.2 4.3v2.4H6.5v3.2h2.8v7.8a11.2 11.2 0 0 0 3.5 0v-7.8h2.6Z"
+          />
+        </svg>
+      );
+    case "instagram":
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="#f59e0b" strokeWidth="2.1" />
+          <circle cx="12" cy="12" r="4.3" fill="none" stroke="#f59e0b" strokeWidth="2.1" />
+          <circle cx="17.5" cy="6.6" r="1.2" fill="#f59e0b" />
+        </svg>
+      );
+    case "twitch":
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <path
+            fill="#38bdf8"
+            d="M4.3 2L2 5.9v13.7h4.9V22l3.1-2.4h3.9l6.1-6.1V2H4.3Zm13.8 10.6-2.9 2.9h-4.6l-2.6 2v-2H4.5V3.9h13.6v8.7Z"
+          />
+          <rect x="13.8" y="6.8" width="1.7" height="4.8" fill="#ffffff" />
+          <rect x="9.5" y="6.8" width="1.7" height="4.8" fill="#ffffff" />
+        </svg>
+      );
+    case "tiktok":
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <path
+            fill="#22d3ee"
+            d="M16.6 5.8A4.8 4.8 0 0 1 15 2.4h-3v12.9a2.5 2.5 0 1 1-1.8-2.4V9.8a5.6 5.6 0 1 0 4.8 5.5V9a7.6 7.6 0 0 0 4.6 1.5V7.5a4.8 4.8 0 0 1-3-1.7Z"
+          />
+        </svg>
+      );
+  }
+}
+
+export function openUrlInBrowser(url: string) {
+  const desktop = getDesktopBridge();
+  if (desktop?.openExternalUrl) {
+    void desktop.openExternalUrl(url);
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/**
+ * OBS-Studio-Style 1-Click Account Connection & Go Live Deck.
+ * Zero API jargon — users click Connect, sign into Google/Facebook/Instagram/Twitch/TikTok
+ * in their external browser, and press GO LIVE.
+ */
+export function SocialConnectPanel({
+  mode,
+  returnTo = "/live",
+  isStreaming = false,
+  startingStream = false,
+  onStartConnectedStream,
+  onStopStream,
+  onConnectionsChange
+}: {
+  mode: "live" | "publishing";
+  returnTo?: string;
+  isStreaming?: boolean;
+  startingStream?: boolean;
+  onStartConnectedStream?: (targets: ActiveLiveTarget[]) => Promise<void>;
+  onStopStream?: () => void;
+  onConnectionsChange?: (connections: ConnectedSocialAccount[]) => void;
+}) {
+  const [connections, setConnections] = useState<ConnectedSocialAccount[]>([]);
+  const [providers, setProviders] = useState<ProviderOAuthMap | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connectingPlatform, setConnectingPlatform] = useState<SocialPlatformId | null>(null);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformId[]>([]);
+  const [streamTitle, setStreamTitle] = useState("DRIX STUDIO Live");
+  const [visibility, setVisibility] = useState<"public" | "unlisted" | "private">("public");
+  const [preparingLive, setPreparingLive] = useState(false);
+  const [activeBroadcasts, setActiveBroadcasts] = useState<ActiveLiveTarget[]>([]);
+  const [feedback, setFeedback] = useState<{ tone: "ok" | "info" | "err"; text: string } | null>(null);
+
+  // Guided Quick-Link Modal (for platforms without app-level OAuth or stream-key fallback)
+  const [guidedPlatform, setGuidedPlatform] = useState<SocialPlatformId | null>(null);
+  const [guidedName, setGuidedName] = useState("");
+  const [guidedKey, setGuidedKey] = useState("");
+  const [savingGuided, setSavingGuided] = useState(false);
+
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const fetchConnections = useCallback(async () => {
+    try {
+      const res = await fetch("/api/publishing/connections", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        connections?: ConnectedSocialAccount[];
+        providers?: ProviderOAuthMap;
+      };
+      const nextConns = data.connections ?? [];
+      setConnections(nextConns);
+      if (data.providers) setProviders(data.providers);
+      onConnectionsChange?.(nextConns);
+
+      // Auto-select newly connected platforms in Live Studio so user only needs to press GO LIVE
+      setSelectedPlatforms(prev => {
+        const connectedIds = nextConns.map(c => c.platform);
+        const kept = prev.filter(id => connectedIds.includes(id));
+        if (kept.length > 0) return kept;
+        return connectedIds.slice(0, 1);
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [onConnectionsChange]);
+
+  useEffect(() => {
+    void fetchConnections();
+  }, [fetchConnections]);
+
+  // Listen for instant OAuth completion from external popup/tab OR window focus return from Chrome/Edge
+  useEffect(() => {
+    const handlePayload = (payload: {
+      type?: string;
+      platform?: SocialPlatformId;
+      accountName?: string;
+      message?: string;
+    }) => {
+      if (payload?.type === "drix:oauth-connected" && payload.platform) {
+        if (pollTimerRef.current) {
+          clearInterval(pollTimerRef.current);
+          pollTimerRef.current = null;
+        }
+        setConnectingPlatform(null);
+        setFeedback({
+          tone: "ok",
+          text: `${SOCIAL_PLATFORMS[payload.platform]?.name ?? payload.platform} connected${payload.accountName ? ` as ${payload.accountName}` : ""}. Ready to go live!`
+        });
+        void fetchConnections();
+      } else if (payload?.type === "drix:oauth-error") {
+        setConnectingPlatform(null);
+        setFeedback({
+          tone: "err",
+          text: payload.message || "Could not finish signing in. Please try again."
+        });
+      }
+    };
+
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      handlePayload(ev.data as { type?: string; platform?: SocialPlatformId; accountName?: string; message?: string });
+    };
+
+    const onFocus = () => {
+      void fetchConnections();
+    };
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        bc = new BroadcastChannel("drix-oauth");
+        bc.onmessage = ev => handlePayload(ev.data);
+      }
+    } catch {
+      bc = null;
+    }
+
+    window.addEventListener("message", onMessage);
+    window.addEventListener("focus", onFocus);
+
+    // Also inspect URL query params when redirected back in the same tab
+    const params = new URLSearchParams(window.location.search);
+    const connectedParam = params.get("connected");
+    const errParam = params.get("connectError");
+    if (connectedParam && connectedParam in SOCIAL_PLATFORMS) {
+      setFeedback({
+        tone: "ok",
+        text: `${SOCIAL_PLATFORMS[connectedParam as SocialPlatformId].name} account connected and ready!`
+      });
+    } else if (errParam) {
+      setFeedback({ tone: "err", text: errParam });
+    }
+
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("focus", onFocus);
+      bc?.close();
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+    };
+  }, [fetchConnections]);
+
+  async function handleConnectClick(platform: SocialPlatformId) {
+    setFeedback(null);
+    const modeInfo = providers?.[platform]?.oauthMode ?? (platform === "youtube" ? "google-bridge" : "guided");
+
+    // If platform supports direct 1-click browser sign-in (YouTube Google OAuth, or Meta/Twitch/TikTok when configured)
+    if (modeInfo === "direct" || modeInfo === "google-bridge") {
+      setConnectingPlatform(platform);
+      try {
+        const res = await fetch("/api/publishing/oauth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ platform, returnTo, popup: true })
+        });
+        const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+        if (!res.ok || !data.url) {
+          throw new Error(data.error || `Could not open ${SOCIAL_PLATFORMS[platform].name} sign-in.`);
+        }
+
+        const desktop = getDesktopBridge();
+        if (desktop?.openExternalUrl) {
+          // OBS-style Desktop handoff: launch user's default Chrome/Edge browser directly!
+          await desktop.openExternalUrl(data.url);
+          setFeedback({
+            tone: "info",
+            text: `Opened ${SOCIAL_PLATFORMS[platform].name} sign-in in your browser. Complete login there and DRIX STUDIO will connect automatically.`
+          });
+        } else {
+          // Web app: open clean popup window (preserving live cameras/scenes!), fallback to same tab if blocked
+          const popup = window.open(
+            data.url,
+            `drix_connect_${platform}`,
+            "width=540,height=700,noopener=no,noreferrer=no"
+          );
+          if (!popup) {
+            window.location.href = data.url.replace("popup=1", "popup=0");
+            return;
+          }
+          setFeedback({
+            tone: "info",
+            text: `Sign in to ${SOCIAL_PLATFORMS[platform].name} in the browser window to connect your account.`
+          });
+        }
+
+        // Poll briefly while external browser finishes login so Desktop & Web flip automatically
+        if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+        let ticks = 0;
+        const beforeNames = new Map(connections.map(c => [c.platform, c.accountId]));
+        pollTimerRef.current = setInterval(async () => {
+          ticks++;
+          if (ticks > 60) {
+            if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
+            setConnectingPlatform(null);
+            return;
+          }
+          try {
+            const check = await fetch("/api/publishing/connections", { cache: "no-store" });
+            if (!check.ok) return;
+            const json = (await check.json()) as { connections?: ConnectedSocialAccount[] };
+            const found = json.connections?.find(c => c.platform === platform);
+            if (found && (found.accountId !== beforeNames.get(platform) || !beforeNames.has(platform))) {
+              if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+              pollTimerRef.current = null;
+              setConnectingPlatform(null);
+              setConnections(json.connections ?? []);
+              onConnectionsChange?.(json.connections ?? []);
+              setSelectedPlatforms(prev => (prev.includes(platform) ? prev : [...prev, platform].slice(0, 3)));
+              setFeedback({
+                tone: "ok",
+                text: `${SOCIAL_PLATFORMS[platform].name} connected as ${found.accountName}. Ready to go live!`
+              });
+            }
+          } catch {
+            // ignore transient check
+          }
+        }, 2000);
+      } catch (err) {
+        setConnectingPlatform(null);
+        setFeedback({
+          tone: "err",
+          text: err instanceof Error ? err.message : `Could not connect ${SOCIAL_PLATFORMS[platform].name}.`
+        });
+      }
+      return;
+    }
+
+    // Guided 2-step Browser Connect (opens platform Live dashboard in external browser + saves key cleanly)
+    setGuidedPlatform(platform);
+    setGuidedName("");
+    setGuidedKey("");
+  }
+
+  async function handleDisconnect(platform: SocialPlatformId) {
+    setFeedback(null);
+    await fetch(`/api/publishing/connections?platform=${encodeURIComponent(platform)}`, {
+      method: "DELETE"
+    });
+    setSelectedPlatforms(prev => prev.filter(p => p !== platform));
+    setFeedback({
+      tone: "info",
+      text: `Disconnected ${SOCIAL_PLATFORMS[platform].name}.`
+    });
+    await fetchConnections();
+  }
+
+  async function handleSaveGuidedConnection() {
+    if (!guidedPlatform) return;
+    setSavingGuided(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/publishing/connections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          platform: guidedPlatform,
+          accountName: guidedName.trim() || `${SOCIAL_PLATFORMS[guidedPlatform].name} Channel`,
+          streamKey: guidedKey.trim()
+        })
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        connection?: ConnectedSocialAccount;
+        error?: string;
+      };
+      if (!res.ok || !json.connection) {
+        throw new Error(json.error || "Could not save connection.");
+      }
+      const linkedPlatform = guidedPlatform;
+      setGuidedPlatform(null);
+      setGuidedKey("");
+      setGuidedName("");
+      setSelectedPlatforms(prev => (prev.includes(linkedPlatform) ? prev : [...prev, linkedPlatform].slice(0, 3)));
+      setFeedback({
+        tone: "ok",
+        text: `${SOCIAL_PLATFORMS[linkedPlatform].name} connected as ${json.connection.accountName}. Ready to Go Live!`
+      });
+      await fetchConnections();
+    } catch (err) {
+      setFeedback({
+        tone: "err",
+        text: err instanceof Error ? err.message : "Could not save connection."
+      });
+    } finally {
+      setSavingGuided(false);
+    }
+  }
+
+  async function handleGoLiveClick() {
+    if (selectedPlatforms.length === 0) {
+      setFeedback({
+        tone: "err",
+        text: "Connect and select at least one platform (YouTube, Facebook, Instagram, Twitch, or TikTok) first."
+      });
+      return;
+    }
+    setPreparingLive(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/live/go-live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          platforms: selectedPlatforms,
+          title: streamTitle.trim() || "DRIX STUDIO Live",
+          visibility
+        })
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        targets?: ActiveLiveTarget[];
+        warnings?: Array<{ platform: SocialPlatformId; message: string }>;
+        error?: string;
+      };
+      if (!res.ok || !data.targets || data.targets.length === 0) {
+        throw new Error(data.error || data.warnings?.[0]?.message || "Could not start your live stream.");
+      }
+      setActiveBroadcasts(data.targets);
+      if (data.warnings && data.warnings.length > 0) {
+        setFeedback({
+          tone: "info",
+          text: data.warnings.map(w => w.message).join(" ")
+        });
+      }
+      if (onStartConnectedStream) {
+        await onStartConnectedStream(data.targets);
+      }
+    } catch (err) {
+      setFeedback({
+        tone: "err",
+        text: err instanceof Error ? err.message : "Could not start live stream."
+      });
+    } finally {
+      setPreparingLive(false);
+    }
+  }
+
+  const togglePlatformSelection = (platform: SocialPlatformId) => {
+    setSelectedPlatforms(prev => {
+      if (prev.includes(platform)) return prev.filter(p => p !== platform);
+      if (prev.length >= 3) return [...prev.slice(1), platform];
+      return [...prev, platform];
+    });
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-white">
+            <Link2 className="h-3.5 w-3.5 text-[#ed1c2b]" />
+            {mode === "live" ? "Connect & Go Live" : "Connected Accounts"}
+          </h2>
+          <p className="mt-0.5 text-[11px] text-[#8a8a8a]">
+            {mode === "live"
+              ? "Sign in with your YouTube, Facebook, Instagram, Twitch, or TikTok account — then press Go Live."
+              : "Connect your accounts in your browser to upload videos and go live directly from DRIX STUDIO."}
+          </p>
+        </div>
+        {mode === "live" && isStreaming && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ed1c2b]/40 bg-[#2a0a0e] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ff6b74]">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#ed1c2b]" />
+            ON AIR
+          </span>
+        )}
+      </div>
+
+      {/* 5 Clean Account Connection Cards */}
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        {SOCIAL_PLATFORM_LIST.map(platform => {
+          const conn = connections.find(c => c.platform === platform.id);
+          const isSelected = selectedPlatforms.includes(platform.id);
+          const isConnecting = connectingPlatform === platform.id;
+          const oauthMode = providers?.[platform.id]?.oauthMode;
+
+          return (
+            <div
+              key={platform.id}
+              className={`flex flex-col justify-between rounded-[6px] border p-3 transition-colors ${
+                conn && isSelected && mode === "live"
+                  ? "border-[#ed1c2b] bg-[#17090b]"
+                  : conn
+                    ? "border-[#25362c] bg-[#0a0e0c]"
+                    : "border-[#202020] bg-[#090909]"
+              }`}
+            >
+              <div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="flex items-center gap-2 text-[12.5px] font-semibold text-white">
+                    <PlatformIcon platform={platform.id} />
+                    {platform.name}
+                  </span>
+                  {conn ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#092919] px-1.5 py-0.5 text-[9px] font-semibold text-[#4ade80]">
+                      <CheckCircle2 className="h-2.5 w-2.5" />
+                      Connected
+                    </span>
+                  ) : (
+                    <span className="text-[9px] text-[#666666]">Not linked</span>
+                  )}
+                </div>
+
+                {conn ? (
+                  <div className="mt-2 space-y-1">
+                    <div className="truncate text-[11px] font-medium text-[#e5e5e5]">
+                      {conn.accountName}
+                    </div>
+                    {mode === "live" && (
+                      <button
+                        type="button"
+                        disabled={isStreaming}
+                        onClick={() => togglePlatformSelection(platform.id)}
+                        className={`mt-1 inline-flex h-6 w-full items-center justify-center gap-1 rounded-[4px] border text-[10px] font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
+                          isSelected
+                            ? "border-[#ed1c2b] bg-[#c91522] text-white"
+                            : "border-[#2a2a2a] bg-[#141414] text-[#b0b0b0] hover:text-white"
+                        }`}
+                      >
+                        {isSelected ? <Check className="h-3 w-3" /> : null}
+                        {isSelected ? "Selected for Live" : "Stream Here"}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-[10.5px] leading-snug text-[#848484]">
+                    {mode === "publishing" ? platform.formatNotes : platform.tagline}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-3 flex items-center gap-1.5">
+                {conn ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openUrlInBrowser(conn.channelUrl || platform.liveDashboardUrl)}
+                      className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-[4px] border border-[#262626] bg-[#131313] text-[10.5px] font-medium text-[#dcdcdc] hover:border-[#404040] hover:text-white cursor-pointer"
+                    >
+                      Open <ExternalLink className="h-2.5 w-2.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() => void handleDisconnect(platform.id)}
+                      title={`Disconnect ${platform.name}`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#262626] bg-[#131313] text-[#8a8a8a] hover:border-[#ed1c2b]/50 hover:text-[#ff6b74] disabled:opacity-40 cursor-pointer"
+                    >
+                      <LogOut className="h-3 w-3" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={loading || isConnecting}
+                      onClick={() => void handleConnectClick(platform.id)}
+                      className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#c91522] text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-45 cursor-pointer"
+                    >
+                      {isConnecting ? (
+                        <>
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          Browser…
+                        </>
+                      ) : (
+                        <>Connect {platform.name}</>
+                      )}
+                    </button>
+                    {platform.id === "youtube" && oauthMode !== "guided" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuidedPlatform("youtube");
+                          setGuidedName("");
+                          setGuidedKey("");
+                        }}
+                        title="Or connect YouTube with your Stream Key"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#262626] bg-[#121212] text-[#9a9a9a] hover:border-[#404040] hover:text-white cursor-pointer"
+                      >
+                        <KeyRound className="h-3 w-3" />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Live Broadcast Control Strip (Only in Live Studio) */}
+      {mode === "live" && (
+        <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#222222] bg-[#070707] p-3 md:flex-row md:items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={streamTitle}
+              onChange={e => setStreamTitle(e.target.value)}
+              disabled={isStreaming}
+              maxLength={100}
+              placeholder="Live stream title (e.g. Live Studio Session)"
+              aria-label="Live stream title"
+              className="h-9 min-w-0 flex-1 rounded-[4px] border border-[#262626] bg-[#000000] px-3 text-[12px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none disabled:opacity-55"
+            />
+            <select
+              value={visibility}
+              onChange={e => setVisibility(e.target.value as "public" | "unlisted" | "private")}
+              disabled={isStreaming}
+              aria-label="Stream visibility"
+              className="h-9 rounded-[4px] border border-[#262626] bg-[#000000] px-2.5 text-[11.5px] text-[#e5e5e5] cursor-pointer disabled:opacity-55"
+            >
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private (Test)</option>
+            </select>
+          </div>
+
+          {isStreaming ? (
+            <button
+              type="button"
+              onClick={() => {
+                onStopStream?.();
+                setActiveBroadcasts([]);
+              }}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#2a0c10] border border-[#ed1c2b] px-5 text-[12px] font-bold text-[#ff7b82] hover:bg-[#3d1016] cursor-pointer"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              End Stream
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={preparingLive || startingStream || selectedPlatforms.length === 0}
+              onClick={() => void handleGoLiveClick()}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#ed1c2b] px-6 text-[12.5px] font-bold text-white shadow-lg shadow-[#ed1c2b]/20 hover:bg-[#ff2b3a] disabled:opacity-35 cursor-pointer"
+            >
+              {preparingLive || startingStream ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Going Live…
+                </>
+              ) : (
+                <>
+                  <Radio className="h-3.5 w-3.5" />
+                  GO LIVE{selectedPlatforms.length > 0 ? ` (${selectedPlatforms.length})` : ""}
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Active Live Watch Links */}
+      {mode === "live" && activeBroadcasts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-[5px] border border-[#1d3b2b] bg-[#07150e] px-3 py-2 text-[11px] text-[#86efac]">
+          <span className="font-semibold">Live stream ready:</span>
+          {activeBroadcasts.map(target => (
+            <button
+              key={target.platform}
+              type="button"
+              onClick={() => target.watchUrl && openUrlInBrowser(target.watchUrl)}
+              className="inline-flex items-center gap-1 rounded border border-[#22c55e]/35 bg-[#0a2417] px-2 py-0.5 text-[10.5px] font-medium text-white hover:border-[#4ade80] cursor-pointer"
+            >
+              Watch on {SOCIAL_PLATFORMS[target.platform].name}
+              <ExternalLink className="h-2.5 w-2.5" />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Clear, Friendly Status Banner */}
+      {feedback && (
+        <div
+          className={`flex items-center justify-between gap-2 rounded-[5px] border px-3 py-2 text-[11.5px] ${
+            feedback.tone === "ok"
+              ? "border-[#1d4d35] bg-[#071a11] text-[#86efac]"
+              : feedback.tone === "err"
+                ? "border-[#5a1f25] bg-[#1f0b0e] text-[#fca5a5]"
+                : "border-[#2a2a2a] bg-[#101010] text-[#d4d4d4]"
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-current opacity-60 hover:opacity-100 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Guided 2-Step Browser Connect Modal (Zero API / RTMP Jargon!) */}
+      {guidedPlatform && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+          onClick={() => setGuidedPlatform(null)}
+        >
+          <div
+            className="w-full max-w-[440px] rounded-[8px] border border-[#262626] bg-[#0a0a0a] p-5 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#1c1c1c] pb-3">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+                <PlatformIcon platform={guidedPlatform} />
+                Connect {SOCIAL_PLATFORMS[guidedPlatform].name}
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuidedPlatform(null)}
+                className="rounded p-1 text-[#8a8a8a] hover:bg-[#191919] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {/* Step 1 */}
+              <div className="space-y-2 rounded-[6px] border border-[#1e1e1e] bg-[#060606] p-3">
+                <div className="text-[11px] font-semibold text-white">
+                  Step 1 — Sign in on {SOCIAL_PLATFORMS[guidedPlatform].name}
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#949494]">
+                  {SOCIAL_PLATFORMS[guidedPlatform].quickConnectHint}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openUrlInBrowser(SOCIAL_PLATFORMS[guidedPlatform].liveDashboardUrl)}
+                  className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#303030] bg-[#141414] text-[11.5px] font-medium text-white hover:border-[#525252] hover:bg-[#1d1d1d] cursor-pointer"
+                >
+                  Open {SOCIAL_PLATFORMS[guidedPlatform].name} in Browser
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Step 2 */}
+              <div className="space-y-2.5 rounded-[6px] border border-[#1e1e1e] bg-[#060606] p-3">
+                <div className="text-[11px] font-semibold text-white">
+                  Step 2 — Paste your Stream Key once
+                </div>
+                <input
+                  type="text"
+                  value={guidedName}
+                  onChange={e => setGuidedName(e.target.value)}
+                  placeholder={`Channel or Page name (e.g. My ${SOCIAL_PLATFORMS[guidedPlatform].name})`}
+                  className="h-8 w-full rounded-[4px] border border-[#282828] bg-[#000000] px-2.5 text-[11.5px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none"
+                />
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={guidedKey}
+                  onChange={e => setGuidedKey(e.target.value)}
+                  placeholder="Paste your Stream Key here"
+                  className="h-8 w-full rounded-[4px] border border-[#282828] bg-[#000000] px-2.5 text-[11.5px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none"
+                />
+                <p className="text-[10px] text-[#787878]">
+                  Saved securely so next time you only need to press Go Live.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setGuidedPlatform(null)}
+                className="h-8 rounded-[4px] border border-[#282828] bg-[#141414] px-3.5 text-[11.5px] text-[#d4d4d4] hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingGuided || guidedKey.trim().length < 6}
+                onClick={() => void handleSaveGuidedConnection()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#c91522] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+              >
+                {savingGuided ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                Save &amp; Connect
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

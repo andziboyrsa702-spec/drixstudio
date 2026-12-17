@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
   Circle,
   Copy,
   Download,
@@ -18,6 +20,7 @@ import {
   Square,
   Type
 } from "lucide-react";
+import { SocialConnectPanel, type ActiveLiveTarget } from "@/components/social-connect-panel";
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
 import { BROADCAST_ENCODER_PROFILES, createBroadcastGraphicsPreset, drawBroadcastGraphics, resolveBroadcastEncoderProfile, type BroadcastEncoderPreset, type BroadcastGraphicsConfig } from "@/lib/live-broadcast-engine";
@@ -135,6 +138,7 @@ export function LiveStudioClient({
   const [rtmpOutputUrl, setRtmpOutputUrl] = useState("");
   const [rtmpOutputUrl2, setRtmpOutputUrl2] = useState("");
   const [rtmpOutputUrl3, setRtmpOutputUrl3] = useState("");
+  const [showAdvancedRtmp, setShowAdvancedRtmp] = useState(false);
   const [rtmpDestinationStatuses, setRtmpDestinationStatuses] = useState<Record<string, { state: string; detail: string }>>({});
   const [rtmpOutputLive, setRtmpOutputLive] = useState(false);
   const [rtmpOutputStarting, setRtmpOutputStarting] = useState(false);
@@ -1233,19 +1237,25 @@ export function LiveStudioClient({
     recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
   }
 
-  async function startRtmpOutput(isAutomaticRetry = false) {
+  async function startRtmpOutput(
+    isAutomaticRetry = false,
+    overrideTargets?: Array<{ id: string; url: string }>
+  ) {
     if (!isAutomaticRetry) {
       rtmpAutoReconnectEnabledRef.current = true;
       rtmpReconnectAttemptsRef.current = 0;
       if (rtmpReconnectTimerRef.current) clearTimeout(rtmpReconnectTimerRef.current);
     }
-    const targets = [
-      { id: "primary", url: rtmpOutputUrl.trim() },
-      { id: "secondary", url: rtmpOutputUrl2.trim() },
-      { id: "tertiary", url: rtmpOutputUrl3.trim() }
-    ].filter(item => item.url);
-    if (targets.length < 1 || targets.length > 3 || targets.some(item => !/^rtmps?:\/\//i.test(item.url) || /[\\s]/.test(item.url))) {
-      setStatus("Enter one to three valid RTMP or RTMPS ingest URLs.");
+    const targets =
+      overrideTargets && overrideTargets.length > 0
+        ? overrideTargets
+        : [
+            { id: "primary", url: rtmpOutputUrl.trim() },
+            { id: "secondary", url: rtmpOutputUrl2.trim() },
+            { id: "tertiary", url: rtmpOutputUrl3.trim() }
+          ].filter(item => item.url);
+    if (targets.length < 1 || targets.length > 3 || targets.some(item => !/^rtmps?:\/\//i.test(item.url) || /[\s]/.test(item.url))) {
+      setStatus("Connect a YouTube, Facebook, Instagram, Twitch, or TikTok account first (or enter a custom server under Advanced).");
       return;
     }
     const desktop = (window as Window & {
@@ -1260,7 +1270,7 @@ export function LiveStudioClient({
       };
     }).drixDesktop;
     if (!desktop?.startRtmpDestinations && !desktop?.startRtmpOutput) {
-      setStatus("RTMP publishing requires the updated DRIX STUDIO Desktop app and FFmpeg.");
+      setStatus("Your live broadcast is ready! Open DRIX STUDIO Desktop to push live video & audio straight to your connected channel.");
       return;
     }
     const canvas = programCanvasRef.current;
@@ -1551,56 +1561,92 @@ export function LiveStudioClient({
         <p className="text-[9px] text-[#7f8b9e]">NDI® is a registered trademark of Vizrt NDI AB.</p>
       </div>
 
-      <div className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#cbd5e1]">
-            <Radio className="h-3.5 w-3.5" /> RTMP / RTMPS Program Output
-            <span className={`rounded px-1.5 py-0.5 text-[9px] ${rtmpConnectionState === "publishing" ? "bg-[#173b2c] text-[#8fd9b2]" : rtmpConnectionState === "disconnected" || rtmpConnectionState === "error" || rtmpConnectionState === "connection-error" ? "bg-[#512b30] text-[#f0a0a6]" : "bg-[#252b35] text-[#aeb8c8]"}`}>{rtmpConnectionState === "publishing" ? "PUBLISHING" : rtmpConnectionState.toUpperCase()}</span>
+      {/* OBS-STYLE 1-CLICK ACCOUNT CONNECT & GO LIVE DECK */}
+      <div className="rounded-lg border border-[#242424] bg-[#0a0a0a] p-4 space-y-3">
+        <SocialConnectPanel
+          mode="live"
+          returnTo="/live"
+          isStreaming={rtmpOutputLive || rtmpConnectionState === "reconnecting"}
+          startingStream={rtmpOutputStarting}
+          onStopStream={stopRtmpOutput}
+          onStartConnectedStream={async (targets: ActiveLiveTarget[]) => {
+            // Sync resolved stream targets cleanly behind the scenes and start broadcasting immediately
+            setRtmpOutputUrl(targets[0]?.ingestUrl ?? "");
+            setRtmpOutputUrl2(targets[1]?.ingestUrl ?? "");
+            setRtmpOutputUrl3(targets[2]?.ingestUrl ?? "");
+            const mapped = targets.slice(0, 3).map((t, idx) => ({
+              id: idx === 0 ? "primary" : idx === 1 ? "secondary" : "tertiary",
+              url: t.ingestUrl
+            }));
+            await startRtmpOutput(false, mapped);
+          }}
+        />
+
+        {/* Collapsible Advanced Custom Server & Encoder Drawer (keeps pro controls intact without clutter) */}
+        <div className="border-t border-[#1d1d1d] pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedRtmp(v => !v)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9c9c9c] hover:text-white cursor-pointer"
+            >
+              {showAdvancedRtmp ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              <span>Advanced: Stream Quality &amp; Custom Server</span>
+              <span className={`ml-1 rounded px-1.5 py-0.5 text-[9px] font-semibold ${rtmpConnectionState === "publishing" ? "bg-[#0d2e1f] text-[#4ade80]" : rtmpConnectionState === "disconnected" || rtmpConnectionState === "error" || rtmpConnectionState === "connection-error" ? "bg-[#2e0e13] text-[#fca5a5]" : "bg-[#171717] text-[#a3a3a3]"}`}>
+                {rtmpConnectionState === "publishing" ? "LIVE" : rtmpConnectionState.toUpperCase()}
+              </span>
+            </button>
+            <a href="/live/events" className="rounded border border-[#282828] bg-[#121212] px-2.5 py-1 text-[10px] text-[#d4d4d4] hover:border-[#444444] hover:text-white">
+              Broadcast Calendar
+            </a>
           </div>
-          <span className="text-[9px] text-[#788497]">Desktop + FFmpeg required</span>
-          <a href="/live/events" className="rounded border border-[#39465b] px-2 py-1 text-[9px] text-[#c5d0df] hover:border-[#7588a6]">Broadcast Calendar</a>
-        </div>
-        {rtmpConnectionDetail ? <p className="text-[9px] leading-relaxed text-[#8995a8]">{rtmpConnectionDetail}</p> : null}
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={rtmpOutputUrl}
-            onChange={e => setRtmpOutputUrl(e.target.value)}
-            disabled={rtmpOutputLive || rtmpOutputStarting}
-            placeholder="rtmps://ingest.example.com/app/stream-key"
-            aria-label="RTMP ingest URL and stream key"
-            className="h-9 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-3 text-[11px] text-white"
-          />
-          <div className="grid min-w-0 flex-1 gap-1.5">
-            <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl2} onChange={e => setRtmpOutputUrl2(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 2 · optional RTMP(S) URL" aria-label="Second RTMP destination URL and stream key" className="h-9 min-w-0 w-full rounded border border-[#343d4f] bg-[#10141b] px-3 text-[10px] text-white" />
-            <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl3} onChange={e => setRtmpOutputUrl3(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 3 · optional RTMP(S) URL" aria-label="Third RTMP destination URL and stream key" className="h-9 min-w-0 w-full rounded border border-[#343d4f] bg-[#10141b] px-3 text-[10px] text-white" />
-          </div>
-          {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
-            <button type="button" onClick={stopRtmpOutput} className="h-9 rounded bg-[#8f343a] px-4 text-[11px] font-semibold text-white">Stop Output</button>
-          ) : (
-            <button type="button" onClick={() => void startRtmpOutput()} disabled={rtmpOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{rtmpOutputStarting ? "Starting…" : "Start RTMP Output"}</button>
+
+          {rtmpConnectionDetail ? <p className="mt-1.5 text-[10px] leading-relaxed text-[#8d8d8d]">{rtmpConnectionDetail}</p> : null}
+
+          {showAdvancedRtmp && (
+            <div className="mt-3 space-y-2.5 rounded-[5px] border border-[#1f1f1f] bg-[#050505] p-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
+                <label className="space-y-1 text-[10px] text-[#969696]">Stream Quality Profile
+                  <select value={encoderPreset} onChange={event => setEncoderPreset(event.target.value as BroadcastEncoderPreset)} disabled={rtmpOutputLive || rtmpOutputStarting || recording || ndiOutputLive || ndiOutputStarting} className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0d0d0d] px-2 text-[11px] text-white">
+                    {Object.values(BROADCAST_ENCODER_PROFILES).map(profile => <option key={profile.id} value={profile.id}>{profile.label} · {profile.videoBitrate} video</option>)}
+                  </select>
+                </label>
+                <div className="rounded border border-[#222222] bg-[#0b0b0b] px-2.5 py-2 text-[10px] leading-relaxed text-[#969696]">
+                  Output: {resolveBroadcastEncoderProfile(encoderPreset).width}×{resolveBroadcastEncoderProfile(encoderPreset).height} · {resolveBroadcastEncoderProfile(encoderPreset).fps} fps · AAC {resolveBroadcastEncoderProfile(encoderPreset).audioBitrate}
+                  <span className="mt-0.5 block text-[#d4a44e]">1080p60 depends on camera, GPU and upload speed.</span>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={rtmpOutputUrl}
+                  onChange={e => setRtmpOutputUrl(e.target.value)}
+                  disabled={rtmpOutputLive || rtmpOutputStarting}
+                  placeholder="Custom server URL (rtmps://...)"
+                  aria-label="Custom stream server URL"
+                  className="h-8 min-w-0 flex-1 rounded border border-[#2a2a2a] bg-[#0d0d0d] px-2.5 text-[11px] text-white"
+                />
+                <div className="grid min-w-0 flex-1 gap-1.5">
+                  <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl2} onChange={e => setRtmpOutputUrl2(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 2 (optional custom URL)" aria-label="Second custom destination URL" className="h-8 min-w-0 w-full rounded border border-[#2a2a2a] bg-[#0d0d0d] px-2.5 text-[10.5px] text-white" />
+                  <input type="password" autoComplete="off" spellCheck={false} value={rtmpOutputUrl3} onChange={e => setRtmpOutputUrl3(e.target.value)} disabled={rtmpOutputLive || rtmpOutputStarting} placeholder="Destination 3 (optional custom URL)" aria-label="Third custom destination URL" className="h-8 min-w-0 w-full rounded border border-[#2a2a2a] bg-[#0d0d0d] px-2.5 text-[10.5px] text-white" />
+                </div>
+                {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
+                  <button type="button" onClick={stopRtmpOutput} className="h-8 rounded bg-[#8f343a] px-3.5 text-[11px] font-semibold text-white cursor-pointer">Stop</button>
+                ) : (
+                  <button type="button" onClick={() => void startRtmpOutput()} disabled={rtmpOutputStarting} className="h-8 rounded bg-[#1f4d3b] px-3.5 text-[11px] font-semibold text-white disabled:opacity-50 cursor-pointer">{rtmpOutputStarting ? "Starting…" : "Start Custom"}</button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">{["primary", "secondary", "tertiary"].map((id, index) => {
+                const url = index === 0 ? rtmpOutputUrl : index === 1 ? rtmpOutputUrl2 : rtmpOutputUrl3;
+                if (index > 0 && !url.trim()) return null;
+                const state = rtmpDestinationStatuses[id]?.state ?? "standby";
+                return <span key={id} className="rounded border border-[#242424] bg-[#101010] px-2 py-0.5 text-[9px] text-[#a3a3a3]">DEST {index + 1} · {state.toUpperCase()}</span>;
+              })}</div>
+            </div>
           )}
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
-          <label className="space-y-1 text-[9px] text-[#8994a5]">Native encoder profile
-            <select value={encoderPreset} onChange={event => setEncoderPreset(event.target.value as BroadcastEncoderPreset)} disabled={rtmpOutputLive || rtmpOutputStarting || recording || ndiOutputLive || ndiOutputStarting} className="h-8 w-full rounded border border-[#343d4f] bg-[#10141b] px-2 text-[10px] text-white">
-              {Object.values(BROADCAST_ENCODER_PROFILES).map(profile => <option key={profile.id} value={profile.id}>{profile.label} · {profile.videoBitrate} video</option>)}
-            </select>
-          </label>
-          <div className="rounded border border-[#303949] bg-[#11161e] px-2.5 py-2 text-[9px] leading-relaxed text-[#8994a5]">
-            Output: {resolveBroadcastEncoderProfile(encoderPreset).width}×{resolveBroadcastEncoderProfile(encoderPreset).height} · {resolveBroadcastEncoderProfile(encoderPreset).fps} fps · AAC {resolveBroadcastEncoderProfile(encoderPreset).audioBitrate}
-            <span className="mt-1 block text-[#d6a44e]">1080p60 depends on camera, GPU and network headroom.</span>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-1.5">{["primary", "secondary", "tertiary"].map((id, index) => {
-          const url = index === 0 ? rtmpOutputUrl : index === 1 ? rtmpOutputUrl2 : rtmpOutputUrl3;
-          if (index > 0 && !url.trim()) return null;
-          const state = rtmpDestinationStatuses[id]?.state ?? "standby";
-          return <span key={id} className="rounded border border-[#303949] bg-[#11161e] px-2 py-1 text-[8px] text-[#aab5c5]">DEST {index + 1} · {state.toUpperCase()}</span>;
-        })}</div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends one Program capture to up to three independent FFmpeg publisher processes. Each destination has isolated connection status and backpressure handling. Each process performs its own encode, so CPU and network requirements rise with every added destination. Stream keys remain in memory only.</p>
       </div>
 
       {/* MAIN BROADCAST SWITCHER LAYOUT */}

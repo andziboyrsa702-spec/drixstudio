@@ -1246,6 +1246,15 @@ handleTrustedIpc("drix:stop-rtsp-bridge", async () => {
   return { ok: true };
 });
 
+// Secure OBS-style External Browser Launcher (for Google/YouTube/Meta/Twitch/TikTok sign-in)
+handleTrustedIpc("drix:open-external-url", async (_evt, targetUrl) => {
+  if (typeof targetUrl !== "string" || !isSafeExternalUrl(targetUrl)) {
+    return { ok: false, error: "Invalid external URL." };
+  }
+  await shell.openExternal(targetUrl);
+  return { ok: true };
+});
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();

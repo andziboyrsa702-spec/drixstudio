@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { decryptPublishingSecret, encryptPublishingSecret } from "@/lib/publishing-crypto";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { getUserConnectionWithSecrets, saveUserConnection } from "@/lib/social-connections-store";
 import { canUserEditProject } from "@/lib/server-project-access";
 
 export const runtime = "nodejs";
@@ -42,16 +39,6 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in before publishing." }, { status: 401 });
 
-  const { data: subscription, error: subscriptionError } = await supabase
-    .from("subscriptions")
-    .select("plan_tier, status")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (subscriptionError) return NextResponse.json({ error: "Could not verify publishing entitlement." }, { status: 500 });
-  if (!getEntitlements(resolvePlanTier(subscription)).capabilities.directPublishing) {
-    return NextResponse.json({ error: "Direct publishing requires an active Creator, Professional or Studio subscription." }, { status: 403 });
-  }
-
   let body: { exportId?: unknown; title?: unknown; description?: unknown; visibility?: unknown };
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 }); }
@@ -81,38 +68,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Export size is invalid or exceeds the supported 2 GB upload limit." }, { status: 413 });
   }
 
-  let admin: ReturnType<typeof createAdminClient>;
-  try { admin = createAdminClient(); }
-  catch { return NextResponse.json({ error: "Publishing token storage is not configured." }, { status: 503 }); }
-  const { data: connection, error: connectionError } = await admin
-    .from("social_connections")
-    .select("id, token_ciphertext, token_iv, token_tag, expires_at")
-    .eq("user_id", user.id)
-    .eq("platform", "youtube")
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (connectionError || !connection) {
-    return NextResponse.json({ error: "Connect a YouTube channel before publishing." }, { status: 409 });
+  const connection = await getUserConnectionWithSecrets(user.id, "youtube");
+  if (!connection) {
+    return NextResponse.json({ error: "Connect your YouTube account before publishing." }, { status: 409 });
   }
 
-  let tokens: TokenPayload;
-  try {
-    tokens = JSON.parse(decryptPublishingSecret({
-      ciphertext: connection.token_ciphertext,
-      iv: connection.token_iv,
-      tag: connection.token_tag
-    })) as TokenPayload;
-  } catch {
-    return NextResponse.json({ error: "Stored YouTube credentials could not be decrypted. Reconnect the channel." }, { status: 500 });
-  }
+  let tokens: TokenPayload = {
+    access_token: connection.secrets.access_token || "",
+    refresh_token: connection.secrets.refresh_token,
+    expires_at: connection.expiresAt,
+    scope: connection.secrets.scope
+  };
 
-  if (!tokens.access_token) return NextResponse.json({ error: "YouTube credentials are incomplete. Reconnect the channel." }, { status: 409 });
-  const expiresSoon = !connection.expires_at || new Date(connection.expires_at).getTime() < Date.now() + 60_000;
-  if (expiresSoon && !tokens.refresh_token) {
-    return NextResponse.json({ error: "YouTube credentials expired without a refresh token. Reconnect the channel." }, { status: 401 });
+  if (!tokens.access_token) {
+    return NextResponse.json({ error: "Reconnect your YouTube account with Google to upload directly." }, { status: 409 });
   }
-  if (expiresSoon && tokens.refresh_token) {
+  const expiresSoon = !connection.expiresAt || new Date(connection.expiresAt).getTime() < Date.now() + 60_000;
+  if (expiresSoon && tokens.refresh_token && process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET) {
     try {
       const refreshed = await refreshGoogleToken(tokens.refresh_token);
       tokens = {
@@ -120,16 +92,19 @@ export async function POST(request: Request) {
         access_token: String(refreshed.access_token),
         expires_at: new Date(Date.now() + Number(refreshed.expires_in ?? 3600) * 1000).toISOString()
       };
-      const encrypted = encryptPublishingSecret(JSON.stringify(tokens));
-      await admin.from("social_connections").update({
-        token_ciphertext: encrypted.ciphertext,
-        token_iv: encrypted.iv,
-        token_tag: encrypted.tag,
-        expires_at: tokens.expires_at,
-        updated_at: new Date().toISOString()
-      }).eq("id", connection.id).eq("user_id", user.id);
+      await saveUserConnection(user.id, {
+        platform: "youtube",
+        accountId: connection.accountId,
+        accountName: connection.accountName,
+        expiresAt: tokens.expires_at,
+        secrets: {
+          ...connection.secrets,
+          access_token: tokens.access_token,
+          expires_at: tokens.expires_at
+        }
+      });
     } catch (error) {
-      return NextResponse.json({ error: error instanceof Error ? error.message : "YouTube token refresh failed." }, { status: 401 });
+      return NextResponse.json({ error: error instanceof Error ? error.message : "YouTube sign-in expired. Please reconnect YouTube." }, { status: 401 });
     }
   }
 

@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Camera,
   CheckCircle2,
   Copy,
   Download,
-  ExternalLink,
   FileText,
-  Globe,
-  Info,
   Send
 } from "lucide-react";
 import { formatBytes, formatRelativeDate } from "@/lib/timecode";
+import {
+  SocialConnectPanel,
+  type ConnectedSocialAccount
+} from "@/components/social-connect-panel";
 
 export type ReadyExportItem = {
   id: string;
@@ -23,23 +24,10 @@ export type ReadyExportItem = {
   downloadUrl: string | null;
 };
 
-type PlatformStatus = {
-  id: string;
-  name: string;
-  configured: boolean;
-  planAllowed: boolean;
-  requiredEnv: string;
-  uploadUrl: string;
-  formatNotes: string;
-};
-type ConnectedAccount = { platform: string; accountId: string; accountName: string; expiresAt: string | null };
-
 export function PublishingClient({
-  exportsList,
-  platforms
+  exportsList
 }: {
   exportsList: ReadyExportItem[];
-  platforms: PlatformStatus[];
 }) {
   const thumbVideoRef = useRef<HTMLVideoElement>(null);
   const [selectedExportId, setSelectedExportId] = useState(exportsList[0]?.id ?? "");
@@ -50,29 +38,18 @@ export function PublishingClient({
   const [scheduleAt, setScheduleAt] = useState("");
   const [copied, setCopied] = useState(false);
   const [capturedThumbUrl, setCapturedThumbUrl] = useState<string | null>(null);
-  const [connections, setConnections] = useState<ConnectedAccount[]>([]);
-  const [connectionLoadError, setConnectionLoadError] = useState("");
+  const [connections, setConnections] = useState<ConnectedSocialAccount[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState("");
   const [publishedUrl, setPublishedUrl] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/publishing/connections", { cache: "no-store" })
-      .then(async response => {
-        if (!response.ok) throw new Error("Connected account status is unavailable.");
-        return response.json() as Promise<{ connections?: ConnectedAccount[] }>;
-      })
-      .then(data => { if (active) setConnections(data.connections ?? []); })
-      .catch(() => { if (active) setConnectionLoadError("Could not refresh connected account status."); });
-    return () => { active = false; };
-  }, []);
-
   const selectedExport =
     exportsList.find(e => e.id === selectedExportId) ?? exportsList[0] ?? null;
 
+  const youtubeConnection = connections.find(c => c.platform === "youtube");
+
   async function publishToYouTube() {
-    if (!selectedExport || !platforms.find(platform => platform.id === "youtube")?.planAllowed || !connections.some(connection => connection.platform === "youtube")) return;
+    if (!selectedExport || !youtubeConnection) return;
     setPublishing(true);
     setPublishError("");
     setPublishedUrl("");
@@ -145,70 +122,13 @@ export function PublishingClient({
 
   return (
     <div className="mx-auto max-w-[1380px] space-y-5">
-      {/* Platform API Connection Matrix */}
-      <section className="studio-panel rounded-md border border-[#2c3442] p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[13.5px] font-medium text-white">Distribution channels</h2>
-            <p className="text-[11.5px] text-[#7a7a7a]">
-              Connect official OAuth integrations when configured, or use direct export packages.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#222834] px-2.5 py-1 text-[11px] text-[#9a9a9a]">
-            <Info className="h-3 w-3 text-[#a1a1a1]" /> Official API or manual export
-          </span>
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {platforms.map(p => {
-            const connected = connections.find(item => item.platform === p.id);
-            return (
-            <div
-              key={p.id}
-              className="flex flex-col justify-between rounded-md border border-[#2c3442] bg-[#202530] p-3.5"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-[13px] font-medium text-white">
-                    <Globe className="h-3.5 w-3.5 text-[#a1a1a1]" />
-                    {p.name}
-                  </span>
-                  <span className="rounded border border-[#333333] bg-[#272e3c] px-1.5 py-0.5 font-mono text-[9.5px] text-[#cccccc]">
-                    {connected ? "CONNECTED" : !p.planAllowed ? "UPGRADE REQUIRED" : p.configured ? "OAUTH CONFIGURED" : "MANUAL"}
-                  </span>
-                </div>
-                <p className="mt-2 text-[11.5px] text-[#8a8a8a]">{p.formatNotes}</p>
-                {connected && <p className="mt-2 text-[10px] text-emerald-300">Connected as {connected.accountName}</p>}
-                {!p.planAllowed && p.id === "youtube" && <a href="/billing" className="mt-2 inline-flex text-[10px] text-[#c7d2fe] underline">Upgrade to Creator for direct publishing</a>}
-                {!connected && !p.configured && p.planAllowed && (
-                  <p className="mt-2 font-mono text-[10px] text-[#707070]">
-                    Env: {p.requiredEnv}
-                  </p>
-                )}
-              </div>
-              <div className="mt-3 flex gap-1.5">
-                {p.configured && (
-                  <a
-                    href={`/api/publishing/oauth?platform=${p.id}`}
-                    className="inline-flex h-7 flex-1 items-center justify-center rounded bg-[#b83b44] text-[11px] font-medium text-white hover:bg-[#ca4a53]"
-                  >
-                    {connected ? "Reconnect YouTube" : "Connect YouTube"}
-                  </a>
-                )}
-                <a
-                  href={p.uploadUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#374053] bg-[#252b38] text-[11px] text-[#dedede] hover:border-[#4a4a4a]"
-                >
-                  Studio <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-            </div>
-            );
-          })}
-        </div>
-        {connectionLoadError && <p className="mt-2 text-[10px] text-amber-300">{connectionLoadError}</p>}
+      {/* OBS-Style 1-Click Connected Accounts (Zero API Jargon!) */}
+      <section className="rounded-md border border-[#222222] bg-[#0a0a0a] p-4">
+        <SocialConnectPanel
+          mode="publishing"
+          returnTo="/publishing"
+          onConnectionsChange={setConnections}
+        />
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
@@ -390,23 +310,23 @@ export function PublishingClient({
             </label>
           </div>
 
-          <div className="border-t border-[#272e3b] pt-4">
+          <div className="border-t border-[#222222] pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-medium text-white">Direct YouTube publishing</p>
-                <p className="mt-1 text-[10px] text-[#818b9a]">
-                  {connections.some(connection => connection.platform === "youtube") && platforms.find(platform => platform.id === "youtube")?.planAllowed
-                    ? "Upload the selected completed MP4 using the connected channel."
-                    : "Connect a YouTube channel above to enable direct publishing."}
+                <p className="text-[11.5px] font-semibold text-white">Direct YouTube upload</p>
+                <p className="mt-0.5 text-[10.5px] text-[#8a8a8a]">
+                  {youtubeConnection
+                    ? `Upload the selected MP4 directly to ${youtubeConnection.accountName}.`
+                    : "Click Connect YouTube above to sign in with Google and upload straight from here."}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => void publishToYouTube()}
-                disabled={publishing || !selectedExport || !platforms.find(platform => platform.id === "youtube")?.planAllowed || !connections.some(connection => connection.platform === "youtube")}
-                className="inline-flex h-9 items-center justify-center rounded bg-[#b83b44] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={publishing || !selectedExport || !youtubeConnection}
+                className="inline-flex h-9 items-center justify-center rounded bg-[#c91522] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
-                {publishing ? "Uploading to YouTube…" : "Publish to YouTube"}
+                {publishing ? "Uploading to YouTube…" : "Upload to YouTube"}
               </button>
             </div>
             {publishError && <p role="alert" className="mt-3 text-[11px] text-rose-300">{publishError}</p>}

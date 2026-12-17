@@ -89,6 +89,20 @@ import {
 import { COLOR_PRESETS, DEFAULT_COLOR_GRADE, DEFAULT_COLOR_WHEELS, evaluateSpeedCurve } from "../types.js";
 import { buildMediaCacheKey, selectPrefetchAssetOrder } from "../drix-media-cache.js";
 import { DRIX_FONTS } from "../drix-fonts-textures.js";
+import {
+  SOCIAL_PLATFORM_LIST,
+  buildPlatformIngestUrl,
+  isSocialPlatformId,
+  sanitizeReturnPath
+} from "../social-platforms.js";
+import {
+  createOAuthConnectTicket,
+  deleteUserConnection,
+  getUserConnectionWithSecrets,
+  listUserConnections,
+  saveUserConnection,
+  verifyOAuthConnectTicket
+} from "../social-connections-store.js";
 
 test("DRIX catalogs ship full transitions, animations, effects, filters, masks, stickers, SFX and voice presets", () => {
   assert.ok(DRIX_TRANSITIONS.length >= 30);
@@ -836,4 +850,67 @@ test("204 multi-format DRIX caption templates span 12 layouts, 10 categories, st
   const est = estimateCaptionWordTimings("A extraordinary", 0, 2.0);
   assert.equal(est.length, 2);
   assert.ok(est[1].end - est[1].start > (est[0].end - est[0].start) * 3);
+});
+
+test("OBS-style social platform connect, signed external-browser OAuth tickets, and encrypted local vault work cleanly", async () => {
+  assert.equal(SOCIAL_PLATFORM_LIST.length, 5);
+  assert.equal(isSocialPlatformId("youtube"), true);
+  assert.equal(isSocialPlatformId("facebook"), true);
+  assert.equal(isSocialPlatformId("instagram"), true);
+  assert.equal(isSocialPlatformId("twitch"), true);
+  assert.equal(isSocialPlatformId("tiktok"), true);
+  assert.equal(isSocialPlatformId("unknown"), false);
+
+  // Ingest URL resolution hides RTMP server complexity from users
+  assert.equal(
+    buildPlatformIngestUrl("youtube", "abcd-1234-efgh"),
+    "rtmps://a.rtmps.youtube.com/live2/abcd-1234-efgh"
+  );
+  assert.equal(
+    buildPlatformIngestUrl("instagram", "ig-key-9999"),
+    "rtmps://live-upload.instagram.com:443/rtmp/ig-key-9999"
+  );
+  assert.equal(
+    buildPlatformIngestUrl("facebook", "rtmps://custom.example/live/key"),
+    "rtmps://custom.example/live/key"
+  );
+
+  // Open-redirect guard on OAuth return paths
+  assert.equal(sanitizeReturnPath("/live"), "/live");
+  assert.equal(sanitizeReturnPath("/publishing"), "/publishing");
+  assert.equal(sanitizeReturnPath("//evil.example/steal"), "/live");
+  assert.equal(sanitizeReturnPath("https://evil.example"), "/live");
+
+  // Signed external-browser OAuth tickets verify & reject tampering
+  const ticket = createOAuthConnectTicket("user-obs-test", "youtube", "/live", 300);
+  const verified = verifyOAuthConnectTicket(ticket);
+  assert.ok(verified);
+  assert.equal(verified?.userId, "user-obs-test");
+  assert.equal(verified?.platform, "youtube");
+  assert.equal(verified?.returnTo, "/live");
+  assert.equal(verifyOAuthConnectTicket(`${ticket}tampered`), null);
+
+  // Encrypted local vault round-trips secrets without leaking tokens into public metadata
+  const testUser = `drix-test-vault-${Date.now()}`;
+  const pub = await saveUserConnection(testUser, {
+    platform: "instagram",
+    accountId: "ig-test-1",
+    accountName: "@drixstudio",
+    secrets: { stream_key: "secret-stream-key-1234", auth_method: "stream-key" }
+  });
+  assert.equal(pub.platform, "instagram");
+  assert.equal(pub.accountName, "@drixstudio");
+  assert.equal(pub.liveReady, true);
+  assert.equal("secrets" in pub, false);
+
+  const listed = await listUserConnections(testUser);
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].accountName, "@drixstudio");
+
+  const full = await getUserConnectionWithSecrets(testUser, "instagram");
+  assert.equal(full?.secrets.stream_key, "secret-stream-key-1234");
+
+  await deleteUserConnection(testUser, "instagram");
+  const afterDelete = await listUserConnections(testUser);
+  assert.equal(afterDelete.length, 0);
 });
