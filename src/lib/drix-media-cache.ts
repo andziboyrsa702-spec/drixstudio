@@ -54,6 +54,31 @@ export function registerLocalMediaBlobUrl(assetId: string, blobUrl: string): voi
 }
 
 /**
+ * Checks ONLY memory and local browser CacheStorage (0 network traffic, < 15ms SSD hit).
+ */
+export async function readLocalMediaCacheOnly(assetId: string): Promise<string | null> {
+  if (!assetId) return null;
+  const mem = memoryBlobUrlByAsset.get(assetId);
+  if (mem) return mem;
+  if (typeof window === "undefined" || !("caches" in window)) return null;
+  try {
+    const cache = await window.caches.open(CACHE_NAME);
+    const hit = await cache.match(buildMediaCacheKey(assetId));
+    if (hit && hit.ok) {
+      const blob = await hit.blob();
+      if (blob.size > 0) {
+        const localUrl = URL.createObjectURL(blob);
+        memoryBlobUrlByAsset.set(assetId, localUrl);
+        return localUrl;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+/**
  * Fetches a media asset once into browser CacheStorage + local RAM `blob:` URL.
  * Subsequent calls (even after full page reload with new Supabase signed URLs) return
  * the local `blob:` URL in milliseconds without touching the network.

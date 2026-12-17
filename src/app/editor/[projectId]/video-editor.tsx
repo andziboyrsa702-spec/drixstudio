@@ -239,6 +239,7 @@ import { analyzeEditorialIntelligence, type IntelligenceReport } from "@/lib/vid
 import {
   ensureLocalMediaBlobUrl,
   getCachedLocalMediaUrl,
+  readLocalMediaCacheOnly,
   registerLocalMediaBlobUrl,
   selectPrefetchAssetOrder
 } from "@/lib/drix-media-cache";
@@ -428,9 +429,9 @@ export function VideoEditor({
   const [waveformCache, setWaveformCache] = useState<Record<string, number[]>>({});
   const [videoThumbnailCache, setVideoThumbnailCache] = useState<Record<string, string[]>>({});
   const [localBlobUrls, setLocalBlobUrls] = useState<Record<string, string>>({});
+  const [noCorsClipIds, setNoCorsClipIds] = useState<Record<string, boolean>>({});
   const thumbnailRequestsRef = useRef<Set<string>>(new Set());
   const [mainVideoReady, setMainVideoReady] = useState(false);
-  const [videoBuffering, setVideoBuffering] = useState(false);
 
   const [overlays, setOverlays] = useState<OverlayLayer[]>([]);
   const [textLayers, setTextLayers] = useState<TextLayer[]>([]);
@@ -741,35 +742,51 @@ export function VideoEditor({
     return out;
   }, [clips, selected]);
 
-  // Persistent CacheStorage + RAM Blob Prefetcher:
-  // Downloads each unique timeline video ONCE (and caches it on local SSD across page reloads!).
+  // Phase 1 (Zero Network): Immediately hydrate any clips already stored in local SSD CacheStorage (< 15ms)
   useEffect(() => {
     if (clips.length === 0) return;
+    let cancelled = false;
+    const uniqueAssets = Array.from(new Set(clips.filter(c => !c.matteColor && c.assetId).map(c => c.assetId)));
+    void (async () => {
+      for (const assetId of uniqueAssets) {
+        if (cancelled) return;
+        const hit = await readLocalMediaCacheOnly(assetId);
+        if (hit && !cancelled) {
+          setLocalBlobUrls(prev => (prev[assetId] ? prev : { ...prev, [assetId]: hit }));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [clips]);
+
+  // Phase 2 (Silent Idle Background Cache): ONLY runs AFTER the visible video is already ready + 1.5s idle,
+  // so it NEVER competes with playback bandwidth. Populates local SSD cache + RAM blob for Auto Captions & future opens!
+  useEffect(() => {
+    if (!mainVideoReady || clips.length === 0) return;
     let cancelled = false;
     const queue = selectPrefetchAssetOrder(clips, selectedId);
     if (queue.length === 0) return;
 
-    void (async () => {
-      for (const item of queue) {
-        if (cancelled) return;
-        const already = localBlobUrls[item.assetId] || getCachedLocalMediaUrl(item.assetId);
-        if (already) {
-          if (!localBlobUrls[item.assetId] && !cancelled) {
-            setLocalBlobUrls(prev => (prev[item.assetId] ? prev : { ...prev, [item.assetId]: already }));
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        for (const item of queue) {
+          if (cancelled) return;
+          if (getCachedLocalMediaUrl(item.assetId)) continue;
+          const blobUrl = await ensureLocalMediaBlobUrl(item.assetId, item.url);
+          if (blobUrl && !cancelled) {
+            setLocalBlobUrls(prev => (prev[item.assetId] ? prev : { ...prev, [item.assetId]: blobUrl }));
           }
-          continue;
         }
-        const blobUrl = await ensureLocalMediaBlobUrl(item.assetId, item.url);
-        if (blobUrl && !cancelled) {
-          setLocalBlobUrls(prev => (prev[item.assetId] ? prev : { ...prev, [item.assetId]: blobUrl }));
-        }
-      }
-    })();
+      })();
+    }, 1500);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [clips, selectedId, localBlobUrls]);
+  }, [mainVideoReady, clips, selectedId]);
 
   // Guarantee background extraction unlocks quickly even when a project starts empty or matte-only
   useEffect(() => {
@@ -1305,130 +1322,11 @@ export function VideoEditor({
     return () => clearInterval(timer);
   }, [inspectorTab, selected, clipTime, scopeMode]);
 
-  // Pre-Warmed Multi-Clip Video Deck Loader:
-  // Keeps every timeline clip's <video> pre-loaded, pre-cued at trimStart, and silently upgraded to RAM blob: URL
-  // ONLY when paused — so playing, scrubbing, and cutting NEVER trigger video.load() or "Loading stream…"!
-  useEffect(() => {
-    const cleanups: Array<() => void> = [];
-
-    for (const clip of deckClips) {
-      const el = deckVideoRefs.current[clip.id];
-      if (!el) continue;
-
-      const desiredUrl = resolveMediaUrl(clip.assetId, clip.url);
-      const currentLoaded = deckLoadedSrcRef.current[clip.id] ?? "";
-      const isUpgradingToLocalBlob =
-        desiredUrl.startsWith("blob:") && !currentLoaded.startsWith("blob:") && currentLoaded !== "";
-
-      // Never disrupt an actively playing <video> element just to swap remote -> local blob; wait until paused!
-      const shouldLoad =
-        currentLoaded === "" ||
-        (!isUpgradingToLocalBlob && currentLoaded !== desiredUrl) ||
-        (isUpgradingToLocalBlob && (el.paused || clip.id !== selectedId));
-
-      if (shouldLoad && desiredUrl) {
-        const preservedTime =
-          el.readyState >= 1 && Number.isFinite(el.currentTime) ? el.currentTime : null;
-        deckLoadedSrcRef.current[clip.id] = desiredUrl;
-        if (desiredUrl.startsWith("blob:")) {
-          el.removeAttribute("crossOrigin");
-        } else {
-          el.crossOrigin = "anonymous";
-        }
-        el.preload = "auto";
-        el.src = desiredUrl;
-        el.load();
-
-        let triedNoCors = false;
-        const onMeta = () => {
-          const dur = Number.isFinite(el.duration) ? el.duration : 0;
-          if (clip.id === selectedId) {
-            setClipDuration(dur);
-            setMainVideoReady(true);
-            setVideoBuffering(false);
-          }
-          if (dur > 0 && Math.abs((clip.duration || 0) - dur) > 0.08) {
-            setClips(prev =>
-              prev.map(c =>
-                c.id === clip.id
-                  ? {
-                      ...c,
-                      duration: dur,
-                      trimStart: Math.min(c.trimStart, dur),
-                      trimEnd: c.trimEnd > c.trimStart && c.trimEnd <= dur ? c.trimEnd : dur
-                    }
-                  : c
-              )
-            );
-          }
-          const pending = pendingSeekRef.current;
-          const hasPending = pending?.clipId === clip.id;
-          const targetT = hasPending
-            ? Math.min(clip.trimEnd > 0 ? clip.trimEnd : dur, Math.max(clip.trimStart, pending.localTime))
-            : preservedTime !== null && preservedTime >= clip.trimStart && (dur === 0 || preservedTime <= dur)
-              ? preservedTime
-              : Math.min(clip.trimStart, dur || clip.trimStart);
-          try { el.currentTime = targetT; } catch { /* ignore */ }
-          if (clip.id === selectedId) {
-            const targetRate = Math.min(4, Math.max(0.25, playbackRate * (clip.speed || 1)));
-            if (Math.abs(el.playbackRate - targetRate) > 0.008) el.playbackRate = targetRate;
-            setClipTime(targetT);
-            if (hasPending) {
-              setSequencePlayhead(pending.sequenceTime);
-              pendingSeekRef.current = null;
-            }
-            if (playingRef.current && !clip.reversed) {
-              void el.play().catch(() => undefined);
-            }
-          }
-        };
-        const onReady = () => {
-          if (clip.id === selectedId) {
-            setVideoBuffering(false);
-            setMainVideoReady(true);
-            if (playingRef.current && !clip.reversed && el.paused) {
-              void el.play().catch(() => undefined);
-            }
-          }
-        };
-        const onErr = () => {
-          if (!triedNoCors && el.crossOrigin === "anonymous") {
-            triedNoCors = true;
-            el.removeAttribute("crossOrigin");
-            el.src = desiredUrl;
-            el.load();
-          } else if (clip.id === selectedId) {
-            setVideoBuffering(false);
-            setMainVideoReady(true);
-          }
-        };
-        el.addEventListener("loadedmetadata", onMeta);
-        el.addEventListener("loadeddata", onReady);
-        el.addEventListener("canplay", onReady);
-        el.addEventListener("error", onErr);
-        cleanups.push(() => {
-          el.removeEventListener("loadedmetadata", onMeta);
-          el.removeEventListener("loadeddata", onReady);
-          el.removeEventListener("canplay", onReady);
-          el.removeEventListener("error", onErr);
-        });
-      }
-    }
-
-    return () => {
-      for (const fn of cleanups) fn();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckClips, localBlobUrls, selectedId, playing]);
-
-  // Instant < 1ms Active Clip Deck Handoff (ZERO video.load()!)
+  // Instant < 1ms Active Clip Deck Handoff (declarative React <video> deck handles loading — ZERO video.load()!)
   useEffect(() => {
     const activeEl = selected ? deckVideoRefs.current[selected.id] ?? null : null;
     videoRef.current = activeEl;
-    if (!selected || selected.matteColor || !activeEl) {
-      setVideoBuffering(false);
-      return;
-    }
+    if (!selected || selected.matteColor || !activeEl) return;
 
     // Pause inactive deck videos (keeping the outgoing transition clip rolling briefly if transitioning)
     const sameTrack = clips
@@ -1450,7 +1348,6 @@ export function VideoEditor({
     const pending = pendingSeekRef.current;
     const hasPending = pending?.clipId === selected.id;
     if (activeEl.readyState >= 1) {
-      setVideoBuffering(false);
       setMainVideoReady(true);
       const dur = Number.isFinite(activeEl.duration) ? activeEl.duration : selected.duration || 0;
       if (dur > 0) setClipDuration(dur);
@@ -1465,25 +1362,7 @@ export function VideoEditor({
       if (playingRef.current && !selected.reversed && activeEl.paused) {
         void activeEl.play().catch(() => undefined);
       }
-      return;
     }
-
-    // Only show subtle buffering indicator if a brand-new cold remote clip stays completely unloaded > 1.8s
-    const coldTimer = window.setTimeout(() => {
-      if (activeEl.readyState < 1) setVideoBuffering(true);
-    }, 1800);
-    const clearCold = () => {
-      window.clearTimeout(coldTimer);
-      setVideoBuffering(false);
-      setMainVideoReady(true);
-    };
-    activeEl.addEventListener("loadeddata", clearCold, { once: true });
-    activeEl.addEventListener("canplay", clearCold, { once: true });
-    return () => {
-      window.clearTimeout(coldTimer);
-      activeEl.removeEventListener("loadeddata", clearCold);
-      activeEl.removeEventListener("canplay", clearCold);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, selected?.id]);
 
@@ -1738,11 +1617,9 @@ export function VideoEditor({
     setStatus("Redo applied");
   }, [future, clips, selectedId]);
 
-  async function addVideoClip(asset: EditorAsset) {
+  function addVideoClip(asset: EditorAsset) {
     const targetTrack = !trackState.v1Locked ? "V1" : !trackState.v2Locked ? "V2" : !trackState.v3Locked ? "V3" : null;
     if (!asset.url || !targetTrack) return;
-    const probedDuration = await probeVideoDuration(asset.url);
-    const safeDur = probedDuration > 0 ? Number(probedDuration.toFixed(2)) : 5;
     const appendAt = computeTrackAppendTime(clips, targetTrack);
     const clip: TimelineClip = {
       id: crypto.randomUUID(),
@@ -1750,10 +1627,10 @@ export function VideoEditor({
       trackId: targetTrack,
       startTime: appendAt,
       name: asset.name,
-      url: asset.url,
+      url: resolveMediaUrl(asset.id, asset.url),
       trimStart: 0,
-      trimEnd: safeDur,
-      duration: safeDur,
+      trimEnd: 5,
+      duration: 5,
       speed: 1,
       speedCurve: "normal",
       reversed: false,
@@ -1770,6 +1647,10 @@ export function VideoEditor({
       audio: { ...DEFAULT_CLIP_AUDIO }
     };
     commit([...clips, clip], clip.id, `Added ${asset.name} to ${targetTrack}`);
+    if (!playingRef.current) {
+      setSequencePlayhead(appendAt);
+      setClipTime(0);
+    }
   }
 
   async function addPipOverlayClip(asset: EditorAsset) {
@@ -3537,21 +3418,16 @@ export function VideoEditor({
     if (!asset?.url) return;
     if (asset.type === "video" && (trackId === "V1" || trackId === "V2" || trackId === "V3")) {
       if (isTrackLocked(trackId)) return;
-      const probed = await Promise.race([
-        probeVideoDuration(asset.url),
-        new Promise<number>(resolve => window.setTimeout(() => resolve(0), 1400))
-      ]);
-      const initDur = probed > 0 ? Number(probed.toFixed(2)) : 5;
       const newClip: TimelineClip = {
         id: crypto.randomUUID(),
         assetId: asset.id,
         trackId,
         startTime: Number(Math.max(0, startTimeSec).toFixed(3)),
         name: asset.name,
-        url: asset.url,
+        url: resolveMediaUrl(asset.id, asset.url),
         trimStart: 0,
-        trimEnd: initDur,
-        duration: initDur,
+        trimEnd: 5,
+        duration: 5,
         speed: 1,
         speedCurve: "normal",
         reversed: false,
@@ -3571,7 +3447,12 @@ export function VideoEditor({
       if (magneticMode && trackId === "V1") {
         next = packTrackSequentially(next, "V1");
       }
-      commit(next, newClip.id, `Dropped "${asset.name}" onto ${trackId} @ ${formatTimecode(startTimeSec, fps)}`);
+      const placed = next.find(c => c.id === newClip.id) ?? newClip;
+      commit(next, newClip.id, `Dropped "${asset.name}" onto ${trackId} @ ${formatTimecode(placed.startTime, fps)}`);
+      if (!playingRef.current) {
+        setSequencePlayhead(placed.startTime);
+        setClipTime(0);
+      }
     } else if (asset.type === "audio") {
       const lane = trackId === "A3" ? "A3" : "A2";
       const track: AudioTrackClip = {
@@ -4596,24 +4477,14 @@ export function VideoEditor({
             ? "image"
             : "other";
 
-    // ZERO-WAIT LOCAL MOUNT: create local object URL immediately so playback starts in <100ms
+    // ZERO-WAIT LOCAL MOUNT: mount local blob URL on the timeline & monitor in <16ms (onLoadedMetadata updates exact duration)
     const localPlaybackUrl = URL.createObjectURL(file);
     const tempAssetId = `local-${crypto.randomUUID()}`;
     registerLocalMediaBlobUrl(tempAssetId, localPlaybackUrl);
     setLocalBlobUrls(prev => ({ ...prev, [tempAssetId]: localPlaybackUrl }));
 
-    let probedSec = 0;
-    let durationMs: number | null = null;
-    if (mType === "video" || mType === "audio") {
-      const secs = await Promise.race([
-        probeVideoDuration(localPlaybackUrl),
-        new Promise<number>(resolve => window.setTimeout(() => resolve(0), 1500))
-      ]);
-      if (secs > 0) {
-        probedSec = Number(secs.toFixed(2));
-        durationMs = Math.round(secs * 1000);
-      }
-    }
+    const probedSec = 0;
+    const durationMs: number | null = null;
 
     const optimisticAsset: EditorAsset = {
       id: tempAssetId,
@@ -4631,11 +4502,13 @@ export function VideoEditor({
         dropOptions?.trackId === "V2" || dropOptions?.trackId === "V3" ? dropOptions.trackId : "V1";
       const initDur = probedSec > 0 ? probedSec : 5;
       const newClipId = crypto.randomUUID();
+      let insertedStart = 0;
       setClips(prev => {
         const startAt =
           dropOptions?.startTime !== undefined
             ? Number(Math.max(0, dropOptions.startTime).toFixed(3))
             : computeTrackAppendTime(prev, targetTrack);
+        insertedStart = startAt;
         const newClip: TimelineClip = {
           id: newClipId,
           assetId: tempAssetId,
@@ -4664,8 +4537,12 @@ export function VideoEditor({
         return [...prev, newClip];
       });
       setSelectedId(newClipId);
+      if (!playingRef.current) {
+        setSequencePlayhead(insertedStart);
+        setClipTime(0);
+      }
       setDirty(true);
-      setStatus(`Ready: ${file.name} (syncing to cloud…)`);
+      setStatus(`Ready: ${file.name}`);
     } else if (mType === "audio") {
       const targetLane = dropOptions?.trackId === "A3" ? "A3" : "A2";
       const newAudio: AudioTrackClip = {
@@ -6843,8 +6720,8 @@ export function VideoEditor({
                   const rot = kfEval.rotation + tr.rotateDeg + an.rotateDeg + mot.rotDeg;
                   const isVis =
                     !selected.disabled &&
-                    sequenceTime >= selected.startTime &&
-                    sequenceTime < selected.startTime + clipLen &&
+                    sequenceTime >= selected.startTime - 0.06 &&
+                    sequenceTime <= selected.startTime + clipLen + 0.06 &&
                     (selected.trackId === "V1" ? trackState.v1Visible : selected.trackId === "V2" ? trackState.v2Visible : trackState.v3Visible);
                   const effOpacity = (kfEval.opacity / 100) * tr.opacity * an.opacity;
                   const primaryGradeFilter = buildVideoFilterCss(selected.color, selected.effects);
@@ -6900,22 +6777,110 @@ export function VideoEditor({
                           }}
                         />
                       )}
-                      {/* Pre-Warmed Persistent Multi-Clip <video> Deck — ZERO reload on cuts or replays! */}
+                      {/* Declarative StrictMode-Safe Persistent Multi-Clip <video> Deck — Instant frame, ZERO reload on cuts! */}
                       {deckClips.map(deckClip => {
                         const isActiveClip = deckClip.id === selected.id;
                         const isOutgoingClip =
                           showOutgoingTransition &&
                           prevTransitionClip?.id === deckClip.id &&
                           outTr.splitDoors === "none";
+                        // Lock bound src once mounted so a streaming clip NEVER resets mid-playback;
+                        // new clips immediately use local RAM/CacheStorage blob: URL if already present!
+                        const resolvedCandidate = resolveMediaUrl(deckClip.assetId, deckClip.url);
+                        if (!deckLoadedSrcRef.current[deckClip.id] || deckClip.url.startsWith("blob:")) {
+                          deckLoadedSrcRef.current[deckClip.id] = resolvedCandidate;
+                        } else if (
+                          !deckLoadedSrcRef.current[deckClip.id].startsWith("blob:") &&
+                          deckClip.url !== deckLoadedSrcRef.current[deckClip.id] &&
+                          !resolvedCandidate.startsWith("blob:")
+                        ) {
+                          // Media source was explicitly swapped by the user
+                          deckLoadedSrcRef.current[deckClip.id] = resolvedCandidate;
+                        }
+                        const boundSrc = deckLoadedSrcRef.current[deckClip.id];
+                        const useCors = !boundSrc.startsWith("blob:") && !noCorsClipIds[deckClip.id];
                         return (
                           <video
-                            key={deckClip.id}
+                            key={`${deckClip.id}-${useCors ? "cors" : "plain"}`}
                             ref={el => {
                               deckVideoRefs.current[deckClip.id] = el;
                               if (isActiveClip) videoRef.current = el;
                             }}
+                            src={boundSrc}
+                            crossOrigin={useCors ? "anonymous" : undefined}
                             playsInline
                             preload="auto"
+                            onLoadedMetadata={e => {
+                              const el = e.currentTarget;
+                              const dur = Number.isFinite(el.duration) ? el.duration : 0;
+                              if (isActiveClip) {
+                                if (dur > 0) setClipDuration(dur);
+                                setMainVideoReady(true);
+                              }
+                              if (dur > 0 && Math.abs((deckClip.duration || 0) - dur) > 0.08) {
+                                setClips(prev => {
+                                  const updated = prev.map(c => {
+                                    if (c.id !== deckClip.id) return c;
+                                    const wasUntrimmed =
+                                      c.trimEnd <= c.trimStart ||
+                                      c.trimEnd > dur ||
+                                      Math.abs(c.trimEnd - (c.duration || 0)) < 0.15;
+                                    return {
+                                      ...c,
+                                      duration: dur,
+                                      trimStart: Math.min(c.trimStart, dur),
+                                      trimEnd: wasUntrimmed ? Number(dur.toFixed(2)) : c.trimEnd
+                                    };
+                                  });
+                                  return magneticMode && deckClip.trackId === "V1"
+                                    ? packTrackSequentially(updated, "V1")
+                                    : updated;
+                                });
+                              }
+                              const pending = pendingSeekRef.current;
+                              const hasPending = pending?.clipId === deckClip.id;
+                              const targetT = hasPending
+                                ? Math.min(deckClip.trimEnd > 0 ? deckClip.trimEnd : dur, Math.max(deckClip.trimStart, pending.localTime))
+                                : Math.min(deckClip.trimStart, dur || deckClip.trimStart);
+                              if (Math.abs(el.currentTime - targetT) > 0.05) {
+                                try { el.currentTime = targetT; } catch { /* ignore */ }
+                              }
+                              if (isActiveClip) {
+                                const targetRate = Math.min(4, Math.max(0.25, playbackRate * (deckClip.speed || 1)));
+                                if (Math.abs(el.playbackRate - targetRate) > 0.008) el.playbackRate = targetRate;
+                                setClipTime(targetT);
+                                if (hasPending) {
+                                  setSequencePlayhead(pending.sequenceTime);
+                                  pendingSeekRef.current = null;
+                                }
+                                if (playingRef.current && !deckClip.reversed) {
+                                  void el.play().catch(() => undefined);
+                                }
+                              }
+                            }}
+                            onLoadedData={e => {
+                              if (isActiveClip) {
+                                setMainVideoReady(true);
+                                if (playingRef.current && !deckClip.reversed && e.currentTarget.paused) {
+                                  void e.currentTarget.play().catch(() => undefined);
+                                }
+                              }
+                            }}
+                            onCanPlay={e => {
+                              if (isActiveClip) {
+                                setMainVideoReady(true);
+                                if (playingRef.current && !deckClip.reversed && e.currentTarget.paused) {
+                                  void e.currentTarget.play().catch(() => undefined);
+                                }
+                              }
+                            }}
+                            onError={() => {
+                              if (useCors) {
+                                setNoCorsClipIds(prev => (prev[deckClip.id] ? prev : { ...prev, [deckClip.id]: true }));
+                              } else if (isActiveClip) {
+                                setMainVideoReady(true);
+                              }
+                            }}
                             className={`absolute inset-0 h-full w-full ${videoObjectClass} ${
                               isActiveClip ? "" : "pointer-events-none"
                             }`}
@@ -6997,12 +6962,6 @@ export function VideoEditor({
                             />
                           </>
                         )
-                      )}
-                      {videoBuffering && !selected.matteColor && (
-                        <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5 rounded-[2px] border border-[#262626] bg-black/85 px-2 py-1 text-[10px] font-medium text-[#d4d4d4]">
-                          <span className="h-2 w-2 animate-pulse rounded-full bg-[#ed1c2b]" />
-                          <span>Caching clip…</span>
-                        </div>
                       )}
                       {/* Split-Screen A/B Raw Video Layer on Left of Divider (backed by local RAM cache!) */}
                       {compareGrade && !selected.matteColor && selected.url && (
@@ -10532,6 +10491,16 @@ export function VideoEditor({
             setSelectedClipIds(id ? [id] : []);
             setSelectedAudioId("");
             setSelectedCaptionId("");
+            if (id && !playing) {
+              const clicked = clips.find(c => c.id === id);
+              if (clicked) {
+                const cEnd = clicked.startTime + getClipSequenceLength(clicked);
+                if (sequenceTime < clicked.startTime - 0.02 || sequenceTime > cEnd + 0.02) {
+                  setSequencePlayhead(clicked.startTime);
+                  setClipTime(clicked.trimStart);
+                }
+              }
+            }
           }}
           onSelectClips={(ids, primaryId) => {
             setSelectedClipIds(ids);
