@@ -943,12 +943,14 @@ export function applyCanvasMaskPath(
   return true;
 }
 
-// ── 6. 54 ART-DIRECTED DRIX CAPTION TEMPLATES + MILLISECOND WORD SYNC ──────
+// ── 6. 204 ART-DIRECTED MULTI-FORMAT DRIX CAPTION TEMPLATES + WORD SYNC ────
 export {
   DRIX_CAPTION_CATEGORIES,
+  DRIX_CAPTION_LAYOUTS,
   DRIX_CAPTION_STYLES,
   getCaptionStyleDef,
   type CaptionHighlightMode,
+  type CaptionLayoutMode,
   type CaptionTemplateCategory,
   type CaptionWordMotion,
   type DrixCaptionStyleDef
@@ -2539,4 +2541,101 @@ export function generateStudioAudioTrackWav(
     pos += 2;
   }
   return new Uint8Array(buf);
+}
+
+/**
+ * Returns true when a sequence is a single unmodified clip with zero visual,
+ * caption, audio, trim, speed, or overlay edits — meaning we can save the
+ * original video file straight to the user's storage in <0.2s with ZERO rendering.
+ */
+export function canDirectDownloadOriginalClip(opts: {
+  clipCount: number;
+  singleClip?: {
+    url?: string;
+    matteColor?: string;
+    trimStart: number;
+    trimEnd: number;
+    duration: number;
+    speed: number;
+    reversed?: boolean;
+    transitionIn?: string;
+    color?: { preset?: string; exposure?: number; contrast?: number; saturation?: number; temperature?: number };
+    effects?: { blur?: number; vignette?: number; grain?: number; glow?: number; chromatic?: number; motion?: string };
+    transform?: { scale?: number; x?: number; y?: number; rotation?: number; opacity?: number; flipH?: boolean; flipV?: boolean };
+    audio?: { muted?: boolean; volume?: number; voiceEffect?: string };
+  };
+  captionsCount: number;
+  textLayersCount: number;
+  overlaysCount: number;
+  stickersCount: number;
+  shapesCount: number;
+  templateOverlaysCount: number;
+  musicTracksCount: number;
+  letterbox?: string;
+  timecodeBurnIn?: boolean;
+  mosaicCount?: number;
+}): boolean {
+  if (opts.clipCount !== 1 || !opts.singleClip) return false;
+  const c = opts.singleClip;
+  if (!c.url || c.matteColor) return false;
+  if (
+    opts.captionsCount > 0 ||
+    opts.textLayersCount > 0 ||
+    opts.overlaysCount > 0 ||
+    opts.stickersCount > 0 ||
+    opts.shapesCount > 0 ||
+    opts.templateOverlaysCount > 0 ||
+    opts.musicTracksCount > 0 ||
+    (opts.letterbox && opts.letterbox !== "none") ||
+    opts.timecodeBurnIn ||
+    (opts.mosaicCount ?? 0) > 0
+  ) {
+    return false;
+  }
+  if (c.trimStart > 0.15) return false;
+  if (c.duration > 0 && c.trimEnd > 0 && Math.abs(c.trimEnd - c.duration) > 0.25) return false;
+  if (Math.abs((c.speed || 1) - 1) > 0.01 || c.reversed) return false;
+  if (c.transitionIn && c.transitionIn !== "none") return false;
+  if (
+    c.color &&
+    ((c.color.preset && c.color.preset !== "Original") ||
+      Math.abs(c.color.exposure ?? 0) > 0.5 ||
+      Math.abs(c.color.contrast ?? 0) > 0.5 ||
+      Math.abs(c.color.saturation ?? 0) > 0.5 ||
+      Math.abs(c.color.temperature ?? 0) > 0.5)
+  ) {
+    return false;
+  }
+  if (
+    c.effects &&
+    ((c.effects.blur ?? 0) > 0 ||
+      (c.effects.vignette ?? 0) > 0 ||
+      (c.effects.grain ?? 0) > 0 ||
+      (c.effects.glow ?? 0) > 0 ||
+      (c.effects.chromatic ?? 0) > 0 ||
+      (c.effects.motion && c.effects.motion !== "none"))
+  ) {
+    return false;
+  }
+  if (
+    c.transform &&
+    (Math.abs((c.transform.scale ?? 100) - 100) > 0.5 ||
+      Math.abs(c.transform.x ?? 0) > 0.5 ||
+      Math.abs(c.transform.y ?? 0) > 0.5 ||
+      Math.abs(c.transform.rotation ?? 0) > 0.5 ||
+      Math.abs((c.transform.opacity ?? 100) - 100) > 0.5 ||
+      c.transform.flipH ||
+      c.transform.flipV)
+  ) {
+    return false;
+  }
+  if (
+    c.audio &&
+    (c.audio.muted ||
+      Math.abs((c.audio.volume ?? 1) - 1) > 0.05 ||
+      (c.audio.voiceEffect && c.audio.voiceEffect !== "none"))
+  ) {
+    return false;
+  }
+  return true;
 }

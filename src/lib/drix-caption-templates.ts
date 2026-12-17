@@ -1,13 +1,31 @@
 import type { CaptionStylePreset } from "./types";
+import { DRIX_CAPTION_STYLES_EXTENDED } from "./drix-caption-templates-extended";
 
 export type CaptionTemplateCategory =
   | "Viral Creator"
-  | "Luxury Editorial"
+  | "Stacked & Hero"
+  | "Mixed Editorial"
+  | "Luxury & Fashion"
   | "Cinema & Film"
   | "Broadcast & News"
-  | "Modern Minimal"
-  | "Kinetic & Bold"
-  | "Tech & Docu";
+  | "Street & Kinetic"
+  | "Glass & Minimal"
+  | "Dialogue & Social"
+  | "Tech & HUD";
+
+export type CaptionLayoutMode =
+  | "inline-flow"
+  | "stacked-punch"
+  | "hero-word"
+  | "dual-font-editorial"
+  | "magazine-card"
+  | "news-chyron"
+  | "speech-bubble"
+  | "tape-label"
+  | "split-ribbon"
+  | "letterbox-bar"
+  | "vertical-stack"
+  | "hud-bracket";
 
 export type CaptionHighlightMode =
   | "color-pop"
@@ -21,7 +39,11 @@ export type CaptionHighlightMode =
   | "spotlight"
   | "metallic-foil"
   | "kinetic-slant"
-  | "typewriter";
+  | "typewriter"
+  | "blur-focus"
+  | "gradient-pill"
+  | "double-frame"
+  | "brush-stroke";
 
 export type CaptionWordMotion =
   | "pop"
@@ -37,7 +59,18 @@ export type DrixCaptionStyleDef = {
   label: string;
   desc: string;
   category: CaptionTemplateCategory;
+  /** Structural format engine controlling composition, hierarchy & framing */
+  layoutMode: CaptionLayoutMode;
   fontFamily: string;
+  /** Optional contrasting display / italic serif / script font for active punch word */
+  accentFontFamily?: string;
+  accentItalic?: boolean;
+  /** Optional broadcast/editorial micro-tag (e.g. "LIVE", "EDITORIAL", "REC · 24FPS") */
+  badgeLabel?: string;
+  /** Optional strip tilt angle in degrees (used by tape-label formats) */
+  containerTiltDeg?: number;
+  /** Optional active word tilt angle in degrees (used by split-ribbon formats) */
+  activeWordTiltDeg?: number;
   fontWeight: number;
   italic?: boolean;
   letterSpacing?: string;
@@ -47,6 +80,8 @@ export type DrixCaptionStyleDef = {
   highlightColor: string;
   highlightTextColor?: string;
   highlightBgColor?: string;
+  /** Optional CSS gradient background for gradient-pill highlight mode */
+  gradientBgCss?: string;
   bgColor: string;
   bgBorderColor?: string;
   bgBlurPx?: number;
@@ -62,32 +97,46 @@ export type DrixCaptionStyleDef = {
   karaoke: boolean;
   highlightMode: CaptionHighlightMode;
   wordMotion: CaptionWordMotion;
-  /** Optional canvas export preview colors (primary / secondary foil stops) */
+  /** Canvas export foil/gradient color stops */
   foilStops?: [string, string, string];
 };
 
 export const DRIX_CAPTION_CATEGORIES: CaptionTemplateCategory[] = [
   "Viral Creator",
-  "Luxury Editorial",
+  "Stacked & Hero",
+  "Mixed Editorial",
+  "Luxury & Fashion",
   "Cinema & Film",
   "Broadcast & News",
-  "Modern Minimal",
-  "Kinetic & Bold",
-  "Tech & Docu"
+  "Street & Kinetic",
+  "Glass & Minimal",
+  "Dialogue & Social",
+  "Tech & HUD"
 ];
 
-/**
- * 54 Art-Directed DRIX STUDIO Auto Caption Templates
- * Built for frame-accurate, word-by-word speech synchronization across
- * Live Program Monitor, Template Studio Gallery, Inspector, and MP4/WebM Export.
- */
-export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
-  // ── 1. VIRAL CREATOR (10) ────────────────────────────────────────────────
+export const DRIX_CAPTION_LAYOUTS: Array<{ id: CaptionLayoutMode; label: string }> = [
+  { id: "inline-flow", label: "Inline" },
+  { id: "stacked-punch", label: "2-Tier Stacked" },
+  { id: "hero-word", label: "Hero Word" },
+  { id: "dual-font-editorial", label: "Mixed Fonts" },
+  { id: "magazine-card", label: "Editorial Card" },
+  { id: "news-chyron", label: "News Chyron" },
+  { id: "speech-bubble", label: "Speech Bubble" },
+  { id: "tape-label", label: "Angled Tape" },
+  { id: "split-ribbon", label: "Split Ribbon" },
+  { id: "letterbox-bar", label: "Cinema Strip" },
+  { id: "vertical-stack", label: "Vertical Stack" },
+  { id: "hud-bracket", label: "HUD Frame" }
+];
+
+const CORE_CAPTION_STYLES: DrixCaptionStyleDef[] = [
+  // ── 1. VIRAL CREATOR CORE (10) ───────────────────────────────────────────
   {
     id: "hormozi-pop",
     label: "DRIX Bold Pop",
     desc: "High-retention gold word pop with heavy carbon outline",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Montserrat', sans-serif",
     fontWeight: 900,
     letterSpacing: "0.02em",
@@ -107,6 +156,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "DRIX Impact Punch",
     desc: "Tall kinetic crimson slam with angled hard shadow",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Anton', 'Bebas Neue', sans-serif",
     fontWeight: 400,
     letterSpacing: "0.04em",
@@ -126,6 +176,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Crimson Badge Pill",
     desc: "Active spoken word locked in a studio crimson pill",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Inter', sans-serif",
     fontWeight: 800,
     letterSpacing: "-0.01em",
@@ -150,6 +201,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Solar Street Pop",
     desc: "Amber street bounce with crisp offset 3D extrusion",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Montserrat', sans-serif",
     fontWeight: 900,
     letterSpacing: "0.02em",
@@ -169,6 +221,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Emerald Creator",
     desc: "Money-mint emerald active badge over dark smoked glass",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Plus Jakarta Sans', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.01em",
@@ -193,6 +246,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Cobalt Viral Sweep",
     desc: "Live left-to-right electric cobalt fill synchronized to syllable",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Outfit', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.02em",
@@ -215,6 +269,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Acid Lime Drop",
     desc: "High-energy acid lime active block with pitch-black ink",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Bricolage Grotesque', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.01em",
@@ -236,6 +291,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Solar Sunset Foil",
     desc: "Warm gold-to-tangerine foil glow with progressive cadence",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Poppins', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.02em",
@@ -260,6 +316,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Hollow to Solid",
     desc: "Outlined hollow letters snap solid crimson as each word hits",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Archivo Black', sans-serif",
     fontWeight: 400,
     letterSpacing: "0.03em",
@@ -279,6 +336,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Creator Spotlight",
     desc: "Distant ghost words ignite into bright tungsten focus",
     category: "Viral Creator",
+    layoutMode: "inline-flow",
     fontFamily: "'Sora', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.01em",
@@ -298,12 +356,13 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     wordMotion: "lift"
   },
 
-  // ── 2. LUXURY EDITORIAL (9) ──────────────────────────────────────────────
+  // ── 2. LUXURY & FASHION CORE (9) ─────────────────────────────────────────
   {
     id: "editorial-serif",
     label: "Vogue Champagne",
     desc: "Luxury Cormorant ivory serif with champagne gold accent",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "inline-flow",
     fontFamily: "'Cormorant Garamond', serif",
     fontWeight: 700,
     letterSpacing: "0.03em",
@@ -326,7 +385,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "gold-foil-serif",
     label: "24K Gold Foil",
     desc: "Brushed metallic gold Playfair serif with warm gallery sheen",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "inline-flow",
     fontFamily: "'Playfair Display', serif",
     fontWeight: 800,
     letterSpacing: "0.02em",
@@ -349,7 +409,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "paris-atelier",
     label: "Atelier Ivory",
     desc: "High-fashion Bodoni italic with precision gilded underline",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "inline-flow",
     fontFamily: "'Bodoni Moda', serif",
     fontWeight: 700,
     italic: true,
@@ -369,7 +430,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "milano-italiana",
     label: "Milano Runway",
     desc: "Wide-tracked Milanese serif spotlight on soft obsidian haze",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "letterbox-bar",
     fontFamily: "'Italiana', 'Cormorant Garamond', serif",
     fontWeight: 400,
     letterSpacing: "0.14em",
@@ -377,9 +439,10 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     spokenColor: "rgba(245,245,244,0.58)",
     upcomingColor: "rgba(245,245,244,0.34)",
     highlightColor: "#f5d08a",
-    bgColor: "rgba(0,0,0,0.42)",
+    bgColor: "rgba(0,0,0,0.48)",
+    bgBorderColor: "rgba(245,208,138,0.22)",
     bgBlurPx: 6,
-    bgRadiusPx: 4,
+    bgRadiusPx: 0,
     strokeColor: "transparent",
     glowColor: "rgba(245,208,138,0.45)",
     shadowCss: "0 2px 12px rgba(0,0,0,0.9)",
@@ -392,7 +455,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "obsidian-velvet",
     label: "Obsidian Velvet",
     desc: "Frosted obsidian glass card trimmed with champagne hairline",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "inline-flow",
     fontFamily: "'Fraunces', serif",
     fontWeight: 700,
     letterSpacing: "0.01em",
@@ -414,13 +478,16 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
   {
     id: "ivory-press",
     label: "Ivory Magazine",
-    desc: "Alabaster fine-print card with espresso ink & crimson rule",
-    category: "Luxury Editorial",
+    desc: "Alabaster fine-print editorial card with espresso ink & crimson rule",
+    category: "Luxury & Fashion",
+    layoutMode: "magazine-card",
+    badgeLabel: "ISSUE",
     fontFamily: "'Libre Baskerville', serif",
     fontWeight: 700,
     letterSpacing: "0.01em",
     textColor: "#18181b",
     highlightColor: "#b91c1c",
+    accentBarColor: "#c91522",
     underlineColor: "#c91522",
     bgColor: "rgba(248,244,236,0.95)",
     bgBorderColor: "rgba(24,24,27,0.14)",
@@ -436,7 +503,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "rose-copper",
     label: "Rose Copper Luxe",
     desc: "Warm brushed copper-champagne metallic sheen on dark velvet",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "inline-flow",
     fontFamily: "'DM Serif Display', serif",
     fontWeight: 400,
     letterSpacing: "0.02em",
@@ -461,7 +529,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "imperial-cinzel",
     label: "Imperial Crown",
     desc: "Monumental Cinzel gold sweep filling each spoken syllable",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "inline-flow",
     fontFamily: "'Cinzel', serif",
     fontWeight: 700,
     letterSpacing: "0.1em",
@@ -482,7 +551,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "atelier-italic",
     label: "Signature Italic",
     desc: "Refined editorial italic with soft warm gold active accent",
-    category: "Luxury Editorial",
+    category: "Luxury & Fashion",
+    layoutMode: "inline-flow",
     fontFamily: "'Instrument Serif', 'Playfair Display', serif",
     fontWeight: 400,
     italic: true,
@@ -498,12 +568,13 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     wordMotion: "lift"
   },
 
-  // ── 3. CINEMA & FILM (8) ─────────────────────────────────────────────────
+  // ── 3. CINEMA & FILM CORE (8) ────────────────────────────────────────────
   {
     id: "netflix-sub",
     label: "Cinema Master Sub",
     desc: "Authentic theatrical tungsten subtitle with delicate rim shadow",
     category: "Cinema & Film",
+    layoutMode: "inline-flow",
     fontFamily: "'Inter', sans-serif",
     fontWeight: 600,
     letterSpacing: "0.01em",
@@ -525,6 +596,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Kodak 35mm Amber",
     desc: "Warm 35mm film-stock amber print with gentle spotlight focus",
     category: "Cinema & Film",
+    layoutMode: "inline-flow",
     fontFamily: "'Lora', serif",
     fontWeight: 600,
     letterSpacing: "0.02em",
@@ -547,6 +619,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Anamorphic Widescreen",
     desc: "Wide-tracked 2.39:1 cinema ribbon with crisp silver cadence",
     category: "Cinema & Film",
+    layoutMode: "letterbox-bar",
     fontFamily: "'Space Grotesk', sans-serif",
     fontWeight: 600,
     letterSpacing: "0.14em",
@@ -555,9 +628,9 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     upcomingColor: "rgba(229,231,235,0.44)",
     highlightColor: "#ffffff",
     bgColor: "rgba(0,0,0,0.72)",
-    bgBorderColor: "rgba(255,255,255,0.1)",
+    bgBorderColor: "rgba(255,255,255,0.16)",
     bgBlurPx: 6,
-    bgRadiusPx: 2,
+    bgRadiusPx: 0,
     strokeColor: "transparent",
     shadowCss: "0 4px 18px rgba(0,0,0,0.9)",
     uppercase: true,
@@ -570,6 +643,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Film Noir Silver",
     desc: "Liquid silver-platinum serif sheen for moody cinema edits",
     category: "Cinema & Film",
+    layoutMode: "inline-flow",
     fontFamily: "'Cormorant Garamond', serif",
     fontWeight: 700,
     letterSpacing: "0.06em",
@@ -592,6 +666,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "IMAX Trailer Title",
     desc: "Ultra-wide theatrical trailer typography with luminous halo",
     category: "Cinema & Film",
+    layoutMode: "inline-flow",
     fontFamily: "'Cinzel', serif",
     fontWeight: 800,
     letterSpacing: "0.2em",
@@ -613,6 +688,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Cannes Subtitle",
     desc: "Classic European festival italic subtitle in warm cinema yellow",
     category: "Cinema & Film",
+    layoutMode: "inline-flow",
     fontFamily: "'Spectral', 'Lora', serif",
     fontWeight: 600,
     italic: true,
@@ -633,6 +709,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Director's Slate",
     desc: "Smoked matte glass bar with emerald cue underline",
     category: "Cinema & Film",
+    layoutMode: "inline-flow",
     fontFamily: "'Manrope', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.02em",
@@ -655,6 +732,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Golden Hour Glow",
     desc: "Soft sunlit honey aura blooming gently on each active word",
     category: "Cinema & Film",
+    layoutMode: "inline-flow",
     fontFamily: "'Plus Jakarta Sans', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.01em",
@@ -674,12 +752,13 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     wordMotion: "glow-pulse"
   },
 
-  // ── 4. BROADCAST & NEWS (8) ──────────────────────────────────────────────
+  // ── 4. BROADCAST & NEWS CORE (8) ─────────────────────────────────────────
   {
     id: "karaoke-neon",
     label: "DRIX Broadcast Slate",
     desc: "Carbon broadcast bar with signature crimson left stripe",
     category: "Broadcast & News",
+    layoutMode: "inline-flow",
     fontFamily: "'Space Grotesk', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.04em",
@@ -703,6 +782,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Classic Broadcast Box",
     desc: "Crisp opaque studio lower-third box with progressive focus",
     category: "Broadcast & News",
+    layoutMode: "inline-flow",
     fontFamily: "'Inter', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.01em",
@@ -723,8 +803,10 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
   {
     id: "breaking-crimson",
     label: "Breaking News Desk",
-    desc: "Live crimson anchor stripe with inverted broadcast block",
+    desc: "Live crimson anchor chyron with inverted broadcast word blocks",
     category: "Broadcast & News",
+    layoutMode: "news-chyron",
+    badgeLabel: "NEWS",
     fontFamily: "'Oswald', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.05em",
@@ -748,6 +830,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Prime Time Ticker",
     desc: "Condensed news ticker ribbon with gold underline tracker",
     category: "Broadcast & News",
+    layoutMode: "inline-flow",
     fontFamily: "'Barlow Condensed', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.06em",
@@ -770,6 +853,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Arena Live Bug",
     desc: "Tall stadium display with crisp amber inverted word hits",
     category: "Broadcast & News",
+    layoutMode: "inline-flow",
     fontFamily: "'Big Shoulders Display', 'Oswald', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.06em",
@@ -793,6 +877,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "World Desk Cobalt",
     desc: "Global newsroom dark-cobalt slate with electric blue pill",
     category: "Broadcast & News",
+    layoutMode: "inline-flow",
     fontFamily: "'Antonio', 'Oswald', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.04em",
@@ -817,6 +902,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Financial Wire",
     desc: "Terminal-grade carbon market desk with emerald badge lock",
     category: "Broadcast & News",
+    layoutMode: "inline-flow",
     fontFamily: "'IBM Plex Mono', monospace",
     fontWeight: 700,
     letterSpacing: "0.03em",
@@ -840,6 +926,7 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     label: "Studio Anchor Glass",
     desc: "Frosted graphite studio desk bar with crimson sweep rule",
     category: "Broadcast & News",
+    layoutMode: "inline-flow",
     fontFamily: "'Urbanist', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.02em",
@@ -860,12 +947,13 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     wordMotion: "lift"
   },
 
-  // ── 5. MODERN MINIMAL (7) ────────────────────────────────────────────────
+  // ── 5. GLASS & MINIMAL CORE (7) ──────────────────────────────────────────
   {
     id: "minimal-clean",
     label: "Minimal Air Drop",
     desc: "Weightless floating sans with soft glacier-blue highlight",
-    category: "Modern Minimal",
+    category: "Glass & Minimal",
+    layoutMode: "inline-flow",
     fontFamily: "'Space Grotesk', sans-serif",
     fontWeight: 600,
     letterSpacing: "0.01em",
@@ -886,7 +974,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "frosted-apple",
     label: "Liquid Frosted Glass",
     desc: "Translucent blurred studio pill with crisp spotlight focus",
-    category: "Modern Minimal",
+    category: "Glass & Minimal",
+    layoutMode: "inline-flow",
     fontFamily: "'Inter', sans-serif",
     fontWeight: 600,
     letterSpacing: "-0.01em",
@@ -909,7 +998,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "swiss-grid",
     label: "Swiss Helvetica",
     desc: "Architectural tight grotesque with surgical crimson underline",
-    category: "Modern Minimal",
+    category: "Glass & Minimal",
+    layoutMode: "inline-flow",
     fontFamily: "'Manrope', sans-serif",
     fontWeight: 700,
     letterSpacing: "-0.02em",
@@ -928,7 +1018,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "ceramic-white",
     label: "Ceramic Pill Light",
     desc: "Crisp gallery-white capsule with obsidian ink & crimson pop",
-    category: "Modern Minimal",
+    category: "Glass & Minimal",
+    layoutMode: "inline-flow",
     fontFamily: "'Plus Jakarta Sans', sans-serif",
     fontWeight: 700,
     letterSpacing: "-0.01em",
@@ -949,7 +1040,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "whisper-fade",
     label: "Whisper Progressive",
     desc: "Ghostly 35% upcoming text smoothly solidifies as you speak",
-    category: "Modern Minimal",
+    category: "Glass & Minimal",
+    layoutMode: "inline-flow",
     fontFamily: "'DM Sans', 'Inter', sans-serif",
     fontWeight: 700,
     letterSpacing: "0em",
@@ -969,7 +1061,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "nordic-slate",
     label: "Nordic Glacier",
     desc: "Frosted slate capsule with crisp ice-blue syllable sweep",
-    category: "Modern Minimal",
+    category: "Glass & Minimal",
+    layoutMode: "inline-flow",
     fontFamily: "'Outfit', sans-serif",
     fontWeight: 600,
     letterSpacing: "0.01em",
@@ -992,7 +1085,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "monolith-pure",
     label: "Monolith Carbon",
     desc: "Pure matte #000000 architectural bar with tungsten focus",
-    category: "Modern Minimal",
+    category: "Glass & Minimal",
+    layoutMode: "inline-flow",
     fontFamily: "'Urbanist', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.04em",
@@ -1011,12 +1105,13 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     wordMotion: "lift"
   },
 
-  // ── 6. KINETIC & BOLD (6) ────────────────────────────────────────────────
+  // ── 6. STREET & KINETIC CORE (6) ─────────────────────────────────────────
   {
     id: "street-block",
     label: "Streetwear Block",
     desc: "Avant-garde Syne display snapping into solid white blocks",
-    category: "Kinetic & Bold",
+    category: "Street & Kinetic",
+    layoutMode: "inline-flow",
     fontFamily: "'Syne', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.02em",
@@ -1038,7 +1133,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "chrome-slam",
     label: "Liquid Chrome Slam",
     desc: "Wide futuristic brushed liquid-chrome metallic typography",
-    category: "Kinetic & Bold",
+    category: "Street & Kinetic",
+    layoutMode: "inline-flow",
     fontFamily: "'Unbounded', sans-serif",
     fontWeight: 800,
     letterSpacing: "0.02em",
@@ -1061,7 +1157,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "fire-kinetic",
     label: "Ignition Kinetic",
     desc: "Heavy industrial Russo One with blazing amber-orange kick",
-    category: "Kinetic & Bold",
+    category: "Street & Kinetic",
+    layoutMode: "inline-flow",
     fontFamily: "'Russo One', sans-serif",
     fontWeight: 400,
     letterSpacing: "0.03em",
@@ -1081,7 +1178,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "poster-tall",
     label: "Poster Tall Impact",
     desc: "Ultra-tall Teko headline stack with crimson word punches",
-    category: "Kinetic & Bold",
+    category: "Street & Kinetic",
+    layoutMode: "inline-flow",
     fontFamily: "'Teko', 'Bebas Neue', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.05em",
@@ -1100,7 +1198,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "vapor-outline",
     label: "Hollow Electric",
     desc: "Bold hollow outline display filling solid gold on every beat",
-    category: "Kinetic & Bold",
+    category: "Street & Kinetic",
+    layoutMode: "inline-flow",
     fontFamily: "'Passion One', sans-serif",
     fontWeight: 900,
     letterSpacing: "0.03em",
@@ -1120,7 +1219,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "marker-raw",
     label: "Studio Marker Raw",
     desc: "Energetic hand-drawn brush marker with solar yellow hits",
-    category: "Kinetic & Bold",
+    category: "Street & Kinetic",
+    layoutMode: "inline-flow",
     fontFamily: "'Permanent Marker', cursive",
     fontWeight: 400,
     letterSpacing: "0.02em",
@@ -1136,12 +1236,13 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     wordMotion: "bounce"
   },
 
-  // ── 7. TECH & DOCU (6) ───────────────────────────────────────────────────
+  // ── 7. TECH & HUD CORE (6) ───────────────────────────────────────────────
   {
     id: "typewriter-mono",
     label: "Docu Terminal",
     desc: "Live word-by-word typewriter reveal with emerald studio cursor",
-    category: "Tech & Docu",
+    category: "Tech & HUD",
+    layoutMode: "inline-flow",
     fontFamily: "'IBM Plex Mono', monospace",
     fontWeight: 700,
     letterSpacing: "0.04em",
@@ -1161,8 +1262,10 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
   {
     id: "cyber-hud",
     label: "Tactical HUD Cyan",
-    desc: "Telemetry frosted HUD bar with cyan rail & luminous highlight",
-    category: "Tech & Docu",
+    desc: "Corner-bracket telemetry HUD frame with luminous cyan readout",
+    category: "Tech & HUD",
+    layoutMode: "hud-bracket",
+    badgeLabel: "HUD · LIVE",
     fontFamily: "'Chakra Petch', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.06em",
@@ -1172,9 +1275,9 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     highlightColor: "#22d3ee",
     accentBarColor: "#22d3ee",
     bgColor: "rgba(4,12,18,0.82)",
-    bgBorderColor: "rgba(34,211,238,0.34)",
+    bgBorderColor: "rgba(34,211,238,0.42)",
     bgBlurPx: 10,
-    bgRadiusPx: 3,
+    bgRadiusPx: 2,
     strokeColor: "transparent",
     glowColor: "rgba(34,211,238,0.6)",
     shadowCss: "0 6px 20px rgba(0,0,0,0.9)",
@@ -1187,7 +1290,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "code-cursor",
     label: "Dev Console",
     desc: "JetBrains Mono dark console with amber syntax reveal & cursor",
-    category: "Tech & Docu",
+    category: "Tech & HUD",
+    layoutMode: "inline-flow",
     fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
     fontWeight: 700,
     letterSpacing: "0.01em",
@@ -1208,7 +1312,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "orbital-sci",
     label: "Orbital Telemetry",
     desc: "Geometric Orbitron wide display with ice-cyan karaoke sweep",
-    category: "Tech & Docu",
+    category: "Tech & HUD",
+    layoutMode: "inline-flow",
     fontFamily: "'Orbitron', sans-serif",
     fontWeight: 700,
     letterSpacing: "0.1em",
@@ -1232,7 +1337,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "docu-archive",
     label: "Archive Timecode",
     desc: "Documentary matte black strip with warm archival paper block",
-    category: "Tech & Docu",
+    category: "Tech & HUD",
+    layoutMode: "inline-flow",
     fontFamily: "'Space Mono', 'IBM Plex Mono', monospace",
     fontWeight: 700,
     letterSpacing: "0.04em",
@@ -1254,7 +1360,8 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     id: "handwritten-vlog",
     label: "Creator Journal",
     desc: "Warm expressive handwritten vlog diary with sunset gold rule",
-    category: "Tech & Docu",
+    category: "Tech & HUD",
+    layoutMode: "inline-flow",
     fontFamily: "'Caveat', cursive",
     fontWeight: 700,
     letterSpacing: "0.02em",
@@ -1269,6 +1376,16 @@ export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
     highlightMode: "underline",
     wordMotion: "lift"
   }
+];
+
+/**
+ * 204 Art-Directed Multi-Format DRIX STUDIO Auto Caption Templates
+ * Spanning 10 categories, 12 distinct structural layouts, 16 highlight engines,
+ * and 50+ curated studio typefaces.
+ */
+export const DRIX_CAPTION_STYLES: DrixCaptionStyleDef[] = [
+  ...CORE_CAPTION_STYLES,
+  ...DRIX_CAPTION_STYLES_EXTENDED
 ];
 
 export function getCaptionStyleDef(preset?: CaptionStylePreset | string): DrixCaptionStyleDef {

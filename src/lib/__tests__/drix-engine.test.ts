@@ -5,6 +5,7 @@ import {
   DRIX_ANIMATIONS_IN,
   DRIX_ANIMATIONS_OUT,
   DRIX_CAPTION_CATEGORIES,
+  DRIX_CAPTION_LAYOUTS,
   DRIX_CAPTION_STYLES,
   DRIX_FILTERS,
   DRIX_MASKS,
@@ -21,6 +22,7 @@ import {
   analyzeAutoReframeFromPixels,
   analyzeCameraTracking,
   analyzeVideoStabilization,
+  canDirectDownloadOriginalClip,
   cleanCaptionFillerWords,
   computeMonitorStageSize,
   computeSpeechWavSampleRate,
@@ -96,8 +98,8 @@ test("DRIX catalogs ship full transitions, animations, effects, filters, masks, 
   assert.ok(DRIX_VIDEO_EFFECTS.length >= 24);
   assert.ok(DRIX_FILTERS.length >= 20);
   assert.equal(DRIX_MASKS.length, 8);
-  assert.ok(DRIX_CAPTION_STYLES.length >= 50, `Expected at least 50 caption templates, got ${DRIX_CAPTION_STYLES.length}`);
-  assert.equal(DRIX_CAPTION_STYLES.length, 54);
+  assert.ok(DRIX_CAPTION_STYLES.length >= 200, `Expected at least 200 caption templates, got ${DRIX_CAPTION_STYLES.length}`);
+  assert.equal(DRIX_CAPTION_STYLES.length, 204);
   assert.ok(DRIX_STICKERS.length >= 36);
   assert.equal(DRIX_SFX_LIBRARY.length, 12);
   assert.equal(DRIX_VOICE_EFFECTS.length, 9);
@@ -667,19 +669,23 @@ test("Dual-clip A->B transition engine, ResizeObserver monitor stage sizing, and
   assert.deepEqual(prefetch.map(p => p.assetId), ["a2", "a1", "a3"]);
 });
 
-test("54 advanced DRIX caption templates have unique IDs, studio fonts, zero emojis, zero banned colors, and millisecond word-level speech sync", () => {
+test("204 multi-format DRIX caption templates span 12 layouts, 10 categories, studio fonts, zero emojis/banned colors, and instant download fast-path works", () => {
   const emojiRegex = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
   const bannedColors = new Set(["#7c3aed", "#a855f7", "#c084fc", "#ec4899", "#fb7185", "#e11d48"]);
   const validFontNames = new Set(DRIX_FONTS.map(f => f.name.toLowerCase()));
 
-  assert.equal(DRIX_CAPTION_STYLES.length, 54);
+  assert.equal(DRIX_CAPTION_STYLES.length, 204);
+  assert.equal(DRIX_CAPTION_CATEGORIES.length, 10);
+  assert.equal(DRIX_CAPTION_LAYOUTS.length, 12);
   const seenIds = new Set<string>();
   const categoryCounts = new Map<string, number>();
+  const layoutCounts = new Map<string, number>();
 
   for (const cs of DRIX_CAPTION_STYLES) {
     assert.equal(seenIds.has(cs.id), false, `Duplicate caption template ID: ${cs.id}`);
     seenIds.add(cs.id);
     categoryCounts.set(cs.category, (categoryCounts.get(cs.category) ?? 0) + 1);
+    layoutCounts.set(cs.layoutMode, (layoutCounts.get(cs.layoutMode) ?? 0) + 1);
     assert.equal(getCaptionStyleDef(cs.id).id, cs.id);
     assert.equal(emojiRegex.test(cs.label), false, `Emoji in label of ${cs.id}`);
     assert.equal(emojiRegex.test(cs.desc), false, `Emoji in desc of ${cs.id}`);
@@ -687,6 +693,10 @@ test("54 advanced DRIX caption templates have unique IDs, studio fonts, zero emo
 
     const primaryFont = cs.fontFamily.split(",")[0].trim().replace(/^['"]|['"]$/g, "").toLowerCase();
     assert.ok(validFontNames.has(primaryFont), `Font "${primaryFont}" on template ${cs.id} not registered in DRIX_FONTS`);
+    if (cs.accentFontFamily) {
+      const accentFont = cs.accentFontFamily.split(",")[0].trim().replace(/^['"]|['"]$/g, "").toLowerCase();
+      assert.ok(validFontNames.has(accentFont), `Accent font "${accentFont}" on template ${cs.id} not registered in DRIX_FONTS`);
+    }
 
     for (const colorVal of [
       cs.textColor,
@@ -707,8 +717,58 @@ test("54 advanced DRIX caption templates have unique IDs, studio fonts, zero emo
   }
 
   for (const cat of DRIX_CAPTION_CATEGORIES) {
-    assert.ok((categoryCounts.get(cat) ?? 0) >= 6, `Category ${cat} should have at least 6 templates`);
+    assert.ok((categoryCounts.get(cat) ?? 0) >= 18, `Category ${cat} should have at least 18 templates, got ${categoryCounts.get(cat)}`);
   }
+  for (const lay of DRIX_CAPTION_LAYOUTS) {
+    assert.ok((layoutCounts.get(lay.id) ?? 0) >= 4, `Layout ${lay.id} should have at least 4 templates, got ${layoutCounts.get(lay.id)}`);
+  }
+
+  // Verify zero-render instant download fast-path decision logic
+  const cleanClip = {
+    url: "blob:http://localhost:4003/clip-1",
+    trimStart: 0,
+    trimEnd: 12,
+    duration: 12,
+    speed: 1,
+    reversed: false,
+    transitionIn: "none",
+    color: { preset: "Original", exposure: 0, contrast: 0, saturation: 0, temperature: 0 },
+    effects: { blur: 0, vignette: 0, grain: 0, glow: 0, chromatic: 0, motion: "none" },
+    transform: { scale: 100, x: 0, y: 0, rotation: 0, opacity: 100, flipH: false, flipV: false },
+    audio: { muted: false, volume: 1, voiceEffect: "none" }
+  };
+  assert.equal(
+    canDirectDownloadOriginalClip({
+      clipCount: 1,
+      singleClip: cleanClip,
+      captionsCount: 0,
+      textLayersCount: 0,
+      overlaysCount: 0,
+      stickersCount: 0,
+      shapesCount: 0,
+      templateOverlaysCount: 0,
+      musicTracksCount: 0,
+      letterbox: "none",
+      timecodeBurnIn: false,
+      mosaicCount: 0
+    }),
+    true
+  );
+  // Adding captions requires baking so other players see the burned-in captions
+  assert.equal(
+    canDirectDownloadOriginalClip({
+      clipCount: 1,
+      singleClip: cleanClip,
+      captionsCount: 3,
+      textLayersCount: 0,
+      overlaysCount: 0,
+      stickersCount: 0,
+      shapesCount: 0,
+      templateOverlaysCount: 0,
+      musicTracksCount: 0
+    }),
+    false
+  );
 
   // Verify exact millisecond word-level tracking with uneven cadence & pause between words
   const exactCue = {

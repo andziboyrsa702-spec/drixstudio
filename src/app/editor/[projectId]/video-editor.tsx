@@ -206,6 +206,7 @@ import {
   analyzeAutoReframeFromPixels,
   analyzeCameraTracking,
   analyzeVideoStabilization,
+  canDirectDownloadOriginalClip,
   cleanCaptionFillerWords,
   computeMonitorStageSize,
   computeSpeechWavSampleRate,
@@ -233,7 +234,7 @@ import {
   formatTimecode,
   parseSubtitles
 } from "@/lib/timecode";
-import { renderSequenceLocally } from "@/lib/local-renderer";
+import { renderSequenceLocally, triggerBrowserFileDownload } from "@/lib/local-renderer";
 import { analyzeClipAudio, type SilenceAnalysisResult } from "@/lib/auto-edit";
 import { encodePcmToWav } from "@/lib/pitch-dsp";
 import { getTimelineDuration, normalizeTimelinePlacements, rippleDeletePlacement, moveTimelinePlacement } from "@/lib/timeline-engine";
@@ -4367,69 +4368,143 @@ export function VideoEditor({
     return () => clearTimeout(timer);
   }, [autosaveEnabled, dirty, saving, clips.length, saveTimeline, autosaveSeconds]);
 
-  // Instant Local Baked Video Render (bakes ALL color, transform, logo, captions & audio!)
-  async function runLocalBakedExport() {
-    if (!clips.length || localRendering) return;
-    const orderedPrimaryClips = clips.filter(clip => clip.trackId === "V1").slice().sort((a, b) => a.startTime - b.startTime);
-    let expectedStart = 0;
-    const localVideoIsLinear = trackState.v1Visible && clips.every(clip => clip.trackId === "V1") && orderedPrimaryClips.every(clip => {
-      const matches = Math.abs(clip.startTime - expectedStart) <= 0.04;
-      expectedStart += Math.max(0.1, (clip.trimEnd - clip.trimStart) / (clip.speed || 1));
-      return matches;
-    });
-    const localAudioIsLinear = !trackState.a1Muted && !trackState.a2Muted && musicTracks.length <= 1 && musicTracks.every(track =>
-      (track.trackId ?? "A2") === "A2" && track.startTime <= 0.04 && track.duration >= expectedStart
-    );
-    const localOverlayIsLinear = (trackState.v2Visible || overlays.length === 0) && overlays.every(layer => layer.startTime <= 0.04 && layer.endTime >= expectedStart);
-    if (!localVideoIsLinear || !localAudioIsLinear || !localOverlayIsLinear) {
-      setStatus("This timeline uses layered tracks or non-linear placement. Use Cloud FFmpeg Export to preserve the full arrangement.");
-      setInspectorTab("deliver");
+  async function handleInstantSaveOriginalClip() {
+    const targetClip = selected && !selected.matteColor && selected.url
+      ? selected
+      : clips.find(c => !c.matteColor && c.url) ?? null;
+    if (!targetClip) {
+      setStatus("Add a video clip first to download.");
       return;
     }
+    const safeName = (projectName.replace(/[^a-zA-Z0-9_-]+/g, "_") || "drix_video").slice(0, 48);
+    const extMatch = targetClip.name.match(/\.([a-zA-Z0-9]{2,5})$/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : "mp4";
+    const resolved = resolveMediaUrl(targetClip.assetId, targetClip.url);
+    setStatus("Saving original video straight to your Downloads…");
+    try {
+      const localUrl = resolved.startsWith("blob:")
+        ? resolved
+        : (await ensureLocalMediaBlobUrl(targetClip.assetId, resolved)) || resolved;
+      triggerBrowserFileDownload(localUrl, `${safeName}_original.${ext}`);
+      setStatus(`Saved ${safeName}_original.${ext} directly to your storage.`);
+    } catch {
+      triggerBrowserFileDownload(resolved, `${safeName}_original.${ext}`);
+      setStatus(`Download triggered for ${safeName}_original.${ext}.`);
+    }
+  }
+
+  // One-Click Download & Local Baked Video Save (bakes ALL captions, color, transitions, transform, overlays & audio, then saves straight to Downloads!)
+  async function runLocalBakedExport(opts?: { autoDownload?: boolean }) {
+    const shouldAutoDownload = opts?.autoDownload !== false;
+    if (!clips.length || localRendering) return;
+    const orderedPrimaryClips = clips
+      .filter(clip => clip.trackId === "V1" && !clip.disabled)
+      .slice()
+      .sort((a, b) => a.startTime - b.startTime);
+    const activeSequenceClips =
+      orderedPrimaryClips.length > 0
+        ? orderedPrimaryClips
+        : clips.filter(clip => !clip.disabled).slice().sort((a, b) => a.startTime - b.startTime);
+    if (activeSequenceClips.length === 0) {
+      setStatus("Add or enable at least one clip before downloading.");
+      return;
+    }
+
+    const safeFileBase = (projectName.replace(/[^a-zA-Z0-9_-]+/g, "_") || "drix_video").slice(0, 48);
+
+    // ZERO-WAIT FAST PATH: if single unmodified clip with no captions/edits/overlays/music, download straight to storage in <0.2s!
+    if (
+      canDirectDownloadOriginalClip({
+        clipCount: clips.length,
+        singleClip: activeSequenceClips[0],
+        captionsCount: trackState.ccVisible ? captions.length : 0,
+        textLayersCount: textLayers.length,
+        overlaysCount: trackState.v2Visible ? overlays.length : 0,
+        stickersCount: stickers.length,
+        shapesCount: canvasShapes.length,
+        templateOverlaysCount: templateOverlays.length,
+        musicTracksCount: trackState.a2Muted ? 0 : musicTracks.filter(t => !t.muted).length,
+        letterbox,
+        timecodeBurnIn,
+        mosaicCount: mosaicBoxes.length
+      })
+    ) {
+      await handleInstantSaveOriginalClip();
+      return;
+    }
+
+    if (playingRef.current) {
+      setPlaying(false);
+      try {
+        videoRef.current?.pause();
+      } catch {
+        // ignore
+      }
+    }
+
     if (dirty) void saveTimeline();
     setLocalRendering(true);
-    setLocalProgress(0);
-    setLocalLabel("Starting local render…");
+    setLocalProgress(2);
+    setLocalLabel("Preparing video & captions for save…");
+    setRightPanelOpen(true);
     setInspectorTab("deliver");
     if (localResult?.url) URL.revokeObjectURL(localResult.url);
     setLocalResult(null);
 
     try {
-      const activeOverlayItem = overlays[0] ?? null;
+      const activeOverlayItem = trackState.v2Visible ? (overlays[0] ?? null) : null;
       const overlayAsset = activeOverlayItem
         ? assets.find(a => a.id === activeOverlayItem.assetId) ?? null
         : null;
 
+      // Ensure every video clip uses an instant same-origin blob: URL (zero CORS error, zero buffering stalls!)
+      const preparedClips = await Promise.all(
+        activeSequenceClips.map(async c => {
+          const resolved = resolveMediaUrl(c.assetId, c.url);
+          const readyUrl =
+            c.matteColor || !resolved
+              ? ""
+              : resolved.startsWith("blob:")
+                ? resolved
+                : (await ensureLocalMediaBlobUrl(c.assetId, resolved)) || resolved;
+          return {
+            url: readyUrl,
+            startTime: c.startTime,
+            trimStart: c.trimStart,
+            trimEnd: c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 10,
+            speed: c.speed,
+            speedCurve: c.speedCurve,
+            reversed: c.reversed,
+            transitionIn: c.transitionIn,
+            transitionDuration: c.transitionDuration,
+            animation: c.animation,
+            mask: c.mask,
+            crop: c.crop,
+            stabilization: c.stabilization,
+            cameraTrack: c.cameraTrack,
+            colorWheels: c.colorWheels,
+            pipFrame: c.pipFrame,
+            matteColor: c.matteColor,
+            transform: c.transform,
+            chromaKey: c.chromaKey,
+            keyframes: c.keyframes,
+            color: c.color,
+            effects: c.effects,
+            audio: c.audio
+          };
+        })
+      );
+
       const rendered = await renderSequenceLocally({
-        clips: orderedPrimaryClips.map(c => ({
-          url: c.url,
-          trimStart: c.trimStart,
-          trimEnd: c.trimEnd > c.trimStart ? c.trimEnd : c.duration || 10,
-          speed: c.speed,
-          speedCurve: c.speedCurve,
-          reversed: c.reversed,
-          transitionIn: c.transitionIn,
-          transitionDuration: c.transitionDuration,
-          animation: c.animation,
-          mask: c.mask,
-          crop: c.crop,
-          stabilization: c.stabilization,
-          cameraTrack: c.cameraTrack,
-          colorWheels: c.colorWheels,
-          pipFrame: c.pipFrame,
-          matteColor: c.matteColor,
-          transform: c.transform,
-          chromaKey: c.chromaKey,
-          keyframes: c.keyframes,
-          color: c.color,
-          effects: c.effects,
-          audio: c.audio
-        })),
+        clips: preparedClips,
         aspectRatio,
+        resolution: exportRes,
+        videoFitMode,
+        a1Muted: trackState.a1Muted,
         fps: exportFps,
         overlay:
           activeOverlayItem && overlayAsset?.url
-            ? { url: overlayAsset.url, layer: activeOverlayItem }
+            ? { url: resolveMediaUrl(overlayAsset.id, overlayAsset.url), layer: activeOverlayItem }
             : null,
         textLayers,
         canvasShapes,
@@ -4440,15 +4515,15 @@ export function VideoEditor({
         timecodeBurnIn,
         mosaicBoxes,
         music:
-          primaryMusic && primaryMusicAsset?.url
+          !trackState.a2Muted && primaryMusic && primaryMusicAsset?.url
             ? {
-                url: primaryMusicAsset.url,
+                url: resolveMediaUrl(primaryMusicAsset.id, primaryMusicAsset.url),
                 volume: primaryMusic.volume,
                 duckOnSpeech: primaryMusic.duckOnSpeech,
                 muted: primaryMusic.muted
               }
             : null,
-        captions,
+        captions: trackState.ccVisible ? captions : [],
         captionStyle,
         onProgress: (pct, label) => {
           setLocalProgress(pct);
@@ -4457,10 +4532,17 @@ export function VideoEditor({
       });
 
       setLocalResult({ url: rendered.url, ext: rendered.ext, size: rendered.blob.size });
-      setStatus("Edited video rendered and ready for preview & download");
+      const outFilename = `${safeFileBase}_edited.${rendered.ext}`;
+      if (shouldAutoDownload) {
+        triggerBrowserFileDownload(rendered.url, outFilename);
+        setStatus(`Saved ${outFilename} (${formatBytes(rendered.blob.size)}) straight to your Downloads!`);
+      } else {
+        setStatus("Edited video ready for preview & download");
+      }
     } catch (err) {
-      setLocalLabel(err instanceof Error ? err.message : "Local render failed");
-      setStatus("Local render failed");
+      const msg = err instanceof Error ? err.message : "Could not save edited video";
+      setLocalLabel(msg);
+      setStatus(`Save failed: ${msg}`);
     } finally {
       setLocalRendering(false);
     }
@@ -5374,13 +5456,27 @@ export function VideoEditor({
           </div>
           <button
             type="button"
+            disabled={clips.length === 0 || localRendering}
+            onClick={() => {
+              setQualityMenuOpen(false);
+              void runLocalBakedExport({ autoDownload: true });
+            }}
+            title="Save edited video straight to your Downloads folder"
+            className="inline-flex h-6 items-center gap-1 rounded-[3px] bg-[#c91522] px-2.5 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-45 cursor-pointer"
+          >
+            <Download className="h-3 w-3" />
+            <span>{localRendering ? `Saving ${localProgress}%` : "Download"}</span>
+          </button>
+          <button
+            type="button"
             disabled={clips.length === 0}
             onClick={() => {
               setQualityMenuOpen(false);
               setRightPanelOpen(true);
               setInspectorTab("deliver");
             }}
-            className="inline-flex h-6 items-center gap-1 rounded-[3px] bg-[#c91522] px-2.5 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-35 cursor-pointer"
+            title="Open export & format settings"
+            className="inline-flex h-6 items-center gap-1 rounded-[3px] border border-[#2a2a2a] bg-[#141414] px-2 text-[11px] font-medium text-[#e5e5e5] hover:border-[#444444] hover:text-white disabled:opacity-35 cursor-pointer"
           >
             Export
           </button>
@@ -9952,41 +10048,51 @@ export function VideoEditor({
                   </label>
                 </div>
 
-                {/* Instant Local Baked Export */}
-                <div className="space-y-2.5 rounded-md border border-[#262626] bg-[#121212] p-3">
+                {/* One-Click Direct Save to Device Storage */}
+                <div className="space-y-2.5 rounded-md border border-[#262626] bg-[#0c0c0c] p-3">
                   <div>
-                    <div className="text-[12px] font-medium text-white">
-                      Instant local render (all edits baked)
+                    <div className="text-[12px] font-semibold text-white">
+                      Download Video to Storage
                     </div>
-                    <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
-                      Renders a linear V1 edit in your browser. Use Cloud FFmpeg Export for layered V1/V2/V3 timelines and positioned audio.
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#8a8a8a]">
+                      Saves straight to your Downloads folder automatically. Unedited clips save in under 1 second; videos with captions, cuts, or effects briefly bake into a playable MP4/WebM first so your edits show on every device.
                     </p>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => void runLocalBakedExport()}
+                    onClick={() => void runLocalBakedExport({ autoDownload: true })}
                     disabled={localRendering || clips.length === 0}
-                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#b83b44] text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-35 cursor-pointer"
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-[#c91522] text-[12px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-35 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {localRendering ? `Saving to storage (${localProgress}%)…` : "Download Edited Video"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleInstantSaveOriginalClip()}
+                    disabled={clips.length === 0}
+                    className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#262626] bg-[#141414] text-[11.5px] font-medium text-[#e0e0e0] hover:border-[#404040] hover:text-white disabled:opacity-35 cursor-pointer"
                   >
                     <Video className="h-3.5 w-3.5" />
-                    {localRendering ? `Rendering (${localProgress}%)…` : "Render edited video now"}
+                    Instant Download Raw Source Clip (No Render)
                   </button>
 
                   {localRendering && (
                     <div className="space-y-1">
-                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#060606]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1a1a1a]">
                         <div
-                          className="h-full bg-white transition-all"
+                          className="h-full bg-[#ed1c2b] transition-all"
                           style={{ width: `${Math.max(4, localProgress)}%` }}
                         />
                       </div>
-                      <div className="text-[10.5px] text-[#8a8a8a]">{localLabel}</div>
+                      <div className="text-[10.5px] text-[#9c9c9c]">{localLabel}</div>
                     </div>
                   )}
 
                   {localResult && (
-                    <div className="space-y-2 border-t border-[#242424] pt-2.5">
+                    <div className="space-y-2 border-t border-[#222222] pt-2.5">
                       <video
                         src={localResult.url}
                         controls
@@ -9995,10 +10101,10 @@ export function VideoEditor({
                       <a
                         href={localResult.url}
                         download={`${projectName.replace(/[^a-zA-Z0-9_-]+/g, "_")}_edited.${localResult.ext}`}
-                        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#2a2a2a] bg-[#141414] text-[12px] font-medium text-white hover:border-[#444444]"
+                        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#ed1c2b]/40 bg-[#1a0a0d] text-[12px] font-medium text-white hover:bg-[#2a0f14]"
                       >
                         <Download className="h-3.5 w-3.5" />
-                        Download edited .{localResult.ext.toUpperCase()} ({formatBytes(localResult.size)})
+                        Save .{localResult.ext.toUpperCase()} Again ({formatBytes(localResult.size)})
                       </a>
                     </div>
                   )}

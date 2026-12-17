@@ -193,8 +193,7 @@ export type VoiceEffectPreset =
   | "megaphone"
   | "lo-fi-radio";
 
-export type CaptionStylePreset =
-  // Legacy 10 (fully backward-compatible)
+export type CoreCaptionStylePreset =
   | "classic-box"
   | "hormozi-pop"
   | "mrbeast-punch"
@@ -205,14 +204,12 @@ export type CaptionStylePreset =
   | "comic-bounce"
   | "editorial-serif"
   | "typewriter-mono"
-  // Viral Creator (additional 6)
   | "emerald-cash"
   | "cobalt-pulse"
   | "lime-volt"
   | "solar-flare"
   | "hollow-punch"
   | "spotlight-hook"
-  // Luxury Editorial (additional 8)
   | "gold-foil-serif"
   | "paris-atelier"
   | "milano-italiana"
@@ -221,7 +218,6 @@ export type CaptionStylePreset =
   | "rose-copper"
   | "imperial-cinzel"
   | "atelier-italic"
-  // Cinema & Film (additional 7)
   | "kodak-35mm"
   | "anamorphic-bar"
   | "noir-monochrome"
@@ -229,33 +225,31 @@ export type CaptionStylePreset =
   | "festival-gold"
   | "director-cut"
   | "golden-hour"
-  // Broadcast & News (additional 6)
   | "breaking-crimson"
   | "headline-ticker"
   | "sports-arena"
   | "network-blue"
   | "market-wire"
   | "anchor-glass"
-  // Modern Minimal (additional 6)
   | "frosted-apple"
   | "swiss-grid"
   | "ceramic-white"
   | "whisper-fade"
   | "nordic-slate"
   | "monolith-pure"
-  // Kinetic & Bold (6)
   | "street-block"
   | "chrome-slam"
   | "fire-kinetic"
   | "poster-tall"
   | "vapor-outline"
   | "marker-raw"
-  // Tech & Docu (additional 5)
   | "cyber-hud"
   | "code-cursor"
   | "orbital-sci"
   | "docu-archive"
   | "handwritten-vlog";
+
+export type CaptionStylePreset = CoreCaptionStylePreset | (string & {});
 
 export type StickerIconKind =
   | "play"
