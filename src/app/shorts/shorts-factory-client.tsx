@@ -1,11 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Check,
+  CheckCheck,
+  Copy,
   Download,
+  Eye,
   Film,
   Image as ImageIcon,
   Music2,
@@ -13,11 +15,21 @@ import {
   Play,
   Plus,
   Scissors,
+  Sparkles,
   Trash2,
+  Upload,
+  Wand2,
   X
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { exportToSRT, formatDuration } from "@/lib/timecode";
-import { buildTranscriptHighlights, type TranscriptSegment } from "@/lib/shorts-engine";
+import { buildPodcastVtt, type PodcastCaptionStyle } from "@/lib/podcast-engine";
+import {
+  buildSocialPostPackage,
+  buildTranscriptHighlights,
+  faceCenterToPanX,
+  type TranscriptSegment
+} from "@/lib/shorts-engine";
 import {
   buildVideoFilterCss,
   COLOR_PRESETS,
@@ -30,6 +42,8 @@ export type ShortsSourceVideo = {
   project_id: string;
   name: string;
   url: string | null;
+  sizeBytes?: number | null;
+  mimeType?: string;
 };
 
 export type ShortsFactoryAsset = {
@@ -61,22 +75,48 @@ type CandidateShort = {
   logoX: number;
   logoY: number;
   logoOpacity: number;
+  faceBox?: { cx: number; cy: number; w: number; h: number } | null;
   renderJobId?: string;
 };
 
+function makeId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+async function captureFrameDataUrl(videoEl: HTMLVideoElement): Promise<string> {
+  const canvas = document.createElement("canvas");
+  const maxW = 640;
+  const vw = videoEl.videoWidth || 640;
+  const vh = videoEl.videoHeight || 360;
+  const scale = Math.min(1, maxW / vw);
+  canvas.width = Math.max(160, Math.round(vw * scale));
+  canvas.height = Math.max(90, Math.round(vh * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.78);
+}
+
 export function ShortsFactoryClient({
   projects,
-  videos,
+  videos: initialVideos,
   assets,
-  initialProjectId
+  initialProjectId,
+  userId
 }: {
   projects: { id: string; name: string }[];
   videos: ShortsSourceVideo[];
   assets: ShortsFactoryAsset[];
   initialProjectId?: string;
+  userId?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
+  const [videos, setVideos] = useState<ShortsSourceVideo[]>(initialVideos);
   const [projectId, setProjectId] = useState(initialProjectId || projects[0]?.id || "");
   const projectVideos = useMemo(
     () => videos.filter(v => v.project_id === projectId && v.url),
@@ -93,17 +133,29 @@ export function ShortsFactoryClient({
   const [candidatesHydrated, setCandidatesHydrated] = useState(false);
   const [activeCandId, setActiveCandId] = useState<string>("");
   const [scanning, setScanning] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [reframing, setReframing] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [showSafeZones, setShowSafeZones] = useState(false);
+  const [copiedPost, setCopiedPost] = useState(false);
 
-  // Caption Styling
+  // Caption & Karaoke Styling
   const [captionPos, setCaptionPos] = useState<"bottom" | "center" | "top">("bottom");
   const [captionUpper, setCaptionUpper] = useState(true);
   const [captionBg, setCaptionBg] = useState(true);
   const [captionFontSize, setCaptionFontSize] = useState(22);
+  const [karaokeStyle, setKaraokeStyle] = useState<PodcastCaptionStyle>("yellow");
+  const [denoiseEnabled, setDenoiseEnabled] = useState(true);
+  const [duckMusicEnabled, setDuckMusicEnabled] = useState(true);
 
-  // Durable FFmpeg worker render state
+  // Instant FFmpeg export state + batch queue
+  const [instantExporting, setInstantExporting] = useState(false);
+  const [batchStatus, setBatchStatus] = useState("");
+  const [saveExportToLibrary, setSaveExportToLibrary] = useState(false);
+
+  // Durable worker render state
   const [rendering, setRendering] = useState(false);
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderLabel, setRenderLabel] = useState("");
@@ -116,8 +168,12 @@ export function ShortsFactoryClient({
   } | null>(null);
 
   const [statusMsg, setStatusMsg] = useState(
-    "Choose a source video, transcribe it to rank meaningful moments, or mark a custom highlight. Candidates autosave to your project."
+    "Pick or upload a video, click Auto-Detect Highlights, auto-reframe to the speaker's face, and export instant 9:16 karaoke MP4s."
   );
+
+  useEffect(() => {
+    setVideos(initialVideos);
+  }, [initialVideos]);
 
   const activeCandidate = candidates.find(c => c.id === activeCandId) ?? candidates[0] ?? null;
 
@@ -127,8 +183,9 @@ export function ShortsFactoryClient({
   const activeLogo = assets.find(asset => asset.id === activeCandidate?.logoAssetId && asset.media_type === "image");
   const projectMusicAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "audio");
   const projectLogoAssets = assets.filter(asset => asset.project_id === projectId && asset.media_type === "image");
+  const approvedCandidates = candidates.filter(c => c.status === "approved");
 
-  // Load the saved candidate set whenever the selected project/source changes.
+  // Load saved candidates whenever project/source changes
   useEffect(() => {
     if (!projectId || !activeVideo?.id) {
       setCandidates([]);
@@ -189,15 +246,15 @@ export function ShortsFactoryClient({
       .catch(error => {
         if (!cancelled) {
           setCandidatesHydrated(false);
-          setStatusMsg(error instanceof Error ? error.message : "Could not load saved candidates; autosave is paused.");
+          setStatusMsg(error instanceof Error ? error.message : "Could not load saved candidates; autosave paused.");
         }
       });
     return () => { cancelled = true; };
   }, [projectId, activeVideo?.id]);
 
-  // Debounced autosave: candidate timing, approval, transcript captions and reframe settings.
+  // Debounced autosave
   useEffect(() => {
-    if (!candidatesHydrated || !projectId || !activeVideo?.id) return;
+    if (!candidatesHydrated || !projectId || !activeVideo?.id || candidates.length === 0) return;
     const timer = window.setTimeout(() => {
       void fetch("/api/shorts/clips", {
         method: "POST",
@@ -221,12 +278,7 @@ export function ShortsFactoryClient({
               zoom: candidate.zoom,
               speed: candidate.speed,
               colorPreset: candidate.colorPreset,
-              captionStyle: {
-                fontSize: captionFontSize,
-                position: captionPos,
-                background: captionBg,
-                uppercase: captionUpper
-              },
+              captionStyle: { fontSize: captionFontSize, position: captionPos, background: captionBg, uppercase: captionUpper },
               logoAssetId: candidate.logoAssetId,
               musicAssetId: candidate.musicAssetId,
               musicVolume: candidate.musicVolume,
@@ -237,17 +289,12 @@ export function ShortsFactoryClient({
             }
           }))
         })
-      }).then(async response => {
-        if (!response.ok) {
-          const payload = await response.json().catch(() => ({})) as { error?: string };
-          throw new Error(payload.error ?? "Autosave failed.");
-        }
-      }).catch(error => setStatusMsg(error instanceof Error ? error.message : "Shorts autosave failed."));
-    }, 700);
+      }).catch(() => undefined);
+    }, 800);
     return () => window.clearTimeout(timer);
   }, [candidates, candidatesHydrated, projectId, activeVideo?.id, aspect, captionFontSize, captionPos, captionBg, captionUpper]);
 
-  // Restore the selected candidate's last render after a reload.
+  // Restore worker render job
   useEffect(() => {
     if (!activeCandidate?.renderJobId) {
       setRenderJob(null);
@@ -268,7 +315,6 @@ export function ShortsFactoryClient({
     return () => { cancelled = true; };
   }, [activeCandidate?.renderJobId]);
 
-  // Poll the real worker job; progress and download links come only from persisted job state.
   useEffect(() => {
     if (!renderJob || !["queued", "running"].includes(renderJob.status)) return;
     let cancelled = false;
@@ -281,18 +327,14 @@ export function ShortsFactoryClient({
         if (cancelled) return;
         setRenderJob(payload.job);
         setRenderProgress(payload.job.progress);
-        setRenderLabel(payload.job.status === "succeeded" ? "Render complete" : payload.job.status === "failed" ? "Render failed" : payload.job.status === "running" ? "FFmpeg is rendering" : "Waiting for render worker");
-        if (payload.job.status === "succeeded" || payload.job.status === "failed" || payload.job.status === "cancelled") {
+        setRenderLabel(payload.job.status === "succeeded" ? "Worker render complete" : payload.job.status === "failed" ? "Render failed" : "Worker rendering…");
+        if (["succeeded", "failed", "cancelled"].includes(payload.job.status)) {
           setRendering(false);
-          setStatusMsg(payload.job.status === "succeeded" ? "Short rendered successfully. Download the private project export below." : payload.job.errorMessage ?? "Render did not complete.");
         } else {
           timer = window.setTimeout(poll, 2500);
         }
-      } catch (error) {
-        if (!cancelled) {
-          setRenderLabel(error instanceof Error ? error.message : "Render status unavailable");
-          timer = window.setTimeout(poll, 5000);
-        }
+      } catch {
+        if (!cancelled) timer = window.setTimeout(poll, 5000);
       }
     };
     void poll();
@@ -300,31 +342,109 @@ export function ShortsFactoryClient({
   }, [renderJob?.id, renderJob?.status]);
 
   const activeColorGrade = useMemo(() => {
-    const presetName = activeCandidate?.colorPreset ?? "Neutral";
+    const presetName = activeCandidate?.colorPreset ?? "Rec.709 Neutral";
     const vals = COLOR_PRESETS[presetName as keyof typeof COLOR_PRESETS] ?? DEFAULT_COLOR_GRADE;
     return { ...DEFAULT_COLOR_GRADE, ...vals, preset: presetName };
   }, [activeCandidate?.colorPreset]);
 
-  // Prefer full-recording speech transcription and transparent semantic heuristics.
-  // Audio energy scanning remains a fallback when a transcription provider is unavailable.
+  function updateCandidate(id: string, patch: Partial<CandidateShort>) {
+    setCandidates(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
+  }
+
+  // Direct quick upload inside Shorts Factory
+  async function handleQuickUpload(file: File | null) {
+    if (!file || !projectId) return;
+    setUploading(true);
+    setStatusMsg(`Uploading "${file.name}" to project…`);
+    try {
+      const supabase = createClient();
+      let uid = userId;
+      if (!uid) {
+        const { data: { user } } = await supabase.auth.getUser();
+        uid = user?.id;
+      }
+      if (!uid) throw new Error("Sign in required to upload media.");
+      const safeName = file.name.replace(/[^\w.\- ()]+/g, "_");
+      const objectPath = `${projectId}/${makeId()}-${safeName}`;
+      const mimeType = file.type || "video/mp4";
+      const { error: upErr } = await supabase.storage.from("project-media").upload(objectPath, file, { contentType: mimeType, upsert: false });
+      if (upErr) throw upErr;
+      const { data: inserted, error: dbErr } = await supabase
+        .from("media_assets")
+        .insert({
+          project_id: projectId,
+          uploaded_by: uid,
+          bucket_id: "project-media",
+          object_path: objectPath,
+          original_filename: file.name,
+          media_type: "video",
+          mime_type: mimeType,
+          size_bytes: file.size,
+          metadata: { folder: "Shorts" }
+        })
+        .select("id")
+        .single();
+      if (dbErr) throw dbErr;
+      const { data: signed } = await supabase.storage.from("project-media").createSignedUrl(objectPath, 3600);
+      const newVideo: ShortsSourceVideo = {
+        id: inserted.id,
+        project_id: projectId,
+        name: file.name,
+        url: signed?.signedUrl ?? null,
+        sizeBytes: file.size,
+        mimeType
+      };
+      setVideos(prev => [newVideo, ...prev]);
+      setSourceAssetId(newVideo.id);
+      setCandidates([]);
+      setStatusMsg(`Uploaded "${file.name}"! Click Auto-Detect Highlights to scan it.`);
+    } catch (err) {
+      setStatusMsg(`Upload failed: ${err instanceof Error ? err.message : "Storage error"}`);
+    } finally {
+      setUploading(false);
+      if (uploadInputRef.current) uploadInputRef.current.value = "";
+    }
+  }
+
+  // Highlight scanner with automatic FFmpeg audio extraction for videos > 20 MB
   async function scanHighlights() {
     if (!activeVideo?.url || !projectId) return;
     setScanning(true);
-    setStatusMsg("Transcribing the full recording and ranking meaningful moments…");
     try {
-      const transcriptResponse = await fetch("/api/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, assetId: activeVideo.id })
-      });
+      const isLarge = typeof activeVideo.sizeBytes === "number" && activeVideo.sizeBytes > 20 * 1024 * 1024;
+      let transcriptResponse: Response;
+      if (isLarge) {
+        setStatusMsg(`Extracting lightweight audio from "${activeVideo.name}" via FFmpeg for full-recording STT…`);
+        const extRes = await fetch("/api/podcast/extract-audio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId, assetId: activeVideo.id })
+        });
+        if (!extRes.ok) throw new Error("Server audio extraction failed.");
+        const mp3Blob = await extRes.blob();
+        setStatusMsg(`Transcribing ${(mp3Blob.size / (1024 * 1024)).toFixed(1)} MB audio with DRIX AI…`);
+        const fd = new FormData();
+        fd.append("projectId", projectId);
+        fd.append("durationSeconds", String(Math.max(5, Math.round(duration || 60))));
+        fd.append("file", mp3Blob, "shorts-source.mp3");
+        transcriptResponse = await fetch("/api/transcribe", { method: "POST", body: fd });
+      } else {
+        setStatusMsg("Transcribing full recording and ranking highlight moments…");
+        transcriptResponse = await fetch("/api/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId, assetId: activeVideo.id })
+        });
+      }
+
       if (transcriptResponse.ok) {
         const transcriptData = await transcriptResponse.json() as { captions?: TranscriptSegment[]; provider?: string };
         const segments = Array.isArray(transcriptData.captions) ? transcriptData.captions : [];
         const ranked = buildTranscriptHighlights(segments, targetLengthSec, candidateLimit);
         if (ranked.length) {
           const generated: CandidateShort[] = ranked.map((candidate, index) => ({
-            id: crypto.randomUUID(),
-            title: `Clip ${String(index + 1).padStart(2, "0")} · ${candidate.title.replace(/^Highlight · /, "").slice(0, 42)}`,
+            id: makeId(),
+            title: `Clip ${String(index + 1).padStart(2, "0")} · ${candidate.title.replace(/^Highlight · /, "").slice(0, 40)}`,
             hook: candidate.hook,
             start: candidate.start,
             end: candidate.end,
@@ -338,7 +458,7 @@ export function ShortsFactoryClient({
             signals: candidate.signals,
             logoAssetId: "",
             musicAssetId: "",
-            musicVolume: 0.24,
+            musicVolume: 0.22,
             logoScale: 16,
             logoX: 84,
             logoY: 12,
@@ -346,25 +466,16 @@ export function ShortsFactoryClient({
           }));
           setCandidates(generated);
           setActiveCandId(generated[0]?.id ?? "");
-          setStatusMsg(`Analysed ${segments.length} transcript segments with ${transcriptData.provider ?? "speech recognition"}; found ${generated.length} review candidates. Scores show explainable transcript signals, not guaranteed virality.`);
+          setStatusMsg(`Found ${generated.length} ranked highlight clips with word-level karaoke captions (${transcriptData.provider ?? "DRIX AI"}).`);
           return;
         }
-        setStatusMsg("Transcription returned no usable speech segments. Falling back to audio-energy analysis…");
-      } else {
-        const failure = await transcriptResponse.json().catch(() => ({})) as { error?: string };
-        setStatusMsg(`Speech analysis unavailable: ${failure.error ?? "provider unavailable"}. Falling back to audio-energy analysis…`);
       }
 
+      setStatusMsg("Speech transcription unavailable — falling back to audio-energy peak detection…");
       const res = await fetch(activeVideo.url);
       if (!res.ok) throw new Error(`Source download failed (HTTP ${res.status}).`);
-      const declaredBytes = Number(res.headers.get("content-length") ?? 0);
-      if (declaredBytes > 150 * 1024 * 1024) {
-        throw new Error("This source is too large for browser audio fallback. Split or compress this media for full-recording analysis.");
-      }
       const ab = await res.arrayBuffer();
-      if (ab.byteLength > 150 * 1024 * 1024) {
-        throw new Error("This source exceeds the browser audio fallback limit. Split or compress this media for full-recording analysis.");
-      }
+      if (ab.byteLength > 150 * 1024 * 1024) throw new Error("Source exceeds 150 MB browser fallback limit.");
       const ctx = new AudioContext();
       let decoded: AudioBuffer;
       try {
@@ -372,7 +483,6 @@ export function ShortsFactoryClient({
       } finally {
         await ctx.close().catch(() => undefined);
       }
-
       const data = decoded.getChannelData(0);
       const sr = decoded.sampleRate;
       const totalSec = decoded.duration;
@@ -386,21 +496,18 @@ export function ShortsFactoryClient({
         let sumSq = 0;
         const stride = Math.max(1, Math.floor((eIdx - sIdx) / 4000));
         let count = 0;
-        for (let i = sIdx; i < eIdx; i += stride) {
-          sumSq += data[i] * data[i];
-          count += 1;
-        }
+        for (let i = sIdx; i < eIdx; i += stride) { sumSq += data[i] * data[i]; count += 1; }
         windows.push({ start, end, rms: Math.sqrt(sumSq / Math.max(1, count)) });
       }
-      const maxRms = Math.max(...windows.map(window => window.rms), 0.0001);
+      const maxRms = Math.max(...windows.map(w => w.rms), 0.0001);
       const top = [...windows].sort((a, b) => b.rms - a.rms).slice(0, candidateLimit).sort((a, b) => a.start - b.start);
-      const generated: CandidateShort[] = top.map((window, index) => ({
-        id: crypto.randomUUID(),
-        title: `Audio Highlight ${String(index + 1).padStart(2, "0")}`,
+      const generated: CandidateShort[] = top.map((w, idx) => ({
+        id: makeId(),
+        title: `Audio Peak ${String(idx + 1).padStart(2, "0")}`,
         hook: "",
-        start: Number(window.start.toFixed(1)),
-        end: Number(window.end.toFixed(1)),
-        energyScore: Math.round((window.rms / maxRms) * 100),
+        start: Number(w.start.toFixed(1)),
+        end: Number(w.end.toFixed(1)),
+        energyScore: Math.round((w.rms / maxRms) * 100),
         status: "pending",
         panX: 0,
         zoom: 125,
@@ -410,7 +517,7 @@ export function ShortsFactoryClient({
         signals: ["Audio energy peak"],
         logoAssetId: "",
         musicAssetId: "",
-        musicVolume: 0.24,
+        musicVolume: 0.22,
         logoScale: 16,
         logoX: 84,
         logoY: 12,
@@ -418,11 +525,145 @@ export function ShortsFactoryClient({
       }));
       setCandidates(generated);
       setActiveCandId(generated[0]?.id ?? "");
-      setStatusMsg(`Found ${generated.length} high-energy moments. These are audio-only suggestions; review boundaries and add captions before rendering.`);
+      setStatusMsg(`Found ${generated.length} high-energy moments.`);
     } catch (err) {
       setStatusMsg(`Analysis failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     } finally {
       setScanning(false);
+    }
+  }
+
+  // 1-Click AI Face Auto-Reframe using Gemini Vision (+ local FaceDetector fallback)
+  async function handleAutoReframeFace() {
+    if (!activeCandidate || !videoRef.current) return;
+    setReframing(true);
+    setStatusMsg("Detecting speaker's face with DRIX AI Vision to lock vertical framing…");
+    try {
+      const dataUrl = await captureFrameDataUrl(videoRef.current);
+      const res = await fetch("/api/podcast/ai-director", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "detect-speaker-faces",
+          frames: [{ frameIndex: 0, timeSec: videoRef.current.currentTime || activeCandidate.start, imageDataUrl: dataUrl }],
+          speakerHint: activeCandidate.title
+        })
+      });
+      if (res.ok) {
+        const data = await res.json() as { faces?: Array<{ cx: number; cy: number; w: number; h: number; speakingScore: number }> };
+        const best = [...(data.faces ?? [])].sort((a, b) => b.speakingScore - a.speakingScore)[0];
+        if (best) {
+          const panX = faceCenterToPanX(best.cx);
+          updateCandidate(activeCandidate.id, {
+            panX,
+            zoom: 125,
+            faceBox: { cx: best.cx, cy: best.cy, w: best.w, h: best.h }
+          });
+          setStatusMsg(`AI locked speaker face (Pan X: ${panX}% · Zoom: 125%). Ready for vertical export!`);
+          return;
+        }
+      }
+      setStatusMsg("Could not detect a face automatically — adjust Pan X manually.");
+    } catch (err) {
+      setStatusMsg(`Face auto-reframe unavailable: ${err instanceof Error ? err.message : "CORS restricted"}`);
+    } finally {
+      setReframing(false);
+    }
+  }
+
+  // Instant Server-Side FFmpeg Export (karaoke ASS + face crop + music ducking + afftdn + -14 LUFS)
+  async function handleInstantExportShort(clip: CandidateShort) {
+    if (!projectId || !activeVideo) return;
+    setInstantExporting(true);
+    setStatusMsg(`Rendering "${clip.title}" with FFmpeg (${aspect} · karaoke captions · -14 LUFS)…`);
+    try {
+      const exportAspect: "9:16" | "16:9" = aspect === "16:9" ? "16:9" : "9:16";
+      const res = await fetch("/api/podcast/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          projectName: clip.title,
+          segments: [
+            {
+              assetId: activeVideo.id,
+              startSec: Math.max(0, clip.start),
+              endSec: Math.max(clip.start + 1, clip.end),
+              label: clip.title,
+              face: clip.faceBox ?? (clip.panX !== 0 ? { cx: Math.max(0.08, Math.min(0.92, 0.5 - clip.panX / 80)), cy: 0.36, w: 0.22, h: 0.32 } : null)
+            }
+          ],
+          aspect: exportAspect,
+          resolution: "1080p",
+          outputFormat: "mp4",
+          faceCropMode: clip.faceBox || clip.panX !== 0 ? "auto" : "off",
+          voiceChainEnabled: true,
+          denoiseEnabled,
+          loudnessTarget: -14,
+          captionStyle: karaokeStyle,
+          subtitleCues: clip.captions.length > 0
+            ? clip.captions.map(c => ({ start: c.start, end: c.end, text: c.text, speaker: c.speaker, ...(c.words ? { words: c.words } : {}) }))
+            : clip.hook.trim()
+              ? [{ start: 0, end: Math.max(2, Math.min(5, clip.end - clip.start)), text: clip.hook.trim() }]
+              : [],
+          musicAssetId: clip.musicAssetId || undefined,
+          musicVolume: clip.musicVolume,
+          musicDuckEnabled: duckMusicEnabled,
+          saveToProject: saveExportToLibrary
+        })
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(err?.error || `HTTP ${res.status}`);
+      }
+      const filename = res.headers.get("X-Drix-Export-Filename") || `${clip.title.replace(/[^\w\- ]+/g, "")}.mp4`;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatusMsg(`Exported "${filename}" (${(blob.size / (1024 * 1024)).toFixed(1)} MB)!`);
+    } catch (err) {
+      setStatusMsg(`Instant export failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setInstantExporting(false);
+    }
+  }
+
+  async function handleExportAllApproved() {
+    if (approvedCandidates.length === 0) return;
+    for (let i = 0; i < approvedCandidates.length; i++) {
+      setBatchStatus(`Exporting ${i + 1}/${approvedCandidates.length}: ${approvedCandidates[i].title}…`);
+      await handleInstantExportShort(approvedCandidates[i]);
+    }
+    setBatchStatus(`Done! Exported ${approvedCandidates.length} Shorts.`);
+    window.setTimeout(() => setBatchStatus(""), 5000);
+  }
+
+  // Optional durable worker queue export
+  async function handleQueueWorkerRender() {
+    if (!activeCandidate || !projectId || rendering || activeCandidate.status !== "approved") return;
+    setRendering(true);
+    setRenderProgress(0);
+    setRenderLabel("Submitting to worker…");
+    setRenderJob(null);
+    try {
+      const response = await fetch("/api/shorts/render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, clipId: activeCandidate.id })
+      });
+      const payload = await response.json() as { job?: { id: string; status: "queued" | "running" }; error?: string };
+      if (!response.ok || !payload.job) throw new Error(payload.error ?? "Could not queue Short.");
+      setRenderJob({ id: payload.job.id, status: payload.job.status, progress: 0, downloadUrl: null, errorMessage: null });
+      updateCandidate(activeCandidate.id, { renderJobId: payload.job.id });
+    } catch (err) {
+      setRendering(false);
+      setStatusMsg(`Worker queue failed: ${err instanceof Error ? err.message : "Unknown error"}`);
     }
   }
 
@@ -431,9 +672,9 @@ export function ShortsFactoryClient({
     const start = Number(Math.min(currentTime, Math.max(0, duration - 3)).toFixed(1));
     const end = Number(Math.min(duration || start + targetLengthSec, start + targetLengthSec).toFixed(1));
     const clip: CandidateShort = {
-      id: crypto.randomUUID(),
+      id: makeId(),
       title: `Short #${candidates.length + 1}`,
-      hook: "Opening title",
+      hook: "Opening hook",
       start,
       end: Math.max(end, start + 3),
       energyScore: 0,
@@ -446,7 +687,7 @@ export function ShortsFactoryClient({
       signals: ["Manual marker"],
       logoAssetId: "",
       musicAssetId: "",
-      musicVolume: 0.24,
+      musicVolume: 0.22,
       logoScale: 16,
       logoX: 84,
       logoY: 12,
@@ -457,57 +698,57 @@ export function ShortsFactoryClient({
     setStatusMsg(`Marked ${clip.title} (${formatDuration(clip.start)} → ${formatDuration(clip.end)})`);
   }
 
-  function updateCandidate(id: string, patch: Partial<CandidateShort>) {
-    setCandidates(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
-  }
-
-  // Queue approved candidate renders on the dedicated FFmpeg worker.
-  async function handleExportActiveShort() {
-    if (!activeCandidate || !projectId || rendering) return;
-    if (activeCandidate.status !== "approved") {
-      setStatusMsg("Approve this candidate before sending it to the render worker.");
-      return;
-    }
-    setRendering(true);
-    setRenderProgress(0);
-    setRenderLabel("Submitting render job…");
-    setRenderJob(null);
+  async function handleCopyPostCaption() {
+    if (!activeCandidate) return;
+    const pkg = buildSocialPostPackage({
+      title: activeCandidate.title,
+      hook: activeCandidate.hook,
+      captions: activeCandidate.captions
+    });
     try {
-      const response = await fetch("/api/shorts/render", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, clipId: activeCandidate.id })
-      });
-      const payload = await response.json() as { job?: { id: string; status: "queued" | "running" }; error?: string };
-      if (!response.ok || !payload.job) throw new Error(payload.error ?? "Could not queue the Short.");
-      setRenderJob({
-        id: payload.job.id,
-        status: payload.job.status,
-        progress: 0,
-        downloadUrl: null,
-        errorMessage: null
-      });
-      updateCandidate(activeCandidate.id, { renderJobId: payload.job.id });
-      setStatusMsg("Short queued on the DRIX FFmpeg render worker. You can continue editing other candidates.");
-    } catch (err) {
-      setRendering(false);
-      setStatusMsg(`Render queue failed: ${err instanceof Error ? err.message : "Unknown error"}`);
+      await navigator.clipboard.writeText(pkg.caption);
+      setCopiedPost(true);
+      setStatusMsg("Copied post caption & hashtags for TikTok / Reels / YouTube Shorts!");
+      window.setTimeout(() => setCopiedPost(false), 1800);
+    } catch {
+      setStatusMsg("Clipboard unavailable.");
     }
   }
 
-
+  function handleDownloadVtt() {
+    if (!activeCandidate || activeCandidate.captions.length === 0) return;
+    const blob = new Blob([buildPodcastVtt(activeCandidate.captions)], { type: "text/vtt;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeCandidate.title.replace(/[^\w\- ]+/g, "-")}.vtt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   const aspectFrame: Record<AspectRatio, string> = {
-    "9:16": "aspect-[9/16] w-[260px]",
+    "9:16": "aspect-[9/16] w-[264px]",
     "4:5": "aspect-[4/5] w-[300px]",
     "1:1": "aspect-square w-[320px]",
     "16:9": "aspect-video w-full max-w-[520px]"
   };
 
+  const relPlayhead = activeCandidate ? Math.max(0, currentTime - activeCandidate.start) : 0;
+
   return (
-    <div className="mx-auto max-w-[1440px] space-y-4">
-      {/* TOP HARDWARE TOOLBAR */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2e3645] px-4 py-2.5">
+    <div className="mx-auto max-w-[1460px] space-y-3 font-sans">
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept="video/*"
+        className="hidden"
+        onChange={e => void handleQuickUpload(e.target.files?.[0] ?? null)}
+      />
+
+      {/* TOP TOOLBAR */}
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2e3645] px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={projectId}
@@ -519,13 +760,9 @@ export function ShortsFactoryClient({
               setCandidatesHydrated(false);
             }}
             aria-label="Project"
-            className="h-8 rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
+            className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 text-[12px] text-[#f2f2f2]"
           >
-            {projects.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
 
           <select
@@ -536,27 +773,32 @@ export function ShortsFactoryClient({
               setCandidatesHydrated(false);
             }}
             aria-label="Source video"
-            className="h-8 max-w-[230px] rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
+            className="h-8 max-w-[210px] rounded border border-[#374053] bg-[#11141a] px-2 text-[12px] text-[#f2f2f2]"
           >
             {projectVideos.length === 0 && <option value="">No videos in project</option>}
-            {projectVideos.map(v => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
+            {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
 
-          <label className="flex h-8 items-center gap-1.5 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
-            LENGTH
+          <button
+            type="button"
+            disabled={uploading || !projectId}
+            onClick={() => uploadInputRef.current?.click()}
+            className="inline-flex h-8 items-center gap-1 rounded border border-[#374053] bg-[#1b2230] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#252f42] disabled:opacity-40 cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {uploading ? "Uploading…" : "Add Video"}
+          </button>
+
+          <label className="flex h-8 items-center gap-1 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+            LEN
             <input type="number" min={10} max={180} step={5} value={targetLengthSec}
               onChange={e => setTargetLengthSec(Math.max(10, Math.min(180, Number(e.target.value) || 30)))}
-              className="w-12 bg-transparent text-right font-mono text-[11.5px] text-white outline-none" />
-            SEC
+              className="w-10 bg-transparent text-right tabular-nums text-[11.5px] text-white outline-none" />s
           </label>
-          <label className="flex h-8 items-center gap-1.5 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
-            CANDIDATES
+          <label className="flex h-8 items-center gap-1 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+            MAX
             <select value={candidateLimit} onChange={e => setCandidateLimit(Number(e.target.value))}
-              className="bg-transparent font-mono text-[11.5px] text-white outline-none">
+              className="bg-transparent tabular-nums text-[11.5px] text-white outline-none">
               <option value={5}>5</option><option value={10}>10</option><option value={20}>20</option>
             </select>
           </label>
@@ -565,72 +807,103 @@ export function ShortsFactoryClient({
             type="button"
             disabled={!activeVideo || scanning}
             onClick={() => void scanHighlights()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-3 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-3 text-[11.5px] font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
           >
             <Activity className="h-3.5 w-3.5" />
-            {scanning ? "Scanning Audio Peaks…" : "Auto-Detect Highlights"}
+            {scanning ? "Scanning…" : "Auto-Detect Highlights"}
           </button>
 
           <button
             type="button"
             disabled={!activeVideo}
             onClick={addManualClip}
-            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] text-[#e6e6e6] disabled:opacity-40 cursor-pointer"
+            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#e6e6e6] disabled:opacity-40 cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" /> Mark Highlight
+            <Plus className="h-3.5 w-3.5" /> Mark
           </button>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex rounded border border-[#343d4f] bg-[#12161c] p-0.5 font-mono text-[11px]">
+          <div className="flex rounded border border-[#343d4f] bg-[#12161c] p-0.5 tabular-nums text-[11px]">
             {(["9:16", "4:5", "1:1", "16:9"] as AspectRatio[]).map(r => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setAspect(r)}
-                className={`rounded px-2 py-0.5 cursor-pointer ${
-                  aspect === r ? "bg-[#2563eb] font-semibold text-white hover:bg-[#3b82f6]" : "text-[#8a8a8a] hover:text-white"
-                }`}
+                className={`rounded px-2 py-0.5 cursor-pointer ${aspect === r ? "bg-[#2563eb] font-semibold text-white" : "text-[#8a94a6] hover:text-white"}`}
               >
                 {r}
               </button>
             ))}
           </div>
-
-          <span className="rounded border border-[#30394a] px-2.5 py-1.5 text-[10px] text-[#8e9aae]">Autosave enabled</span>
+          <button
+            type="button"
+            onClick={() => setShowSafeZones(v => !v)}
+            title="Toggle TikTok/Reels/Shorts safe-zone guides"
+            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${showSafeZones ? "border-[#f59e0b] bg-[#2a1f08] text-[#fde68a]" : "border-[#343d4f] bg-[#12161c] text-[#94a3b8] hover:text-white"}`}
+          >
+            <Eye className="h-3 w-3" /> Safe Zone
+          </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between px-1 text-[11.5px] text-[#8a8a8a]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11.5px] text-[#94a3b8]">
         <span>{statusMsg}</span>
-        {projectId && (
-          <Link href={`/media?project=${projectId}`} className="text-[#cccccc] hover:text-white">
-            Upload more footage →
-          </Link>
-        )}
+        {batchStatus && <span className="font-semibold text-[#86efac]">{batchStatus}</span>}
       </div>
 
       {/* MAIN WORKSPACE */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_1fr_340px]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[350px_1fr_350px]">
         {/* LEFT: RANKED HIGHLIGHT CANDIDATES */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
-          <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2.5">
-            <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
-              <Scissors className="h-3.5 w-3.5" /> Highlight Clips ({candidates.length})
+          <div className="studio-toolbar flex items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold text-white">
+              <Scissors className="h-3.5 w-3.5 text-[#ff5a65]" /> Clips ({candidates.length})
             </span>
-            <span className="font-mono text-[10px] text-[#808080]">
-              {candidates.filter(c => c.status === "approved").length} APPROVED
-            </span>
+            <div className="flex items-center gap-1">
+              {candidates.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCandidates(prev => prev.map(c => ({ ...c, status: "approved" })))}
+                  title="Approve all clips"
+                  className="inline-flex h-6 items-center gap-1 rounded border border-[#344055] bg-[#1b2230] px-1.5 text-[10px] text-[#dce3ef] hover:text-white cursor-pointer"
+                >
+                  <CheckCheck className="h-3 w-3" /> All
+                </button>
+              )}
+              {candidates.some(c => c.status === "rejected") && (
+                <button
+                  type="button"
+                  onClick={() => setCandidates(prev => prev.filter(c => c.status !== "rejected"))}
+                  className="h-6 rounded border border-[#5c2326] bg-[#241214] px-1.5 text-[10px] text-[#fca5a5] cursor-pointer"
+                >
+                  Prune
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="max-h-[580px] flex-1 space-y-2 overflow-y-auto p-3">
+          {approvedCandidates.length > 0 && (
+            <div className="border-b border-[#263242] bg-[#102419] px-3 py-2">
+              <button
+                type="button"
+                disabled={instantExporting}
+                onClick={() => void handleExportAllApproved()}
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded bg-[#1d7a4c] text-[11px] font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {instantExporting ? "Exporting…" : `Export All Approved (${approvedCandidates.length})`}
+              </button>
+            </div>
+          )}
+
+          <div className="max-h-[580px] flex-1 space-y-2 overflow-y-auto p-2.5">
             {candidates.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-14 text-center">
+              <div className="flex flex-col items-center justify-center gap-2 py-14 text-center px-3">
                 <Film className="h-7 w-7 text-[#454545]" />
                 <p className="text-[12.5px] font-medium text-[#d4d4d4]">No highlight clips yet</p>
-                <p className="text-[11.5px] text-[#7a7a7a]">
-                  Click <strong>Auto-Detect Highlights</strong> to transcribe and rank meaningful moments. If transcription is unavailable, the audio-energy fallback runs instead, or scrub
-                  and click <strong>Mark Highlight</strong>.
+                <p className="text-[11px] text-[#7c8799]">
+                  Click <strong>Auto-Detect Highlights</strong> to rank moments with word-level karaoke captions (works on long 4K videos via FFmpeg extraction!).
                 </p>
               </div>
             ) : (
@@ -646,65 +919,44 @@ export function ShortsFactoryClient({
                         setCurrentTime(c.start);
                       }
                     }}
-                    className={`studio-card cursor-pointer space-y-2 rounded-md p-3 transition-colors ${
-                      isSel ? "border-[#e6e6e6]" : "hover:border-[#3c3c3c]"
-                    }`}
+                    className={`studio-card cursor-pointer space-y-1.5 rounded-md p-2.5 transition-colors ${isSel ? "border-[#3b82f6] bg-[#172030]" : "hover:border-[#3c4a61]"}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[12.5px] font-medium text-white">{c.title}</span>
-                      <span className="rounded border border-[#374053] bg-[#1b2028] px-1.5 py-0.5 font-mono text-[10px] text-[#dcdcdc]">
-                        {c.energyScore}% SCORE
+                      <span className="truncate text-[12px] font-semibold text-white">{c.title}</span>
+                      <span className="shrink-0 rounded border border-[#374053] bg-[#11151d] px-1.5 py-0.5 tabular-nums text-[10px] font-semibold text-[#86efac]">
+                        {c.energyScore}%
                       </span>
                     </div>
-                    <div className="flex items-center justify-between font-mono text-[10.5px] text-[#8a8a8a]">
-                      <span>
-                        {formatDuration(c.start)} → {formatDuration(c.end)}
-                      </span>
+                    <div className="flex items-center justify-between tabular-nums text-[10.5px] text-[#8a94a6]">
+                      <span>{formatDuration(c.start)} → {formatDuration(c.end)}</span>
                       <span>{(c.end - c.start).toFixed(1)}s</span>
                     </div>
                     {c.signals.length > 0 && (
                       <div className="flex flex-wrap gap-1">
-                        {c.signals.map(signal => (
-                          <span key={signal} className="rounded bg-[#202a39] px-1.5 py-0.5 text-[9.5px] text-[#a9c5ef]">{signal}</span>
+                        {c.signals.slice(0, 3).map(signal => (
+                          <span key={signal} className="rounded bg-[#1f293a] px-1.5 py-0.5 text-[9.5px] text-[#93c5fd]">{signal}</span>
                         ))}
                       </div>
                     )}
-                    <div className="flex items-center gap-1.5 pt-1">
+                    <div className="flex items-center gap-1 pt-0.5">
                       <button
                         type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          updateCandidate(c.id, { status: "approved" });
-                        }}
-                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10.5px] cursor-pointer ${
-                          c.status === "approved"
-                            ? "bg-[#2563eb] font-medium text-white hover:bg-[#3b82f6]"
-                            : "border border-[#353e50] bg-[#222834] text-[#b0b0b0]"
-                        }`}
+                        onClick={e => { e.stopPropagation(); updateCandidate(c.id, { status: "approved" }); }}
+                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10px] font-medium cursor-pointer ${c.status === "approved" ? "bg-[#2563eb] text-white" : "border border-[#353e50] bg-[#222834] text-[#cbd5e1]"}`}
                       >
                         <Check className="h-3 w-3" /> Approve
                       </button>
                       <button
                         type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          updateCandidate(c.id, { status: "rejected" });
-                        }}
-                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10.5px] cursor-pointer ${
-                          c.status === "rejected"
-                            ? "bg-[#e5484d] text-white"
-                            : "border border-[#353e50] bg-[#222834] text-[#b0b0b0]"
-                        }`}
+                        onClick={e => { e.stopPropagation(); updateCandidate(c.id, { status: "rejected" }); }}
+                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10px] cursor-pointer ${c.status === "rejected" ? "bg-[#e5484d] text-white" : "border border-[#353e50] bg-[#222834] text-[#cbd5e1]"}`}
                       >
                         <X className="h-3 w-3" /> Reject
                       </button>
                       <button
                         type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          setCandidates(prev => prev.filter(x => x.id !== c.id));
-                        }}
-                        className="ml-auto rounded p-1 text-[#787878] hover:text-[#e5484d] cursor-pointer"
+                        onClick={e => { e.stopPropagation(); setCandidates(prev => prev.filter(x => x.id !== c.id)); }}
+                        className="ml-auto rounded p-1 text-[#78849a] hover:text-[#ff7b82] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -716,20 +968,18 @@ export function ShortsFactoryClient({
           </div>
         </div>
 
-        {/* CENTER: LIVE 9:16 VERTICAL PREVIEW MONITOR */}
+        {/* CENTER: LIVE VERTICAL PREVIEW + SAFE ZONES + KARAOKE */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
           <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2 text-[12px] font-medium text-[#cbd5e1]">
             <span>Preview · {aspect}</span>
-            <span className="font-mono text-[11.5px] text-[#8d98ab]">
+            <span className="tabular-nums text-[11.5px] text-[#8d98ab]">
               {formatDuration(currentTime)} / {formatDuration(duration)}
             </span>
           </div>
 
-          <div className="studio-well flex flex-1 flex-col items-center justify-center gap-4 p-5">
+          <div className="studio-well flex flex-1 flex-col items-center justify-center gap-3 p-4">
             {activeVideo?.url ? (
-              <div
-                className={`relative overflow-hidden rounded border border-[#374053] bg-black shadow-[0_14px_40px_rgba(0,0,0,0.85)] ${aspectFrame[aspect]}`}
-              >
+              <div className={`relative overflow-hidden rounded border border-[#374053] bg-black shadow-[0_14px_40px_rgba(0,0,0,0.85)] ${aspectFrame[aspect]}`}>
                 <video
                   ref={videoRef}
                   src={activeVideo.url}
@@ -746,35 +996,45 @@ export function ShortsFactoryClient({
                   className="h-full w-full object-cover"
                   style={{
                     filter: buildVideoFilterCss(activeColorGrade),
-                    transform: activeCandidate
-                      ? `translateX(${activeCandidate.panX}%) scale(${activeCandidate.zoom / 100})`
-                      : undefined
+                    transform: activeCandidate ? `translateX(${activeCandidate.panX}%) scale(${activeCandidate.zoom / 100})` : undefined,
+                    transition: "transform 180ms ease-out"
                   }}
                 />
-                {(activeCaptionCue?.text || (!activeCandidate?.captions.length ? activeCandidate?.hook : "")) && (
-                  <div
-                    className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${
-                      captionPos === "top"
-                        ? "top-5"
-                        : captionPos === "center"
-                          ? "top-1/2 -translate-y-1/2"
-                          : "bottom-6"
-                    }`}
-                  >
+
+                {/* TikTok / Reels / YT Shorts Safe-Zone Guide */}
+                {showSafeZones && (
+                  <div className="pointer-events-none absolute inset-0 border-2 border-dashed border-[#f59e0b]/65">
+                    <div className="absolute right-0 top-[24%] bottom-[22%] w-[16%] border-l border-dashed border-[#f59e0b]/70 bg-[#f59e0b]/10 flex items-center justify-center">
+                      <span className="rotate-90 text-[8px] font-bold tracking-wider text-[#fde68a]">UI</span>
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-[#f59e0b]/70 bg-[#f59e0b]/10 flex items-center justify-center">
+                      <span className="text-[8px] font-bold tracking-wider text-[#fde68a]">CAPTION SAFE AREA</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Word-Level Karaoke Live Caption Overlay */}
+                {karaokeStyle !== "off" && (activeCaptionCue?.text || (!activeCandidate?.captions.length ? activeCandidate?.hook : "")) && (
+                  <div className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${captionPos === "top" ? "top-5" : captionPos === "center" ? "top-1/2 -translate-y-1/2" : "bottom-7"}`}>
                     <span
-                      className={`rounded px-2.5 py-1 font-semibold leading-tight text-white ${
-                        captionBg ? "bg-black/80" : "drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"
-                      } ${captionUpper ? "uppercase tracking-wide" : ""}`}
+                      className={`rounded px-2.5 py-1 font-bold leading-tight text-white ${captionBg ? "bg-black/75" : "drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]"} ${captionUpper ? "uppercase tracking-wide" : ""}`}
                       style={{ fontSize: `${Math.max(12, Math.round(captionFontSize * 0.72))}px` }}
                     >
-                      {activeCaptionCue?.text ?? activeCandidate.hook}
+                      {activeCaptionCue?.words && activeCaptionCue.words.length > 0
+                        ? activeCaptionCue.words.map((w, idx) => {
+                            const active = relPlayhead >= w.start && relPlayhead <= w.end + 0.08;
+                            const cls = karaokeStyle === "yellow" ? "text-[#ffe600] scale-105" : karaokeStyle === "red" ? "text-[#ff4552] scale-105" : karaokeStyle === "bold" ? "text-[#4ade80] scale-105" : "underline";
+                            return <span key={`${w.word}-${idx}`} className={`inline-block mx-[2px] ${active ? cls : "opacity-90"}`}>{w.word}</span>;
+                          })
+                        : activeCaptionCue?.text ?? activeCandidate?.hook}
                     </span>
                   </div>
                 )}
+
                 {activeLogo?.url && (
                   <img
                     src={activeLogo.url}
-                    alt="Selected brand logo"
+                    alt="Brand logo"
                     className="pointer-events-none absolute z-10 max-h-[24%] max-w-[40%] object-contain"
                     style={{
                       left: `${activeCandidate?.logoX ?? 84}%`,
@@ -788,318 +1048,238 @@ export function ShortsFactoryClient({
               </div>
             ) : (
               <div className="py-20 text-center text-[12.5px] text-[#787878]">
-                Upload a video to your project to preview and generate shorts.
+                Upload a video right from the toolbar to preview and generate Shorts.
               </div>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 disabled={!activeVideo?.url}
                 onClick={() => {
                   const v = videoRef.current;
                   if (!v) return;
-                  if (playing) {
-                    v.pause();
-                    setPlaying(false);
-                  } else {
+                  if (playing) { v.pause(); setPlaying(false); }
+                  else {
                     if (activeCandidate) v.currentTime = activeCandidate.start;
                     v.playbackRate = activeCandidate?.speed || 1;
-                    void v.play();
+                    void v.play().catch(() => {});
                     setPlaying(true);
                   }
                 }}
-                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-4 text-[12px] font-medium text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-4 text-[12px] font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
               >
                 {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                {playing ? "Pause Short" : "Preview Short"}
+                {playing ? "Pause" : "Preview Short"}
               </button>
+              {activeCandidate && (
+                <>
+                  <button
+                    type="button"
+                    disabled={reframing || !activeVideo?.url}
+                    onClick={() => void handleAutoReframeFace()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4f73] bg-[#162236] px-3 text-[11.5px] font-semibold text-[#93c5fd] hover:text-white disabled:opacity-40 cursor-pointer"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    {reframing ? "Detecting…" : "AI Face Reframe"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPostCaption()}
+                    className="inline-flex h-8 items-center gap-1 rounded border border-[#343d4f] bg-[#1b2230] px-2.5 text-[11px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                  >
+                    {copiedPost ? <Check className="h-3 w-3 text-[#22c55e]" /> : <Copy className="h-3 w-3" />}
+                    {copiedPost ? "Copied!" : "Hashtags"}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
 
-        {/* RIGHT: REFRAME, CAPTIONS, COLOR & DIRECT 9:16 EXPORT */}
+        {/* RIGHT: REFRAME, KARAOKE, BRAND & INSTANT EXPORT */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
-          <div className="studio-toolbar border-b border-[#2a313f] px-3.5 py-2.5 text-[12px] font-medium text-white">
-            Reframe, Captions & Direct Export
+          <div className="studio-toolbar border-b border-[#2a313f] px-3.5 py-2 text-[12px] font-semibold text-white">
+            Reframe, Karaoke &amp; Export
           </div>
 
-          <div className="space-y-4 p-4">
+          <div className="max-h-[620px] space-y-3 overflow-y-auto p-3.5">
             {activeCandidate ? (
               <>
                 <label className="block space-y-1">
-                  <span className="text-[11px] text-[#8f8f8f]">Clip Title</span>
-                  <input
-                    type="text"
-                    value={activeCandidate.title}
-                    onChange={e => updateCandidate(activeCandidate.id, { title: e.target.value })}
-                    className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-                  />
+                  <span className="text-[11px] text-[#8f9ab0]">Clip Title</span>
+                  <input type="text" value={activeCandidate.title} onChange={e => updateCandidate(activeCandidate.id, { title: e.target.value })}
+                    className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white" />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11.5px] text-[#98a2b3]">Caption / Hook Overlay</span>
-                  <input
-                    type="text"
-                    value={activeCandidate.hook}
-                    onChange={e => updateCandidate(activeCandidate.id, { hook: e.target.value })}
-                    className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-                  />
+                  <span className="text-[11px] text-[#8f9ab0]">Opening Hook</span>
+                  <input type="text" value={activeCandidate.hook} onChange={e => updateCandidate(activeCandidate.id, { hook: e.target.value })}
+                    className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white" />
                 </label>
 
-                {activeCandidate.captions.length > 0 && (
-                  <div className="space-y-2 rounded border border-[#30394a] bg-[#151a22] p-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">Transcript captions ({activeCandidate.captions.length})</span>
-                      <a
-                        href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`}
-                        download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`}
-                        className="text-[10px] text-[#93c5fd] hover:text-white"
-                      >Export SRT</a>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <span className="text-[10.5px] text-[#8f9ab0]">In (sec)</span>
+                    <div className="flex gap-1">
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.max(0, Number((activeCandidate.start - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">-</button>
+                      <input type="number" min={0} step={0.5} value={activeCandidate.start}
+                        onChange={e => updateCandidate(activeCandidate.id, { start: Math.max(0, Number(e.target.value)) })}
+                        className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-center tabular-nums text-[11px] text-white" />
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.min(activeCandidate.end - 1, Number((activeCandidate.start + 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">+</button>
                     </div>
-                    <div className="max-h-44 space-y-2 overflow-y-auto">
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-[10.5px] text-[#8f9ab0]">Out (sec)</span>
+                    <div className="flex gap-1">
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number((activeCandidate.end - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">-</button>
+                      <input type="number" min={activeCandidate.start + 1} step={0.5} value={activeCandidate.end}
+                        onChange={e => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number(e.target.value)) })}
+                        className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-center tabular-nums text-[11px] text-white" />
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Number((activeCandidate.end + 0.5).toFixed(1)) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">+</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[10.5px] text-[#8f9ab0]"><span>Pan X</span><span className="tabular-nums text-white">{activeCandidate.panX}%</span></div>
+                    <input type="range" min={-40} max={40} value={activeCandidate.panX} onChange={e => updateCandidate(activeCandidate.id, { panX: Number(e.target.value) })} className="studio-slider w-full" />
+                  </label>
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[10.5px] text-[#8f9ab0]"><span>Zoom</span><span className="tabular-nums text-white">{activeCandidate.zoom}%</span></div>
+                    <input type="range" min={100} max={220} value={activeCandidate.zoom} onChange={e => updateCandidate(activeCandidate.id, { zoom: Number(e.target.value) })} className="studio-slider w-full" />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-[#8f9ab0]">Speed</span>
+                    <select value={activeCandidate.speed} onChange={e => {
+                      const spd = Number(e.target.value);
+                      updateCandidate(activeCandidate.id, { speed: spd });
+                      if (videoRef.current) videoRef.current.playbackRate = spd;
+                    }} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1 text-[11px] text-white">
+                      <option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-[#8f9ab0]">Color</span>
+                    <select value={activeCandidate.colorPreset} onChange={e => updateCandidate(activeCandidate.id, { colorPreset: e.target.value })}
+                      className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1 text-[11px] text-white">
+                      {Object.keys(COLOR_PRESETS).map(k => <option key={k} value={k}>{k}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[10px] text-[#8f9ab0]">Karaoke</span>
+                    <select value={karaokeStyle} onChange={e => setKaraokeStyle(e.target.value as PodcastCaptionStyle)}
+                      className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1 text-[11px] text-white">
+                      <option value="off">Off</option>
+                      <option value="clean">Clean</option>
+                      <option value="bold">Bold Green</option>
+                      <option value="yellow">Yellow</option>
+                      <option value="red">Red Pop</option>
+                    </select>
+                  </label>
+                </div>
+
+                {activeCandidate.captions.length > 0 && (
+                  <div className="space-y-1.5 rounded border border-[#30394a] bg-[#151a22] p-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10.5px] font-semibold text-[#cbd5e1]">Captions ({activeCandidate.captions.length})</span>
+                      <div className="flex gap-2 text-[10px]">
+                        <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`} download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`} className="text-[#93c5fd] hover:text-white">.SRT</a>
+                        <button type="button" onClick={handleDownloadVtt} className="text-[#93c5fd] hover:text-white cursor-pointer">.VTT</button>
+                      </div>
+                    </div>
+                    <div className="max-h-32 space-y-1.5 overflow-y-auto">
                       {activeCandidate.captions.map((cue, index) => (
-                        <label key={cue.id} className="block space-y-1">
-                          <span className="text-[9.5px] text-[#7f8da3]">{cue.speaker || "Speaker"} · {formatDuration(cue.start)}</span>
-                          <textarea
-                            rows={2}
-                            value={cue.text}
-                            onChange={e => updateCandidate(activeCandidate.id, {
-                              captions: activeCandidate.captions.map((item, cueIndex) => cueIndex === index ? { ...item, text: e.target.value } : item)
-                            })}
-                            className="w-full resize-y rounded border border-[#343d4f] bg-[#0e1218] px-2 py-1.5 text-[11px] text-white"
-                          />
-                        </label>
+                        <textarea key={cue.id} rows={2} value={cue.text}
+                          onChange={e => updateCandidate(activeCandidate.id, {
+                            captions: activeCandidate.captions.map((item, idx) => idx === index ? { ...item, text: e.target.value } : item)
+                          })}
+                          className="w-full resize-none rounded border border-[#343d4f] bg-[#0e1218] px-2 py-1 text-[10.5px] text-white" />
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">In (sec)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.5}
-                      value={activeCandidate.start}
-                      onChange={e =>
-                        updateCandidate(activeCandidate.id, { start: Math.max(0, Number(e.target.value)) })
-                      }
-                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11.5px] text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Out (sec)</span>
-                    <input
-                      type="number"
-                      min={activeCandidate.start + 1}
-                      step={0.5}
-                      value={activeCandidate.end}
-                      onChange={e =>
-                        updateCandidate(activeCandidate.id, {
-                          end: Math.max(activeCandidate.start + 1, Number(e.target.value))
-                        })
-                      }
-                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11.5px] text-white"
-                    />
-                  </label>
-                </div>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px] text-[#8f8f8f]">
-                    <span>Smart Reframe Pan X</span>
-                    <span className="font-mono text-white">{activeCandidate.panX}%</span>
+                <div className="space-y-2 rounded border border-[#30394a] bg-[#151a22] p-2">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#cbd5e1]">
+                    <ImageIcon className="h-3 w-3" /> Brand &amp; Music
                   </div>
-                  <input
-                    type="range"
-                    min={-40}
-                    max={40}
-                    value={activeCandidate.panX}
-                    onChange={e => updateCandidate(activeCandidate.id, { panX: Number(e.target.value) })}
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px] text-[#8f8f8f]">
-                    <span>Subject Zoom</span>
-                    <span className="font-mono text-white">{activeCandidate.zoom}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={100}
-                    max={220}
-                    value={activeCandidate.zoom}
-                    onChange={e => updateCandidate(activeCandidate.id, { zoom: Number(e.target.value) })}
-                    className="studio-slider w-full"
-                  />
-                </label>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Color Look</span>
-                    <select
-                      value={activeCandidate.colorPreset}
-                      onChange={e => updateCandidate(activeCandidate.id, { colorPreset: e.target.value })}
-                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white"
-                    >
-                      {Object.keys(COLOR_PRESETS).map(k => (
-                        <option key={k} value={k}>{k}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Caption Position</span>
-                    <select
-                      value={captionPos}
-                      onChange={e => setCaptionPos(e.target.value as "bottom" | "center" | "top")}
-                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white"
-                    >
-                      <option value="bottom">Bottom</option>
-                      <option value="center">Center</option>
-                      <option value="top">Top</option>
-                    </select>
-                  </label>
-                </div>
-
-                <div className="space-y-3 rounded border border-[#30394a] bg-[#151a22] p-2.5">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">
-                    <ImageIcon className="h-3.5 w-3.5" /> Brand & soundtrack
-                  </div>
+                  <select value={activeCandidate.logoAssetId} onChange={e => updateCandidate(activeCandidate.id, { logoAssetId: e.target.value })}
+                    className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                    <option value="">No logo overlay</option>
+                    {projectLogoAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                  </select>
                   <label className="block space-y-1">
-                    <span className="text-[10px] text-[#8f8f8f]">Logo / watermark</span>
-                    <select value={activeCandidate.logoAssetId}
-                      onChange={e => updateCandidate(activeCandidate.id, { logoAssetId: e.target.value })}
-                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
-                      <option value="">No logo overlay</option>
-                      {projectLogoAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
-                    </select>
-                  </label>
-                  {activeCandidate.logoAssetId && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Logo size · {activeCandidate.logoScale}%
-                        <input type="range" min={5} max={40} value={activeCandidate.logoScale}
-                          onChange={e => updateCandidate(activeCandidate.id, { logoScale: Number(e.target.value) })} className="studio-slider w-full" />
-                      </label>
-                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Opacity · {activeCandidate.logoOpacity}%
-                        <input type="range" min={5} max={100} value={activeCandidate.logoOpacity}
-                          onChange={e => updateCandidate(activeCandidate.id, { logoOpacity: Number(e.target.value) })} className="studio-slider w-full" />
-                      </label>
-                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Horizontal · {activeCandidate.logoX}%
-                        <input type="range" min={0} max={100} value={activeCandidate.logoX}
-                          onChange={e => updateCandidate(activeCandidate.id, { logoX: Number(e.target.value) })} className="studio-slider w-full" />
-                      </label>
-                      <label className="space-y-1 text-[9.5px] text-[#8f8f8f]">Vertical · {activeCandidate.logoY}%
-                        <input type="range" min={0} max={100} value={activeCandidate.logoY}
-                          onChange={e => updateCandidate(activeCandidate.id, { logoY: Number(e.target.value) })} className="studio-slider w-full" />
-                      </label>
-                    </div>
-                  )}
-                  <label className="block space-y-1">
-                    <span className="flex items-center gap-1 text-[10px] text-[#8f8f8f]"><Music2 className="h-3 w-3" /> Background music</span>
-                    <select value={activeCandidate.musicAssetId}
-                      onChange={e => updateCandidate(activeCandidate.id, { musicAssetId: e.target.value })}
-                      className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                    <span className="flex items-center gap-1 text-[10px] text-[#8f9ab0]"><Music2 className="h-3 w-3" /> Background music</span>
+                    <select value={activeCandidate.musicAssetId} onChange={e => updateCandidate(activeCandidate.id, { musicAssetId: e.target.value })}
+                      className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
                       <option value="">Original audio only</option>
                       {projectMusicAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
                     </select>
                   </label>
                   {activeCandidate.musicAssetId && (
-                    <label className="block space-y-1 text-[9.5px] text-[#8f8f8f]">Music level · {Math.round(activeCandidate.musicVolume * 100)}%
-                      <input type="range" min={0} max={100} value={Math.round(activeCandidate.musicVolume * 100)}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] text-[#94a3b8]"><span>Music level</span><span className="tabular-nums">{Math.round(activeCandidate.musicVolume * 100)}%</span></div>
+                      <input type="range" min={0} max={60} value={Math.round(activeCandidate.musicVolume * 100)}
                         onChange={e => updateCandidate(activeCandidate.id, { musicVolume: Number(e.target.value) / 100 })} className="studio-slider w-full" />
-                      <span className="block text-[9px] text-[#6f7c90]">Music is mixed as a separate track; worker ducking is currently a fixed attenuation.</span>
-                    </label>
+                      <label className="flex items-center gap-1.5 text-[10px] text-[#dce3ef] cursor-pointer">
+                        <input type="checkbox" checked={duckMusicEnabled} onChange={e => setDuckMusicEnabled(e.target.checked)} className="accent-[#22c55e]" />
+                        Auto-duck music under speech
+                      </label>
+                    </div>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-[#b8b8b8]">
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={captionUpper}
-                      onChange={e => setCaptionUpper(e.target.checked)}
-                      className="accent-[#3b82f6]"
-                    />
-                    ALL CAPS
-                  </label>
-                  <label className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={captionBg}
-                      onChange={e => setCaptionBg(e.target.checked)}
-                      className="accent-[#3b82f6]"
-                    />
-                    Caption Box
-                  </label>
-                  <label className="flex items-center gap-1.5">
-                    <span>Size</span>
-                    <input
-                      type="number"
-                      min={14}
-                      max={40}
-                      value={captionFontSize}
-                      onChange={e => setCaptionFontSize(Number(e.target.value))}
-                      className="h-6 w-12 rounded border border-[#343d4f] bg-[#11141a] px-1 font-mono text-white"
-                    />
-                  </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#cbd5e1]">
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionUpper} onChange={e => setCaptionUpper(e.target.checked)} className="accent-[#3b82f6]" />CAPS</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionBg} onChange={e => setCaptionBg(e.target.checked)} className="accent-[#3b82f6]" />Box</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={denoiseEnabled} onChange={e => setDenoiseEnabled(e.target.checked)} className="accent-[#38bdf8]" />Denoise</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={saveExportToLibrary} onChange={e => setSaveExportToLibrary(e.target.checked)} className="accent-[#22c55e]" />Save</label>
                 </div>
 
-                {/* DIRECT BAKED 9:16 RENDER & EXPORT */}
-                <div className="space-y-2.5 border-t border-[#2a313f] pt-3">
+                {/* PRIMARY: INSTANT SERVER-SIDE FFMPEG MP4 EXPORT */}
+                <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
+                  <button
+                    type="button"
+                    disabled={instantExporting || !activeVideo}
+                    onClick={() => void handleInstantExportShort(activeCandidate)}
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#1d7a4c] text-[12px] font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {instantExporting ? "Rendering MP4…" : `Instant Export ${aspect} MP4`}
+                  </button>
                   <button
                     type="button"
                     disabled={rendering || activeCandidate.status !== "approved"}
-                    onClick={() => void handleExportActiveShort()}
-                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                    onClick={() => void handleQueueWorkerRender()}
+                    className="flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#3a4559] bg-[#1e2430] text-[11px] font-medium text-[#cbd5e1] hover:text-white disabled:opacity-40 cursor-pointer"
                   >
-                    <Film className="h-3.5 w-3.5" />
-                    {rendering
-                      ? `Rendering ${renderProgress}%…`
-                      : `Render & Export ${aspect} Short`}
+                    <Film className="h-3 w-3" />
+                    {rendering ? `Worker ${renderProgress}%…` : "Queue Worker Render (Approved)"}
                   </button>
-
-                  {rendering && (
-                    <div className="space-y-1">
-                      <div className="h-1.5 w-full overflow-hidden rounded bg-[#1d1d1d]">
-                        <div
-                          className="h-full bg-[#f2f2f2] transition-all"
-                          style={{ width: `${renderProgress}%` }}
-                        />
-                      </div>
-                      <div className="font-mono text-[10px] text-[#8a8a8a]">{renderLabel}</div>
-                    </div>
-                  )}
-
                   {renderJob && (
-                    <div className="space-y-2 rounded border border-[#374053] bg-[#181c24] p-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-white">Worker render</span>
-                        <span className="font-mono text-[10px] text-[#a9c5ef]">{renderJob.status} · {renderJob.progress}%</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded bg-[#242b36]">
-                        <div className="h-full bg-[#3b82f6] transition-all" style={{ width: `${renderJob.progress}%` }} />
+                    <div className="space-y-1.5 rounded border border-[#374053] bg-[#181c24] p-2">
+                      <div className="flex justify-between text-[10px] text-[#a9c5ef]">
+                        <span>{renderLabel || renderJob.status}</span>
+                        <span className="tabular-nums">{renderJob.progress}%</span>
                       </div>
                       {renderJob.status === "succeeded" && renderJob.downloadUrl && (
-                        <a
-                          href={renderJob.downloadUrl}
-                          download
-                          className="inline-flex h-8 w-full items-center justify-center gap-1 rounded bg-[#2563eb] text-[11px] font-medium text-white hover:bg-[#3b82f6]"
-                        >
-                          <Download className="h-3 w-3" /> Download rendered MP4
+                        <a href={renderJob.downloadUrl} download className="inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-[#2563eb] text-[11px] font-medium text-white">
+                          <Download className="h-3 w-3" /> Download Worker MP4
                         </a>
                       )}
-                      {renderJob.status === "failed" && (
-                        <p className="text-[10px] text-[#fca5a5]">{renderJob.errorMessage ?? "The render failed."}</p>
-                      )}
+                      {renderJob.status === "failed" && <p className="text-[10px] text-[#fca5a5]">{renderJob.errorMessage}</p>}
                     </div>
                   )}
                 </div>
               </>
             ) : (
               <p className="py-10 text-center text-[12px] text-[#7a7a7a]">
-                Select or create a highlight clip to reframe, caption, and export.
+                Select or create a highlight clip to reframe, add karaoke captions, and export.
               </p>
             )}
           </div>

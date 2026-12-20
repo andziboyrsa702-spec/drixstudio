@@ -12,37 +12,47 @@ export default async function ShortsFactoryPage({ searchParams }: Props) {
     supabase.from("projects").select("id, name").order("updated_at", { ascending: false }),
     supabase
       .from("media_assets")
-      .select("id, project_id, object_path, original_filename, media_type")
+      .select("id, project_id, object_path, original_filename, media_type, size_bytes, mime_type")
       .in("media_type", ["video", "audio", "image"])
       .order("created_at", { ascending: false })
       .limit(150)
   ]);
 
-  const signedAssets = await Promise.all(
-    (media ?? []).map(async item => {
-      const { data } = await supabase.storage
-        .from("project-media")
-        .createSignedUrl(item.object_path, 3600);
-      return {
-        id: item.id,
-        project_id: item.project_id,
-        name: item.original_filename,
-        media_type: item.media_type,
-        url: data?.signedUrl ?? null
-      };
-    })
-  );
-  const videos: ShortsSourceVideo[] = signedAssets
+  const items = media ?? [];
+  const paths = items.map(item => item.object_path);
+  const signedMap = new Map<string, string>();
+
+  // Single batch signing request instead of up to 150 individual round-trips
+  if (paths.length > 0) {
+    const { data: signedBatch } = await supabase.storage
+      .from("project-media")
+      .createSignedUrls(paths, 3600);
+    for (const entry of signedBatch ?? []) {
+      if (entry.path && entry.signedUrl) {
+        signedMap.set(entry.path, entry.signedUrl);
+      }
+    }
+  }
+
+  const videos: ShortsSourceVideo[] = items
     .filter(item => item.media_type === "video")
-    .map(item => ({ id: item.id, project_id: item.project_id, name: item.name, url: item.url }));
-  const assets: ShortsFactoryAsset[] = signedAssets
+    .map(item => ({
+      id: item.id,
+      project_id: item.project_id,
+      name: item.original_filename,
+      url: signedMap.get(item.object_path) ?? null,
+      sizeBytes: typeof item.size_bytes === "number" ? item.size_bytes : null,
+      mimeType: item.mime_type ?? "video/mp4"
+    }));
+
+  const assets: ShortsFactoryAsset[] = items
     .filter(item => item.media_type === "audio" || item.media_type === "image")
     .map(item => ({
       id: item.id,
       project_id: item.project_id,
-      name: item.name,
+      name: item.original_filename,
       media_type: item.media_type as "audio" | "image",
-      url: item.url
+      url: signedMap.get(item.object_path) ?? null
     }));
 
   return (
@@ -50,13 +60,14 @@ export default async function ShortsFactoryPage({ searchParams }: Props) {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Shorts Factory"
-      sectionSubtitle="Transcript-ranked highlights, editable captions, branded reframing and worker-backed exports"
+      sectionSubtitle="AI highlight ranking, word-level karaoke captions, face auto-reframe, instant FFmpeg MP4 & worker exports"
     >
       <ShortsFactoryClient
         projects={projects ?? []}
         videos={videos}
         assets={assets}
         initialProjectId={params.project}
+        userId={user.id}
       />
     </StudioShell>
   );

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildTranscriptHighlights } from "../shorts-engine.ts";
+import { buildSocialPostPackage, buildTranscriptHighlights, faceCenterToPanX } from "../shorts-engine.ts";
 
 test("transcript highlight analysis returns ranked, bounded and captioned candidates", () => {
   const segments = [
-    { id: "1", start: 0, end: 4, speaker: "Host", text: "Have you ever wondered why teams fail?" },
+    {
+      id: "1", start: 0, end: 4, speaker: "Host", text: "Have you ever wondered why teams fail?",
+      words: [{ word: "Have", start: 0, end: 0.4 }, { word: "you", start: 0.4, end: 0.7 }]
+    },
     { id: "2", start: 4.2, end: 9, speaker: "Guest", text: "The truth is, they never agree on the important first step." },
     { id: "3", start: 9.2, end: 14, speaker: "Guest", text: "Because without trust, every decision becomes a problem." },
     { id: "4", start: 14.2, end: 19, speaker: "Host", text: "That is a surprising lesson. What should people remember?" },
@@ -18,6 +21,10 @@ test("transcript highlight analysis returns ranked, bounded and captioned candid
   assert.ok(candidates.every(candidate => candidate.score >= 0 && candidate.score <= 100));
   assert.ok(candidates.every(candidate => candidate.captions.length > 0));
   assert.ok(candidates.every(candidate => candidate.captions.every(cue => cue.start >= 0 && cue.end > cue.start)));
+  // Hook should split cleanly on sentence ending instead of literal \\s
+  assert.equal(candidates[0].hook, "Have you ever wondered why teams fail?");
+  // Word timings preserved & shifted relative to clip start
+  assert.ok(Array.isArray(candidates[0].captions[0].words));
 });
 
 test("transcript analysis rejects invalid and empty utterances", () => {
@@ -41,4 +48,18 @@ test("transcript analysis clamps target duration and keeps candidates chronologi
   const candidates = buildTranscriptHighlights(segments, 999, 6);
   assert.ok(candidates.length <= 6);
   assert.deepEqual(candidates.map(candidate => candidate.start), [...candidates.map(candidate => candidate.start)].sort((a, b) => a - b));
+});
+
+test("buildSocialPostPackage extracts clean hashtags and faceCenterToPanX clamps bounds", () => {
+  const pkg = buildSocialPostPackage({
+    title: "Trust Lesson",
+    hook: "Why great teams win fast.",
+    captions: [{ text: "Trust builds speed. Trust creates momentum for every studio creator." }]
+  });
+  assert.ok(pkg.caption.includes("Why great teams win fast."));
+  assert.ok(pkg.hashtags.includes("#trust"));
+  assert.ok(pkg.hashtags.includes("#shorts"));
+  assert.ok(faceCenterToPanX(0.25) > 0);
+  assert.ok(faceCenterToPanX(0.75) < 0);
+  assert.equal(faceCenterToPanX(0.5), 0);
 });
