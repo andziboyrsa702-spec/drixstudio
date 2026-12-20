@@ -6,13 +6,16 @@ import {
   buildAutoSwitchCuts,
   buildFfmpegAssSubtitleFilter,
   buildFfmpegAudiogramFilter,
+  buildFfmpegColorMatchFilter,
   buildFfmpegFaceCropFilter,
+  buildFfmpegMusicDuckFilter,
   buildFfmpegSubtitleFilter,
   buildFfmpegVoiceChainFilter,
   buildPodcastAssKaraoke,
   buildPodcastRssXml,
   buildPodcastSrt,
   buildPodcastVtt,
+  computeColorMatchAdjustment,
   computeFaceFramingCrop,
   computeSpeakerTalkTime,
   computeTimelineSegments,
@@ -424,4 +427,25 @@ test("buildFfmpegAudiogramFilter and buildPodcastRssXml generate valid outputs",
   assert.ok(rss.includes("DRIX &amp; Friends"));
   assert.ok(rss.includes("Ep 1 &lt;Pilot&gt;"));
   assert.ok(rss.includes("<itunes:duration>1200</itunes:duration>"));
+});
+
+test("computeColorMatchAdjustment and buildFfmpegColorMatchFilter stay bounded", () => {
+  const adj = computeColorMatchAdjustment(
+    { meanLuma: 0.55, contrast: 0.25, saturation: 0.4 },
+    { meanLuma: 0.35, contrast: 0.2, saturation: 0.32 }
+  );
+  assert.ok(adj.brightness > 0 && adj.brightness <= 0.22);
+  assert.ok(adj.contrast >= 0.78 && adj.contrast <= 1.32);
+  const filter = buildFfmpegColorMatchFilter(adj);
+  assert.ok(filter.startsWith("eq=brightness="));
+  assert.equal(buildFfmpegColorMatchFilter({ brightness: 0, contrast: 1, saturation: 1 }), "");
+});
+
+test("buildFfmpegMusicDuckFilter builds sidechaincompress ducking chain", () => {
+  const ducked = buildFfmpegMusicDuckFilter({ musicVolume: 0.22, duckEnabled: true });
+  assert.ok(ducked.includes("sidechaincompress"));
+  assert.ok(ducked.includes("volume=0.22"));
+  const flat = buildFfmpegMusicDuckFilter({ musicVolume: 0.15, duckEnabled: false });
+  assert.ok(!flat.includes("sidechaincompress"));
+  assert.ok(flat.includes("amix=inputs=2"));
 });

@@ -1,6 +1,6 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { PodcastStudioClient, type PodcastVideoAsset } from "./podcast-studio-client";
+import { PodcastStudioClient, type PodcastAudioAsset, type PodcastVideoAsset } from "./podcast-studio-client";
 
 type Props = { searchParams: Promise<{ project?: string }> };
 
@@ -12,18 +12,17 @@ export default async function PodcastStudioPage({ searchParams }: Props) {
     supabase.from("projects").select("id, name").order("updated_at", { ascending: false }),
     supabase
       .from("media_assets")
-      .select("id, project_id, object_path, original_filename, size_bytes, mime_type")
-      .eq("media_type", "video")
+      .select("id, project_id, object_path, original_filename, size_bytes, mime_type, media_type")
+      .in("media_type", ["video", "audio"])
       .order("created_at", { ascending: false })
-      .limit(100)
+      .limit(120)
   ]);
 
   const items = media ?? [];
   const paths = items.map(item => item.object_path);
   const signedMap = new Map<string, string>();
 
-  // Single batch signing request instead of up to 100 individual round-trips.
-  // Dramatically speeds up switching from Live Studio (or any route) to Podcast Studio.
+  // Single batch signing request for both videos AND background music/audio beds
   if (paths.length > 0) {
     const { data: signedBatch } = await supabase.storage
       .from("project-media")
@@ -35,25 +34,37 @@ export default async function PodcastStudioPage({ searchParams }: Props) {
     }
   }
 
-  const videos: PodcastVideoAsset[] = items.map(item => ({
-    id: item.id,
-    project_id: item.project_id,
-    name: item.original_filename,
-    url: signedMap.get(item.object_path) ?? null,
-    sizeBytes: typeof item.size_bytes === "number" ? item.size_bytes : null,
-    mimeType: item.mime_type ?? "video/mp4"
-  }));
+  const videos: PodcastVideoAsset[] = items
+    .filter(item => item.media_type === "video")
+    .map(item => ({
+      id: item.id,
+      project_id: item.project_id,
+      name: item.original_filename,
+      url: signedMap.get(item.object_path) ?? null,
+      sizeBytes: typeof item.size_bytes === "number" ? item.size_bytes : null,
+      mimeType: item.mime_type ?? "video/mp4"
+    }));
+
+  const musicAssets: PodcastAudioAsset[] = items
+    .filter(item => item.media_type === "audio")
+    .map(item => ({
+      id: item.id,
+      project_id: item.project_id,
+      name: item.original_filename,
+      url: signedMap.get(item.object_path) ?? null
+    }));
 
   return (
     <StudioShell
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Podcast Studio"
-      sectionSubtitle="Multi-camera angle switching, synced Split/PiP, in-studio recording, auto-switch & chapter export"
+      sectionSubtitle="Multi-camera angle switching, AI face-lock, auto-ducking music, cloud sync & background MP4 export"
     >
       <PodcastStudioClient
         projects={projects ?? []}
         videos={videos}
+        musicAssets={musicAssets}
         initialProjectId={params.project}
         userId={user.id}
       />

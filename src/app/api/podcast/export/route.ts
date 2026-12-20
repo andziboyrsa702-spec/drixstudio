@@ -11,19 +11,28 @@ import { resolveFfmpegExecutable } from "@/lib/ffmpeg-path";
 import {
   buildFfmpegAssSubtitleFilter,
   buildFfmpegAudiogramFilter,
+  buildFfmpegColorMatchFilter,
   buildFfmpegFaceCropFilter,
+  buildFfmpegMusicDuckFilter,
   buildFfmpegSubtitleFilter,
   buildFfmpegVoiceChainFilter,
   buildPodcastAssKaraoke,
   buildPodcastSrt,
   formatPodcastAudioExportFilename,
   formatPodcastExportFilename,
+  type ColorMatchAdjustment,
   type PodcastCaptionStyle,
   type PodcastExportAspect,
   type PodcastExportResolution,
   type PodcastKaraokeCue,
   type SpeakerFaceBox
 } from "@/lib/podcast-engine";
+import {
+  createPodcastRenderJob,
+  deletePodcastRenderJob,
+  getPodcastRenderJob,
+  updatePodcastRenderJob
+} from "@/lib/podcast-render-jobs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -31,7 +40,7 @@ export const maxDuration = 300;
 const execFileAsync = promisify(execFile);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_SEGMENTS = 60;
-const MAX_TOTAL_DURATION_SEC = 1800; // 30 minutes per server render
+const MAX_TOTAL_DURATION_SEC = 1800;
 
 type ExportSegmentInput = {
   assetId: string;
@@ -39,6 +48,7 @@ type ExportSegmentInput = {
   endSec: number;
   label?: string;
   face?: Pick<SpeakerFaceBox, "cx" | "cy" | "w" | "h"> | null;
+  colorMatch?: Pick<ColorMatchAdjustment, "brightness" | "contrast" | "saturation"> | null;
 };
 
 function sanitizeFace(raw: unknown): Pick<SpeakerFaceBox, "cx" | "cy" | "w" | "h"> | null {
@@ -53,6 +63,22 @@ function sanitizeFace(raw: unknown): Pick<SpeakerFaceBox, "cx" | "cy" | "w" | "h
     cy: num(r.cy, 0.36),
     w: Math.max(0.06, Math.min(0.9, num(r.w, 0.18))),
     h: Math.max(0.08, Math.min(0.9, num(r.h, 0.26)))
+  };
+}
+
+function sanitizeColorMatch(
+  raw: unknown
+): Pick<ColorMatchAdjustment, "brightness" | "contrast" | "saturation"> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const b = Number(r.brightness);
+  const c = Number(r.contrast);
+  const s = Number(r.saturation);
+  if (!Number.isFinite(b) || !Number.isFinite(c) || !Number.isFinite(s)) return null;
+  return {
+    brightness: Math.max(-0.25, Math.min(0.25, b)),
+    contrast: Math.max(0.75, Math.min(1.35, c)),
+    saturation: Math.max(0.75, Math.min(1.35, s))
   };
 }
 
@@ -71,71 +97,305 @@ async function renderSegment(
 ): Promise<void> {
   const duration = Math.max(0.25, Number((seg.endSec - seg.startSec).toFixed(3)));
   const args: string[] = [
-    "-y",
-    "-hide_banner",
-    "-loglevel",
-    "error",
-    "-ss",
-    seg.startSec.toFixed(3),
-    "-t",
-    duration.toFixed(3),
-    "-i",
-    inputPath
+    "-y", "-hide_banner", "-loglevel", "error",
+    "-ss", seg.startSec.toFixed(3),
+    "-t", duration.toFixed(3),
+    "-i", inputPath
   ];
 
   if (hasAudioFallback) {
     args.push(
-      "-f",
-      "lavfi",
-      "-t",
-      duration.toFixed(3),
-      "-i",
-      "anullsrc=channel_layout=stereo:sample_rate=48000",
-      "-map",
-      "0:v:0",
-      "-map",
-      "1:a:0"
+      "-f", "lavfi", "-t", duration.toFixed(3),
+      "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+      "-map", "0:v:0", "-map", "1:a:0"
     );
   } else {
     args.push("-map", "0:v:0", "-map", "0:a:0");
   }
 
   args.push(
-    "-vf",
-    vf,
-    "-af",
-    hasAudioFallback ? "aresample=48000,aformat=channel_layouts=stereo" : af,
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "21",
-    "-c:a",
-    "aac",
-    "-b:a",
-    "192k",
-    "-ar",
-    "48000",
-    "-ac",
-    "2",
-    "-shortest",
-    "-movflags",
-    "+faststart",
+    "-vf", vf,
+    "-af", hasAudioFallback ? "aresample=48000,aformat=channel_layouts=stereo" : af,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart",
     outputPath
   );
 
   await execFileAsync(ffmpegPath, args, { maxBuffer: 8 * 1024 * 1024, timeout: 120_000 });
 }
 
+type RenderJobParams = {
+  userId: string;
+  projectId: string;
+  projectName: string;
+  segments: ExportSegmentInput[];
+  aspect: PodcastExportAspect;
+  resolution: PodcastExportResolution;
+  outputFormat: "mp4" | "audiogram" | "mp3" | "wav";
+  faceCropMode: "off" | "auto" | "closeup";
+  voiceChainEnabled: boolean;
+  denoiseEnabled: boolean;
+  loudnessTarget: -16 | -14 | -19;
+  captionStyle: PodcastCaptionStyle;
+  subtitleCues: PodcastKaraokeCue[];
+  musicSignedUrl: string | null;
+  musicVolume: number;
+  musicDuckEnabled: boolean;
+  saveToProject: boolean;
+  assetUrlMap: Map<string, { url: string; ext: string }>;
+  onProgress?: (patch: { status: "downloading" | "rendering" | "mixing"; phaseLabel: string; currentSegment: number; percent: number }) => void;
+};
+
+async function executePodcastRender(
+  params: RenderJobParams,
+  workDir: string
+): Promise<{ outputPath: string; filename: string; contentType: string; sizeBytes: number }> {
+  const { path: ffmpegPath } = resolveFfmpegExecutable();
+  const total = params.segments.length;
+
+  // 1. Download unique source videos ONCE
+  params.onProgress?.({ status: "downloading", phaseLabel: "Downloading source footage…", currentSegment: 0, percent: 8 });
+  const localInputPaths = new Map<string, string>();
+  let downloaded = 0;
+  for (const [assetId, info] of params.assetUrlMap.entries()) {
+    const res = await fetch(info.url, { signal: AbortSignal.timeout(90_000) });
+    if (!res.ok) throw new Error(`Failed downloading source video (HTTP ${res.status}).`);
+    const filePath = path.join(workDir, `src-${assetId}${info.ext}`);
+    await fs.writeFile(filePath, Buffer.from(await res.arrayBuffer()));
+    localInputPaths.set(assetId, filePath);
+    downloaded += 1;
+    params.onProgress?.({
+      status: "downloading",
+      phaseLabel: `Downloaded source ${downloaded}/${params.assetUrlMap.size}`,
+      currentSegment: 0,
+      percent: 8 + Math.round((downloaded / Math.max(1, params.assetUrlMap.size)) * 12)
+    });
+  }
+
+  let musicPath: string | null = null;
+  if (params.musicSignedUrl) {
+    const mRes = await fetch(params.musicSignedUrl, { signal: AbortSignal.timeout(60_000) });
+    if (mRes.ok) {
+      musicPath = path.join(workDir, "music-bed.audio");
+      await fs.writeFile(musicPath, Buffer.from(await mRes.arrayBuffer()));
+    }
+  }
+
+  // 2. Render each segment with face-crop, optional camera color match, and voice mastering
+  const af = buildFfmpegVoiceChainFilter({
+    enabled: params.voiceChainEnabled,
+    loudnessTarget: params.loudnessTarget,
+    denoise: params.denoiseEnabled
+  });
+  const segmentFiles: string[] = [];
+
+  for (let i = 0; i < total; i++) {
+    const seg = params.segments[i];
+    const inputPath = localInputPaths.get(seg.assetId)!;
+    const outPath = path.join(workDir, `seg-${String(i).padStart(3, "0")}.mp4`);
+    const baseVf = buildFfmpegFaceCropFilter(seg.face ?? null, params.faceCropMode, params.aspect, params.resolution);
+    const eqFilter = buildFfmpegColorMatchFilter(seg.colorMatch);
+    const vf = eqFilter ? `${eqFilter},${baseVf}` : baseVf;
+
+    params.onProgress?.({
+      status: "rendering",
+      phaseLabel: `Rendering segment ${i + 1}/${total}…`,
+      currentSegment: i + 1,
+      percent: 20 + Math.round((i / Math.max(1, total)) * 55)
+    });
+
+    try {
+      await renderSegment(ffmpegPath, inputPath, outPath, seg, vf, af, false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (/matches no streams|Stream map '0:a:0'/i.test(msg)) {
+        await renderSegment(ffmpegPath, inputPath, outPath, seg, vf, af, true);
+      } else {
+        throw err;
+      }
+    }
+    segmentFiles.push(outPath);
+  }
+
+  // 3. Concatenate all segments
+  params.onProgress?.({ status: "mixing", phaseLabel: "Assembling master timeline…", currentSegment: total, percent: 78 });
+  const concatPath = path.join(workDir, "concat-export.mp4");
+  if (segmentFiles.length === 1) {
+    await fs.copyFile(segmentFiles[0], concatPath);
+  } else {
+    const listPath = path.join(workDir, "concat.txt");
+    await fs.writeFile(listPath, segmentFiles.map(fp => `file '${escapeConcatPath(fp)}'`).join("\n"), "utf8");
+    await execFileAsync(
+      ffmpegPath,
+      ["-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", "-movflags", "+faststart", concatPath],
+      { maxBuffer: 8 * 1024 * 1024, timeout: 120_000 }
+    );
+  }
+
+  // 3b. Mix optional background music bed with sidechaincompress auto-ducking
+  let mixedPath = concatPath;
+  if (musicPath) {
+    params.onProgress?.({ status: "mixing", phaseLabel: "Mixing background music bed with auto-ducking…", currentSegment: total, percent: 84 });
+    const duckedPath = path.join(workDir, "mixed-music.mp4");
+    const duckFilter = buildFfmpegMusicDuckFilter({
+      musicVolume: params.musicVolume,
+      duckEnabled: params.musicDuckEnabled
+    });
+    try {
+      await execFileAsync(
+        ffmpegPath,
+        [
+          "-y", "-hide_banner", "-loglevel", "error",
+          "-i", concatPath, "-i", musicPath,
+          "-filter_complex", duckFilter,
+          "-map", "0:v:0", "-map", "[aout]",
+          "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+          "-shortest", "-movflags", "+faststart",
+          duckedPath
+        ],
+        { maxBuffer: 8 * 1024 * 1024, timeout: 150_000 }
+      );
+      mixedPath = duckedPath;
+    } catch {
+      mixedPath = concatPath;
+    }
+  }
+
+  // 3c. Audio-only master export (MP3 / WAV)
+  if (params.outputFormat === "mp3" || params.outputFormat === "wav") {
+    const audioOutPath = path.join(workDir, `podcast-master.${params.outputFormat}`);
+    const audioArgs =
+      params.outputFormat === "mp3"
+        ? ["-y", "-hide_banner", "-loglevel", "error", "-i", mixedPath, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", "-ac", "2", audioOutPath]
+        : ["-y", "-hide_banner", "-loglevel", "error", "-i", mixedPath, "-vn", "-c:a", "pcm_s24le", "-ar", "48000", "-ac", "2", audioOutPath];
+    await execFileAsync(ffmpegPath, audioArgs, { maxBuffer: 8 * 1024 * 1024, timeout: 120_000 });
+    const stat = await fs.stat(audioOutPath);
+    return {
+      outputPath: audioOutPath,
+      filename: formatPodcastAudioExportFilename(params.projectName, params.outputFormat, params.loudnessTarget),
+      contentType: params.outputFormat === "mp3" ? "audio/mpeg" : "audio/wav",
+      sizeBytes: stat.size
+    };
+  }
+
+  // 3d. Audiogram visualizer MP4
+  let visualSourcePath = mixedPath;
+  if (params.outputFormat === "audiogram") {
+    params.onProgress?.({ status: "mixing", phaseLabel: "Generating animated audiogram waveform…", currentSegment: total, percent: 89 });
+    const audiogramPath = path.join(workDir, "audiogram-base.mp4");
+    const agFilter = buildFfmpegAudiogramFilter(params.aspect, params.resolution);
+    await execFileAsync(
+      ffmpegPath,
+      [
+        "-y", "-hide_banner", "-loglevel", "error", "-i", mixedPath,
+        "-filter_complex", agFilter,
+        "-map", "[vout]", "-map", "0:a:0",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+        "-c:a", "copy", "-shortest", "-movflags", "+faststart",
+        audiogramPath
+      ],
+      { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
+    );
+    visualSourcePath = audiogramPath;
+  }
+
+  // 3e. Word-level ASS karaoke captions burn-in (fallback to SRT)
+  let finalPath = visualSourcePath;
+  if (params.captionStyle !== "off" && params.subtitleCues.length > 0) {
+    params.onProgress?.({ status: "mixing", phaseLabel: "Burning in word-level karaoke captions…", currentSegment: total, percent: 94 });
+    const captionedPath = path.join(workDir, "final-captioned.mp4");
+    const hasWordTimings = params.subtitleCues.some(c => c.words && c.words.length > 0);
+    try {
+      let subFilter: string;
+      if (hasWordTimings) {
+        const assPath = path.join(workDir, "captions.ass");
+        await fs.writeFile(assPath, buildPodcastAssKaraoke(params.subtitleCues, params.captionStyle, params.aspect), "utf8");
+        subFilter = buildFfmpegAssSubtitleFilter(assPath);
+      } else {
+        const srtPath = path.join(workDir, "captions.srt");
+        await fs.writeFile(srtPath, buildPodcastSrt(params.subtitleCues), "utf8");
+        subFilter = buildFfmpegSubtitleFilter(srtPath, params.captionStyle, params.aspect);
+      }
+      await execFileAsync(
+        ffmpegPath,
+        ["-y", "-hide_banner", "-loglevel", "error", "-i", visualSourcePath, "-vf", subFilter, "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", "copy", "-movflags", "+faststart", captionedPath],
+        { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
+      );
+      finalPath = captionedPath;
+    } catch {
+      finalPath = visualSourcePath;
+    }
+  }
+
+  const stat = await fs.stat(finalPath);
+  const hasFaceLock = params.faceCropMode !== "off" && params.segments.some(s => Boolean(s.face));
+  return {
+    outputPath: finalPath,
+    filename: formatPodcastExportFilename(params.projectName, params.aspect, hasFaceLock),
+    contentType: "video/mp4",
+    sizeBytes: stat.size
+  };
+}
+
+// GET /api/podcast/export?jobId=... (status polling or &download=1 stream)
+export async function GET(request: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+
+  const url = new URL(request.url);
+  const jobId = url.searchParams.get("jobId") ?? "";
+  const wantDownload = url.searchParams.get("download") === "1";
+
+  const job = getPodcastRenderJob(jobId);
+  if (!job || job.userId !== user.id) {
+    return NextResponse.json({ error: "Render job not found or expired." }, { status: 404 });
+  }
+
+  if (wantDownload) {
+    if (job.status !== "done" || !job.outputPath || !job.filename) {
+      return NextResponse.json({ error: "Render is not finished yet." }, { status: 409 });
+    }
+    const buf = await fs.readFile(job.outputPath);
+    const asciiName = job.filename.replace(/[^\x20-\x7E]/g, "_");
+    const contentType = job.contentType || "video/mp4";
+    const savedAssetId = job.savedAssetId;
+    deletePodcastRenderJob(job.id);
+    return new NextResponse(buf, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Content-Disposition": `attachment; filename="${asciiName}"`,
+        "Content-Length": String(buf.byteLength),
+        "Cache-Control": "no-store",
+        "X-Drix-Export-Filename": asciiName,
+        ...(savedAssetId ? { "X-Drix-Saved-Asset-Id": savedAssetId } : {})
+      }
+    });
+  }
+
+  return NextResponse.json(
+    {
+      jobId: job.id,
+      status: job.status,
+      phaseLabel: job.phaseLabel,
+      currentSegment: job.currentSegment,
+      totalSegments: job.totalSegments,
+      percent: job.percent,
+      filename: job.filename,
+      sizeBytes: job.sizeBytes,
+      savedAssetId: job.savedAssetId,
+      error: job.error
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
 export async function POST(request: Request) {
   const supabase = await createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Sign in required to export MP4." }, { status: 401 });
-  }
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Sign in required to export." }, { status: 401 });
 
   let body: Record<string, unknown>;
   try {
@@ -145,19 +405,14 @@ export async function POST(request: Request) {
   }
 
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
-  if (!UUID_RE.test(projectId)) {
-    return NextResponse.json({ error: "Valid projectId is required." }, { status: 400 });
-  }
+  if (!UUID_RE.test(projectId)) return NextResponse.json({ error: "Valid projectId is required." }, { status: 400 });
   if (!(await canUserEditProject(supabase, user.id, projectId))) {
     return NextResponse.json({ error: "Project owner or editor access required." }, { status: 403 });
   }
 
   const rawSegments = Array.isArray(body.segments) ? body.segments : [];
   if (rawSegments.length === 0 || rawSegments.length > MAX_SEGMENTS) {
-    return NextResponse.json(
-      { error: `Provide between 1 and ${MAX_SEGMENTS} segments to export.` },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: `Provide between 1 and ${MAX_SEGMENTS} segments to export.` }, { status: 400 });
   }
 
   const segments: ExportSegmentInput[] = [];
@@ -166,8 +421,8 @@ export async function POST(request: Request) {
     if (!item || typeof item !== "object") continue;
     const rec = item as Record<string, unknown>;
     const assetId = typeof rec.assetId === "string" ? rec.assetId : "";
-    const startSec = typeof rec.startSec === "number" ? rec.startSec : Number(rec.startSec);
-    const endSec = typeof rec.endSec === "number" ? rec.endSec : Number(rec.endSec);
+    const startSec = Number(rec.startSec);
+    const endSec = Number(rec.endSec);
     if (!UUID_RE.test(assetId) || !Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec <= startSec + 0.2) {
       return NextResponse.json({ error: "Each segment requires a valid assetId and startSec < endSec." }, { status: 400 });
     }
@@ -177,18 +432,13 @@ export async function POST(request: Request) {
       startSec,
       endSec,
       label: typeof rec.label === "string" ? rec.label.slice(0, 60) : undefined,
-      face: sanitizeFace(rec.face)
+      face: sanitizeFace(rec.face),
+      colorMatch: sanitizeColorMatch(rec.colorMatch)
     });
   }
 
-  if (segments.length === 0) {
-    return NextResponse.json({ error: "No valid segments to export." }, { status: 400 });
-  }
   if (totalDuration > MAX_TOTAL_DURATION_SEC) {
-    return NextResponse.json(
-      { error: `Total export duration (${Math.round(totalDuration)}s) exceeds the 30-minute server limit.` },
-      { status: 413 }
-    );
+    return NextResponse.json({ error: `Total export duration exceeds 30-minute limit.` }, { status: 413 });
   }
 
   const aspect: PodcastExportAspect = body.aspect === "9:16" ? "9:16" : "16:9";
@@ -200,22 +450,18 @@ export async function POST(request: Request) {
   const loudnessTarget: -16 | -14 | -19 =
     body.loudnessTarget === -14 ? -14 : body.loudnessTarget === -19 ? -19 : -16;
   const saveToProject = body.saveToProject === true;
+  const isAsync = body.async === true;
   const projectName = typeof body.projectName === "string" ? body.projectName : "Podcast Episode";
   const outputFormat: "mp4" | "audiogram" | "mp3" | "wav" =
-    body.outputFormat === "audiogram"
-      ? "audiogram"
-      : body.outputFormat === "mp3"
-        ? "mp3"
-        : body.outputFormat === "wav"
-          ? "wav"
-          : "mp4";
+    body.outputFormat === "audiogram" ? "audiogram" : body.outputFormat === "mp3" ? "mp3" : body.outputFormat === "wav" ? "wav" : "mp4";
   const captionStyle: PodcastCaptionStyle =
-    body.captionStyle === "clean" ||
-    body.captionStyle === "bold" ||
-    body.captionStyle === "yellow" ||
-    body.captionStyle === "red"
+    body.captionStyle === "clean" || body.captionStyle === "bold" || body.captionStyle === "yellow" || body.captionStyle === "red"
       ? body.captionStyle
       : "off";
+  const musicAssetId = typeof body.musicAssetId === "string" && UUID_RE.test(body.musicAssetId) ? body.musicAssetId : "";
+  const musicVolume = typeof body.musicVolume === "number" && Number.isFinite(body.musicVolume) ? Math.max(0.02, Math.min(0.8, body.musicVolume)) : 0.18;
+  const musicDuckEnabled = body.musicDuckEnabled !== false;
+
   const rawCues = Array.isArray(body.subtitleCues) ? body.subtitleCues : [];
   const subtitleCues: PodcastKaraokeCue[] = rawCues
     .slice(0, 600)
@@ -225,11 +471,7 @@ export async function POST(request: Request) {
       const words = rawWords
         .map(w => {
           const wr = (w ?? {}) as Record<string, unknown>;
-          return {
-            word: typeof wr.word === "string" ? wr.word.slice(0, 48) : "",
-            start: Number(wr.start) || 0,
-            end: Number(wr.end) || 0
-          };
+          return { word: typeof wr.word === "string" ? wr.word.slice(0, 48) : "", start: Number(wr.start) || 0, end: Number(wr.end) || 0 };
         })
         .filter(w => w.word.length > 0 && w.end > w.start);
       return {
@@ -242,225 +484,139 @@ export async function POST(request: Request) {
     })
     .filter(c => c.text.trim().length > 0 && c.end > c.start);
 
-  // Verify every unique assetId belongs to this exact project
   const uniqueAssetIds = Array.from(new Set(segments.map(s => s.assetId)));
   const { data: assets, error: assetErr } = await supabase
     .from("media_assets")
-    .select("id, project_id, object_path, media_type")
+    .select("id, project_id, object_path")
     .eq("project_id", projectId)
     .in("id", uniqueAssetIds);
 
   if (assetErr || !assets || assets.length !== uniqueAssetIds.length) {
-    return NextResponse.json(
-      { error: "One or more camera video assets were not found in this project." },
-      { status: 404 }
-    );
+    return NextResponse.json({ error: "One or more camera assets were not found in this project." }, { status: 404 });
   }
 
-  const { path: ffmpegPath } = resolveFfmpegExecutable();
-  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "drix-podcast-export-"));
-
-  try {
-    // 1. Download each unique source video ONCE into temp workspace
-    const localInputPaths = new Map<string, string>();
-    for (const asset of assets) {
-      const { data: signed, error: signErr } = await supabase.storage
-        .from("project-media")
-        .createSignedUrl(asset.object_path, 900);
-      if (signErr || !signed?.signedUrl) {
-        throw new Error(`Could not sign media asset ${asset.id}.`);
-      }
-      const res = await fetch(signed.signedUrl, { signal: AbortSignal.timeout(90_000) });
-      if (!res.ok) {
-        throw new Error(`Failed downloading source video (HTTP ${res.status}).`);
-      }
-      const ext = path.extname(asset.object_path) || ".mp4";
-      const filePath = path.join(workDir, `src-${asset.id}${ext}`);
-      const buf = Buffer.from(await res.arrayBuffer());
-      await fs.writeFile(filePath, buf);
-      localInputPaths.set(asset.id, filePath);
+  const assetUrlMap = new Map<string, { url: string; ext: string }>();
+  for (const a of assets) {
+    const { data: signed } = await supabase.storage.from("project-media").createSignedUrl(a.object_path, 900);
+    if (!signed?.signedUrl) {
+      return NextResponse.json({ error: `Could not sign media asset ${a.id}.` }, { status: 500 });
     }
+    assetUrlMap.set(a.id, { url: signed.signedUrl, ext: path.extname(a.object_path) || ".mp4" });
+  }
 
-    // 2. Render each segment with exact FFmpeg face-crop + Lanczos scale + Broadcast Voice Chain (+ optional afftdn denoiser)
-    const af = buildFfmpegVoiceChainFilter({ enabled: voiceChainEnabled, loudnessTarget, denoise: denoiseEnabled });
-    const segmentFiles: string[] = [];
+  let musicSignedUrl: string | null = null;
+  if (musicAssetId) {
+    const { data: mAsset } = await supabase
+      .from("media_assets")
+      .select("object_path")
+      .eq("id", musicAssetId)
+      .eq("project_id", projectId)
+      .maybeSingle();
+    if (mAsset?.object_path) {
+      const { data: mSigned } = await supabase.storage.from("project-media").createSignedUrl(mAsset.object_path, 900);
+      musicSignedUrl = mSigned?.signedUrl ?? null;
+    }
+  }
 
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i];
-      const inputPath = localInputPaths.get(seg.assetId)!;
-      const outPath = path.join(workDir, `seg-${String(i).padStart(3, "0")}.mp4`);
-      const vf = buildFfmpegFaceCropFilter(seg.face ?? null, faceCropMode, aspect, resolution);
+  const renderParams: RenderJobParams = {
+    userId: user.id,
+    projectId,
+    projectName,
+    segments,
+    aspect,
+    resolution,
+    outputFormat,
+    faceCropMode,
+    voiceChainEnabled,
+    denoiseEnabled,
+    loudnessTarget,
+    captionStyle,
+    subtitleCues,
+    musicSignedUrl,
+    musicVolume,
+    musicDuckEnabled,
+    saveToProject,
+    assetUrlMap
+  };
 
+  // Async background queue mode (polled live progress bar, zero HTTP timeouts!)
+  if (isAsync) {
+    const jobId = crypto.randomUUID();
+    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "drix-pod-job-"));
+    createPodcastRenderJob({ id: jobId, userId: user.id, projectId, totalSegments: segments.length });
+    updatePodcastRenderJob(jobId, { workDir });
+
+    void (async () => {
       try {
-        await renderSegment(ffmpegPath, inputPath, outPath, seg, vf, af, false);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "";
-        // Fallback if this angle has no embedded audio stream
-        if (/matches no streams|Stream map '0:a:0'/i.test(msg)) {
-          await renderSegment(ffmpegPath, inputPath, outPath, seg, vf, af, true);
-        } else {
-          throw err;
-        }
-      }
-      segmentFiles.push(outPath);
-    }
-
-    // 3. Concatenate all face-cropped segments cleanly into one faststart MP4
-    const concatPath = path.join(workDir, "concat-export.mp4");
-    if (segmentFiles.length === 1) {
-      await fs.copyFile(segmentFiles[0], concatPath);
-    } else {
-      const listPath = path.join(workDir, "concat.txt");
-      const listBody = segmentFiles.map(fp => `file '${escapeConcatPath(fp)}'`).join("\n");
-      await fs.writeFile(listPath, listBody, "utf8");
-      await execFileAsync(
-        ffmpegPath,
-        [
-          "-y",
-          "-hide_banner",
-          "-loglevel",
-          "error",
-          "-f",
-          "concat",
-          "-safe",
-          "0",
-          "-i",
-          listPath,
-          "-c",
-          "copy",
-          "-movflags",
-          "+faststart",
-          concatPath
-        ],
-        { maxBuffer: 8 * 1024 * 1024, timeout: 120_000 }
-      );
-    }
-
-    // 3b. Audio-only podcast master export (Spotify / Apple Podcasts ready MP3 or WAV)
-    if (outputFormat === "mp3" || outputFormat === "wav") {
-      const audioOutPath = path.join(workDir, `podcast-master.${outputFormat}`);
-      const audioArgs =
-        outputFormat === "mp3"
-          ? [
-              "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
-              "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-              audioOutPath
-            ]
-          : [
-              "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
-              "-vn", "-c:a", "pcm_s24le", "-ar", "48000", "-ac", "2",
-              audioOutPath
-            ];
-      await execFileAsync(ffmpegPath, audioArgs, { maxBuffer: 8 * 1024 * 1024, timeout: 120_000 });
-      const audioBuf = await fs.readFile(audioOutPath);
-      const audioFilename = formatPodcastAudioExportFilename(projectName, outputFormat, loudnessTarget);
-      const asciiAudioName = audioFilename.replace(/[^\x20-\x7E]/g, "_");
-      return new NextResponse(audioBuf, {
-        status: 200,
-        headers: {
-          "Content-Type": outputFormat === "mp3" ? "audio/mpeg" : "audio/wav",
-          "Content-Disposition": `attachment; filename="${asciiAudioName}"`,
-          "Content-Length": String(audioBuf.byteLength),
-          "Cache-Control": "no-store",
-          "X-Drix-Export-Filename": asciiAudioName
-        }
-      });
-    }
-
-    // 3b. Animated Audiogram MP4 export (waveform visualizer over broadcast canvas)
-    let visualSourcePath = concatPath;
-    if (outputFormat === "audiogram") {
-      const audiogramPath = path.join(workDir, "audiogram-base.mp4");
-      const agFilter = buildFfmpegAudiogramFilter(aspect, resolution);
-      await execFileAsync(
-        ffmpegPath,
-        [
-          "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
-          "-filter_complex", agFilter,
-          "-map", "[vout]", "-map", "0:a:0",
-          "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-          "-c:a", "copy", "-shortest", "-movflags", "+faststart",
-          audiogramPath
-        ],
-        { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
-      );
-      visualSourcePath = audiogramPath;
-    }
-
-    // 3c. Optional burned-in word-level ASS karaoke captions (falls back cleanly to SRT)
-    let finalPath = visualSourcePath;
-    if (captionStyle !== "off" && subtitleCues.length > 0) {
-      const captionedPath = path.join(workDir, "final-captioned.mp4");
-      const hasWordTimings = subtitleCues.some(c => c.words && c.words.length > 0);
-      try {
-        let subFilter: string;
-        if (hasWordTimings) {
-          const assPath = path.join(workDir, "captions.ass");
-          await fs.writeFile(assPath, buildPodcastAssKaraoke(subtitleCues, captionStyle, aspect), "utf8");
-          subFilter = buildFfmpegAssSubtitleFilter(assPath);
-        } else {
-          const srtPath = path.join(workDir, "captions.srt");
-          await fs.writeFile(srtPath, buildPodcastSrt(subtitleCues), "utf8");
-          subFilter = buildFfmpegSubtitleFilter(srtPath, captionStyle, aspect);
-        }
-        await execFileAsync(
-          ffmpegPath,
-          [
-            "-y", "-hide_banner", "-loglevel", "error", "-i", visualSourcePath,
-            "-vf", subFilter,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-            "-c:a", "copy", "-movflags", "+faststart",
-            captionedPath
-          ],
-          { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
+        const result = await executePodcastRender(
+          {
+            ...renderParams,
+            onProgress: patch => updatePodcastRenderJob(jobId, patch)
+          },
+          workDir
         );
-        finalPath = captionedPath;
-      } catch {
-        finalPath = visualSourcePath;
+
+        let savedAssetId = "";
+        if (saveToProject && result.contentType === "video/mp4") {
+          const mp4Buf = await fs.readFile(result.outputPath);
+          const objectPath = `${projectId}/${crypto.randomUUID()}-${result.filename.replace(/[^\w.\- ]+/g, "_")}`;
+          const { error: upErr } = await supabase.storage.from("project-media").upload(objectPath, mp4Buf, { contentType: "video/mp4", upsert: false });
+          if (!upErr) {
+            const { data: inserted } = await supabase
+              .from("media_assets")
+              .insert({
+                project_id: projectId,
+                uploaded_by: user.id,
+                bucket_id: "project-media",
+                object_path: objectPath,
+                original_filename: result.filename,
+                media_type: "video",
+                mime_type: "video/mp4",
+                size_bytes: mp4Buf.byteLength,
+                metadata: { folder: "Podcast Exports", aspect, resolution, faceCropMode }
+              })
+              .select("id")
+              .single();
+            savedAssetId = inserted?.id ?? "";
+          }
+        }
+
+        updatePodcastRenderJob(jobId, {
+          status: "done",
+          phaseLabel: "Ready to download!",
+          percent: 100,
+          outputPath: result.outputPath,
+          filename: result.filename,
+          contentType: result.contentType,
+          sizeBytes: result.sizeBytes,
+          savedAssetId
+        });
+      } catch (err) {
+        updatePodcastRenderJob(jobId, {
+          status: "error",
+          phaseLabel: "Render failed",
+          error: err instanceof Error ? err.message : "Server-side render failed."
+        });
       }
-    }
+    })();
 
-    const mp4Buffer = await fs.readFile(finalPath);
-    const hasFaceLock = faceCropMode !== "off" && segments.some(s => Boolean(s.face));
-    const exportFilename = formatPodcastExportFilename(projectName, aspect, hasFaceLock);
+    return NextResponse.json({ jobId, status: "queued" }, { status: 202 });
+  }
 
-    // 4. Optional save directly back to project Media Library
-    let savedAssetId = "";
-    if (saveToProject) {
-      const objectPath = `${projectId}/${crypto.randomUUID()}-${exportFilename.replace(/[^\w.\- ]+/g, "_")}`;
-      const { error: upErr } = await supabase.storage
-        .from("project-media")
-        .upload(objectPath, mp4Buffer, { contentType: "video/mp4", upsert: false });
-      if (!upErr) {
-        const { data: inserted } = await supabase
-          .from("media_assets")
-          .insert({
-            project_id: projectId,
-            uploaded_by: user.id,
-            bucket_id: "project-media",
-            object_path: objectPath,
-            original_filename: exportFilename,
-            media_type: "video",
-            mime_type: "video/mp4",
-            size_bytes: mp4Buffer.byteLength,
-            metadata: { folder: "Podcast Exports", aspect, resolution, faceCropMode }
-          })
-          .select("id")
-          .single();
-        savedAssetId = inserted?.id ?? "";
-      }
-    }
-
-    const asciiFilename = exportFilename.replace(/[^\x20-\x7E]/g, "_");
-    return new NextResponse(mp4Buffer, {
+  // Synchronous mode (fast single clips / direct downloads)
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "drix-podcast-export-"));
+  try {
+    const result = await executePodcastRender(renderParams, workDir);
+    const fileBuf = await fs.readFile(result.outputPath);
+    const asciiFilename = result.filename.replace(/[^\x20-\x7E]/g, "_");
+    return new NextResponse(fileBuf, {
       status: 200,
       headers: {
-        "Content-Type": "video/mp4",
+        "Content-Type": result.contentType,
         "Content-Disposition": `attachment; filename="${asciiFilename}"`,
-        "Content-Length": String(mp4Buffer.byteLength),
+        "Content-Length": String(fileBuf.byteLength),
         "Cache-Control": "no-store",
-        "X-Drix-Export-Filename": asciiFilename,
-        ...(savedAssetId ? { "X-Drix-Saved-Asset-Id": savedAssetId } : {})
+        "X-Drix-Export-Filename": asciiFilename
       }
     });
   } catch (err) {

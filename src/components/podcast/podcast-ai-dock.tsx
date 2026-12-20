@@ -102,9 +102,23 @@ export type PodcastAiDockProps = {
   onDownloadShowNotesMd: () => void;
   onDownloadRssXml: () => void;
   onExportViralClip: (clip: { start: number; end: number; title: string }) => void;
+  onExportAllViralClips: () => void;
+  batchClipStatus: string;
   exportingMp4: boolean;
 
-  // Audio Lab & Auto-Sync
+  // Color & Exposure Match
+  matchingColors: boolean;
+  onMatchCameraColors: () => void;
+  colorMatchCount: number;
+
+  // Audio Lab, Music Bed & Auto-Sync
+  musicAssets: Array<{ id: string; name: string }>;
+  musicAssetId: string;
+  onMusicAssetChange: (id: string) => void;
+  musicVolume: number;
+  onMusicVolumeChange: (v: number) => void;
+  musicDuckEnabled: boolean;
+  onToggleMusicDuck: (next: boolean) => void;
   syncingCameras: boolean;
   onAutoSyncCameras: () => void;
   voiceChainEnabled: boolean;
@@ -330,6 +344,19 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 <Scissors className="h-3 w-3" /> Auto-Split Wide Shot by Speaker Faces
               </button>
             )}
+            <button
+              type="button"
+              disabled={props.matchingColors}
+              onClick={props.onMatchCameraColors}
+              className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#3a4f73] bg-[#162236] px-2 text-[11px] font-medium text-[#93c5fd] hover:text-white disabled:opacity-40 cursor-pointer"
+            >
+              <Sparkles className="h-3 w-3" />
+              {props.matchingColors
+                ? "Matching camera exposure & color…"
+                : props.colorMatchCount > 0
+                  ? `Camera Colors Matched (${props.colorMatchCount})`
+                  : "Match Camera Colors (CAM A Ref)"}
+            </button>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
@@ -598,12 +625,29 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
 
                 {props.showNotes.viralClips.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold text-white">Viral Clip Moments</span>
-                      <Link href="/shorts" className="text-[10.5px] text-[#93c5fd] hover:underline">
-                        Shorts Factory →
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        {props.showNotes.viralClips.length > 1 && (
+                          <button
+                            type="button"
+                            disabled={props.exportingMp4}
+                            onClick={props.onExportAllViralClips}
+                            className="inline-flex h-6 items-center gap-1 rounded bg-[#1d7a4c] px-2 text-[10px] font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+                          >
+                            <Download className="h-2.5 w-2.5" /> Export All ({props.showNotes.viralClips.length})
+                          </button>
+                        )}
+                        <Link href="/shorts" className="text-[10.5px] text-[#93c5fd] hover:underline">
+                          Shorts →
+                        </Link>
+                      </div>
                     </div>
+                    {props.batchClipStatus && (
+                      <div className="rounded bg-[#11261b] border border-[#2f6f4e] px-2 py-1 text-[10.5px] text-[#86efac]">
+                        {props.batchClipStatus}
+                      </div>
+                    )}
                     {props.showNotes.viralClips.map((clip, i) => (
                       <div key={i} className="rounded border border-[#2d3b52] bg-[#172030] p-2 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
@@ -659,6 +703,52 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
 
         {activeTab === "audio" && (
           <div className="space-y-2.5">
+            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+              <div className="text-[11.5px] font-semibold text-white">Background Music Bed &amp; Auto-Ducking</div>
+              <select
+                value={props.musicAssetId}
+                onChange={e => props.onMusicAssetChange(e.target.value)}
+                aria-label="Background music track"
+                className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+              >
+                <option value="">No music bed</option>
+                {props.musicAssets.map(a => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+              {props.musicAssetId && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[10.5px] text-[#cbd5e1]">
+                    <span>Music level</span>
+                    <span className="tabular-nums">{Math.round(props.musicVolume * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={0.6}
+                    step={0.01}
+                    value={props.musicVolume}
+                    onChange={e => props.onMusicVolumeChange(Number(e.target.value))}
+                    className="h-1.5 w-full accent-[#22c55e] cursor-pointer"
+                  />
+                  <label className="flex items-center gap-2 text-[11px] text-[#dce3ef] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={props.musicDuckEnabled}
+                      onChange={e => props.onToggleMusicDuck(e.target.checked)}
+                      className="accent-[#22c55e]"
+                    />
+                    Auto-duck under voices (sidechaincompress)
+                  </label>
+                </div>
+              )}
+              {props.musicAssets.length === 0 && (
+                <p className="text-[10px] text-[#7c8ca3]">Upload an MP3/WAV track in Media Library to add a music bed.</p>
+              )}
+            </div>
+
             <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
               <div className="text-[11.5px] font-semibold text-white">Cross-Camera Waveform Auto-Sync</div>
               <p className="text-[10.5px] text-[#94a3b8]">

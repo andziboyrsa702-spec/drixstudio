@@ -44,6 +44,7 @@ import {
   buildPodcastRssXml,
   buildPodcastSrt,
   buildPodcastVtt,
+  computeColorMatchAdjustment,
   computeFaceFramingCrop,
   detectFillerWordsAndPauses,
   downsampleWaveformPeaks,
@@ -55,6 +56,8 @@ import {
   removeCueRangeFromCuts,
   selectActiveSpeakerFace,
   splitCutAtTime,
+  type CameraColorStats,
+  type ColorMatchAdjustment,
   type PodcastCameraProfile,
   type PodcastCaptionStyle,
   type PodcastCutItem,
@@ -84,6 +87,60 @@ export type PodcastVideoAsset = {
   sizeBytes?: number | null;
   mimeType?: string;
 };
+
+export type PodcastAudioAsset = {
+  id: string;
+  project_id: string;
+  name: string;
+  url: string | null;
+};
+
+async function sampleCameraColorStats(url: string): Promise<CameraColorStats> {
+  const probe = document.createElement("video");
+  probe.crossOrigin = "anonymous";
+  probe.muted = true;
+  probe.playsInline = true;
+  probe.preload = "auto";
+  probe.src = url;
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("Timed out")), 6000);
+    probe.onloadeddata = () => { window.clearTimeout(timer); resolve(); };
+    probe.onerror = () => { window.clearTimeout(timer); reject(new Error("CORS blocked color read")); };
+  });
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 36;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.drawImage(probe, 0, 0, 64, 36);
+    const data = ctx.getImageData(0, 0, 64, 36).data;
+    let sumLuma = 0;
+    let sumSat = 0;
+    const lumas: number[] = [];
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i] / 255;
+      const g = data[i + 1] / 255;
+      const b = data[i + 2] / 255;
+      const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+      lumas.push(luma);
+      sumLuma += luma;
+      sumSat += sat;
+    }
+    const meanLuma = sumLuma / Math.max(1, lumas.length);
+    const variance = lumas.reduce((acc, l) => acc + (l - meanLuma) ** 2, 0) / Math.max(1, lumas.length);
+    return {
+      meanLuma,
+      contrast: Math.sqrt(variance),
+      saturation: sumSat / Math.max(1, lumas.length)
+    };
+  } finally {
+    probe.removeAttribute("src");
+  }
+}
 
 type LowerThirdStyle = "bar" | "pill" | "minimal";
 type LayoutMode = "active" | "split" | "pip";
@@ -264,11 +321,13 @@ async function sampleKeyframesFromVideo(
 export function PodcastStudioClient({
   projects,
   videos: initialVideos,
+  musicAssets = [],
   initialProjectId,
   userId
 }: {
   projects: { id: string; name: string }[];
   videos: PodcastVideoAsset[];
+  musicAssets?: PodcastAudioAsset[];
   initialProjectId?: string;
   userId?: string;
 }) {
@@ -334,12 +393,20 @@ export function PodcastStudioClient({
   const [showNotes, setShowNotes] = useState<PodcastAiShowNotes | null>(null);
   const [generatingNotes, setGeneratingNotes] = useState(false);
 
-  // Audio Lab & Sync state
+  // Audio Lab, Music Bed, Color Match, Cloud Sync & Render Queue state
   const [syncingCameras, setSyncingCameras] = useState(false);
   const [voiceChainEnabled, setVoiceChainEnabled] = useState(false);
   const [denoiseEnabled, setDenoiseEnabled] = useState(false);
   const [autoPiloting, setAutoPiloting] = useState(false);
   const [loudnessTarget, setLoudnessTarget] = useState<-16 | -14 | -19>(-16);
+  const [musicAssetId, setMusicAssetId] = useState("");
+  const [musicVolume, setMusicVolume] = useState(0.18);
+  const [musicDuckEnabled, setMusicDuckEnabled] = useState(true);
+  const [colorMatches, setColorMatches] = useState<Partial<Record<PodcastSlotNumber, ColorMatchAdjustment>>>({});
+  const [matchingColors, setMatchingColors] = useState(false);
+  const [batchClipStatus, setBatchClipStatus] = useState("");
+  const [cloudSyncState, setCloudSyncState] = useState<"idle" | "saving" | "synced" | "local-only">("idle");
+  const [renderProgress, setRenderProgress] = useState<{ percent: number; label: string } | null>(null);
   const [analyzingAudio, setAnalyzingAudio] = useState(false);
   const [audioFingerprint, setAudioFingerprint] = useState<AudioFingerprint | null>(null);
   const [audioRecommendations, setAudioRecommendations] = useState<string[]>([]);
@@ -1626,19 +1693,26 @@ export function PodcastStudioClient({
     }
 
     setExportingMp4(true);
+    setRenderProgress({ percent: 4, label: "Starting background render job…" });
     setStatus(
-      `Rendering ${segments.length} segment${segments.length === 1 ? "" : "s"} (${targetAspect} ${exportResolution}${
+      `Queueing ${segments.length} segment${segments.length === 1 ? "" : "s"} (${targetAspect} ${exportResolution}${
         faceCropMode !== "off" ? " · Face Focus" : ""
-      }${voiceChainEnabled ? ` · ${loudnessTarget} LUFS` : ""}) on server with FFmpeg…`
+      }${musicAssetId ? " · Music Bed" : ""})…`
     );
     try {
-      const res = await fetch("/api/podcast/export", {
+      const enrichedSegments = segments.map((seg, idx) => {
+        const slot = idx < cleanedCuts.length && !introAssetId ? cleanedCuts[idx]?.slot : undefined;
+        const cm = slot ? colorMatches[slot] : undefined;
+        return cm ? { ...seg, colorMatch: { brightness: cm.brightness, contrast: cm.contrast, saturation: cm.saturation } } : seg;
+      });
+
+      const startRes = await fetch("/api/podcast/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId,
           projectName: projects.find(p => p.id === projectId)?.name || "Podcast Episode",
-          segments,
+          segments: enrichedSegments,
           aspect: targetAspect,
           resolution: exportResolution,
           outputFormat: exportFormat,
@@ -1654,18 +1728,49 @@ export function PodcastStudioClient({
             speaker: c.speaker,
             ...(c.words ? { words: c.words } : {})
           })),
-          saveToProject: exportSaveToProject
+          musicAssetId: musicAssetId || undefined,
+          musicVolume,
+          musicDuckEnabled,
+          saveToProject: exportSaveToProject,
+          async: true
         })
       });
 
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(err?.error || `HTTP ${res.status}`);
+      if (!startRes.ok) {
+        const err = (await startRes.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(err?.error || `HTTP ${startRes.status}`);
       }
 
-      const filename = res.headers.get("X-Drix-Export-Filename") || "Podcast Export.mp4";
-      const savedAssetId = res.headers.get("X-Drix-Saved-Asset-Id");
-      const blob = await res.blob();
+      const { jobId } = (await startRes.json()) as { jobId: string };
+      let finalJob: { status: string; percent: number; phaseLabel: string; error?: string; filename?: string; savedAssetId?: string } | null = null;
+      for (let attempt = 0; attempt < 240; attempt++) {
+        await new Promise(r => window.setTimeout(r, 1200));
+        const pollRes = await fetch(`/api/podcast/export?jobId=${encodeURIComponent(jobId)}`);
+        if (!pollRes.ok) throw new Error("Lost connection to render queue.");
+        const poll = (await pollRes.json()) as {
+          status: string;
+          percent: number;
+          phaseLabel: string;
+          error?: string;
+          filename?: string;
+          savedAssetId?: string;
+        };
+        setRenderProgress({ percent: poll.percent, label: poll.phaseLabel });
+        if (poll.status === "done") {
+          finalJob = poll;
+          break;
+        }
+        if (poll.status === "error") {
+          throw new Error(poll.error || "Background render failed.");
+        }
+      }
+      if (!finalJob) throw new Error("Render timed out.");
+
+      const dlRes = await fetch(`/api/podcast/export?jobId=${encodeURIComponent(jobId)}&download=1`);
+      if (!dlRes.ok) throw new Error("Could not download finished export.");
+      const filename = dlRes.headers.get("X-Drix-Export-Filename") || finalJob.filename || "Podcast Export.mp4";
+      const savedAssetId = dlRes.headers.get("X-Drix-Saved-Asset-Id") || finalJob.savedAssetId;
+      const blob = await dlRes.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -1682,9 +1787,10 @@ export function PodcastStudioClient({
       );
       setShowExportBar(false);
     } catch (err) {
-      setStatus(`MP4 export failed: ${err instanceof Error ? err.message : "Render error"}`);
+      setStatus(`Export failed: ${err instanceof Error ? err.message : "Render error"}`);
     } finally {
       setExportingMp4(false);
+      setRenderProgress(null);
     }
   }
 
@@ -1856,6 +1962,9 @@ export function PodcastStudioClient({
           loudnessTarget: -14,
           captionStyle: captionStyle === "off" ? "bold" : captionStyle,
           subtitleCues: shiftedCues,
+          musicAssetId: musicAssetId || undefined,
+          musicVolume,
+          musicDuckEnabled,
           saveToProject: exportSaveToProject
         })
       });
@@ -1881,6 +1990,78 @@ export function PodcastStudioClient({
     }
   }
 
+  async function handleExportAllViralClips() {
+    if (!showNotes || showNotes.viralClips.length === 0) return;
+    const list = showNotes.viralClips;
+    for (let i = 0; i < list.length; i++) {
+      setBatchClipStatus(`Exporting clip ${i + 1}/${list.length}: ${list[i].title}…`);
+      await handleExportViralClip(list[i]);
+    }
+    setBatchClipStatus(`Done! Exported ${list.length} vertical 9:16 clips.`);
+    window.setTimeout(() => setBatchClipStatus(""), 5000);
+  }
+
+  async function handleMatchCameraColors() {
+    const assigned = cameras
+      .map(cam => ({ cam, asset: projectVideos.find(v => v.id === cam.assetId) }))
+      .filter((x): x is { cam: PodcastCameraProfile; asset: PodcastVideoAsset } => Boolean(x.asset?.url));
+    if (assigned.length < 2) {
+      setStatus("Assign at least 2 camera angles to match their exposure & color.");
+      return;
+    }
+    setMatchingColors(true);
+    setStatus("Analyzing brightness, contrast & saturation across cameras…");
+    try {
+      const refStats = await sampleCameraColorStats(assigned[0].asset.url!);
+      const nextMatches: Partial<Record<PodcastSlotNumber, ColorMatchAdjustment>> = {};
+      for (let i = 1; i < assigned.length; i++) {
+        const tgtStats = await sampleCameraColorStats(assigned[i].asset.url!);
+        nextMatches[assigned[i].cam.slot] = computeColorMatchAdjustment(refStats, tgtStats);
+      }
+      setColorMatches(nextMatches);
+      setStatus(`Matched ${Object.keys(nextMatches).length} camera angle(s) to ${assigned[0].cam.label}.`);
+    } catch (err) {
+      setStatus(`Color match unavailable: ${err instanceof Error ? err.message : "CORS restricted"}`);
+    } finally {
+      setMatchingColors(false);
+    }
+  }
+
+  // Cloud Session Sync (gracefully stays local-only if migration hasn't run yet)
+  useEffect(() => {
+    if (!projectId) return;
+    let cancelled = false;
+    fetch(`/api/podcast/session?projectId=${encodeURIComponent(projectId)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (cancelled || !data) return;
+        setCloudSyncState(data.available ? "synced" : "local-only");
+      })
+      .catch(() => {
+        if (!cancelled) setCloudSyncState("local-only");
+      });
+    return () => { cancelled = true; };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId || cloudSyncState === "local-only" || hydratedProjectRef.current !== projectId) return;
+    const timer = window.setTimeout(() => {
+      setCloudSyncState("saving");
+      fetch("/api/podcast/session", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          state: { cameras, cuts, detectedFaces, transcript, showNotes, musicAssetId, musicVolume, musicDuckEnabled, colorMatches }
+        })
+      })
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => setCloudSyncState(data?.available ? "synced" : "local-only"))
+        .catch(() => setCloudSyncState("local-only"));
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [projectId, cloudSyncState, cameras, cuts, detectedFaces, transcript, showNotes, musicAssetId, musicVolume, musicDuckEnabled, colorMatches]);
+
   function toggleMonitorFullscreen() {
     const el = monitorContainerRef.current;
     if (!el) return;
@@ -1889,14 +2070,21 @@ export function PodcastStudioClient({
   }
 
   const assignedCamCount = cameras.filter(c => Boolean(c.assetId)).length;
+  const activeColorMatch = colorMatches[activeSlot];
 
-  const mainVideoStyle: React.CSSProperties | undefined = faceCropTransform
-    ? {
-        transform: `scale(${faceCropTransform.scale})`,
-        transformOrigin: `${faceCropTransform.originX}% ${faceCropTransform.originY}%`,
-        transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), transform-origin 280ms cubic-bezier(0.22, 1, 0.36, 1)"
-      }
-    : undefined;
+  const mainVideoStyle: React.CSSProperties | undefined =
+    faceCropTransform || activeColorMatch
+      ? {
+          ...(faceCropTransform
+            ? {
+                transform: `scale(${faceCropTransform.scale})`,
+                transformOrigin: `${faceCropTransform.originX}% ${faceCropTransform.originY}%`,
+                transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), transform-origin 280ms cubic-bezier(0.22, 1, 0.36, 1)"
+              }
+            : {}),
+          ...(activeColorMatch ? { filter: activeColorMatch.cssFilter } : {})
+        }
+      : undefined;
 
   return (
     <div className="mx-auto max-w-[1480px] space-y-2.5 font-sans">
@@ -2192,6 +2380,22 @@ export function PodcastStudioClient({
         </section>
       )}
 
+      {/* Live Background Render Progress Bar */}
+      {renderProgress && (
+        <div className="rounded-md border border-[#2b6b46] bg-[#0d1c14] px-3 py-2 space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[#a7f3d0]">
+            <span>{renderProgress.label}</span>
+            <span className="tabular-nums">{renderProgress.percent}%</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#152e20]">
+            <div
+              className="h-full bg-[#22c55e] transition-all duration-300"
+              style={{ width: `${Math.max(3, Math.min(100, renderProgress.percent))}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Episode Readiness Strip — answers "what is needed before publishing?" */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[#242b38] bg-[#11151c] px-2.5 py-1.5 text-[10.5px]">
         <span className="mr-1 font-semibold uppercase tracking-[0.08em] text-[#6d798f]">Readiness</span>
@@ -2230,6 +2434,17 @@ export function PodcastStudioClient({
         >
           {showNotes ? `${showNotes.viralClips.length} Viral Clips Ready` : "Show Notes Needed"}
         </button>
+        {cloudSyncState !== "idle" && (
+          <span
+            className={`ml-auto rounded-full border px-2 py-0.5 text-[10px] ${
+              cloudSyncState === "synced"
+                ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]"
+                : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"
+            }`}
+          >
+            {cloudSyncState === "synced" ? "Cloud Synced" : cloudSyncState === "saving" ? "Syncing…" : "Local Saved"}
+          </span>
+        )}
       </div>
 
       {/* Collapsible In-Studio Recorder */}
@@ -2679,7 +2894,19 @@ export function PodcastStudioClient({
           onDownloadShowNotesMd={handleDownloadShowNotesMd}
           onDownloadRssXml={handleDownloadRssXml}
           onExportViralClip={clip => void handleExportViralClip(clip)}
+          onExportAllViralClips={() => void handleExportAllViralClips()}
+          batchClipStatus={batchClipStatus}
           exportingMp4={exportingMp4}
+          matchingColors={matchingColors}
+          onMatchCameraColors={() => void handleMatchCameraColors()}
+          colorMatchCount={Object.keys(colorMatches).length}
+          musicAssets={musicAssets.filter(a => a.project_id === projectId).map(a => ({ id: a.id, name: a.name }))}
+          musicAssetId={musicAssetId}
+          onMusicAssetChange={setMusicAssetId}
+          musicVolume={musicVolume}
+          onMusicVolumeChange={setMusicVolume}
+          musicDuckEnabled={musicDuckEnabled}
+          onToggleMusicDuck={setMusicDuckEnabled}
           syncingCameras={syncingCameras}
           onAutoSyncCameras={() => void handleAutoSyncCameras()}
           voiceChainEnabled={voiceChainEnabled}

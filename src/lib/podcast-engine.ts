@@ -1002,3 +1002,82 @@ export function buildPodcastRssXml(meta: {
   ].join("\n");
 }
 
+export type CameraColorStats = {
+  /** Normalized 0..1 average luminance */
+  meanLuma: number;
+  /** Normalized 0..1 contrast (std dev of luminance) */
+  contrast: number;
+  /** Normalized 0..1 average saturation */
+  saturation: number;
+};
+
+export type ColorMatchAdjustment = {
+  /** FFmpeg eq brightness (-0.25..0.25) */
+  brightness: number;
+  /** FFmpeg eq contrast (0.75..1.35) */
+  contrast: number;
+  /** FFmpeg eq saturation (0.75..1.35) */
+  saturation: number;
+  /** CSS filter string for live Studio preview */
+  cssFilter: string;
+};
+
+/**
+ * Computes bounded exposure, contrast, and saturation adjustments to match a target
+ * camera (e.g. phone/webcam) to a reference camera (e.g. DSLR).
+ */
+export function computeColorMatchAdjustment(
+  reference: CameraColorStats,
+  target: CameraColorStats
+): ColorMatchAdjustment {
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  const brightness = Number(clamp((reference.meanLuma - target.meanLuma) * 0.85, -0.22, 0.22).toFixed(3));
+  const contrastRatio = target.contrast > 0.02 ? reference.contrast / target.contrast : 1;
+  const contrast = Number(clamp(contrastRatio, 0.78, 1.32).toFixed(3));
+  const satRatio = target.saturation > 0.02 ? reference.saturation / target.saturation : 1;
+  const saturation = Number(clamp(satRatio, 0.78, 1.32).toFixed(3));
+  const cssBright = Number((1 + brightness).toFixed(3));
+  return {
+    brightness,
+    contrast,
+    saturation,
+    cssFilter: `brightness(${cssBright}) contrast(${contrast}) saturate(${saturation})`
+  };
+}
+
+/**
+ * Generates an FFmpeg `eq` color matching filter (empty string if adjustment is negligible).
+ */
+export function buildFfmpegColorMatchFilter(
+  adj: Pick<ColorMatchAdjustment, "brightness" | "contrast" | "saturation"> | null | undefined
+): string {
+  if (!adj) return "";
+  if (
+    Math.abs(adj.brightness) < 0.01 &&
+    Math.abs(adj.contrast - 1) < 0.02 &&
+    Math.abs(adj.saturation - 1) < 0.02
+  ) {
+    return "";
+  }
+  return `eq=brightness=${adj.brightness.toFixed(3)}:contrast=${adj.contrast.toFixed(3)}:saturation=${adj.saturation.toFixed(3)}`;
+}
+
+/**
+ * Generates an FFmpeg complex audio filter that loops a background music bed and
+ * automatically ducks it underneath speech using `sidechaincompress`.
+ */
+export function buildFfmpegMusicDuckFilter(options: {
+  musicVolume: number;
+  duckEnabled: boolean;
+  duckRatio?: number;
+  duckThreshold?: number;
+}): string {
+  const vol = Math.max(0.02, Math.min(0.8, options.musicVolume));
+  if (!options.duckEnabled) {
+    return `[1:a]aloop=loop=-1:size=2e+09,volume=${vol.toFixed(2)},aresample=48000,aformat=channel_layouts=stereo[bg];[0:a]aresample=48000,aformat=channel_layouts=stereo[vox];[vox][bg]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]`;
+  }
+  const ratio = Math.max(2, Math.min(16, options.duckRatio ?? 8));
+  const threshold = Math.max(0.005, Math.min(0.25, options.duckThreshold ?? 0.03));
+  return `[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];[1:a]aloop=loop=-1:size=2e+09,volume=${vol.toFixed(2)},aresample=48000,aformat=channel_layouts=stereo[music_raw];[music_raw][vox_sc]sidechaincompress=threshold=${threshold}:ratio=${ratio}:attack=25:release=350[music_duck];[vox_main][music_duck]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]`;
+}
+
