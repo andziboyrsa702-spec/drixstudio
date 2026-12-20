@@ -10,10 +10,14 @@ import { canUserEditProject } from "@/lib/server-project-access";
 import { resolveFfmpegExecutable } from "@/lib/ffmpeg-path";
 import {
   buildFfmpegFaceCropFilter,
+  buildFfmpegSubtitleFilter,
   buildFfmpegVoiceChainFilter,
+  buildPodcastSrt,
+  formatPodcastAudioExportFilename,
   formatPodcastExportFilename,
   type PodcastExportAspect,
   type PodcastExportResolution,
+  type PodcastSubtitleCue,
   type SpeakerFaceBox
 } from "@/lib/podcast-engine";
 
@@ -192,6 +196,25 @@ export async function POST(request: Request) {
     body.loudnessTarget === -14 ? -14 : body.loudnessTarget === -19 ? -19 : -16;
   const saveToProject = body.saveToProject === true;
   const projectName = typeof body.projectName === "string" ? body.projectName : "Podcast Episode";
+  const outputFormat: "mp4" | "mp3" | "wav" =
+    body.outputFormat === "mp3" ? "mp3" : body.outputFormat === "wav" ? "wav" : "mp4";
+  const captionStyle: "off" | "clean" | "bold" | "yellow" =
+    body.captionStyle === "clean" || body.captionStyle === "bold" || body.captionStyle === "yellow"
+      ? body.captionStyle
+      : "off";
+  const rawCues = Array.isArray(body.subtitleCues) ? body.subtitleCues : [];
+  const subtitleCues: PodcastSubtitleCue[] = rawCues
+    .slice(0, 600)
+    .map(c => {
+      const rec = (c ?? {}) as Record<string, unknown>;
+      return {
+        start: Number(rec.start) || 0,
+        end: Number(rec.end) || 0,
+        text: typeof rec.text === "string" ? rec.text.slice(0, 180) : "",
+        speaker: typeof rec.speaker === "string" ? rec.speaker.slice(0, 32) : undefined
+      };
+    })
+    .filter(c => c.text.trim().length > 0 && c.end > c.start);
 
   // Verify every unique assetId belongs to this exact project
   const uniqueAssetIds = Array.from(new Set(segments.map(s => s.assetId)));
@@ -257,9 +280,9 @@ export async function POST(request: Request) {
     }
 
     // 3. Concatenate all face-cropped segments cleanly into one faststart MP4
-    const finalPath = path.join(workDir, "final-export.mp4");
+    const concatPath = path.join(workDir, "concat-export.mp4");
     if (segmentFiles.length === 1) {
-      await fs.copyFile(segmentFiles[0], finalPath);
+      await fs.copyFile(segmentFiles[0], concatPath);
     } else {
       const listPath = path.join(workDir, "concat.txt");
       const listBody = segmentFiles.map(fp => `file '${escapeConcatPath(fp)}'`).join("\n");
@@ -281,10 +304,67 @@ export async function POST(request: Request) {
           "copy",
           "-movflags",
           "+faststart",
-          finalPath
+          concatPath
         ],
         { maxBuffer: 8 * 1024 * 1024, timeout: 120_000 }
       );
+    }
+
+    // 3b. Audio-only podcast master export (Spotify / Apple Podcasts ready MP3 or WAV)
+    if (outputFormat === "mp3" || outputFormat === "wav") {
+      const audioOutPath = path.join(workDir, `podcast-master.${outputFormat}`);
+      const audioArgs =
+        outputFormat === "mp3"
+          ? [
+              "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
+              "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+              audioOutPath
+            ]
+          : [
+              "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
+              "-vn", "-c:a", "pcm_s24le", "-ar", "48000", "-ac", "2",
+              audioOutPath
+            ];
+      await execFileAsync(ffmpegPath, audioArgs, { maxBuffer: 8 * 1024 * 1024, timeout: 120_000 });
+      const audioBuf = await fs.readFile(audioOutPath);
+      const audioFilename = formatPodcastAudioExportFilename(projectName, outputFormat, loudnessTarget);
+      const asciiAudioName = audioFilename.replace(/[^\x20-\x7E]/g, "_");
+      return new NextResponse(audioBuf, {
+        status: 200,
+        headers: {
+          "Content-Type": outputFormat === "mp3" ? "audio/mpeg" : "audio/wav",
+          "Content-Disposition": `attachment; filename="${asciiAudioName}"`,
+          "Content-Length": String(audioBuf.byteLength),
+          "Cache-Control": "no-store",
+          "X-Drix-Export-Filename": asciiAudioName
+        }
+      });
+    }
+
+    // 3c. Optional burned-in captions pass across the final concatenated video
+    let finalPath = concatPath;
+    if (captionStyle !== "off" && subtitleCues.length > 0) {
+      const srtPath = path.join(workDir, "captions.srt");
+      await fs.writeFile(srtPath, buildPodcastSrt(subtitleCues), "utf8");
+      const captionedPath = path.join(workDir, "final-captioned.mp4");
+      const subFilter = buildFfmpegSubtitleFilter(srtPath, captionStyle, aspect);
+      try {
+        await execFileAsync(
+          ffmpegPath,
+          [
+            "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
+            "-vf", subFilter,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+            "-c:a", "copy", "-movflags", "+faststart",
+            captionedPath
+          ],
+          { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
+        );
+        finalPath = captionedPath;
+      } catch {
+        // Gracefully return clean uncaptioned MP4 if libass fonts aren't available in host FFmpeg
+        finalPath = concatPath;
+      }
     }
 
     const mp4Buffer = await fs.readFile(finalPath);

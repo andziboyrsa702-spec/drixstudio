@@ -597,3 +597,165 @@ export function formatPodcastExportFilename(
   return `${safeBase} - ${aspectTag} ${faceTag} ${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}-${pad(date.getMinutes())}.mp4`;
 }
 
+export function formatPodcastAudioExportFilename(
+  projectName: string,
+  ext: "mp3" | "wav",
+  loudnessTarget: -16 | -14 | -19,
+  date: Date = new Date()
+): string {
+  const safeBase = projectName.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ").slice(0, 40) || "Podcast Episode";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${safeBase} - Master ${loudnessTarget}LUFS ${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}-${pad(date.getMinutes())}.${ext}`;
+}
+
+/**
+ * Splits the cut overlapping `splitTimeSec` into two clean contiguous cuts.
+ */
+export function splitCutAtTime(
+  cuts: ReadonlyArray<PodcastCutItem>,
+  splitTimeSec: number,
+  minPieceSec = 0.25,
+  makeId: () => string = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+): PodcastCutItem[] {
+  const normalized = normalizeCutList(cuts);
+  const out: PodcastCutItem[] = [];
+  for (const cut of normalized) {
+    if (splitTimeSec > cut.start + minPieceSec && splitTimeSec < cut.end - minPieceSec) {
+      out.push({
+        ...cut,
+        end: Number(splitTimeSec.toFixed(2))
+      });
+      out.push({
+        ...cut,
+        id: makeId(),
+        start: Number(splitTimeSec.toFixed(2)),
+        auto: false,
+        reason: "manual"
+      });
+    } else {
+      out.push(cut);
+    }
+  }
+  return out;
+}
+
+/**
+ * Computes talk-time breakdown (seconds and percentage) per camera/speaker across the cut list.
+ */
+export function computeSpeakerTalkTime(
+  cuts: ReadonlyArray<PodcastCutItem>,
+  cameras: ReadonlyArray<Pick<PodcastCameraProfile, "slot" | "speakerName" | "label" | "color">>
+): Array<{ slot: PodcastSlotNumber; name: string; color: string; seconds: number; pct: number }> {
+  const normalized = normalizeCutList(cuts);
+  const totals = new Map<PodcastSlotNumber, number>();
+  let totalSec = 0;
+  for (const cut of normalized) {
+    const dur = Math.max(0, cut.end - cut.start);
+    totals.set(cut.slot, (totals.get(cut.slot) ?? 0) + dur);
+    totalSec += dur;
+  }
+  if (totalSec <= 0) return [];
+  return Array.from(totals.entries())
+    .map(([slot, seconds]) => {
+      const cam = cameras.find(c => c.slot === slot);
+      return {
+        slot,
+        name: cam?.speakerName?.trim() || cam?.label || `CAM ${slot}`,
+        color: cam?.color || "#64748b",
+        seconds: Number(seconds.toFixed(1)),
+        pct: Math.round((seconds / totalSec) * 100)
+      };
+    })
+    .sort((a, b) => b.seconds - a.seconds);
+}
+
+function toSrtTimestamp(sec: number): string {
+  const safe = Math.max(0, sec);
+  const ms = Math.round((safe % 1) * 1000);
+  const total = Math.floor(safe);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(
+    Math.min(999, ms)
+  ).padStart(3, "0")}`;
+}
+
+function toVttTimestamp(sec: number): string {
+  return toSrtTimestamp(sec).replace(",", ".");
+}
+
+export type PodcastSubtitleCue = {
+  start: number;
+  end: number;
+  text: string;
+  speaker?: string;
+};
+
+/**
+ * Formats transcript cues as valid SRT subtitle content.
+ */
+export function buildPodcastSrt(cues: ReadonlyArray<PodcastSubtitleCue>): string {
+  return cues
+    .filter(c => c.text.trim().length > 0 && c.end > c.start)
+    .map((cue, idx) => {
+      const prefix = cue.speaker?.trim() ? `${cue.speaker.trim()}: ` : "";
+      return `${idx + 1}\n${toSrtTimestamp(cue.start)} --> ${toSrtTimestamp(cue.end)}\n${prefix}${cue.text.trim()}`;
+    })
+    .join("\n\n");
+}
+
+/**
+ * Formats transcript cues as valid WebVTT subtitle content.
+ */
+export function buildPodcastVtt(cues: ReadonlyArray<PodcastSubtitleCue>): string {
+  const body = cues
+    .filter(c => c.text.trim().length > 0 && c.end > c.start)
+    .map(cue => {
+      const prefix = cue.speaker?.trim() ? `${cue.speaker.trim()}: ` : "";
+      return `${toVttTimestamp(cue.start)} --> ${toVttTimestamp(cue.end)}\n${prefix}${cue.text.trim()}`;
+    })
+    .join("\n\n");
+  return `WEBVTT\n\n${body}`;
+}
+
+/**
+ * Downsamples an AudioBuffer or RMS array into normalized 0..1 waveform bars for canvas rendering.
+ */
+export function downsampleWaveformPeaks(rms: ReadonlyArray<number>, barCount = 160): number[] {
+  if (rms.length === 0 || barCount <= 0) return [];
+  const out: number[] = [];
+  const chunk = rms.length / barCount;
+  let maxVal = 0;
+  for (let i = 0; i < barCount; i++) {
+    const start = Math.floor(i * chunk);
+    const end = Math.max(start + 1, Math.min(rms.length, Math.floor((i + 1) * chunk)));
+    let peak = 0;
+    for (let j = start; j < end; j++) {
+      if (rms[j] > peak) peak = rms[j];
+    }
+    if (peak > maxVal) maxVal = peak;
+    out.push(peak);
+  }
+  const scale = maxVal > 1e-6 ? 1 / maxVal : 1;
+  return out.map(v => Number(Math.max(0.04, Math.min(1, v * scale)).toFixed(3)));
+}
+
+/**
+ * Builds an FFmpeg subtitle burn-in filter escaping Windows/POSIX paths safely.
+ */
+export function buildFfmpegSubtitleFilter(
+  srtPath: string,
+  style: "clean" | "bold" | "yellow",
+  aspect: PodcastExportAspect
+): string {
+  // FFmpeg libass filter expects forward slashes and escaped ':' on Windows drive letters
+  const escaped = srtPath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+  const fontSize = aspect === "9:16" ? (style === "bold" ? 18 : 15) : style === "bold" ? 22 : 18;
+  const marginV = aspect === "9:16" ? 42 : 28;
+  const primary = style === "yellow" ? "&H0000EAFF" : "&H00FFFFFF";
+  const outline = style === "bold" ? 3 : 2;
+  const forceStyle = `FontName=Arial,FontSize=${fontSize},PrimaryColour=${primary},OutlineColour=&H00000000,BorderStyle=1,Outline=${outline},Shadow=1,Alignment=2,MarginV=${marginV},Bold=${style === "clean" ? 0 : 1}`;
+  return `subtitles='${escaped}':force_style='${forceStyle}'`;
+}
+

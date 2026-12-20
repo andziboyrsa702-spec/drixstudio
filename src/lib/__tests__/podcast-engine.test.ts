@@ -4,11 +4,17 @@ import {
   applySkipRangesToCuts,
   buildAutoSwitchCuts,
   buildFfmpegFaceCropFilter,
+  buildFfmpegSubtitleFilter,
   buildFfmpegVoiceChainFilter,
+  buildPodcastSrt,
+  buildPodcastVtt,
   computeFaceFramingCrop,
+  computeSpeakerTalkTime,
   computeTimelineSegments,
   detectFillerWordsAndPauses,
+  downsampleWaveformPeaks,
   estimateCrossCamSyncOffsetMs,
+  formatPodcastAudioExportFilename,
   formatPodcastExportFilename,
   formatPodcastRecordingName,
   formatYouTubeChapters,
@@ -16,6 +22,7 @@ import {
   normalizeCutList,
   resolvePodcastExportDimensions,
   selectActiveSpeakerFace,
+  splitCutAtTime,
   type PodcastAudioProfile,
   type PodcastCutItem
 } from "../podcast-engine.ts";
@@ -276,4 +283,65 @@ test("buildFfmpegVoiceChainFilter respects loudness target and bypass", () => {
 test("formatPodcastExportFilename returns clean human-readable MP4 filename", () => {
   const name = formatPodcastExportFilename("Tech Talk: Episode 4", "9:16", true, new Date(2026, 11, 20, 5, 10));
   assert.equal(name, "Tech Talk Episode 4 - 9x16 Face Focus 2026-12-20 05-10.mp4");
+  const audioName = formatPodcastAudioExportFilename("Tech Talk: Episode 4", "mp3", -16, new Date(2026, 11, 20, 5, 10));
+  assert.equal(audioName, "Tech Talk Episode 4 - Master -16LUFS 2026-12-20 05-10.mp3");
+});
+
+test("splitCutAtTime splits matching cut cleanly without altering others", () => {
+  const result = splitCutAtTime(
+    [
+      { id: "c1", slot: 1, assetId: "a", label: "CAM A", start: 0, end: 10 },
+      { id: "c2", slot: 2, assetId: "b", label: "CAM B", start: 10, end: 20 }
+    ],
+    4,
+    0.25,
+    () => "c1b"
+  );
+  assert.equal(result.length, 3);
+  assert.equal(result[0].end, 4);
+  assert.equal(result[1].id, "c1b");
+  assert.equal(result[1].start, 4);
+  assert.equal(result[1].end, 10);
+  assert.equal(result[2].id, "c2");
+});
+
+test("computeSpeakerTalkTime computes accurate percentages per speaker", () => {
+  const stats = computeSpeakerTalkTime(
+    [
+      { id: "1", slot: 1, assetId: "a", label: "A", start: 0, end: 60 },
+      { id: "2", slot: 2, assetId: "b", label: "B", start: 60, end: 100 }
+    ],
+    [
+      { slot: 1, speakerName: "Host", label: "CAM A", color: "#ed1c2b" },
+      { slot: 2, speakerName: "Guest", label: "CAM B", color: "#2563eb" }
+    ]
+  );
+  assert.equal(stats[0].name, "Host");
+  assert.equal(stats[0].pct, 60);
+  assert.equal(stats[1].name, "Guest");
+  assert.equal(stats[1].pct, 40);
+});
+
+test("buildPodcastSrt and buildPodcastVtt format valid subtitles", () => {
+  const cues = [{ start: 1.5, end: 4.25, speaker: "Host", text: "Hello world" }];
+  const srt = buildPodcastSrt(cues);
+  assert.ok(srt.includes("00:00:01,500 --> 00:00:04,250"));
+  assert.ok(srt.includes("Host: Hello world"));
+  const vtt = buildPodcastVtt(cues);
+  assert.ok(vtt.startsWith("WEBVTT"));
+  assert.ok(vtt.includes("00:00:01.500 --> 00:00:04.250"));
+});
+
+test("downsampleWaveformPeaks normalizes values and matches requested bar count", () => {
+  const peaks = downsampleWaveformPeaks([0, 0.25, 0.5, 1.0, 0.5, 0.25], 3);
+  assert.equal(peaks.length, 3);
+  assert.equal(peaks[1], 1);
+  assert.ok(peaks.every(v => v >= 0.04 && v <= 1));
+});
+
+test("buildFfmpegSubtitleFilter escapes Windows paths and applies bold yellow style", () => {
+  const filter = buildFfmpegSubtitleFilter("C:\\temp\\subs.srt", "yellow", "9:16");
+  assert.ok(filter.includes("C\\:/temp/subs.srt"));
+  assert.ok(filter.includes("&H0000EAFF"));
+  assert.ok(filter.includes("Bold=1"));
 });

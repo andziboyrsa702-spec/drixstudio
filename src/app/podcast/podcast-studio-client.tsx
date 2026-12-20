@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Camera,
+  Check,
   Columns2,
+  Copy,
   Download,
   Maximize2,
   Mic,
@@ -21,12 +23,15 @@ import {
   Square,
   Upload,
   UserCheck,
+  UserPlus,
   Video,
   Volume2,
-  VolumeX
+  VolumeX,
+  X
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimecode } from "@/lib/timecode";
+import { createVdoNinjaPair } from "@/lib/live-broadcast-engine";
 import {
   analyzeAudioBuffer,
   getAudioRecommendations,
@@ -35,15 +40,18 @@ import {
 import {
   applySkipRangesToCuts,
   buildAutoSwitchCuts,
+  buildPodcastSrt,
+  buildPodcastVtt,
   computeFaceFramingCrop,
-  computeTimelineSegments,
   detectFillerWordsAndPauses,
+  downsampleWaveformPeaks,
   estimateCrossCamSyncOffsetMs,
   formatPodcastRecordingName,
   formatYouTubeChapters,
   getSecondaryCameraSlot,
   normalizeCutList,
   selectActiveSpeakerFace,
+  splitCutAtTime,
   type PodcastCameraProfile,
   type PodcastCutItem,
   type PodcastSlotNumber,
@@ -55,6 +63,7 @@ import {
   type PodcastDockTab,
   type PodcastTranscriptCue
 } from "@/components/podcast/podcast-ai-dock";
+import { PodcastTimeline } from "@/components/podcast/podcast-timeline";
 import type { SavedTimelineItem } from "@/lib/types";
 
 export type PodcastVideoAsset = {
@@ -333,11 +342,20 @@ export function PodcastStudioClient({
 
   // Cuts, Upload, Recording & Export state
   const [cuts, setCuts] = useState<PodcastCutItem[]>([]);
+  const [cutUndoStack, setCutUndoStack] = useState<PodcastCutItem[][]>([]);
+  const [cutRedoStack, setCutRedoStack] = useState<PodcastCutItem[][]>([]);
+  const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
+  const [loadingWaveform, setLoadingWaveform] = useState(false);
+  const [captionStyle, setCaptionStyle] = useState<"off" | "clean" | "bold" | "yellow">("off");
   const [saving, setSaving] = useState(false);
   const [showExportBar, setShowExportBar] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"mp4" | "mp3" | "wav">("mp4");
   const [exportResolution, setExportResolution] = useState<"720p" | "1080p">("1080p");
   const [exportSaveToProject, setExportSaveToProject] = useState(false);
   const [exportingMp4, setExportingMp4] = useState(false);
+  const [showGuestModal, setShowGuestModal] = useState(false);
+  const [guestPair, setGuestPair] = useState<{ streamId: string; pushUrl: string; viewUrl: string } | null>(null);
+  const [copiedGuestUrl, setCopiedGuestUrl] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [copiedChapters, setCopiedChapters] = useState(false);
   const [status, setStatus] = useState(
@@ -534,10 +552,76 @@ export function PodcastStudioClient({
     return Math.max(duration, maxCutEnd, 1);
   }, [duration, cuts]);
 
-  const timelineSegments = useMemo(
-    () => computeTimelineSegments(cuts, totalEpisodeDuration),
-    [cuts, totalEpisodeDuration]
-  );
+  const activeCaptionCue = useMemo(() => {
+    if (captionStyle === "off" || transcript.length === 0) return null;
+    return transcript.find(c => playhead >= c.start && playhead <= c.end + 0.15) ?? null;
+  }, [captionStyle, transcript, playhead]);
+
+  const pushCutHistory = useCallback((snapshot: PodcastCutItem[]) => {
+    setCutUndoStack(prev => [...prev.slice(-29), snapshot]);
+    setCutRedoStack([]);
+  }, []);
+
+  const handleUndoCuts = useCallback(() => {
+    setCutUndoStack(prev => {
+      if (prev.length === 0) return prev;
+      const previous = prev[prev.length - 1];
+      setCutRedoStack(r => [...r.slice(-29), cuts]);
+      setCuts(previous);
+      setStatus("Undid last cut edit.");
+      return prev.slice(0, -1);
+    });
+  }, [cuts]);
+
+  const handleRedoCuts = useCallback(() => {
+    setCutRedoStack(prev => {
+      if (prev.length === 0) return prev;
+      const next = prev[prev.length - 1];
+      setCutUndoStack(u => [...u.slice(-29), cuts]);
+      setCuts(next);
+      setStatus("Redid cut edit.");
+      return prev.slice(0, -1);
+    });
+  }, [cuts]);
+
+  const handleSplitAtPlayhead = useCallback(() => {
+    const t = mainVideoRef.current?.currentTime ?? playhead;
+    const next = splitCutAtTime(cuts, t, 0.25, makeId);
+    if (next.length === cuts.length) {
+      setStatus("Move playhead inside a cut segment to split.");
+      return;
+    }
+    pushCutHistory(cuts);
+    setCuts(next);
+    setStatus(`Split cut at ${formatTimecode(t, 30)}.`);
+  }, [cuts, playhead, pushCutHistory]);
+
+  // Decode audio waveform peaks automatically for the visual timeline (guarded at 120 MB)
+  useEffect(() => {
+    const url = activeVideoAsset?.url;
+    const size = activeVideoAsset?.sizeBytes;
+    if (!url || (typeof size === "number" && size > 120 * 1024 * 1024)) {
+      setWaveformPeaks([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingWaveform(true);
+    decodeAudioFromUrl(url)
+      .then(buf => {
+        if (cancelled) return;
+        const { rms } = buildRmsFromBuffer(buf, Math.max(0.08, buf.duration / 360));
+        setWaveformPeaks(downsampleWaveformPeaks(rms, 160));
+      })
+      .catch(() => {
+        if (!cancelled) setWaveformPeaks([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingWaveform(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVideoAsset?.url, activeVideoAsset?.sizeBytes]);
 
   // Apply volume/mute/playbackRate
   useEffect(() => {
@@ -1105,13 +1189,19 @@ export function PodcastStudioClient({
   }
 
   // Keyboard shortcuts
-  const shortcutRef = useRef({ togglePlay, seekTo, switchCamera, playhead });
-  shortcutRef.current = { togglePlay, seekTo, switchCamera, playhead };
+  const shortcutRef = useRef({ togglePlay, seekTo, switchCamera, playhead, handleSplitAtPlayhead, handleUndoCuts, handleRedoCuts });
+  shortcutRef.current = { togglePlay, seekTo, switchCamera, playhead, handleSplitAtPlayhead, handleUndoCuts, handleRedoCuts };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
       if (t instanceof HTMLElement && t.closest("input, textarea, select, [contenteditable]")) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) shortcutRef.current.handleRedoCuts();
+        else shortcutRef.current.handleUndoCuts();
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         shortcutRef.current.togglePlay();
@@ -1125,6 +1215,7 @@ export function PodcastStudioClient({
       else if (e.key === "2") shortcutRef.current.switchCamera(2);
       else if (e.key === "3") shortcutRef.current.switchCamera(3);
       else if (e.key === "4") shortcutRef.current.switchCamera(4);
+      else if (e.key.toLowerCase() === "x") shortcutRef.current.handleSplitAtPlayhead();
       else if (e.key.toLowerCase() === "s") setLayoutMode("split");
       else if (e.key.toLowerCase() === "p") setLayoutMode("pip");
       else if (e.key.toLowerCase() === "f") setLayoutMode("active");
@@ -1399,9 +1490,12 @@ export function PodcastStudioClient({
           segments,
           aspect: targetAspect,
           resolution: exportResolution,
+          outputFormat: exportFormat,
           faceCropMode,
           voiceChainEnabled,
           loudnessTarget,
+          captionStyle,
+          subtitleCues: transcript.map(c => ({ start: c.start, end: c.end, text: c.text, speaker: c.speaker })),
           saveToProject: exportSaveToProject
         })
       });
@@ -1499,10 +1593,122 @@ export function PodcastStudioClient({
     }
   }
 
-  function handleTimelineClick(e: React.MouseEvent<HTMLDivElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    seekTo(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * totalEpisodeDuration);
+  function handleDownloadSubtitles(kind: "srt" | "vtt") {
+    if (transcript.length === 0) return;
+    const content = kind === "srt" ? buildPodcastSrt(transcript) : buildPodcastVtt(transcript);
+    const blob = new Blob([content], { type: kind === "srt" ? "text/plain;charset=utf-8" : "text/vtt;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const base = (projects.find(p => p.id === projectId)?.name || "Podcast").replace(/[^\w\- ]+/g, "").trim() || "Podcast";
+    a.download = `${base}.${kind}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setStatus(`Downloaded ${kind.toUpperCase()} subtitles.`);
+  }
+
+  function handleDownloadShowNotesMd() {
+    if (!showNotes) return;
+    const title = projects.find(p => p.id === projectId)?.name || "Podcast Episode";
+    const lines = [
+      `# ${title}`,
+      ``,
+      `## Title Ideas`,
+      ...showNotes.titles.map(t => `- ${t}`),
+      ``,
+      `## Summary`,
+      showNotes.summary,
+      ``,
+      `## Key Takeaways`,
+      ...showNotes.takeaways.map(t => `- ${t}`),
+      ``,
+      `## Chapters`,
+      ...showNotes.chapters.map(c => `- ${formatTimecode(c.timeSec, 30)} ${c.title}`),
+      ``,
+      `## Viral Clip Moments`,
+      ...showNotes.viralClips.map(c => `- **${c.title}** (${formatTimecode(c.start, 30)}–${formatTimecode(c.end, 30)}): ${c.hook}`)
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.replace(/[^\w\- ]+/g, "").trim() || "Podcast"} Show Notes.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setStatus("Downloaded Show Notes Markdown.");
+  }
+
+  async function handleExportViralClip(clip: { start: number; end: number; title: string }) {
+    if (!projectId || !activeVideoAsset) {
+      setStatus("Assign an active camera video to export this viral clip.");
+      return;
+    }
+    const mid = (clip.start + clip.end) / 2;
+    const facePick =
+      (selectedFaceId ? detectedFaces.find(f => f.id === selectedFaceId) ?? null : null) ??
+      selectActiveSpeakerFace(detectedFaces, mid);
+    const shiftedCues = transcript
+      .filter(c => c.end > clip.start && c.start < clip.end)
+      .map(c => ({
+        start: Math.max(0, Number((c.start - clip.start).toFixed(2))),
+        end: Math.min(clip.end - clip.start, Number((c.end - clip.start).toFixed(2))),
+        text: c.text,
+        speaker: c.speaker
+      }));
+
+    setExportingMp4(true);
+    setStatus(`Exporting 9:16 Viral Clip "${clip.title}" with face focus & voice mastering…`);
+    try {
+      const res = await fetch("/api/podcast/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          projectName: clip.title,
+          segments: [
+            {
+              assetId: activeVideoAsset.id,
+              startSec: Math.max(0, clip.start),
+              endSec: Math.max(clip.start + 1, clip.end),
+              label: clip.title,
+              face: facePick ? { cx: facePick.cx, cy: facePick.cy, w: facePick.w, h: facePick.h } : null
+            }
+          ],
+          aspect: "9:16",
+          resolution: "1080p",
+          outputFormat: "mp4",
+          faceCropMode: facePick ? "auto" : "off",
+          voiceChainEnabled: true,
+          loudnessTarget: -14,
+          captionStyle: captionStyle === "off" ? "bold" : captionStyle,
+          subtitleCues: shiftedCues,
+          saveToProject: exportSaveToProject
+        })
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(err?.error || `HTTP ${res.status}`);
+      }
+      const filename = res.headers.get("X-Drix-Export-Filename") || `${clip.title}.mp4`;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatus(`Exported viral clip "${filename}"!`);
+    } catch (err) {
+      setStatus(`Clip export failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setExportingMp4(false);
+    }
   }
 
   function toggleMonitorFullscreen() {
@@ -1513,7 +1719,6 @@ export function PodcastStudioClient({
   }
 
   const assignedCamCount = cameras.filter(c => Boolean(c.assetId)).length;
-  const playheadPct = Math.min(100, Math.max(0, (playhead / Math.max(1, totalEpisodeDuration)) * 100));
 
   const mainVideoStyle: React.CSSProperties | undefined = faceCropTransform
     ? {
@@ -1583,6 +1788,18 @@ export function PodcastStudioClient({
 
           <button
             type="button"
+            onClick={() => {
+              if (!guestPair) setGuestPair(createVdoNinjaPair());
+              setShowGuestModal(true);
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1b2230] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#252f42] cursor-pointer"
+          >
+            <UserPlus className="h-3.5 w-3.5 text-[#38bdf8]" />
+            Guest
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowRecorder(v => !v)}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               isRecording
@@ -1641,39 +1858,64 @@ export function PodcastStudioClient({
         </div>
       </div>
 
-      {/* Collapsible Server-Side Face-Cropped MP4 Export Bar */}
+      {/* Collapsible Server-Side Face-Cropped MP4 / Podcast Audio Export Bar */}
       {showExportBar && (
         <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-[#2b6b46] bg-[#0e1b14] px-3 py-2.5 text-[11.5px]">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-semibold text-[#86efac]">Server-Side Face-Cropped MP4</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[#86efac]">Server-Side Export</span>
             <select
-              value={targetAspect}
-              onChange={e => setTargetAspect(e.target.value as "16:9" | "9:16")}
-              aria-label="Export aspect ratio"
+              value={exportFormat}
+              onChange={e => setExportFormat(e.target.value as "mp4" | "mp3" | "wav")}
+              aria-label="Export format"
               className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
             >
-              <option value="16:9">16:9 YouTube</option>
-              <option value="9:16">9:16 Shorts / Reels</option>
+              <option value="mp4">MP4 Video</option>
+              <option value="mp3">MP3 Audio (Spotify/Apple)</option>
+              <option value="wav">WAV Audio (24-bit Master)</option>
             </select>
-            <select
-              value={exportResolution}
-              onChange={e => setExportResolution(e.target.value as "720p" | "1080p")}
-              aria-label="Export resolution"
-              className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
-            >
-              <option value="720p">720p (Fast)</option>
-              <option value="1080p">1080p HD</option>
-            </select>
-            <select
-              value={faceCropMode}
-              onChange={e => setFaceCropMode(e.target.value as "off" | "auto" | "closeup")}
-              aria-label="Export face crop mode"
-              className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
-            >
-              <option value="off">Full Frame</option>
-              <option value="auto">Bake Face Focus</option>
-              <option value="closeup">Bake Strict Close-Up</option>
-            </select>
+            {exportFormat === "mp4" && (
+              <>
+                <select
+                  value={targetAspect}
+                  onChange={e => setTargetAspect(e.target.value as "16:9" | "9:16")}
+                  aria-label="Export aspect ratio"
+                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                >
+                  <option value="16:9">16:9 YouTube</option>
+                  <option value="9:16">9:16 Shorts / Reels</option>
+                </select>
+                <select
+                  value={exportResolution}
+                  onChange={e => setExportResolution(e.target.value as "720p" | "1080p")}
+                  aria-label="Export resolution"
+                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                >
+                  <option value="720p">720p (Fast)</option>
+                  <option value="1080p">1080p HD</option>
+                </select>
+                <select
+                  value={faceCropMode}
+                  onChange={e => setFaceCropMode(e.target.value as "off" | "auto" | "closeup")}
+                  aria-label="Export face crop mode"
+                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                >
+                  <option value="off">Full Frame</option>
+                  <option value="auto">Bake Face Focus</option>
+                  <option value="closeup">Bake Strict Close-Up</option>
+                </select>
+                <select
+                  value={captionStyle}
+                  onChange={e => setCaptionStyle(e.target.value as "off" | "clean" | "bold" | "yellow")}
+                  aria-label="Burn-in captions"
+                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                >
+                  <option value="off">No Burn-In Captions</option>
+                  <option value="clean">Captions: Clean</option>
+                  <option value="bold">Captions: Bold</option>
+                  <option value="yellow">Captions: Yellow Punch</option>
+                </select>
+              </>
+            )}
             <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
               <input
                 type="checkbox"
@@ -1683,15 +1925,17 @@ export function PodcastStudioClient({
               />
               Voice Master ({loudnessTarget} LUFS)
             </label>
-            <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={exportSaveToProject}
-                onChange={e => setExportSaveToProject(e.target.checked)}
-                className="accent-[#22c55e]"
-              />
-              Save to Library
-            </label>
+            {exportFormat === "mp4" && (
+              <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={exportSaveToProject}
+                  onChange={e => setExportSaveToProject(e.target.checked)}
+                  className="accent-[#22c55e]"
+                />
+                Save to Library
+              </label>
+            )}
           </div>
           <button
             type="button"
@@ -1700,7 +1944,7 @@ export function PodcastStudioClient({
             className="inline-flex h-8 items-center gap-1.5 rounded bg-[#1d7a4c] px-3.5 font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            {exportingMp4 ? "Rendering MP4…" : "Render & Download MP4"}
+            {exportingMp4 ? `Rendering ${exportFormat.toUpperCase()}…` : `Render ${exportFormat.toUpperCase()}`}
           </button>
         </section>
       )}
@@ -1948,54 +2192,43 @@ export function PodcastStudioClient({
                     </div>
                   )
                 )}
+                {activeCaptionCue && !pinFaceMode && (
+                  <div className="pointer-events-none absolute inset-x-4 bottom-14 flex justify-center">
+                    <span
+                      className={`max-w-[92%] rounded px-3 py-1 text-center leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
+                        captionStyle === "yellow"
+                          ? "bg-black/65 text-[15px] font-extrabold text-[#ffe600] uppercase tracking-wide"
+                          : captionStyle === "bold"
+                            ? "bg-black/75 text-[15px] font-extrabold text-white"
+                            : "bg-black/70 text-[13.5px] font-medium text-white"
+                      }`}
+                    >
+                      {activeCaptionCue.text}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Interactive Visual Multicam Timeline Scrubber (with Filler/Pause Markers) */}
+            {/* Real Canvas Waveform + Speaker Lanes Timeline */}
             <div className="mt-2.5 space-y-1.5">
-              <div
-                onClick={handleTimelineClick}
-                title="Click anywhere to seek"
-                className="relative h-7 w-full overflow-hidden rounded border border-[#2d3646] bg-[#0e1218] cursor-pointer"
-              >
-                {timelineSegments.map(seg => {
-                  const cam = cameras.find(c => c.slot === seg.slot);
-                  return (
-                    <div
-                      key={seg.id}
-                      style={{
-                        left: `${seg.leftPct}%`,
-                        width: `${seg.widthPct}%`,
-                        backgroundColor: `${cam?.color ?? "#475569"}55`,
-                        borderColor: cam?.color ?? "#64748b"
-                      }}
-                      title={`${cam?.label ?? seg.label} (${formatTimecode(seg.start, 30)} → ${formatTimecode(seg.end, 30)})`}
-                      className="absolute inset-y-0 flex items-center overflow-hidden border-l px-1"
-                    >
-                      <span className="truncate text-[9.5px] font-semibold text-white/90">
-                        {cam?.speakerName || seg.label}
-                      </span>
-                    </div>
-                  );
-                })}
-                {skipFillersEnabled &&
-                  skipRanges.map(skip => {
-                    const leftPct = (skip.start / Math.max(1, totalEpisodeDuration)) * 100;
-                    const widthPct = Math.max(0.4, ((skip.end - skip.start) / Math.max(1, totalEpisodeDuration)) * 100);
-                    return (
-                      <div
-                        key={skip.id}
-                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        className="pointer-events-none absolute inset-y-0 bg-[#ef4444]/45"
-                        title={`Auto-skip: ${skip.text || skip.reason}`}
-                      />
-                    );
-                  })}
-                <div
-                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]"
-                  style={{ left: `${playheadPct}%` }}
-                />
-              </div>
+              <PodcastTimeline
+                cameras={cameras}
+                cuts={cuts}
+                skipRanges={skipRanges}
+                skipFillersEnabled={skipFillersEnabled}
+                waveformPeaks={waveformPeaks}
+                loadingWaveform={loadingWaveform}
+                playhead={playhead}
+                totalDuration={totalEpisodeDuration}
+                canUndo={cutUndoStack.length > 0}
+                canRedo={cutRedoStack.length > 0}
+                onUndo={handleUndoCuts}
+                onRedo={handleRedoCuts}
+                onSplitAtPlayhead={handleSplitAtPlayhead}
+                onSeek={seekTo}
+                onSelectCut={(slot, sec) => switchCamera(slot, { recordCut: false, seekTime: sec })}
+              />
 
               {/* Transport Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2170,10 +2403,17 @@ export function PodcastStudioClient({
           onToggleSkipFillers={setSkipFillersEnabled}
           pauseThresholdSec={pauseThresholdSec}
           onPauseThresholdChange={setPauseThresholdSec}
+          captionStyle={captionStyle}
+          onCaptionStyleChange={setCaptionStyle}
+          onDownloadSrt={() => handleDownloadSubtitles("srt")}
+          onDownloadVtt={() => handleDownloadSubtitles("vtt")}
           onSeek={seekTo}
           showNotes={showNotes}
           generatingNotes={generatingNotes}
           onGenerateShowNotes={() => void handleGenerateShowNotes()}
+          onDownloadShowNotesMd={handleDownloadShowNotesMd}
+          onExportViralClip={clip => void handleExportViralClip(clip)}
+          exportingMp4={exportingMp4}
           syncingCameras={syncingCameras}
           onAutoSyncCameras={() => void handleAutoSyncCameras()}
           voiceChainEnabled={voiceChainEnabled}
@@ -2191,6 +2431,74 @@ export function PodcastStudioClient({
           audioRecommendations={audioRecommendations}
         />
       </div>
+
+      {/* Remote Guest / Co-Host Invite Modal (Riverside-style via VDO.Ninja) */}
+      {showGuestModal && guestPair && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+          onClick={() => setShowGuestModal(false)}
+        >
+          <div
+            className="w-full max-w-lg space-y-3 rounded-xl border border-[#2d384c] bg-[#0d1118] p-4 text-white shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#222a38] pb-2.5">
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                <UserPlus className="h-4 w-4 text-[#38bdf8]" />
+                Invite Remote Podcast Guest
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGuestModal(false)}
+                className="rounded p-1 text-[#8a94a6] hover:bg-[#1c2330] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-[11.5px] text-[#98a2b3]">
+              Send this link to your guest or co-host. Their camera &amp; mic will appear below in crisp 16:9 landscape ready for your podcast.
+            </p>
+            <div className="flex items-center gap-1.5">
+              <input
+                readOnly
+                value={guestPair.pushUrl}
+                aria-label="Guest invite link"
+                className="h-8 flex-1 rounded border border-[#344055] bg-[#141a24] px-2.5 text-[11px] text-[#e2e8f0]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(guestPair.pushUrl);
+                  setCopiedGuestUrl(true);
+                  window.setTimeout(() => setCopiedGuestUrl(false), 1800);
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded bg-[#2563eb] px-3 text-[11.5px] font-semibold text-white hover:bg-[#3b82f6] cursor-pointer"
+              >
+                {copiedGuestUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedGuestUrl ? "Copied!" : "Copy Link"}
+              </button>
+            </div>
+            <div className="aspect-video w-full overflow-hidden rounded border border-[#2a3446] bg-black">
+              <iframe
+                src={guestPair.viewUrl}
+                title="Remote Podcast Guest Preview"
+                allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                referrerPolicy="no-referrer-when-downgrade"
+                className="h-full w-full border-0 bg-black"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setGuestPair(createVdoNinjaPair())}
+                className="h-7 rounded border border-[#384357] bg-[#1a2230] px-2.5 text-[11px] text-[#cbd5e1] hover:text-white cursor-pointer"
+              >
+                Generate New Room Link
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
