@@ -7,6 +7,7 @@ import {
 } from "@/lib/social-connections-store";
 import {
   buildPlatformIngestUrl,
+  isBareRtmpServerUrl,
   isSocialPlatformId,
   SOCIAL_PLATFORMS,
   type SocialPlatformId
@@ -60,10 +61,61 @@ async function ensureFreshYouTubeToken(userId: string, conn: FullSocialConnectio
   return token;
 }
 
+function parseThumbnailDataUrl(
+  raw?: string
+): { buffer: Buffer; mimeType: string } | null {
+  if (!raw || typeof raw !== "string") return null;
+  const match = raw.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return null;
+  const mimeType = match[1] === "image/jpg" ? "image/jpeg" : match[1];
+  const buffer = Buffer.from(match[2], "base64");
+  if (buffer.byteLength === 0 || buffer.byteLength > 2_500_000) return null;
+  return { buffer, mimeType };
+}
+
+async function uploadYouTubeThumbnail(
+  accessToken: string,
+  videoId: string,
+  thumbnail: { buffer: Buffer; mimeType: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(
+      `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": thumbnail.mimeType
+        },
+        body: new Uint8Array(thumbnail.buffer),
+        cache: "no-store"
+      }
+    );
+    if (!res.ok) {
+      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      return {
+        ok: false,
+        error: json.error?.message || "YouTube thumbnail could not be uploaded automatically."
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "YouTube thumbnail upload failed."
+    };
+  }
+}
+
 async function createYouTubeLiveBroadcast(
   accessToken: string,
-  opts: { title: string; description: string; visibility: "public" | "unlisted" | "private" }
-): Promise<{ ingestUrl: string; watchUrl: string; broadcastId: string }> {
+  opts: {
+    title: string;
+    description: string;
+    visibility: "public" | "unlisted" | "private";
+    thumbnail?: { buffer: Buffer; mimeType: string } | null;
+  }
+): Promise<{ ingestUrl: string; watchUrl: string; broadcastId: string; thumbnailWarning?: string }> {
   const headers = {
     Authorization: `Bearer ${accessToken}`,
     "Content-Type": "application/json"
@@ -88,7 +140,8 @@ async function createYouTubeLiveBroadcast(
         contentDetails: {
           enableAutoStart: true,
           enableAutoStop: true,
-          enableDvr: true
+          enableDvr: false,
+          latencyPreference: "ultraLow"
         }
       }),
       cache: "no-store"
@@ -188,10 +241,19 @@ async function createYouTubeLiveBroadcast(
     throw new Error("Could not link your YouTube broadcast stream. Please try again.");
   }
 
+  let thumbnailWarning: string | undefined;
+  if (opts.thumbnail) {
+    const thumbRes = await uploadYouTubeThumbnail(accessToken, broadcastJson.id, opts.thumbnail);
+    if (!thumbRes.ok) {
+      thumbnailWarning = `Stream started, but YouTube thumbnail wasn't applied: ${thumbRes.error}`;
+    }
+  }
+
   return {
     broadcastId: broadcastJson.id,
     ingestUrl,
-    watchUrl: `https://www.youtube.com/watch?v=${broadcastJson.id}`
+    watchUrl: `https://www.youtube.com/watch?v=${broadcastJson.id}`,
+    thumbnailWarning
   };
 }
 
@@ -209,6 +271,7 @@ export async function POST(request: Request) {
     title?: string;
     description?: string;
     visibility?: string;
+    thumbnailDataUrl?: string;
   } = {};
   try {
     body = (await request.json()) as typeof body;
@@ -230,6 +293,7 @@ export async function POST(request: Request) {
   const description = String(body.description ?? "").trim().slice(0, 4000);
   const visibility: "public" | "unlisted" | "private" =
     body.visibility === "private" || body.visibility === "unlisted" ? body.visibility : "public";
+  const thumbnail = parseThumbnailDataUrl(body.thumbnailDataUrl);
 
   const targets: ResolvedBroadcastTarget[] = [];
   const warnings: Array<{ platform: SocialPlatformId; message: string }> = [];
@@ -249,6 +313,11 @@ export async function POST(request: Request) {
       if (conn.secrets.stream_key) {
         const ingestUrl = buildPlatformIngestUrl(platform, conn.secrets.stream_key);
         if (!ingestUrl) throw new Error("Saved stream key is empty.");
+        if (isBareRtmpServerUrl(ingestUrl)) {
+          throw new Error(
+            `Your saved ${SOCIAL_PLATFORMS[platform].name} connection only has the Server URL (${ingestUrl}) without a Stream Key. Disconnect ${SOCIAL_PLATFORMS[platform].name}, copy your Stream Key from ${SOCIAL_PLATFORMS[platform].name} Live, and reconnect.`
+          );
+        }
         targets.push({
           platform,
           accountName: conn.accountName,
@@ -261,7 +330,15 @@ export async function POST(request: Request) {
       // YouTube OAuth automatic broadcast creation
       if (platform === "youtube" && conn.secrets.access_token) {
         const freshToken = await ensureFreshYouTubeToken(user.id, conn);
-        const live = await createYouTubeLiveBroadcast(freshToken, { title, description, visibility });
+        const live = await createYouTubeLiveBroadcast(freshToken, {
+          title,
+          description,
+          visibility,
+          thumbnail
+        });
+        if (live.thumbnailWarning) {
+          warnings.push({ platform: "youtube", message: live.thumbnailWarning });
+        }
         targets.push({
           platform: "youtube",
           accountName: conn.accountName,

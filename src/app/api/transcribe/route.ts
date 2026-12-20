@@ -272,7 +272,7 @@ async function transcribeWithGemini(
     const ab = await blob.arrayBuffer();
     const b64 = Buffer.from(ab).toString("base64");
     const safeMime = mimeType && mimeType.includes("/") ? mimeType.split(";")[0].trim() : "audio/wav";
-    const model = process.env.GEMINI_TRANSCRIPTION_MODEL || "gemini-2.5-flash";
+    const model = process.env.GEMINI_TRANSCRIPTION_MODEL || process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const langHint = language ? ` Spoken language ISO code: ${language}.` : "";
     const prompt =
       `Transcribe all spoken dialogue in this audio with exact millisecond speech synchronization.${langHint} ` +

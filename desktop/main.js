@@ -840,25 +840,56 @@ function openDesktopRtmpsTlsTunnel(rawUrl) {
     return Promise.resolve(null);
   }
   const host = parsed.hostname;
-  const port = parsed.port ? Number(parsed.port) : 443;
+  const explicitPortMatch = trimmed.match(/^rtmps:\/\/[^/?#]+:(\d+)(?=[/?#]|$)/i);
+  const explicitPort = explicitPortMatch ? explicitPortMatch[1] : parsed.port;
+  const port = explicitPort ? Number(explicitPort) : 443;
   const pathname = parsed.pathname || "/";
   const segments = pathname.split("/").filter(Boolean);
-  const app = segments[0] || "";
-  const hostPort = parsed.port ? `${host}:${parsed.port}` : host;
+  const app = segments.length >= 2 ? segments.slice(0, -1).join("/") : segments[0] || "";
+  const hostPort = explicitPort ? `${host}:${explicitPort}` : host;
   const tcUrl = app ? `rtmps://${hostPort}/${app}` : `rtmps://${hostPort}`;
   return new Promise((resolve, reject) => {
     const sockets = new Set();
+    let lastError = "";
+    let connected = false;
     const server = net.createServer(clientSock => {
       sockets.add(clientSock);
       clientSock.setNoDelay(true);
-      const upstream = tls.connect({ host, port, servername: host, rejectUnauthorized: true });
+      // Hold plaintext RTMP until the upstream TLS handshake succeeds.
+      clientSock.pause();
+      const upstream = tls.connect({
+        host,
+        port,
+        ...(net.isIP(host) ? {} : { servername: host }),
+        rejectUnauthorized: true
+      });
       sockets.add(upstream);
       upstream.setNoDelay(true);
-      upstream.on("error", () => clientSock.destroy());
-      clientSock.on("error", () => upstream.destroy());
-      clientSock.pipe(upstream);
-      upstream.pipe(clientSock);
+      upstream.setKeepAlive(true, 10000);
+      const connectTimer = setTimeout(() => {
+        if (!upstream.destroyed) {
+          lastError = `Timed out connecting to ${host}:${port} over TLS.`;
+          upstream.destroy();
+          clientSock.destroy();
+        }
+      }, 15000);
+      upstream.once("secureConnect", () => {
+        clearTimeout(connectTimer);
+        connected = true;
+        if (!clientSock.destroyed && !upstream.destroyed) {
+          clientSock.pipe(upstream);
+          upstream.pipe(clientSock);
+          clientSock.resume();
+        }
+      });
+      upstream.on("error", err => {
+        clearTimeout(connectTimer);
+        lastError = (err && err.message) || `TLS connection to ${host}:${port} failed.`;
+        clientSock.destroy();
+      });
+      clientSock.on("error", () => { clearTimeout(connectTimer); upstream.destroy(); });
       const clean = () => {
+        clearTimeout(connectTimer);
         sockets.delete(clientSock);
         sockets.delete(upstream);
         if (!clientSock.destroyed) clientSock.destroy();
@@ -880,6 +911,8 @@ function openDesktopRtmpsTlsTunnel(rawUrl) {
         localRtmpUrl: `rtmp://127.0.0.1:${addr.port}${pathname}${parsed.search}`,
         app,
         tcUrl,
+        getError: () => lastError,
+        isConnected: () => connected,
         close: () => {
           if (closed) return;
           closed = true;
@@ -894,6 +927,39 @@ function openDesktopRtmpsTlsTunnel(rawUrl) {
   });
 }
 
+function isBareDesktopRtmpServerUrl(rawUrl) {
+  const trimmed = String(rawUrl || "").trim();
+  if (!/^rtmps?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed.replace(/^rtmps?:\/\//i, "https://"));
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (segments.length === 0) return true;
+    return segments.length === 1 && /^(live|live2|rtmp|app|stream|ingest|publish)$/i.test(segments[0]);
+  } catch {
+    return false;
+  }
+}
+
+function diagnoseDesktopRtmpFailure({ errTail = "", tunnelError = "", tunnelConnected = false, exitCode = null }) {
+  const lines = String(errTail).split(/\r?\n/).map(l => l.trim())
+    .filter(l => l && !/^(frame|fps|stream_|bitrate|total_size|out_time|dup_frames|drop_frames|speed|progress)=/.test(l));
+  const joined = lines.join(" | ");
+  if (tunnelError) return { message: `Could not reach streaming server: ${tunnelError}`, fatal: true };
+  const serverLine = lines.find(l => /server error:|netstream\.|publish\.badname|unauthorized|forbidden|403|401/i.test(l));
+  if (serverLine) return { message: `Streaming server rejected the broadcast: ${serverLine.slice(0, 160)}`, fatal: true };
+  if (tunnelConnected && /error opening output|i\/o error|end of file|connection reset|broken pipe/i.test(joined)) {
+    return { message: "Streaming server rejected the stream key or closed the channel. Double-check your Stream Key (or reconnect your account) and make sure Live is enabled on your channel.", fatal: true };
+  }
+  const openingFileLine = lines.find(l => /error opening output file\s+rtmps?:\/\//i.test(l));
+  const missingKeyMatch = openingFileLine && openingFileLine.match(/(rtmps?:\/\/\S+?)\.?$/i);
+  if (missingKeyMatch && isBareDesktopRtmpServerUrl(missingKeyMatch[1])) {
+    return { message: `Missing Stream Key: "${missingKeyMatch[1]}" is only the Server URL. Reconnect with your Stream Key.`, fatal: true };
+  }
+  const informative = lines.filter(l => !/^conversion failed!?$/i.test(l) && !/^error opening output files?:/i.test(l));
+  const last = informative[informative.length - 1] || lines[lines.length - 1];
+  return { message: last ? `Stream disconnected: ${last.slice(0, 160)}` : `Stream disconnected (code ${exitCode ?? "unknown"}). Check your stream key or internet connection.`, fatal: false };
+}
+
 async function spawnRtmpDestination(id, record, replayInput = false) {
   let targetUrl = record.url;
   let rtmpApp = "";
@@ -906,6 +972,8 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
     const tunnel = await openDesktopRtmpsTlsTunnel(record.url);
     if (tunnel) {
       record.closeTunnel = tunnel.close;
+      record.tunnelGetError = tunnel.getError;
+      record.tunnelIsConnected = tunnel.isConnected;
       targetUrl = tunnel.localRtmpUrl;
       rtmpApp = tunnel.app;
       rtmpTcUrl = tunnel.tcUrl;
@@ -917,15 +985,18 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
   return new Promise(resolve => {
     const { profile } = record;
     const args = [
-      "-hide_banner", "-loglevel", "warning", "-progress", "pipe:2", "-stats_period", "2",
-      "-fflags", "+genpts+discardcorrupt", "-analyzeduration", "2000000", "-probesize", "2000000",
+      "-hide_banner", "-loglevel", "warning", "-progress", "pipe:2", "-stats_period", "1",
+      "-fflags", "+nobuffer+genpts+discardcorrupt", "-flags", "low_delay",
+      "-analyzeduration", "500000", "-probesize", "524288",
       "-f", "matroska", "-i", "pipe:0",
       "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
-      "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-      "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps * 2),
+      "-c:v", "libx264", "-preset", "superfast", "-tune", "zerolatency",
+      "-x264-params", "repeat-headers=1:scenecut=0:rc-lookahead=0:sync-lookahead=0:bframes=0",
+      "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps), "-keyint_min", String(profile.fps), "-sc_threshold", "0",
       "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
       "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000",
-      "-max_muxing_queue_size", "1024", "-flvflags", "no_duration_filesize"
+      "-max_muxing_queue_size", "1024", "-flush_packets", "1", "-rtmp_buffer", "0",
+      "-flvflags", "no_duration_filesize"
     ];
     if (rtmpApp) args.push("-rtmp_app", rtmpApp);
     if (rtmpTcUrl) args.push("-rtmp_tcurl", rtmpTcUrl);
@@ -971,10 +1042,13 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
       });
       child.stderr.setEncoding("utf8");
       let stderrBuffer = "";
+      record.errTail = "";
       child.stderr.on("data", data => {
         stderrBuffer += data;
+        record.errTail = ((record.errTail || "") + data).slice(-3000);
         if (stderrBuffer.length > 8000) stderrBuffer = stderrBuffer.slice(-4000);
         if (/frame=[ ]*[0-9]+/.test(stderrBuffer)) {
+          record.retryCount = 0;
           sendRtmpDestinationStatus(id, "publishing", "FFmpeg is encoding and sending this destination.");
           stderrBuffer = "";
         }
@@ -990,12 +1064,22 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
       child.once("close", (code, signal) => {
         clearTimeout(startupTimeout);
         if (record.child === child) record.child = null;
+        record.tunnelError = record.tunnelGetError ? record.tunnelGetError() : "";
+        record.tunnelConnected = record.tunnelIsConnected ? record.tunnelIsConnected() : false;
         if (record.closeTunnel) {
           record.closeTunnel();
           record.closeTunnel = null;
         }
         const exitCode = code === null ? 1 : code;
-        if (shouldRetryRtmpDestination({
+        const diag = exitCode !== 0 && !record.intentionalStop
+          ? diagnoseDesktopRtmpFailure({
+              errTail: record.errTail,
+              tunnelError: record.tunnelError || "",
+              tunnelConnected: Boolean(record.tunnelConnected),
+              exitCode
+            })
+          : null;
+        if (!(diag && diag.fatal) && shouldRetryRtmpDestination({
           intentionalStop: record.intentionalStop,
           exitCode,
           attempt: record.retryCount,
@@ -1013,7 +1097,7 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
           rtmpDestinationProcesses.delete(id);
           const detail = record.intentionalStop || code === 0
             ? "Destination stopped."
-            : "Publisher stopped after reconnect attempts. Exit code " + code + (signal ? " (signal " + signal + ")" : "") + ".";
+            : (diag ? diag.message : "Publisher stopped. Exit code " + code) + (signal ? " (signal " + signal + ")" : "");
           sendRtmpDestinationStatus(id, record.intentionalStop || code === 0 ? "stopped" : "error", detail);
         }
         if (!settled) {
@@ -1048,6 +1132,9 @@ handleTrustedIpc("drix:start-rtmp-destinations", async (_evt, destinations, opti
     seen.add(item.id);
     if (typeof item.url !== "string" || item.url.length > 2048 || !/^rtmps?:\/\//i.test(item.url) || /[ \t\r\n]/.test(item.url)) {
       return { ok: false, error: "Every destination needs a valid RTMP or RTMPS URL." };
+    }
+    if (isBareDesktopRtmpServerUrl(item.url)) {
+      return { ok: false, error: `Missing Stream Key: "${item.url.trim()}" is only the Server URL. Reconnect with your Stream Key.` };
     }
   }
 
@@ -1111,7 +1198,7 @@ handleTrustedIpc("drix:stop-rtmp-destinations", async () => {
         if (record.child === child) {
           try { child.kill("SIGTERM"); } catch {}
         }
-      }, 5000);
+      }, 1500);
     } catch {
       try { child.kill("SIGTERM"); } catch {}
     }
@@ -1122,6 +1209,9 @@ handleTrustedIpc("drix:stop-rtmp-destinations", async () => {
 handleTrustedIpc("drix:start-rtmp-output", async (_evt, ingestUrl, options = {}) => {
   if (typeof ingestUrl !== "string" || !/^rtmps?:\/\//i.test(ingestUrl)) {
     return { ok: false, error: "A valid rtmp:// or rtmps:// ingest URL is required." };
+  }
+  if (isBareDesktopRtmpServerUrl(ingestUrl)) {
+    return { ok: false, error: `Missing Stream Key: "${ingestUrl.trim()}" is only the Server URL. Reconnect with your Stream Key.` };
   }
   if (rtmpProcess) {
     return { ok: false, error: "An RTMP publisher is already running. Stop it before starting another." };

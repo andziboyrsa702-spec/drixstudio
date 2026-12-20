@@ -1,5 +1,48 @@
 export type BroadcastEncoderPreset = "hd-720p30" | "fullhd-1080p30" | "fullhd-1080p60" | "qhd-1440p30";
 
+export type ExternalAudioCategory =
+  | "X-AIR / Mixer"
+  | "REAPER / DAW"
+  | "Virtual / Loopback"
+  | "Audio Interface"
+  | "USB Audio"
+  | "Microphone";
+
+export function classifyAudioInputDevice(label: string): ExternalAudioCategory {
+  const l = label.toLowerCase();
+  if (
+    /\b(x-?air|xr1[268]|x18|x32|m32|wing|behringer|allen\s*&?\s*heath|sq-?\d|qu-?\d|yamaha|rivage|soundcraft|mackie|presonus studiolive|mixer)\b/.test(
+      l
+    )
+  ) {
+    return "X-AIR / Mixer";
+  }
+  if (/\b(reaper|rearoute|asio|ableton|logic|fl studio|cubase|pro tools|studio one|daw)\b/.test(l)) {
+    return "REAPER / DAW";
+  }
+  if (
+    /\b(vb-?cable|cable output|voicemeeter|blackhole|loopback|dante|soundflower|virtual|ndi|jack|obs-?virtual)\b/.test(
+      l
+    )
+  ) {
+    return "Virtual / Loopback";
+  }
+  if (
+    /\b(scarlett|focusrite|motu|ssl|audient|presonus|universal audio|apollo|rme|steinberg|ur\d+|umc\d*|m-?audio|line[\s-]?in|stereo mix|interface|zoom|roland)\b/.test(
+      l
+    )
+  ) {
+    return "Audio Interface";
+  }
+  if (/\busb\b/.test(l)) return "USB Audio";
+  return "Microphone";
+}
+
+export function isPreferredExternalAudioLabel(label: string): boolean {
+  const cat = classifyAudioInputDevice(label);
+  return cat === "X-AIR / Mixer" || cat === "REAPER / DAW" || cat === "Virtual / Loopback" || cat === "Audio Interface";
+}
+
 export type BroadcastEncoderProfile = {
   id: BroadcastEncoderPreset;
   label: string;
@@ -26,7 +69,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     maxVideoBitrate: "5000k",
     bufferSize: "9000k",
     audioBitrate: "160k",
-    keyframeInterval: 2
+    keyframeInterval: 1
   },
   "fullhd-1080p30": {
     id: "fullhd-1080p30",
@@ -39,7 +82,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     maxVideoBitrate: "6500k",
     bufferSize: "12000k",
     audioBitrate: "192k",
-    keyframeInterval: 2
+    keyframeInterval: 1
   },
   "fullhd-1080p60": {
     id: "fullhd-1080p60",
@@ -52,7 +95,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     maxVideoBitrate: "10000k",
     bufferSize: "18000k",
     audioBitrate: "192k",
-    keyframeInterval: 2
+    keyframeInterval: 1
   },
   "qhd-1440p30": {
     id: "qhd-1440p30",
@@ -65,7 +108,7 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
     maxVideoBitrate: "13500k",
     bufferSize: "24000k",
     audioBitrate: "256k",
-    keyframeInterval: 2
+    keyframeInterval: 1
   }
 };
 
@@ -234,4 +277,122 @@ export function drawBroadcastGraphics(
     ctx.restore();
   }
   ctx.restore();
+}
+
+export type NormalizedWebCamera =
+  | {
+      ok: true;
+      kind: "vdo-ninja" | "webrtc-iframe" | "mjpeg" | "hls" | "http-video" | "rtsp" | "ndi";
+      embedUrl: string;
+      rawUrl: string;
+      warning?: string;
+    }
+  | { ok: false; error: string };
+
+/**
+ * Normalizes VDO.Ninja / OBS.Ninja / IP MJPEG / HLS / HTTP / RTSP / NDI camera URLs.
+ * Specifically avoids `&transparent` on VDO.Ninja (which causes blank/black hardware compositing
+ * in embedded Chromium/Chrome iframes) and warns when a user pastes a `?push=` sender link
+ * instead of a `?view=` receiver link.
+ */
+export function normalizeWebCameraUrl(input: string): NormalizedWebCamera {
+  const raw = input.trim();
+  if (!raw) return { ok: false, error: "Paste a camera URL (VDO.Ninja link, IP MJPEG, rtsp://, or ndi://)." };
+  const lower = raw.toLowerCase();
+
+  if (lower.startsWith("rtsp://") || lower.startsWith("rtsps://")) {
+    return { ok: true, kind: "rtsp", embedUrl: raw, rawUrl: raw };
+  }
+  if (lower.startsWith("ndi://")) {
+    return { ok: true, kind: "ndi", embedUrl: raw, rawUrl: raw };
+  }
+  if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+    return {
+      ok: false,
+      error: "Unsupported URL. Paste a VDO.Ninja link (https://vdo.ninja/?view=...), IP MJPEG URL (http://ip:4747/video), rtsp://, or ndi://."
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { ok: false, error: "That camera link is not a valid URL. Check for typos or spaces." };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isVdoNinja = host === "vdo.ninja" || host.endsWith(".vdo.ninja") || host === "obs.ninja" || host.endsWith(".obs.ninja");
+
+  if (isVdoNinja) {
+    // Upgrade legacy obs.ninja links to vdo.ninja
+    if (host === "obs.ninja" || host.endsWith(".obs.ninja")) {
+      parsed.hostname = "vdo.ninja";
+    }
+    parsed.protocol = "https:";
+
+    let warning: string | undefined;
+    // Detect accidental sender link (?push=...) instead of receiver link (?view=...)
+    if (parsed.searchParams.has("push") && !parsed.searchParams.has("view") && !parsed.searchParams.has("room") && !parsed.searchParams.has("scene")) {
+      warning = "This looks like a VDO.Ninja sender (?push=) link. Copy the Viewer (?view=...) link from the phone/camera screen to receive video here.";
+    }
+
+    // Remove `transparent` which causes blank/invisible hardware video frames in Chromium iframes
+    if (parsed.searchParams.has("transparent")) {
+      parsed.searchParams.delete("transparent");
+    }
+    if (!parsed.searchParams.has("autoplay")) parsed.searchParams.set("autoplay", "1");
+    if (!parsed.searchParams.has("autostart")) parsed.searchParams.set("autostart", "1");
+    if (!parsed.searchParams.has("cleanoutput")) parsed.searchParams.set("cleanoutput", "1");
+    if (!parsed.searchParams.has("noheader")) parsed.searchParams.set("noheader", "1");
+    // Always fill a 16:9 landscape frame without black sidebars
+    if (!parsed.searchParams.has("cover")) parsed.searchParams.set("cover", "1");
+    if (!parsed.searchParams.has("aspect")) parsed.searchParams.set("aspect", "16:9");
+    // Prefer H.264 for faster hardware decode & WebRTC negotiation across Chrome/Edge/mobile
+    if (!parsed.searchParams.has("codec")) parsed.searchParams.set("codec", "h264");
+    // Allow immediate video playback without waiting on user gesture inside embed
+    if (!parsed.searchParams.has("controls")) parsed.searchParams.set("controls", "0");
+
+    return {
+      ok: true,
+      kind: "vdo-ninja",
+      embedUrl: parsed.toString(),
+      rawUrl: raw,
+      warning
+    };
+  }
+
+  // Generic WebRTC viewer links (?view=, ?room=)
+  if (parsed.searchParams.has("view") || parsed.searchParams.has("room")) {
+    return { ok: true, kind: "webrtc-iframe", embedUrl: parsed.toString(), rawUrl: raw };
+  }
+
+  const isHls = lower.includes(".m3u8");
+  const isMjpeg =
+    lower.includes("mjpg") ||
+    lower.includes("mjpeg") ||
+    lower.includes("/video") ||
+    lower.includes("shot.jpg") ||
+    lower.includes(":4747") ||
+    lower.includes(":8080");
+
+  return {
+    ok: true,
+    kind: isHls ? "hls" : isMjpeg ? "mjpeg" : "http-video",
+    embedUrl: parsed.toString(),
+    rawUrl: raw
+  };
+}
+
+/**
+ * Generates a paired VDO.Ninja phone sender URL and studio receiver URL for instant mobile cameras.
+ */
+export function createVdoNinjaPair(streamIdRaw?: string): { streamId: string; pushUrl: string; viewUrl: string } {
+  const randomId = (streamIdRaw || "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .slice(0, 18) || `drix${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+  return {
+    streamId: randomId,
+    pushUrl: `https://vdo.ninja/?push=${encodeURIComponent(randomId)}&webcam&autostart&landscape=1&aspect=16:9&quality=1&bitrate=2500&codec=h264&stereo`,
+    viewUrl: `https://vdo.ninja/?view=${encodeURIComponent(randomId)}&cleanoutput=1&autoplay=1&autostart=1&noheader=1&controls=0&cover=1&aspect=16:9&codec=h264`
+  };
 }

@@ -64,7 +64,25 @@ import {
   parseCubeLutText
 } from "../drix-pro-vfx.js";
 import { applyBackgroundRemovalToImageData } from "../background-removal.js";
-import { buildRtmpFfmpegArgs, parseRtmpsTargetUrl, validateRtmpTargetUrl, verifyRtmpRelayToken } from "../live-rtmp-relay.js";
+import {
+  buildRtmpFfmpegArgs,
+  buildRtmpFfmpegTeeArgs,
+  buildTeeMuxerOutput,
+  buildVideoEncoderArgs,
+  diagnoseRtmpFailure,
+  escapeTeeOptionValue,
+  getVideoEncoderLabel,
+  parseRtmpsTargetUrl,
+  validateRtmpTargetUrl,
+  verifyRtmpRelayToken
+} from "../live-rtmp-relay.js";
+import {
+  closeRemoteRoom,
+  createOrReuseRemoteRoom,
+  enqueueRemoteMobileCommand,
+  getRemoteRoomForMobile,
+  syncRemoteHostState
+} from "../live-remote-store.js";
 import { resolveBroadcastEncoderProfile } from "../live-broadcast-engine.js";
 import {
   EXTRA_PRO_FILTERS,
@@ -109,6 +127,7 @@ import { DRIX_FONTS } from "../drix-fonts-textures.js";
 import {
   SOCIAL_PLATFORM_LIST,
   buildPlatformIngestUrl,
+  isBareRtmpServerUrl,
   isSocialPlatformId,
   sanitizeReturnPath
 } from "../social-platforms.js";
@@ -1117,4 +1136,90 @@ test("Adobe-grade Pro VFX, 3D .cube LUTs, RGB Curves, Luma Key, Pen Mask, Adjust
   assert.ok(argsSilent.includes("-rtmp_tcurl") && argsSilent.includes("rtmps://a.rtmps.youtube.com/live2"));
   assert.ok(argsSilent.includes("libx264") && argsSilent.includes("aac") && argsSilent.includes("flv"));
   assert.equal(verifyRtmpRelayToken("missing-session", "bad-token"), null);
+  assert.ok(argsSilent.includes("-re") && argsSilent.includes("-shortest"));
+  assert.ok(argsSilent.indexOf("-re") < argsSilent.indexOf("anullsrc=channel_layout=stereo:sample_rate=48000"));
+  const argsWithAudio = buildRtmpFfmpegArgs(qhdProfile, "rtmp://x/live2/k", true);
+  assert.ok(!argsWithAudio.includes("-shortest"));
+  assert.ok(!argsWithAudio.includes("anullsrc=channel_layout=stereo:sample_rate=48000"));
+  const parsedFb = parseRtmpsTargetUrl("rtmps://live-api-s.facebook.com:443/rtmp/FB-123?s_bl=1&a=b");
+  assert.ok(parsedFb);
+  assert.equal(parsedFb?.port, 443);
+  assert.equal(parsedFb?.app, "rtmp");
+  assert.equal(parsedFb?.tcUrl, "rtmps://live-api-s.facebook.com:443/rtmp");
+  assert.ok(parsedFb?.pathAndQuery.endsWith("?s_bl=1&a=b"));
+  assert.ok(diagnoseRtmpFailure({ tunnelError: "getaddrinfo ENOTFOUND x" }).startsWith("Could not reach streaming server"));
+  assert.match(diagnoseRtmpFailure({ tunnelConnected: true, errTail: "Error opening output rtmp://127.0.0.1:1/live2/k: I/O error\nConversion failed!" }), /stream key/i);
+  assert.ok(diagnoseRtmpFailure({ exitCode: 1 }).includes("code 1"));
+  assert.equal(buildPlatformIngestUrl("twitch", "live_abc"), "rtmps://ingest.global-contribute.live-video.net/app/live_abc");
+  assert.equal(isBareRtmpServerUrl("rtmp://a.rtmp.youtube.com/live2"), true);
+  assert.equal(isBareRtmpServerUrl("rtmps://live-api-s.facebook.com:443/rtmp/"), true);
+  assert.equal(isBareRtmpServerUrl("rtmp://a.rtmp.youtube.com/live2/xxxx-yyyy-zzzz"), false);
+  assert.equal(isBareRtmpServerUrl("rtmps://live-api-s.facebook.com:443/rtmp/FB-123?s_bl=1"), false);
+  assert.match(
+    diagnoseRtmpFailure({ errTail: "Error opening output file rtmp://a.rtmp.youtube.com/live2." }),
+    /missing stream key/i
+  );
+
+  // Ultra-low latency encoding flags (1s GOP, nobuffer, low_delay, flush_packets, rtmp_buffer=0)
+  assert.equal(qhdProfile.keyframeInterval, 1);
+  assert.ok(argsSilent.includes("+nobuffer+genpts+discardcorrupt"));
+  assert.ok(argsSilent.includes("-flags") && argsSilent.includes("low_delay"));
+  assert.ok(argsSilent.includes("-flush_packets") && argsSilent.includes("-rtmp_buffer"));
+  assert.equal(argsSilent[argsSilent.indexOf("-g") + 1], String(qhdProfile.fps));
+  assert.equal(argsSilent[argsSilent.indexOf("-keyint_min") + 1], String(qhdProfile.fps));
+
+  // Single-encode tee muxer + GPU encoder arg builders
+  assert.equal(escapeTeeOptionValue("rtmps://a.rtmps.youtube.com/live2"), "rtmps\\://a.rtmps.youtube.com/live2");
+  const teeOut = buildTeeMuxerOutput([
+    { url: "rtmp://127.0.0.1:41001/live2/k1", app: "live2", tcUrl: "rtmps://a.rtmps.youtube.com/live2" },
+    { url: "rtmp://127.0.0.1:41002/rtmp/k2", app: "rtmp", tcUrl: "rtmps://live-api-s.facebook.com:443/rtmp" }
+  ]);
+  assert.ok(teeOut.includes("|"));
+  assert.ok(teeOut.includes("onfail=ignore"));
+  assert.ok(teeOut.includes("rtmp_tcurl=rtmps\\://a.rtmps.youtube.com/live2"));
+  const teeArgs = buildRtmpFfmpegTeeArgs(
+    qhdProfile,
+    [
+      { url: "rtmp://127.0.0.1:41001/live2/k1", app: "live2", tcUrl: "rtmps://a.rtmps.youtube.com/live2" },
+      { url: "rtmp://127.0.0.1:41002/rtmp/k2", app: "rtmp", tcUrl: "rtmps://live-api-s.facebook.com:443/rtmp" }
+    ],
+    true,
+    "h264_nvenc"
+  );
+  assert.ok(teeArgs.includes("-f") && teeArgs.includes("tee"));
+  assert.ok(teeArgs.includes("+global_header"));
+  assert.ok(teeArgs.includes("h264_nvenc"));
+  assert.equal(getVideoEncoderLabel("h264_nvenc"), "NVENC (GPU)");
+  assert.equal(getVideoEncoderLabel("libx264"), "x264 (CPU)");
+  assert.ok(buildVideoEncoderArgs("h264_amf", qhdProfile, "30").includes("ultralowlatency"));
+  assert.ok(buildVideoEncoderArgs("h264_qsv", qhdProfile, "30").includes("nv12"));
+  assert.ok(buildVideoEncoderArgs("h264_videotoolbox", qhdProfile, "30").includes("-realtime"));
+
+  // Mobile Live Scene Switcher Remote pairing, optimistic updates, command dequeue & cleanup
+  const room = createOrReuseRemoteRoom("test-remote-user", { scene: "cam1", previewScene: "cam2", title: "Sunday Live" });
+  assert.equal(room.code.length, 6);
+  const mobileView = getRemoteRoomForMobile(room.code.toLowerCase());
+  assert.equal(mobileView.ok, true);
+  assert.equal(mobileView.state?.scene, "cam1");
+  const cutRes = enqueueRemoteMobileCommand(room.code, { action: "cut", scene: "slate", transition: "fade" });
+  assert.equal(cutRes.ok, true);
+  assert.equal(cutRes.state?.scene, "slate");
+  const ftbRes = enqueueRemoteMobileCommand(room.code, { action: "ftb", ftbActive: true });
+  assert.equal(ftbRes.ok, true);
+  assert.equal(ftbRes.state?.ftbActive, true);
+  const micMuteRes = enqueueRemoteMobileCommand(room.code, { action: "mute-mic", muted: true });
+  assert.equal(micMuteRes.ok, true);
+  assert.equal(micMuteRes.state?.micMuted, true);
+  const masterMuteRes = enqueueRemoteMobileCommand(room.code, { action: "mute-master", muted: true });
+  assert.equal(masterMuteRes.ok, true);
+  assert.equal(masterMuteRes.state?.masterMuted, true);
+  const hostSync = syncRemoteHostState(room.code, room.hostSecret, { isLive: true });
+  assert.equal(hostSync.ok, true);
+  assert.equal(hostSync.commands?.length, 4);
+  assert.equal(hostSync.commands?.[0].scene, "slate");
+  assert.equal(hostSync.commands?.[1].action, "ftb");
+  assert.equal(hostSync.mobileConnected, true);
+  assert.equal(syncRemoteHostState(room.code, "wrong-secret", {}).ok, false);
+  assert.equal(closeRemoteRoom(room.code, room.hostSecret), true);
+  assert.equal(getRemoteRoomForMobile(room.code).ok, false);
 });

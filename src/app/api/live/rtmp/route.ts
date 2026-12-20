@@ -5,7 +5,7 @@ import {
   startRtmpRelaySession,
   stopRtmpRelaySession,
   verifyRtmpRelayToken,
-  writeRtmpRelayChunk
+  writeRtmpRelayChunkAsync
 } from "@/lib/live-rtmp-relay";
 import type { BroadcastEncoderPreset } from "@/lib/live-broadcast-engine";
 
@@ -91,7 +91,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ ok: Boolean(status?.active), session: status });
   }
 
-  const res = writeRtmpRelayChunk(sessionId, auth.userId, new Uint8Array(arr));
+  const res = await writeRtmpRelayChunkAsync(sessionId, auth.userId, new Uint8Array(arr));
   if (!res.ok) {
     return NextResponse.json(res, { status: 409 });
   }

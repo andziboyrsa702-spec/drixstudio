@@ -708,6 +708,35 @@ export async function GET(request: Request) {
     }
 
     // Zero-Config Google Account Sign-In Bridge (takes user straight to Google account login!)
+    const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "";
+    if (supabaseUrl && supabaseKey) {
+      try {
+        const settingsRes = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+          headers: { apikey: supabaseKey },
+          cache: "no-store",
+          signal: AbortSignal.timeout(4000)
+        });
+        if (settingsRes.ok) {
+          const settings = (await settingsRes.json().catch(() => ({}))) as {
+            external?: { google?: boolean };
+          };
+          if (settings.external && settings.external.google === false) {
+            return renderPopupResultPage({
+              ok: false,
+              platform: "youtube",
+              origin,
+              returnTo,
+              message:
+                "Google sign-in is not enabled in your Supabase project yet. Click the key icon next to Connect YouTube to paste your YouTube Stream Key directly, or enable Google in Supabase → Authentication → Providers → Google."
+            });
+          }
+        }
+      } catch {
+        // Proceed to signInWithOAuth if settings check cannot be reached
+      }
+    }
+
     const bridgeTicket = rawTicket || createOAuthConnectTicket(activeUserId, "youtube", returnTo, 600);
     const bridgeCallback = `${origin}/auth/callback?connect=youtube&popup=${popup ? "1" : "0"}&next=${encodeURIComponent(returnTo)}&ticket=${encodeURIComponent(bridgeTicket)}`;
     const { data, error } = await supabase.auth.signInWithOAuth({

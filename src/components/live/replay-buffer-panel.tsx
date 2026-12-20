@@ -123,8 +123,11 @@ export function ReplayBufferPanel({ getProgramStream }: { getProgramStream: () =
   function save(segment: ReplaySegment) {
     const url = URL.createObjectURL(segment.blob);
     const anchor = document.createElement("a");
+    const stamp = new Date(segment.createdAt);
+    const datePart = `${stamp.getFullYear()}-${String(stamp.getMonth() + 1).padStart(2, "0")}-${String(stamp.getDate()).padStart(2, "0")}`;
+    const timePart = `${String(stamp.getHours()).padStart(2, "0")}-${String(stamp.getMinutes()).padStart(2, "0")}`;
     anchor.href = url;
-    anchor.download = `drix-replay-${new Date(segment.createdAt).toISOString().replace(/[:.]/g, "-")}.webm`;
+    anchor.download = `Live Replay ${datePart} ${timePart}.webm`;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
@@ -145,7 +148,7 @@ export function ReplayBufferPanel({ getProgramStream }: { getProgramStream: () =
       </div>
       {segments.length > 0 ? <div className="space-y-1.5">
         {[...segments].reverse().map((segment, index) => <div key={segment.id} className="flex items-center justify-between gap-2 rounded border border-[#303949] bg-[#11161e] px-2.5 py-2">
-          <div className="min-w-0"><div className="text-[10px] font-semibold text-[#dbe2ed]">{index === 0 ? "Latest replay" : `Replay ${index + 1}`} · {segment.durationSeconds}s</div><div className="text-[8px] text-[#7d8a9d]">{(segment.blob.size / (1024 * 1024)).toFixed(1)} MB · {new Date(segment.createdAt).toLocaleTimeString()}</div></div>
+          <div className="min-w-0 font-sans"><div className="text-[11px] font-medium text-[#dbe2ed]">{index === 0 ? "Latest replay" : `Replay ${index + 1}`} · {segment.durationSeconds}s</div><div className="text-[9.5px] text-[#7d8a9d]">{(segment.blob.size / (1024 * 1024)).toFixed(1)} MB · {new Date(segment.createdAt).toLocaleTimeString()}</div></div>
           <button type="button" onClick={() => save(segment)} className="flex h-7 shrink-0 items-center gap-1 rounded border border-[#3b4b61] px-2 text-[9px] text-[#c8d4e5]"><Download className="h-3 w-3" /> Save</button>
         </div>)}
       </div> : <div className="rounded border border-dashed border-[#344054] py-5 text-center text-[9px] text-[#758398]"><RotateCcw className="mx-auto mb-1.5 h-4 w-4" />No replay clips yet</div>}

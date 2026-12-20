@@ -9,21 +9,51 @@ import {
   Circle,
   Copy,
   Download,
+  ExternalLink,
+  EyeOff,
+  Film,
   FolderPlus,
   Globe,
+  ImagePlus,
+  LayoutGrid,
+  Link2,
+  Maximize2,
   Mic,
   MicOff,
+  Minimize2,
   Monitor,
+  Pause,
+  Play,
+  Plus,
   Radio,
   RefreshCw,
+  RotateCcw,
+  Sliders,
   Smartphone,
+  Sparkles,
   Square,
-  Type
+  Trash2,
+  Type,
+  Upload,
+  Volume2,
+  VolumeX,
+  X
 } from "lucide-react";
 import { SocialConnectPanel, type ActiveLiveTarget } from "@/components/social-connect-panel";
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
-import { BROADCAST_ENCODER_PROFILES, createBroadcastGraphicsPreset, drawBroadcastGraphics, resolveBroadcastEncoderProfile, type BroadcastEncoderPreset, type BroadcastGraphicsConfig } from "@/lib/live-broadcast-engine";
+import {
+  BROADCAST_ENCODER_PROFILES,
+  classifyAudioInputDevice,
+  createBroadcastGraphicsPreset,
+  createVdoNinjaPair,
+  drawBroadcastGraphics,
+  isPreferredExternalAudioLabel,
+  normalizeWebCameraUrl,
+  resolveBroadcastEncoderProfile,
+  type BroadcastEncoderPreset,
+  type BroadcastGraphicsConfig
+} from "@/lib/live-broadcast-engine";
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
 import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
 import { ReplayBufferPanel } from "@/components/live/replay-buffer-panel";
@@ -36,10 +66,15 @@ type SceneMode =
   | "cam2"
   | "cam3"
   | "cam4"
+  | "cam5"
+  | "cam6"
   | "net"
   | "split2"
   | "quad4"
-  | "screen_pip";
+  | "screen_pip"
+  | "slate";
+
+type SlateMode = "starting" | "brb" | "ending" | "image" | "video";
 
 type TransitionType = "cut" | "fade" | "wipe";
 type ScenePreset = {
@@ -54,8 +89,66 @@ type ScenePreset = {
   graphics?: BroadcastGraphicsConfig;
 };
 
-type CamSlotIndex = 0 | 1 | 2 | 3;
-type AuxMixerChannel = { id: number; deviceId: string; live: boolean; muted: boolean; gain: number; pan: number; peak: number };
+type CamSlotIndex = 0 | 1 | 2 | 3 | 4 | 5;
+const MAX_FREE_CAMERAS = 6;
+const CAM_SCENES: readonly SceneMode[] = ["cam1", "cam2", "cam3", "cam4", "cam5", "cam6"];
+
+type WebCameraEntry = {
+  id: string;
+  name: string;
+  rawUrl: string;
+  embedUrl: string;
+  kind: "vdo-ninja" | "webrtc-iframe" | "mjpeg" | "hls" | "http-video";
+  assignedSlot: CamSlotIndex | null;
+  capturedLive: boolean;
+  warning?: string;
+};
+
+type LiveMediaItem = {
+  id: string;
+  name: string;
+  kind: "video" | "image";
+  url: string;
+  loop: boolean;
+  persisted?: boolean;
+};
+
+const MEDIA_LIBRARY_STORAGE_KEY = "drix-live-media-library-v1";
+const WEB_CAMERAS_STORAGE_KEY = "drix-live-web-cameras-v1";
+
+type FullscreenTarget =
+  | { mode: "grid" }
+  | { mode: "preview" }
+  | { mode: "program" }
+  | { mode: "scene"; scene: SceneMode };
+
+const ALL_SCENES: ReadonlyArray<{ id: SceneMode; label: string; short: string }> = [
+  { id: "cam1", label: "CAM 1", short: "CAM 1" },
+  { id: "cam2", label: "CAM 2", short: "CAM 2" },
+  { id: "cam3", label: "CAM 3", short: "CAM 3" },
+  { id: "cam4", label: "CAM 4", short: "CAM 4" },
+  { id: "cam5", label: "CAM 5", short: "CAM 5" },
+  { id: "cam6", label: "CAM 6", short: "CAM 6" },
+  { id: "split2", label: "2-UP", short: "2-UP" },
+  { id: "quad4", label: "4-QUAD", short: "4-QUAD" },
+  { id: "screen_pip", label: "SCR+PIP", short: "SCR+PIP" },
+  { id: "slate", label: "MEDIA", short: "MEDIA" }
+];
+
+const SLATE_PRESET_COPY: Record<Exclude<SlateMode, "image" | "video">, { title: string; subtitle: string; accent: string }> = {
+  starting: { title: "STARTING SOON", subtitle: "Live broadcast begins shortly", accent: "#ed1c2b" },
+  brb: { title: "BE RIGHT BACK", subtitle: "We'll be back live in a moment", accent: "#f59e0b" },
+  ending: { title: "THANKS FOR WATCHING", subtitle: "Stream ending · See you next time", accent: "#38bdf8" }
+};
+
+const SETTINGS_STORAGE_KEY = "drix-live-studio-settings-v1";
+
+function isNonRetryableRtmpError(message: string, httpStatus?: number): boolean {
+  if (httpStatus === 400 || httpStatus === 401 || httpStatus === 403) return true;
+  return /401|403|unauthorized|invalid|rejected|stream key|error opening output|connection refused|econnrefused|enotfound|eai_again|cert|tls|ssl|handshake|enoent|ffmpeg.*not found|live streaming.*not enabled|could not reach streaming server|session expired|session not found|already stopped|stopped cleanly/i.test(
+    message
+  );
+}
 
 function classifyCameraDevice(label: string): string {
   const l = label.toLowerCase();
@@ -75,24 +168,59 @@ function classifyCameraDevice(label: string): string {
 
 export function LiveStudioClient({
   projects,
-  userId
+  userId,
+  planTier = "starter",
+  isSubscribed = false
 }: {
   projects: ProjectOption[];
   userId: string;
+  planTier?: "starter" | "creator" | "professional" | "studio";
+  isSubscribed?: boolean;
 }) {
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
-  const [camDeviceIds, setCamDeviceIds] = useState<[string, string, string, string]>(["", "", "", ""]);
-  const [camLive, setCamLive] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
+  const [visibleCamCount, setVisibleCamCount] = useState<number>(4);
+  const [showUpgradeBanner, setShowUpgradeBanner] = useState(false);
+  const [showSwitcherSoundDetails, setShowSwitcherSoundDetails] = useState(true);
+  const [camDeviceIds, setCamDeviceIds] = useState<string[]>(["", "", "", "", "", ""]);
+  const [camLive, setCamLive] = useState<boolean[]>([false, false, false, false, false, false]);
   const [screenLive, setScreenLive] = useState(false);
 
-  // Network / IP / VDO.Ninja / Mobile / RTSP / NDI Stream
+  // Network / IP / VDO.Ninja / Mobile / RTSP / NDI Stream + Multi Web Cameras
   const [netUrl, setNetUrl] = useState("");
+  const [netCameraName, setNetCameraName] = useState("");
+  const [netAssignSlot, setNetAssignSlot] = useState<CamSlotIndex | "none">("none");
+  const [webCameras, setWebCameras] = useState<WebCameraEntry[]>([]);
+  const [webCamReloadNonce, setWebCamReloadNonce] = useState<Record<string, number>>({});
+  const [generatedPhonePair, setGeneratedPhonePair] = useState<{ streamId: string; pushUrl: string; viewUrl: string } | null>(null);
+  const [copiedPushUrl, setCopiedPushUrl] = useState(false);
   const [netEmbedUrl, setNetEmbedUrl] = useState("");
   const [netMode, setNetMode] = useState<"off" | "mjpeg" | "video" | "iframe">("off");
   const [netInfo, setNetInfo] = useState<string>("");
   const [bridgeCmd, setBridgeCmd] = useState<string>("");
   const [copiedCmd, setCopiedCmd] = useState(false);
+
+  // Named Media Library (MP4/WebM Videos & Pictures ready for Live)
+  const [mediaLibrary, setMediaLibrary] = useState<LiveMediaItem[]>([]);
+  const [activeMediaId, setActiveMediaId] = useState<string | null>(null);
+  const [mediaVolume, setMediaVolume] = useState<number>(1.0);
+  const [mediaMuted, setMediaMuted] = useState<boolean>(false);
+  const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaGainRef = useRef<GainNode | null>(null);
+  const mediaSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const mediaVideoBoundRef = useRef<HTMLVideoElement | null>(null);
+  const webCamStreamsRef = useRef<Record<string, MediaStream | null>>({});
+  const webCamSlotRef = useRef<(WebCameraEntry | null)[]>([null, null, null, null, null, null]);
+  const webCamImgRefs = useRef<Record<string, HTMLImageElement | null>>({});
+  const webCamVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const mediaItemImgRefs = useRef<Record<string, HTMLImageElement | null>>({});
+  const mediaItemVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const mediaLibraryRef = useRef<LiveMediaItem[]>(mediaLibrary);
+  const activeMediaIdRef = useRef<string | null>(activeMediaId);
+  mediaLibraryRef.current = mediaLibrary;
+  activeMediaIdRef.current = activeMediaId;
+  // Keep fast slot lookup for canvas compositor (supports 6 main camera slots)
+  webCamSlotRef.current = [0, 1, 2, 3, 4, 5].map(slot => webCameras.find(c => c.assignedSlot === slot) ?? null);
 
   // Audio Mixer
   const [micId, setMicId] = useState("");
@@ -109,11 +237,19 @@ export function LiveStudioClient({
   const [compressorThreshold, setCompressorThreshold] = useState(-3);
   const [compressorRatio, setCompressorRatio] = useState(3);
   const [highPassEnabled, setHighPassEnabled] = useState(true);
-  const [auxChannels, setAuxChannels] = useState<AuxMixerChannel[]>([
-    { id: 2, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
-    { id: 3, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 },
-    { id: 4, deviceId: "", live: false, muted: false, gain: 1, pan: 0, peak: 0 }
-  ]);
+  // External Console / DAW / Loopback Feed (Behringer X-AIR, X32, REAPER, VB-Cable, Voicemeeter, Dante, App/System Audio)
+  const [extAudioDeviceId, setExtAudioDeviceId] = useState("");
+  const [extAudioLive, setExtAudioLive] = useState(false);
+  const [extAudioSourceLabel, setExtAudioSourceLabel] = useState("");
+  const [extAudioSourceKind, setExtAudioSourceKind] = useState<"device" | "system" | null>(null);
+  const [extAudioMuted, setExtAudioMuted] = useState(false);
+  const [extAudioGain, setExtAudioGain] = useState(1.0);
+  const [extAudioDelayMs, setExtAudioDelayMs] = useState(0);
+  const [extAudioBypassMaster, setExtAudioBypassMaster] = useState(true);
+  const [extAudioPeakL, setExtAudioPeakL] = useState(0);
+  const [extAudioPeakR, setExtAudioPeakR] = useState(0);
+  const [extAudioPeakDb, setExtAudioPeakDb] = useState(-60);
+  const [showExtAudioGuide, setShowExtAudioGuide] = useState(false);
 
   // Switcher & Graphics (DRIX Dual-Bus PVW -> PGM + Broadcast Bitrate/FPS)
   const [scene, setScene] = useState<SceneMode>("cam1");
@@ -122,12 +258,61 @@ export function LiveStudioClient({
   const [scenePresetName, setScenePresetName] = useState("");
   const [selectedScenePresetId, setSelectedScenePresetId] = useState("");
   const [transition, setTransition] = useState<TransitionType>("cut");
+  const [transitionDurationMs, setTransitionDurationMs] = useState<number>(350);
+  const [ftbActive, setFtbActive] = useState(false);
+  const [ftbMuteAudio, setFtbMuteAudio] = useState(false);
+  const [streamTitleForRemote, setStreamTitleForRemote] = useState("DRIX STUDIO Live");
+  // Media / Slate / Video Clip Source
+  const [slateMode, setSlateMode] = useState<SlateMode>("starting");
+  const [slateTitle, setSlateTitle] = useState("STARTING SOON");
+  const [slateSubtitle, setSlateSubtitle] = useState("Live broadcast begins shortly");
+  const [slateCountdownSec, setSlateCountdownSec] = useState(300);
+  const [slateCountdownRunning, setSlateCountdownRunning] = useState(false);
+  const [slateImageUrl, setSlateImageUrl] = useState<string | null>(null);
+  const [slateVideoUrl, setSlateVideoUrl] = useState<string | null>(null);
+  const [slateMediaName, setSlateMediaName] = useState("");
+  const [showSlatePanel, setShowSlatePanel] = useState(false);
+  // Combined Program Master L/R output meter
+  const [masterOutPeakL, setMasterOutPeakL] = useState(0);
+  const [masterOutPeakR, setMasterOutPeakR] = useState(0);
+  const [masterOutDb, setMasterOutDb] = useState(-60);
+  const [masterOutClip, setMasterOutClip] = useState(false);
+  // Mobile Remote pairing
+  const [remoteCode, setRemoteCode] = useState("");
+  const [remoteUrl, setRemoteUrl] = useState("");
+  const [remoteOriginUrl, setRemoteOriginUrl] = useState("");
+  const [remoteSecret, setRemoteSecret] = useState("");
+  const [remoteMobileConnected, setRemoteMobileConnected] = useState(false);
+  const [showRemoteModal, setShowRemoteModal] = useState(false);
+  const [copiedRemoteUrl, setCopiedRemoteUrl] = useState(false);
   const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("fullhd-1080p30");
-  const [liveTelemetry, setLiveTelemetry] = useState<{ fps: number; bitrateKbps: number; uptimeSec: number; transport: "desktop" | "web" | null }>({ fps: 0, bitrateKbps: 0, uptimeSec: 0, transport: null });
+  const [liveTelemetry, setLiveTelemetry] = useState<{
+    fps: number;
+    bitrateKbps: number;
+    targetBitrateKbps: number;
+    uptimeSec: number;
+    transport: "desktop" | "web" | null;
+    encoderLabel: string;
+    encodingMode: "single" | "tee" | "multi" | null;
+    droppedChunks: number;
+  }>({
+    fps: 0,
+    bitrateKbps: 0,
+    targetBitrateKbps: 0,
+    uptimeSec: 0,
+    transport: null,
+    encoderLabel: "",
+    encodingMode: null,
+    droppedChunks: 0
+  });
   const webRtmpSessionIdRef = useRef<string | null>(null);
   const webRtmpTokenRef = useRef<string | null>(null);
   const webRtmpAbortedRef = useRef(false);
+  const webRtmpAbortControllerRef = useRef<AbortController | null>(null);
+  const webRtmpPendingChunksRef = useRef(0);
   const webRtmpPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const liveScenePresetsCloudMissingRef = useRef(false);
+  const rtmpOutputStartingRef = useRef(false);
   const [graphics, setGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [programGraphics, setProgramGraphics] = useState<BroadcastGraphicsConfig>(() => ({ ...createBroadcastGraphicsPreset("news"), enabled: false }));
   const [customGraphicPreview, setCustomGraphicPreview] = useState<LiveGraphicCommand | null>(null);
@@ -162,10 +347,10 @@ export function LiveStudioClient({
   // Refs
   const programCanvasRef = useRef<HTMLCanvasElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
-  const multiviewCanvasRefs = useRef<(HTMLCanvasElement | null)[]>([null, null, null, null]);
+  const multiviewCanvasRefs = useRef<(HTMLCanvasElement | null)[]>([null, null, null, null, null, null]);
   const waveCanvasRef = useRef<HTMLCanvasElement>(null);
-  const camVideoRefs = useRef<(HTMLVideoElement | null)[]>([null, null, null, null]);
-  const camStreamRefs = useRef<(MediaStream | null)[]>([null, null, null, null]);
+  const camVideoRefs = useRef<(HTMLVideoElement | null)[]>([null, null, null, null, null, null]);
+  const camStreamRefs = useRef<(MediaStream | null)[]>([null, null, null, null, null, null]);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const netImgRef = useRef<HTMLImageElement | null>(null);
@@ -181,10 +366,34 @@ export function LiveStudioClient({
   const monitorGainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const mixDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
-  const auxStreamRefs = useRef<(MediaStream | null)[]>([null, null, null]);
-  const auxGainRefs = useRef<(GainNode | null)[]>([null, null, null]);
-  const auxPanRefs = useRef<(StereoPannerNode | null)[]>([null, null, null]);
-  const auxAnalyserRefs = useRef<(AnalyserNode | null)[]>([null, null, null]);
+  const masterBusSumRef = useRef<GainNode | null>(null);
+  const masterOutSplitterRef = useRef<ChannelSplitterNode | null>(null);
+  const masterOutAnalyserLRef = useRef<AnalyserNode | null>(null);
+  const masterOutAnalyserRRef = useRef<AnalyserNode | null>(null);
+  const slateImgRef = useRef<HTMLImageElement | null>(null);
+  const slateVideoRef = useRef<HTMLVideoElement | null>(null);
+  const slateFileInputRef = useRef<HTMLInputElement | null>(null);
+  const slateModeRef = useRef<SlateMode>(slateMode);
+  const slateTitleRef = useRef(slateTitle);
+  const slateSubtitleRef = useRef(slateSubtitle);
+  const slateCountdownSecRef = useRef(slateCountdownSec);
+  const ftbActiveRef = useRef(ftbActive);
+  const ftbAlphaRef = useRef(0);
+  const transitionDurationMsRef = useRef(transitionDurationMs);
+  const settingsHydratedRef = useRef(false);
+  slateModeRef.current = slateMode;
+  slateTitleRef.current = slateTitle;
+  slateSubtitleRef.current = slateSubtitle;
+  slateCountdownSecRef.current = slateCountdownSec;
+  ftbActiveRef.current = ftbActive;
+  transitionDurationMsRef.current = transitionDurationMs;
+  const extAudioStreamRef = useRef<MediaStream | null>(null);
+  const extAudioSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const extAudioGainRef = useRef<GainNode | null>(null);
+  const extAudioDelayRef = useRef<DelayNode | null>(null);
+  const extAudioSplitterRef = useRef<ChannelSplitterNode | null>(null);
+  const extAudioAnalyserLRef = useRef<AnalyserNode | null>(null);
+  const extAudioAnalyserRRef = useRef<AnalyserNode | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const rtmpRecorderRef = useRef<MediaRecorder | null>(null);
@@ -192,7 +401,25 @@ export function LiveStudioClient({
   const rtmpAutoReconnectEnabledRef = useRef(false);
   const rtmpReconnectAttemptsRef = useRef(0);
   const rtmpReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rtmpReconnectHandlerRef = useRef<() => void>(() => {});
+  const rtmpReconnectHandlerRef = useRef<() => void>(() => { });
+  const lastRtmpTargetsRef = useRef<Array<{ id: string; url: string }>>([]);
+  const lastRtmpAbortErrorRef = useRef<string | null>(null);
+  const startRtmpOutputRef = useRef<
+    ((isAutomaticRetry?: boolean, overrideTargets?: Array<{ id: string; url: string }>) => Promise<void>) | null
+  >(null);
+  const audioCarrierNodesRef = useRef<{ osc: OscillatorNode; gain: GainNode } | null>(null);
+  const rtmpOutputLiveRef = useRef(false);
+  const recordingRef = useRef(false);
+  const activeLiveTargetsRef = useRef<ActiveLiveTarget[]>([]);
+  const forceDrawRef = useRef<() => void>(() => { });
+  const [fullscreenTarget, setFullscreenTarget] = useState<FullscreenTarget | null>(null);
+  const fullscreenTargetRef = useRef<FullscreenTarget | null>(null);
+  const fullscreenOverlayRef = useRef<HTMLDivElement | null>(null);
+  const fsSingleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fsGridCanvasRefs = useRef<Partial<Record<SceneMode, HTMLCanvasElement | null>>>({});
+  fullscreenTargetRef.current = fullscreenTarget;
+  rtmpOutputLiveRef.current = rtmpOutputLive;
+  recordingRef.current = recording;
   const chunksRef = useRef<Blob[]>([]);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeAlphaRef = useRef(1);
@@ -208,6 +435,56 @@ export function LiveStudioClient({
   customGraphicProgramRef.current = customGraphicProgram;
   const sceneRef = useRef<SceneMode>(scene);
   const previewSceneRef = useRef<SceneMode>(previewScene);
+  const visibleCamCountRef = useRef<number>(visibleCamCount);
+  sceneRef.current = scene;
+  previewSceneRef.current = previewScene;
+  visibleCamCountRef.current = visibleCamCount;
+
+  // Single-iframe ownership: each VDO.Ninja / WebRTC camera mounts ONCE on the highest-priority
+  // visible surface so the phone never negotiates 4-5 duplicate WebRTC PeerConnections at once.
+  const activeFullscreenScene: SceneMode | null = fullscreenTarget
+    ? fullscreenTarget.mode === "scene"
+      ? fullscreenTarget.scene
+      : fullscreenTarget.mode === "program"
+        ? scene
+        : fullscreenTarget.mode === "preview"
+          ? previewScene
+          : null
+    : null;
+
+  const getWebCamSurfaceOwner = (
+    cam: WebCameraEntry
+  ): "fullscreen-single" | "fullscreen-grid" | "program" | "preview" | "multiview" | "card" => {
+    const slot = cam.assignedSlot;
+    if (fullscreenTarget) {
+      if (fullscreenTarget.mode === "grid") {
+        if (slot !== null && slot < visibleCamCount) return "fullscreen-grid";
+      } else if (slot !== null && CAM_SCENES[slot] === activeFullscreenScene) {
+        return "fullscreen-single";
+      }
+    }
+    if (slot !== null && CAM_SCENES[slot] === scene) return "program";
+    if (slot !== null && CAM_SCENES[slot] === previewScene) return "preview";
+    if (slot !== null && slot < visibleCamCount) return "multiview";
+    return "card";
+  };
+
+  const buildWebCamIframeSrc = (cam: WebCameraEntry): string => {
+    const nonce = webCamReloadNonce[cam.id] ?? 0;
+    if (!nonce) return cam.embedUrl;
+    try {
+      const url = new URL(cam.embedUrl);
+      url.searchParams.set("drixr", String(nonce));
+      return url.toString();
+    } catch {
+      const sep = cam.embedUrl.includes("?") ? "&" : "?";
+      return `${cam.embedUrl}${sep}drixr=${nonce}`;
+    }
+  };
+
+  const reloadWebCamera = (camId: string) => {
+    setWebCamReloadNonce(prev => ({ ...prev, [camId]: (prev[camId] ?? 0) + 1 }));
+  };
   const showLowerThirdRef = useRef(showLowerThird);
   const lowerThirdTitleRef = useRef(lowerThirdTitle);
   const lowerThirdSubRef = useRef(lowerThirdSub);
@@ -322,9 +599,17 @@ export function LiveStudioClient({
           prev[0] || vids[0]?.deviceId || "",
           prev[1] || vids[1]?.deviceId || vids[0]?.deviceId || "",
           prev[2] || vids[2]?.deviceId || "",
-          prev[3] || vids[3]?.deviceId || ""
+          prev[3] || vids[3]?.deviceId || "",
+          prev[4] || vids[4]?.deviceId || "",
+          prev[5] || vids[5]?.deviceId || ""
         ]);
         if (!micId && auds[0]?.deviceId) setMicId(auds[0].deviceId);
+        // Auto-select the first detected mixer / DAW / loopback / interface (X-AIR, REAPER, VB-Cable, Voicemeeter, etc.)
+        if (!extAudioDeviceId && auds.length > 0) {
+          const preferred = auds.find(d => isPreferredExternalAudioLabel(d.label || ""));
+          if (preferred?.deviceId) setExtAudioDeviceId(preferred.deviceId);
+          else if (auds[0]?.deviceId) setExtAudioDeviceId(auds[0].deviceId);
+        }
         if (vids.length === 0) {
           setStatus(
             "No camera detected yet. Click 'Scan Cameras & Mics' to grant Windows camera permission, or verify your webcam isn't locked by another app."
@@ -341,7 +626,7 @@ export function LiveStudioClient({
         setStatus(`Device scan error: ${err instanceof Error ? err.message : "Permission denied"}`);
       }
     },
-    [micId]
+    [micId, extAudioDeviceId]
   );
 
   useEffect(() => {
@@ -353,15 +638,26 @@ export function LiveStudioClient({
       };
     }).drixDesktop;
     const unsubscribeDestinations = desktop?.onRtmpDestinationStatus?.(event => {
+      if (event.detail) setRtmpConnectionDetail(event.detail);
       setRtmpDestinationStatuses(current => {
         const next = { ...current, [event.id]: { state: event.state, detail: event.detail } };
-        if (event.state === "publishing") setRtmpConnectionState("publishing");
+        if (event.state === "publishing") {
+          rtmpReconnectAttemptsRef.current = 0;
+          setRtmpConnectionState("publishing");
+        }
         if (["disconnected", "error", "backpressure", "transport-error"].includes(event.state)) {
           setStatus("RTMP " + event.id + ": " + event.detail);
-          const expected = [rtmpOutputUrl, rtmpOutputUrl2, rtmpOutputUrl3].filter(value => value.trim()).length;
+          const expected = Math.max(1, lastRtmpTargetsRef.current.length);
           const terminal = Object.values(next).filter(item => ["disconnected", "error", "stopped"].includes(item.state)).length;
-          if (expected > 0 && terminal >= expected) {
+          if (terminal >= expected) {
+            if (event.detail) {
+              lastRtmpAbortErrorRef.current = event.detail;
+              if (isNonRetryableRtmpError(event.detail)) {
+                rtmpAutoReconnectEnabledRef.current = false;
+              }
+            }
             setRtmpOutputLive(false);
+            setRtmpConnectionState("error");
             if (rtmpRecorderRef.current?.state === "recording") rtmpRecorderRef.current.stop();
           } else {
             setRtmpConnectionState("degraded");
@@ -472,20 +768,225 @@ export function LiveStudioClient({
     const onChange = () => void scanDevices(false);
     navigator.mediaDevices?.addEventListener?.("devicechange", onChange);
     const streams = camStreamRefs.current;
+    const webStreams = webCamStreamsRef.current;
     return () => {
       navigator.mediaDevices?.removeEventListener?.("devicechange", onChange);
       streams.forEach(s => s?.getTracks().forEach(t => t.stop()));
+      Object.values(webStreams).forEach(s => s?.getTracks().forEach(t => t.stop()));
       screenStreamRef.current?.getTracks().forEach(t => t.stop());
       micStreamRef.current?.getTracks().forEach(t => t.stop());
-      auxStreamRefs.current.forEach(stream => stream?.getTracks().forEach(track => track.stop()));
+      extAudioStreamRef.current?.getTracks().forEach(track => track.stop());
+      if (webRtmpPollTimerRef.current) {
+        clearInterval(webRtmpPollTimerRef.current);
+        webRtmpPollTimerRef.current = null;
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
     };
   }, [scanDevices]);
+
+  // Restore saved camera, external audio (X-AIR/REAPER), encoder, and switcher settings across reloads
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const s = JSON.parse(raw) as Partial<{
+          camDeviceIds: string[];
+          micId: string;
+          micGain: number;
+          micPan: number;
+          extAudioDeviceId: string;
+          extAudioGain: number;
+          extAudioDelayMs: number;
+          extAudioBypassMaster: boolean;
+          encoderPreset: BroadcastEncoderPreset;
+          transition: TransitionType;
+          transitionDurationMs: number;
+          slateMode: SlateMode;
+          slateTitle: string;
+          slateSubtitle: string;
+          recFps: 30 | 60;
+          recBitrateMbps: 4 | 8 | 14;
+        }>;
+        if (Array.isArray(s.camDeviceIds) && s.camDeviceIds.length >= 4) {
+          setCamDeviceIds([
+            String(s.camDeviceIds[0] || ""),
+            String(s.camDeviceIds[1] || ""),
+            String(s.camDeviceIds[2] || ""),
+            String(s.camDeviceIds[3] || ""),
+            String(s.camDeviceIds[4] || ""),
+            String(s.camDeviceIds[5] || "")
+          ]);
+        }
+        if (typeof s.micId === "string") setMicId(s.micId);
+        if (typeof s.micGain === "number" && Number.isFinite(s.micGain)) setMicGain(s.micGain);
+        if (typeof s.micPan === "number" && Number.isFinite(s.micPan)) setMicPan(s.micPan);
+        if (typeof s.extAudioDeviceId === "string") setExtAudioDeviceId(s.extAudioDeviceId);
+        if (typeof s.extAudioGain === "number" && Number.isFinite(s.extAudioGain)) setExtAudioGain(s.extAudioGain);
+        if (typeof s.extAudioDelayMs === "number" && Number.isFinite(s.extAudioDelayMs)) setExtAudioDelayMs(s.extAudioDelayMs);
+        if (typeof s.extAudioBypassMaster === "boolean") setExtAudioBypassMaster(s.extAudioBypassMaster);
+        if (s.encoderPreset && s.encoderPreset in BROADCAST_ENCODER_PROFILES) setEncoderPreset(s.encoderPreset);
+        if (s.transition === "cut" || s.transition === "fade" || s.transition === "wipe") setTransition(s.transition);
+        if (typeof s.transitionDurationMs === "number" && s.transitionDurationMs >= 100 && s.transitionDurationMs <= 2000) {
+          setTransitionDurationMs(s.transitionDurationMs);
+        }
+        if (s.slateMode === "starting" || s.slateMode === "brb" || s.slateMode === "ending") {
+          setSlateMode(s.slateMode);
+        }
+        if (typeof s.slateTitle === "string" && s.slateTitle) setSlateTitle(s.slateTitle);
+        if (typeof s.slateSubtitle === "string") setSlateSubtitle(s.slateSubtitle);
+        if (s.recFps === 30 || s.recFps === 60) setRecFps(s.recFps);
+        if (s.recBitrateMbps === 4 || s.recBitrateMbps === 8 || s.recBitrateMbps === 14) {
+          setRecBitrateMbps(s.recBitrateMbps);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      settingsHydratedRef.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!settingsHydratedRef.current) return;
+    try {
+      window.localStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({
+          camDeviceIds,
+          micId,
+          micGain,
+          micPan,
+          extAudioDeviceId,
+          extAudioGain,
+          extAudioDelayMs,
+          extAudioBypassMaster,
+          encoderPreset,
+          transition,
+          transitionDurationMs,
+          slateMode: slateMode === "image" || slateMode === "video" ? "starting" : slateMode,
+          slateTitle,
+          slateSubtitle,
+          recFps,
+          recBitrateMbps
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [
+    camDeviceIds,
+    encoderPreset,
+    extAudioBypassMaster,
+    extAudioDelayMs,
+    extAudioDeviceId,
+    extAudioGain,
+    micGain,
+    micId,
+    micPan,
+    recBitrateMbps,
+    recFps,
+    slateMode,
+    slateSubtitle,
+    slateTitle,
+    transition,
+    transitionDurationMs
+  ]);
+
+  // Slate countdown timer
+  useEffect(() => {
+    if (!slateCountdownRunning) return;
+    const id = setInterval(() => {
+      setSlateCountdownSec(prev => {
+        if (prev <= 1) {
+          setSlateCountdownRunning(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [slateCountdownRunning]);
+
+  // Restore saved Web Cameras & Picture Media Library
+  useEffect(() => {
+    try {
+      const savedCamsRaw = window.localStorage.getItem(WEB_CAMERAS_STORAGE_KEY);
+      if (savedCamsRaw) {
+        const parsed = JSON.parse(savedCamsRaw) as WebCameraEntry[];
+        if (Array.isArray(parsed)) {
+          setWebCameras(parsed.map(c => ({ ...c, capturedLive: false })));
+        }
+      }
+      const savedMediaRaw = window.localStorage.getItem(MEDIA_LIBRARY_STORAGE_KEY);
+      if (savedMediaRaw) {
+        const parsedMedia = JSON.parse(savedMediaRaw) as LiveMediaItem[];
+        if (Array.isArray(parsedMedia)) {
+          setMediaLibrary(parsedMedia.filter(m => m && m.kind === "image" && typeof m.url === "string"));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        WEB_CAMERAS_STORAGE_KEY,
+        JSON.stringify(webCameras.map(c => ({ ...c, capturedLive: false })))
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [webCameras]);
+
+  useEffect(() => {
+    try {
+      const persistable = mediaLibrary.filter(m => m.persisted && m.kind === "image" && m.url.startsWith("data:") && m.url.length < 1_500_000);
+      window.localStorage.setItem(MEDIA_LIBRARY_STORAGE_KEY, JSON.stringify(persistable));
+    } catch {
+      // ignore quota errors
+    }
+  }, [mediaLibrary]);
+
+  useEffect(() => {
+    if (mediaGainRef.current) {
+      mediaGainRef.current.gain.value = mediaMuted ? 0 : mediaVolume;
+    }
+  }, [mediaMuted, mediaVolume]);
+
+  // Mute final broadcast bus sum while FTB is active if "Mute on FTB" is checked
+  useEffect(() => {
+    if (masterBusSumRef.current) {
+      masterBusSumRef.current.gain.value = ftbActive && ftbMuteAudio ? 0 : 1;
+    }
+  }, [ftbActive, ftbMuteAudio]);
+
+  function handleAddCameraSlot() {
+    if (visibleCamCount >= MAX_FREE_CAMERAS) {
+      if (!isSubscribed) {
+        setShowUpgradeBanner(true);
+        setStatus(`Free plan (${planTier}) supports up to ${MAX_FREE_CAMERAS} cameras. Upgrade your subscription to add 7+ cameras.`);
+        return;
+      }
+      setShowUpgradeBanner(false);
+      setNetInfo("Subscribed plan active — add additional Web / VDO.Ninja cameras below!");
+      return;
+    }
+    setShowUpgradeBanner(false);
+    const nextCount = Math.min(MAX_FREE_CAMERAS, visibleCamCount + 1);
+    setVisibleCamCount(nextCount);
+    setStatus(`Added CAM ${nextCount}. Connect a USB/capture camera or assign a web camera to CAM ${nextCount}.`);
+  }
 
   async function toggleCamera(slot: CamSlotIndex) {
     if (camLive[slot]) {
       camStreamRefs.current[slot]?.getTracks().forEach(t => t.stop());
       camStreamRefs.current[slot] = null;
-      setCamLive(prev => prev.map((v, i) => (i === slot ? false : v)) as [boolean, boolean, boolean, boolean]);
+      setCamLive(prev => prev.map((v, i) => (i === slot ? false : v)));
       setStatus(`CAM ${slot + 1} disconnected.`);
       return;
     }
@@ -517,7 +1018,7 @@ export function LiveStudioClient({
       }
       const trackLabel = stream.getVideoTracks()[0]?.label || `Camera ${slot + 1}`;
       const settings = stream.getVideoTracks()[0]?.getSettings?.();
-      setCamLive(prev => prev.map((v, i) => (i === slot ? true : v)) as [boolean, boolean, boolean, boolean]);
+      setCamLive(prev => prev.map((v, i) => (i === slot ? true : v)));
       await scanDevices(false);
       setStatus(
         `CAM ${slot + 1} LIVE: ${trackLabel}${settings?.width ? ` (${settings.width}×${settings.height})` : ""}`
@@ -554,8 +1055,8 @@ export function LiveStudioClient({
     }
   }
 
-  async function handleConnectNetworkCamera() {
-    const trimmed = netUrl.trim();
+  async function handleConnectNetworkCamera(customUrl?: string, customName?: string, targetSlot?: CamSlotIndex | "none") {
+    const trimmed = (customUrl ?? netUrl).trim();
     if (!trimmed) return;
     setBridgeCmd("");
     setNetInfo("Validating camera stream protocol…");
@@ -569,70 +1070,304 @@ export function LiveStudioClient({
         protocol?: string;
         embedUrl?: string;
         browserDirect?: boolean;
+        warning?: string;
         ffmpegArgs?: string[];
         message?: string;
         error?: string;
       };
       if (!res.ok) {
-        setNetInfo(json.error ?? "Invalid stream URL.");
-        setNetMode("off");
-        return;
+        // Client-side fallback validation so VDO.Ninja links still work cleanly
+        const localCheck = normalizeWebCameraUrl(trimmed);
+        if (!localCheck.ok) {
+          setNetInfo(json.error ?? localCheck.error);
+          return;
+        }
+        setNetInfo(localCheck.warning || "Web camera added.");
+      } else {
+        setNetInfo(json.message ?? "Web camera added.");
       }
-      setNetInfo(json.message ?? "Connected.");
+
       if (Array.isArray(json.ffmpegArgs)) {
         const quotePowerShell = (value: string) => "'" + value.replace(/'/g, "''") + "'";
         setBridgeCmd("& ffmpeg " + json.ffmpegArgs.map(quotePowerShell).join(" "));
+        setNetMode("off");
+        return;
       }
 
-      if (json.browserDirect) {
-        if (json.protocol === "webrtc-iframe") {
-          setNetEmbedUrl(json.embedUrl || trimmed);
-          setNetMode("iframe");
-          setScene("net");
-        } else if (json.protocol === "mjpeg") {
-          setNetEmbedUrl("");
-          setNetMode("mjpeg");
-          setScene("net");
-        } else {
-          const proxied = `/api/live/proxy?url=${encodeURIComponent(trimmed)}`;
-          setNetEmbedUrl("");
-          setNetMode("video");
-          if (netVideoRef.current) {
-            netVideoRef.current.src = proxied;
-            void netVideoRef.current.play().catch(() => {});
-          }
-          setScene("net");
-        }
-      } else {
+      const normalized = normalizeWebCameraUrl(trimmed);
+      if (!normalized.ok) return;
+      if (normalized.kind === "rtsp" || normalized.kind === "ndi") {
         setNetMode("off");
+        return;
+      }
+
+      // Enforce 6-camera limit on free plan when adding new web cameras
+      const totalAssigned = Math.max(visibleCamCount, webCameras.length + 1);
+      if (webCameras.length >= MAX_FREE_CAMERAS && !isSubscribed) {
+        setShowUpgradeBanner(true);
+        setNetInfo(`Free plan supports up to ${MAX_FREE_CAMERAS} cameras. Upgrade your subscription to add 7+ cameras.`);
+        return;
+      }
+
+      const chosenSlot = targetSlot !== undefined ? targetSlot : netAssignSlot;
+      const autoSlot: CamSlotIndex | null =
+        chosenSlot !== "none"
+          ? chosenSlot
+          : (([0, 1, 2, 3, 4, 5] as CamSlotIndex[]).find(
+            s => s < Math.max(visibleCamCount, MAX_FREE_CAMERAS) && !camLive[s] && !webCameras.some(c => c.assignedSlot === s)
+          ) ?? null);
+
+      if (autoSlot !== null && autoSlot + 1 > visibleCamCount) {
+        setVisibleCamCount(Math.min(MAX_FREE_CAMERAS, autoSlot + 1));
+      } else if (totalAssigned > visibleCamCount && visibleCamCount < MAX_FREE_CAMERAS) {
+        setVisibleCamCount(Math.min(MAX_FREE_CAMERAS, totalAssigned));
+      }
+
+      const newCam: WebCameraEntry = {
+        id: `wcam-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: (customName ?? netCameraName).trim() || (normalized.kind === "vdo-ninja" ? `VDO Cam ${webCameras.length + 1}` : `Web Cam ${webCameras.length + 1}`),
+        rawUrl: trimmed,
+        embedUrl: json.embedUrl || normalized.embedUrl,
+        kind: normalized.kind,
+        assignedSlot: autoSlot,
+        capturedLive: false,
+        warning: json.warning || normalized.warning
+      };
+
+      setWebCameras(prev => {
+        const cleared = autoSlot !== null ? prev.map(c => (c.assignedSlot === autoSlot ? { ...c, assignedSlot: null } : c)) : prev;
+        return [...cleared, newCam];
+      });
+
+      if (newCam.kind === "vdo-ninja" || newCam.kind === "webrtc-iframe") {
+        setNetEmbedUrl(newCam.embedUrl);
+        setNetMode("iframe");
+      } else if (newCam.kind === "mjpeg") {
+        setNetEmbedUrl("");
+        setNetMode("mjpeg");
+      } else {
+        setNetEmbedUrl("");
+        setNetMode("video");
+      }
+
+      setNetUrl("");
+      setNetCameraName("");
+      if (autoSlot !== null) {
+        setCamLive(prev => prev.map((v, i) => (i === autoSlot ? true : v)));
+        const targetScene = CAM_SCENES[autoSlot];
+        previewSceneRef.current = targetScene;
+        setPreviewScene(targetScene);
+        forceDrawRef.current();
+        setStatus(`Added web camera "${newCam.name}" on CAM ${autoSlot + 1} and queued in Preview.`);
+      } else {
+        setStatus(`Added web camera "${newCam.name}". Click Preview or Assign CAM 1–6.`);
       }
     } catch {
       setNetInfo("Failed to validate stream URL.");
     }
   }
 
-  function ensureBroadcastBus(ctx: AudioContext) {
+  function handleGenerateVdoPhoneLink() {
+    const pair = createVdoNinjaPair();
+    setGeneratedPhonePair(pair);
+    void handleConnectNetworkCamera(pair.viewUrl, `Phone Cam ${webCameras.length + 1}`, netAssignSlot);
+  }
+
+  function previewWebCamera(cam: WebCameraEntry) {
+    // Queue the web camera straight onto the Preview monitor (never shares screen or removes the camera!)
+    if (cam.assignedSlot !== null) {
+      const targetScene = CAM_SCENES[cam.assignedSlot];
+      previewSceneRef.current = targetScene;
+      setPreviewScene(targetScene);
+      forceDrawRef.current();
+      setStatus(`Queued "${cam.name}" (CAM ${cam.assignedSlot + 1}) in Preview.`);
+      return;
+    }
+    const freeSlot = ([0, 1, 2, 3, 4, 5] as CamSlotIndex[]).find(
+      s => s < visibleCamCount && !webCameras.some(c => c.assignedSlot === s)
+    );
+    if (freeSlot !== undefined) {
+      assignWebCameraToSlot(cam.id, freeSlot);
+      const targetScene = CAM_SCENES[freeSlot];
+      previewSceneRef.current = targetScene;
+      setPreviewScene(targetScene);
+      forceDrawRef.current();
+      setStatus(`Queued "${cam.name}" on CAM ${freeSlot + 1} in Preview.`);
+    } else {
+      setNetEmbedUrl(cam.embedUrl);
+      setNetMode(cam.kind === "mjpeg" ? "mjpeg" : cam.kind === "vdo-ninja" || cam.kind === "webrtc-iframe" ? "iframe" : "video");
+      previewSceneRef.current = "net";
+      setPreviewScene("net");
+      forceDrawRef.current();
+      setStatus(`Queued "${cam.name}" in Preview.`);
+    }
+  }
+
+  function assignWebCameraToSlot(camId: string, slot: CamSlotIndex | null) {
+    setWebCameras(prev =>
+      prev.map(c => {
+        if (c.id === camId) return { ...c, assignedSlot: slot };
+        if (slot !== null && c.assignedSlot === slot) return { ...c, assignedSlot: null };
+        return c;
+      })
+    );
+    if (slot !== null) {
+      if (slot + 1 > visibleCamCount) setVisibleCamCount(Math.min(MAX_FREE_CAMERAS, slot + 1));
+      setCamLive(prev => prev.map((v, i) => (i === slot ? true : v)));
+      forceDrawRef.current();
+    }
+  }
+
+  function removeWebCamera(camId: string) {
+    const stream = webCamStreamsRef.current[camId];
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      delete webCamStreamsRef.current[camId];
+    }
+    setWebCameras(prev => prev.filter(c => c.id !== camId));
+  }
+
+  async function ensureMediaAudioRouted(videoEl: HTMLVideoElement | null) {
+    if (!videoEl) return;
+    try {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = audioCtxRef.current ?? new AC({ sampleRate: 48000 });
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") {
+        await Promise.race([ctx.resume(), new Promise<void>(resolve => setTimeout(resolve, 1000))]);
+      }
+      ensureBroadcastBus(ctx);
+      if (mediaVideoBoundRef.current === videoEl) return;
+      if (mediaSourceRef.current) {
+        try { mediaSourceRef.current.disconnect(); } catch { /* ignore */ }
+      }
+      const source = ctx.createMediaElementSource(videoEl);
+      const gain = mediaGainRef.current ?? ctx.createGain();
+      gain.gain.value = mediaMuted ? 0 : mediaVolume;
+      source.connect(gain);
+      if (masterBusSumRef.current) gain.connect(masterBusSumRef.current);
+      mediaSourceRef.current = source;
+      mediaGainRef.current = gain;
+      mediaVideoBoundRef.current = videoEl;
+    } catch {
+      // Ignore if media element already bound or browser blocked autoplay audio
+    }
+  }
+
+  async function handleUploadMediaItems(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const added: LiveMediaItem[] = [];
+    for (const file of Array.from(files)) {
+      const isImage = file.type.startsWith("image/");
+      const isVideo = file.type.startsWith("video/");
+      if (!isImage && !isVideo) continue;
+      const baseName = file.name.replace(/\.[^.]+$/, "").slice(0, 40) || (isVideo ? "Video Clip" : "Picture");
+      if (isImage && file.size < 1_200_000) {
+        try {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ""));
+            reader.onerror = () => reject(new Error("read failed"));
+            reader.readAsDataURL(file);
+          });
+          added.push({
+            id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: baseName,
+            kind: "image",
+            url: dataUrl,
+            loop: false,
+            persisted: true
+          });
+          continue;
+        } catch {
+          // fallback to object URL
+        }
+      }
+      const objUrl = URL.createObjectURL(file);
+      added.push({
+        id: `media-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: baseName,
+        kind: isVideo ? "video" : "image",
+        url: objUrl,
+        loop: isVideo,
+        persisted: false
+      });
+    }
+    if (added.length === 0) {
+      setStatus("Select MP4/WebM videos or JPG/PNG/WebP pictures to add to the Live Media Library.");
+      return;
+    }
+    setMediaLibrary(prev => [...prev, ...added]);
+    if (!activeMediaId) setActiveMediaId(added[0].id);
+    setStatus(`Added ${added.length} media item${added.length > 1 ? "s" : ""} ready for live broadcast.`);
+  }
+
+  function triggerMediaItem(item: LiveMediaItem, target: "program" | "preview") {
+    setActiveMediaId(item.id);
+    activeMediaIdRef.current = item.id;
+    setSlateMode(item.kind);
+    slateModeRef.current = item.kind;
+    if (item.kind === "video") {
+      const vid = mediaItemVideoRefs.current[item.id];
+      if (vid) {
+        vid.loop = item.loop;
+        vid.muted = false;
+        void ensureMediaAudioRouted(vid);
+        void vid.play().catch(() => { });
+      }
+    }
+    if (target === "program") {
+      switchScene("slate");
+      setStatus(`LIVE MEDIA: ${item.name}`);
+    } else {
+      previewSceneRef.current = "slate";
+      setPreviewScene("slate");
+      forceDrawRef.current();
+      setStatus(`QUEUED IN PREVIEW: ${item.name}`);
+    }
+  }
+
+  const ensureBroadcastBus = useCallback((ctx: AudioContext) => {
     if (!mixDestRef.current) {
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = compressorThreshold;
+      compressor.threshold.value = -3;
       compressor.knee.value = 4;
-      compressor.ratio.value = compressorRatio;
+      compressor.ratio.value = 3;
       compressor.attack.value = 0.004;
       compressor.release.value = 0.22;
       const masterGainNode = ctx.createGain();
-      masterGainNode.gain.value = masterMuted ? 0 : masterGain;
+      masterGainNode.gain.value = 1;
       const highPass = ctx.createBiquadFilter();
       highPass.type = "highpass";
-      highPass.frequency.value = highPassEnabled ? 80 : 10;
+      highPass.frequency.value = 80;
       highPass.Q.value = 0.707;
       masterGainNode.connect(highPass);
       highPass.connect(compressor);
+
+      // Final post-sum broadcast bus so BOTH processed mic/aux AND Clean Stereo Bypass X-AIR/REAPER
+      // flow through the exact same Program Master L/R output meter & clip indicator.
+      const busSum = ctx.createGain();
+      busSum.gain.value = 1;
+      compressor.connect(busSum);
+
       const monitorGainNode = ctx.createGain();
-      monitorGainNode.gain.value = monitorEnabled ? 0.65 : 0;
-      compressor.connect(monitorGainNode);
+      monitorGainNode.gain.value = 0;
+      busSum.connect(monitorGainNode);
       monitorGainNode.connect(ctx.destination);
+
+      const splitter = ctx.createChannelSplitter(2);
+      const outAnalyserL = ctx.createAnalyser();
+      const outAnalyserR = ctx.createAnalyser();
+      outAnalyserL.fftSize = 256;
+      outAnalyserR.fftSize = 256;
+      busSum.connect(splitter);
+      splitter.connect(outAnalyserL, 0);
+      splitter.connect(outAnalyserR, 1);
+
       const destination = ctx.createMediaStreamDestination();
-      compressor.connect(destination);
+      busSum.connect(destination);
       // Continuous ultra-quiet non-DC stereo carrier (-86 dB at 200 Hz, connected directly to
       // broadcast destination so neither master mute nor the 80 Hz HPF can silence the audio clock).
       // Guarantees YouTube, Facebook, Twitch & Instagram always receive valid 48 kHz AAC packets.
@@ -645,64 +1380,22 @@ export function LiveStudioClient({
         carrier.connect(carrierGain);
         carrierGain.connect(destination);
         carrier.start();
+        audioCarrierNodesRef.current = { osc: carrier, gain: carrierGain };
       } catch {
         // ignore if unsupported
       }
       masterGainRef.current = masterGainNode;
       masterCompressorRef.current = compressor;
       masterHighPassRef.current = highPass;
+      masterBusSumRef.current = busSum;
+      masterOutSplitterRef.current = splitter;
+      masterOutAnalyserLRef.current = outAnalyserL;
+      masterOutAnalyserRRef.current = outAnalyserR;
       monitorGainRef.current = monitorGainNode;
       mixDestRef.current = destination;
     }
     return mixDestRef.current;
-  }
-
-  async function toggleAuxMic(index: number) {
-    const channel = auxChannels[index];
-    if (!channel) return;
-    if (channel.live) {
-      auxStreamRefs.current[index]?.getTracks().forEach(track => track.stop());
-      auxStreamRefs.current[index] = null;
-      auxGainRefs.current[index]?.disconnect();
-      auxPanRefs.current[index]?.disconnect();
-      auxAnalyserRefs.current[index]?.disconnect();
-      auxGainRefs.current[index] = null;
-      auxPanRefs.current[index] = null;
-      auxAnalyserRefs.current[index] = null;
-      setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, live: false, peak: 0 } : item));
-      setStatus(`MIC ${channel.id} disconnected from broadcast bus.`);
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: channel.deviceId ? { deviceId: { exact: channel.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-      });
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = audioCtxRef.current ?? new AC();
-      audioCtxRef.current = ctx;
-      if (ctx.state === "suspended") await ctx.resume();
-      ensureBroadcastBus(ctx);
-      const source = ctx.createMediaStreamSource(stream);
-      const gain = ctx.createGain();
-      gain.gain.value = channel.muted ? 0 : channel.gain;
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = channel.pan;
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(gain);
-      gain.connect(pan);
-      pan.connect(analyser);
-      pan.connect(masterGainRef.current!);
-      auxStreamRefs.current[index] = stream;
-      auxGainRefs.current[index] = gain;
-      auxPanRefs.current[index] = pan;
-      auxAnalyserRefs.current[index] = analyser;
-      setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, live: true } : item));
-      setStatus(`MIC ${channel.id} live on broadcast audio bus.`);
-    } catch (err) {
-      setStatus(`MIC ${channel.id} error: ${err instanceof Error ? err.message : "Permission denied"}`);
-    }
-  }
+  }, []);
 
   useEffect(() => {
     if (masterGainRef.current) masterGainRef.current.gain.value = masterMuted ? 0 : masterGain;
@@ -714,12 +1407,214 @@ export function LiveStudioClient({
     if (masterHighPassRef.current) masterHighPassRef.current.frequency.value = highPassEnabled ? 80 : 10;
   }, [masterGain, masterMuted, monitorEnabled, compressorThreshold, compressorRatio, highPassEnabled]);
 
+  const disconnectExternalAudio = useCallback(() => {
+    try {
+      extAudioStreamRef.current?.getTracks().forEach(t => t.stop());
+    } catch {
+      // ignore
+    }
+    extAudioStreamRef.current = null;
+    try { extAudioSourceRef.current?.disconnect(); } catch { /* ignore */ }
+    try { extAudioGainRef.current?.disconnect(); } catch { /* ignore */ }
+    try { extAudioDelayRef.current?.disconnect(); } catch { /* ignore */ }
+    try { extAudioSplitterRef.current?.disconnect(); } catch { /* ignore */ }
+    extAudioSourceRef.current = null;
+    extAudioGainRef.current = null;
+    extAudioDelayRef.current = null;
+    extAudioSplitterRef.current = null;
+    extAudioAnalyserLRef.current = null;
+    extAudioAnalyserRRef.current = null;
+    setExtAudioLive(false);
+    setExtAudioSourceLabel("");
+    setExtAudioSourceKind(null);
+    setExtAudioPeakL(0);
+    setExtAudioPeakR(0);
+    setExtAudioPeakDb(-60);
+  }, []);
+
+  const routeExternalAudioOutput = useCallback(
+    (bypassMaster: boolean) => {
+      const delay = extAudioDelayRef.current;
+      const busSum = masterBusSumRef.current;
+      const dest = mixDestRef.current;
+      const master = masterGainRef.current;
+      if (!delay || !dest || !master) return;
+      try { delay.disconnect(); } catch { /* ignore */ }
+      if (extAudioSplitterRef.current) {
+        delay.connect(extAudioSplitterRef.current);
+      }
+      if (bypassMaster) {
+        // Direct 48 kHz clean stereo straight into the final post-sum broadcast bus
+        // (skips voice HPF & compressor, still metered by Program Master L/R output meter!)
+        delay.connect(busSum || dest);
+      } else {
+        delay.connect(master);
+      }
+    },
+    []
+  );
+
+  const attachExternalAudioStream = useCallback(
+    async (stream: MediaStream, label: string, kind: "device" | "system") => {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = audioCtxRef.current ?? new AC({ sampleRate: 48000 });
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") {
+        await Promise.race([ctx.resume(), new Promise<void>(resolve => setTimeout(resolve, 1000))]);
+      }
+      ensureBroadcastBus(ctx);
+
+      const source = ctx.createMediaStreamSource(stream);
+      const gain = ctx.createGain();
+      gain.gain.value = extAudioMuted ? 0 : extAudioGain;
+      const delay = ctx.createDelay(0.5);
+      delay.delayTime.value = Math.max(0, Math.min(0.5, extAudioDelayMs / 1000));
+      const splitter = ctx.createChannelSplitter(2);
+      const analyserL = ctx.createAnalyser();
+      const analyserR = ctx.createAnalyser();
+      analyserL.fftSize = 256;
+      analyserR.fftSize = 256;
+
+      source.connect(gain);
+      gain.connect(delay);
+      splitter.connect(analyserL, 0);
+      splitter.connect(analyserR, 1);
+
+      extAudioStreamRef.current = stream;
+      extAudioSourceRef.current = source;
+      extAudioGainRef.current = gain;
+      extAudioDelayRef.current = delay;
+      extAudioSplitterRef.current = splitter;
+      extAudioAnalyserLRef.current = analyserL;
+      extAudioAnalyserRRef.current = analyserR;
+
+      routeExternalAudioOutput(extAudioBypassMaster);
+
+      const track = stream.getAudioTracks()[0];
+      if (track) {
+        track.onended = () => {
+          disconnectExternalAudio();
+          setStatus("External console / app audio feed disconnected.");
+        };
+      }
+
+      setExtAudioLive(true);
+      setExtAudioSourceLabel(label);
+      setExtAudioSourceKind(kind);
+      setStatus(
+        `LIVE STREAM AUDIO CONNECTED: ${label} · 48 kHz Stereo${extAudioBypassMaster ? " (Clean Bypass)" : " (Master Bus)"}.`
+      );
+    },
+    [
+      disconnectExternalAudio,
+      ensureBroadcastBus,
+      extAudioBypassMaster,
+      extAudioDelayMs,
+      extAudioGain,
+      extAudioMuted,
+      routeExternalAudioOutput
+    ]
+  );
+
+  async function toggleExternalAudioDevice() {
+    if (extAudioLive) {
+      disconnectExternalAudio();
+      setStatus("External audio feed stopped.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus("Audio capture API unavailable in this browser context.");
+      return;
+    }
+    try {
+      const constraints: MediaTrackConstraints = {
+        ...(extAudioDeviceId ? { deviceId: { exact: extAudioDeviceId } } : {}),
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: { ideal: 2 },
+        sampleRate: { ideal: 48000 },
+        sampleSize: { ideal: 24 }
+      };
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
+      } catch {
+        // Fallback if a driver rejects sampleSize/sampleRate ideal constraints
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: extAudioDeviceId
+            ? { deviceId: { exact: extAudioDeviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+            : { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: false
+        });
+      }
+      const trackLabel =
+        stream.getAudioTracks()[0]?.label ||
+        audioDevices.find(d => d.deviceId === extAudioDeviceId)?.label ||
+        "External Mixer / DAW";
+      await attachExternalAudioStream(stream, trackLabel, "device");
+      await scanDevices(false);
+    } catch (err) {
+      setStatus(
+        `External audio error: ${err instanceof Error ? err.message : "Could not open mixer / DAW audio input."}`
+      );
+    }
+  }
+
+  async function captureSystemOrAppAudio() {
+    if (extAudioLive && extAudioSourceKind === "system") {
+      disconnectExternalAudio();
+      setStatus("System / app audio capture stopped.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setStatus("System / app audio capture is not supported in this browser. Use a Chrome/Edge browser or DRIX Desktop.");
+      return;
+    }
+    try {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: { ideal: 2 },
+          sampleRate: { ideal: 48000 }
+        }
+      });
+      const audioTracks = displayStream.getAudioTracks();
+      // Drop video tracks immediately — we only need the pure stereo audio stream!
+      displayStream.getVideoTracks().forEach(t => t.stop());
+      if (audioTracks.length === 0) {
+        setStatus("No audio track was shared. Re-click Capture App Audio and turn ON 'Share system audio' / 'Share tab audio'.");
+        return;
+      }
+      if (extAudioLive) disconnectExternalAudio();
+      const audioOnlyStream = new MediaStream(audioTracks);
+      const label = audioTracks[0]?.label || "System / App Audio (REAPER / DAW)";
+      await attachExternalAudioStream(audioOnlyStream, label, "system");
+    } catch {
+      setStatus("App / system audio capture canceled.");
+    }
+  }
+
   useEffect(() => {
-    auxChannels.forEach((channel, index) => {
-      if (auxGainRefs.current[index]) auxGainRefs.current[index]!.gain.value = channel.muted ? 0 : channel.gain;
-      if (auxPanRefs.current[index]) auxPanRefs.current[index]!.pan.value = channel.pan;
-    });
-  }, [auxChannels]);
+    if (extAudioGainRef.current) {
+      extAudioGainRef.current.gain.value = extAudioMuted ? 0 : extAudioGain;
+    }
+  }, [extAudioGain, extAudioMuted]);
+
+  useEffect(() => {
+    if (extAudioDelayRef.current) {
+      extAudioDelayRef.current.delayTime.value = Math.max(0, Math.min(0.5, extAudioDelayMs / 1000));
+    }
+  }, [extAudioDelayMs]);
+
+  useEffect(() => {
+    if (extAudioLive) routeExternalAudioOutput(extAudioBypassMaster);
+  }, [extAudioBypassMaster, extAudioLive, routeExternalAudioOutput]);
 
   async function toggleMic() {
     if (micLive) {
@@ -776,6 +1671,49 @@ export function LiveStudioClient({
     if (micPanNodeRef.current) micPanNodeRef.current.pan.value = micPan;
   }, [micPan]);
 
+  const openFullscreen = useCallback((target: FullscreenTarget) => {
+    setFullscreenTarget(target);
+    fullscreenTargetRef.current = target;
+    forceDrawRef.current();
+    requestAnimationFrame(() => {
+      const el = fullscreenOverlayRef.current;
+      if (el && !document.fullscreenElement && typeof el.requestFullscreen === "function") {
+        void el.requestFullscreen().catch(() => {
+          // Graceful fixed full-viewport overlay fallback when native Fullscreen API is unavailable
+        });
+      }
+      forceDrawRef.current();
+    });
+  }, []);
+
+  const closeFullscreen = useCallback(() => {
+    setFullscreenTarget(null);
+    fullscreenTargetRef.current = null;
+    if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+      void document.exitFullscreen().catch(() => { });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        setFullscreenTarget(null);
+        fullscreenTargetRef.current = null;
+      }
+    };
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && fullscreenTargetRef.current) {
+        closeFullscreen();
+      }
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [closeFullscreen]);
+
   const switchScene = useCallback(
     (next: SceneMode, overrideTransition?: TransitionType) => {
       const mode = overrideTransition ?? transition;
@@ -798,7 +1736,10 @@ export function LiveStudioClient({
       } else {
         wipeSnapshotRef.current = null;
       }
+      sceneRef.current = next;
       setScene(next);
+      // Paint immediately so scene switches hit the broadcast encoder on the very next frame
+      forceDrawRef.current();
     },
     [transition]
   );
@@ -807,7 +1748,9 @@ export function LiveStudioClient({
     (overrideTransition?: TransitionType) => {
       const prevPgm = scene;
       switchScene(previewScene, overrideTransition);
+      previewSceneRef.current = prevPgm;
       setPreviewScene(prevPgm);
+      forceDrawRef.current();
     },
     [previewScene, scene, switchScene]
   );
@@ -820,6 +1763,7 @@ export function LiveStudioClient({
       setStatus("Unable to save scenes in this browser. Check available local storage.");
     }
 
+    if (liveScenePresetsCloudMissingRef.current) return;
     void (async () => {
       try {
         const supabase = createClient();
@@ -832,7 +1776,13 @@ export function LiveStudioClient({
         }));
         if (rows.length) {
           const { error } = await supabase.from("live_scene_presets").upsert(rows, { onConflict: "id" });
-          if (error) throw error;
+          if (error) {
+            if (error.code === "PGRST205" || error.code === "42P01" || /not find the table|does not exist/i.test(error.message)) {
+              liveScenePresetsCloudMissingRef.current = true;
+              return;
+            }
+            throw error;
+          }
         }
       } catch (error) {
         setStatus(`Scene saved locally; cloud sync unavailable: ${error instanceof Error ? error.message : "DRIX STUDIO Cloud error"}`);
@@ -849,7 +1799,7 @@ export function LiveStudioClient({
       try {
         const cached = window.localStorage.getItem("drix-live-scene-presets");
         if (cached) localPresets = JSON.parse(cached) as ScenePreset[];
-      } catch {}
+      } catch { }
 
       try {
         const supabase = createClient();
@@ -859,7 +1809,14 @@ export function LiveStudioClient({
           .select("id,preset")
           .eq("owner_id", userId)
           .order("updated_at", { ascending: true });
-        if (error) throw error;
+        if (error) {
+          if (error.code === "PGRST205" || error.code === "42P01" || /not find the table|does not exist/i.test(error.message)) {
+            liveScenePresetsCloudMissingRef.current = true;
+            if (active && localPresets.length) setScenePresets(localPresets);
+            return;
+          }
+          throw error;
+        }
         if (!active) return;
         const cloudPresets = (data ?? []).map(row => row.preset as ScenePreset);
         if (cloudPresets.length) {
@@ -887,7 +1844,7 @@ export function LiveStudioClient({
               setScenePresets(current => {
                 const without = current.filter(item => item.id !== row.preset?.id);
                 const next = [...without, row.preset as ScenePreset];
-                try { window.localStorage.setItem("drix-live-scene-presets", JSON.stringify(next)); } catch {}
+                try { window.localStorage.setItem("drix-live-scene-presets", JSON.stringify(next)); } catch { }
                 return next;
               });
             }
@@ -949,6 +1906,10 @@ export function LiveStudioClient({
     const next = scenePresets.filter(item => item.id !== deletedId);
     persistScenePresets(next);
     setSelectedScenePresetId("");
+    if (liveScenePresetsCloudMissingRef.current) {
+      setStatus("Scene preset removed locally.");
+      return;
+    }
     try {
       const supabase = createClient();
       const { error } = await supabase.from("live_scene_presets").delete().eq("id", deletedId).eq("owner_id", userId);
@@ -959,14 +1920,14 @@ export function LiveStudioClient({
     }
   }
 
-  // DRIX Switcher Hotkeys: 1-8 switch scenes, Shift+1-8 queue Preview, Space = Take Preview -> Program
+  // DRIX Switcher Hotkeys: 1-9 switch scenes, Shift+1-9 queue Preview, Space = Take Preview -> Program
   useEffect(() => {
-    const order: SceneMode[] = ["cam1", "cam2", "cam3", "cam4", "net", "split2", "quad4", "screen_pip"];
+    const order: SceneMode[] = ["cam1", "cam2", "cam3", "cam4", "cam5", "cam6", "split2", "quad4", "slate"];
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       const num = Number(e.key);
-      if (num >= 1 && num <= 8) {
+      if (num >= 1 && num <= 9) {
         const target = order[num - 1];
         if (e.shiftKey) setPreviewScene(target);
         else switchScene(target);
@@ -979,12 +1940,390 @@ export function LiveStudioClient({
     return () => window.removeEventListener("keydown", onKey);
   }, [switchScene, takePreviewToProgram]);
 
+  // Mobile Live Remote sync (HTTP polling + BroadcastChannel — ALL live switching & sound controls live on /live/remote)
+  const applyRemoteCommand = useCallback(
+    (cmd: {
+      action: string;
+      scene?: SceneMode;
+      transition?: TransitionType;
+      durationMs?: number;
+      ftbActive?: boolean;
+      muted?: boolean;
+      channel?: "master" | "mic" | "ext" | "media";
+      value?: number;
+      mediaId?: string;
+    }) => {
+      if (cmd.action === "cut" && cmd.scene) {
+        switchScene(cmd.scene, cmd.transition);
+      } else if (cmd.action === "preview" && cmd.scene) {
+        previewSceneRef.current = cmd.scene;
+        setPreviewScene(cmd.scene);
+        forceDrawRef.current();
+      } else if (cmd.action === "take") {
+        takePreviewToProgram(cmd.transition);
+      } else if (cmd.action === "ftb") {
+        const nextFtb = typeof cmd.ftbActive === "boolean" ? cmd.ftbActive : !ftbActiveRef.current;
+        ftbActiveRef.current = nextFtb;
+        setFtbActive(nextFtb);
+        forceDrawRef.current();
+      } else if (cmd.action === "ftb-mute-audio") {
+        setFtbMuteAudio(prev => (typeof cmd.muted === "boolean" ? cmd.muted : !prev));
+      } else if (cmd.action === "transition" && cmd.transition) {
+        setTransition(cmd.transition);
+      } else if (cmd.action === "duration" && typeof cmd.durationMs === "number") {
+        setTransitionDurationMs(Math.max(100, Math.min(2000, cmd.durationMs)));
+      } else if (cmd.action === "mute-mic") {
+        setMicMuted(prev => (typeof cmd.muted === "boolean" ? cmd.muted : !prev));
+      } else if (cmd.action === "mute-master") {
+        setMasterMuted(prev => (typeof cmd.muted === "boolean" ? cmd.muted : !prev));
+      } else if (cmd.action === "mute-ext") {
+        setExtAudioMuted(prev => (typeof cmd.muted === "boolean" ? cmd.muted : !prev));
+      } else if (cmd.action === "mute-media") {
+        setMediaMuted(prev => (typeof cmd.muted === "boolean" ? cmd.muted : !prev));
+      } else if (cmd.action === "mute-all") {
+        const next = typeof cmd.muted === "boolean" ? cmd.muted : true;
+        setMasterMuted(next);
+        setMicMuted(next);
+        setExtAudioMuted(next);
+        setMediaMuted(next);
+      } else if (cmd.action === "set-gain" && cmd.channel && typeof cmd.value === "number") {
+        const v = Math.max(0, Math.min(2, cmd.value));
+        if (cmd.channel === "master") setMasterGain(v);
+        else if (cmd.channel === "mic") setMicGain(v);
+        else if (cmd.channel === "ext") setExtAudioGain(v);
+        else if (cmd.channel === "media") setMediaVolume(v);
+      } else if ((cmd.action === "media-live" || cmd.action === "media-preview") && cmd.mediaId) {
+        const found = mediaLibraryRef.current.find(m => m.id === cmd.mediaId);
+        if (found) {
+          triggerMediaItem(found, cmd.action === "media-live" ? "program" : "preview");
+        }
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [switchScene, takePreviewToProgram]
+  );
+
+  useEffect(() => {
+    if (!remoteCode || !remoteSecret) return;
+    let active = true;
+    const sync = async () => {
+      try {
+        const currentMedia = activeMediaIdRef.current
+          ? mediaLibraryRef.current.find(m => m.id === activeMediaIdRef.current)
+          : null;
+        const res = await fetch("/api/live/remote", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            role: "host",
+            code: remoteCode,
+            hostSecret: remoteSecret,
+            state: {
+              scene: sceneRef.current,
+              previewScene: previewSceneRef.current,
+              transition,
+              transitionDurationMs,
+              ftbActive: ftbActiveRef.current,
+              ftbMuteAudio,
+              isLive: rtmpOutputLiveRef.current,
+              isRecording: recordingRef.current,
+              micMuted,
+              micGain,
+              micPeak: peakLevel,
+              masterMuted,
+              masterGain,
+              masterPeakL: masterOutPeakL,
+              masterPeakR: masterOutPeakR,
+              masterClip: masterOutClip,
+              extAudioMuted,
+              extAudioGain,
+              extAudioPeakL,
+              extAudioPeakR,
+              extAudioLive,
+              extAudioLabel: extAudioSourceLabel,
+              mediaMuted,
+              mediaVolume,
+              activeMediaId: activeMediaIdRef.current,
+              activeMediaName: currentMedia?.name || "",
+              mediaItems: mediaLibraryRef.current.map(m => ({ id: m.id, name: m.name, kind: m.kind })),
+              visibleCamCount,
+              title: streamTitleForRemote,
+              slateMode: slateModeRef.current,
+              camLive
+            }
+          })
+        });
+        if (!active || !res.ok) return;
+        const json = (await res.json()) as {
+          ok?: boolean;
+          mobileConnected?: boolean;
+          commands?: Array<{
+            action: string;
+            scene?: SceneMode;
+            transition?: TransitionType;
+            durationMs?: number;
+            ftbActive?: boolean;
+            muted?: boolean;
+            channel?: "master" | "mic" | "ext" | "media";
+            value?: number;
+            mediaId?: string;
+          }>;
+        };
+        if (json.ok) {
+          setRemoteMobileConnected(Boolean(json.mobileConnected));
+          if (Array.isArray(json.commands)) {
+            json.commands.forEach(cmd => applyRemoteCommand(cmd));
+          }
+        }
+      } catch {
+        // ignore transient network glitches
+      }
+    };
+    void sync();
+    const timer = setInterval(() => void sync(), 500);
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        bc = new BroadcastChannel("drix-live-remote");
+        bc.onmessage = ev => {
+          const data = ev.data as {
+            type?: string;
+            code?: string;
+            action?: string;
+            scene?: SceneMode;
+            transition?: TransitionType;
+            durationMs?: number;
+            ftbActive?: boolean;
+            muted?: boolean;
+            channel?: "master" | "mic" | "ext" | "media";
+            value?: number;
+            mediaId?: string;
+          };
+          if (data?.type === "drix-remote-cmd" && data.code === remoteCode && data.action) {
+            applyRemoteCommand(data as {
+              action: string;
+              scene?: SceneMode;
+              transition?: TransitionType;
+              durationMs?: number;
+              ftbActive?: boolean;
+              muted?: boolean;
+              channel?: "master" | "mic" | "ext" | "media";
+              value?: number;
+              mediaId?: string;
+            });
+          }
+        };
+      }
+    } catch {
+      bc = null;
+    }
+    return () => {
+      active = false;
+      clearInterval(timer);
+      bc?.close();
+    };
+  }, [
+    applyRemoteCommand,
+    camLive,
+    extAudioGain,
+    extAudioLive,
+    extAudioMuted,
+    extAudioPeakL,
+    extAudioPeakR,
+    extAudioSourceLabel,
+    ftbMuteAudio,
+    masterGain,
+    masterMuted,
+    masterOutClip,
+    masterOutPeakL,
+    masterOutPeakR,
+    mediaMuted,
+    mediaVolume,
+    micGain,
+    micMuted,
+    peakLevel,
+    remoteCode,
+    remoteSecret,
+    streamTitleForRemote,
+    transition,
+    transitionDurationMs,
+    visibleCamCount
+  ]);
+
+  async function openMobileRemote() {
+    setShowRemoteModal(true);
+    if (remoteCode && remoteSecret) return;
+    try {
+      const res = await fetch("/api/live/remote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          state: {
+            scene: sceneRef.current,
+            previewScene: previewSceneRef.current,
+            transition,
+            transitionDurationMs,
+            ftbActive: ftbActiveRef.current,
+            isLive: rtmpOutputLiveRef.current,
+            isRecording: recordingRef.current,
+            title: streamTitleForRemote,
+            slateMode: slateModeRef.current,
+            camLive
+          }
+        })
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        code?: string;
+        hostSecret?: string;
+        url?: string;
+        originUrl?: string;
+        error?: string;
+      };
+      if (res.ok && json.ok && json.code && json.hostSecret) {
+        setRemoteCode(json.code);
+        setRemoteSecret(json.hostSecret);
+        setRemoteUrl(json.url || json.originUrl || "");
+        setRemoteOriginUrl(json.originUrl || json.url || "");
+        setStatus(`Mobile Remote ready — pairing code ${json.code}`);
+      } else {
+        setStatus(json.error || "Could not create Mobile Remote session.");
+      }
+    } catch {
+      setStatus("Could not reach Mobile Remote service.");
+    }
+  }
+
+  function handleSlateFileUpload(file: File | null) {
+    if (!file) return;
+    if (file.type.startsWith("image/")) {
+      const url = URL.createObjectURL(file);
+      if (slateImageUrl) URL.revokeObjectURL(slateImageUrl);
+      setSlateImageUrl(url);
+      setSlateMode("image");
+      setSlateMediaName(file.name);
+      setStatus(`Loaded slate image: ${file.name}. Switch to 9 · SLATE to show it live.`);
+    } else if (file.type.startsWith("video/")) {
+      const url = URL.createObjectURL(file);
+      if (slateVideoUrl) URL.revokeObjectURL(slateVideoUrl);
+      setSlateVideoUrl(url);
+      setSlateMode("video");
+      setSlateMediaName(file.name);
+      setStatus(`Loaded looping video clip: ${file.name}. Switch to 9 · SLATE to play it live.`);
+    } else {
+      setStatus("Choose an image (JPG/PNG/WebP) or video clip (MP4/WebM) for the Slate source.");
+    }
+  }
+
   // 1280×720 30fps Program Compositor + Live Audio Waveform Monitor
   useEffect(() => {
     let raf = 0;
+    let lastDrawAt = 0;
+    let lastFrameTs = performance.now();
+    let lastPeakSent = -1;
+    let lastDbSent = -999;
+    let lastClipSent = false;
+    let lastExtLSent = -1;
+    let lastExtRSent = -1;
+    let lastExtDbSent = -999;
+    let lastMasterLSent = -1;
+    let lastMasterRSent = -1;
+    let lastMasterDbSent = -999;
+    let lastMasterClipSent = false;
     const waveData = new Uint8Array(256);
-    const auxWaveData = [new Uint8Array(256), new Uint8Array(256), new Uint8Array(256)];
+    const extDataL = new Uint8Array(256);
+    const extDataR = new Uint8Array(256);
+    const masterDataL = new Uint8Array(256);
+    const masterDataR = new Uint8Array(256);
     let meterFrame = 0;
+
+    const getCamSlotDrawable = (slotIdx: CamSlotIndex): HTMLVideoElement | HTMLImageElement | null => {
+      const assigned = webCamSlotRef.current[slotIdx];
+      if (assigned) {
+        if (assigned.capturedLive && webCamVideoRefs.current[assigned.id]) {
+          return webCamVideoRefs.current[assigned.id];
+        }
+        if (assigned.kind === "mjpeg" && webCamImgRefs.current[assigned.id]) {
+          return webCamImgRefs.current[assigned.id];
+        }
+        if ((assigned.kind === "hls" || assigned.kind === "http-video") && webCamVideoRefs.current[assigned.id]) {
+          return webCamVideoRefs.current[assigned.id];
+        }
+      }
+      return camVideoRefs.current[slotIdx];
+    };
+
+    const drawSlate = (g: CanvasRenderingContext2D, w: number, h: number, nowMs: number) => {
+      const mode = slateModeRef.current;
+      const activeId = activeMediaIdRef.current;
+      const activeMedia = activeId ? mediaLibraryRef.current.find(m => m.id === activeId) : null;
+      if (activeMedia && mode === activeMedia.kind) {
+        if (activeMedia.kind === "image" && mediaItemImgRefs.current[activeMedia.id]) {
+          drawFit(g, mediaItemImgRefs.current[activeMedia.id], 0, 0, w, h, activeMedia.name.toUpperCase());
+          return;
+        }
+        if (activeMedia.kind === "video" && mediaItemVideoRefs.current[activeMedia.id]) {
+          drawFit(g, mediaItemVideoRefs.current[activeMedia.id], 0, 0, w, h, activeMedia.name.toUpperCase());
+          return;
+        }
+      }
+      if (mode === "image" && slateImgRef.current) {
+        drawFit(g, slateImgRef.current, 0, 0, w, h, "SLATE IMAGE");
+        return;
+      }
+      if (mode === "video" && slateVideoRef.current) {
+        drawFit(g, slateVideoRef.current, 0, 0, w, h, "SLATE VIDEO");
+        return;
+      }
+      const preset =
+        mode === "brb" || mode === "ending" || mode === "starting"
+          ? SLATE_PRESET_COPY[mode]
+          : SLATE_PRESET_COPY.starting;
+      const grad = g.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, "#05070b");
+      grad.addColorStop(0.5, "#0e121a");
+      grad.addColorStop(1, "#050507");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+
+      // Subtle animated broadcast signal bars
+      const pulse = 0.55 + 0.45 * Math.sin(nowMs / 750);
+      g.fillStyle = preset.accent;
+      g.globalAlpha = 0.85 * pulse;
+      g.fillRect(0, 0, w, Math.max(4, h * 0.008));
+      g.fillRect(0, h - Math.max(4, h * 0.008), w, Math.max(4, h * 0.008));
+      g.globalAlpha = 1;
+
+      g.textAlign = "center";
+      g.fillStyle = "rgba(255,255,255,0.65)";
+      g.font = `700 ${Math.max(12, Math.round(h * 0.032))}px monospace`;
+      g.fillText("DRIX STUDIO · LIVE BROADCAST", w / 2, h * 0.31);
+
+      g.fillStyle = "#ffffff";
+      g.font = `800 ${Math.max(24, Math.round(h * 0.095))}px Inter, sans-serif`;
+      g.fillText(slateTitleRef.current || preset.title, w / 2, h * 0.48, w * 0.88);
+
+      g.fillStyle = "#b8c2d0";
+      g.font = `400 ${Math.max(14, Math.round(h * 0.042))}px Inter, sans-serif`;
+      g.fillText(slateSubtitleRef.current || preset.subtitle, w / 2, h * 0.58, w * 0.84);
+
+      if (mode === "starting" && slateCountdownSecRef.current > 0) {
+        const secs = slateCountdownSecRef.current;
+        const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+        const ss = String(secs % 60).padStart(2, "0");
+        const boxW = Math.round(w * 0.24);
+        const boxH = Math.round(h * 0.14);
+        g.fillStyle = "rgba(0,0,0,0.55)";
+        g.strokeStyle = preset.accent;
+        g.lineWidth = Math.max(2, w / 480);
+        g.fillRect((w - boxW) / 2, h * 0.65, boxW, boxH);
+        g.strokeRect((w - boxW) / 2, h * 0.65, boxW, boxH);
+        g.fillStyle = "#ffffff";
+        g.font = `700 ${Math.max(22, Math.round(h * 0.082))}px monospace`;
+        g.fillText(`${mm}:${ss}`, w / 2, h * 0.65 + boxH * 0.7);
+      }
+      g.textAlign = "left";
+    };
 
     const drawFit = (
       g: CanvasRenderingContext2D,
@@ -1011,7 +2350,7 @@ export function LiveStudioClient({
         const dh = sh * scale;
         g.save();
         g.imageSmoothingEnabled = true;
-        g.imageSmoothingQuality = "high";
+        g.imageSmoothingQuality = "medium";
         g.beginPath();
         g.rect(x, y, w, h);
         g.clip();
@@ -1026,7 +2365,14 @@ export function LiveStudioClient({
       }
     };
 
-    const loop = () => {
+    const drawFrame = () => {
+      const now = performance.now();
+      // Cap canvas compositing to ~30fps so high-refresh monitors (120/144Hz) don't starve MediaRecorder or freeze the UI.
+      if (lastDrawAt > 0 && now - lastDrawAt < 30) return;
+      const dtMs = Math.max(16, Math.min(200, now - lastFrameTs));
+      lastFrameTs = now;
+      lastDrawAt = now;
+      const step = dtMs / Math.max(100, transitionDurationMsRef.current);
       const canvas = programCanvasRef.current;
       if (canvas) {
         const g = canvas.getContext("2d");
@@ -1034,7 +2380,7 @@ export function LiveStudioClient({
           const w = canvas.width;
           const h = canvas.height;
           if (fadeAlphaRef.current < 1) {
-            fadeAlphaRef.current = Math.min(1, fadeAlphaRef.current + 0.08);
+            fadeAlphaRef.current = Math.min(1, fadeAlphaRef.current + step);
           }
           g.globalAlpha = fadeAlphaRef.current;
 
@@ -1046,19 +2392,22 @@ export function LiveStudioClient({
                 ? netVideoRef.current
                 : null;
 
-          if (cur === "cam1") drawFit(g, camVideoRefs.current[0], 0, 0, w, h, "CAM 1");
-          else if (cur === "cam2") drawFit(g, camVideoRefs.current[1], 0, 0, w, h, "CAM 2");
-          else if (cur === "cam3") drawFit(g, camVideoRefs.current[2], 0, 0, w, h, "CAM 3");
-          else if (cur === "cam4") drawFit(g, camVideoRefs.current[3], 0, 0, w, h, "CAM 4");
+          if (cur === "cam1") drawFit(g, getCamSlotDrawable(0), 0, 0, w, h, webCamSlotRef.current[0]?.name || "CAM 1");
+          else if (cur === "cam2") drawFit(g, getCamSlotDrawable(1), 0, 0, w, h, webCamSlotRef.current[1]?.name || "CAM 2");
+          else if (cur === "cam3") drawFit(g, getCamSlotDrawable(2), 0, 0, w, h, webCamSlotRef.current[2]?.name || "CAM 3");
+          else if (cur === "cam4") drawFit(g, getCamSlotDrawable(3), 0, 0, w, h, webCamSlotRef.current[3]?.name || "CAM 4");
+          else if (cur === "cam5") drawFit(g, getCamSlotDrawable(4), 0, 0, w, h, webCamSlotRef.current[4]?.name || "CAM 5");
+          else if (cur === "cam6") drawFit(g, getCamSlotDrawable(5), 0, 0, w, h, webCamSlotRef.current[5]?.name || "CAM 6");
           else if (cur === "net") drawFit(g, netSrc, 0, 0, w, h, "NETWORK / IP CAM");
+          else if (cur === "slate") drawSlate(g, w, h, now);
           else if (cur === "split2") {
-            drawFit(g, camVideoRefs.current[0], 0, 0, w / 2 - 2, h, "CAM 1");
-            drawFit(g, camVideoRefs.current[1], w / 2 + 2, 0, w / 2 - 2, h, "CAM 2");
+            drawFit(g, getCamSlotDrawable(0), 0, 0, w / 2 - 2, h, "CAM 1");
+            drawFit(g, getCamSlotDrawable(1), w / 2 + 2, 0, w / 2 - 2, h, "CAM 2");
           } else if (cur === "quad4") {
-            drawFit(g, camVideoRefs.current[0], 0, 0, w / 2 - 2, h / 2 - 2, "CAM 1");
-            drawFit(g, camVideoRefs.current[1], w / 2 + 2, 0, w / 2 - 2, h / 2 - 2, "CAM 2");
-            drawFit(g, camVideoRefs.current[2], 0, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 3");
-            drawFit(g, camVideoRefs.current[3] ?? netSrc, w / 2 + 2, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 4");
+            drawFit(g, getCamSlotDrawable(0), 0, 0, w / 2 - 2, h / 2 - 2, "CAM 1");
+            drawFit(g, getCamSlotDrawable(1), w / 2 + 2, 0, w / 2 - 2, h / 2 - 2, "CAM 2");
+            drawFit(g, getCamSlotDrawable(2), 0, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 3");
+            drawFit(g, getCamSlotDrawable(3) ?? netSrc, w / 2 + 2, h / 2 + 2, w / 2 - 2, h / 2 - 2, "CAM 4");
           } else if (cur === "screen_pip") {
             drawFit(g, screenVideoRef.current, 0, 0, w, h, "SCREEN");
             const pw = w * 0.265625;
@@ -1066,14 +2415,14 @@ export function LiveStudioClient({
             const margin = w * 0.01875;
             g.strokeStyle = "#f2f2f2";
             g.lineWidth = Math.max(2, w / 640);
-            drawFit(g, camVideoRefs.current[0], w - pw - margin, h - ph - margin, pw, ph, "CAM 1");
+            drawFit(g, getCamSlotDrawable(0), w - pw - margin, h - ph - margin, pw, ph, "CAM 1");
             g.strokeRect(w - pw - margin, h - ph - margin, pw, ph);
           }
 
           g.globalAlpha = 1;
 
           if (wipeSnapshotRef.current && wipeProgressRef.current < 1) {
-            wipeProgressRef.current = Math.min(1, wipeProgressRef.current + 0.055);
+            wipeProgressRef.current = Math.min(1, wipeProgressRef.current + step);
             const outgoingWidth = Math.round(w * (1 - wipeProgressRef.current));
             if (outgoingWidth > 0) {
               g.save();
@@ -1103,6 +2452,19 @@ export function LiveStudioClient({
             g.font = "400 17px Inter, sans-serif";
             g.fillText(lowerThirdSubRef.current, 64, h - 58);
           }
+
+          // Smooth Fade-to-Black (FTB) emergency curtain over final Program output
+          const ftbTarget = ftbActiveRef.current ? 1 : 0;
+          if (ftbAlphaRef.current !== ftbTarget) {
+            ftbAlphaRef.current =
+              ftbTarget === 1
+                ? Math.min(1, ftbAlphaRef.current + step)
+                : Math.max(0, ftbAlphaRef.current - step);
+          }
+          if (ftbAlphaRef.current > 0) {
+            g.fillStyle = `rgba(0,0,0,${ftbAlphaRef.current.toFixed(3)})`;
+            g.fillRect(0, 0, w, h);
+          }
         }
       }
 
@@ -1120,24 +2482,27 @@ export function LiveStudioClient({
               : netModeRef.current === "video"
                 ? netVideoRef.current
                 : null;
-          if (cur === "cam1") drawFit(pg, camVideoRefs.current[0], 0, 0, pw, ph, "CAM 1");
-          else if (cur === "cam2") drawFit(pg, camVideoRefs.current[1], 0, 0, pw, ph, "CAM 2");
-          else if (cur === "cam3") drawFit(pg, camVideoRefs.current[2], 0, 0, pw, ph, "CAM 3");
-          else if (cur === "cam4") drawFit(pg, camVideoRefs.current[3], 0, 0, pw, ph, "CAM 4");
+          if (cur === "cam1") drawFit(pg, getCamSlotDrawable(0), 0, 0, pw, ph, webCamSlotRef.current[0]?.name || "CAM 1");
+          else if (cur === "cam2") drawFit(pg, getCamSlotDrawable(1), 0, 0, pw, ph, webCamSlotRef.current[1]?.name || "CAM 2");
+          else if (cur === "cam3") drawFit(pg, getCamSlotDrawable(2), 0, 0, pw, ph, webCamSlotRef.current[2]?.name || "CAM 3");
+          else if (cur === "cam4") drawFit(pg, getCamSlotDrawable(3), 0, 0, pw, ph, webCamSlotRef.current[3]?.name || "CAM 4");
+          else if (cur === "cam5") drawFit(pg, getCamSlotDrawable(4), 0, 0, pw, ph, webCamSlotRef.current[4]?.name || "CAM 5");
+          else if (cur === "cam6") drawFit(pg, getCamSlotDrawable(5), 0, 0, pw, ph, webCamSlotRef.current[5]?.name || "CAM 6");
           else if (cur === "net") drawFit(pg, netSrc, 0, 0, pw, ph, "NETWORK / IP CAM");
+          else if (cur === "slate") drawSlate(pg, pw, ph, now);
           else if (cur === "split2") {
-            drawFit(pg, camVideoRefs.current[0], 0, 0, pw / 2 - 2, ph, "CAM 1");
-            drawFit(pg, camVideoRefs.current[1], pw / 2 + 2, 0, pw / 2 - 2, ph, "CAM 2");
+            drawFit(pg, getCamSlotDrawable(0), 0, 0, pw / 2 - 2, ph, "CAM 1");
+            drawFit(pg, getCamSlotDrawable(1), pw / 2 + 2, 0, pw / 2 - 2, ph, "CAM 2");
           } else if (cur === "quad4") {
-            drawFit(pg, camVideoRefs.current[0], 0, 0, pw / 2 - 2, ph / 2 - 2, "CAM 1");
-            drawFit(pg, camVideoRefs.current[1], pw / 2 + 2, 0, pw / 2 - 2, ph / 2 - 2, "CAM 2");
-            drawFit(pg, camVideoRefs.current[2], 0, ph / 2 + 2, pw / 2 - 2, ph / 2 - 2, "CAM 3");
-            drawFit(pg, camVideoRefs.current[3] ?? netSrc, pw / 2 + 2, ph / 2 + 2, pw / 2 - 2, ph / 2 - 2, "CAM 4");
+            drawFit(pg, getCamSlotDrawable(0), 0, 0, pw / 2 - 2, ph / 2 - 2, "CAM 1");
+            drawFit(pg, getCamSlotDrawable(1), pw / 2 + 2, 0, pw / 2 - 2, ph / 2 - 2, "CAM 2");
+            drawFit(pg, getCamSlotDrawable(2), 0, ph / 2 + 2, pw / 2 - 2, ph / 2 - 2, "CAM 3");
+            drawFit(pg, getCamSlotDrawable(3) ?? netSrc, pw / 2 + 2, ph / 2 + 2, pw / 2 - 2, ph / 2 - 2, "CAM 4");
           } else if (cur === "screen_pip") {
             drawFit(pg, screenVideoRef.current, 0, 0, pw, ph, "SCREEN");
             const pipW = 170;
             const pipH = 96;
-            drawFit(pg, camVideoRefs.current[0], pw - pipW - 12, ph - pipH - 12, pipW, pipH, "CAM 1");
+            drawFit(pg, getCamSlotDrawable(0), pw - pipW - 12, ph - pipH - 12, pipW, pipH, "CAM 1");
             pg.strokeStyle = "#f2f2f2";
             pg.lineWidth = 2;
             pg.strokeRect(pw - pipW - 12, ph - pipH - 12, pipW, pipH);
@@ -1165,10 +2530,98 @@ export function LiveStudioClient({
       multiviewCanvasRefs.current.forEach((monitor, index) => {
         if (!monitor) return;
         const monitorContext = monitor.getContext("2d");
-        if (monitorContext) drawFit(monitorContext, camVideoRefs.current[index], 0, 0, monitor.width, monitor.height, `CAM ${index + 1}`);
+        if (monitorContext) {
+          drawFit(
+            monitorContext,
+            getCamSlotDrawable(index as CamSlotIndex),
+            0,
+            0,
+            monitor.width,
+            monitor.height,
+            webCamSlotRef.current[index]?.name || `CAM ${index + 1}`
+          );
+        }
       });
 
-      // Live audio waveform & peak monitor
+      // Flexible Fullscreen Preview renderer (only runs while fullscreen overlay is open).
+      const fsTarget = fullscreenTargetRef.current;
+      if (fsTarget) {
+        const renderSceneTo = (targetCanvas: HTMLCanvasElement | null, targetScene: SceneMode, overlay: "program" | "preview" | "none") => {
+          if (!targetCanvas) return;
+          const fg = targetCanvas.getContext("2d");
+          if (!fg) return;
+          const fw = targetCanvas.width;
+          const fh = targetCanvas.height;
+          const netSrc =
+            netModeRef.current === "mjpeg"
+              ? netImgRef.current
+              : netModeRef.current === "video"
+                ? netVideoRef.current
+                : null;
+          if (targetScene === "cam1") drawFit(fg, getCamSlotDrawable(0), 0, 0, fw, fh, webCamSlotRef.current[0]?.name || "CAM 1");
+          else if (targetScene === "cam2") drawFit(fg, getCamSlotDrawable(1), 0, 0, fw, fh, webCamSlotRef.current[1]?.name || "CAM 2");
+          else if (targetScene === "cam3") drawFit(fg, getCamSlotDrawable(2), 0, 0, fw, fh, webCamSlotRef.current[2]?.name || "CAM 3");
+          else if (targetScene === "cam4") drawFit(fg, getCamSlotDrawable(3), 0, 0, fw, fh, webCamSlotRef.current[3]?.name || "CAM 4");
+          else if (targetScene === "cam5") drawFit(fg, getCamSlotDrawable(4), 0, 0, fw, fh, webCamSlotRef.current[4]?.name || "CAM 5");
+          else if (targetScene === "cam6") drawFit(fg, getCamSlotDrawable(5), 0, 0, fw, fh, webCamSlotRef.current[5]?.name || "CAM 6");
+          else if (targetScene === "net") drawFit(fg, netSrc, 0, 0, fw, fh, "NETWORK / IP CAM");
+          else if (targetScene === "slate") drawSlate(fg, fw, fh, now);
+          else if (targetScene === "split2") {
+            drawFit(fg, getCamSlotDrawable(0), 0, 0, fw / 2 - 2, fh, webCamSlotRef.current[0]?.name || "CAM 1");
+            drawFit(fg, getCamSlotDrawable(1), fw / 2 + 2, 0, fw / 2 - 2, fh, webCamSlotRef.current[1]?.name || "CAM 2");
+          } else if (targetScene === "quad4") {
+            drawFit(fg, getCamSlotDrawable(0), 0, 0, fw / 2 - 2, fh / 2 - 2, webCamSlotRef.current[0]?.name || "CAM 1");
+            drawFit(fg, getCamSlotDrawable(1), fw / 2 + 2, 0, fw / 2 - 2, fh / 2 - 2, webCamSlotRef.current[1]?.name || "CAM 2");
+            drawFit(fg, getCamSlotDrawable(2), 0, fh / 2 + 2, fw / 2 - 2, fh / 2 - 2, webCamSlotRef.current[2]?.name || "CAM 3");
+            drawFit(fg, getCamSlotDrawable(3) ?? netSrc, fw / 2 + 2, fh / 2 + 2, fw / 2 - 2, fh / 2 - 2, webCamSlotRef.current[3]?.name || "CAM 4");
+          } else if (targetScene === "screen_pip") {
+            drawFit(fg, screenVideoRef.current, 0, 0, fw, fh, "SCREEN");
+            const pw = fw * 0.265625;
+            const ph = fh * 0.266667;
+            const margin = fw * 0.01875;
+            drawFit(fg, getCamSlotDrawable(0), fw - pw - margin, fh - ph - margin, pw, ph, webCamSlotRef.current[0]?.name || "CAM 1");
+            fg.strokeStyle = "#f2f2f2";
+            fg.lineWidth = Math.max(2, fw / 640);
+            fg.strokeRect(fw - pw - margin, fh - ph - margin, pw, ph);
+          }
+          if (overlay === "program") {
+            const customOnAir = customGraphicProgramRef.current
+              ? drawLiveGraphicTemplate(fg, customGraphicProgramRef.current, fw, fh)
+              : false;
+            if (!customOnAir && programGraphicsRef.current.enabled) {
+              drawBroadcastGraphics(fg, programGraphicsRef.current, fw, fh);
+            }
+            if (ftbAlphaRef.current > 0) {
+              fg.fillStyle = `rgba(0,0,0,${ftbAlphaRef.current.toFixed(3)})`;
+              fg.fillRect(0, 0, fw, fh);
+            }
+          } else if (overlay === "preview") {
+            const customInPvw = customGraphicPreviewRef.current
+              ? drawLiveGraphicTemplate(fg, customGraphicPreviewRef.current, fw, fh)
+              : false;
+            if (!customInPvw && graphicsRef.current.enabled) {
+              drawBroadcastGraphics(fg, graphicsRef.current, fw, fh);
+            }
+          }
+        };
+
+        if (fsTarget.mode === "grid") {
+          for (const item of ALL_SCENES) {
+            const idx = CAM_SCENES.indexOf(item.id);
+            if (idx >= 0 && idx >= visibleCamCountRef.current) continue;
+            renderSceneTo(fsGridCanvasRefs.current[item.id] ?? null, item.id, "none");
+          }
+        } else if (fsTarget.mode === "program") {
+          renderSceneTo(fsSingleCanvasRef.current, sceneRef.current, "program");
+        } else if (fsTarget.mode === "preview") {
+          renderSceneTo(fsSingleCanvasRef.current, previewSceneRef.current, "preview");
+        } else {
+          renderSceneTo(fsSingleCanvasRef.current, fsTarget.scene, "none");
+        }
+      }
+
+      meterFrame++;
+      // Live audio waveform & peak monitor (React state throttled to ~10 Hz to avoid 60fps full-studio re-renders)
       if (analyserRef.current && waveCanvasRef.current) {
         analyserRef.current.getByteTimeDomainData(waveData);
         let maxDev = 0;
@@ -1176,9 +2629,23 @@ export function LiveStudioClient({
           const d = Math.abs(waveData[i] - 128) / 128;
           if (d > maxDev) maxDev = d;
         }
-        setPeakLevel(Math.min(100, Math.round(maxDev * 140)));
-        setMicPeakDb(maxDev > 0 ? Math.max(-60, 20 * Math.log10(maxDev)) : -60);
-        setClipping(maxDev > 0.94);
+        if (meterFrame % 3 === 0) {
+          const nextPeak = Math.min(100, Math.round(maxDev * 140));
+          const nextDb = maxDev > 0 ? Math.max(-60, Math.round(20 * Math.log10(maxDev) * 10) / 10) : -60;
+          const nextClip = maxDev > 0.94;
+          if (nextPeak !== lastPeakSent) {
+            lastPeakSent = nextPeak;
+            setPeakLevel(nextPeak);
+          }
+          if (nextDb !== lastDbSent) {
+            lastDbSent = nextDb;
+            setMicPeakDb(nextDb);
+          }
+          if (nextClip !== lastClipSent) {
+            lastClipSent = nextClip;
+            setClipping(nextClip);
+          }
+        }
 
         const wc = waveCanvasRef.current;
         const wg = wc.getContext("2d");
@@ -1198,26 +2665,100 @@ export function LiveStudioClient({
         }
       }
 
-      meterFrame++;
-      if (meterFrame % 6 === 0) {
-        setAuxChannels(prev => prev.map((channel, index) => {
-          const analyser = auxAnalyserRefs.current[index];
-          if (!analyser) return channel.peak === 0 ? channel : { ...channel, peak: 0 };
-          const data = auxWaveData[index];
-          analyser.getByteTimeDomainData(data);
-          let peak = 0;
-          for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128) / 128);
-          return { ...channel, peak: Math.min(100, Math.round(peak * 140)) };
-        }));
+      if (meterFrame % 3 === 0 && (extAudioAnalyserLRef.current || extAudioAnalyserRRef.current)) {
+        let maxL = 0;
+        let maxR = 0;
+        if (extAudioAnalyserLRef.current) {
+          extAudioAnalyserLRef.current.getByteTimeDomainData(extDataL);
+          for (let i = 0; i < extDataL.length; i++) {
+            const d = Math.abs(extDataL[i] - 128) / 128;
+            if (d > maxL) maxL = d;
+          }
+        }
+        if (extAudioAnalyserRRef.current) {
+          extAudioAnalyserRRef.current.getByteTimeDomainData(extDataR);
+          for (let i = 0; i < extDataR.length; i++) {
+            const d = Math.abs(extDataR[i] - 128) / 128;
+            if (d > maxR) maxR = d;
+          }
+        } else {
+          maxR = maxL;
+        }
+        const peakLPct = Math.min(100, Math.round(maxL * 140));
+        const peakRPct = Math.min(100, Math.round(maxR * 140));
+        const peakMax = Math.max(maxL, maxR);
+        const peakDb = peakMax > 0 ? Math.max(-60, Math.round(20 * Math.log10(peakMax) * 10) / 10) : -60;
+        if (peakLPct !== lastExtLSent) {
+          lastExtLSent = peakLPct;
+          setExtAudioPeakL(peakLPct);
+        }
+        if (peakRPct !== lastExtRSent) {
+          lastExtRSent = peakRPct;
+          setExtAudioPeakR(peakRPct);
+        }
+        if (peakDb !== lastExtDbSent) {
+          lastExtDbSent = peakDb;
+          setExtAudioPeakDb(peakDb);
+        }
       }
+
+      if (meterFrame % 3 === 0 && (masterOutAnalyserLRef.current || masterOutAnalyserRRef.current)) {
+        let maxL = 0;
+        let maxR = 0;
+        if (masterOutAnalyserLRef.current) {
+          masterOutAnalyserLRef.current.getByteTimeDomainData(masterDataL);
+          for (let i = 0; i < masterDataL.length; i++) {
+            const d = Math.abs(masterDataL[i] - 128) / 128;
+            if (d > maxL) maxL = d;
+          }
+        }
+        if (masterOutAnalyserRRef.current) {
+          masterOutAnalyserRRef.current.getByteTimeDomainData(masterDataR);
+          for (let i = 0; i < masterDataR.length; i++) {
+            const d = Math.abs(masterDataR[i] - 128) / 128;
+            if (d > maxR) maxR = d;
+          }
+        } else {
+          maxR = maxL;
+        }
+        const mLPct = Math.min(100, Math.round(maxL * 140));
+        const mRPct = Math.min(100, Math.round(maxR * 140));
+        const mMax = Math.max(maxL, maxR);
+        const mDb = mMax > 0 ? Math.max(-60, Math.round(20 * Math.log10(mMax) * 10) / 10) : -60;
+        const mClip = mMax >= 0.96;
+        if (mLPct !== lastMasterLSent) { lastMasterLSent = mLPct; setMasterOutPeakL(mLPct); }
+        if (mRPct !== lastMasterRSent) { lastMasterRSent = mRPct; setMasterOutPeakR(mRPct); }
+        if (mDb !== lastMasterDbSent) { lastMasterDbSent = mDb; setMasterOutDb(mDb); }
+        if (mClip !== lastMasterClipSent) { lastMasterClipSent = mClip; setMasterOutClip(mClip); }
+      }
+    };
+
+    forceDrawRef.current = () => {
+      lastDrawAt = 0;
+      drawFrame();
+    };
+
+    const loop = () => {
+      drawFrame();
       raf = requestAnimationFrame(loop);
     };
 
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    // Keep Program canvas drawing when browser throttles requestAnimationFrame in a background tab
+    // (e.g. while checking YouTube Studio / Facebook Live Producer in another tab) so MediaRecorder never stalls.
+    const bgTimer = setInterval(() => {
+      if ((rtmpOutputLiveRef.current || recordingRef.current) && performance.now() - lastDrawAt > 150) {
+        drawFrame();
+      }
+    }, 100);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(bgTimer);
+      forceDrawRef.current = () => { };
+    };
   }, []);
 
-  function toggleRecording() {
+  async function toggleRecording() {
     if (recording) {
       recorderRef.current?.stop();
       if (recTimerRef.current) clearInterval(recTimerRef.current);
@@ -1227,10 +2768,30 @@ export function LiveStudioClient({
     const canvas = programCanvasRef.current;
     if (!canvas) return;
 
+    // Always initialize/resume the broadcast audio bus before recording so local MP4/WebM
+    // captures include stereo audio even when recording starts before arming a mic.
+    try {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = audioCtxRef.current ?? new AC({ sampleRate: 48000 });
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") {
+        await Promise.race([
+          ctx.resume(),
+          new Promise<void>(resolve => setTimeout(resolve, 1000))
+        ]);
+      }
+      ensureBroadcastBus(ctx);
+    } catch {
+      // proceed with video-only if audio context is unavailable
+    }
+
     const stream = canvas.captureStream(recFps);
     if (mixDestRef.current) {
       for (const track of mixDestRef.current.stream.getAudioTracks()) {
-        stream.addTrack(track);
+        // Clone audio tracks so stopping local recording never stops the live broadcast feed
+        stream.addTrack(track.clone());
       }
     }
     chunksRef.current = [];
@@ -1246,6 +2807,7 @@ export function LiveStudioClient({
       if (e.data.size > 0) chunksRef.current.push(e.data);
     };
     rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
       const blob = new Blob(chunksRef.current, { type: "video/webm" });
       if (recordedUrl) URL.revokeObjectURL(recordedUrl);
       setRecordedBlob(blob);
@@ -1263,23 +2825,37 @@ export function LiveStudioClient({
     isAutomaticRetry = false,
     overrideTargets?: Array<{ id: string; url: string }>
   ) {
+    if (rtmpOutputStartingRef.current || rtmpRecorderRef.current?.state === "recording") {
+      return;
+    }
     if (!isAutomaticRetry) {
       rtmpAutoReconnectEnabledRef.current = true;
       rtmpReconnectAttemptsRef.current = 0;
-      if (rtmpReconnectTimerRef.current) clearTimeout(rtmpReconnectTimerRef.current);
+      if (rtmpReconnectTimerRef.current) {
+        clearTimeout(rtmpReconnectTimerRef.current);
+        rtmpReconnectTimerRef.current = null;
+      }
     }
     const targets =
       overrideTargets && overrideTargets.length > 0
         ? overrideTargets
-        : [
+        : isAutomaticRetry && lastRtmpTargetsRef.current.length > 0
+          ? lastRtmpTargetsRef.current
+          : [
             { id: "primary", url: rtmpOutputUrl.trim() },
             { id: "secondary", url: rtmpOutputUrl2.trim() },
             { id: "tertiary", url: rtmpOutputUrl3.trim() }
           ].filter(item => item.url);
     if (targets.length < 1 || targets.length > 3 || targets.some(item => !/^rtmps?:\/\//i.test(item.url) || /[\s]/.test(item.url))) {
+      rtmpAutoReconnectEnabledRef.current = false;
+      setRtmpOutputLive(false);
+      setRtmpConnectionState("standby");
+      setRtmpConnectionDetail("");
       setStatus("Connect a YouTube, Facebook, Instagram, Twitch, or TikTok account first (or enter a custom server under Advanced).");
       return;
     }
+    lastRtmpTargetsRef.current = targets;
+    lastRtmpAbortErrorRef.current = null;
     const desktop = (window as Window & {
       drixDesktop?: {
         startRtmpDestinations?: (items: { id: string; url: string }[], options?: { preset?: BroadcastEncoderPreset }) => Promise<{ ok: boolean; error?: string; started?: string[]; failed?: { id: string; error: string }[] }>;
@@ -1293,6 +2869,7 @@ export function LiveStudioClient({
     }).drixDesktop;
     const canvas = programCanvasRef.current;
     if (!canvas) return;
+    rtmpOutputStartingRef.current = true;
     setRtmpOutputStarting(true);
     setRtmpDestinationStatuses({});
 
@@ -1301,11 +2878,22 @@ export function LiveStudioClient({
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = audioCtxRef.current ?? new AC();
       audioCtxRef.current = ctx;
-      if (ctx.state === "suspended") await ctx.resume();
+      if (ctx.state === "suspended") {
+        await Promise.race([
+          ctx.resume(),
+          new Promise<void>(resolve => setTimeout(resolve, 1000))
+        ]);
+      }
       ensureBroadcastBus(ctx);
     } catch {
-      // proceed — server relay also attaches silent audio safety fallback
+      // proceed — server relay also attaches paced silent audio safety fallback
     }
+
+    const audioReady = Boolean(
+      audioCtxRef.current?.state === "running" &&
+      mixDestRef.current &&
+      mixDestRef.current.stream.getAudioTracks().some(track => track.readyState === "live")
+    );
 
     const useDesktopBridge = Boolean(desktop?.startRtmpDestinations || desktop?.startRtmpOutput);
     const profile = resolveBroadcastEncoderProfile(encoderPreset);
@@ -1327,26 +2915,55 @@ export function LiveStudioClient({
         }
       } else {
         // Seamless Browser Live Streaming via DRIX Server FFmpeg RTMP Relay!
-        const hasAudioTrack = Boolean(mixDestRef.current && mixDestRef.current.stream.getAudioTracks().length > 0);
-        const startRes = await fetch("/api/live/rtmp", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ destinations: targets, preset: encoderPreset, hasAudioTrack })
-        });
+        const startAbort = new AbortController();
+        const startTimer = setTimeout(() => startAbort.abort(), 15_000);
+        let startRes: Response;
+        try {
+          startRes = await fetch("/api/live/rtmp", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            signal: startAbort.signal,
+            body: JSON.stringify({ destinations: targets, preset: encoderPreset, hasAudioTrack: audioReady })
+          });
+        } finally {
+          clearTimeout(startTimer);
+        }
         const startJson = (await startRes.json().catch(() => ({}))) as {
           ok?: boolean;
           error?: string;
           ingestToken?: string;
           failed?: Array<{ id: string; error: string }>;
-          session?: { sessionId: string; destinations: Array<{ id: string; state: string; detail: string; fps: number; bitrateKbps: number }>; uptimeSec: number };
+          session?: {
+            sessionId: string;
+            targetBitrateKbps?: number;
+            encoderLabel?: string;
+            encodingMode?: "single" | "tee" | "multi";
+            droppedChunks?: number;
+            destinations: Array<{ id: string; state: string; detail: string; fps: number; bitrateKbps: number }>;
+            uptimeSec: number;
+          };
         };
         if (!startRes.ok || !startJson.ok || !startJson.session?.sessionId) {
-          throw new Error(startJson.error || "Could not start live broadcast relay.");
+          const startErr = startJson.error || `Could not start live broadcast relay (HTTP ${startRes.status}).`;
+          if (isNonRetryableRtmpError(startErr, startRes.status)) {
+            rtmpAutoReconnectEnabledRef.current = false;
+          }
+          throw new Error(startErr);
         }
         webRtmpAbortedRef.current = false;
+        webRtmpPendingChunksRef.current = 0;
         webRtmpSessionIdRef.current = startJson.session.sessionId;
         webRtmpTokenRef.current = startJson.ingestToken || null;
+        if (startJson.session.encoderLabel || startJson.session.encodingMode) {
+          setLiveTelemetry(prev => ({
+            ...prev,
+            targetBitrateKbps: startJson.session?.targetBitrateKbps || prev.targetBitrateKbps,
+            encoderLabel: startJson.session?.encoderLabel || prev.encoderLabel,
+            encodingMode: startJson.session?.encodingMode || prev.encodingMode,
+            droppedChunks: startJson.session?.droppedChunks ?? 0
+          }));
+        }
         if (startJson.failed?.length) {
           setRtmpDestinationStatuses(current => {
             const updated = { ...current };
@@ -1357,29 +2974,75 @@ export function LiveStudioClient({
       }
 
       const stream = canvas.captureStream(profile.fps);
-      if (mixDestRef.current) {
+      if (audioReady && mixDestRef.current) {
         mixDestRef.current.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
       }
       // Prefer VP8+Opus first: most reliable Chromium MediaRecorder -> FFmpeg matroska live stream
-      const mimeCandidates = [
-        "video/webm;codecs=vp8,opus",
-        "video/webm;codecs=vp9,opus",
-        "video/webm;codecs=h264,opus",
-        "video/webm"
-      ];
+      const mimeCandidates = audioReady
+        ? [
+          "video/webm;codecs=vp8,opus",
+          "video/webm;codecs=vp9,opus",
+          "video/webm;codecs=h264,opus",
+          "video/webm"
+        ]
+        : [
+          "video/webm;codecs=vp8",
+          "video/webm;codecs=vp9",
+          "video/webm"
+        ];
       const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || "video/webm";
       const recorder = new MediaRecorder(stream, {
         mimeType,
         videoBitsPerSecond: profile.captureBitrate,
-        audioBitsPerSecond: 192_000
+        ...(audioReady ? { audioBitsPerSecond: 192_000 } : {})
       });
       rtmpWriteQueueRef.current = Promise.resolve();
+      const abortWebRelay = (msg: string, httpStatus?: number) => {
+        if (webRtmpAbortedRef.current) return;
+        console.warn("[DRIX Live] Relay aborted:", msg, httpStatus ?? "");
+        lastRtmpAbortErrorRef.current = msg;
+        if (isNonRetryableRtmpError(msg, httpStatus)) {
+          rtmpAutoReconnectEnabledRef.current = false;
+        }
+        webRtmpAbortedRef.current = true;
+        webRtmpSessionIdRef.current = null;
+        webRtmpTokenRef.current = null;
+        try {
+          webRtmpAbortControllerRef.current?.abort();
+        } catch {
+          // ignore
+        }
+        webRtmpAbortControllerRef.current = null;
+        webRtmpPendingChunksRef.current = 0;
+        setRtmpOutputLive(false);
+        setRtmpConnectionState("error");
+        setStatus(`Live stream alert: ${msg}`);
+        setRtmpConnectionDetail(msg);
+        if (!useDesktopBridge && rtmpRecorderRef.current?.state === "recording") {
+          try {
+            rtmpRecorderRef.current.stop();
+          } catch {
+            // ignore
+          }
+        }
+      };
+      recorder.onerror = event => {
+        const mediaErr = (event as Event & { error?: { message?: string; name?: string } }).error;
+        const msg = mediaErr?.message || mediaErr?.name || "Browser media encoder stopped unexpectedly.";
+        abortWebRelay(msg);
+      };
       recorder.ondataavailable = event => {
         if (!event.data.size) return;
         if (!useDesktopBridge && (webRtmpAbortedRef.current || !webRtmpSessionIdRef.current)) return;
+        if (!useDesktopBridge && webRtmpPendingChunksRef.current >= 24) {
+          abortWebRelay("Upload queue stalled — lower the stream quality preset or check your network connection.");
+          return;
+        }
+        if (!useDesktopBridge) webRtmpPendingChunksRef.current += 1;
+        const blobData = event.data;
         rtmpWriteQueueRef.current = rtmpWriteQueueRef.current.then(async () => {
           if (!useDesktopBridge && (webRtmpAbortedRef.current || !webRtmpSessionIdRef.current)) return;
-          const chunk = await event.data.arrayBuffer();
+          const chunk = await blobData.arrayBuffer();
           if (useDesktopBridge && desktop) {
             if (desktop.writeRtmpDestinationChunk) desktop.writeRtmpDestinationChunk(chunk);
             else desktop.writeRtmpChunk?.(chunk);
@@ -1388,18 +3051,34 @@ export function LiveStudioClient({
             const token = webRtmpTokenRef.current;
             const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
             if (token) headers["X-Drix-Stream-Token"] = token;
-            const putRes = await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, {
-              method: "PUT",
-              credentials: "same-origin",
-              headers,
-              body: chunk
-            });
+            const putAbort = new AbortController();
+            webRtmpAbortControllerRef.current = putAbort;
+            const putTimer = setTimeout(() => putAbort.abort(), 10_000);
+            let putRes: Response;
+            try {
+              putRes = await fetch(`/api/live/rtmp?sessionId=${encodeURIComponent(sid)}`, {
+                method: "PUT",
+                credentials: "same-origin",
+                headers,
+                signal: putAbort.signal,
+                body: chunk
+              });
+            } finally {
+              clearTimeout(putTimer);
+              if (webRtmpAbortControllerRef.current === putAbort) {
+                webRtmpAbortControllerRef.current = null;
+              }
+            }
             const putJson = (await putRes.json().catch(() => ({}))) as {
               ok?: boolean;
               error?: string;
               session?: {
                 active: boolean;
                 uptimeSec: number;
+                targetBitrateKbps?: number;
+                encoderLabel?: string;
+                encodingMode?: "single" | "tee" | "multi";
+                droppedChunks?: number;
                 destinations: Array<{ id: string; state: string; detail: string; fps: number; bitrateKbps: number }>;
               };
             };
@@ -1418,43 +3097,42 @@ export function LiveStudioClient({
               setLiveTelemetry({
                 fps: bestFps,
                 bitrateKbps: bestKbps,
+                targetBitrateKbps: putJson.session.targetBitrateKbps || Math.round(profile.captureBitrate / 1000),
                 uptimeSec: putJson.session.uptimeSec,
-                transport: "web"
+                transport: "web",
+                encoderLabel: putJson.session.encoderLabel || "",
+                encodingMode: putJson.session.encodingMode || null,
+                droppedChunks: putJson.session.droppedChunks || 0
               });
-              if (anyPublishing) {
+              if (anyPublishing && !webRtmpAbortedRef.current) {
+                rtmpReconnectAttemptsRef.current = 0;
                 setRtmpConnectionState("publishing");
                 setRtmpConnectionDetail(`LIVE · ${profile.width}×${profile.height} · ${bestFps || profile.fps} fps · ${bestKbps || Math.round(profile.captureBitrate / 1000)} kbps`);
               }
             }
             if (!putRes.ok || !putJson.ok) {
-              // Immediately abort all queued chunks so the browser never spams repeated 401/409 requests
-              webRtmpAbortedRef.current = true;
-              webRtmpSessionIdRef.current = null;
-              webRtmpTokenRef.current = null;
-              const errMsg = putJson.error || (putRes.status === 401 ? "Session expired — please sign in again." : "Live broadcast connection dropped.");
-              if (
-                putRes.status === 401 ||
-                /401|403|unauthorized|invalid|rejected|stream key|error opening output|connection refused/i.test(errMsg)
-              ) {
-                rtmpAutoReconnectEnabledRef.current = false;
-              }
-              throw new Error(errMsg);
+              const errMsg =
+                putJson.error ||
+                (putRes.status === 401
+                  ? "Session expired — please sign in again."
+                  : putRes.status >= 500
+                    ? `Live relay server error (HTTP ${putRes.status}).`
+                    : "Live broadcast connection dropped.");
+              abortWebRelay(errMsg, putRes.status);
             }
           }
         }).catch(error => {
-          const msg = error instanceof Error ? error.message : "Unable to forward media chunk";
-          webRtmpAbortedRef.current = true;
-          webRtmpSessionIdRef.current = null;
-          webRtmpTokenRef.current = null;
-          setRtmpConnectionState("error");
-          setStatus(`Live stream alert: ${msg}`);
-          setRtmpConnectionDetail(msg);
-          if (!useDesktopBridge && rtmpRecorderRef.current?.state === "recording") {
-            try {
-              rtmpRecorderRef.current.stop();
-            } catch {
-              // ignore
-            }
+          if (webRtmpAbortedRef.current) return;
+          const isTimeout = error instanceof DOMException && error.name === "AbortError";
+          const msg = isTimeout
+            ? "Live relay request timed out. Check your internet connection or try 720p30."
+            : error instanceof Error
+              ? error.message
+              : "Unable to forward media chunk";
+          abortWebRelay(msg);
+        }).finally(() => {
+          if (!useDesktopBridge && webRtmpPendingChunksRef.current > 0) {
+            webRtmpPendingChunksRef.current -= 1;
           }
         });
       };
@@ -1464,10 +3142,12 @@ export function LiveStudioClient({
           webRtmpPollTimerRef.current = null;
         }
         const hadAbortError = webRtmpAbortedRef.current;
-        void rtmpWriteQueueRef.current.finally(async () => {
-          const finishedRecorder = rtmpRecorderRef.current;
-          finishedRecorder?.stream.getTracks().forEach(track => track.stop());
+        const finishedRecorder = recorder;
+        finishedRecorder.stream.getTracks().forEach(track => track.stop());
+        if (rtmpRecorderRef.current === finishedRecorder) {
           rtmpRecorderRef.current = null;
+        }
+        void rtmpWriteQueueRef.current.finally(async () => {
           if (useDesktopBridge && desktop) {
             if (desktop.stopRtmpDestinations) await desktop.stopRtmpDestinations();
             else await desktop.stopRtmpOutput?.();
@@ -1482,23 +3162,48 @@ export function LiveStudioClient({
               method: "DELETE",
               credentials: "same-origin",
               headers
-            }).catch(() => {});
+            }).catch(() => { });
           }
           setRtmpOutputLive(false);
-          setLiveTelemetry({ fps: 0, bitrateKbps: 0, uptimeSec: 0, transport: null });
+          setLiveTelemetry({
+            fps: 0,
+            bitrateKbps: 0,
+            targetBitrateKbps: 0,
+            uptimeSec: 0,
+            transport: null,
+            encoderLabel: "",
+            encodingMode: null,
+            droppedChunks: 0
+          });
+          const abortReason = lastRtmpAbortErrorRef.current;
           if (rtmpAutoReconnectEnabledRef.current) {
-            scheduleRtmpReconnect("Live broadcast stream disconnected.");
-          } else if (!hadAbortError) {
+            scheduleRtmpReconnect(abortReason || "Live broadcast stream disconnected.");
+          } else if (hadAbortError || abortReason) {
+            setRtmpConnectionState("error");
+            if (abortReason) {
+              setRtmpConnectionDetail(abortReason);
+              setStatus(`Live stream alert: ${abortReason}`);
+            }
+          } else {
             setRtmpConnectionState("standby");
+            setRtmpConnectionDetail("");
             setStatus("Live broadcast stopped cleanly.");
           }
         });
       };
       rtmpRecorderRef.current = recorder;
-      recorder.start(500);
+      // 200ms timeslice for ultra-low scene-switch latency (<2s glass-to-glass on low-latency platforms)
+      recorder.start(200);
       setRtmpOutputLive(true);
       setRtmpConnectionState("connecting");
-      setLiveTelemetry({ fps: profile.fps, bitrateKbps: Math.round(profile.captureBitrate / 1000), uptimeSec: 0, transport: useDesktopBridge ? "desktop" : "web" });
+      setLiveTelemetry(prev => ({
+        ...prev,
+        fps: profile.fps,
+        bitrateKbps: Math.round(profile.captureBitrate / 1000),
+        targetBitrateKbps: Math.round(profile.captureBitrate / 1000),
+        uptimeSec: 0,
+        transport: useDesktopBridge ? "desktop" : "web"
+      }));
       setRtmpConnectionDetail(`Starting ${profile.label} (${profile.videoBitrate}) broadcast…`);
       setStatus(`Going LIVE (${profile.label} · ${targets.length} channel${targets.length > 1 ? "s" : ""})…`);
     } catch (error) {
@@ -1516,25 +3221,43 @@ export function LiveStudioClient({
           method: "DELETE",
           credentials: "same-origin",
           headers
-        }).catch(() => {});
+        }).catch(() => { });
       }
-      const message = error instanceof Error ? error.message : "Unknown error";
+      const isTimeout = error instanceof DOMException && error.name === "AbortError";
+      const message = isTimeout
+        ? "Live relay server took too long to start. Restart DRIX STUDIO and try again."
+        : error instanceof Error
+          ? error.message
+          : "Unknown error";
+      lastRtmpAbortErrorRef.current = message;
+      if (isNonRetryableRtmpError(message)) {
+        rtmpAutoReconnectEnabledRef.current = false;
+      }
       setRtmpConnectionState("error");
       setRtmpConnectionDetail(message);
       setStatus(`Go Live failed: ${message}`);
       if (rtmpAutoReconnectEnabledRef.current) scheduleRtmpReconnect(message);
     } finally {
+      rtmpOutputStartingRef.current = false;
       setRtmpOutputStarting(false);
     }
   }
+  startRtmpOutputRef.current = startRtmpOutput;
 
   function scheduleRtmpReconnect(reason: string) {
     if (!rtmpAutoReconnectEnabledRef.current || rtmpReconnectTimerRef.current) return;
+    if (isNonRetryableRtmpError(reason)) {
+      rtmpAutoReconnectEnabledRef.current = false;
+      setRtmpConnectionState("error");
+      setRtmpConnectionDetail(reason);
+      setStatus(`Live stream alert: ${reason}`);
+      return;
+    }
     const attempt = rtmpReconnectAttemptsRef.current + 1;
     if (attempt > 6) {
       rtmpAutoReconnectEnabledRef.current = false;
       setRtmpConnectionState("disconnected");
-      setRtmpConnectionDetail("Automatic recovery stopped after six attempts. Check the ingest URL and network, then restart manually.");
+      setRtmpConnectionDetail(`Automatic recovery stopped after six attempts (${reason}). Check the ingest URL and network, then restart manually.`);
       setStatus("RTMP automatic reconnection stopped after six attempts.");
       return;
     }
@@ -1545,25 +3268,71 @@ export function LiveStudioClient({
     setStatus(`RTMP reconnecting in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/6)…`);
     rtmpReconnectTimerRef.current = setTimeout(() => {
       rtmpReconnectTimerRef.current = null;
-      if (rtmpAutoReconnectEnabledRef.current) void startRtmpOutput(true);
+      if (rtmpAutoReconnectEnabledRef.current) {
+        void startRtmpOutputRef.current?.(true, lastRtmpTargetsRef.current);
+      }
     }, delayMs);
   }
 
   rtmpReconnectHandlerRef.current = () => {
     if (rtmpAutoReconnectEnabledRef.current) {
-      scheduleRtmpReconnect("Publisher connection was lost.");
+      scheduleRtmpReconnect(lastRtmpAbortErrorRef.current || "Publisher connection was lost.");
     }
   };
 
   function stopRtmpOutput() {
     rtmpAutoReconnectEnabledRef.current = false;
+    lastRtmpAbortErrorRef.current = null;
     if (rtmpReconnectTimerRef.current) {
       clearTimeout(rtmpReconnectTimerRef.current);
       rtmpReconnectTimerRef.current = null;
     }
     rtmpReconnectAttemptsRef.current = 0;
+    try {
+      webRtmpAbortControllerRef.current?.abort();
+    } catch {
+      // ignore
+    }
+    webRtmpAbortControllerRef.current = null;
+
+    // Also explicitly end active broadcasts on all connected platforms (YouTube, Facebook, etc.)
+    const broadcastsToEnd = activeLiveTargetsRef.current.map(t => ({
+      platform: t.platform,
+      broadcastId: t.broadcastId
+    }));
+    activeLiveTargetsRef.current = [];
+    if (broadcastsToEnd.length > 0) {
+      void fetch("/api/live/end-live", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ broadcasts: broadcastsToEnd })
+      })
+        .then(res => res.json().catch(() => null))
+        .then((data: { results?: Array<{ platform: string; detail: string }> } | null) => {
+          const summary = data?.results?.map(r => r.detail).filter(Boolean).join(" · ");
+          if (summary) setStatus(summary);
+        })
+        .catch(() => { });
+    }
+
     if (rtmpRecorderRef.current?.state === "recording") {
       rtmpRecorderRef.current.stop();
+    } else {
+      setRtmpOutputLive(false);
+      setLiveTelemetry({
+        fps: 0,
+        bitrateKbps: 0,
+        targetBitrateKbps: 0,
+        uptimeSec: 0,
+        transport: null,
+        encoderLabel: "",
+        encodingMode: null,
+        droppedChunks: 0
+      });
+      setRtmpConnectionState("standby");
+      setRtmpConnectionDetail("");
+      setStatus("Live broadcast stopped cleanly on DRIX STUDIO and connected platforms.");
     }
   }
 
@@ -1616,7 +3385,9 @@ export function LiveStudioClient({
     setStatus("Uploading live recording to DRIX STUDIO Media Library…");
     try {
       const supabase = createClient();
-      const filename = `drix-live-${Date.now()}.webm`;
+      const nowStamp = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const filename = `Live Broadcast ${nowStamp.getFullYear()}-${pad(nowStamp.getMonth() + 1)}-${pad(nowStamp.getDate())} ${pad(nowStamp.getHours())}-${pad(nowStamp.getMinutes())}.webm`;
       const objectPath = `${targetProjectId}/${crypto.randomUUID()}-${filename}`;
       const { error: upErr } = await supabase.storage
         .from("project-media")
@@ -1644,10 +3415,10 @@ export function LiveStudioClient({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* Active offscreen-decoded live video/MJPEG sources (never display:none so browsers decode frames) */}
       <div className="pointer-events-none fixed left-0 top-0 h-1 w-1 overflow-hidden opacity-0">
-        {[0, 1, 2, 3].map(i => (
+        {[0, 1, 2, 3, 4, 5].map(i => (
           <video
             key={i}
             ref={el => {
@@ -1659,6 +3430,57 @@ export function LiveStudioClient({
         ))}
         <video ref={screenVideoRef} playsInline muted />
         <video ref={netVideoRef} crossOrigin="anonymous" playsInline muted />
+        {slateImageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img ref={slateImgRef} src={slateImageUrl} alt="Slate image" />
+        )}
+        {slateVideoUrl && (
+          <video ref={slateVideoRef} src={slateVideoUrl} loop muted autoPlay playsInline />
+        )}
+        {/* Offscreen decoded elements for Multiple Web Cameras (VDO.Ninja captures, IP MJPEG, HLS) */}
+        {webCameras.map(cam => (
+          cam.kind === "mjpeg" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={cam.id}
+              ref={el => { webCamImgRefs.current[cam.id] = el; }}
+              src={`/api/live/proxy?url=${encodeURIComponent(cam.rawUrl)}`}
+              alt={cam.name}
+              crossOrigin="anonymous"
+            />
+          ) : (
+            <video
+              key={cam.id}
+              ref={el => { webCamVideoRefs.current[cam.id] = el; }}
+              src={!cam.capturedLive && (cam.kind === "hls" || cam.kind === "http-video") ? `/api/live/proxy?url=${encodeURIComponent(cam.rawUrl)}` : undefined}
+              playsInline
+              muted
+              autoPlay
+              crossOrigin="anonymous"
+            />
+          )
+        ))}
+        {/* Offscreen decoded elements for Named Media Library (MP4/WebM videos + Pictures) */}
+        {mediaLibrary.map(item => (
+          item.kind === "image" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={item.id}
+              ref={el => { mediaItemImgRefs.current[item.id] = el; }}
+              src={item.url}
+              alt={item.name}
+            />
+          ) : (
+            <video
+              key={item.id}
+              ref={el => { mediaItemVideoRefs.current[item.id] = el; }}
+              src={item.url}
+              loop={item.loop}
+              playsInline
+              crossOrigin="anonymous"
+            />
+          )
+        ))}
         {netMode === "mjpeg" && netUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -1670,8 +3492,8 @@ export function LiveStudioClient({
         )}
       </div>
 
-      {/* BROADCAST CONTROL BAR */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#2e3645] px-4 py-2.5">
+      {/* COMPACT BROADCAST CONTROL BAR */}
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2e3645] px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded border border-[#374053] bg-[#1d222b] px-2.5 py-1 text-[12px] font-medium text-white">
             <Radio className={`h-3.5 w-3.5 ${rtmpOutputLive || recording ? "text-[#ef4444]" : "text-[#8b949e]"}`} />
@@ -1696,15 +3518,25 @@ export function LiveStudioClient({
           </select>
           <button
             type="button"
-            onClick={toggleRecording}
-            className={`inline-flex h-8 items-center gap-1.5 rounded px-3.5 text-[12px] font-medium cursor-pointer ${
-              recording
-                ? "bg-[#e5484d] text-white"
-                : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
-            }`}
+            onClick={() => void toggleRecording()}
+            className={`inline-flex h-8 items-center gap-1.5 rounded px-3.5 text-[12px] font-medium cursor-pointer ${recording
+              ? "bg-[#e5484d] text-white"
+              : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
+              }`}
           >
             {recording ? <Square className="h-3.5 w-3.5" /> : <Circle className="h-3.5 w-3.5 fill-current" />}
             {recording ? "Stop Recording" : "Start Live Recording"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void openMobileRemote()}
+            className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${remoteMobileConnected
+              ? "border-[#22c55e]/60 bg-[#0b2317] text-[#86efac]"
+              : "border-[#343d4f] bg-[#161c26] text-[#e2e8f0] hover:bg-[#222b3a]"
+              }`}
+          >
+            <Smartphone className="h-3.5 w-3.5" />
+            {remoteCode ? `Remote: ${remoteCode}` : "Mobile Remote"}
           </button>
           <button
             type="button"
@@ -1739,44 +3571,18 @@ export function LiveStudioClient({
         <span className="truncate text-[11.5px] text-[#8a8a8a]">{status}</span>
       </div>
 
-      <div className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#cbd5e1]">
-            <Radio className="h-3.5 w-3.5" /> NDI® Program Video Output
-            <span className={`rounded px-1.5 py-0.5 text-[9px] ${ndiOutputLive ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{ndiOutputLive ? "ON AIR" : "STANDBY"}</span>
-          </div>
-          <span className="text-[9px] text-[#788497]">Desktop · Windows x64 · SDK helper</span>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={ndiSourceName}
-            onChange={e => setNdiSourceName(e.target.value)}
-            disabled={ndiOutputLive || ndiOutputStarting}
-            maxLength={253}
-            placeholder="DRIX STUDIO Program"
-            aria-label="NDI source name"
-            className="h-9 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-3 text-[11px] text-white"
-          />
-          {ndiOutputLive ? (
-            <button type="button" onClick={() => void stopNdiOutput()} className="h-9 rounded bg-[#8f343a] px-4 text-[11px] font-semibold text-white">Stop NDI</button>
-          ) : (
-            <button type="button" onClick={() => void startNdiOutput()} disabled={ndiOutputStarting} className="h-9 rounded bg-[#285f4c] px-4 text-[11px] font-semibold text-white disabled:opacity-50">{ndiOutputStarting ? "Starting…" : "Start NDI Output"}</button>
-          )}
-        </div>
-        <p className="text-[9px] leading-relaxed text-[#7f8b9e]">Sends the 720p Program canvas (up to 15 fps) and post-master stereo broadcast audio as one discoverable NDI High Bandwidth source. Audio is forwarded in short 32-bit float blocks. Native helper and matching official NDI SDK runtime are required (Windows x64, macOS x64/arm64, Linux x64). <a href="https://ndi.video/for-developers/ndi-sdk/" target="_blank" rel="noreferrer" className="text-[#9ab9df] underline">NDI SDK information</a>.</p>
-        <p className="text-[9px] text-[#7f8b9e]">NDI® is a registered trademark of Vizrt NDI AB.</p>
-      </div>
-
-      {/* OBS-STYLE 1-CLICK ACCOUNT CONNECT & GO LIVE DECK */}
-      <div className="rounded-lg border border-[#242424] bg-[#0a0a0a] p-4 space-y-3">
+      {/* OBS-STYLE 1-CLICK ACCOUNT CONNECT & GO LIVE DECK (Pulled right below Control Bar for zero dead space) */}
+      <div className="rounded-md border border-[#242424] bg-[#0a0a0a] p-2.5 space-y-2.5">
         <SocialConnectPanel
           mode="live"
           returnTo="/live"
           isStreaming={rtmpOutputLive || rtmpConnectionState === "reconnecting"}
           startingStream={rtmpOutputStarting}
           onStopStream={stopRtmpOutput}
+          onTitleChange={setStreamTitleForRemote}
           onStartConnectedStream={async (targets: ActiveLiveTarget[]) => {
             // Sync resolved stream targets cleanly behind the scenes and start broadcasting immediately
+            activeLiveTargetsRef.current = targets;
             setRtmpOutputUrl(targets[0]?.ingestUrl ?? "");
             setRtmpOutputUrl2(targets[1]?.ingestUrl ?? "");
             setRtmpOutputUrl3(targets[2]?.ingestUrl ?? "");
@@ -1807,7 +3613,105 @@ export function LiveStudioClient({
             </a>
           </div>
 
-          {rtmpConnectionDetail ? <p className="mt-1.5 text-[10px] leading-relaxed text-[#8d8d8d]">{rtmpConnectionDetail}</p> : null}
+          {rtmpConnectionDetail ? (
+            <p
+              className={`mt-2 rounded border px-2.5 py-1.5 text-[11px] leading-relaxed ${rtmpConnectionState === "publishing"
+                ? "border-[#1d4d35] bg-[#071a11] text-[#86efac]"
+                : rtmpConnectionState === "error" || rtmpConnectionState === "disconnected" || rtmpConnectionState === "connection-error"
+                  ? "border-[#5a1f25] bg-[#1f0b0e] text-[#fca5a5]"
+                  : rtmpConnectionState === "reconnecting"
+                    ? "border-[#5a431b] bg-[#1c1507] text-[#fcd34d]"
+                    : "border-[#242424] bg-[#101010] text-[#b8b8b8]"
+                }`}
+            >
+              {rtmpConnectionDetail}
+            </p>
+          ) : null}
+
+          {/* STREAM HEALTH PANEL (Encoder badge, Tee mode, Bitrate bar, Dropped chunks, Retry) */}
+          <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[5px] border border-[#1f242e] bg-[#0b0d12] p-2.5 sm:grid-cols-5">
+            <div className="space-y-0.5">
+              <div className="text-[9px] uppercase tracking-wider text-[#7e8a9c]">Stream Health</div>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                <span
+                  className={`h-2 w-2 rounded-full ${rtmpConnectionState === "publishing"
+                    ? liveTelemetry.droppedChunks > 0
+                      ? "bg-[#f59e0b]"
+                      : "bg-[#22c55e]"
+                    : rtmpConnectionState === "error" || rtmpConnectionState === "disconnected"
+                      ? "bg-[#ef4444]"
+                      : rtmpConnectionState === "connecting" || rtmpConnectionState === "reconnecting"
+                        ? "bg-[#f59e0b] animate-pulse"
+                        : "bg-[#4b5563]"
+                    }`}
+                />
+                <span className="text-white">
+                  {rtmpConnectionState === "publishing"
+                    ? liveTelemetry.droppedChunks > 0
+                      ? "CONGESTED"
+                      : "HEALTHY"
+                    : rtmpConnectionState.toUpperCase()}
+                </span>
+              </div>
+            </div>
+            <div className="space-y-0.5">
+              <div className="text-[9px] uppercase tracking-wider text-[#7e8a9c]">Encoder &amp; Mode</div>
+              <div className="font-mono text-[10.5px] font-semibold text-[#dbeafe]">
+                {liveTelemetry.encoderLabel || "Auto GPU/CPU"}
+                {liveTelemetry.encodingMode === "tee" ? " · TEE 1×" : ""}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <div className="flex justify-between text-[9px] text-[#7e8a9c]">
+                <span>BITRATE</span>
+                <span className="font-mono text-white">
+                  {liveTelemetry.bitrateKbps || 0} / {liveTelemetry.targetBitrateKbps || Math.round(resolveBroadcastEncoderProfile(encoderPreset).captureBitrate / 1000)}k
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded bg-[#181d26]">
+                <div
+                  className={`h-full transition-[width] duration-200 ${liveTelemetry.bitrateKbps > 0 ? "bg-[#22c55e]" : "bg-[#374151]"
+                    }`}
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round(
+                        ((liveTelemetry.bitrateKbps || 0) /
+                          Math.max(1, liveTelemetry.targetBitrateKbps || Math.round(resolveBroadcastEncoderProfile(encoderPreset).captureBitrate / 1000))) *
+                        100
+                      )
+                    )}%`
+                  }}
+                />
+              </div>
+            </div>
+            <div className="space-y-0.5">
+              <div className="text-[9px] uppercase tracking-wider text-[#7e8a9c]">FPS / Dropped</div>
+              <div className="font-mono text-[10.5px] text-white">
+                {liveTelemetry.fps || (rtmpOutputLive ? resolveBroadcastEncoderProfile(encoderPreset).fps : 0)} fps ·{" "}
+                <span className={liveTelemetry.droppedChunks > 0 ? "text-[#fbbf24]" : "text-[#86efac]"}>
+                  {liveTelemetry.droppedChunks} drop
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              {rtmpOutputLive ? (
+                <span className="font-mono text-[11px] font-bold text-[#86efac]">
+                  {formatDuration(liveTelemetry.uptimeSec)}
+                </span>
+              ) : (rtmpConnectionState === "error" || rtmpConnectionState === "disconnected") && lastRtmpTargetsRef.current.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => void startRtmpOutput(false, lastRtmpTargetsRef.current)}
+                  className="inline-flex h-7 items-center gap-1 rounded bg-[#c91522] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                >
+                  <RefreshCw className="h-3 w-3" /> Retry Live
+                </button>
+              ) : (
+                <span className="font-mono text-[10px] text-[#6b7280]">Standby</span>
+              )}
+            </div>
+          </div>
 
           {showAdvancedRtmp && (
             <div className="mt-3 space-y-2.5 rounded-[5px] border border-[#1f1f1f] bg-[#050505] p-3">
@@ -1855,91 +3759,358 @@ export function LiveStudioClient({
         </div>
       </div>
 
-      {/* MAIN BROADCAST SWITCHER LAYOUT */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_370px]">
-        {/* LEFT: PROGRAM MONITOR + SCENE BUS + LOWER THIRD */}
-        <div className="space-y-4">
-          <div className="studio-panel overflow-hidden rounded-lg border border-[#2e3645]">
-            <div className="studio-toolbar flex items-center justify-between border-b border-[#2a313f] px-3.5 py-2">
+      {/* MAIN BROADCAST CONTROL ROOM (balanced two-column desk, zero dead space) */}
+      <div className="grid grid-cols-1 items-start gap-2.5 xl:grid-cols-[minmax(0,1fr)_410px]">
+        {/* LEFT: MONITORS + SOUND SYSTEM + MEDIA LIBRARY + MULTIVIEW + BROADCAST GRAPHICS */}
+        <div className="min-w-0 space-y-2.5">
+          <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
+            <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3.5 py-2">
               <div className="flex items-center gap-2 text-[12px] font-medium text-white">
                 <span className="h-2 w-2 rounded-full bg-[#ef4444]" />
-                Program Output
+                Program &amp; Preview Monitors
               </div>
-              <div className="flex items-center gap-1.5 text-[11.5px]">
-                <span className="text-[#8a95a8]">Transition</span>
-                {(["cut", "fade", "wipe"] as TransitionType[]).map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTransition(t)}
-                    className={`rounded px-2 py-0.5 capitalize cursor-pointer ${
-                      transition === t
-                        ? "bg-[#b83b44] font-medium text-white hover:bg-[#ca4a53]"
-                        : "border border-[#343d4f] bg-[#202530] text-[#98a2b3]"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => void openMobileRemote()}
+                className="inline-flex h-7 items-center gap-1.5 rounded bg-[#c91522] px-3 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                {remoteCode ? `Open Switcher Remote (${remoteCode})` : "Open Switcher & Sound Remote"}
+              </button>
             </div>
 
             <div className="studio-well grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8fd9b2]">
                   <span>Preview · PVW</span>
-                  <span className="font-mono">{previewScene.toUpperCase()}</span>
+                  <span className="flex items-center gap-1.5 font-mono">
+                    {previewScene.toUpperCase()}
+                    <button
+                      type="button"
+                      onClick={() => openFullscreen({ mode: "preview" })}
+                      title="Open Preview fullscreen"
+                      aria-label="Open Preview fullscreen"
+                      className="rounded border border-[#286346] bg-[#0e2017] p-0.5 text-[#8fd9b2] hover:bg-[#173626] cursor-pointer"
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                    </button>
+                  </span>
                 </div>
-                <div className="relative aspect-video w-full overflow-hidden rounded border border-[#286346] bg-black">
+                <div
+                  onDoubleClick={() => openFullscreen({ mode: "preview" })}
+                  className="relative aspect-video w-full overflow-hidden rounded border border-[#286346] bg-black cursor-pointer"
+                  title="Double-click for fullscreen preview"
+                >
                   <canvas ref={previewCanvasRef} width={640} height={360} className="h-full w-full" />
+                  {(() => {
+                    const pvwSlotIdx = CAM_SCENES.indexOf(previewScene);
+                    const pvwWebCam = pvwSlotIdx >= 0 ? webCameras.find(c => c.assignedSlot === pvwSlotIdx && (c.kind === "vdo-ninja" || c.kind === "webrtc-iframe")) : null;
+                    if (pvwWebCam) {
+                      const owner = getWebCamSurfaceOwner(pvwWebCam);
+                      if (owner === "preview") {
+                        return (
+                          <iframe
+                            key={`pvw-${pvwWebCam.id}-${webCamReloadNonce[pvwWebCam.id] ?? 0}`}
+                            src={buildWebCamIframeSrc(pvwWebCam)}
+                            title={`${pvwWebCam.name} Preview`}
+                            allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="absolute inset-0 h-full w-full border-0 bg-black"
+                          />
+                        );
+                      }
+                      return (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#06110b]/90 px-3 text-center">
+                          <span className="rounded border border-[#286346] bg-[#0b1f15] px-2.5 py-1 text-[10px] font-semibold text-[#8fd9b2]">
+                            {pvwWebCam.name} · {owner === "program" ? "Live on Program Monitor" : owner.startsWith("fullscreen") ? "Shown in Fullscreen" : "Active in Multiview"}
+                          </span>
+                        </div>
+                      );
+                    }
+                    if (previewScene === "net" && netMode === "iframe" && netEmbedUrl && activeFullscreenScene !== "net" && scene !== "net") {
+                      return (
+                        <iframe
+                          src={netEmbedUrl}
+                          title="Web Camera Preview"
+                          allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                          referrerPolicy="no-referrer-when-downgrade"
+                          className="absolute inset-0 h-full w-full border-0 bg-black"
+                        />
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
-                <p className="text-[9px] text-[#7f8b9e]">Queued source · not on air until taken.</p>
+                <p className="text-[9px] text-[#7f8b9e]">Queued source · double-click or press maximize for fullscreen.</p>
               </div>
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#ef777c]">
                   <span>Program · PGM</span>
-                  <span className="font-mono">{scene.toUpperCase()}</span>
+                  <span className="flex items-center gap-1.5 font-mono">
+                    {scene.toUpperCase()}
+                    <button
+                      type="button"
+                      onClick={() => openFullscreen({ mode: "program" })}
+                      title="Open Program fullscreen"
+                      aria-label="Open Program fullscreen"
+                      className="rounded border border-[#71383c] bg-[#241214] p-0.5 text-[#ef777c] hover:bg-[#3a1c1f] cursor-pointer"
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                    </button>
+                  </span>
                 </div>
-                <div className="relative aspect-video w-full overflow-hidden rounded border border-[#71383c] bg-black">
+                <div
+                  onDoubleClick={() => openFullscreen({ mode: "program" })}
+                  className="relative aspect-video w-full overflow-hidden rounded border border-[#71383c] bg-black cursor-pointer"
+                  title="Double-click for fullscreen program monitor"
+                >
                   <canvas ref={programCanvasRef} width={resolveBroadcastEncoderProfile(encoderPreset).width} height={resolveBroadcastEncoderProfile(encoderPreset).height} className="h-full w-full" />
-                  {netMode === "iframe" && netEmbedUrl && scene === "net" && (
-                    <iframe
-                      src={netEmbedUrl}
-                      title="VDO.Ninja Remote Camera"
-                      allow="camera; microphone; autoplay; fullscreen; display-capture"
-                      className="absolute inset-0 h-full w-full border-0 bg-black"
-                    />
-                  )}
+                  {(() => {
+                    const slotIdx = CAM_SCENES.indexOf(scene);
+                    const assignedCam = slotIdx >= 0 ? webCameras.find(c => c.assignedSlot === slotIdx && (c.kind === "vdo-ninja" || c.kind === "webrtc-iframe")) : null;
+                    if (assignedCam) {
+                      const owner = getWebCamSurfaceOwner(assignedCam);
+                      if (owner === "program") {
+                        return (
+                          <iframe
+                            key={`pgm-${assignedCam.id}-${webCamReloadNonce[assignedCam.id] ?? 0}`}
+                            src={buildWebCamIframeSrc(assignedCam)}
+                            title={`${assignedCam.name} Live`}
+                            allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="absolute inset-0 h-full w-full border-0 bg-black"
+                          />
+                        );
+                      }
+                      return (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#180a0b]/90 px-3 text-center">
+                          <span className="rounded border border-[#71383c] bg-[#241214] px-2.5 py-1 text-[10px] font-semibold text-[#ef777c]">
+                            {assignedCam.name} · {owner.startsWith("fullscreen") ? "Live in Fullscreen" : "Active in Monitor"}
+                          </span>
+                        </div>
+                      );
+                    }
+                    if (scene === "net" && netMode === "iframe" && netEmbedUrl && activeFullscreenScene !== "net") {
+                      return (
+                        <iframe
+                          src={netEmbedUrl}
+                          title="Web Camera Live"
+                          allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                          referrerPolicy="no-referrer-when-downgrade"
+                          className="absolute inset-0 h-full w-full border-0 bg-black"
+                        />
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
-                <p className="text-[9px] text-[#7f8b9e]">On-air source · captured by the recording pipeline.</p>
+                <p className="text-[9px] text-[#7f8b9e]">On-air source · double-click or press maximize for fullscreen.</p>
               </div>
             </div>
 
-            {/* DRIX Switcher PVW / PGM Bus + Take Controls */}
+            {/* CLEAN SETUP BAR — All live switching & live sound mixing happen on /live/remote */}
             <div className="space-y-2.5 border-t border-[#2a313f] bg-[#1b2028] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                <span className="text-[#8a95a8]">
-                  DRIX Switcher · Keys 1–8 · Space to Take
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="text-[#22c55e]">Preview: {previewScene.toUpperCase()}</span>
-                  <span className="text-[#ef4444]">Program: {scene.toUpperCase()}</span>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="font-medium text-[#22c55e]">Preview: {previewScene.toUpperCase()}</span>
+                  <span className={ftbActive ? "font-bold text-[#ff5a65] animate-pulse" : "font-medium text-[#ef4444]"}>
+                    {ftbActive ? "Program: BLACK (FTB)" : `Program: ${scene.toUpperCase()}`}
+                  </span>
+                  <span className="text-[10.5px] text-[#8a95a8]">
+                    Live switching, transitions, FTB &amp; sound faders live on <strong>Switcher Remote</strong>
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => takePreviewToProgram("cut")}
-                    className="h-7 rounded bg-[#b83b44] px-3 text-[11.5px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
+                    onClick={() => setShowSlatePanel(v => !v)}
+                    className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 text-[10.5px] font-semibold cursor-pointer ${showSlatePanel
+                      ? "border-[#f59e0b]/70 bg-[#2a1f0a] text-[#fcd34d]"
+                      : "border-[#343d4f] bg-[#151a22] text-[#cbd5e1] hover:text-white"
+                      }`}
                   >
-                    Cut Take
+                    <Sparkles className="h-3 w-3" /> Slate Setup
                   </button>
                   <button
                     type="button"
-                    onClick={() => takePreviewToProgram("fade")}
-                    className="studio-keycap h-7 rounded px-3 text-[11.5px] font-medium text-white cursor-pointer"
+                    onClick={() => setShowSwitcherSoundDetails(v => !v)}
+                    className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 text-[10.5px] font-semibold cursor-pointer ${showSwitcherSoundDetails
+                      ? "border-[#4ade80]/60 bg-[#0d2417] text-[#86efac]"
+                      : "border-[#323d4f] bg-[#141923] text-[#cbd5e1] hover:text-white"
+                      }`}
                   >
-                    Auto Fade
+                    <Sliders className="h-3 w-3" /> {showSwitcherSoundDetails ? "Hide Sound System" : "Sound System (X-AIR / Mic)"}
                   </button>
                 </div>
               </div>
+
+              {/* AUDIO DEVICE SETUP (Connect Mic 1, X-AIR / REAPER, Headphone Monitor & Dynamics — live mixing lives on /live/remote) */}
+              {showSwitcherSoundDetails && (
+                <div className="grid grid-cols-1 gap-3 rounded border border-[#2c3647] bg-[#0d1118] p-3 lg:grid-cols-2">
+                  {/* Left: External Mixer / DAW / App Audio (X-AIR, X32, REAPER, VB-Cable, Voicemeeter, Dante) */}
+                  <div className={`space-y-2 rounded-md border p-2.5 ${extAudioLive ? "border-[#1f5c3e] bg-[#091811]" : "border-[#303949] bg-[#11161e]"}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#e2e8f0]">
+                        <Sliders className="h-3 w-3 text-[#4ade80]" />
+                        Mixer / DAW / App Audio
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowExtAudioGuide(v => !v)}
+                        className="text-[9.5px] font-medium text-[#8ab4f8] hover:underline cursor-pointer"
+                      >
+                        {showExtAudioGuide ? "Hide Guide" : "X-AIR / REAPER Setup"}
+                      </button>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={extAudioDeviceId}
+                        onChange={e => setExtAudioDeviceId(e.target.value)}
+                        disabled={extAudioLive}
+                        aria-label="External console or DAW audio input"
+                        className="h-7 min-w-0 flex-1 rounded border border-[#323a4b] bg-[#0b0f14] px-1.5 text-[10.5px] text-[#e2e8f0] disabled:opacity-60"
+                      >
+                        {audioDevices.length === 0 && <option value="">Scan to detect X-AIR / REAPER / Interface</option>}
+                        {audioDevices.map((d, i) => (
+                          <option key={d.deviceId || i} value={d.deviceId}>
+                            [{classifyAudioInputDevice(d.label || "Audio")}] {d.label || `Audio Input ${i + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => void toggleExternalAudioDevice()}
+                        className={`h-7 shrink-0 rounded px-2.5 text-[10px] font-semibold text-white cursor-pointer ${extAudioLive && extAudioSourceKind === "device" ? "bg-[#e5484d]" : "bg-[#285f4c] hover:bg-[#31755d]"
+                          }`}
+                      >
+                        {extAudioLive && extAudioSourceKind === "device" ? "Disconnect" : "Connect"}
+                      </button>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void captureSystemOrAppAudio()}
+                        className={`inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border text-[10px] font-semibold cursor-pointer ${extAudioLive && extAudioSourceKind === "system"
+                          ? "border-[#e5484d] bg-[#3a1518] text-[#fca5a5]"
+                          : "border-[#334155] bg-[#161c26] text-[#dbeafe] hover:bg-[#1f2937]"
+                          }`}
+                      >
+                        <Volume2 className="h-3 w-3" />
+                        {extAudioLive && extAudioSourceKind === "system" ? "Stop App / System Audio" : "Capture App / System Audio"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!extAudioLive}
+                        onClick={() => setExtAudioMuted(m => !m)}
+                        className="inline-flex h-7 w-8 shrink-0 items-center justify-center rounded border border-[#323a4b] bg-[#0b0f14] text-[#d4d4d4] disabled:opacity-35 cursor-pointer"
+                      >
+                        {extAudioMuted ? <VolumeX className="h-3.5 w-3.5 text-[#ef4444]" /> : <Volume2 className="h-3.5 w-3.5 text-[#4ade80]" />}
+                      </button>
+                    </div>
+                    {extAudioLive && (
+                      <div className="truncate rounded border border-[#1d4d35] bg-[#06120c] px-2 py-1 text-[10px] font-sans text-[#86efac]">
+                        Live audio: {extAudioSourceLabel} · 48 kHz Stereo
+                      </div>
+                    )}
+                    <div className="space-y-1 rounded border border-[#242c3a] bg-[#0a0d12] px-2 py-1.5">
+                      <div className="flex items-center justify-between text-[9px] text-[#8791a1]">
+                        <span>STEREO L/R</span>
+                        <span className={extAudioPeakDb > -0.5 ? "text-[#ef6b70]" : "text-[#d4dbe5]"}>
+                          {extAudioPeakDb <= -59 ? "-∞" : extAudioPeakDb.toFixed(1)} dBFS
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 text-[8.5px] text-[#8a95a8]">L</span>
+                        <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#141923]">
+                          <div className={`h-full transition-[width] duration-75 ${extAudioPeakL > 94 ? "bg-[#ef4444]" : extAudioPeakL > 75 ? "bg-[#eab308]" : "bg-[#22c55e]"}`} style={{ width: `${extAudioPeakL}%` }} />
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 text-[8.5px] text-[#8a95a8]">R</span>
+                        <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#141923]">
+                          <div className={`h-full transition-[width] duration-75 ${extAudioPeakR > 94 ? "bg-[#ef4444]" : extAudioPeakR > 75 ? "bg-[#eab308]" : "bg-[#22c55e]"}`} style={{ width: `${extAudioPeakR}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="space-y-0.5">
+                        <span className="flex justify-between text-[9px] text-[#9aa6b8]"><span>GAIN</span><span className="text-white">{Math.round(extAudioGain * 100)}%</span></span>
+                        <input type="range" min={0} max={200} value={Math.round(extAudioGain * 100)} onChange={e => setExtAudioGain(Number(e.target.value) / 100)} className="studio-slider w-full" />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="flex justify-between text-[9px] text-[#9aa6b8]"><span>SYNC DELAY</span><span className="text-white">{extAudioDelayMs} ms</span></span>
+                        <input type="range" min={0} max={500} step={10} value={extAudioDelayMs} onChange={e => setExtAudioDelayMs(Number(e.target.value))} className="studio-slider w-full" />
+                      </label>
+                    </div>
+                    <label className="flex items-center gap-1.5 text-[9.5px] text-[#b8c2d0] cursor-pointer">
+                      <input type="checkbox" checked={extAudioBypassMaster} onChange={e => setExtAudioBypassMaster(e.target.checked)} className="accent-[#22c55e]" />
+                      Clean Stereo Bypass (skip mic HPF/compressor)
+                    </label>
+                    {showExtAudioGuide && (
+                      <div className="space-y-1 rounded border border-[#242c3a] bg-[#080b0f] p-2 text-[9.5px] leading-relaxed text-[#a8b3c2]">
+                        <p><strong className="text-white">Behringer X-AIR / X32:</strong> Connect via USB, click Scan Cameras &amp; Mics, select X-AIR / X18 / X32, and press Connect. Set USB Send to Main L/R.</p>
+                        <p><strong className="text-white">REAPER / DAW:</strong> Route Master Out to VB-Cable, Voicemeeter, ReaRoute, or BlackHole — or use Capture App / System Audio.</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right: Main Mic + Master Out L/R + Headphone Monitor + Dynamics */}
+                  <div className="space-y-2.5">
+                    <div className="space-y-2 rounded-md border border-[#303949] bg-[#11161e] p-2.5">
+                      <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#e2e8f0]">
+                        <span className="flex items-center gap-1.5"><Mic className="h-3 w-3 text-[#f87171]" /> Main Microphone</span>
+                        <span className={clipping ? "text-[#ef4444]" : "text-[#94a3b8]"}>{micPeakDb <= -59 ? "-∞" : `${micPeakDb.toFixed(1)}`} dBFS</span>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <select value={micId} onChange={e => setMicId(e.target.value)} className="h-7 min-w-0 flex-1 rounded border border-[#323a4b] bg-[#0b0f14] px-1.5 text-[10.5px] text-[#dcdcdc]">
+                          {audioDevices.length === 0 && <option value="">Default Microphone</option>}
+                          {audioDevices.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Mic ${i + 1}`}</option>)}
+                        </select>
+                        <button type="button" onClick={() => void toggleMic()} className={`h-7 rounded px-2.5 text-[10px] font-semibold text-white cursor-pointer ${micLive ? "bg-[#e5484d]" : "bg-[#b83b44] hover:bg-[#ca4a53]"}`}>{micLive ? "Stop" : "Arm"}</button>
+                        <button type="button" onClick={() => setMicMuted(m => !m)} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#323a4b] bg-[#0b0f14] text-[#d4d4d4] cursor-pointer">{micMuted ? <MicOff className="h-3.5 w-3.5 text-[#ef4444]" /> : <Mic className="h-3.5 w-3.5" />}</button>
+                      </div>
+                      <div className="overflow-hidden rounded border border-[#242c3a] bg-[#080b0f]">
+                        <canvas ref={waveCanvasRef} width={320} height={36} className="h-9 w-full" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <label className="space-y-0.5">
+                          <span className="flex justify-between text-[9px] text-[#9aa6b8]"><span>MIC GAIN</span><span className="text-white">{Math.round(micGain * 100)}%</span></span>
+                          <input type="range" min={0} max={200} value={Math.round(micGain * 100)} onChange={e => setMicGain(Number(e.target.value) / 100)} className="studio-slider w-full" />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span className="flex justify-between text-[9px] text-[#9aa6b8]"><span>PAN</span><span className="text-white">{micPan === 0 ? "C" : micPan < 0 ? `L${Math.round(-micPan * 100)}` : `R${Math.round(micPan * 100)}`}</span></span>
+                          <input type="range" min={-100} max={100} value={Math.round(micPan * 100)} onChange={e => setMicPan(Number(e.target.value) / 100)} className="studio-slider w-full" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className={`space-y-2 rounded-md border p-2.5 ${masterOutClip ? "border-[#ef4444] bg-[#240a0d]" : "border-[#303949] bg-[#11161e]"}`}>
+                      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-[#e2e8f0]">
+                        <span>Program Master Out · L / R</span>
+                        <span className={masterOutClip ? "text-[#ff6b74]" : masterOutDb > -6 ? "text-[#fbbf24]" : "text-[#4ade80]"}>
+                          {masterOutClip ? "CLIP · " : ""}{masterOutDb <= -59 ? "-∞" : masterOutDb.toFixed(1)} dBFS
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2.5 text-[8.5px] text-[#94a3b8]">L</span>
+                          <div className="h-2 flex-1 overflow-hidden rounded bg-[#080b0f]"><div className={`h-full transition-[width] duration-75 ${masterOutPeakL >= 94 ? "bg-[#ef4444]" : masterOutPeakL >= 78 ? "bg-[#f59e0b]" : "bg-[#22c55e]"}`} style={{ width: `${masterOutPeakL}%` }} /></div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2.5 text-[8.5px] text-[#94a3b8]">R</span>
+                          <div className="h-2 flex-1 overflow-hidden rounded bg-[#080b0f]"><div className={`h-full transition-[width] duration-75 ${masterOutPeakR >= 94 ? "bg-[#ef4444]" : masterOutPeakR >= 78 ? "bg-[#f59e0b]" : "bg-[#22c55e]"}`} style={{ width: `${masterOutPeakR}%` }} /></div>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-[#262f3d] pt-2">
+                        <span className="text-[9.5px] text-[#c4ccd8]">Headphone Monitor (local speakers/cans)</span>
+                        <button type="button" onClick={() => setMonitorEnabled(v => !v)} className={`h-6 rounded border px-2 text-[9.5px] font-semibold cursor-pointer ${monitorEnabled ? "border-[#22c55e] bg-[#0e2418] text-[#86efac]" : "border-[#394457] text-[#c5cedb]"}`}>{monitorEnabled ? "ON" : "OFF"}</button>
+                      </div>
+                      <BroadcastAudioProcessingPanel threshold={compressorThreshold} ratio={compressorRatio} highPassEnabled={highPassEnabled} onThresholdChange={setCompressorThreshold} onRatioChange={setCompressorRatio} onHighPassChange={setHighPassEnabled} />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-2 rounded border border-[#303949] bg-[#151a22] p-2 sm:grid-cols-[1fr_auto_auto]">
                 <div className="flex min-w-0 gap-1.5">
                   <input
@@ -1966,63 +4137,310 @@ export function LiveStudioClient({
                   <button type="button" onClick={deleteScenePreset} disabled={!selectedScenePresetId} className="h-8 rounded border border-[#71383c] px-3 text-[10px] font-semibold text-[#ef9a9e] disabled:opacity-30">Delete</button>
                 </div>
               </div>
-              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
-                {(
-                  [
-                    ["cam1", "1 · CAM 1"],
-                    ["cam2", "2 · CAM 2"],
-                    ["cam3", "3 · CAM 3"],
-                    ["cam4", "4 · CAM 4"],
-                    ["net", "5 · IP/NET"],
-                    ["split2", "6 · 2-UP"],
-                    ["quad4", "7 · 4-QUAD"],
-                    ["screen_pip", "8 · SCR+PIP"]
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => switchScene(id)}
-                    onContextMenu={e => {
-                      e.preventDefault();
-                      setPreviewScene(id);
-                    }}
-                    title="Click to cut live (PGM) · Right-click or Shift+1–8 to queue Preview (PVW)"
-                    className={`h-9 rounded font-mono text-[10.5px] font-medium transition-colors cursor-pointer ${
-                      scene === id
-                        ? "border border-[#e5484d] bg-[#e5484d] text-white"
-                        : previewScene === id
-                          ? "border border-[#30a46c] bg-[#12261c] text-[#8fd9b2]"
-                          : "studio-keycap text-[#d0d0d0]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+              {/* Switcher camera/scene buttons live exclusively on /live/remote */}
+
+              {showSlatePanel && (
+                <div className="space-y-2.5 rounded border border-[#3a3320] bg-[#14120c] p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#fcd34d]">
+                        <Film className="h-3.5 w-3.5" /> Media / Slate Source (Scene 9)
+                      </span>
+                      {(["starting", "brb", "ending"] as const).map(mode => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            setSlateMode(mode);
+                            setSlateTitle(SLATE_PRESET_COPY[mode].title);
+                            setSlateSubtitle(SLATE_PRESET_COPY[mode].subtitle);
+                            forceDrawRef.current();
+                          }}
+                          className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase cursor-pointer ${slateMode === mode
+                            ? "bg-[#f59e0b] text-black"
+                            : "border border-[#3f3a2c] bg-[#1e1b13] text-[#d6ccb2]"
+                            }`}
+                        >
+                          {mode === "starting" ? "Starting Soon" : mode === "brb" ? "Be Right Back" : "Ending Soon"}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        ref={slateFileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                        className="hidden"
+                        onChange={e => {
+                          handleSlateFileUpload(e.target.files?.[0] ?? null);
+                          e.currentTarget.value = "";
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => slateFileInputRef.current?.click()}
+                        className="inline-flex h-7 items-center gap-1 rounded border border-[#4a422f] bg-[#211e16] px-2.5 text-[10px] font-semibold text-[#fde68a] hover:bg-[#2d291d] cursor-pointer"
+                      >
+                        <ImagePlus className="h-3 w-3" /> Load Image / MP4
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => switchScene("slate")}
+                        className="h-7 rounded bg-[#c91522] px-2.5 text-[10px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                      >
+                        Show Slate Live
+                      </button>
+                    </div>
+                  </div>
+
+                  {slateMode === "image" || slateMode === "video" ? (
+                    <div className="flex items-center justify-between rounded border border-[#322d22] bg-[#0c0a07] px-2.5 py-1.5 text-[10.5px] text-[#e5dcc5]">
+                      <span>Playing {slateMode === "video" ? "looping video" : "image"}: <strong>{slateMediaName || "Custom media"}</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSlateMode("starting");
+                          forceDrawRef.current();
+                        }}
+                        className="text-[#fca5a5] hover:underline cursor-pointer"
+                      >
+                        Back to Slate Text
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                      <input
+                        value={slateTitle}
+                        onChange={e => setSlateTitle(e.target.value)}
+                        placeholder="Slate headline"
+                        className="h-8 rounded border border-[#3f3a2c] bg-[#0b0a08] px-2 text-[11px] text-white"
+                      />
+                      <input
+                        value={slateSubtitle}
+                        onChange={e => setSlateSubtitle(e.target.value)}
+                        placeholder="Slate subtitle"
+                        className="h-8 rounded border border-[#3f3a2c] bg-[#0b0a08] px-2 text-[11px] text-[#d6ccb2]"
+                      />
+                      {slateMode === "starting" && (
+                        <div className="flex items-center gap-1">
+                          <span className="rounded border border-[#3f3a2c] bg-[#0b0a08] px-2 py-1 font-mono text-[11px] font-bold text-[#fde68a]">
+                            {String(Math.floor(slateCountdownSec / 60)).padStart(2, "0")}:{String(slateCountdownSec % 60).padStart(2, "0")}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSlateCountdownRunning(r => !r)}
+                            title={slateCountdownRunning ? "Pause countdown" : "Start countdown"}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded border border-[#4a422f] bg-[#211e16] text-white cursor-pointer"
+                          >
+                            {slateCountdownRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSlateCountdownRunning(false);
+                              setSlateCountdownSec(300);
+                            }}
+                            title="Reset to 5:00"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded border border-[#4a422f] bg-[#211e16] text-[#cbd5e1] cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              {/* LIVE MEDIA LIBRARY: Upload, Name & Fire MP4 Videos and Pictures 1-Click */}
+              <div className="space-y-2 rounded border border-[#2c3442] bg-[#10141b] p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Film className="h-3.5 w-3.5 text-[#f59e0b]" />
+                    <span className="text-[11px] font-semibold text-white">Live Media Library (MP4 Videos &amp; Pictures)</span>
+                    <span className="font-mono text-[9.5px] text-[#7f8ea3]">{mediaLibrary.length} READY</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      ref={mediaFileInputRef}
+                      type="file"
+                      multiple
+                      accept="video/mp4,video/webm,image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={e => {
+                        void handleUploadMediaItems(e.target.files);
+                        e.currentTarget.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => mediaFileInputRef.current?.click()}
+                      className="inline-flex h-7 items-center gap-1 rounded bg-[#285f4c] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#31755d] cursor-pointer"
+                    >
+                      <Upload className="h-3 w-3" /> Upload MP4 / Pictures
+                    </button>
+                  </div>
+                </div>
+
+                {mediaLibrary.length === 0 ? (
+                  <p className="rounded border border-dashed border-[#2f3848] bg-[#0b0e13] px-3 py-2 text-[10.5px] text-[#8492a6]">
+                    Upload your <strong>MP4 videos</strong> (intros, bumpers, loops) or <strong>pictures</strong> (slides, graphics, logos), give each one a name, and click <strong>LIVE</strong> or <strong>PVW</strong> anytime during the broadcast.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {mediaLibrary.map(item => {
+                      const isLive = scene === "slate" && activeMediaId === item.id;
+                      const isPvw = previewScene === "slate" && activeMediaId === item.id;
+                      return (
+                        <div
+                          key={item.id}
+                          className={`space-y-1.5 rounded border p-2 ${isLive
+                            ? "border-[#e5484d] bg-[#241013]"
+                            : isPvw
+                              ? "border-[#30a46c] bg-[#0e2017]"
+                              : "border-[#2a3342] bg-[#0b0e13]"
+                            }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase ${item.kind === "video" ? "bg-[#1e3a5f] text-[#93c5fd]" : "bg-[#3a2f14] text-[#fde68a]"}`}>
+                              {item.kind === "video" ? "MP4" : "IMG"}
+                            </span>
+                            <input
+                              value={item.name}
+                              onChange={e =>
+                                setMediaLibrary(prev =>
+                                  prev.map(m => (m.id === item.id ? { ...m, name: e.target.value } : m))
+                                )
+                              }
+                              aria-label="Rename media item"
+                              className="h-6 min-w-0 flex-1 rounded border border-[#2c3442] bg-[#131822] px-1.5 text-[10.5px] font-medium text-white focus:border-[#ed1c2b] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              title="Remove media item"
+                              onClick={() => {
+                                if (!item.persisted && item.url.startsWith("blob:")) URL.revokeObjectURL(item.url);
+                                setMediaLibrary(prev => prev.filter(m => m.id !== item.id));
+                                if (activeMediaId === item.id) setActiveMediaId(null);
+                              }}
+                              className="rounded p-1 text-[#7e8a9c] hover:text-[#ff7b82] cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => triggerMediaItem(item, "program")}
+                              className="h-6 flex-1 rounded bg-[#b83b44] text-[9.5px] font-bold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                            >
+                              {isLive ? "ON AIR" : "LIVE (PGM)"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => triggerMediaItem(item, "preview")}
+                              className="h-6 flex-1 rounded border border-[#344457] text-[9.5px] font-semibold text-[#cbd5e1] hover:text-white cursor-pointer"
+                            >
+                              {isPvw ? "IN PVW" : "QUEUE PVW"}
+                            </button>
+                            {item.kind === "video" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMediaLibrary(prev =>
+                                    prev.map(m => (m.id === item.id ? { ...m, loop: !m.loop } : m))
+                                  )
+                                }
+                                title="Toggle loop playback"
+                                className={`h-6 rounded border px-1.5 font-mono text-[8.5px] font-bold cursor-pointer ${item.loop
+                                  ? "border-[#2f9d66] bg-[#0f2419] text-[#86efac]"
+                                  : "border-[#2c3442] text-[#7e8a9c]"
+                                  }`}
+                              >
+                                LOOP
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          <section className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
-            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
-              <div><h3 className="text-[12px] font-semibold text-white">Camera Multiview</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">Four live source monitors · green preview tally · red program tally</p></div>
-              <span className="font-mono text-[9px] text-[#8b96a8]">{camLive.filter(Boolean).length}/4 SOURCES LIVE</span>
+          <section className="studio-panel space-y-2 rounded-md border border-[#2e3645] p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] pb-2">
+              <div><h3 className="text-[12px] font-semibold text-white">Camera Multiview</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">{visibleCamCount} live source monitors · green preview tally · red program tally</p></div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-medium text-[#8b96a8]">{camLive.slice(0, visibleCamCount).filter(Boolean).length}/{visibleCamCount} LIVE</span>
+                <button
+                  type="button"
+                  onClick={() => openFullscreen({ mode: "grid" })}
+                  className="inline-flex h-7 items-center gap-1 rounded border border-[#3a475e] bg-[#161c26] px-2.5 text-[10px] font-semibold text-[#e2e8f0] hover:bg-[#222c3c] cursor-pointer"
+                >
+                  <LayoutGrid className="h-3 w-3" /> All Scenes Fullscreen
+                </button>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {([0, 1, 2, 3] as CamSlotIndex[]).map(index => {
-                const source = (["cam1", "cam2", "cam3", "cam4"] as SceneMode[])[index];
+            <div className={`grid grid-cols-2 gap-2 ${visibleCamCount > 4 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+              {Array.from({ length: visibleCamCount }, (_, index) => index as CamSlotIndex).map(index => {
+                const source = CAM_SCENES[index];
+                const assignedWeb = webCameras.find(c => c.assignedSlot === index) ?? null;
                 const onProgram = scene === source;
                 const onPreview = previewScene === source;
                 return (
                   <div key={index} className={"overflow-hidden rounded border " + (onProgram ? "border-[#e5484d]" : onPreview ? "border-[#30a46c]" : "border-[#303949]") + " bg-[#0b0f14]"}>
                     <div className="flex items-center justify-between px-2 py-1.5">
-                      <span className="font-mono text-[9px] font-bold text-[#dce2eb]">CAM {index + 1}</span>
-                      <span className={"font-mono text-[8px] font-bold " + (onProgram ? "text-[#ef777c]" : onPreview ? "text-[#8fd9b2]" : camLive[index] ? "text-[#9aa6b8]" : "text-[#596273]")}>{onProgram ? "PROGRAM" : onPreview ? "PREVIEW" : camLive[index] ? "READY" : "NO SIGNAL"}</span>
+                      <span className="truncate font-sans text-[10px] font-semibold text-[#dce2eb]">CAM {index + 1}{assignedWeb ? ` · ${assignedWeb.name}` : ""}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={"text-[8.5px] font-semibold " + (onProgram ? "text-[#ef777c]" : onPreview ? "text-[#8fd9b2]" : camLive[index] || assignedWeb ? "text-[#9aa6b8]" : "text-[#596273]")}>{onProgram ? "LIVE" : onPreview ? "PVW" : camLive[index] || assignedWeb ? "READY" : "OFF"}</span>
+                        <button
+                          type="button"
+                          onClick={() => openFullscreen({ mode: "scene", scene: source })}
+                          title={`View CAM ${index + 1} fullscreen`}
+                          aria-label={`View CAM ${index + 1} fullscreen`}
+                          className="rounded border border-[#344457] bg-[#131922] p-0.5 text-[#cbd5e1] hover:bg-[#202b3b] cursor-pointer"
+                        >
+                          <Maximize2 className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
                     </div>
-                    <canvas ref={element => { multiviewCanvasRefs.current[index] = element; }} width={320} height={180} className="block aspect-video w-full bg-black" />
+                    <div className="relative aspect-video w-full bg-black">
+                      <canvas
+                        ref={element => { multiviewCanvasRefs.current[index] = element; }}
+                        width={320}
+                        height={180}
+                        onDoubleClick={() => openFullscreen({ mode: "scene", scene: source })}
+                        title="Double-click to view fullscreen"
+                        className="block h-full w-full cursor-pointer"
+                      />
+                      {assignedWeb && (assignedWeb.kind === "vdo-ninja" || assignedWeb.kind === "webrtc-iframe") && (() => {
+                        const owner = getWebCamSurfaceOwner(assignedWeb);
+                        if (owner === "multiview") {
+                          return (
+                            <iframe
+                              key={`mv-${assignedWeb.id}-${webCamReloadNonce[assignedWeb.id] ?? 0}`}
+                              src={buildWebCamIframeSrc(assignedWeb)}
+                              title={`${assignedWeb.name} Multiview`}
+                              allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                              referrerPolicy="no-referrer-when-downgrade"
+                              className="pointer-events-none absolute inset-0 h-full w-full border-0 bg-black"
+                            />
+                          );
+                        }
+                        return (
+                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#090d14]/90 px-2 text-center">
+                            <span className="rounded border border-[#303949] bg-[#121822] px-2 py-0.5 text-[9.5px] font-semibold text-[#cbd5e1]">
+                              {owner === "program" ? "On Program" : owner === "preview" ? "In Preview" : "In Fullscreen"}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
                     <div className="flex gap-1 p-1.5">
-                      <button type="button" onClick={() => switchScene(source)} className="h-6 flex-1 rounded bg-[#8f343a] text-[9px] font-semibold text-white">CUT TO PGM</button>
-                      <button type="button" onClick={() => setPreviewScene(source)} className="h-6 flex-1 rounded border border-[#344457] text-[9px] font-semibold text-[#cbd5e1]">QUEUE PVW</button>
+                      <button type="button" onClick={() => switchScene(source)} className="h-6 flex-1 rounded bg-[#8f343a] text-[9px] font-semibold text-white cursor-pointer">CUT LIVE</button>
+                      <button type="button" onClick={() => setPreviewScene(source)} className="h-6 flex-1 rounded border border-[#344457] text-[9px] font-semibold text-[#cbd5e1] cursor-pointer">PREVIEW</button>
                     </div>
                   </div>
                 );
@@ -2042,8 +4460,8 @@ export function LiveStudioClient({
               <div className="flex flex-wrap items-center gap-2">
                 <a
                   href={recordedUrl}
-                  download={`drix-live-${Date.now()}.webm`}
-                  className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-3 text-[11.5px] font-medium text-white hover:bg-[#ca4a53]"
+                  download={`Live Broadcast ${new Date().toISOString().slice(0, 16).replace("T", " ").replace(":", "-")}.webm`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-3 font-sans text-[11.5px] font-medium text-white hover:bg-[#ca4a53]"
                 >
                   <Download className="h-3.5 w-3.5" /> Download Recording
                 </a>
@@ -2072,11 +4490,429 @@ export function LiveStudioClient({
               </div>
             </div>
           )}
+          {/* Broadcast Graphics fills the bottom of the left column cleanly */}
+          <BroadcastGraphicsPanel
+            value={graphics}
+            onChange={setGraphics}
+            onTake={() => setProgramGraphics(graphics)}
+            onClear={() => setProgramGraphics(current => ({ ...current, enabled: false }))}
+          />
         </div>
 
-        {/* RIGHT: 6-INPUT CAMERA INGEST + IP/RTSP/NDI + AUDIO MIXER + LOWER THIRD */}
-        <div className="space-y-4">
-          <section className="studio-panel space-y-2 rounded-lg border border-[#2e3645] p-3.5">
+        {/* RIGHT: CAMERAS (ALWAYS 16:9 LANDSCAPE) + LOWER-THIRD + TEMPLATE DECK + NDI + REPLAY BUFFER */}
+        <div className="min-w-0 space-y-2.5">
+          <div className="studio-panel space-y-2.5 rounded-md border border-[#2e3645] p-2.5">
+            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
+              <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
+                <Camera className="h-3.5 w-3.5" /> Cameras (USB, Capture &amp; Web / VDO.Ninja)
+              </span>
+              <span className="text-[10px] font-medium text-[#8b96a8]">
+                {visibleCamCount}/{MAX_FREE_CAMERAS} slots{isSubscribed ? " · Pro" : ""}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {Array.from({ length: visibleCamCount }, (_, idx) => idx as CamSlotIndex).map(slot => {
+                const assignedWeb = webCameras.find(c => c.assignedSlot === slot) ?? null;
+                return (
+                  <div key={slot} className={`space-y-1.5 rounded border p-2 ${assignedWeb ? "border-[#2563eb]/60 bg-[#0d1626]" : "border-[#2a313f] bg-[#181c24]"}`}>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate font-sans text-[11px] font-semibold text-[#e0e0e0]">
+                        CAM {slot + 1}{assignedWeb ? ` · ${assignedWeb.name}` : ""}
+                      </span>
+                      {assignedWeb ? (
+                        <button
+                          type="button"
+                          onClick={() => assignWebCameraToSlot(assignedWeb.id, null)}
+                          className="h-6 rounded border border-[#3b4c6b] px-1.5 text-[9px] font-medium text-[#93c5fd] hover:text-white cursor-pointer"
+                        >
+                          USE USB
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void toggleCamera(slot)}
+                          className={`h-6 rounded px-2 text-[10px] font-semibold cursor-pointer ${camLive[slot]
+                            ? "bg-[#e5484d] text-white"
+                            : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
+                            }`}
+                        >
+                          {camLive[slot] ? "STOP" : "CONNECT"}
+                        </button>
+                      )}
+                    </div>
+                    {assignedWeb ? (
+                      <div className="flex items-center justify-between gap-1 rounded border border-[#1e3a5f] bg-[#070d16] px-2 py-1 text-[9.5px] text-[#bfdbfe]">
+                        <span className="truncate">{assignedWeb.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => previewWebCamera(assignedWeb)}
+                          className="shrink-0 rounded bg-[#1d7a4c] px-1.5 py-0.5 text-[8.5px] font-bold text-white cursor-pointer"
+                        >
+                          PREVIEW
+                        </button>
+                      </div>
+                    ) : (
+                      <select
+                        value={camDeviceIds[slot] || ""}
+                        onChange={e =>
+                          setCamDeviceIds(prev => {
+                            const next = [...prev];
+                            next[slot] = e.target.value;
+                            return next;
+                          })
+                        }
+                        className="h-7 w-full rounded border border-[#323a4b] bg-[#13161b] px-1.5 text-[10.5px] text-[#dcdcdc]"
+                      >
+                        {videoDevices.length === 0 && <option value="">Default System Camera</option>}
+                        {videoDevices.map((d, idx) => (
+                          <option key={d.deviceId || idx} value={d.deviceId}>
+                            [{classifyCameraDevice(d.label || "Camera")}] {d.label || `Camera ${idx + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddCameraSlot}
+              className="flex h-8 w-full items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4c63] bg-[#121720] text-[11px] font-semibold text-[#dbeafe] hover:border-[#60a5fa] hover:bg-[#192232] cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {visibleCamCount < MAX_FREE_CAMERAS
+                ? `Add Camera (CAM ${visibleCamCount + 1})`
+                : isSubscribed
+                  ? "Add Extra Web Camera (Pro Active)"
+                  : "Add More Cameras (Subscription Required)"}
+            </button>
+
+            {showUpgradeBanner && !isSubscribed && (
+              <div className="space-y-1.5 rounded border border-[#7c5319] bg-[#241908] p-2.5 text-[10.5px] text-[#fde68a]">
+                <div className="font-semibold text-white">Upgrade to add more than 6 cameras</div>
+                <p className="text-[#e7d3a0]">
+                  Your current <strong>{planTier}</strong> plan includes up to 6 cameras. Subscribe to a paid plan to unlock unlimited extra cameras.
+                </p>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <a href="/account" className="rounded bg-[#ed1c2b] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#ff3342]">
+                    Manage Subscription
+                  </a>
+                  <button type="button" onClick={() => setShowUpgradeBanner(false)} className="text-[10px] text-[#cbb889] hover:text-white cursor-pointer">
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void toggleScreenShare()}
+              className={`flex h-8 w-full items-center justify-center gap-1.5 rounded border text-[11.5px] font-medium cursor-pointer ${screenLive
+                ? "border-[#e5484d] bg-[#e5484d]/20 text-white"
+                : "studio-keycap text-[#e0e0e0]"
+                }`}
+            >
+              <Monitor className="h-3.5 w-3.5" />
+              {screenLive ? "Stop Screen / Window Capture" : "Add Screen / Display Capture"}
+            </button>
+
+            {/* WEB / VDO.NINJA / IP / MOBILE CAMERAS (Add multiple, treated as main cameras!) */}
+            <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#dbeafe]">
+                  <Globe className="h-3.5 w-3.5 text-[#60a5fa]" /> Web Cameras (VDO.Ninja / IP / Phone)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleGenerateVdoPhoneLink}
+                  className="inline-flex h-6 items-center gap-1 rounded border border-[#2563eb]/60 bg-[#10203a] px-2 text-[9.5px] font-semibold text-[#93c5fd] hover:bg-[#183055] cursor-pointer"
+                >
+                  <Link2 className="h-2.5 w-2.5" /> New Phone Cam Link
+                </button>
+              </div>
+
+              {generatedPhonePair && (
+                <div className="space-y-1 rounded border border-[#1d4ed8]/50 bg-[#081326] p-2 text-[10px] text-[#bfdbfe]">
+                  <div className="flex items-center justify-between gap-1">
+                    <strong className="text-white">Open this link on your phone:</strong>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(generatedPhonePair.pushUrl);
+                          setCopiedPushUrl(true);
+                          setTimeout(() => setCopiedPushUrl(false), 1800);
+                        }}
+                        className="inline-flex items-center gap-0.5 rounded bg-[#2563eb] px-1.5 py-0.5 text-[9px] font-bold text-white cursor-pointer"
+                      >
+                        {copiedPushUrl ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
+                        {copiedPushUrl ? "Copied" : "Copy Phone Link"}
+                      </button>
+                      <button type="button" onClick={() => setGeneratedPhonePair(null)} className="text-[#94a3b8] hover:text-white cursor-pointer">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <code className="block break-all font-mono text-[9px] text-[#93c5fd]">{generatedPhonePair.pushUrl}</code>
+                  <p className="text-[9px] text-[#94a3b8]">Viewer feed is already added to your Cameras below! Press Start on the phone, then click <strong>Bind</strong> to send it live to YouTube/Twitch/Facebook.</p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-[1fr_auto] gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Camera name (e.g. Pastor Phone)"
+                  value={netCameraName}
+                  onChange={e => setNetCameraName(e.target.value)}
+                  className="h-7 rounded border border-[#343d4f] bg-[#0f131a] px-2 text-[10.5px] text-white"
+                />
+                <select
+                  value={netAssignSlot === "none" ? "none" : String(netAssignSlot)}
+                  onChange={e => setNetAssignSlot(e.target.value === "none" ? "none" : (Number(e.target.value) as CamSlotIndex))}
+                  aria-label="Assign camera slot"
+                  className="h-7 rounded border border-[#343d4f] bg-[#0f131a] px-1.5 text-[10px] text-[#dbeafe]"
+                >
+                  <option value="none">Auto CAM 1–6</option>
+                  <option value="0">Assign CAM 1</option>
+                  <option value="1">Assign CAM 2</option>
+                  <option value="2">Assign CAM 3</option>
+                  <option value="3">Assign CAM 4</option>
+                  <option value="4">Assign CAM 5</option>
+                  <option value="5">Assign CAM 6</option>
+                </select>
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="https://vdo.ninja/?view=... or http://ip:4747/video"
+                  value={netUrl}
+                  onChange={e => setNetUrl(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") void handleConnectNetworkCamera(); }}
+                  className="h-8 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#13161b] px-2.5 text-[11px] text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleConnectNetworkCamera()}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded bg-[#b83b44] px-2.5 text-[11px] font-semibold text-white hover:bg-[#ca4a53] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Cam
+                </button>
+              </div>
+              {netInfo && (
+                <div className="rounded border border-[#2f3747] bg-[#151921] p-2 text-[10.5px] text-[#cbd5e1]">
+                  {netInfo}
+                </div>
+              )}
+
+              {/* Active Multiple Web Cameras Rack */}
+              {webCameras.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  {webCameras.map(cam => {
+                    const isIframe = cam.kind === "vdo-ninja" || cam.kind === "webrtc-iframe";
+                    return (
+                      <div key={cam.id} className="overflow-hidden rounded border border-[#2a384e] bg-[#0a0f17]">
+                        <div className="flex items-center justify-between gap-1.5 border-b border-[#1d2738] px-2 py-1.5">
+                          <span className="truncate text-[10.5px] font-semibold text-white">
+                            {cam.name}
+                            {cam.assignedSlot !== null ? (
+                              <span className="ml-1.5 rounded bg-[#1d4ed8]/30 px-1 py-0.5 font-mono text-[8.5px] text-[#93c5fd]">
+                                CAM {cam.assignedSlot + 1}
+                              </span>
+                            ) : null}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {isIframe && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => reloadWebCamera(cam.id)}
+                                  title="Reconnect web camera stream"
+                                  aria-label={`Reload ${cam.name}`}
+                                  className="rounded border border-[#334155] p-0.5 text-[#cbd5e1] hover:text-white cursor-pointer"
+                                >
+                                  <RefreshCw className="h-3 w-3" />
+                                </button>
+                                <a
+                                  href={cam.embedUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  title="Open clean feed in pop-out tab"
+                                  className="rounded border border-[#334155] p-0.5 text-[#93c5fd] hover:text-white"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeWebCamera(cam.id)}
+                              title="Remove web camera"
+                              className="rounded p-0.5 text-[#7e8a9c] hover:text-[#ff7b82] cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isIframe && (() => {
+                          const owner = getWebCamSurfaceOwner(cam);
+                          if (owner === "card") {
+                            return (
+                              <div className="relative aspect-video w-full bg-black">
+                                <iframe
+                                  key={`card-${cam.id}-${webCamReloadNonce[cam.id] ?? 0}`}
+                                  src={buildWebCamIframeSrc(cam)}
+                                  title={cam.name}
+                                  allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                                  referrerPolicy="no-referrer-when-downgrade"
+                                  className="h-full w-full border-0 bg-black"
+                                />
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="flex items-center justify-between bg-[#0f1622] px-2 py-1.5 text-[9.5px] text-[#9fb2cc]">
+                              <span>
+                                Single fast stream active in{" "}
+                                <strong className="text-white">
+                                  {owner === "program"
+                                    ? "Program Monitor"
+                                    : owner === "preview"
+                                      ? "Preview Monitor"
+                                      : owner === "fullscreen-single" || owner === "fullscreen-grid"
+                                        ? "Fullscreen"
+                                        : `Multiview (CAM ${(cam.assignedSlot ?? 0) + 1})`}
+                                </strong>
+                              </span>
+                            </div>
+                          );
+                        })()}
+
+                        {cam.warning && (
+                          <div className="bg-[#2b1e08] px-2 py-1 text-[9.5px] text-[#fcd34d]">
+                            {cam.warning}
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-1 p-1.5">
+                          <select
+                            value={cam.assignedSlot === null ? "none" : String(cam.assignedSlot)}
+                            onChange={e =>
+                              assignWebCameraToSlot(
+                                cam.id,
+                                e.target.value === "none" ? null : (Number(e.target.value) as CamSlotIndex)
+                              )
+                            }
+                            aria-label={`Assign ${cam.name} to camera slot`}
+                            className="h-6 rounded border border-[#324055] bg-[#121926] px-1 text-[9.5px] text-[#dbeafe]"
+                          >
+                            <option value="none">Unassigned</option>
+                            <option value="0">CAM 1</option>
+                            <option value="1">CAM 2</option>
+                            <option value="2">CAM 3</option>
+                            <option value="3">CAM 4</option>
+                            <option value="4">CAM 5</option>
+                            <option value="5">CAM 6</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => previewWebCamera(cam)}
+                            className="h-6 flex-1 rounded bg-[#1d7a4c] px-2 text-[9.5px] font-bold text-white hover:bg-[#22915a] cursor-pointer"
+                          >
+                            Preview (PVW)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (cam.assignedSlot !== null) {
+                                switchScene(CAM_SCENES[cam.assignedSlot]);
+                                setStatus(`Cut "${cam.name}" LIVE on CAM ${cam.assignedSlot + 1}.`);
+                              } else {
+                                const free = ([0, 1, 2, 3, 4, 5] as CamSlotIndex[]).find(
+                                  s => s < visibleCamCount && !webCameras.some(c => c.assignedSlot === s)
+                                ) ?? ([0, 1, 2, 3, 4, 5] as CamSlotIndex[]).find(
+                                  s => !webCameras.some(c => c.assignedSlot === s)
+                                );
+                                if (free !== undefined) {
+                                  assignWebCameraToSlot(cam.id, free);
+                                  switchScene(CAM_SCENES[free]);
+                                  setStatus(`Cut "${cam.name}" LIVE on CAM ${free + 1}.`);
+                                } else {
+                                  setNetEmbedUrl(cam.embedUrl);
+                                  setNetMode(cam.kind === "mjpeg" ? "mjpeg" : cam.kind === "vdo-ninja" || cam.kind === "webrtc-iframe" ? "iframe" : "video");
+                                  switchScene("net");
+                                  setStatus(`Cut "${cam.name}" LIVE.`);
+                                }
+                              }
+                            }}
+                            className="h-6 rounded bg-[#8f343a] px-2 text-[9.5px] font-bold text-white hover:bg-[#b83b44] cursor-pointer"
+                          >
+                            LIVE
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {bridgeCmd && (
+                <div className="space-y-1 rounded border border-[#374053] bg-[#090909] p-2">
+                  <div className="flex items-center justify-between font-mono text-[10px] text-[#888]">
+                    <span>LOCAL FFMPEG RTSP → LIVE BRIDGE (POWERSHELL)</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(bridgeCmd);
+                        setCopiedCmd(true);
+                        setTimeout(() => setCopiedCmd(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-1 text-white cursor-pointer"
+                    >
+                      {copiedCmd ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedCmd ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <code className="block break-all font-mono text-[10px] text-[#d0d0d0]">{bridgeCmd}</code>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Compact Broadcast Lower-Third Quick Toggle */}
+          <div className="studio-panel space-y-2 rounded-md border border-[#2e3645] p-2.5">
+            <label className="flex items-center justify-between text-[11.5px] font-medium text-[#e2e8f0]">
+              <span className="flex items-center gap-1.5">
+                <Type className="h-3.5 w-3.5" /> Broadcast Lower-Third
+              </span>
+              <input
+                type="checkbox"
+                checked={showLowerThird}
+                onChange={e => setShowLowerThird(e.target.checked)}
+                className="accent-[#ca4a53]"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                type="text"
+                value={lowerThirdTitle}
+                onChange={e => setLowerThirdTitle(e.target.value)}
+                className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-white"
+              />
+              <input
+                type="text"
+                value={lowerThirdSub}
+                onChange={e => setLowerThirdSub(e.target.value)}
+                className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#b8b8b8]"
+              />
+            </div>
+          </div>
+
+          {/* Custom Template Deck (balances right column cleanly alongside left column) */}
+          <section className="studio-panel space-y-2 rounded-md border border-[#2e3645] p-2.5">
             <div className="flex items-center justify-between gap-2">
               <div><h3 className="text-[12px] font-semibold text-white">Custom Template Deck</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">Graphics Studio handoff · Preview → Program</p></div>
               <span className={`rounded px-2 py-1 text-[9px] font-bold ${customGraphicProgram?.active ? "bg-[#482329] text-[#ff9a9e]" : customGraphicPreview ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{customGraphicProgram?.active ? "ON AIR" : customGraphicPreview ? "PREVIEW READY" : "NO TEMPLATE"}</span>
@@ -2089,7 +4925,7 @@ export function LiveStudioClient({
                 customGraphicProgramRef.current = command;
                 setCustomGraphicProgram(command);
                 setStatus(`Custom graphic taken to Program: ${command.template.name}`);
-              }} className="h-9 rounded bg-[#285f4c] px-2 text-[10px] font-bold text-white disabled:opacity-40">TAKE TO PGM</button>
+              }} className="h-8 rounded bg-[#285f4c] px-2 text-[10px] font-bold text-white disabled:opacity-40 cursor-pointer">TAKE TO PGM</button>
               <button type="button" disabled={!customGraphicProgram?.active} onClick={() => {
                 const current = customGraphicProgramRef.current;
                 if (!current) return;
@@ -2097,11 +4933,39 @@ export function LiveStudioClient({
                 customGraphicProgramRef.current = command;
                 setCustomGraphicProgram(command);
                 setStatus("Custom graphic is animating off air.");
-              }} className="h-9 rounded border border-[#71383c] px-2 text-[10px] font-bold text-[#ef9a9e] disabled:opacity-40">TAKE OFF AIR</button>
+              }} className="h-8 rounded border border-[#71383c] px-2 text-[10px] font-bold text-[#ef9a9e] disabled:opacity-40 cursor-pointer">TAKE OFF AIR</button>
             </div>
-            <p className="text-[9px] leading-relaxed text-[#778397]">The Preview monitor shows the incoming template. TAKE TO PGM composites it into the Program canvas, recording, RTMP and NDI feed. TAKE OFF AIR plays its exit animation.</p>
+            <p className="text-[9px] leading-relaxed text-[#778397]">The Preview monitor shows the incoming template. TAKE TO PGM composites it into the Program canvas, recording, RTMP and NDI feed.</p>
           </section>
-          <BroadcastGraphicsPanel value={graphics} onChange={setGraphics} onTake={() => setProgramGraphics(graphics)} onClear={() => setProgramGraphics(current => ({ ...current, enabled: false }))} />
+
+          {/* Compact NDI® Program Video Output */}
+          <div className="studio-panel space-y-2 rounded-md border border-[#2e3645] p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#cbd5e1]">
+                <Radio className="h-3.5 w-3.5" /> NDI® Output
+              </div>
+              <span className={`rounded px-1.5 py-0.5 text-[9px] ${ndiOutputLive ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{ndiOutputLive ? "ON AIR" : "STANDBY"}</span>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                value={ndiSourceName}
+                onChange={e => setNdiSourceName(e.target.value)}
+                disabled={ndiOutputLive || ndiOutputStarting}
+                maxLength={253}
+                placeholder="DRIX STUDIO Program"
+                aria-label="NDI source name"
+                className="h-8 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#10141b] px-2 text-[10.5px] text-white"
+              />
+              {ndiOutputLive ? (
+                <button type="button" onClick={() => void stopNdiOutput()} className="h-8 shrink-0 rounded bg-[#8f343a] px-3 text-[10.5px] font-semibold text-white cursor-pointer">Stop NDI</button>
+              ) : (
+                <button type="button" onClick={() => void startNdiOutput()} disabled={ndiOutputStarting} className="h-8 shrink-0 rounded bg-[#285f4c] px-3 text-[10.5px] font-semibold text-white disabled:opacity-50 cursor-pointer">{ndiOutputStarting ? "Starting…" : "Start NDI"}</button>
+              )}
+            </div>
+            <p className="text-[9px] leading-relaxed text-[#7f8b9e]">720p Program + stereo broadcast mix via official NDI SDK helper (Desktop). <a href="https://ndi.video/for-developers/ndi-sdk/" target="_blank" rel="noreferrer" className="text-[#9ab9df] underline">SDK info</a>.</p>
+          </div>
+
+          {/* Instant Replay Buffer */}
           <ReplayBufferPanel getProgramStream={() => {
             const canvas = programCanvasRef.current;
             if (!canvas) throw new Error("Program canvas is not ready.");
@@ -2109,305 +4973,361 @@ export function LiveStudioClient({
             mixDestRef.current?.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
             return stream;
           }} />
+        </div>
+      </div>
 
-          {/* 4 Hardware / USB Capture / Virtual / Phone Camera Slots */}
-          <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
-            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
-              <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
-                <Camera className="h-3.5 w-3.5" /> Hardware, USB Capture & Virtual Cameras
-              </span>
-              <span className="font-mono text-[10px] text-[#7c7c7c]">
-                {videoDevices.length} FOUND
-              </span>
-            </div>
-
-            {([0, 1, 2, 3] as CamSlotIndex[]).map(slot => (
-              <div key={slot} className="space-y-1.5 rounded border border-[#2a313f] bg-[#181c24] p-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] font-medium text-[#e0e0e0]">
-                    CAM {slot + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void toggleCamera(slot)}
-                    className={`h-6 rounded px-2.5 font-mono text-[10.5px] font-medium cursor-pointer ${
-                      camLive[slot]
-                        ? "bg-[#e5484d] text-white"
-                        : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
-                    }`}
-                  >
-                    {camLive[slot] ? "STOP" : "CONNECT"}
-                  </button>
-                </div>
-                <select
-                  value={camDeviceIds[slot]}
-                  onChange={e =>
-                    setCamDeviceIds(prev => {
-                      const next = [...prev] as [string, string, string, string];
-                      next[slot] = e.target.value;
-                      return next;
-                    })
-                  }
-                  className="h-7 w-full rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#dcdcdc]"
-                >
-                  {videoDevices.length === 0 && <option value="">Default System Camera</option>}
-                  {videoDevices.map((d, idx) => (
-                    <option key={d.deviceId || idx} value={d.deviceId}>
-                      [{classifyCameraDevice(d.label || "Camera")}] {d.label || `Camera ${idx + 1}`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => void toggleScreenShare()}
-              className={`flex h-8 w-full items-center justify-center gap-1.5 rounded border text-[11.5px] font-medium cursor-pointer ${
-                screenLive
-                  ? "border-[#e5484d] bg-[#e5484d]/20 text-white"
-                  : "studio-keycap text-[#e0e0e0]"
-              }`}
-            >
-              <Monitor className="h-3.5 w-3.5" />
-              {screenLive ? "Stop Screen / Window Capture" : "Add Screen / Display Capture"}
-            </button>
-          </div>
-
-          {/* Network / IP / Android DroidCam / iPhone / RTSP / NDI Camera Ingest */}
-          <div className="studio-panel space-y-2.5 rounded-lg border border-[#2e3645] p-3.5">
-            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
-              <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-white">
-                <Globe className="h-3.5 w-3.5" /> VDO.Ninja, IP, RTSP &amp; Mobile Cameras
-              </span>
-              <Smartphone className="h-3.5 w-3.5 text-[#7a8699]" />
-            </div>
-            <p className="text-[11.5px] leading-relaxed text-[#8d98ab]">
-              Paste a <strong className="text-[#e2e8f0]">VDO.Ninja</strong> view link (<code className="text-[#cbd5e1]">https://vdo.ninja/?view=...</code>),
-              DroidCam/IP Webcam URL (<code className="text-[#cbd5e1]">http://ip:4747/video</code>), <code className="text-[#cbd5e1]">rtsp://</code>, or <code className="text-[#cbd5e1]">ndi://</code>.
-            </p>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                placeholder="https://vdo.ninja/?view=... or http://ip:4747/video"
-                value={netUrl}
-                onChange={e => setNetUrl(e.target.value)}
-                className="h-8 flex-1 rounded border border-[#343d4f] bg-[#13161b] px-2.5 text-[12px] text-white"
-              />
+      {/* FLEXIBLE FULLSCREEN PREVIEW (ALL SCENES GRID OR SINGLE SCENE) */}
+      {fullscreenTarget && (
+        <div
+          ref={fullscreenOverlayRef}
+          className="fixed inset-0 z-[100] flex h-screen w-screen flex-col overflow-hidden bg-black text-white"
+        >
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#222222] bg-[#070707]/95 px-3 py-1.5 backdrop-blur-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => void handleConnectNetworkCamera()}
-                className="h-8 rounded bg-[#b83b44] px-3 text-[12px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
+                onClick={() => {
+                  const next: FullscreenTarget = { mode: "grid" };
+                  setFullscreenTarget(next);
+                  fullscreenTargetRef.current = next;
+                  forceDrawRef.current();
+                }}
+                className={`inline-flex h-7 items-center gap-1 rounded px-2.5 text-[10.5px] font-semibold cursor-pointer ${fullscreenTarget.mode === "grid"
+                  ? "bg-white text-black"
+                  : "border border-[#2e2e2e] bg-[#141414] text-[#d4d4d4] hover:text-white"
+                  }`}
               >
-                Connect
+                <LayoutGrid className="h-3 w-3" /> All Scenes Grid
               </button>
-            </div>
-            {netInfo && (
-              <div className="rounded border border-[#2f3747] bg-[#151921] p-2 text-[11px] text-[#b8b8b8]">
-                {netInfo}
-              </div>
-            )}
-            {bridgeCmd && (
-              <div className="space-y-1 rounded border border-[#374053] bg-[#090909] p-2">
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#888]">
-                  <span>LOCAL FFMPEG RTSP → LIVE BRIDGE (POWERSHELL)</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next: FullscreenTarget = { mode: "program" };
+                  setFullscreenTarget(next);
+                  fullscreenTargetRef.current = next;
+                  forceDrawRef.current();
+                }}
+                className={`h-7 rounded px-2.5 font-mono text-[10px] font-semibold cursor-pointer ${fullscreenTarget.mode === "program"
+                  ? "bg-[#e5484d] text-white"
+                  : "border border-[#5c2326] bg-[#1b0c0d] text-[#fca5a5] hover:bg-[#2a1214]"
+                  }`}
+              >
+                PGM · {scene.toUpperCase()}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next: FullscreenTarget = { mode: "preview" };
+                  setFullscreenTarget(next);
+                  fullscreenTargetRef.current = next;
+                  forceDrawRef.current();
+                }}
+                className={`h-7 rounded px-2.5 font-mono text-[10px] font-semibold cursor-pointer ${fullscreenTarget.mode === "preview"
+                  ? "bg-[#2f9d66] text-white"
+                  : "border border-[#1d4d35] bg-[#091c12] text-[#86efac] hover:bg-[#102d1e]"
+                  }`}
+              >
+                PVW · {previewScene.toUpperCase()}
+              </button>
+              {ALL_SCENES.filter(item => {
+                const idx = CAM_SCENES.indexOf(item.id);
+                return idx < 0 || idx < visibleCamCount;
+              }).map(item => {
+                const isSelected = fullscreenTarget.mode === "scene" && fullscreenTarget.scene === item.id;
+                const isLive = scene === item.id;
+                return (
                   <button
+                    key={item.id}
                     type="button"
                     onClick={() => {
-                      void navigator.clipboard.writeText(bridgeCmd);
-                      setCopiedCmd(true);
-                      setTimeout(() => setCopiedCmd(false), 1800);
+                      const next: FullscreenTarget = { mode: "scene", scene: item.id };
+                      setFullscreenTarget(next);
+                      fullscreenTargetRef.current = next;
+                      forceDrawRef.current();
                     }}
-                    className="inline-flex items-center gap-1 text-white cursor-pointer"
+                    className={`h-7 rounded px-2 font-mono text-[10px] font-medium cursor-pointer ${isSelected
+                      ? "bg-[#2563eb] text-white"
+                      : isLive
+                        ? "border border-[#e5484d] bg-[#2a0c0f] text-[#ffb0b3]"
+                        : "border border-[#262626] bg-[#121212] text-[#c7c7c7] hover:text-white"
+                      }`}
                   >
-                    {copiedCmd ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    {copiedCmd ? "Copied" : "Copy"}
+                    {item.short}
                   </button>
-                </div>
-                <code className="block break-all font-mono text-[10px] text-[#d0d0d0]">{bridgeCmd}</code>
-              </div>
-            )}
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {fullscreenTarget.mode === "scene" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => switchScene(fullscreenTarget.scene, "cut")}
+                    className="h-7 rounded bg-[#c91522] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                  >
+                    CUT LIVE (PGM)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewScene(fullscreenTarget.scene)}
+                    className="h-7 rounded border border-[#2d6a4f] bg-[#0f2419] px-2.5 text-[10.5px] font-semibold text-[#86efac] hover:bg-[#163626] cursor-pointer"
+                  >
+                    QUEUE PVW
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setFtbActive(v => !v)}
+                className={`inline-flex h-7 items-center gap-1 rounded border px-2.5 font-mono text-[10px] font-bold cursor-pointer ${ftbActive
+                  ? "border-[#ff5a65] bg-[#ed1c2b] text-white animate-pulse"
+                  : "border-[#383838] bg-[#141414] text-[#e5e5e5]"
+                  }`}
+              >
+                <EyeOff className="h-3 w-3" /> FTB
+              </button>
+              {fullscreenTarget.mode === "preview" && (
+                <button
+                  type="button"
+                  onClick={() => takePreviewToProgram("cut")}
+                  className="h-7 rounded bg-[#c91522] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                >
+                  TAKE TO PGM
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={closeFullscreen}
+                className="inline-flex h-7 items-center gap-1 rounded border border-[#3a3a3a] bg-[#161616] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#242424] cursor-pointer"
+              >
+                <Minimize2 className="h-3 w-3" /> Exit
+                <X className="h-3 w-3 opacity-70" />
+              </button>
+            </div>
           </div>
 
-          {/* Broadcast Audio Mixer + Lower-Third Overlay */}
-          <div className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
-            <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
-              <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
-                <Mic className="h-3.5 w-3.5" /> Broadcast Audio Bus
-              </span>
-              <span className={`font-mono text-[10px] ${clipping ? "text-[#e5484d]" : "text-[#8a8a8a]"}`}>
-                {clipping ? "CLIP!" : `${peakLevel}%`}
-              </span>
-            </div>
-
-            <div className="flex gap-1.5">
-              <select
-                value={micId}
-                onChange={e => setMicId(e.target.value)}
-                className="h-8 flex-1 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#dcdcdc]"
+          {fullscreenTarget.mode === "grid" ? (() => {
+            const fsVisibleScenes = ALL_SCENES.filter(item => {
+              const idx = CAM_SCENES.indexOf(item.id);
+              return idx < 0 || idx < visibleCamCount;
+            });
+            return (
+              <div
+                className={`grid flex-1 min-h-0 min-w-0 grid-cols-2 auto-rows-fr gap-2 overflow-hidden p-2 ${fsVisibleScenes.length > 8 ? "md:grid-cols-4 lg:grid-cols-5" : "md:grid-cols-4"
+                  }`}
               >
-                {audioDevices.length === 0 && <option value="">Default Microphone</option>}
-                {audioDevices.map((d, i) => (
-                  <option key={d.deviceId || i} value={d.deviceId}>
-                    {d.label || `Mic ${i + 1}`}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => void toggleMic()}
-                className={`h-8 rounded px-2.5 text-[11px] font-medium cursor-pointer ${
-                  micLive ? "bg-[#e5484d] text-white" : "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
-                }`}
-              >
-                {micLive ? "Stop" : "Arm"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMicMuted(m => !m)}
-                className="studio-keycap inline-flex h-8 w-8 items-center justify-center rounded text-[#d4d4d4] cursor-pointer"
-              >
-                {micMuted ? <MicOff className="h-3.5 w-3.5 text-[#e5484d]" /> : <Mic className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-
-            <div className="studio-well overflow-hidden rounded border border-[#2c3442]">
-              <canvas ref={waveCanvasRef} width={320} height={44} className="h-11 w-full" />
-            </div>
-
-            <div className="space-y-1.5 rounded border border-[#2c3442] bg-[#11151b] px-2.5 py-2">
-              <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8791a1]">
-                <span>MIC POST-GAIN PEAK</span>
-                <span className={clipping ? "text-[#ef6b70]" : "text-[#d4dbe5]"}>
-                  {micPeakDb <= -59 ? "-∞" : micPeakDb.toFixed(1)} dBFS
-                </span>
-              </div>
-              <div className="flex h-2.5 items-center gap-px overflow-hidden rounded-sm bg-[#080b0f]">
-                {Array.from({ length: 40 }, (_, i) => {
-                  const active = i < Math.round(peakLevel * 0.4);
-                  const warning = i >= 28;
+                {fsVisibleScenes.map(item => {
+                  const onProgram = scene === item.id;
+                  const onPreview = previewScene === item.id;
+                  const gridSlotIdx = CAM_SCENES.indexOf(item.id);
+                  const gridWebCam = gridSlotIdx >= 0
+                    ? webCameras.find(c => c.assignedSlot === gridSlotIdx && (c.kind === "vdo-ninja" || c.kind === "webrtc-iframe")) ?? null
+                    : null;
                   return (
-                    <span
-                      key={i}
-                      className={`h-full flex-1 ${active ? (clipping ? "bg-[#e5484d]" : warning ? "bg-[#d4a44c]" : "bg-[#7eaa98]") : "bg-transparent"}`}
-                    />
+                    <div
+                      key={item.id}
+                      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded border bg-[#0b0f14] ${onProgram ? "border-[#e5484d]" : onPreview ? "border-[#30a46c]" : "border-[#262626]"
+                        }`}
+                    >
+                      <div className="flex shrink-0 items-center justify-between px-2 py-1">
+                        <span className="truncate font-sans text-[10.5px] font-bold text-white">
+                          {item.label}{gridWebCam ? ` · ${gridWebCam.name}` : ""}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-[8.5px] font-bold ${onProgram ? "text-[#ff7b82]" : onPreview ? "text-[#86efac]" : "text-[#737373]"
+                              }`}
+                          >
+                            {onProgram ? "LIVE" : onPreview ? "PVW" : "READY"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next: FullscreenTarget = { mode: "scene", scene: item.id };
+                              setFullscreenTarget(next);
+                              fullscreenTargetRef.current = next;
+                              forceDrawRef.current();
+                            }}
+                            title={`Expand ${item.short} fullscreen`}
+                            className="rounded border border-[#333333] bg-[#151515] p-0.5 text-[#e5e5e5] hover:bg-[#262626] cursor-pointer"
+                          >
+                            <Maximize2 className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <div
+                        onClick={() => {
+                          const next: FullscreenTarget = { mode: "scene", scene: item.id };
+                          setFullscreenTarget(next);
+                          fullscreenTargetRef.current = next;
+                          forceDrawRef.current();
+                        }}
+                        title={`Click to view ${item.short} fullscreen`}
+                        className="relative flex flex-1 min-h-0 min-w-0 items-center justify-center overflow-hidden bg-black cursor-pointer"
+                      >
+                        <canvas
+                          ref={el => {
+                            fsGridCanvasRefs.current[item.id] = el;
+                          }}
+                          width={640}
+                          height={360}
+                          className="h-full w-full object-contain"
+                        />
+                        {gridWebCam && getWebCamSurfaceOwner(gridWebCam) === "fullscreen-grid" && (
+                          <iframe
+                            key={`fsgrid-${gridWebCam.id}-${webCamReloadNonce[gridWebCam.id] ?? 0}`}
+                            src={buildWebCamIframeSrc(gridWebCam)}
+                            title={`${gridWebCam.name} Fullscreen Grid`}
+                            allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            className="pointer-events-none absolute inset-0 h-full w-full border-0 bg-black"
+                          />
+                        )}
+                      </div>
+                      <div className="flex shrink-0 gap-1 border-t border-[#1e1e1e] p-1">
+                        <button
+                          type="button"
+                          onClick={() => switchScene(item.id, "cut")}
+                          className="h-6 flex-1 rounded bg-[#8f343a] text-[9.5px] font-semibold text-white hover:bg-[#b83b44] cursor-pointer"
+                        >
+                          CUT LIVE
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewScene(item.id)}
+                          className="h-6 flex-1 rounded border border-[#333333] text-[9.5px] font-semibold text-[#d4d4d4] hover:text-white cursor-pointer"
+                        >
+                          QUEUE PVW
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
+            );
+          })() : (
+            <div className="flex flex-1 min-h-0 min-w-0 items-center justify-center overflow-hidden bg-black p-1">
+              <div
+                className="relative max-h-full max-w-full overflow-hidden bg-black"
+                style={{ width: "min(100%, calc((100dvh - 56px) * 16 / 9))", aspectRatio: "16 / 9" }}
+              >
+                <canvas
+                  ref={fsSingleCanvasRef}
+                  width={1920}
+                  height={1080}
+                  className="block h-full w-full object-contain"
+                />
+                {(() => {
+                  const fsSlotIdx = activeFullscreenScene ? CAM_SCENES.indexOf(activeFullscreenScene) : -1;
+                  const fsWebCam = fsSlotIdx >= 0 ? webCameras.find(c => c.assignedSlot === fsSlotIdx && (c.kind === "vdo-ninja" || c.kind === "webrtc-iframe")) : null;
+                  if (fsWebCam && getWebCamSurfaceOwner(fsWebCam) === "fullscreen-single") {
+                    return (
+                      <iframe
+                        key={`fssingle-${fsWebCam.id}-${webCamReloadNonce[fsWebCam.id] ?? 0}`}
+                        src={buildWebCamIframeSrc(fsWebCam)}
+                        title={fsWebCam.name}
+                        allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                        referrerPolicy="no-referrer-when-downgrade"
+                        className="absolute inset-0 h-full w-full border-0 bg-black"
+                      />
+                    );
+                  }
+                  if (activeFullscreenScene === "net" && netMode === "iframe" && netEmbedUrl) {
+                    return (
+                      <iframe
+                        src={netEmbedUrl}
+                        title="Fullscreen Remote Camera"
+                        allow="camera; microphone; autoplay; fullscreen; display-capture; picture-in-picture; encrypted-media"
+                        referrerPolicy="no-referrer-when-downgrade"
+                        className="absolute inset-0 h-full w-full border-0 bg-black"
+                      />
+                    );
+                  }
+                  return null;
+                })()}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* MOBILE REMOTE PAIRING MODAL */}
+      {showRemoteModal && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+          onClick={() => setShowRemoteModal(false)}
+        >
+          <div
+            className="w-full max-w-md space-y-4 rounded-xl border border-[#2a2a2a] bg-[#0a0a0a] p-5 text-white shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#1e1e1e] pb-3">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <Smartphone className="h-4 w-4 text-[#ed1c2b]" />
+                Mobile Scene Switcher Remote
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRemoteModal(false)}
+                className="rounded p-1 text-[#9a9a9a] hover:bg-[#1b1b1b] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <label className="block space-y-1">
-              <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
-                <span>Mic Input Gain</span>
-                <span className="font-mono text-white">{micGain.toFixed(2)}×</span>
+            <div className="space-y-2 rounded-lg border border-[#242424] bg-[#050505] p-4 text-center">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8a8a8a]">
+                Pairing Code
               </div>
-              <input
-                type="range"
-                min={0}
-                max={200}
-                value={Math.round(micGain * 100)}
-                onChange={e => setMicGain(Number(e.target.value) / 100)}
-                className="studio-slider w-full"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
-                <span>Mic Pan</span>
-                <span className="font-mono text-white">{micPan === 0 ? "C" : micPan < 0 ? `L${Math.round(Math.abs(micPan) * 100)}` : `R${Math.round(micPan * 100)}`}</span>
+              <div className="font-mono text-3xl font-extrabold tracking-[0.3em] text-white">
+                {remoteCode || "------"}
               </div>
-              <input
-                type="range"
-                min={-100}
-                max={100}
-                value={Math.round(micPan * 100)}
-                onChange={e => setMicPan(Number(e.target.value) / 100)}
-                className="studio-slider w-full"
-              />
-            </label>
-
-            <div className="rounded border border-[#303949] bg-[#171c24] p-2.5">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#aeb8c8]">Master broadcast output</span>
-                <button type="button" onClick={() => setMasterMuted(value => !value)} className={`h-6 rounded border px-2 text-[9px] font-bold ${masterMuted ? "border-[#b83b44] bg-[#8f343a] text-white" : "border-[#394457] text-[#c5cedb]"}`}>{masterMuted ? "MUTED" : "MUTE"}</button>
+              <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${remoteMobileConnected ? "bg-[#0b2a19] text-[#4ade80]" : "bg-[#1a1a1a] text-[#a3a3a3]"}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${remoteMobileConnected ? "bg-[#4ade80]" : "bg-[#737373]"}`} />
+                {remoteMobileConnected ? "Phone Connected" : "Waiting for phone…"}
               </div>
-              <label className="flex items-center gap-3">
-                <span className="text-[9px] text-[#8994a5]">MASTER</span>
-                <input type="range" min={0} max={150} value={Math.round(masterGain * 100)} onChange={e => setMasterGain(Number(e.target.value) / 100)} className="studio-slider min-w-0 flex-1" />
-                <span className="w-10 text-right font-mono text-[10px] text-white">{masterGain.toFixed(2)}×</span>
-              </label>
-              <div className="mt-2 flex items-center justify-between border-t border-[#303949] pt-2">
-                <div><div className="text-[9px] font-semibold text-[#c4ccd8]">HEADPHONE MONITOR</div><div className="text-[8px] text-[#778397]">Local live audio · headphones recommended</div></div>
-                <button type="button" onClick={() => setMonitorEnabled(value => !value)} className="h-6 rounded border border-[#394457] px-2 text-[9px] font-semibold text-[#c5cedb]">{monitorEnabled ? "ON" : "OFF"}</button>
-              </div>
-              <BroadcastAudioProcessingPanel threshold={compressorThreshold} ratio={compressorRatio} highPassEnabled={highPassEnabled} onThresholdChange={setCompressorThreshold} onRatioChange={setCompressorRatio} onHighPassChange={setHighPassEnabled} />
             </div>
 
-            <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8994a5]">Additional input channels</span>
-                <span className="font-mono text-[9px] text-[#687386]">CH 02–04</span>
+            <div className="space-y-2">
+              <div className="text-[11px] text-[#9e9e9e]">
+                Open this link on your phone (same Wi-Fi network) to switch cameras, scenes, transitions, and FTB live:
               </div>
-              {auxChannels.map((channel, index) => (
-                <div key={channel.id} className="rounded border border-[#303949] bg-[#11151b] p-2.5">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-semibold text-[#d9dee7]">MIC {String(channel.id).padStart(2, "0")}</span>
-                    <span className={`h-1.5 w-1.5 rounded-full ${channel.live ? "bg-[#48b887]" : "bg-[#4c5666]"}`} />
-                  </div>
-                  <div className="flex gap-1.5">
-                    <select value={channel.deviceId} onChange={e => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, deviceId: e.target.value } : item))} disabled={channel.live} className="h-7 min-w-0 flex-1 rounded border border-[#323a4b] bg-[#171c24] px-1.5 text-[10px] text-[#dcdcdc]">
-                      <option value="">Default input</option>
-                      {audioDevices.map((device, i) => <option key={device.deviceId || i} value={device.deviceId}>{device.label || `Input ${i + 1}`}</option>)}
-                    </select>
-                    <button type="button" onClick={() => void toggleAuxMic(index)} className={`h-7 rounded px-2.5 text-[10px] font-semibold ${channel.live ? "bg-[#8f343a] text-white" : "bg-[#285f4c] text-white"}`}>{channel.live ? "DISARM" : "ARM"}</button>
-                    <button type="button" onClick={() => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, muted: !item.muted } : item))} disabled={!channel.live} className={`h-7 w-8 rounded border border-[#343d4f] text-[10px] ${channel.muted ? "text-[#e66a70]" : "text-[#b7c1ce]"} disabled:opacity-30`}>{channel.muted ? "M" : "U"}</button>
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-3">
-                    <label className="space-y-1">
-                      <span className="flex justify-between text-[9px] text-[#8994a5]"><span>GAIN</span><span className="font-mono text-[#dce2eb]">{channel.gain.toFixed(2)}×</span></span>
-                      <input type="range" min={0} max={200} value={Math.round(channel.gain * 100)} onChange={e => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, gain: Number(e.target.value) / 100 } : item))} className="studio-slider w-full" />
-                    </label>
-                    <label className="space-y-1">
-                      <span className="flex justify-between text-[9px] text-[#8994a5]"><span>PAN</span><span className="font-mono text-[#dce2eb]">{channel.pan === 0 ? "C" : channel.pan < 0 ? `L${Math.round(-channel.pan * 100)}` : `R${Math.round(channel.pan * 100)}`}</span></span>
-                      <input type="range" min={-100} max={100} value={Math.round(channel.pan * 100)} onChange={e => setAuxChannels(prev => prev.map((item, i) => i === index ? { ...item, pan: Number(e.target.value) / 100 } : item))} className="studio-slider w-full" />
-                    </label>
-                  </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded bg-[#080b0f]"><div className="h-full bg-[#78b59a] transition-[width] duration-75" style={{ width: `${channel.peak}%` }} /></div>
-                </div>
-              ))}
-              <div className="rounded border border-[#303949] bg-[#171c24] px-2.5 py-2 text-[9px] leading-relaxed text-[#8994a5]">All armed microphones feed the shared broadcast bus through a master dynamics stage before recording.</div>
-            </div>
-
-            <div className="space-y-2 border-t border-[#2a313f] pt-2.5">
-              <label className="flex items-center justify-between text-[11.5px] text-[#d4d4d4]">
-                <span className="flex items-center gap-1.5">
-                  <Type className="h-3.5 w-3.5" /> Broadcast Lower-Third
-                </span>
+              <div className="flex gap-1.5">
                 <input
-                  type="checkbox"
-                  checked={showLowerThird}
-                  onChange={e => setShowLowerThird(e.target.checked)}
-                  className="accent-[#ca4a53]"
+                  readOnly
+                  value={remoteUrl || remoteOriginUrl || "Creating link…"}
+                  className="h-9 min-w-0 flex-1 rounded border border-[#2c2c2c] bg-black px-2.5 font-mono text-[11px] text-[#dbeafe]"
                 />
-              </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="text"
-                  value={lowerThirdTitle}
-                  onChange={e => setLowerThirdTitle(e.target.value)}
-                  className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-white"
-                />
-                <input
-                  type="text"
-                  value={lowerThirdSub}
-                  onChange={e => setLowerThirdSub(e.target.value)}
-                  className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#b8b8b8]"
-                />
+                <button
+                  type="button"
+                  disabled={!remoteUrl && !remoteOriginUrl}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(remoteUrl || remoteOriginUrl);
+                    setCopiedRemoteUrl(true);
+                    setTimeout(() => setCopiedRemoteUrl(false), 1800);
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded bg-[#2563eb] px-3 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-40"
+                >
+                  {copiedRemoteUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedRemoteUrl ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <a
+                  href={remoteOriginUrl || "/live/remote"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] font-medium text-[#8ab4f8] hover:underline"
+                >
+                  Open Remote in New Tab →
+                </a>
+                <span className="text-[10px] text-[#737373]">Also works at /live/remote</span>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

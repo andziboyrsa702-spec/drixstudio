@@ -6,7 +6,7 @@ import {
   listUserConnections,
   saveUserConnection
 } from "@/lib/social-connections-store";
-import { isSocialPlatformId, SOCIAL_PLATFORMS } from "@/lib/social-platforms";
+import { isBareRtmpServerUrl, isSocialPlatformId, SOCIAL_PLATFORMS } from "@/lib/social-platforms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +61,14 @@ export async function POST(request: Request) {
   }
   if (/[\r\n]/.test(streamKey)) {
     return NextResponse.json({ error: "Stream Key contains invalid line breaks." }, { status: 400 });
+  }
+  if (isBareRtmpServerUrl(streamKey)) {
+    return NextResponse.json(
+      {
+        error: `That looks like the ${SOCIAL_PLATFORMS[platform].name} Server URL, not your Stream Key. Copy the Stream Key (for example xxxx-xxxx-xxxx-xxxx) from ${SOCIAL_PLATFORMS[platform].name} Live and paste it instead.`
+      },
+      { status: 400 }
+    );
   }
 
   const meta = SOCIAL_PLATFORMS[platform];

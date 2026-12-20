@@ -69,7 +69,7 @@ export const SOCIAL_PLATFORMS: Record<SocialPlatformId, SocialPlatformMeta> = {
     name: "Twitch",
     shortLabel: "TW",
     accentColor: "#38bdf8",
-    ingestBaseUrl: "rtmps://live.twitch.tv/app/",
+    ingestBaseUrl: "rtmps://ingest.global-contribute.live-video.net/app/",
     liveDashboardUrl: "https://dashboard.twitch.tv/settings/stream",
     uploadStudioUrl: "https://dashboard.twitch.tv/",
     tagline: "Sign in with Twitch to broadcast straight to your channel.",
@@ -96,6 +96,26 @@ export const SOCIAL_PLATFORM_LIST: SocialPlatformMeta[] = SOCIAL_PLATFORM_IDS.ma
 
 export function isSocialPlatformId(value: string): value is SocialPlatformId {
   return (SOCIAL_PLATFORM_IDS as string[]).includes(value);
+}
+
+/**
+ * Detects an rtmp:// or rtmps:// URL that only contains the server/application path
+ * (e.g. "rtmp://a.rtmp.youtube.com/live2") with no stream key appended after it.
+ */
+export function isBareRtmpServerUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!/^rtmps?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed.replace(/^rtmps?:\/\//i, "https://"));
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (segments.length === 0) return true;
+    if (segments.length === 1 && /^(live|live2|rtmp|app|stream|ingest|publish)$/i.test(segments[0])) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 /**

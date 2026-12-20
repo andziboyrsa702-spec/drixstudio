@@ -1,0 +1,664 @@
+"use client";
+
+import Link from "next/link";
+import {
+  Activity,
+  AudioLines,
+  Check,
+  Copy,
+  Download,
+  Film,
+  Plus,
+  Scissors,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  Wand2
+} from "lucide-react";
+import { formatTimecode } from "@/lib/timecode";
+import type { AudioFingerprint } from "@/lib/audio-intelligence";
+import type {
+  PodcastCameraProfile,
+  PodcastCutItem,
+  PodcastSkipRange,
+  PodcastSlotNumber,
+  SpeakerFaceBox
+} from "@/lib/podcast-engine";
+
+export type PodcastDockTab = "cuts" | "faces" | "transcript" | "notes" | "audio";
+
+export type PodcastTranscriptCue = {
+  id: string;
+  start: number;
+  end: number;
+  speaker: string;
+  text: string;
+  words?: Array<{ word: string; start: number; end: number }>;
+};
+
+export type PodcastAiShowNotes = {
+  provider: string;
+  model: string;
+  titles: string[];
+  summary: string;
+  takeaways: string[];
+  chapters: Array<{ timeSec: number; title: string }>;
+  viralClips: Array<{ start: number; end: number; title: string; hook: string; reason: string }>;
+};
+
+export type PodcastAiDockProps = {
+  activeTab: PodcastDockTab;
+  onTabChange: (tab: PodcastDockTab) => void;
+  projectId: string;
+  cameras: PodcastCameraProfile[];
+  activeCamera: PodcastCameraProfile;
+  cuts: PodcastCutItem[];
+  onSwitchAndSeek: (slot: PodcastSlotNumber, seekTime: number) => void;
+  onLogCut: () => void;
+  onChangeCutSlot: (cutId: string, nextSlot: PodcastSlotNumber) => void;
+  onDeleteCut: (cutId: string) => void;
+  onClearCuts: () => void;
+  onCopyChapters: () => void;
+  copiedChapters: boolean;
+  onDownloadCutSheet: () => void;
+
+  // AI Speaker Face Director
+  faceCropMode: "off" | "auto" | "closeup";
+  onFaceCropModeChange: (mode: "off" | "auto" | "closeup") => void;
+  targetAspect: "16:9" | "9:16";
+  onTargetAspectChange: (aspect: "16:9" | "9:16") => void;
+  detectedFaces: SpeakerFaceBox[];
+  selectedFaceId: string | null;
+  onSelectFace: (face: SpeakerFaceBox) => void;
+  onRemoveFace: (faceId: string) => void;
+  onClearFaces: () => void;
+  detectingFaces: boolean;
+  onRunAiFaceDetection: () => void;
+  pinFaceMode: boolean;
+  onTogglePinFaceMode: () => void;
+  faceProviderLabel: string;
+
+  // Transcript & Cleanup
+  transcript: PodcastTranscriptCue[];
+  transcribing: boolean;
+  onRunTranscribe: () => void;
+  skipRanges: PodcastSkipRange[];
+  skipFillersEnabled: boolean;
+  onToggleSkipFillers: (next: boolean) => void;
+  pauseThresholdSec: number;
+  onPauseThresholdChange: (sec: number) => void;
+  onSeek: (sec: number) => void;
+
+  // AI Show Notes & Viral Clips
+  showNotes: PodcastAiShowNotes | null;
+  generatingNotes: boolean;
+  onGenerateShowNotes: () => void;
+
+  // Audio Lab & Auto-Sync
+  syncingCameras: boolean;
+  onAutoSyncCameras: () => void;
+  voiceChainEnabled: boolean;
+  onToggleVoiceChain: (next: boolean) => void;
+  loudnessTarget: -16 | -14 | -19;
+  onLoudnessTargetChange: (lufs: -16 | -14 | -19) => void;
+  analyzingAudio: boolean;
+  onAnalyzeAudio: () => void;
+  audioFingerprint: AudioFingerprint | null;
+  audioRecommendations: string[];
+};
+
+const TABS: ReadonlyArray<{ id: PodcastDockTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: "cuts", label: "Cuts", icon: Scissors },
+  { id: "faces", label: "Faces", icon: UserCheck },
+  { id: "transcript", label: "Text", icon: AudioLines },
+  { id: "notes", label: "AI Notes", icon: Sparkles },
+  { id: "audio", label: "Audio", icon: Activity }
+];
+
+export function PodcastAiDock(props: PodcastAiDockProps) {
+  const { activeTab, onTabChange } = props;
+  const fillerCount = props.skipRanges.filter(s => s.reason === "filler").length;
+  const pauseCount = props.skipRanges.filter(s => s.reason === "dead-air").length;
+  const totalSkipSec = props.skipRanges.reduce((acc, s) => acc + Math.max(0, s.end - s.start), 0);
+
+  return (
+    <aside className="flex flex-col rounded-md border border-[#2a313f] bg-[#181d25] overflow-hidden">
+      {/* 5-Tab Engineering Switcher */}
+      <div className="grid grid-cols-5 border-b border-[#272e3b] bg-[#12161d] p-1 gap-0.5">
+        {TABS.map(tab => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded py-1.5 text-[10px] font-medium cursor-pointer transition-colors ${
+                active ? "bg-[#283142] text-white" : "text-[#848fa3] hover:text-white"
+              }`}
+            >
+              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#ff4d58]" : ""}`} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Panel Body */}
+      <div className="flex-1 p-3 space-y-2.5 overflow-y-auto max-h-[600px]">
+        {activeTab === "cuts" && (
+          <>
+            <div className="flex items-center justify-between gap-2 border-b border-[#272e3b] pb-2">
+              <div>
+                <div className="text-[12.5px] font-semibold text-white">Cut list ({props.cuts.length})</div>
+                <p className="text-[10.5px] text-[#848fa3]">Click a timestamp to jump &amp; preview</p>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={props.onLogCut}
+                  disabled={!props.activeCamera.assetId}
+                  className="inline-flex h-7 items-center gap-1 rounded border border-[#384357] bg-[#242b38] px-2 text-[11px] font-medium text-white hover:bg-[#2d3647] disabled:opacity-40 cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" /> Log cut
+                </button>
+                {props.cuts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={props.onClearCuts}
+                    title="Clear all cuts"
+                    aria-label="Clear all cuts"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#384357] bg-[#191e28] text-[#98a2b3] hover:text-[#ff7b82] cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 max-h-[390px] overflow-y-auto pr-0.5">
+              {props.cuts.length > 0 ? (
+                props.cuts.map((cut, idx) => {
+                  const camColor = props.cameras.find(c => c.slot === cut.slot)?.color ?? "#64748b";
+                  return (
+                    <div
+                      key={cut.id}
+                      className="flex items-center justify-between gap-2 rounded border border-[#2c3442] bg-[#1f242f] px-2.5 py-1.5"
+                      style={{ borderLeftWidth: 3, borderLeftColor: camColor }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="tabular-nums text-[10px] text-[#8a94a6]">
+                            {String(idx + 1).padStart(2, "0")}
+                          </span>
+                          <select
+                            value={cut.slot}
+                            onChange={e => props.onChangeCutSlot(cut.id, Number(e.target.value) as PodcastSlotNumber)}
+                            className="h-6 rounded border border-[#374053] bg-[#11141a] px-1.5 text-[11px] text-white"
+                          >
+                            {props.cameras.map(c => (
+                              <option key={c.slot} value={c.slot}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                          {cut.auto && (
+                            <span className="rounded bg-[#182230] px-1 py-0.5 text-[9px] font-medium text-[#7dd3fc]">
+                              {cut.reason === "crosstalk" ? "WIDE" : "AUTO"}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => props.onSwitchAndSeek(cut.slot, cut.start)}
+                          className="mt-0.5 tabular-nums text-[10.5px] text-[#9aa6b8] hover:text-white cursor-pointer"
+                        >
+                          {formatTimecode(cut.start, 30)} → {formatTimecode(cut.end, 30)}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => props.onDeleteCut(cut.id)}
+                        aria-label="Delete cut"
+                        className="text-[#707b8e] hover:text-[#ff7b82] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11.5px] text-[#848fa3]">
+                  Click <strong>Auto-Switch</strong> to cut between cameras by speaker voice, or press{" "}
+                  <strong>1–4</strong> while playing.
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1.5 border-t border-[#272e3b] pt-2.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  disabled={props.cuts.length === 0}
+                  onClick={props.onCopyChapters}
+                  className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[#374053] bg-[#202633] text-[11px] font-medium text-[#e2e8f0] hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  {props.copiedChapters ? <Check className="h-3 w-3 text-[#22c55e]" /> : <Copy className="h-3 w-3" />}
+                  {props.copiedChapters ? "Copied!" : "Copy Chapters"}
+                </button>
+                <button
+                  type="button"
+                  disabled={props.cuts.length === 0}
+                  onClick={props.onDownloadCutSheet}
+                  className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[#374053] bg-[#202633] text-[11px] font-medium text-[#e2e8f0] hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  <Download className="h-3 w-3" /> Cut Sheet
+                </button>
+              </div>
+              {props.projectId && (
+                <Link
+                  href={`/editor/${props.projectId}`}
+                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#374053] bg-[#232a37] text-[11.5px] font-medium text-[#dce3ef] hover:text-white"
+                >
+                  <Film className="h-3.5 w-3.5" />
+                  Open timeline in Editor
+                </Link>
+              )}
+            </div>
+          </>
+        )}
+
+        {activeTab === "faces" && (
+          <div className="space-y-2.5">
+            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-1">
+              <div className="flex items-center justify-between text-[12px] font-semibold text-white">
+                <span>AI Speaker-Face Director</span>
+                {props.faceProviderLabel && (
+                  <span className="rounded bg-[#1a2940] px-1.5 py-0.5 text-[9px] text-[#7dd3fc]">
+                    {props.faceProviderLabel}
+                  </span>
+                )}
+              </div>
+              <p className="text-[10.5px] leading-relaxed text-[#94a3b8]">
+                Automatically finds every speaker&apos;s face and zooms in to show{" "}
+                <strong className="text-white">only the speaking person&apos;s face</strong> — even from a single wide-angle podcast camera.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={props.detectingFaces || !props.activeCamera.assetId}
+                onClick={props.onRunAiFaceDetection}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded bg-[#c91522] px-2 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                {props.detectingFaces ? "Scanning…" : "AI Detect Faces"}
+              </button>
+              <button
+                type="button"
+                disabled={!props.activeCamera.assetId}
+                onClick={props.onTogglePinFaceMode}
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded border px-2 text-[11px] font-medium cursor-pointer disabled:opacity-40 ${
+                  props.pinFaceMode
+                    ? "border-[#22c55e] bg-[#102b1c] text-[#86efac]"
+                    : "border-[#384357] bg-[#1f2634] text-[#dce3ef] hover:text-white"
+                }`}
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                {props.pinFaceMode ? "Click Face Now…" : "Pin Face Manually"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="text-[10.5px] text-[#98a2b3]">Face-Only Crop</span>
+                <select
+                  value={props.faceCropMode}
+                  onChange={e => props.onFaceCropModeChange(e.target.value as "off" | "auto" | "closeup")}
+                  className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                >
+                  <option value="off">Full Frame (Off)</option>
+                  <option value="auto">Auto Face Focus</option>
+                  <option value="closeup">Strict Close-Up</option>
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10.5px] text-[#98a2b3]">Output Aspect</span>
+                <select
+                  value={props.targetAspect}
+                  onChange={e => props.onTargetAspectChange(e.target.value as "16:9" | "9:16")}
+                  className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                >
+                  <option value="16:9">16:9 YouTube</option>
+                  <option value="9:16">9:16 Shorts / Reels</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium text-[#cbd5e1]">
+                  Detected speaker faces ({props.detectedFaces.length})
+                </span>
+                {props.detectedFaces.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={props.onClearFaces}
+                    className="text-[10.5px] text-[#94a3b8] hover:text-[#ff7b82] cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {props.detectedFaces.length > 0 ? (
+                <div className="space-y-1 max-h-[280px] overflow-y-auto pr-0.5">
+                  {props.detectedFaces.map(face => {
+                    const selected = props.selectedFaceId === face.id;
+                    return (
+                      <div
+                        key={face.id}
+                        className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 ${
+                          selected
+                            ? "border-[#ed1c2b] bg-[#2a1518]"
+                            : "border-[#2c3442] bg-[#1e2430] hover:border-[#425069]"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => props.onSelectFace(face)}
+                          className="min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-white">
+                            <span className="truncate">{face.label}</span>
+                            <span className="rounded bg-[#131a24] px-1 py-0.5 tabular-nums text-[9px] text-[#86efac]">
+                              {Math.round(face.speakingScore * 100)}% active
+                            </span>
+                          </div>
+                          <div className="tabular-nums text-[10px] text-[#8a94a6]">
+                            Face X:{Math.round(face.cx * 100)}% · Y:{Math.round(face.cy * 100)}%
+                            {typeof face.timeSec === "number" ? ` · @ ${formatTimecode(face.timeSec, 30)}` : ""}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => props.onRemoveFace(face.id)}
+                          aria-label={`Remove ${face.label}`}
+                          className="text-[#707b8e] hover:text-[#ff7b82] cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
+                  Click <strong>AI Detect Faces</strong> to scan the active video with DRIX AI Vision, or click{" "}
+                  <strong>Pin Face Manually</strong> and tap a person&apos;s face directly on the monitor.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "transcript" && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={props.transcribing || !props.activeCamera.assetId}
+                onClick={props.onRunTranscribe}
+                className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded bg-[#2563eb] px-3 text-[11.5px] font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {props.transcribing ? "Transcribing…" : "AI Transcribe Episode"}
+              </button>
+              <select
+                value={props.pauseThresholdSec}
+                onChange={e => props.onPauseThresholdChange(Number(e.target.value))}
+                aria-label="Dead air threshold"
+                className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+              >
+                <option value={0.6}>Pause &gt; 0.6s</option>
+                <option value={0.85}>Pause &gt; 0.85s</option>
+                <option value={1.2}>Pause &gt; 1.2s</option>
+                <option value={2}>Pause &gt; 2.0s</option>
+              </select>
+            </div>
+
+            {props.skipRanges.length > 0 && (
+              <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[#dce3ef] font-medium">
+                    {fillerCount} fillers · {pauseCount} pauses ({totalSkipSec.toFixed(1)}s cut)
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 text-[11px] text-[#cbd5e1] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={props.skipFillersEnabled}
+                    onChange={e => props.onToggleSkipFillers(e.target.checked)}
+                    className="accent-[#ed1c2b]"
+                  />
+                  Auto-skip fillers &amp; dead air on playback &amp; export
+                </label>
+              </div>
+            )}
+
+            <div className="space-y-1.5 max-h-[380px] overflow-y-auto pr-0.5">
+              {props.transcript.length > 0 ? (
+                props.transcript.map(cue => (
+                  <button
+                    key={cue.id}
+                    type="button"
+                    onClick={() => props.onSeek(cue.start)}
+                    className="block w-full rounded border border-[#2b3342] bg-[#1e2430] px-2.5 py-2 text-left hover:border-[#4c5b75] cursor-pointer"
+                  >
+                    <div className="mb-0.5 flex items-center justify-between text-[10px] text-[#8a94a6]">
+                      <span className="tabular-nums">{formatTimecode(cue.start, 30)}</span>
+                      {cue.speaker && <span className="font-medium text-[#7dd3fc]">{cue.speaker}</span>}
+                    </div>
+                    <p className="text-[11.5px] leading-snug text-[#e2e8f0]">{cue.text}</p>
+                  </button>
+                ))
+              ) : (
+                <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
+                  Transcribe your episode using DRIX AI (Groq Whisper / Gemini Audio) to edit by text, strip{" "}
+                  <strong>um/uh/dead air</strong>, and feed AI Show Notes.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "notes" && (
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              disabled={props.generatingNotes || props.transcript.length === 0}
+              onClick={props.onGenerateShowNotes}
+              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {props.generatingNotes ? "Generating with DRIX AI…" : "Generate Titles, Notes & Viral Clips"}
+            </button>
+
+            {props.showNotes ? (
+              <div className="space-y-3 text-[11.5px]">
+                <div className="text-[10px] text-[#7dd3fc]">
+                  Generated by {props.showNotes.provider} · {props.showNotes.model}
+                </div>
+
+                {props.showNotes.titles.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-white">Title Ideas</div>
+                    <ul className="space-y-1">
+                      {props.showNotes.titles.map((t, i) => (
+                        <li key={i} className="rounded border border-[#2c3442] bg-[#1f242f] px-2 py-1 text-[#e2e8f0]">
+                          {t}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {props.showNotes.summary && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-white">Episode Summary</div>
+                    <p className="rounded border border-[#2c3442] bg-[#12161e] p-2 text-[#cbd5e1] leading-relaxed">
+                      {props.showNotes.summary}
+                    </p>
+                  </div>
+                )}
+
+                {props.showNotes.viralClips.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-white">Viral Clip Moments</span>
+                      <Link href="/shorts" className="text-[10.5px] text-[#93c5fd] hover:underline">
+                        Shorts Factory →
+                      </Link>
+                    </div>
+                    {props.showNotes.viralClips.map((clip, i) => (
+                      <div key={i} className="rounded border border-[#2d3b52] bg-[#172030] p-2 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-white">{clip.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => props.onSeek(clip.start)}
+                            className="shrink-0 rounded bg-[#2563eb] px-1.5 py-0.5 tabular-nums text-[9.5px] font-semibold text-white cursor-pointer"
+                          >
+                            {formatTimecode(clip.start, 30)}
+                          </button>
+                        </div>
+                        {clip.hook && <div className="text-[10.5px] text-[#93c5fd]">&ldquo;{clip.hook}&rdquo;</div>}
+                        {clip.reason && <div className="text-[10px] text-[#94a3b8]">{clip.reason}</div>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {props.showNotes.takeaways.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-white">Key Takeaways</div>
+                    <ul className="list-disc space-y-1 pl-4 text-[#cbd5e1]">
+                      {props.showNotes.takeaways.map((item, i) => (
+                        <li key={i}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
+                {props.transcript.length === 0
+                  ? "First transcribe your episode in the Text tab so DRIX AI can write accurate titles, summaries, chapters, and viral short-clip picks."
+                  : "Transcript ready — click above to generate titles, summary, takeaways, and viral clip picks."}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "audio" && (
+          <div className="space-y-2.5">
+            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+              <div className="text-[11.5px] font-semibold text-white">Cross-Camera Waveform Auto-Sync</div>
+              <p className="text-[10.5px] text-[#94a3b8]">
+                Aligns 2+ camera angles automatically using normalized audio cross-correlation and fills each camera&apos;s sync offset (ms).
+              </p>
+              <button
+                type="button"
+                disabled={props.syncingCameras}
+                onClick={props.onAutoSyncCameras}
+                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#2563eb] px-3 text-[11.5px] font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+              >
+                <Activity className="h-3.5 w-3.5" />
+                {props.syncingCameras ? "Aligning waveforms…" : "Auto-Sync Cameras"}
+              </button>
+            </div>
+
+            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11.5px] font-semibold text-white">Broadcast Voice Chain</span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#dce3ef] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={props.voiceChainEnabled}
+                    onChange={e => props.onToggleVoiceChain(e.target.checked)}
+                    className="accent-[#ed1c2b]"
+                  />
+                  {props.voiceChainEnabled ? "Active" : "Off"}
+                </label>
+              </div>
+              <p className="text-[10.5px] text-[#94a3b8]">
+                80 Hz rumble filter · +2.5 dB presence EQ (3.5 kHz) · 4:1 vocal leveler compressor.
+              </p>
+              <label className="block space-y-1">
+                <span className="text-[10.5px] text-[#98a2b3]">Loudness target</span>
+                <select
+                  value={props.loudnessTarget}
+                  onChange={e => props.onLoudnessTargetChange(Number(e.target.value) as -16 | -14 | -19)}
+                  className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                >
+                  <option value={-16}>-16 LUFS · Stereo Podcast (Apple/Spotify)</option>
+                  <option value={-14}>-14 LUFS · YouTube Video Podcast</option>
+                  <option value={-19}>-19 LUFS · Mono Voice Broadcast</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11.5px] font-semibold text-white">Audio Diagnostics</span>
+                <button
+                  type="button"
+                  disabled={props.analyzingAudio || !props.activeCamera.assetId}
+                  onClick={props.onAnalyzeAudio}
+                  className="rounded border border-[#3a4559] bg-[#1f2634] px-2 py-1 text-[10.5px] font-medium text-white hover:bg-[#2a3447] disabled:opacity-40 cursor-pointer"
+                >
+                  {props.analyzingAudio ? "Checking…" : "Run Check"}
+                </button>
+              </div>
+
+              {props.audioFingerprint ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+                    <div className="rounded bg-[#1a212e] p-1.5">
+                      <div className="text-[#8a94a6]">Peak</div>
+                      <div className="tabular-nums font-semibold text-white">{props.audioFingerprint.peakDbfs.toFixed(1)} dBFS</div>
+                    </div>
+                    <div className="rounded bg-[#1a212e] p-1.5">
+                      <div className="text-[#8a94a6]">Avg RMS</div>
+                      <div className="tabular-nums font-semibold text-white">{props.audioFingerprint.rmsDbfs.toFixed(1)} dBFS</div>
+                    </div>
+                    <div className="rounded bg-[#1a212e] p-1.5">
+                      <div className="text-[#8a94a6]">Silence</div>
+                      <div className="tabular-nums font-semibold text-white">{Math.round(props.audioFingerprint.silenceRatio * 100)}%</div>
+                    </div>
+                    <div className="rounded bg-[#1a212e] p-1.5">
+                      <div className="text-[#8a94a6]">Crest</div>
+                      <div className="tabular-nums font-semibold text-white">{props.audioFingerprint.crestFactorDb.toFixed(1)} dB</div>
+                    </div>
+                  </div>
+                  <ul className="space-y-1 text-[10.5px] text-[#cbd5e1]">
+                    {props.audioRecommendations.map((note, idx) => (
+                      <li key={idx} className="rounded bg-[#181f2b] px-2 py-1">
+                        {note}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="text-[10.5px] text-[#848fa3]">
+                  Inspects peak headroom, clipping, DC offset, silence ratio, and stereo correlation before publishing.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

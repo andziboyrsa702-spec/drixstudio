@@ -5,12 +5,14 @@ import {
   Check,
   CheckCircle2,
   ExternalLink,
+  ImagePlus,
   KeyRound,
   Link2,
   Loader2,
   LogOut,
   Radio,
   Square,
+  Trash2,
   X
 } from "lucide-react";
 import {
@@ -127,7 +129,8 @@ export function SocialConnectPanel({
   startingStream = false,
   onStartConnectedStream,
   onStopStream,
-  onConnectionsChange
+  onConnectionsChange,
+  onTitleChange
 }: {
   mode: "live" | "publishing";
   returnTo?: string;
@@ -136,6 +139,7 @@ export function SocialConnectPanel({
   onStartConnectedStream?: (targets: ActiveLiveTarget[]) => Promise<void>;
   onStopStream?: () => void;
   onConnectionsChange?: (connections: ConnectedSocialAccount[]) => void;
+  onTitleChange?: (title: string) => void;
 }) {
   const [connections, setConnections] = useState<ConnectedSocialAccount[]>([]);
   const [providers, setProviders] = useState<ProviderOAuthMap | null>(null);
@@ -143,10 +147,108 @@ export function SocialConnectPanel({
   const [connectingPlatform, setConnectingPlatform] = useState<SocialPlatformId | null>(null);
   const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformId[]>([]);
   const [streamTitle, setStreamTitle] = useState("DRIX STUDIO Live");
+  const [streamDescription, setStreamDescription] = useState("");
+  const [thumbnailDataUrl, setThumbnailDataUrl] = useState<string | null>(null);
+  const [thumbnailName, setThumbnailName] = useState("");
   const [visibility, setVisibility] = useState<"public" | "unlisted" | "private">("public");
+  const [showMetaDetails, setShowMetaDetails] = useState(true);
   const [preparingLive, setPreparingLive] = useState(false);
   const [activeBroadcasts, setActiveBroadcasts] = useState<ActiveLiveTarget[]>([]);
   const [feedback, setFeedback] = useState<{ tone: "ok" | "info" | "err"; text: string } | null>(null);
+  const thumbInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Restore saved Title / Description / Visibility / Thumbnail on load
+  useEffect(() => {
+    if (mode !== "live") return;
+    try {
+      const raw = window.localStorage.getItem("drix-live-broadcast-meta-v1");
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        title?: string;
+        description?: string;
+        visibility?: "public" | "unlisted" | "private";
+        thumbnailDataUrl?: string | null;
+        thumbnailName?: string;
+      };
+      if (saved.title) {
+        setStreamTitle(saved.title);
+        onTitleChange?.(saved.title);
+      }
+      if (typeof saved.description === "string") setStreamDescription(saved.description);
+      if (saved.visibility === "public" || saved.visibility === "unlisted" || saved.visibility === "private") {
+        setVisibility(saved.visibility);
+      }
+      if (saved.thumbnailDataUrl) {
+        setThumbnailDataUrl(saved.thumbnailDataUrl);
+        setThumbnailName(saved.thumbnailName || "thumbnail.jpg");
+      }
+    } catch {
+      // ignore storage errors
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode !== "live") return;
+    onTitleChange?.(streamTitle);
+    try {
+      window.localStorage.setItem(
+        "drix-live-broadcast-meta-v1",
+        JSON.stringify({
+          title: streamTitle,
+          description: streamDescription,
+          visibility,
+          thumbnailDataUrl: thumbnailDataUrl && thumbnailDataUrl.length < 1_800_000 ? thumbnailDataUrl : null,
+          thumbnailName
+        })
+      );
+    } catch {
+      // ignore quota errors for large thumbnails
+    }
+  }, [mode, onTitleChange, streamDescription, streamTitle, thumbnailDataUrl, thumbnailName, visibility]);
+
+  const handleThumbnailSelect = async (file: File | null) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+      setFeedback({ tone: "err", text: "Choose a JPG, PNG, or WebP image for the stream thumbnail." });
+      return;
+    }
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Could not read image file."));
+        img.src = objectUrl;
+      });
+      URL.revokeObjectURL(objectUrl);
+
+      // Resize cleanly to 16:9 1280x720 JPEG (under YouTube's 2MB thumbnail limit)
+      const canvas = document.createElement("canvas");
+      canvas.width = 1280;
+      canvas.height = 720;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable.");
+      const scale = Math.max(1280 / img.naturalWidth, 720 / img.naturalHeight);
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, 1280, 720);
+      ctx.drawImage(img, (1280 - dw) / 2, (720 - dh) / 2, dw, dh);
+      let dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      if (dataUrl.length > 1_800_000) {
+        dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+      }
+      setThumbnailDataUrl(dataUrl);
+      setThumbnailName(file.name);
+      setFeedback({ tone: "ok", text: `Thumbnail ready (${file.name} · 1280×720). Applied automatically on YouTube OAuth.` });
+    } catch (err) {
+      setFeedback({
+        tone: "err",
+        text: err instanceof Error ? err.message : "Could not process thumbnail image."
+      });
+    }
+  };
 
   // Guided Quick-Link Modal (for platforms without app-level OAuth or stream-key fallback)
   const [guidedPlatform, setGuidedPlatform] = useState<SocialPlatformId | null>(null);
@@ -176,6 +278,8 @@ export function SocialConnectPanel({
         if (kept.length > 0) return kept;
         return connectedIds.slice(0, 1);
       });
+    } catch {
+      // Ignore transient network errors (e.g. dev server restart / tab refocus while offline)
     } finally {
       setLoading(false);
     }
@@ -350,15 +454,23 @@ export function SocialConnectPanel({
 
   async function handleDisconnect(platform: SocialPlatformId) {
     setFeedback(null);
-    await fetch(`/api/publishing/connections?platform=${encodeURIComponent(platform)}`, {
-      method: "DELETE"
-    });
-    setSelectedPlatforms(prev => prev.filter(p => p !== platform));
-    setFeedback({
-      tone: "info",
-      text: `Disconnected ${SOCIAL_PLATFORMS[platform].name}.`
-    });
-    await fetchConnections();
+    try {
+      const res = await fetch(`/api/publishing/connections?platform=${encodeURIComponent(platform)}`, {
+        method: "DELETE"
+      });
+      if (!res.ok) {
+        setFeedback({ tone: "err", text: `Could not disconnect ${SOCIAL_PLATFORMS[platform].name}. Please try again.` });
+        return;
+      }
+      setSelectedPlatforms(prev => prev.filter(p => p !== platform));
+      setFeedback({
+        tone: "info",
+        text: `Disconnected ${SOCIAL_PLATFORMS[platform].name}.`
+      });
+      await fetchConnections();
+    } catch {
+      setFeedback({ tone: "err", text: `Network error while disconnecting ${SOCIAL_PLATFORMS[platform].name}. Please try again.` });
+    }
   }
 
   async function handleSaveGuidedConnection() {
@@ -419,7 +531,9 @@ export function SocialConnectPanel({
         body: JSON.stringify({
           platforms: selectedPlatforms,
           title: streamTitle.trim() || "DRIX STUDIO Live",
-          visibility
+          description: streamDescription.trim(),
+          visibility,
+          thumbnailDataUrl: thumbnailDataUrl || undefined
         })
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -605,62 +719,152 @@ export function SocialConnectPanel({
 
       {/* Live Broadcast Control Strip (Only in Live Studio) */}
       {mode === "live" && (
-        <div className="flex flex-col gap-2.5 rounded-[6px] border border-[#222222] bg-[#070707] p-3 md:flex-row md:items-center">
-          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              value={streamTitle}
-              onChange={e => setStreamTitle(e.target.value)}
-              disabled={isStreaming}
-              maxLength={100}
-              placeholder="Live stream title (e.g. Live Studio Session)"
-              aria-label="Live stream title"
-              className="h-9 min-w-0 flex-1 rounded-[4px] border border-[#262626] bg-[#000000] px-3 text-[12px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none disabled:opacity-55"
-            />
-            <select
-              value={visibility}
-              onChange={e => setVisibility(e.target.value as "public" | "unlisted" | "private")}
-              disabled={isStreaming}
-              aria-label="Stream visibility"
-              className="h-9 rounded-[4px] border border-[#262626] bg-[#000000] px-2.5 text-[11.5px] text-[#e5e5e5] cursor-pointer disabled:opacity-55"
-            >
-              <option value="public">Public</option>
-              <option value="unlisted">Unlisted</option>
-              <option value="private">Private (Test)</option>
-            </select>
+        <div className="space-y-2.5 rounded-[6px] border border-[#222222] bg-[#070707] p-3">
+          <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={streamTitle}
+                onChange={e => setStreamTitle(e.target.value)}
+                disabled={isStreaming}
+                maxLength={100}
+                placeholder="Live stream title (e.g. Sunday Service Live)"
+                aria-label="Live stream title"
+                className="h-9 min-w-0 flex-1 rounded-[4px] border border-[#262626] bg-[#000000] px-3 text-[12px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none disabled:opacity-55"
+              />
+              <select
+                value={visibility}
+                onChange={e => setVisibility(e.target.value as "public" | "unlisted" | "private")}
+                disabled={isStreaming}
+                aria-label="Stream visibility"
+                className="h-9 rounded-[4px] border border-[#262626] bg-[#000000] px-2.5 text-[11.5px] text-[#e5e5e5] cursor-pointer disabled:opacity-55"
+              >
+                <option value="public">Public</option>
+                <option value="unlisted">Unlisted</option>
+                <option value="private">Private (Test)</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setShowMetaDetails(v => !v)}
+                className="h-9 shrink-0 rounded-[4px] border border-[#262626] bg-[#121212] px-2.5 text-[11px] font-medium text-[#b5b5b5] hover:border-[#404040] hover:text-white cursor-pointer"
+              >
+                {showMetaDetails ? "Hide Details" : "Desc & Thumbnail"}
+              </button>
+            </div>
+
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onStopStream?.();
+                  if (activeBroadcasts.length > 0) {
+                    const ending = activeBroadcasts;
+                    setActiveBroadcasts([]);
+                    setFeedback({
+                      tone: "info",
+                      text: `Ending live stream on ${ending.map(b => SOCIAL_PLATFORMS[b.platform].name).join(", ")}…`
+                    });
+                  }
+                }}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#2a0c10] border border-[#ed1c2b] px-5 text-[12px] font-bold text-[#ff7b82] hover:bg-[#3d1016] cursor-pointer"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+                End Stream
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={preparingLive || startingStream || selectedPlatforms.length === 0}
+                onClick={() => void handleGoLiveClick()}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#ed1c2b] px-6 text-[12.5px] font-bold text-white shadow-lg shadow-[#ed1c2b]/20 hover:bg-[#ff2b3a] disabled:opacity-35 cursor-pointer"
+              >
+                {preparingLive || startingStream ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Going Live…
+                  </>
+                ) : (
+                  <>
+                    <Radio className="h-3.5 w-3.5" />
+                    GO LIVE{selectedPlatforms.length > 0 ? ` (${selectedPlatforms.length})` : ""}
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={() => {
-                onStopStream?.();
-                setActiveBroadcasts([]);
-              }}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#2a0c10] border border-[#ed1c2b] px-5 text-[12px] font-bold text-[#ff7b82] hover:bg-[#3d1016] cursor-pointer"
-            >
-              <Square className="h-3.5 w-3.5 fill-current" />
-              End Stream
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={preparingLive || startingStream || selectedPlatforms.length === 0}
-              onClick={() => void handleGoLiveClick()}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#ed1c2b] px-6 text-[12.5px] font-bold text-white shadow-lg shadow-[#ed1c2b]/20 hover:bg-[#ff2b3a] disabled:opacity-35 cursor-pointer"
-            >
-              {preparingLive || startingStream ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Going Live…
-                </>
-              ) : (
-                <>
-                  <Radio className="h-3.5 w-3.5" />
-                  GO LIVE{selectedPlatforms.length > 0 ? ` (${selectedPlatforms.length})` : ""}
-                </>
-              )}
-            </button>
+          {showMetaDetails && (
+            <div className="grid grid-cols-1 gap-2.5 border-t border-[#1b1b1b] pt-2.5 md:grid-cols-[minmax(0,1fr)_220px]">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-[#8a8a8a]">
+                  <span>Stream Description (sent to YouTube &amp; Facebook)</span>
+                  <span className="font-mono">{streamDescription.length}/4000</span>
+                </div>
+                <textarea
+                  value={streamDescription}
+                  onChange={e => setStreamDescription(e.target.value)}
+                  disabled={isStreaming}
+                  maxLength={4000}
+                  rows={2}
+                  placeholder="Describe your live stream, schedule, guests, links, or hashtags…"
+                  aria-label="Live stream description"
+                  className="w-full resize-y rounded-[4px] border border-[#262626] bg-[#000000] px-2.5 py-1.5 text-[11.5px] leading-relaxed text-white placeholder:text-[#606060] focus:border-[#ed1c2b] focus:outline-none disabled:opacity-55"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-[#8a8a8a]">
+                  <span>Thumbnail (16:9 · 1280×720)</span>
+                  {thumbnailDataUrl && !isStreaming && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setThumbnailDataUrl(null);
+                        setThumbnailName("");
+                      }}
+                      className="inline-flex items-center gap-0.5 text-[#ff7b82] hover:text-[#ff9da2] cursor-pointer"
+                    >
+                      <Trash2 className="h-2.5 w-2.5" /> Clear
+                    </button>
+                  )}
+                </div>
+                <input
+                  ref={thumbInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={e => {
+                    void handleThumbnailSelect(e.target.files?.[0] ?? null);
+                    e.currentTarget.value = "";
+                  }}
+                />
+                {thumbnailDataUrl ? (
+                  <button
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => thumbInputRef.current?.click()}
+                    className="group relative aspect-video w-full overflow-hidden rounded-[4px] border border-[#2b2b2b] bg-black cursor-pointer disabled:opacity-70"
+                    title={`Click to change thumbnail (${thumbnailName})`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={thumbnailDataUrl} alt="Stream thumbnail preview" className="h-full w-full object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-1.5 py-0.5 text-[9.5px] text-[#e5e5e5] opacity-90 group-hover:opacity-100">
+                      {thumbnailName || "Custom thumbnail"} · Click to replace
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isStreaming}
+                    onClick={() => thumbInputRef.current?.click()}
+                    className="flex h-[58px] w-full items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-[#303030] bg-[#0b0b0b] px-2 text-[11px] font-medium text-[#a3a3a3] hover:border-[#ed1c2b]/60 hover:text-white cursor-pointer disabled:opacity-50"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    Upload Thumbnail
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -766,11 +970,11 @@ export function SocialConnectPanel({
                   spellCheck={false}
                   value={guidedKey}
                   onChange={e => setGuidedKey(e.target.value)}
-                  placeholder="Paste your Stream Key here"
+                  placeholder="Paste your Stream Key (NOT the rtmp:// Server URL)"
                   className="h-8 w-full rounded-[4px] border border-[#282828] bg-[#000000] px-2.5 text-[11.5px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none"
                 />
                 <p className="text-[10px] text-[#787878]">
-                  Saved securely so next time you only need to press Go Live.
+                  Copy only the Stream Key (e.g. xxxx-xxxx-xxxx-xxxx), not the rtmp:// server address. Saved securely for next time.
                 </p>
               </div>
             </div>

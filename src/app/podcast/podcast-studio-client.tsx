@@ -2,23 +2,59 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Camera,
   Columns2,
-  Film,
+  Download,
+  Maximize2,
+  Mic,
   Mic2,
   Pause,
   PictureInPicture2,
   Play,
-  Plus,
+  RotateCcw,
+  RotateCw,
   Save,
-  Trash2,
-  UserCheck
+  Sparkles,
+  Square,
+  Upload,
+  UserCheck,
+  Video,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimecode } from "@/lib/timecode";
+import {
+  analyzeAudioBuffer,
+  getAudioRecommendations,
+  type AudioFingerprint
+} from "@/lib/audio-intelligence";
+import {
+  applySkipRangesToCuts,
+  buildAutoSwitchCuts,
+  computeFaceFramingCrop,
+  computeTimelineSegments,
+  detectFillerWordsAndPauses,
+  estimateCrossCamSyncOffsetMs,
+  formatPodcastRecordingName,
+  formatYouTubeChapters,
+  getSecondaryCameraSlot,
+  normalizeCutList,
+  selectActiveSpeakerFace,
+  type PodcastCameraProfile,
+  type PodcastCutItem,
+  type PodcastSlotNumber,
+  type SpeakerFaceBox
+} from "@/lib/podcast-engine";
+import {
+  PodcastAiDock,
+  type PodcastAiShowNotes,
+  type PodcastDockTab,
+  type PodcastTranscriptCue
+} from "@/components/podcast/podcast-ai-dock";
 import type { SavedTimelineItem } from "@/lib/types";
 
 export type PodcastVideoAsset = {
@@ -26,38 +62,75 @@ export type PodcastVideoAsset = {
   project_id: string;
   name: string;
   url: string | null;
+  sizeBytes?: number | null;
+  mimeType?: string;
 };
 
-type CameraSlot = {
-  slot: 1 | 2 | 3;
-  label: string;
-  speakerName: string;
-  speakerRole: string;
-  assetId: string;
-  syncOffsetMs: number;
+type LowerThirdStyle = "bar" | "pill" | "minimal";
+type LayoutMode = "active" | "split" | "pip";
+
+type PersistedPodcastState = {
+  cameras: PodcastCameraProfile[];
+  cuts: PodcastCutItem[];
+  introAssetId: string;
+  outroAssetId: string;
+  minShotSec: number;
+  silenceThreshold: number;
+  crosstalkToWide: boolean;
+  layoutMode: LayoutMode;
+  showLowerThird: boolean;
+  lowerThirdStyle: LowerThirdStyle;
+  faceCropMode: "off" | "auto" | "closeup";
+  targetAspect: "16:9" | "9:16";
+  detectedFaces: SpeakerFaceBox[];
+  transcript: PodcastTranscriptCue[];
+  showNotes: PodcastAiShowNotes | null;
+  pauseThresholdSec: number;
+  skipFillersEnabled: boolean;
+  loudnessTarget: -16 | -14 | -19;
 };
 
-type SwitchCut = {
-  id: string;
-  slot: 1 | 2 | 3;
-  assetId: string;
-  label: string;
-  start: number;
-  end: number;
-  auto?: boolean;
-};
+const DEFAULT_CAMERAS: PodcastCameraProfile[] = [
+  { slot: 1, label: "CAM A · Host", speakerName: "Host", speakerRole: "Lead Anchor", assetId: "", syncOffsetMs: 0, color: "#ed1c2b" },
+  { slot: 2, label: "CAM B · Guest", speakerName: "Guest", speakerRole: "Featured Guest", assetId: "", syncOffsetMs: 0, color: "#2563eb" },
+  { slot: 3, label: "CAM C · Wide", speakerName: "Studio Wide", speakerRole: "Two-Shot", assetId: "", syncOffsetMs: 0, color: "#16a34a" },
+  { slot: 4, label: "CAM D · Extra", speakerName: "Co-Host / Screen", speakerRole: "Angle 4", assetId: "", syncOffsetMs: 0, color: "#d97706" }
+];
 
-async function computeRmsProfile(url: string, stepSec = 1.0): Promise<{ duration: number; rms: number[] }> {
+const MAX_BROWSER_AUDIO_BYTES = 220 * 1024 * 1024;
+const STORAGE_PREFIX = "drix_podcast_state_v2_";
+const LEGACY_CUTS_PREFIX = "drix_podcast_cuts_";
+
+function makeId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function defaultCamerasFor(videos: PodcastVideoAsset[]): PodcastCameraProfile[] {
+  return DEFAULT_CAMERAS.map((cam, idx) => ({
+    ...cam,
+    assetId: videos[idx]?.id ?? (idx === 0 ? videos[0]?.id ?? "" : "")
+  }));
+}
+
+async function decodeAudioFromUrl(url: string): Promise<AudioBuffer> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const ab = await res.arrayBuffer();
-  const ctx = new AudioContext();
-  let decoded: AudioBuffer;
+  const AC =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AC();
   try {
-    decoded = await ctx.decodeAudioData(ab);
+    return await ctx.decodeAudioData(ab);
   } finally {
     await ctx.close();
   }
+}
+
+function buildRmsFromBuffer(decoded: AudioBuffer, stepSec: number): { duration: number; rms: number[] } {
   const data = decoded.getChannelData(0);
   const sr = decoded.sampleRate;
   const win = Math.max(1, Math.floor(sr * stepSec));
@@ -76,182 +149,953 @@ async function computeRmsProfile(url: string, stepSec = 1.0): Promise<{ duration
   return { duration: decoded.duration, rms };
 }
 
+async function probeVideoDuration(url: string | null | undefined, fallbackSec = 5): Promise<number> {
+  if (!url) return fallbackSec;
+  return new Promise(resolve => {
+    const probe = document.createElement("video");
+    probe.preload = "metadata";
+    probe.muted = true;
+    const timer = window.setTimeout(() => {
+      probe.removeAttribute("src");
+      resolve(fallbackSec);
+    }, 3500);
+    probe.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      const dur = Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : fallbackSec;
+      probe.removeAttribute("src");
+      resolve(Number(dur.toFixed(2)));
+    };
+    probe.onerror = () => {
+      window.clearTimeout(timer);
+      probe.removeAttribute("src");
+      resolve(fallbackSec);
+    };
+    probe.src = url;
+  });
+}
+
+async function sampleKeyframesFromVideo(
+  url: string,
+  sampleCount = 4
+): Promise<Array<{ frameIndex: number; timeSec: number; imageDataUrl: string }>> {
+  const captureFromEl = (videoEl: HTMLVideoElement, dur: number) =>
+    new Promise<Array<{ frameIndex: number; timeSec: number; imageDataUrl: string }>>(async (resolve, reject) => {
+      const canvas = document.createElement("canvas");
+      const maxW = 640;
+      const vw = videoEl.videoWidth || 640;
+      const vh = videoEl.videoHeight || 360;
+      const scale = Math.min(1, maxW / vw);
+      canvas.width = Math.max(160, Math.round(vw * scale));
+      canvas.height = Math.max(90, Math.round(vh * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("Canvas unavailable"));
+
+      const frames: Array<{ frameIndex: number; timeSec: number; imageDataUrl: string }> = [];
+      for (let i = 0; i < sampleCount; i++) {
+        const fraction = sampleCount === 1 ? 0.25 : 0.1 + (0.8 * i) / (sampleCount - 1);
+        const targetTime = Math.max(0.2, Math.min(Math.max(0.2, dur - 0.3), dur * fraction));
+        await new Promise<void>(r => {
+          const timeout = window.setTimeout(r, 1500);
+          videoEl.onseeked = () => {
+            window.clearTimeout(timeout);
+            r();
+          };
+          try {
+            videoEl.currentTime = targetTime;
+          } catch {
+            window.clearTimeout(timeout);
+            r();
+          }
+        });
+        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        frames.push({ frameIndex: i, timeSec: Number(targetTime.toFixed(2)), imageDataUrl: dataUrl });
+      }
+      resolve(frames);
+    });
+
+  // Load with CORS enabled so canvas capture is untainted
+  const probe = document.createElement("video");
+  probe.crossOrigin = "anonymous";
+  probe.muted = true;
+  probe.playsInline = true;
+  probe.preload = "auto";
+  probe.src = url;
+
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error("Timed out loading video frames")), 8000);
+    probe.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    probe.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error("Could not read frames due to CORS restriction"));
+    };
+  });
+
+  try {
+    const dur = Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : 10;
+    return await captureFromEl(probe, dur);
+  } finally {
+    probe.removeAttribute("src");
+  }
+}
+
 export function PodcastStudioClient({
   projects,
-  videos,
-  initialProjectId
+  videos: initialVideos,
+  initialProjectId,
+  userId
 }: {
   projects: { id: string; name: string }[];
   videos: PodcastVideoAsset[];
   initialProjectId?: string;
+  userId?: string;
 }) {
   const router = useRouter();
   const mainVideoRef = useRef<HTMLVideoElement>(null);
+  const secondaryVideoRef = useRef<HTMLVideoElement>(null);
+  const monitorContainerRef = useRef<HTMLDivElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const recorderPreviewRef = useRef<HTMLVideoElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordStreamRef = useRef<MediaStream | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const pendingSeekRef = useRef<{ time: number; resumePlay: boolean } | null>(null);
+  const hydratedProjectRef = useRef<string | null>(null);
 
+  // Web Audio broadcast voice chain refs
+  const voiceCtxRef = useRef<AudioContext | null>(null);
+  const voiceSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const voiceBoundVideoRef = useRef<HTMLVideoElement | null>(null);
+  const voiceNodesRef = useRef<{
+    hpf: BiquadFilterNode;
+    eq: BiquadFilterNode;
+    comp: DynamicsCompressorNode;
+    makeup: GainNode;
+  } | null>(null);
+
+  const [videos, setVideos] = useState<PodcastVideoAsset[]>(initialVideos);
   const [projectId, setProjectId] = useState(initialProjectId || projects[0]?.id || "");
   const projectVideos = useMemo(
     () => videos.filter(v => v.project_id === projectId && v.url),
     [videos, projectId]
   );
 
-  const [cameras, setCameras] = useState<CameraSlot[]>([
-    { slot: 1, label: "CAM A · Host", speakerName: "Host", speakerRole: "Lead Anchor", assetId: "", syncOffsetMs: 0 },
-    { slot: 2, label: "CAM B · Guest", speakerName: "Guest", speakerRole: "Featured Guest", assetId: "", syncOffsetMs: 0 },
-    { slot: 3, label: "CAM C · Wide", speakerName: "Studio Wide", speakerRole: "Two-Shot", assetId: "", syncOffsetMs: 0 }
-  ]);
+  const [dockTab, setDockTab] = useState<PodcastDockTab>("cuts");
+  const [cameras, setCameras] = useState<PodcastCameraProfile[]>(DEFAULT_CAMERAS);
   const [introAssetId, setIntroAssetId] = useState("");
   const [outroAssetId, setOutroAssetId] = useState("");
   const [minShotSec, setMinShotSec] = useState(3);
+  const [silenceThreshold, setSilenceThreshold] = useState(0.03);
+  const [crosstalkToWide, setCrosstalkToWide] = useState(true);
   const [autoSwitching, setAutoSwitching] = useState(false);
 
-  const [activeSlot, setActiveSlot] = useState<1 | 2 | 3>(1);
-  const [layoutMode, setLayoutMode] = useState<"active" | "split" | "pip">("active");
+  const [activeSlot, setActiveSlot] = useState<PodcastSlotNumber>(1);
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>("active");
   const [showLowerThird, setShowLowerThird] = useState(true);
+  const [lowerThirdStyle, setLowerThirdStyle] = useState<LowerThirdStyle>("bar");
+
+  // AI Speaker Face Director state
+  const [faceCropMode, setFaceCropMode] = useState<"off" | "auto" | "closeup">("off");
+  const [targetAspect, setTargetAspect] = useState<"16:9" | "9:16">("16:9");
+  const [detectedFaces, setDetectedFaces] = useState<SpeakerFaceBox[]>([]);
+  const [selectedFaceId, setSelectedFaceId] = useState<string | null>(null);
+  const [detectingFaces, setDetectingFaces] = useState(false);
+  const [pinFaceMode, setPinFaceMode] = useState(false);
+  const [faceProviderLabel, setFaceProviderLabel] = useState("");
+
+  // AI Transcript, Filler Removal & Show Notes state
+  const [transcript, setTranscript] = useState<PodcastTranscriptCue[]>([]);
+  const [transcribing, setTranscribing] = useState(false);
+  const [pauseThresholdSec, setPauseThresholdSec] = useState(0.85);
+  const [skipFillersEnabled, setSkipFillersEnabled] = useState(false);
+  const [showNotes, setShowNotes] = useState<PodcastAiShowNotes | null>(null);
+  const [generatingNotes, setGeneratingNotes] = useState(false);
+
+  // Audio Lab & Sync state
+  const [syncingCameras, setSyncingCameras] = useState(false);
+  const [voiceChainEnabled, setVoiceChainEnabled] = useState(false);
+  const [loudnessTarget, setLoudnessTarget] = useState<-16 | -14 | -19>(-16);
+  const [analyzingAudio, setAnalyzingAudio] = useState(false);
+  const [audioFingerprint, setAudioFingerprint] = useState<AudioFingerprint | null>(null);
+  const [audioRecommendations, setAudioRecommendations] = useState<string[]>([]);
+
+  // Transport & Playback state
   const [playing, setPlaying] = useState(false);
   const [playhead, setPlayhead] = useState(0);
-  const [cuts, setCuts] = useState<SwitchCut[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("Assign camera feeds or run Voice-Activity Auto-Switch. Press 1/2/3 to cut angles live.");
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
 
-  // Persist podcast cut list per project so navigating to Audio Studio never erases cuts
+  // Cuts, Upload, Recording & Export state
+  const [cuts, setCuts] = useState<PodcastCutItem[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [showExportBar, setShowExportBar] = useState(false);
+  const [exportResolution, setExportResolution] = useState<"720p" | "1080p">("1080p");
+  const [exportSaveToProject, setExportSaveToProject] = useState(false);
+  const [exportingMp4, setExportingMp4] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [copiedChapters, setCopiedChapters] = useState(false);
+  const [status, setStatus] = useState(
+    "Ready · Assign cameras, detect speaker faces with AI, transcribe, or auto-sync. Space plays · 1–4 cut."
+  );
+
+  // In-Studio Recorder state
+  const [showRecorder, setShowRecorder] = useState(false);
+  const [recordMode, setRecordMode] = useState<"av" | "audio">("av");
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordElapsedSec, setRecordElapsedSec] = useState(0);
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const [savingRecording, setSavingRecording] = useState(false);
+
+  useEffect(() => {
+    setVideos(initialVideos);
+  }, [initialVideos]);
+
+  // Load persisted state per project
   useEffect(() => {
     if (!projectId) return;
+    hydratedProjectRef.current = null;
+    const available = videos.filter(v => v.project_id === projectId && v.url);
+    const availableIds = new Set(available.map(v => v.id));
+
     try {
-      const raw = localStorage.getItem(`drix_podcast_cuts_${projectId}`);
+      const raw = localStorage.getItem(`${STORAGE_PREFIX}${projectId}`);
       if (raw) {
-        const parsed = JSON.parse(raw) as SwitchCut[];
-        if (Array.isArray(parsed)) setCuts(parsed);
+        const parsed = JSON.parse(raw) as Partial<PersistedPodcastState>;
+        if (Array.isArray(parsed.cameras) && parsed.cameras.length > 0) {
+          setCameras(
+            DEFAULT_CAMERAS.map(def => {
+              const found = parsed.cameras?.find(c => c.slot === def.slot);
+              if (!found) return def;
+              return {
+                ...def,
+                ...found,
+                color: found.color || def.color,
+                assetId: found.assetId && availableIds.has(found.assetId) ? found.assetId : ""
+              };
+            })
+          );
+        } else {
+          setCameras(defaultCamerasFor(available));
+        }
+        setCuts(Array.isArray(parsed.cuts) ? normalizeCutList(parsed.cuts) : []);
+        setIntroAssetId(parsed.introAssetId && availableIds.has(parsed.introAssetId) ? parsed.introAssetId : "");
+        setOutroAssetId(parsed.outroAssetId && availableIds.has(parsed.outroAssetId) ? parsed.outroAssetId : "");
+        if (typeof parsed.minShotSec === "number") setMinShotSec(parsed.minShotSec);
+        if (typeof parsed.silenceThreshold === "number") setSilenceThreshold(parsed.silenceThreshold);
+        if (typeof parsed.crosstalkToWide === "boolean") setCrosstalkToWide(parsed.crosstalkToWide);
+        if (parsed.layoutMode === "active" || parsed.layoutMode === "split" || parsed.layoutMode === "pip") {
+          setLayoutMode(parsed.layoutMode);
+        }
+        if (typeof parsed.showLowerThird === "boolean") setShowLowerThird(parsed.showLowerThird);
+        if (parsed.lowerThirdStyle === "bar" || parsed.lowerThirdStyle === "pill" || parsed.lowerThirdStyle === "minimal") {
+          setLowerThirdStyle(parsed.lowerThirdStyle);
+        }
+        if (parsed.faceCropMode === "off" || parsed.faceCropMode === "auto" || parsed.faceCropMode === "closeup") {
+          setFaceCropMode(parsed.faceCropMode);
+        }
+        if (parsed.targetAspect === "16:9" || parsed.targetAspect === "9:16") setTargetAspect(parsed.targetAspect);
+        if (Array.isArray(parsed.detectedFaces)) setDetectedFaces(parsed.detectedFaces);
+        if (Array.isArray(parsed.transcript)) setTranscript(parsed.transcript);
+        if (parsed.showNotes) setShowNotes(parsed.showNotes);
+        if (typeof parsed.pauseThresholdSec === "number") setPauseThresholdSec(parsed.pauseThresholdSec);
+        if (typeof parsed.skipFillersEnabled === "boolean") setSkipFillersEnabled(parsed.skipFillersEnabled);
+        if (parsed.loudnessTarget === -16 || parsed.loudnessTarget === -14 || parsed.loudnessTarget === -19) {
+          setLoudnessTarget(parsed.loudnessTarget);
+        }
+      } else {
+        const legacyRaw = localStorage.getItem(`${LEGACY_CUTS_PREFIX}${projectId}`);
+        setCameras(defaultCamerasFor(available));
+        setCuts(legacyRaw ? normalizeCutList(JSON.parse(legacyRaw) as PodcastCutItem[]) : []);
+        setIntroAssetId("");
+        setOutroAssetId("");
+        setDetectedFaces([]);
+        setTranscript([]);
+        setShowNotes(null);
       }
     } catch {
-      // ignore
+      setCameras(defaultCamerasFor(available));
+      setCuts([]);
     }
+
+    setPlayhead(0);
+    setDuration(0);
+    setPlaying(false);
+    setActiveSlot(1);
+    setAudioFingerprint(null);
+    setAudioRecommendations([]);
+    hydratedProjectRef.current = projectId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
+  // Persist complete state per project
   useEffect(() => {
-    if (!projectId || cuts.length === 0) return;
+    if (!projectId || hydratedProjectRef.current !== projectId) return;
     try {
-      localStorage.setItem(`drix_podcast_cuts_${projectId}`, JSON.stringify(cuts));
+      const payload: PersistedPodcastState = {
+        cameras,
+        cuts,
+        introAssetId,
+        outroAssetId,
+        minShotSec,
+        silenceThreshold,
+        crosstalkToWide,
+        layoutMode,
+        showLowerThird,
+        lowerThirdStyle,
+        faceCropMode,
+        targetAspect,
+        detectedFaces,
+        transcript,
+        showNotes,
+        pauseThresholdSec,
+        skipFillersEnabled,
+        loudnessTarget
+      };
+      localStorage.setItem(`${STORAGE_PREFIX}${projectId}`, JSON.stringify(payload));
+      if (cuts.length === 0) localStorage.removeItem(`${LEGACY_CUTS_PREFIX}${projectId}`);
     } catch {
-      // ignore
+      // ignore quota errors
     }
-  }, [projectId, cuts]);
+  }, [
+    projectId,
+    cameras,
+    cuts,
+    introAssetId,
+    outroAssetId,
+    minShotSec,
+    silenceThreshold,
+    crosstalkToWide,
+    layoutMode,
+    showLowerThird,
+    lowerThirdStyle,
+    faceCropMode,
+    targetAspect,
+    detectedFaces,
+    transcript,
+    showNotes,
+    pauseThresholdSec,
+    skipFillersEnabled,
+    loudnessTarget
+  ]);
 
+  // Clean up object URLs, recorder streams, and voice AudioContext on unmount
   useEffect(() => {
-    setCameras(prev =>
-      prev.map((cam, idx) => ({
-        ...cam,
-        assetId: projectVideos[idx]?.id ?? projectVideos[0]?.id ?? "",
-        syncOffsetMs: 0
-      }))
-    );
-    setIntroAssetId("");
-    setOutroAssetId("");
-    setCuts([]);
-    setPlayhead(0);
-    setPlaying(false);
-  }, [projectId, projectVideos]);
+    return () => {
+      recordStreamRef.current?.getTracks().forEach(t => t.stop());
+      if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+      if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+      if (voiceCtxRef.current && voiceCtxRef.current.state !== "closed") {
+        void voiceCtxRef.current.close().catch(() => {});
+      }
+    };
+  }, [recordedUrl]);
 
   const activeCamera = cameras.find(c => c.slot === activeSlot) ?? cameras[0];
+  const secondarySlot = getSecondaryCameraSlot(cameras, activeSlot);
+  const secondaryCamera = cameras.find(c => c.slot === secondarySlot) ?? null;
   const activeVideoAsset = projectVideos.find(v => v.id === activeCamera.assetId) ?? null;
   const secondaryVideoAsset =
-    projectVideos.find(v => v.id === (cameras[1]?.assetId || cameras[0]?.assetId)) ?? null;
+    secondaryCamera && secondaryCamera.assetId
+      ? projectVideos.find(v => v.id === secondaryCamera.assetId) ?? null
+      : null;
 
-  function switchCamera(slot: 1 | 2 | 3) {
-    const targetCam = cameras.find(c => c.slot === slot);
-    if (!targetCam || !targetCam.assetId) return;
-    const now = mainVideoRef.current?.currentTime ?? playhead;
-    setActiveSlot(slot);
+  const allTranscriptWords = useMemo(
+    () => transcript.flatMap(cue => cue.words ?? []),
+    [transcript]
+  );
 
-    setCuts(prev => {
-      const updated = prev.map((c, idx) =>
-        idx === prev.length - 1 ? { ...c, end: Math.max(c.start + 0.5, Number(now.toFixed(2))) } : c
-      );
-      return [
-        ...updated,
-        {
-          id: crypto.randomUUID(),
-          slot,
-          assetId: targetCam.assetId,
-          label: targetCam.label,
-          start: Number(now.toFixed(2)),
-          end: Number((now + 5).toFixed(2))
+  const skipRanges = useMemo(
+    () => detectFillerWordsAndPauses(allTranscriptWords, pauseThresholdSec, makeId),
+    [allTranscriptWords, pauseThresholdSec]
+  );
+
+  const activeSpeakerFace = useMemo(() => {
+    if (selectedFaceId) {
+      const explicit = detectedFaces.find(f => f.id === selectedFaceId);
+      if (explicit) return explicit;
+    }
+    return selectActiveSpeakerFace(detectedFaces, playhead);
+  }, [detectedFaces, selectedFaceId, playhead]);
+
+  const faceCropTransform = useMemo(() => {
+    if (faceCropMode === "off" || !activeSpeakerFace) return null;
+    return computeFaceFramingCrop(activeSpeakerFace, faceCropMode, targetAspect);
+  }, [faceCropMode, activeSpeakerFace, targetAspect]);
+
+  const totalEpisodeDuration = useMemo(() => {
+    const maxCutEnd = cuts.reduce((acc, c) => Math.max(acc, c.end), 0);
+    return Math.max(duration, maxCutEnd, 1);
+  }, [duration, cuts]);
+
+  const timelineSegments = useMemo(
+    () => computeTimelineSegments(cuts, totalEpisodeDuration),
+    [cuts, totalEpisodeDuration]
+  );
+
+  // Apply volume/mute/playbackRate
+  useEffect(() => {
+    const main = mainVideoRef.current;
+    const sec = secondaryVideoRef.current;
+    if (main) {
+      main.volume = Math.max(0, Math.min(1, volume));
+      main.muted = muted;
+      main.playbackRate = playbackRate;
+    }
+    if (sec) {
+      sec.muted = true;
+      sec.playbackRate = playbackRate;
+    }
+  }, [volume, muted, playbackRate, layoutMode, activeVideoAsset?.id, secondaryVideoAsset?.id]);
+
+  // Real Web Audio API Broadcast Voice Chain toggle
+  const handleToggleVoiceChain = useCallback((next: boolean) => {
+    setVoiceChainEnabled(next);
+    const main = mainVideoRef.current;
+    if (!main) return;
+    if (!next) {
+      if (voiceNodesRef.current && voiceCtxRef.current && voiceSrcRef.current) {
+        try {
+          voiceSrcRef.current.disconnect();
+          voiceSrcRef.current.connect(voiceCtxRef.current.destination);
+        } catch {
+          // ignore
         }
-      ];
-    });
-    setStatus(`Manual cut to ${targetCam.label} at ${formatTimecode(now, 30)}`);
+      }
+      setStatus("Broadcast voice chain bypassed.");
+      return;
+    }
+    try {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!voiceCtxRef.current || voiceCtxRef.current.state === "closed") {
+        voiceCtxRef.current = new AC();
+      }
+      const ctx = voiceCtxRef.current;
+      if (ctx.state === "suspended") void ctx.resume();
+      if (voiceBoundVideoRef.current !== main || !voiceSrcRef.current) {
+        voiceSrcRef.current = ctx.createMediaElementSource(main);
+        voiceBoundVideoRef.current = main;
+        const hpf = ctx.createBiquadFilter();
+        hpf.type = "highpass";
+        hpf.frequency.value = 80;
+        const eq = ctx.createBiquadFilter();
+        eq.type = "peaking";
+        eq.frequency.value = 3500;
+        eq.gain.value = 2.5;
+        eq.Q.value = 1.1;
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.knee.value = 8;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.008;
+        comp.release.value = 0.14;
+        const makeup = ctx.createGain();
+        makeup.gain.value = loudnessTarget === -14 ? 1.45 : loudnessTarget === -16 ? 1.25 : 1.05;
+        voiceNodesRef.current = { hpf, eq, comp, makeup };
+      }
+      const nodes = voiceNodesRef.current!;
+      nodes.makeup.gain.value = loudnessTarget === -14 ? 1.45 : loudnessTarget === -16 ? 1.25 : 1.05;
+      voiceSrcRef.current.disconnect();
+      voiceSrcRef.current.connect(nodes.hpf);
+      nodes.hpf.connect(nodes.eq);
+      nodes.eq.connect(nodes.comp);
+      nodes.comp.connect(nodes.makeup);
+      nodes.makeup.connect(ctx.destination);
+      setStatus(`Broadcast voice chain active (80 Hz HPF · +2.5 dB Presence · 4:1 Comp · ${loudnessTarget} LUFS target).`);
+    } catch {
+      setVoiceChainEnabled(false);
+      setStatus("Live voice processing requires CORS-enabled media. Use Audio Diagnostics to inspect this file.");
+    }
+  }, [loudnessTarget]);
+
+  const syncSecondaryVideo = useCallback(
+    (forcePlayState?: boolean) => {
+      const main = mainVideoRef.current;
+      const sec = secondaryVideoRef.current;
+      if (!main || !sec || layoutMode === "active" || !secondaryVideoAsset?.url) return;
+      const relativeOffsetSec = ((secondaryCamera?.syncOffsetMs ?? 0) - activeCamera.syncOffsetMs) / 1000;
+      const targetTime = Math.max(0, main.currentTime + relativeOffsetSec);
+      if (Math.abs(sec.currentTime - targetTime) > 0.14) {
+        try {
+          sec.currentTime = targetTime;
+        } catch {
+          // ignore
+        }
+      }
+      const shouldPlay = forcePlayState ?? !main.paused;
+      if (shouldPlay && sec.paused) void sec.play().catch(() => {});
+      else if (!shouldPlay && !sec.paused) sec.pause();
+    },
+    [layoutMode, secondaryVideoAsset?.url, secondaryCamera?.syncOffsetMs, activeCamera.syncOffsetMs]
+  );
+
+  useEffect(() => {
+    syncSecondaryVideo();
+  }, [layoutMode, syncSecondaryVideo]);
+
+  const seekTo = useCallback(
+    (targetSeconds: number) => {
+      const clamped = Math.max(0, Math.min(totalEpisodeDuration, targetSeconds));
+      const main = mainVideoRef.current;
+      if (main) {
+        try {
+          main.currentTime = clamped;
+        } catch {
+          // ignore
+        }
+      }
+      setPlayhead(clamped);
+      const sec = secondaryVideoRef.current;
+      if (sec && layoutMode !== "active") {
+        const relativeOffsetSec = ((secondaryCamera?.syncOffsetMs ?? 0) - activeCamera.syncOffsetMs) / 1000;
+        try {
+          sec.currentTime = Math.max(0, clamped + relativeOffsetSec);
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [totalEpisodeDuration, layoutMode, secondaryCamera?.syncOffsetMs, activeCamera.syncOffsetMs]
+  );
+
+  const togglePlay = useCallback(() => {
+    const main = mainVideoRef.current;
+    if (!main || !activeVideoAsset?.url) return;
+    if (main.paused) {
+      void main
+        .play()
+        .then(() => {
+          setPlaying(true);
+          syncSecondaryVideo(true);
+        })
+        .catch(() => {});
+    } else {
+      main.pause();
+      secondaryVideoRef.current?.pause();
+      setPlaying(false);
+    }
+  }, [activeVideoAsset?.url, syncSecondaryVideo]);
+
+  const switchCamera = useCallback(
+    (slot: PodcastSlotNumber, options?: { recordCut?: boolean; seekTime?: number }) => {
+      const targetCam = cameras.find(c => c.slot === slot);
+      if (!targetCam || !targetCam.assetId) return;
+      const main = mainVideoRef.current;
+      const currentPos = options?.seekTime ?? main?.currentTime ?? playhead;
+      const resumePlay = main ? !main.paused : playing;
+      const assetChanged = targetCam.assetId !== activeCamera.assetId;
+
+      if (assetChanged) {
+        const relOffset = (targetCam.syncOffsetMs - activeCamera.syncOffsetMs) / 1000;
+        pendingSeekRef.current = {
+          time: Math.max(0, currentPos + relOffset),
+          resumePlay
+        };
+      } else if (options?.seekTime !== undefined && main) {
+        try {
+          main.currentTime = Math.max(0, options.seekTime);
+        } catch {
+          // ignore
+        }
+      }
+
+      setActiveSlot(slot);
+
+      if (options?.recordCut !== false) {
+        const cutAt = Number(Math.max(0, currentPos).toFixed(2));
+        setCuts(prev =>
+          normalizeCutList([
+            ...prev.map((c, idx) =>
+              idx === prev.length - 1 && c.start < cutAt ? { ...c, end: cutAt } : c
+            ),
+            {
+              id: makeId(),
+              slot,
+              assetId: targetCam.assetId,
+              label: targetCam.label,
+              start: cutAt,
+              end: Number((cutAt + 5).toFixed(2)),
+              reason: "manual"
+            }
+          ])
+        );
+        setStatus(`Cut to ${targetCam.label} at ${formatTimecode(cutAt, 30)}`);
+      }
+    },
+    [cameras, playhead, playing, activeCamera.assetId, activeCamera.syncOffsetMs]
+  );
+
+  function handleMainLoadedMetadata(e: React.SyntheticEvent<HTMLVideoElement>) {
+    const el = e.currentTarget;
+    if (Number.isFinite(el.duration) && el.duration > 0) setDuration(el.duration);
+    const pending = pendingSeekRef.current;
+    if (pending) {
+      pendingSeekRef.current = null;
+      const safeTime = Number.isFinite(el.duration) && el.duration > 0
+        ? Math.min(Math.max(0, pending.time), Math.max(0, el.duration - 0.05))
+        : Math.max(0, pending.time);
+      try {
+        el.currentTime = safeTime;
+      } catch {
+        // ignore
+      }
+      setPlayhead(safeTime);
+      if (pending.resumePlay) {
+        void el.play().then(() => { setPlaying(true); syncSecondaryVideo(true); }).catch(() => setPlaying(false));
+      } else {
+        syncSecondaryVideo(false);
+      }
+    }
   }
 
-  // Real Voice-Activity Auto-Switcher comparing decoded RMS energy across cameras
+  function handleMainTimeUpdate(e: React.SyntheticEvent<HTMLVideoElement>) {
+    const el = e.currentTarget;
+    const t = el.currentTime;
+    // Live Filler Word & Dead-Air auto-skip during playback
+    if (skipFillersEnabled && !el.paused && skipRanges.length > 0) {
+      const hit = skipRanges.find(s => t >= s.start && t < s.end - 0.08);
+      if (hit) {
+        try {
+          el.currentTime = hit.end;
+          setPlayhead(hit.end);
+          syncSecondaryVideo();
+          return;
+        } catch {
+          // ignore
+        }
+      }
+    }
+    setPlayhead(t);
+    syncSecondaryVideo();
+  }
+
+  // AI Speaker Face Detection (DRIX AI Gemini Vision + local FaceDetector fallback)
+  async function handleRunAiFaceDetection() {
+    if (!activeVideoAsset?.url) {
+      setStatus("Assign a camera video first before detecting speaker faces.");
+      return;
+    }
+    setDetectingFaces(true);
+    setDockTab("faces");
+    setStatus("Sampling keyframes and running DRIX AI Vision to lock speaker faces…");
+    try {
+      const frames = await sampleKeyframesFromVideo(activeVideoAsset.url, 4);
+      const speakerHint = cameras
+        .filter(c => c.assetId)
+        .map(c => c.speakerName)
+        .filter(Boolean)
+        .join(", ");
+
+      const res = await fetch("/api/podcast/ai-director", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "detect-speaker-faces",
+          frames,
+          speakerHint
+        })
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          model?: string;
+          faces?: SpeakerFaceBox[];
+        };
+        const found = Array.isArray(data.faces) ? data.faces : [];
+        if (found.length > 0) {
+          setDetectedFaces(found);
+          setSelectedFaceId(null);
+          if (faceCropMode === "off") setFaceCropMode("auto");
+          setFaceProviderLabel(data.model ? `Gemini · ${data.model}` : "Gemini Vision");
+          setStatus(`Detected ${found.length} speaker face locks! Auto Face Focus is now ON — only the active speaker's face is framed.`);
+          return;
+        }
+      }
+
+      // Honest fallback: try Chromium FaceDetector API if supported locally
+      const FaceDetectorCtor = (window as unknown as {
+        FaceDetector?: new (opts?: { fastMode?: boolean; maxDetectedFaces?: number }) => {
+          detect: (source: HTMLImageElement) => Promise<Array<{ boundingBox: DOMRectReadOnly }>>;
+        };
+      }).FaceDetector;
+
+      if (FaceDetectorCtor) {
+        const detector = new FaceDetectorCtor({ fastMode: true, maxDetectedFaces: 6 });
+        const img = new Image();
+        img.src = frames[0].imageDataUrl;
+        await new Promise<void>((r, rej) => {
+          img.onload = () => r();
+          img.onerror = () => rej(new Error("Image decode error"));
+        });
+        const localFaces = await detector.detect(img);
+        if (localFaces.length > 0) {
+          const mapped: SpeakerFaceBox[] = localFaces.map((f, idx) => ({
+            id: `local-face-${idx}-${Date.now()}`,
+            label: `Speaker ${idx + 1}`,
+            cx: Number(((f.boundingBox.x + f.boundingBox.width / 2) / img.width).toFixed(4)),
+            cy: Number(((f.boundingBox.y + f.boundingBox.height / 2) / img.height).toFixed(4)),
+            w: Number((f.boundingBox.width / img.width).toFixed(4)),
+            h: Number((f.boundingBox.height / img.height).toFixed(4)),
+            speakingScore: idx === 0 ? 0.85 : 0.65,
+            timeSec: frames[0].timeSec
+          }));
+          setDetectedFaces(mapped);
+          setSelectedFaceId(null);
+          if (faceCropMode === "off") setFaceCropMode("auto");
+          setFaceProviderLabel("Local FaceDetector");
+          setStatus(`Detected ${mapped.length} faces locally! Click any speaker card to lock their face.`);
+          return;
+        }
+      }
+
+      const errData = res.ok ? null : ((await res.json().catch(() => null)) as { error?: string } | null);
+      setPinFaceMode(true);
+      setStatus(
+        `${errData?.error || "No faces returned automatically."} Click directly on any speaker's face on the monitor to lock framing manually.`
+      );
+    } catch (err) {
+      setPinFaceMode(true);
+      setStatus(
+        `Automatic face scan unavailable (${err instanceof Error ? err.message : "Error"}). Click directly on a face on the monitor to pin it manually.`
+      );
+    } finally {
+      setDetectingFaces(false);
+    }
+  }
+
+  // Click-to-Pin Face on the Program Monitor
+  function handleMonitorClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (!pinFaceMode) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cx = Math.max(0.05, Math.min(0.95, (e.clientX - rect.left) / rect.width));
+    const cy = Math.max(0.05, Math.min(0.95, (e.clientY - rect.top) / rect.height));
+    const label = activeCamera.speakerName?.trim() || `Speaker ${detectedFaces.length + 1}`;
+    const newFace: SpeakerFaceBox = {
+      id: `pin-${makeId()}`,
+      label,
+      cx: Number(cx.toFixed(4)),
+      cy: Number(cy.toFixed(4)),
+      w: 0.17,
+      h: 0.28,
+      speakingScore: 1,
+      timeSec: Number(playhead.toFixed(2)),
+      slot: activeSlot
+    };
+    setDetectedFaces(prev => [...prev, newFace]);
+    setSelectedFaceId(newFace.id);
+    if (faceCropMode === "off") setFaceCropMode("auto");
+    setFaceProviderLabel("Manual Pin");
+    setPinFaceMode(false);
+    setStatus(`Pinned "${label}" face at (${Math.round(cx * 100)}%, ${Math.round(cy * 100)}%). Framing locked!`);
+  }
+
+  // AI Transcription via existing /api/transcribe (Groq Whisper / Gemini Audio)
+  async function handleRunTranscribe() {
+    if (!projectId || !activeVideoAsset) {
+      setStatus("Assign a camera video first to transcribe.");
+      return;
+    }
+    setTranscribing(true);
+    setDockTab("transcript");
+    setStatus(`Transcribing "${activeVideoAsset.name}" with DRIX AI Speech-to-Text…`);
+    try {
+      const res = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          assetId: activeVideoAsset.id,
+          durationSeconds: Math.max(5, Math.round(duration || 60))
+        })
+      });
+      const data = (await res.json()) as {
+        provider?: string;
+        captions?: PodcastTranscriptCue[];
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const cues = Array.isArray(data.captions) ? data.captions : [];
+      setTranscript(cues);
+      setStatus(`Transcribed ${cues.length} phrases (${data.provider || "DRIX AI"}). Fillers & pauses scanned automatically!`);
+    } catch (err) {
+      setStatus(`Transcription failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setTranscribing(false);
+    }
+  }
+
+  // AI Show Notes & Viral Clips via /api/podcast/ai-director (Groq/Gemini auto-routing)
+  async function handleGenerateShowNotes() {
+    if (transcript.length === 0) {
+      setDockTab("transcript");
+      setStatus("Transcribe the episode first in the Text tab.");
+      return;
+    }
+    setGeneratingNotes(true);
+    setDockTab("notes");
+    setStatus("Generating episode titles, summary, takeaways & viral clip picks with DRIX AI…");
+    try {
+      const flatText = transcript.map(c => `[${formatTimecode(c.start, 30)}] ${c.text}`).join("\n");
+      const res = await fetch("/api/podcast/ai-director", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "show-notes-and-clips",
+          episodeTitle: projects.find(p => p.id === projectId)?.name || "Podcast Episode",
+          durationSec: totalEpisodeDuration,
+          transcript: flatText
+        })
+      });
+      const data = (await res.json()) as PodcastAiShowNotes & { error?: string };
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setShowNotes({
+        provider: data.provider || "drix-ai",
+        model: data.model || "auto",
+        titles: data.titles ?? [],
+        summary: data.summary ?? "",
+        takeaways: data.takeaways ?? [],
+        chapters: data.chapters ?? [],
+        viralClips: data.viralClips ?? []
+      });
+      setStatus(`AI Show Notes ready! Found ${data.viralClips?.length ?? 0} viral clip moments.`);
+    } catch (err) {
+      setStatus(`Show Notes failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setGeneratingNotes(false);
+    }
+  }
+
+  // Real Cross-Camera Waveform Auto-Sync (normalized cross-correlation)
+  async function handleAutoSyncCameras() {
+    const assigned = cameras
+      .map(cam => ({ cam, asset: projectVideos.find(v => v.id === cam.assetId) }))
+      .filter((x): x is { cam: PodcastCameraProfile; asset: PodcastVideoAsset } => Boolean(x.asset?.url));
+    if (assigned.length < 2) {
+      setStatus("Assign at least 2 camera angles to auto-sync their waveforms.");
+      return;
+    }
+    const oversized = assigned.find(
+      item => typeof item.asset.sizeBytes === "number" && item.asset.sizeBytes > MAX_BROWSER_AUDIO_BYTES
+    );
+    if (oversized) {
+      setStatus(`"${oversized.asset.name}" is over 220 MB — nudge Sync (ms) manually.`);
+      return;
+    }
+    setSyncingCameras(true);
+    setStatus(`Aligning ${assigned.length} cameras via audio cross-correlation…`);
+    try {
+      const stepSec = 0.05; // 50ms precision
+      const buffers = await Promise.all(
+        assigned.map(async item => ({
+          cam: item.cam,
+          rms: buildRmsFromBuffer(await decodeAudioFromUrl(item.asset.url!), stepSec).rms
+        }))
+      );
+      const ref = buffers[0];
+      const nextOffsets = new Map<PodcastSlotNumber, number>([[ref.cam.slot, 0]]);
+      const summary: string[] = [];
+      for (let i = 1; i < buffers.length; i++) {
+        const tgt = buffers[i];
+        const res = estimateCrossCamSyncOffsetMs(ref.rms, tgt.rms, stepSec, 10);
+        nextOffsets.set(tgt.cam.slot, res.offsetMs);
+        summary.push(`${tgt.cam.label}: ${res.offsetMs >= 0 ? "+" : ""}${res.offsetMs}ms (${Math.round(res.confidence * 100)}%)`);
+      }
+      setCameras(prev =>
+        prev.map(c => (nextOffsets.has(c.slot) ? { ...c, syncOffsetMs: nextOffsets.get(c.slot)! } : c))
+      );
+      setStatus(`Auto-sync complete! ${summary.join(" · ")}`);
+    } catch (err) {
+      setStatus(`Auto-sync failed: ${err instanceof Error ? err.message : "Audio decode error"}`);
+    } finally {
+      setSyncingCameras(false);
+    }
+  }
+
+  // Real Audio Health Diagnostics using existing src/lib/audio-intelligence.ts
+  async function handleAnalyzeAudio() {
+    if (!activeVideoAsset?.url) return;
+    setAnalyzingAudio(true);
+    setDockTab("audio");
+    setStatus(`Inspecting audio headroom, clipping & silence on "${activeVideoAsset.name}"…`);
+    try {
+      const decoded = await decodeAudioFromUrl(activeVideoAsset.url);
+      const fp = analyzeAudioBuffer(decoded);
+      const notes = getAudioRecommendations(fp);
+      setAudioFingerprint(fp);
+      setAudioRecommendations(notes);
+      setStatus(`Audio check complete · Peak ${fp.peakDbfs.toFixed(1)} dBFS · Avg ${fp.rmsDbfs.toFixed(1)} dBFS.`);
+    } catch (err) {
+      setStatus(`Audio check failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setAnalyzingAudio(false);
+    }
+  }
+
+  // Real Voice-Activity Auto-Switcher
   async function runVoiceActivityAutoSwitch() {
     const assigned = cameras
       .map(cam => ({ cam, asset: projectVideos.find(v => v.id === cam.assetId) }))
-      .filter((x): x is { cam: CameraSlot; asset: PodcastVideoAsset } => Boolean(x.asset?.url));
+      .filter((x): x is { cam: PodcastCameraProfile; asset: PodcastVideoAsset } => Boolean(x.asset?.url));
     if (assigned.length === 0) {
-      setStatus("Assign at least one camera video before running auto-switch.");
+      setStatus("Assign at least one camera video before running Auto-Switch.");
+      return;
+    }
+    const oversized = assigned.find(
+      item => typeof item.asset.sizeBytes === "number" && item.asset.sizeBytes > MAX_BROWSER_AUDIO_BYTES
+    );
+    if (oversized) {
+      setStatus(`"${oversized.asset.name}" is over 220 MB — cut manually with keys 1–4.`);
       return;
     }
 
     setAutoSwitching(true);
-    setStatus("Analyzing speaker audio levels across camera feeds…");
+    setStatus(`Analyzing ${assigned.length} speaker audio tracks at 250ms resolution…`);
     try {
+      const stepSec = 0.25;
       const profiles = await Promise.all(
-        assigned.map(async item => ({
-          cam: item.cam,
-          profile: await computeRmsProfile(item.asset.url!, 1.0)
-        }))
+        assigned.map(async item => {
+          const decoded = await decodeAudioFromUrl(item.asset.url!);
+          const env = buildRmsFromBuffer(decoded, stepSec);
+          return {
+            slot: item.cam.slot,
+            assetId: item.cam.assetId,
+            label: item.cam.label,
+            syncOffsetMs: item.cam.syncOffsetMs,
+            duration: env.duration,
+            rms: env.rms
+          };
+        })
       );
 
-      const maxSteps = Math.max(...profiles.map(p => p.profile.rms.length));
-      const totalDur = Math.max(...profiles.map(p => p.profile.duration));
-      const generated: SwitchCut[] = [];
-      let currentSlot = profiles[0].cam.slot;
-      let segStart = 0;
-
-      for (let sec = 0; sec < maxSteps; sec++) {
-        let bestCam = profiles[0].cam;
-        let bestEnergy = -1;
-        for (const p of profiles) {
-          const offsetBins = Math.round(p.cam.syncOffsetMs / 1000);
-          const idx = Math.max(0, Math.min(p.profile.rms.length - 1, sec + offsetBins));
-          const energy = p.profile.rms[idx] ?? 0;
-          if (energy > bestEnergy) {
-            bestEnergy = energy;
-            bestCam = p.cam;
-          }
-        }
-        // Apply minimum shot duration hysteresis to prevent rapid flickering
-        if (bestCam.slot !== currentSlot && sec - segStart >= minShotSec) {
-          const prevCam = profiles.find(p => p.cam.slot === currentSlot)!.cam;
-          generated.push({
-            id: crypto.randomUUID(),
-            slot: prevCam.slot,
-            assetId: prevCam.assetId,
-            label: prevCam.label,
-            start: segStart,
-            end: sec,
-            auto: true
-          });
-          currentSlot = bestCam.slot;
-          segStart = sec;
-        }
-      }
-
-      const finalCam = profiles.find(p => p.cam.slot === currentSlot)!.cam;
-      if (totalDur - segStart >= 0.5) {
-        generated.push({
-          id: crypto.randomUUID(),
-          slot: finalCam.slot,
-          assetId: finalCam.assetId,
-          label: finalCam.label,
-          start: segStart,
-          end: Number(totalDur.toFixed(2)),
-          auto: true
-        });
-      }
+      const wideAssigned = assigned.some(a => a.cam.slot === 3) ? 3 : undefined;
+      const generated = buildAutoSwitchCuts(
+        profiles,
+        {
+          stepSec,
+          minShotSec,
+          silenceThreshold,
+          crosstalkToWide: crosstalkToWide && Boolean(wideAssigned),
+          crosstalkRatio: 0.72,
+          wideSlot: wideAssigned
+        },
+        makeId
+      );
 
       setCuts(generated);
+      const crosstalkCount = generated.filter(c => c.reason === "crosstalk").length;
       setStatus(
-        `Generated ${generated.length} speaker-driven camera cuts. Override any cut below before sending to editor.`
+        `Generated ${generated.length} speaker-driven cuts${
+          crosstalkCount > 0 ? ` (${crosstalkCount} wide crosstalk shots)` : ""
+        }. Click any block to preview.`
       );
     } catch (err) {
       setStatus(`Auto-switch failed: ${err instanceof Error ? err.message : "Audio decode error"}`);
@@ -260,37 +1104,226 @@ export function PodcastStudioClient({
     }
   }
 
+  // Keyboard shortcuts
+  const shortcutRef = useRef({ togglePlay, seekTo, switchCamera, playhead });
+  shortcutRef.current = { togglePlay, seekTo, switchCamera, playhead };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
-      if (t instanceof HTMLElement && t.closest("input, textarea, select")) return;
-      if (e.key === "1") switchCamera(1);
-      if (e.key === "2") switchCamera(2);
-      if (e.key === "3") switchCamera(3);
+      if (t instanceof HTMLElement && t.closest("input, textarea, select, [contenteditable]")) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        shortcutRef.current.togglePlay();
+      } else if (e.key === "ArrowLeft" || e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        shortcutRef.current.seekTo(shortcutRef.current.playhead - 5);
+      } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        shortcutRef.current.seekTo(shortcutRef.current.playhead + 5);
+      } else if (e.key === "1") shortcutRef.current.switchCamera(1);
+      else if (e.key === "2") shortcutRef.current.switchCamera(2);
+      else if (e.key === "3") shortcutRef.current.switchCamera(3);
+      else if (e.key === "4") shortcutRef.current.switchCamera(4);
+      else if (e.key.toLowerCase() === "s") setLayoutMode("split");
+      else if (e.key.toLowerCase() === "p") setLayoutMode("pip");
+      else if (e.key.toLowerCase() === "f") setLayoutMode("active");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
-  function togglePlay() {
-    const v = mainVideoRef.current;
-    if (!v || !activeVideoAsset?.url) return;
-    if (v.paused) {
-      void v
-        .play()
-        .then(() => setPlaying(true))
-        .catch(() => {});
-    } else {
-      v.pause();
-      setPlaying(false);
+  async function handleQuickUpload(file: File | null) {
+    if (!file || !projectId) return;
+    setUploading(true);
+    setStatus(`Uploading "${file.name}" to project…`);
+    try {
+      const supabase = createClient();
+      let resolvedUserId = userId;
+      if (!resolvedUserId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        resolvedUserId = user?.id;
+      }
+      if (!resolvedUserId) throw new Error("Sign in required to upload media.");
+
+      const safeName = file.name.replace(/[^\w.\- ()]+/g, "_");
+      const objectPath = `${projectId}/${makeId()}-${safeName}`;
+      const mimeType = file.type || "video/mp4";
+      const { error: upErr } = await supabase.storage
+        .from("project-media")
+        .upload(objectPath, file, { contentType: mimeType, upsert: false });
+      if (upErr) throw upErr;
+
+      const { data: inserted, error: dbErr } = await supabase
+        .from("media_assets")
+        .insert({
+          project_id: projectId,
+          uploaded_by: resolvedUserId,
+          bucket_id: "project-media",
+          object_path: objectPath,
+          original_filename: file.name,
+          media_type: "video",
+          mime_type: mimeType,
+          size_bytes: file.size,
+          metadata: { folder: "Podcast" }
+        })
+        .select("id")
+        .single();
+      if (dbErr) throw dbErr;
+
+      const { data: signed } = await supabase.storage
+        .from("project-media")
+        .createSignedUrl(objectPath, 3600);
+
+      const newAsset: PodcastVideoAsset = {
+        id: inserted.id,
+        project_id: projectId,
+        name: file.name,
+        url: signed?.signedUrl ?? null,
+        sizeBytes: file.size,
+        mimeType
+      };
+      setVideos(prev => [newAsset, ...prev]);
+      setCameras(prev => {
+        const openIdx = prev.findIndex(c => !c.assetId);
+        if (openIdx < 0) return prev;
+        return prev.map((c, idx) => (idx === openIdx ? { ...c, assetId: newAsset.id } : c));
+      });
+      setStatus(`Uploaded "${file.name}" and added to Podcast Studio.`);
+    } catch (err) {
+      setStatus(`Upload failed: ${err instanceof Error ? err.message : "Storage error"}`);
+    } finally {
+      setUploading(false);
+      if (uploadInputRef.current) uploadInputRef.current.value = "";
     }
   }
 
-  async function sendToVideoEditor() {
+  async function startStudioRecording() {
+    if (isRecording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: recordMode === "av" ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      recordStreamRef.current = stream;
+      if (recorderPreviewRef.current && recordMode === "av") {
+        recorderPreviewRef.current.srcObject = stream;
+        void recorderPreviewRef.current.play().catch(() => {});
+      }
+      const preferredTypes =
+        recordMode === "av"
+          ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+          : ["audio/webm;codecs=opus", "audio/webm"];
+      const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) ?? "";
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recordChunksRef.current = [];
+      recorder.ondataavailable = ev => {
+        if (ev.data.size > 0) recordChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(recordChunksRef.current, {
+          type: mimeType || (recordMode === "av" ? "video/webm" : "audio/webm")
+        });
+        setRecordedUrl(prev => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(blob);
+        });
+        setRecordedBlob(blob);
+        stream.getTracks().forEach(t => t.stop());
+        recordStreamRef.current = null;
+        if (recorderPreviewRef.current) recorderPreviewRef.current.srcObject = null;
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start(1000);
+      setRecordElapsedSec(0);
+      setIsRecording(true);
+      recordTimerRef.current = window.setInterval(() => setRecordElapsedSec(p => p + 1), 1000);
+      setStatus(`Recording ${recordMode === "av" ? "camera & mic" : "podcast audio"} directly in studio…`);
+    } catch (err) {
+      setStatus(`Could not access mic/camera: ${err instanceof Error ? err.message : "Permission denied"}`);
+    }
+  }
+
+  function stopStudioRecording() {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+    setStatus("Podcast recording ready · Download or save directly into a camera slot.");
+  }
+
+  async function saveRecordingToProject() {
+    if (!recordedBlob || !projectId) return;
+    setSavingRecording(true);
+    try {
+      const file = new File([recordedBlob], formatPodcastRecordingName(new Date(), "webm"), {
+        type: recordedBlob.type || "video/webm"
+      });
+      await handleQuickUpload(file);
+    } finally {
+      setSavingRecording(false);
+    }
+  }
+
+  function downloadRecordedFile() {
+    if (!recordedUrl) return;
+    const a = document.createElement("a");
+    a.href = recordedUrl;
+    a.download = formatPodcastRecordingName(new Date(), "webm");
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  async function handleCopyChapters() {
+    const text = formatYouTubeChapters(cuts, cameras, 10);
+    if (!text) return setStatus("Create or auto-generate cuts first.");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedChapters(true);
+      setStatus("Copied YouTube-ready chapters to clipboard.");
+      window.setTimeout(() => setCopiedChapters(false), 1800);
+    } catch {
+      setStatus("Clipboard blocked — use Cut Sheet download.");
+    }
+  }
+
+  function handleDownloadCutSheet() {
+    if (cuts.length === 0) return;
+    const lines = [
+      `DRIX Studio Podcast Cut Sheet`,
+      `Chapters:`,
+      formatYouTubeChapters(cuts, cameras, 10),
+      ``,
+      `Cuts:`,
+      ...normalizeCutList(cuts).map((cut, i) => {
+        const cam = cameras.find(c => c.slot === cut.slot);
+        return `${String(i + 1).padStart(2, "0")}. ${formatTimecode(cut.start, 30)} -> ${formatTimecode(
+          cut.end,
+          30
+        )} | ${cam?.label ?? cut.label} (${cam?.speakerName || "Speaker"})`;
+      })
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Podcast Cut Sheet.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleExportFaceCroppedMp4() {
     if (!projectId) return;
-    const bodyCuts: SavedTimelineItem[] = (
-      cuts.length > 0
-        ? cuts
+    const baseCuts =
+      normalizeCutList(cuts).length > 0
+        ? normalizeCutList(cuts)
         : activeVideoAsset
           ? [
               {
@@ -299,44 +1332,163 @@ export function PodcastStudioClient({
                 assetId: activeVideoAsset.id,
                 label: activeCamera.label,
                 start: 0,
-                end: Math.max(5, Math.round(mainVideoRef.current?.duration || 10))
+                end: Math.max(2, Number((duration || mainVideoRef.current?.duration || 10).toFixed(2)))
               }
             ]
-          : []
-    ).map(cut => {
+          : [];
+
+    const cleanedCuts = skipFillersEnabled && skipRanges.length > 0
+      ? applySkipRangesToCuts(baseCuts, skipRanges, 0.25)
+      : baseCuts;
+
+    const segments: Array<{
+      assetId: string;
+      startSec: number;
+      endSec: number;
+      label?: string;
+      face?: { cx: number; cy: number; w: number; h: number } | null;
+    }> = [];
+
+    if (introAssetId) {
+      const introDur = await probeVideoDuration(projectVideos.find(v => v.id === introAssetId)?.url, 5);
+      segments.push({ assetId: introAssetId, startSec: 0, endSec: introDur, label: "Podcast Intro", face: null });
+    }
+
+    for (const cut of cleanedCuts) {
+      const cam = cameras.find(c => c.slot === cut.slot);
+      const offsetSec = (cam?.syncOffsetMs ?? 0) / 1000;
+      const startSec = Math.max(0, Number((cut.start + offsetSec).toFixed(2)));
+      const endSec = Math.max(startSec + 0.25, Number((cut.end + offsetSec).toFixed(2)));
+      const midTime = (cut.start + cut.end) / 2;
+      const facePick = faceCropMode !== "off"
+        ? (selectedFaceId ? detectedFaces.find(f => f.id === selectedFaceId) ?? null : null) ??
+          selectActiveSpeakerFace(detectedFaces, midTime)
+        : null;
+      segments.push({
+        assetId: cut.assetId,
+        startSec,
+        endSec,
+        label: cut.label,
+        face: facePick ? { cx: facePick.cx, cy: facePick.cy, w: facePick.w, h: facePick.h } : null
+      });
+    }
+
+    if (outroAssetId) {
+      const outroDur = await probeVideoDuration(projectVideos.find(v => v.id === outroAssetId)?.url, 5);
+      segments.push({ assetId: outroAssetId, startSec: 0, endSec: outroDur, label: "Podcast Outro", face: null });
+    }
+
+    if (segments.length === 0) {
+      setStatus("Assign at least one camera video before exporting MP4.");
+      return;
+    }
+
+    setExportingMp4(true);
+    setStatus(
+      `Rendering ${segments.length} segment${segments.length === 1 ? "" : "s"} (${targetAspect} ${exportResolution}${
+        faceCropMode !== "off" ? " · Face Focus" : ""
+      }${voiceChainEnabled ? ` · ${loudnessTarget} LUFS` : ""}) on server with FFmpeg…`
+    );
+    try {
+      const res = await fetch("/api/podcast/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          projectName: projects.find(p => p.id === projectId)?.name || "Podcast Episode",
+          segments,
+          aspect: targetAspect,
+          resolution: exportResolution,
+          faceCropMode,
+          voiceChainEnabled,
+          loudnessTarget,
+          saveToProject: exportSaveToProject
+        })
+      });
+
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(err?.error || `HTTP ${res.status}`);
+      }
+
+      const filename = res.headers.get("X-Drix-Export-Filename") || "Podcast Export.mp4";
+      const savedAssetId = res.headers.get("X-Drix-Saved-Asset-Id");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setStatus(
+        `Exported "${filename}" (${(blob.size / (1024 * 1024)).toFixed(1)} MB)${
+          savedAssetId ? " and saved to Project Library!" : "!"
+        }`
+      );
+      setShowExportBar(false);
+    } catch (err) {
+      setStatus(`MP4 export failed: ${err instanceof Error ? err.message : "Render error"}`);
+    } finally {
+      setExportingMp4(false);
+    }
+  }
+
+  async function sendToVideoEditor() {
+    if (!projectId) return;
+    const baseCuts =
+      normalizeCutList(cuts).length > 0
+        ? normalizeCutList(cuts)
+        : activeVideoAsset
+          ? [
+              {
+                id: "default",
+                slot: activeSlot,
+                assetId: activeVideoAsset.id,
+                label: activeCamera.label,
+                start: 0,
+                end: Math.max(5, Math.round(duration || mainVideoRef.current?.duration || 10))
+              }
+            ]
+          : [];
+
+    const cleanedCuts = skipFillersEnabled && skipRanges.length > 0
+      ? applySkipRangesToCuts(baseCuts, skipRanges, 0.25)
+      : baseCuts;
+
+    const bodyCuts: SavedTimelineItem[] = cleanedCuts.map(cut => {
       const cam = cameras.find(c => c.slot === cut.slot);
       const offsetSec = (cam?.syncOffsetMs ?? 0) / 1000;
       const trimStart = Math.max(0, Number((cut.start + offsetSec).toFixed(2)));
       const trimEnd = Math.max(trimStart + 0.5, Number((cut.end + offsetSec).toFixed(2)));
-      return { assetId: cut.assetId, trimStart, trimEnd, label: cut.label };
+      const suffix = faceCropMode !== "off" && activeSpeakerFace ? ` · Face:${activeSpeakerFace.label}` : "";
+      return { assetId: cut.assetId, trimStart, trimEnd, label: `${cut.label}${suffix}` };
     });
 
     const sequenceItems: SavedTimelineItem[] = [];
     if (introAssetId) {
-      sequenceItems.push({ assetId: introAssetId, trimStart: 0, trimEnd: 5, label: "Podcast Intro" });
+      const introDur = await probeVideoDuration(projectVideos.find(v => v.id === introAssetId)?.url, 5);
+      sequenceItems.push({ assetId: introAssetId, trimStart: 0, trimEnd: introDur, label: "Podcast Intro" });
     }
     sequenceItems.push(...bodyCuts);
     if (outroAssetId) {
-      sequenceItems.push({ assetId: outroAssetId, trimStart: 0, trimEnd: 5, label: "Podcast Outro" });
+      const outroDur = await probeVideoDuration(projectVideos.find(v => v.id === outroAssetId)?.url, 5);
+      sequenceItems.push({ assetId: outroAssetId, trimStart: 0, trimEnd: outroDur, label: "Podcast Outro" });
     }
 
     if (!sequenceItems.length) {
-      setStatus("Upload at least one video source to this project first.");
+      setStatus("Upload or assign at least one camera source first.");
       return;
     }
 
     setSaving(true);
     try {
       const supabase = createClient();
-      const {
-        data: { user }
-      } = await supabase.auth.getUser();
+      const { data: { user } } = await supabase.auth.getUser();
       const { error } = await supabase.from("edit_sessions").upsert(
-        {
-          project_id: projectId,
-          timeline: sequenceItems,
-          updated_by: user?.id
-        },
+        { project_id: projectId, timeline: sequenceItems, updated_by: user?.id },
         { onConflict: "project_id" }
       );
       if (error) throw error;
@@ -347,34 +1499,58 @@ export function PodcastStudioClient({
     }
   }
 
+  function handleTimelineClick(e: React.MouseEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    seekTo(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * totalEpisodeDuration);
+  }
+
+  function toggleMonitorFullscreen() {
+    const el = monitorContainerRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void el.requestFullscreen?.().catch(() => {});
+  }
+
+  const assignedCamCount = cameras.filter(c => Boolean(c.assetId)).length;
+  const playheadPct = Math.min(100, Math.max(0, (playhead / Math.max(1, totalEpisodeDuration)) * 100));
+
+  const mainVideoStyle: React.CSSProperties | undefined = faceCropTransform
+    ? {
+        transform: `scale(${faceCropTransform.scale})`,
+        transformOrigin: `${faceCropTransform.originX}% ${faceCropTransform.originY}%`,
+        transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), transform-origin 280ms cubic-bezier(0.22, 1, 0.36, 1)"
+      }
+    : undefined;
+
   return (
-    <div className="mx-auto max-w-[1380px] space-y-5">
-      {/* Top Switcher Bar */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+    <div className="mx-auto max-w-[1480px] space-y-2.5 font-sans">
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept="video/*,audio/webm,audio/mp4"
+        className="hidden"
+        onChange={e => void handleQuickUpload(e.target.files?.[0] ?? null)}
+      />
+
+      {/* Compact Broadcast Toolbar */}
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2c3442] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={projectId}
             onChange={e => setProjectId(e.target.value)}
             aria-label="Project"
-            className="h-8 rounded-md border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
+            className="h-8 rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
           >
-            {projects.length ? (
-              projects.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))
-            ) : (
-              <option value="">No projects</option>
-            )}
+            {projects.length ? projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>) : <option value="">No projects</option>}
           </select>
 
-          <div className="flex items-center rounded-md border border-[#2e3645] bg-[#13171e] p-0.5 text-[11.5px]">
+          <div className="flex items-center rounded border border-[#2e3645] bg-[#13171e] p-0.5 text-[11.5px]">
             {(
               [
-                { id: "active", label: "Speaker", icon: UserCheck },
-                { id: "split", label: "2-Up Split", icon: Columns2 },
-                { id: "pip", label: "PiP", icon: PictureInPicture2 }
+                { id: "active", label: "Speaker", icon: UserCheck, hint: "F" },
+                { id: "split", label: "2-Up", icon: Columns2, hint: "S" },
+                { id: "pip", label: "PiP", icon: PictureInPicture2, hint: "P" }
               ] as const
             ).map(mode => {
               const Icon = mode.icon;
@@ -382,11 +1558,10 @@ export function PodcastStudioClient({
                 <button
                   key={mode.id}
                   type="button"
+                  title={`${mode.label} (${mode.hint})`}
                   onClick={() => setLayoutMode(mode.id)}
-                  className={`inline-flex items-center gap-1 rounded px-2.5 py-1 cursor-pointer ${
-                    layoutMode === mode.id
-                      ? "bg-[#2e3647] font-medium text-white"
-                      : "text-[#8a8a8a] hover:text-white"
+                  className={`inline-flex items-center gap-1 rounded px-2 py-1 cursor-pointer ${
+                    layoutMode === mode.id ? "bg-[#2e3647] font-medium text-white" : "text-[#8a94a6] hover:text-white"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -396,370 +1571,625 @@ export function PodcastStudioClient({
             })}
           </div>
 
-          <label className="flex items-center gap-1.5 text-[11.5px] text-[#8a8a8a]">
-            <span>Min shot</span>
-            <select
-              value={minShotSec}
-              onChange={e => setMinShotSec(Number(e.target.value))}
-              className="h-8 rounded-md border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-white"
-            >
-              <option value={2}>2s</option>
-              <option value={3}>3s</option>
-              <option value={5}>5s</option>
-              <option value={8}>8s</option>
-            </select>
-          </label>
+          <button
+            type="button"
+            onClick={() => uploadInputRef.current?.click()}
+            disabled={uploading || !projectId}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1b2230] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#252f42] disabled:opacity-40 cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {uploading ? "Uploading…" : "Add Video"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowRecorder(v => !v)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
+              isRecording
+                ? "border-[#ef4444] bg-[#3b1214] text-[#ffb0b3] animate-pulse"
+                : showRecorder
+                  ? "border-[#ed1c2b] bg-[#2a1417] text-white"
+                  : "border-[#354055] bg-[#1b2230] text-[#e2e8f0] hover:bg-[#252f42]"
+            }`}
+          >
+            <Mic className="h-3.5 w-3.5" />
+            {isRecording ? `REC ${formatTimecode(recordElapsedSec, 30)}` : "Record"}
+          </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={detectingFaces || !activeVideoAsset}
+            onClick={() => void handleRunAiFaceDetection()}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4f73] bg-[#172338] px-2.5 text-[11.5px] font-semibold text-[#93c5fd] hover:text-white disabled:opacity-40 cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {detectingFaces ? "Scanning…" : "AI Face Focus"}
+          </button>
           <button
             type="button"
             disabled={autoSwitching || !projectVideos.length}
             onClick={() => void runVoiceActivityAutoSwitch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#333333] bg-[#252b38] px-3 text-[12px] font-medium text-white hover:border-[#555555] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4559] bg-[#252c3b] px-2.5 text-[11.5px] font-medium text-white hover:border-[#5b6a84] disabled:opacity-40 cursor-pointer"
           >
-            <Activity className="h-3.5 w-3.5" />
-            {autoSwitching ? "Analyzing audio…" : "Auto-switch cameras"}
+            <Activity className="h-3.5 w-3.5 text-[#38bdf8]" />
+            {autoSwitching ? "Analyzing…" : "Auto-Switch"}
+          </button>
+          <button
+            type="button"
+            disabled={exportingMp4 || !projectVideos.length}
+            onClick={() => setShowExportBar(v => !v)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-semibold cursor-pointer disabled:opacity-40 ${
+              showExportBar
+                ? "border-[#22c55e] bg-[#102b1c] text-[#86efac]"
+                : "border-[#2b6b46] bg-[#12261b] text-[#a7f3d0] hover:text-white"
+            }`}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {exportingMp4 ? "Rendering MP4…" : "Export MP4"}
           </button>
           <button
             type="button"
             disabled={saving || !projectVideos.length}
             onClick={() => void sendToVideoEditor()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
-            {saving ? "Saving…" : "Send to Video Editor"}
+            {saving ? "Saving…" : "Send to Editor"}
           </button>
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
-        <div className="space-y-4">
-          <section className="rounded-md border border-[#2a313f] bg-[#1b2028] p-4">
-            <div className="mb-2.5 flex items-center justify-between text-[11px] text-[#8a8a8a]">
-              <span className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#e5484d]" />
+      {/* Collapsible Server-Side Face-Cropped MP4 Export Bar */}
+      {showExportBar && (
+        <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-[#2b6b46] bg-[#0e1b14] px-3 py-2.5 text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-semibold text-[#86efac]">Server-Side Face-Cropped MP4</span>
+            <select
+              value={targetAspect}
+              onChange={e => setTargetAspect(e.target.value as "16:9" | "9:16")}
+              aria-label="Export aspect ratio"
+              className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+            >
+              <option value="16:9">16:9 YouTube</option>
+              <option value="9:16">9:16 Shorts / Reels</option>
+            </select>
+            <select
+              value={exportResolution}
+              onChange={e => setExportResolution(e.target.value as "720p" | "1080p")}
+              aria-label="Export resolution"
+              className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+            >
+              <option value="720p">720p (Fast)</option>
+              <option value="1080p">1080p HD</option>
+            </select>
+            <select
+              value={faceCropMode}
+              onChange={e => setFaceCropMode(e.target.value as "off" | "auto" | "closeup")}
+              aria-label="Export face crop mode"
+              className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+            >
+              <option value="off">Full Frame</option>
+              <option value="auto">Bake Face Focus</option>
+              <option value="closeup">Bake Strict Close-Up</option>
+            </select>
+            <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={voiceChainEnabled}
+                onChange={e => handleToggleVoiceChain(e.target.checked)}
+                className="accent-[#22c55e]"
+              />
+              Voice Master ({loudnessTarget} LUFS)
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={exportSaveToProject}
+                onChange={e => setExportSaveToProject(e.target.checked)}
+                className="accent-[#22c55e]"
+              />
+              Save to Library
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={exportingMp4}
+            onClick={() => void handleExportFaceCroppedMp4()}
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#1d7a4c] px-3.5 font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {exportingMp4 ? "Rendering MP4…" : "Render & Download MP4"}
+          </button>
+        </section>
+      )}
+
+      {/* Episode Readiness Strip — answers "what is needed before publishing?" */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[#242b38] bg-[#11151c] px-2.5 py-1.5 text-[10.5px]">
+        <span className="mr-1 font-semibold uppercase tracking-[0.08em] text-[#6d798f]">Readiness</span>
+        <button
+          type="button"
+          onClick={() => setDockTab("cuts")}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${assignedCamCount > 0 ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+        >
+          {assignedCamCount}/4 Cameras
+        </button>
+        <button
+          type="button"
+          onClick={() => setDockTab("faces")}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${detectedFaces.length > 0 && faceCropMode !== "off" ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+        >
+          {detectedFaces.length > 0 ? `Face Lock: ${faceCropMode === "off" ? "Paused" : "ON"} (${detectedFaces.length})` : "No Face Locks"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setDockTab("transcript")}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${transcript.length > 0 ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+        >
+          {transcript.length > 0 ? `Transcript · ${skipRanges.length} skips` : "Not Transcribed"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setDockTab("audio")}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${audioFingerprint ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+        >
+          {audioFingerprint ? `Audio ${audioFingerprint.peakDbfs.toFixed(1)} dBFS` : "Audio Unchecked"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setDockTab("notes")}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${showNotes ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+        >
+          {showNotes ? `${showNotes.viralClips.length} Viral Clips Ready` : "Show Notes Needed"}
+        </button>
+      </div>
+
+      {/* Collapsible In-Studio Recorder */}
+      {showRecorder && (
+        <section className="rounded-md border border-[#354055] bg-[#131822] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
+              <Video className="h-4 w-4 text-[#ed1c2b]" />
+              In-Studio Podcast Recorder
+              <div className="ml-2 flex rounded border border-[#2f394c] bg-[#0d1118] p-0.5 text-[11px] font-normal">
+                <button type="button" disabled={isRecording} onClick={() => setRecordMode("av")} className={`rounded px-2 py-0.5 cursor-pointer ${recordMode === "av" ? "bg-[#253047] text-white" : "text-[#8a94a6]"}`}>Camera + Mic</button>
+                <button type="button" disabled={isRecording} onClick={() => setRecordMode("audio")} className={`rounded px-2 py-0.5 cursor-pointer ${recordMode === "audio" ? "bg-[#253047] text-white" : "text-[#8a94a6]"}`}>Audio Only</button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {!isRecording ? (
+                <button type="button" onClick={() => void startStudioRecording()} className="inline-flex h-7 items-center gap-1.5 rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer">
+                  <span className="h-2 w-2 rounded-full bg-white" /> Start Recording
+                </button>
+              ) : (
+                <button type="button" onClick={stopStudioRecording} className="inline-flex h-7 items-center gap-1.5 rounded border border-[#ef4444] bg-[#2a1214] px-3 text-[11.5px] font-semibold text-white cursor-pointer">
+                  <Square className="h-3 w-3 fill-current" /> Stop ({formatTimecode(recordElapsedSec, 30)})
+                </button>
+              )}
+              {recordedUrl && (
+                <>
+                  <button type="button" onClick={downloadRecordedFile} className="inline-flex h-7 items-center gap-1 rounded border border-[#3a4559] bg-[#1e2636] px-2.5 text-[11.5px] text-white cursor-pointer">
+                    <Download className="h-3.5 w-3.5" /> Download
+                  </button>
+                  <button type="button" disabled={savingRecording || !projectId} onClick={() => void saveRecordingToProject()} className="inline-flex h-7 items-center gap-1 rounded bg-[#1d7a4c] px-2.5 text-[11.5px] font-semibold text-white cursor-pointer">
+                    <Save className="h-3.5 w-3.5" /> {savingRecording ? "Saving…" : "Save to Camera Slot"}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {recordMode === "av" && isRecording && (
+            <div className="aspect-video max-h-44 overflow-hidden rounded border border-[#2a3446] bg-black">
+              <video ref={recorderPreviewRef} muted playsInline className="h-full w-full object-cover" />
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Main Two-Column Workspace */}
+      <div className="grid gap-2.5 xl:grid-cols-[minmax(0,1fr)_370px]">
+        <div className="min-w-0 space-y-2.5">
+          {/* Program Monitor + Transport + Visual Timeline */}
+          <section className="rounded-md border border-[#2a313f] bg-[#181d25] p-2.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98a2b3]">
+              <span className="flex flex-wrap items-center gap-2 font-medium text-white">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCamera.color }} />
                 Program · {activeCamera.label}
+                {faceCropMode !== "off" && activeSpeakerFace && (
+                  <span className="rounded border border-[#2b6b46] bg-[#0f291a] px-1.5 py-0.5 text-[10px] text-[#86efac]">
+                    Face-Only: {activeSpeakerFace.label}
+                  </span>
+                )}
+                {voiceChainEnabled && (
+                  <span className="rounded border border-[#3a4f73] bg-[#172338] px-1.5 py-0.5 text-[10px] text-[#93c5fd]">
+                    Voice Chain ON
+                  </span>
+                )}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setTargetAspect(v => (v === "16:9" ? "9:16" : "16:9"))}
+                  className="rounded border border-[#374053] bg-[#12161e] px-2 py-0.5 text-[10.5px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                >
+                  {targetAspect}
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowLowerThird(v => !v)}
-                  className={`rounded border px-2 py-0.5 cursor-pointer ${
-                    showLowerThird
-                      ? "border-[#ca4a53] text-white"
-                      : "border-[#374053] text-[#707070]"
-                  }`}
+                  className={`rounded border px-2 py-0.5 text-[10.5px] cursor-pointer ${showLowerThird ? "border-[#ca4a53] bg-[#2a1719] text-white" : "border-[#374053] text-[#8a94a6]"}`}
                 >
                   Lower third
                 </button>
-                <span className="font-mono text-[10.5px]">Keys 1 / 2 / 3</span>
-              </div>
-            </div>
-
-            <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-[#2c3442] bg-black">
-              {activeVideoAsset?.url ? (
-                layoutMode === "split" && secondaryVideoAsset?.url ? (
-                  <div className="grid h-full w-full grid-cols-2 gap-1 bg-[#11141a]">
-                    <video
-                      ref={mainVideoRef}
-                      src={activeVideoAsset.url}
-                      onTimeUpdate={e => setPlayhead(e.currentTarget.currentTime)}
-                      playsInline
-                      className="h-full w-full object-cover"
-                    />
-                    <video
-                      src={secondaryVideoAsset.url}
-                      muted
-                      playsInline
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <video
-                      ref={mainVideoRef}
-                      src={activeVideoAsset.url}
-                      onTimeUpdate={e => setPlayhead(e.currentTarget.currentTime)}
-                      playsInline
-                      className="h-full w-full object-contain"
-                    />
-                    {layoutMode === "pip" && secondaryVideoAsset?.url && (
-                      <div className="absolute bottom-4 right-4 aspect-video w-[28%] overflow-hidden rounded border border-white/40 bg-black shadow-xl">
-                        <video
-                          src={secondaryVideoAsset.url}
-                          muted
-                          playsInline
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
-                  </>
-                )
-              ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[#7a7a7a]">
-                  <Mic2 className="h-7 w-7 text-[#3d3d3d]" />
-                  <p className="text-[13px] font-medium text-[#b5b5b5]">No camera footage assigned</p>
-                  <Link href="/media" className="text-[12px] text-[#f2f2f2] underline">
-                    Upload camera files in Media Library
-                  </Link>
-                </div>
-              )}
-
-              {showLowerThird && activeVideoAsset && (
-                <div className="pointer-events-none absolute bottom-5 left-5 flex items-stretch overflow-hidden rounded border border-white/10 bg-[#1b2028]/90">
-                  <div className="w-1 bg-white" />
-                  <div className="px-3.5 py-2">
-                    <div className="text-[13px] font-medium text-white">
-                      {activeCamera.speakerName}
-                    </div>
-                    <div className="text-[11px] text-[#a1a1a1]">{activeCamera.speakerRole}</div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
+                {showLowerThird && (
+                  <select
+                    value={lowerThirdStyle}
+                    onChange={e => setLowerThirdStyle(e.target.value as LowerThirdStyle)}
+                    aria-label="Lower third style"
+                    className="h-5 rounded border border-[#374053] bg-[#11141a] px-1.5 text-[10px] text-[#d5dce8]"
+                  >
+                    <option value="bar">Bar</option>
+                    <option value="pill">Pill</option>
+                    <option value="minimal">Minimal</option>
+                  </select>
+                )}
                 <button
                   type="button"
-                  disabled={!activeVideoAsset}
-                  onClick={togglePlay}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#b83b44] px-3.5 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-35 cursor-pointer"
+                  onClick={toggleMonitorFullscreen}
+                  title="Fullscreen monitor"
+                  aria-label="Fullscreen monitor"
+                  className="rounded border border-[#374053] bg-[#12161e] p-1 text-[#cbd5e1] hover:text-white cursor-pointer"
                 >
-                  {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-                  {playing ? "Pause" : "Play"}
+                  <Maximize2 className="h-3 w-3" />
                 </button>
-                <span className="font-mono text-[12px] text-white">
-                  {formatTimecode(playhead, 30)}
-                </span>
               </div>
-              <span className="text-[11.5px] text-[#8a8a8a]">{status}</span>
+            </div>
+
+            <div className="flex justify-center bg-[#0a0d12] rounded border border-[#2c3442] overflow-hidden">
+              <div
+                ref={monitorContainerRef}
+                onClick={handleMonitorClick}
+                className={`relative overflow-hidden bg-black ${
+                  targetAspect === "9:16" ? "aspect-[9/16] h-[440px]" : "aspect-video w-full"
+                } ${pinFaceMode ? "cursor-crosshair ring-2 ring-[#22c55e]" : ""}`}
+              >
+                {activeVideoAsset?.url ? (
+                  layoutMode === "split" && secondaryVideoAsset?.url ? (
+                    <div className="grid h-full w-full grid-cols-2 gap-0.5 bg-[#0e1218]">
+                      <video
+                        ref={mainVideoRef}
+                        src={activeVideoAsset.url}
+                        onLoadedMetadata={handleMainLoadedMetadata}
+                        onTimeUpdate={handleMainTimeUpdate}
+                        onPlay={() => { setPlaying(true); syncSecondaryVideo(true); }}
+                        onPause={() => { setPlaying(false); secondaryVideoRef.current?.pause(); }}
+                        playsInline
+                        style={mainVideoStyle}
+                        className="h-full w-full object-cover"
+                      />
+                      <video
+                        ref={secondaryVideoRef}
+                        src={secondaryVideoAsset.url}
+                        muted
+                        playsInline
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <video
+                        ref={mainVideoRef}
+                        src={activeVideoAsset.url}
+                        onLoadedMetadata={handleMainLoadedMetadata}
+                        onTimeUpdate={handleMainTimeUpdate}
+                        onPlay={() => { setPlaying(true); syncSecondaryVideo(true); }}
+                        onPause={() => { setPlaying(false); secondaryVideoRef.current?.pause(); }}
+                        playsInline
+                        style={mainVideoStyle}
+                        className={`h-full w-full ${targetAspect === "9:16" || faceCropTransform ? "object-cover" : "object-contain"}`}
+                      />
+                      {layoutMode === "pip" && secondaryVideoAsset?.url && (
+                        <div className="absolute bottom-3.5 right-3.5 aspect-video w-[28%] overflow-hidden rounded border border-white/50 bg-black shadow-2xl">
+                          <video ref={secondaryVideoRef} src={secondaryVideoAsset.url} muted playsInline className="h-full w-full object-cover" />
+                        </div>
+                      )}
+                    </>
+                  )
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[#7f899b] px-4">
+                    <Mic2 className="h-7 w-7 text-[#3f4a5c]" />
+                    <p className="text-[13px] font-medium text-[#c5cedb]">No camera footage assigned</p>
+                    <div className="flex flex-wrap justify-center items-center gap-2 text-[12px]">
+                      <button type="button" onClick={() => uploadInputRef.current?.click()} className="text-white underline cursor-pointer">Upload video</button>
+                      <span className="text-[#4a5568]">·</span>
+                      <button type="button" onClick={() => setShowRecorder(true)} className="text-[#ff6b72] underline cursor-pointer">Record here</button>
+                      <span className="text-[#4a5568]">·</span>
+                      <Link href="/media" className="text-[#93c5fd] underline">Media Library</Link>
+                    </div>
+                  </div>
+                )}
+
+                {pinFaceMode && (
+                  <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+                    <span className="rounded-full bg-[#102b1c]/95 border border-[#22c55e] px-3 py-1 text-[11px] font-semibold text-[#86efac]">
+                      Click directly on the speaking person&apos;s face to lock framing
+                    </span>
+                  </div>
+                )}
+
+                {showLowerThird && activeVideoAsset && !pinFaceMode && (
+                  lowerThirdStyle === "bar" ? (
+                    <div className="pointer-events-none absolute bottom-4 left-4 flex items-stretch overflow-hidden rounded border border-white/10 bg-[#10141c]/92 backdrop-blur-sm">
+                      <div className="w-1" style={{ backgroundColor: activeCamera.color }} />
+                      <div className="px-3 py-1.5">
+                        <div className="text-[13px] font-semibold text-white">
+                          {faceCropMode !== "off" && activeSpeakerFace ? activeSpeakerFace.label : activeCamera.speakerName}
+                        </div>
+                        <div className="text-[11px] text-[#aeb8c7]">{activeCamera.speakerRole}</div>
+                      </div>
+                    </div>
+                  ) : lowerThirdStyle === "pill" ? (
+                    <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/15 bg-[#0e1218]/90 px-3.5 py-1.5 shadow-lg">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: activeCamera.color }} />
+                      <span className="text-[12.5px] font-semibold text-white">
+                        {faceCropMode !== "off" && activeSpeakerFace ? activeSpeakerFace.label : activeCamera.speakerName}
+                      </span>
+                      <span className="text-[11px] text-[#98a2b3]">· {activeCamera.speakerRole}</span>
+                    </div>
+                  ) : (
+                    <div className="pointer-events-none absolute bottom-4 left-4 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+                      <div className="text-[14px] font-bold text-white">
+                        {faceCropMode !== "off" && activeSpeakerFace ? activeSpeakerFace.label : activeCamera.speakerName}
+                      </div>
+                      <div className="text-[11px] font-medium" style={{ color: activeCamera.color }}>
+                        {activeCamera.speakerRole}
+                      </div>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+
+            {/* Interactive Visual Multicam Timeline Scrubber (with Filler/Pause Markers) */}
+            <div className="mt-2.5 space-y-1.5">
+              <div
+                onClick={handleTimelineClick}
+                title="Click anywhere to seek"
+                className="relative h-7 w-full overflow-hidden rounded border border-[#2d3646] bg-[#0e1218] cursor-pointer"
+              >
+                {timelineSegments.map(seg => {
+                  const cam = cameras.find(c => c.slot === seg.slot);
+                  return (
+                    <div
+                      key={seg.id}
+                      style={{
+                        left: `${seg.leftPct}%`,
+                        width: `${seg.widthPct}%`,
+                        backgroundColor: `${cam?.color ?? "#475569"}55`,
+                        borderColor: cam?.color ?? "#64748b"
+                      }}
+                      title={`${cam?.label ?? seg.label} (${formatTimecode(seg.start, 30)} → ${formatTimecode(seg.end, 30)})`}
+                      className="absolute inset-y-0 flex items-center overflow-hidden border-l px-1"
+                    >
+                      <span className="truncate text-[9.5px] font-semibold text-white/90">
+                        {cam?.speakerName || seg.label}
+                      </span>
+                    </div>
+                  );
+                })}
+                {skipFillersEnabled &&
+                  skipRanges.map(skip => {
+                    const leftPct = (skip.start / Math.max(1, totalEpisodeDuration)) * 100;
+                    const widthPct = Math.max(0.4, ((skip.end - skip.start) / Math.max(1, totalEpisodeDuration)) * 100);
+                    return (
+                      <div
+                        key={skip.id}
+                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                        className="pointer-events-none absolute inset-y-0 bg-[#ef4444]/45"
+                        title={`Auto-skip: ${skip.text || skip.reason}`}
+                      />
+                    );
+                  })}
+                <div
+                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]"
+                  style={{ left: `${playheadPct}%` }}
+                />
+              </div>
+
+              {/* Transport Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" disabled={!activeVideoAsset} onClick={() => seekTo(playhead - 5)} title="Back 5s (← / J)" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white disabled:opacity-35 cursor-pointer">
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                  <button type="button" disabled={!activeVideoAsset} onClick={togglePlay} className="inline-flex h-7 items-center gap-1.5 rounded bg-[#b83b44] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:opacity-35 cursor-pointer">
+                    {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+                    {playing ? "Pause" : "Play"}
+                  </button>
+                  <button type="button" disabled={!activeVideoAsset} onClick={() => seekTo(playhead + 5)} title="Forward 5s (→ / L)" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white disabled:opacity-35 cursor-pointer">
+                    <RotateCw className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="ml-1 tabular-nums text-[12px] font-medium text-white">
+                    {formatTimecode(playhead, 30)}
+                    <span className="text-[#6e7b8f]"> / {formatTimecode(totalEpisodeDuration, 30)}</span>
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select value={playbackRate} onChange={e => setPlaybackRate(Number(e.target.value))} aria-label="Playback speed" className="h-7 rounded border border-[#323c4e] bg-[#11141a] px-1.5 text-[11px] text-[#dce3ef]">
+                    <option value={0.75}>0.75×</option>
+                    <option value={1}>1×</option>
+                    <option value={1.25}>1.25×</option>
+                    <option value={1.5}>1.5×</option>
+                    <option value={2}>2×</option>
+                  </select>
+                  <button type="button" onClick={() => setMuted(v => !v)} aria-label={muted ? "Unmute" : "Mute"} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white cursor-pointer">
+                    {muted || volume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  </button>
+                  <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} onChange={e => { const v = Number(e.target.value); setVolume(v); if (v > 0 && muted) setMuted(false); }} aria-label="Volume" className="h-1.5 w-16 accent-[#ed1c2b] cursor-pointer" />
+                </div>
+              </div>
+              <p className="truncate text-[11px] text-[#8a94a6]">{status}</p>
             </div>
           </section>
 
-          {/* 3-Camera Deck with Sync Offset */}
-          <section className="grid gap-3 md:grid-cols-3">
+          {/* 4-Camera Deck */}
+          <section className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {cameras.map(cam => {
               const isLive = activeSlot === cam.slot;
+              const isSecondary = layoutMode !== "active" && secondarySlot === cam.slot && Boolean(cam.assetId);
               return (
                 <div
                   key={cam.slot}
-                  className={`rounded-md border p-3.5 transition-colors ${
-                    isLive ? "border-[#e5484d] bg-[#1a1313]" : "border-[#2a313f] bg-[#1b2028]"
-                  }`}
+                  style={isLive ? { borderColor: cam.color } : undefined}
+                  className={`rounded-md border p-2.5 transition-colors ${isLive ? "bg-[#1b1518]" : isSecondary ? "border-[#3b5478] bg-[#151b26]" : "border-[#2a313f] bg-[#181d25]"}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white">
-                      <Camera className="h-3.5 w-3.5 text-[#a1a1a1]" />
-                      {cam.label}
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold text-white">
+                      <Camera className="h-3.5 w-3.5 shrink-0" style={{ color: cam.color }} />
+                      <span className="truncate">{cam.label}</span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => switchCamera(cam.slot)}
-                      disabled={!cam.assetId}
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium cursor-pointer ${
-                        isLive
-                          ? "bg-[#e5484d] text-white"
-                          : "border border-[#333333] bg-[#272e3c] text-[#cccccc] hover:text-white"
-                      }`}
-                    >
-                      {isLive ? "LIVE" : `CUT [${cam.slot}]`}
+                    <button type="button" onClick={() => switchCamera(cam.slot)} disabled={!cam.assetId} style={isLive ? { backgroundColor: cam.color } : undefined} className={`shrink-0 rounded px-2 py-0.5 text-[9.5px] font-semibold cursor-pointer disabled:opacity-35 ${isLive ? "text-white" : "border border-[#384357] bg-[#252c3a] text-[#dce3ef] hover:text-white"}`}>
+                      {isLive ? "LIVE" : `CUT ${cam.slot}`}
                     </button>
                   </div>
-
-                  <div className="mt-3 space-y-2">
-                    <select
-                      value={cam.assetId}
-                      onChange={e =>
-                        setCameras(prev =>
-                          prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c))
-                        )
-                      }
-                      className="h-8 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11.5px] text-[#dedede]"
-                    >
+                  <div className="mt-2 space-y-1.5">
+                    <select value={cam.assetId} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c)))} aria-label={`${cam.label} video`} className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-[#e5ebf5]">
                       <option value="">Unassigned</option>
-                      {projectVideos.map(v => (
-                        <option key={v.id} value={v.id}>
-                          {v.name}
-                        </option>
-                      ))}
+                      {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                     </select>
-                    <input
-                      value={cam.speakerName}
-                      onChange={e =>
-                        setCameras(prev =>
-                          prev.map(c =>
-                            c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c
-                          )
-                        )
-                      }
-                      placeholder="Speaker name"
-                      className="h-7 w-full rounded border border-[#2e3645] bg-[#11141a] px-2 text-[11.5px] text-white"
-                    />
-                    <input
-                      value={cam.speakerRole}
-                      onChange={e =>
-                        setCameras(prev =>
-                          prev.map(c =>
-                            c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c
-                          )
-                        )
-                      }
-                      placeholder="Title line"
-                      className="h-7 w-full rounded border border-[#2e3645] bg-[#11141a] px-2 text-[11px] text-[#9a9a9a]"
-                    />
-                    <label className="flex items-center justify-between text-[11px] text-[#8a8a8a]">
-                      <span>Audio sync offset</span>
-                      <input
-                        type="number"
-                        step={50}
-                        value={cam.syncOffsetMs}
-                        onChange={e =>
-                          setCameras(prev =>
-                            prev.map(c =>
-                              c.slot === cam.slot
-                                ? { ...c, syncOffsetMs: Number(e.target.value) }
-                                : c
-                            )
-                          )
-                        }
-                        className="h-6 w-20 rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-right font-mono text-[10.5px] text-white"
-                      />
-                    </label>
+                    <div className="grid grid-cols-2 gap-1">
+                      <input value={cam.speakerName} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c)))} placeholder="Speaker" className="h-6 w-full rounded border border-[#2e3645] bg-[#11141a] px-1.5 text-[11px] text-white" />
+                      <input value={cam.speakerRole} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c)))} placeholder="Role" className="h-6 w-full rounded border border-[#2e3645] bg-[#11141a] px-1.5 text-[10.5px] text-[#a6b0c0]" />
+                    </div>
+                    <div className="flex items-center justify-between gap-1 text-[10.5px] text-[#8a94a6]">
+                      <span>Sync (ms)</span>
+                      <div className="flex items-center gap-0.5">
+                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs - 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[#11141a] text-[10px] text-[#cbd5e1] cursor-pointer">-</button>
+                        <input type="number" step={25} value={cam.syncOffsetMs} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: Number(e.target.value) || 0 } : c)))} className="h-5 w-14 rounded border border-[#343d4f] bg-[#11141a] px-1 text-center tabular-nums text-[10.5px] text-white" />
+                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs + 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[#11141a] text-[10px] text-[#cbd5e1] cursor-pointer">+</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               );
             })}
           </section>
 
-          {/* Intro & Outro Assignment */}
-          <section className="grid gap-3 rounded-md border border-[#2a313f] bg-[#1b2028] p-4 sm:grid-cols-2">
+          {/* Auto-Switch Tuning & Intro/Outro */}
+          <section className="grid gap-2.5 rounded-md border border-[#2a313f] bg-[#181d25] p-3 md:grid-cols-2 lg:grid-cols-4">
             <label className="block space-y-1">
-              <span className="text-[12px] font-medium text-[#b5b5b5]">Episode intro clip</span>
-              <select
-                value={introAssetId}
-                onChange={e => setIntroAssetId(e.target.value)}
-                className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-              >
+              <span className="text-[11px] font-medium text-[#b5becd]">Episode intro clip</span>
+              <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
                 <option value="">None</option>
-                {projectVideos.map(v => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
+                {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-[12px] font-medium text-[#b5b5b5]">Episode outro clip</span>
-              <select
-                value={outroAssetId}
-                onChange={e => setOutroAssetId(e.target.value)}
-                className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
-              >
+              <span className="text-[11px] font-medium text-[#b5becd]">Episode outro clip</span>
+              <select value={outroAssetId} onChange={e => setOutroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
                 <option value="">None</option>
-                {projectVideos.map(v => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
+                {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-medium text-[#b5becd]">Min shot / Silence gate</span>
+              <div className="flex gap-1.5">
+                <select value={minShotSec} onChange={e => setMinShotSec(Number(e.target.value))} className="h-7 flex-1 rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
+                  <option value={1.5}>1.5s</option>
+                  <option value={2}>2s</option>
+                  <option value={3}>3s</option>
+                  <option value={5}>5s</option>
+                  <option value={8}>8s</option>
+                </select>
+                <select value={silenceThreshold} onChange={e => setSilenceThreshold(Number(e.target.value))} aria-label="Noise gate threshold" className="h-7 flex-1 rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
+                  <option value={0.015}>Sensitive</option>
+                  <option value={0.03}>Normal</option>
+                  <option value={0.06}>Strict</option>
+                </select>
+              </div>
+            </label>
+            <label className="flex h-7 items-center gap-2 self-end rounded border border-[#2d3646] bg-[#12161e] px-2.5 text-[11px] text-[#dce3ef] cursor-pointer">
+              <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#16a34a]" />
+              <span className="truncate">Wide shot on crosstalk (CAM C)</span>
             </label>
           </section>
         </div>
 
-        {/* Right: Multi-Cam Cut List with Manual Override */}
-        <aside className="rounded-md border border-[#2a313f] bg-[#1b2028] p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#272e3b] pb-2.5">
-            <div>
-              <div className="text-[13px] font-medium text-white">Cut list ({cuts.length})</div>
-              <p className="text-[11px] text-[#7a7a7a]">
-                Override any automatic or manual angle switch
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => switchCamera(activeSlot)}
-              disabled={!activeCamera.assetId}
-              className="inline-flex items-center gap-1 rounded border border-[#333333] bg-[#252b38] px-2 py-1 text-[11px] text-white cursor-pointer"
-            >
-              <Plus className="h-3 w-3" /> Log cut
-            </button>
-          </div>
-
-          <div className="space-y-2 max-h-[520px] overflow-y-auto">
-            {cuts.length > 0 ? (
-              cuts.map((cut, idx) => (
-                <div
-                  key={cut.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-[#2c3442] bg-[#202530] px-3 py-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] text-[#8a8a8a]">
-                        #{String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <select
-                        value={cut.slot}
-                        onChange={e => {
-                          const nextSlot = Number(e.target.value) as 1 | 2 | 3;
-                          const nextCam = cameras.find(c => c.slot === nextSlot);
-                          if (!nextCam || !nextCam.assetId) return;
-                          setCuts(prev =>
-                            prev.map(item =>
-                              item.id === cut.id
-                                ? {
-                                    ...item,
-                                    slot: nextSlot,
-                                    assetId: nextCam.assetId,
-                                    label: nextCam.label,
-                                    auto: false
-                                  }
-                                : item
-                            )
-                          );
-                        }}
-                        className="h-6 rounded border border-[#374053] bg-[#11141a] px-1.5 text-[11.5px] text-white"
-                      >
-                        {cameras.map(c => (
-                          <option key={c.slot} value={c.slot}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
-                      {cut.auto && <span className="font-mono text-[9.5px] text-[#707070]">AUTO</span>}
-                    </div>
-                    <div className="mt-0.5 font-mono text-[10px] text-[#707070]">
-                      {formatTimecode(cut.start, 30)} → {formatTimecode(cut.end, 30)}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCuts(prev => prev.filter(c => c.id !== cut.id))}
-                    className="text-[#707070] hover:text-[#e56b6f] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))
-            ) : (
-              <div className="rounded-md border border-dashed border-[#343d4f] bg-[#151921] p-5 text-center text-[12px] text-[#7a7a7a]">
-                Click <strong>Auto-switch cameras</strong> to analyze speaker voices automatically,
-                or press keys <strong>1 / 2 / 3</strong> while playing to cut live.
-              </div>
-            )}
-          </div>
-
-          {projectId && (
-            <Link
-              href={`/editor/${projectId}`}
-              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-[#374053] bg-[#222834] text-[12px] text-[#cccccc] hover:text-white"
-            >
-              <Film className="h-3.5 w-3.5" />
-              Open timeline
-            </Link>
-          )}
-        </aside>
+        {/* Right: 5-Tab AI Engineering Dock */}
+        <PodcastAiDock
+          activeTab={dockTab}
+          onTabChange={setDockTab}
+          projectId={projectId}
+          cameras={cameras}
+          activeCamera={activeCamera}
+          cuts={cuts}
+          onSwitchAndSeek={(slot, sec) => switchCamera(slot, { recordCut: false, seekTime: sec })}
+          onLogCut={() => switchCamera(activeSlot)}
+          onChangeCutSlot={(cutId, nextSlot) => {
+            const nextCam = cameras.find(c => c.slot === nextSlot);
+            if (!nextCam || !nextCam.assetId) return;
+            setCuts(prev =>
+              prev.map(item =>
+                item.id === cutId ? { ...item, slot: nextSlot, assetId: nextCam.assetId, label: nextCam.label, auto: false, reason: "manual" } : item
+              )
+            );
+          }}
+          onDeleteCut={cutId => setCuts(prev => prev.filter(c => c.id !== cutId))}
+          onClearCuts={() => { setCuts([]); setStatus("Cleared cut list."); }}
+          onCopyChapters={() => void handleCopyChapters()}
+          copiedChapters={copiedChapters}
+          onDownloadCutSheet={handleDownloadCutSheet}
+          faceCropMode={faceCropMode}
+          onFaceCropModeChange={setFaceCropMode}
+          targetAspect={targetAspect}
+          onTargetAspectChange={setTargetAspect}
+          detectedFaces={detectedFaces}
+          selectedFaceId={activeSpeakerFace?.id ?? null}
+          onSelectFace={face => {
+            setSelectedFaceId(face.id);
+            if (faceCropMode === "off") setFaceCropMode("auto");
+            if (typeof face.timeSec === "number") seekTo(face.timeSec);
+            setStatus(`Locked face focus on "${face.label}".`);
+          }}
+          onRemoveFace={faceId => {
+            setDetectedFaces(prev => prev.filter(f => f.id !== faceId));
+            if (selectedFaceId === faceId) setSelectedFaceId(null);
+          }}
+          onClearFaces={() => { setDetectedFaces([]); setSelectedFaceId(null); setFaceCropMode("off"); }}
+          detectingFaces={detectingFaces}
+          onRunAiFaceDetection={() => void handleRunAiFaceDetection()}
+          pinFaceMode={pinFaceMode}
+          onTogglePinFaceMode={() => setPinFaceMode(v => !v)}
+          faceProviderLabel={faceProviderLabel}
+          transcript={transcript}
+          transcribing={transcribing}
+          onRunTranscribe={() => void handleRunTranscribe()}
+          skipRanges={skipRanges}
+          skipFillersEnabled={skipFillersEnabled}
+          onToggleSkipFillers={setSkipFillersEnabled}
+          pauseThresholdSec={pauseThresholdSec}
+          onPauseThresholdChange={setPauseThresholdSec}
+          onSeek={seekTo}
+          showNotes={showNotes}
+          generatingNotes={generatingNotes}
+          onGenerateShowNotes={() => void handleGenerateShowNotes()}
+          syncingCameras={syncingCameras}
+          onAutoSyncCameras={() => void handleAutoSyncCameras()}
+          voiceChainEnabled={voiceChainEnabled}
+          onToggleVoiceChain={handleToggleVoiceChain}
+          loudnessTarget={loudnessTarget}
+          onLoudnessTargetChange={lufs => {
+            setLoudnessTarget(lufs);
+            if (voiceNodesRef.current) {
+              voiceNodesRef.current.makeup.gain.value = lufs === -14 ? 1.45 : lufs === -16 ? 1.25 : 1.05;
+            }
+          }}
+          analyzingAudio={analyzingAudio}
+          onAnalyzeAudio={() => void handleAnalyzeAudio()}
+          audioFingerprint={audioFingerprint}
+          audioRecommendations={audioRecommendations}
+        />
       </div>
     </div>
   );
