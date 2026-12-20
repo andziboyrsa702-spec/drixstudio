@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   applySkipRangesToCuts,
+  buildAutoSplitWideShotCuts,
   buildAutoSwitchCuts,
+  buildFfmpegAssSubtitleFilter,
+  buildFfmpegAudiogramFilter,
   buildFfmpegFaceCropFilter,
   buildFfmpegSubtitleFilter,
   buildFfmpegVoiceChainFilter,
+  buildPodcastAssKaraoke,
+  buildPodcastRssXml,
   buildPodcastSrt,
   buildPodcastVtt,
   computeFaceFramingCrop,
@@ -20,6 +25,7 @@ import {
   formatYouTubeChapters,
   getSecondaryCameraSlot,
   normalizeCutList,
+  removeCueRangeFromCuts,
   resolvePodcastExportDimensions,
   selectActiveSpeakerFace,
   splitCutAtTime,
@@ -344,4 +350,78 @@ test("buildFfmpegSubtitleFilter escapes Windows paths and applies bold yellow st
   assert.ok(filter.includes("C\\:/temp/subs.srt"));
   assert.ok(filter.includes("&H0000EAFF"));
   assert.ok(filter.includes("Bold=1"));
+});
+
+test("buildPodcastAssKaraoke generates word-level kf karaoke tags", () => {
+  const ass = buildPodcastAssKaraoke(
+    [
+      {
+        start: 1,
+        end: 3,
+        speaker: "Host",
+        text: "Welcome back",
+        words: [
+          { word: "Welcome", start: 1, end: 1.6 },
+          { word: "back", start: 1.7, end: 2.3 }
+        ]
+      }
+    ],
+    "yellow",
+    "9:16"
+  );
+  assert.ok(ass.includes("[Script Info]"));
+  assert.ok(ass.includes("{\\kf60}WELCOME"));
+  assert.ok(ass.includes("{\\kf60}BACK"));
+  assert.ok(buildFfmpegAssSubtitleFilter("C:\\x\\a.ass").includes("ass='C\\:/x/a.ass'"));
+});
+
+test("buildFfmpegVoiceChainFilter includes afftdn denoiser when requested", () => {
+  const filter = buildFfmpegVoiceChainFilter({ enabled: true, loudnessTarget: -16, denoise: true });
+  assert.ok(filter.includes("afftdn=nf=-25"));
+  assert.ok(filter.includes("loudnorm=I=-16"));
+});
+
+test("buildAutoSplitWideShotCuts merges consecutive windows with same speaking face", () => {
+  const cuts = buildAutoSplitWideShotCuts(
+    "wide-1",
+    1,
+    "CAM A",
+    20,
+    [
+      { id: "1", label: "Host", cx: 0.25, cy: 0.35, w: 0.16, h: 0.24, speakingScore: 0.9, timeSec: 0 },
+      { id: "2", label: "Host", cx: 0.25, cy: 0.35, w: 0.16, h: 0.24, speakingScore: 0.85, timeSec: 5 },
+      { id: "3", label: "Guest", cx: 0.75, cy: 0.35, w: 0.16, h: 0.24, speakingScore: 0.92, timeSec: 10 }
+    ],
+    2,
+    () => "cut"
+  );
+  assert.equal(cuts.length, 2);
+  assert.equal(cuts[0].face.label, "Host");
+  assert.equal(cuts[0].end, 10);
+  assert.equal(cuts[1].face.label, "Guest");
+  assert.equal(cuts[1].end, 20);
+});
+
+test("removeCueRangeFromCuts slices deleted sentence out of cuts", () => {
+  const out = removeCueRangeFromCuts([{ id: "1", slot: 1, assetId: "a", label: "A", start: 0, end: 15 }], 5, 8);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].end, 5);
+  assert.equal(out[1].start, 8);
+});
+
+test("buildFfmpegAudiogramFilter and buildPodcastRssXml generate valid outputs", () => {
+  const ag = buildFfmpegAudiogramFilter("9:16", "1080p");
+  assert.ok(ag.includes("showwaves=s="));
+  assert.ok(ag.includes("1080x1920"));
+
+  const rss = buildPodcastRssXml({
+    title: "DRIX & Friends",
+    description: "Weekly creator show",
+    author: "DRIX Studio",
+    siteUrl: "https://drix.studio",
+    episodes: [{ title: "Ep 1 <Pilot>", description: "First episode", audioUrl: "https://drix.studio/ep1.mp3", durationSec: 1200 }]
+  });
+  assert.ok(rss.includes("DRIX &amp; Friends"));
+  assert.ok(rss.includes("Ep 1 &lt;Pilot&gt;"));
+  assert.ok(rss.includes("<itunes:duration>1200</itunes:duration>"));
 });

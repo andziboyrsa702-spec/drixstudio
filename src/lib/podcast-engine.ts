@@ -573,12 +573,17 @@ export function buildFfmpegFaceCropFilter(
 export function buildFfmpegVoiceChainFilter(options: {
   enabled: boolean;
   loudnessTarget: -16 | -14 | -19;
+  denoise?: boolean;
 }): string {
-  if (!options.enabled) {
+  const denoiseFilter = options.denoise ? "afftdn=nf=-25," : "";
+  if (!options.enabled && !options.denoise) {
     return "aresample=48000,aformat=channel_layouts=stereo";
   }
+  if (!options.enabled && options.denoise) {
+    return `${denoiseFilter}aresample=48000,aformat=channel_layouts=stereo`;
+  }
   const lufs = options.loudnessTarget;
-  return `highpass=f=80,equalizer=f=3500:t=q:w=1.1:g=2.5,acompressor=threshold=-18dB:ratio=4:attack=8:release=140:knee=6,loudnorm=I=${lufs}:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo`;
+  return `${denoiseFilter}highpass=f=80,equalizer=f=3500:t=q:w=1.1:g=2.5,acompressor=threshold=-18dB:ratio=4:attack=8:release=140:knee=6,loudnorm=I=${lufs}:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo`;
 }
 
 /**
@@ -746,16 +751,254 @@ export function downsampleWaveformPeaks(rms: ReadonlyArray<number>, barCount = 1
  */
 export function buildFfmpegSubtitleFilter(
   srtPath: string,
-  style: "clean" | "bold" | "yellow",
+  style: "clean" | "bold" | "yellow" | "red",
   aspect: PodcastExportAspect
 ): string {
   // FFmpeg libass filter expects forward slashes and escaped ':' on Windows drive letters
   const escaped = srtPath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
-  const fontSize = aspect === "9:16" ? (style === "bold" ? 18 : 15) : style === "bold" ? 22 : 18;
+  const fontSize = aspect === "9:16" ? (style === "bold" || style === "red" ? 18 : 15) : style === "bold" || style === "red" ? 22 : 18;
   const marginV = aspect === "9:16" ? 42 : 28;
-  const primary = style === "yellow" ? "&H0000EAFF" : "&H00FFFFFF";
-  const outline = style === "bold" ? 3 : 2;
+  const primary = style === "yellow" ? "&H0000EAFF" : style === "red" ? "&H003838FF" : "&H00FFFFFF";
+  const outline = style === "clean" ? 2 : 3;
   const forceStyle = `FontName=Arial,FontSize=${fontSize},PrimaryColour=${primary},OutlineColour=&H00000000,BorderStyle=1,Outline=${outline},Shadow=1,Alignment=2,MarginV=${marginV},Bold=${style === "clean" ? 0 : 1}`;
   return `subtitles='${escaped}':force_style='${forceStyle}'`;
+}
+
+function toAssTimestamp(sec: number): string {
+  const safe = Math.max(0, sec);
+  const cs = Math.floor((safe % 1) * 100);
+  const total = Math.floor(safe);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+}
+
+function escapeAssText(text: string): string {
+  return text.replace(/[{}]/g, "").replace(/\r?\n/g, "\\N").trim();
+}
+
+export type PodcastKaraokeCue = PodcastSubtitleCue & {
+  words?: ReadonlyArray<TranscriptWordLite>;
+};
+
+export type PodcastCaptionStyle = "off" | "clean" | "bold" | "yellow" | "red";
+
+/**
+ * Generates real word-level ASS karaoke subtitles where each spoken word highlights
+ * progressively in sync with `cue.words` (Opus/CapCut style).
+ */
+export function buildPodcastAssKaraoke(
+  cues: ReadonlyArray<PodcastKaraokeCue>,
+  style: Exclude<PodcastCaptionStyle, "off">,
+  aspect: PodcastExportAspect
+): string {
+  const { width, height } = aspect === "9:16" ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
+  const fontSize = aspect === "9:16" ? (style === "clean" ? 56 : 68) : style === "clean" ? 48 : 58;
+  const marginV = aspect === "9:16" ? 260 : 95;
+  const activeColor =
+    style === "yellow" ? "&H0000E6FF" : style === "red" ? "&H002B1CED" : style === "bold" ? "&H004ADE80" : "&H00FFFFFF";
+  const baseColor = style === "clean" ? "&H00E5E7EB" : "&H00FFFFFF";
+  const outlineWidth = style === "clean" ? 3 : 5;
+  const bold = style === "clean" ? 0 : -1;
+
+  const header = [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    `PlayResX: ${width}`,
+    `PlayResY: ${height}`,
+    "WrapStyle: 0",
+    "ScaledBorderAndShadow: yes",
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    `Style: Default,Arial,${fontSize},${activeColor},${baseColor},&H00000000,&H80000000,${bold},0,0,0,100,100,0,0,1,${outlineWidth},2,2,60,60,${marginV},1`,
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+  ];
+
+  const lines = cues
+    .filter(c => c.text.trim().length > 0 && c.end > c.start)
+    .map(cue => {
+      const start = toAssTimestamp(cue.start);
+      const end = toAssTimestamp(cue.end);
+      const words = cue.words && cue.words.length > 0 ? cue.words : null;
+      let body: string;
+      if (words) {
+        body = words
+          .map(w => {
+            const durCs = Math.max(8, Math.round((w.end - w.start) * 100));
+            const token = escapeAssText(w.word);
+            return `{\\kf${durCs}}${style === "yellow" || style === "red" ? token.toUpperCase() : token}`;
+          })
+          .join(" ");
+      } else {
+        const plain = escapeAssText(cue.text);
+        body = style === "yellow" || style === "red" ? plain.toUpperCase() : plain;
+      }
+      return `Dialogue: 0,${start},${end},Default,${escapeAssText(cue.speaker || "")},0,0,0,,${body}`;
+    });
+
+  return header.concat(lines).join("\n");
+}
+
+/**
+ * Builds an FFmpeg ASS burn-in filter escaping Windows/POSIX paths safely.
+ */
+export function buildFfmpegAssSubtitleFilter(assPath: string): string {
+  const escaped = assPath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
+  return `ass='${escaped}'`;
+}
+
+/**
+ * Splits a single wide-angle podcast camera into contiguous speaker-face cuts using
+ * AI Vision sampled timestamps and per-face speakingScore values.
+ */
+export function buildAutoSplitWideShotCuts(
+  assetId: string,
+  slot: PodcastSlotNumber,
+  baseLabel: string,
+  totalDurationSec: number,
+  faces: ReadonlyArray<SpeakerFaceBox>,
+  minShotSec = 2,
+  makeId: () => string = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+): Array<PodcastCutItem & { face: SpeakerFaceBox }> {
+  if (!assetId || totalDurationSec <= 0 || faces.length === 0) return [];
+  const timedTimes = Array.from(
+    new Set(faces.filter(f => typeof f.timeSec === "number").map(f => Number((f.timeSec ?? 0).toFixed(2))))
+  ).sort((a, b) => a - b);
+
+  if (timedTimes.length === 0) {
+    const best = [...faces].sort((a, b) => b.speakingScore - a.speakingScore)[0];
+    return [{
+      id: makeId(),
+      slot,
+      assetId,
+      label: `${baseLabel} · ${best.label}`,
+      start: 0,
+      end: Number(totalDurationSec.toFixed(2)),
+      auto: true,
+      reason: "speaker",
+      face: best
+    }];
+  }
+
+  const out: Array<PodcastCutItem & { face: SpeakerFaceBox }> = [];
+  for (let i = 0; i < timedTimes.length; i++) {
+    const winStart = i === 0 ? 0 : timedTimes[i];
+    const winEnd = i === timedTimes.length - 1 ? totalDurationSec : timedTimes[i + 1];
+    if (winEnd - winStart < Math.min(0.5, minShotSec) && out.length > 0) {
+      out[out.length - 1] = { ...out[out.length - 1], end: Number(winEnd.toFixed(2)) };
+      continue;
+    }
+    const candidates = faces.filter(f => Math.abs((f.timeSec ?? 0) - timedTimes[i]) < 0.75);
+    const active = [...candidates].sort((a, b) => b.speakingScore - a.speakingScore)[0] ?? faces[0];
+
+    const prev = out[out.length - 1];
+    if (prev && prev.face.label === active.label) {
+      out[out.length - 1] = { ...prev, end: Number(winEnd.toFixed(2)) };
+    } else {
+      out.push({
+        id: makeId(),
+        slot,
+        assetId,
+        label: `${baseLabel} · ${active.label}`,
+        start: Number(winStart.toFixed(2)),
+        end: Number(winEnd.toFixed(2)),
+        auto: true,
+        reason: "speaker",
+        face: active
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Descript-style text editing: removes a spoken cue range directly from the video cut list.
+ */
+export function removeCueRangeFromCuts(
+  cuts: ReadonlyArray<PodcastCutItem>,
+  cueStart: number,
+  cueEnd: number
+): PodcastCutItem[] {
+  if (cueEnd <= cueStart) return [...cuts];
+  return applySkipRangesToCuts(
+    cuts,
+    [{ id: `txt-del-${Math.round(cueStart * 10)}`, start: cueStart, end: cueEnd, reason: "manual" }],
+    0.2
+  );
+}
+
+/**
+ * Builds an FFmpeg complex filter rendering an animated broadcast audiogram MP4
+ * (waveform + clean dark canvas).
+ */
+export function buildFfmpegAudiogramFilter(
+  aspect: PodcastExportAspect,
+  resolution: PodcastExportResolution
+): string {
+  const { width, height } = resolvePodcastExportDimensions(aspect, resolution);
+  const waveW = Math.round(width * 0.86);
+  const waveH = Math.round(height * (aspect === "9:16" ? 0.24 : 0.34));
+  const waveY = Math.round(height * (aspect === "9:16" ? 0.36 : 0.33));
+  return `[0:a]showwaves=s=${waveW}x${waveH}:mode=cline:rate=30:colors=0xed1c2b|0xffffff[wave];color=c=#0b0f17:s=${width}x${height}:r=30[bg];[bg][wave]overlay=(W-w)/2:${waveY}:shortest=1,format=yuv420p[vout]`;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/**
+ * Generates a valid Podcast RSS 2.0 XML feed compatible with Spotify & Apple Podcasts.
+ */
+export function buildPodcastRssXml(meta: {
+  title: string;
+  description: string;
+  author: string;
+  siteUrl: string;
+  episodes: ReadonlyArray<{
+    title: string;
+    description: string;
+    audioUrl: string;
+    durationSec: number;
+    publishedAt?: Date;
+  }>;
+}): string {
+  const items = meta.episodes
+    .map(ep => {
+      const pub = (ep.publishedAt ?? new Date()).toUTCString();
+      const dur = Math.max(1, Math.round(ep.durationSec));
+      return [
+        "    <item>",
+        `      <title>${escapeXml(ep.title)}</title>`,
+        `      <description>${escapeXml(ep.description)}</description>`,
+        `      <enclosure url="${escapeXml(ep.audioUrl)}" type="audio/mpeg" length="0" />`,
+        `      <pubDate>${pub}</pubDate>`,
+        `      <itunes:duration>${dur}</itunes:duration>`,
+        "    </item>"
+      ].join("\n");
+    })
+    .join("\n");
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">',
+    "  <channel>",
+    `    <title>${escapeXml(meta.title)}</title>`,
+    `    <description>${escapeXml(meta.description)}</description>`,
+    `    <link>${escapeXml(meta.siteUrl)}</link>`,
+    `    <itunes:author>${escapeXml(meta.author)}</itunes:author>`,
+    "    <language>en-us</language>",
+    items,
+    "  </channel>",
+    "</rss>"
+  ].join("\n");
 }
 

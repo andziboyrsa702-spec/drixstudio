@@ -74,6 +74,7 @@ export type PodcastAiDockProps = {
   onClearFaces: () => void;
   detectingFaces: boolean;
   onRunAiFaceDetection: () => void;
+  onAutoSplitWideShot: () => void;
   pinFaceMode: boolean;
   onTogglePinFaceMode: () => void;
   faceProviderLabel: string;
@@ -82,13 +83,14 @@ export type PodcastAiDockProps = {
   transcript: PodcastTranscriptCue[];
   transcribing: boolean;
   onRunTranscribe: () => void;
+  onDeleteTranscriptCue: (cue: PodcastTranscriptCue) => void;
   skipRanges: PodcastSkipRange[];
   skipFillersEnabled: boolean;
   onToggleSkipFillers: (next: boolean) => void;
   pauseThresholdSec: number;
   onPauseThresholdChange: (sec: number) => void;
-  captionStyle: "off" | "clean" | "bold" | "yellow";
-  onCaptionStyleChange: (style: "off" | "clean" | "bold" | "yellow") => void;
+  captionStyle: "off" | "clean" | "bold" | "yellow" | "red";
+  onCaptionStyleChange: (style: "off" | "clean" | "bold" | "yellow" | "red") => void;
   onDownloadSrt: () => void;
   onDownloadVtt: () => void;
   onSeek: (sec: number) => void;
@@ -98,6 +100,7 @@ export type PodcastAiDockProps = {
   generatingNotes: boolean;
   onGenerateShowNotes: () => void;
   onDownloadShowNotesMd: () => void;
+  onDownloadRssXml: () => void;
   onExportViralClip: (clip: { start: number; end: number; title: string }) => void;
   exportingMp4: boolean;
 
@@ -106,6 +109,8 @@ export type PodcastAiDockProps = {
   onAutoSyncCameras: () => void;
   voiceChainEnabled: boolean;
   onToggleVoiceChain: (next: boolean) => void;
+  denoiseEnabled: boolean;
+  onToggleDenoise: (next: boolean) => void;
   loudnessTarget: -16 | -14 | -19;
   onLoudnessTargetChange: (lufs: -16 | -14 | -19) => void;
   analyzingAudio: boolean;
@@ -316,6 +321,15 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 {props.pinFaceMode ? "Click Face Now…" : "Pin Face Manually"}
               </button>
             </div>
+            {props.detectedFaces.length > 0 && (
+              <button
+                type="button"
+                onClick={props.onAutoSplitWideShot}
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#2f6f4e] bg-[#11261b] px-2 text-[11px] font-semibold text-[#86efac] hover:bg-[#173626] cursor-pointer"
+              >
+                <Scissors className="h-3 w-3" /> Auto-Split Wide Shot by Speaker Faces
+              </button>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
@@ -458,14 +472,15 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               <div className="grid grid-cols-[1fr_auto_auto] gap-1.5 items-center">
                 <select
                   value={props.captionStyle}
-                  onChange={e => props.onCaptionStyleChange(e.target.value as "off" | "clean" | "bold" | "yellow")}
+                  onChange={e => props.onCaptionStyleChange(e.target.value as "off" | "clean" | "bold" | "yellow" | "red")}
                   aria-label="Live caption style"
                   className="h-7 rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
                 >
                   <option value="off">Captions: Off</option>
                   <option value="clean">Captions: Clean</option>
-                  <option value="bold">Captions: Bold</option>
+                  <option value="bold">Captions: Bold Karaoke</option>
                   <option value="yellow">Captions: Yellow Punch</option>
+                  <option value="red">Captions: Red Pop</option>
                 </select>
                 <button
                   type="button"
@@ -487,18 +502,31 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
             <div className="space-y-1.5 max-h-[380px] overflow-y-auto pr-0.5">
               {props.transcript.length > 0 ? (
                 props.transcript.map(cue => (
-                  <button
+                  <div
                     key={cue.id}
-                    type="button"
-                    onClick={() => props.onSeek(cue.start)}
-                    className="block w-full rounded border border-[#2b3342] bg-[#1e2430] px-2.5 py-2 text-left hover:border-[#4c5b75] cursor-pointer"
+                    className="flex items-start gap-1.5 rounded border border-[#2b3342] bg-[#1e2430] px-2.5 py-2 hover:border-[#4c5b75]"
                   >
-                    <div className="mb-0.5 flex items-center justify-between text-[10px] text-[#8a94a6]">
-                      <span className="tabular-nums">{formatTimecode(cue.start, 30)}</span>
-                      {cue.speaker && <span className="font-medium text-[#7dd3fc]">{cue.speaker}</span>}
-                    </div>
-                    <p className="text-[11.5px] leading-snug text-[#e2e8f0]">{cue.text}</p>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => props.onSeek(cue.start)}
+                      className="min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <div className="mb-0.5 flex items-center justify-between text-[10px] text-[#8a94a6]">
+                        <span className="tabular-nums">{formatTimecode(cue.start, 30)}</span>
+                        {cue.speaker && <span className="font-medium text-[#7dd3fc]">{cue.speaker}</span>}
+                      </div>
+                      <p className="text-[11.5px] leading-snug text-[#e2e8f0]">{cue.text}</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => props.onDeleteTranscriptCue(cue)}
+                      title="Delete sentence & cut from video"
+                      aria-label="Delete sentence and cut video"
+                      className="mt-0.5 shrink-0 rounded p-1 text-[#6e7b8f] hover:bg-[#2a1518] hover:text-[#ff7b82] cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
                 ))
               ) : (
                 <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
@@ -526,15 +554,24 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               <div className="space-y-3 text-[11.5px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] text-[#7dd3fc]">
-                    Generated by {props.showNotes.provider} · {props.showNotes.model}
+                    {props.showNotes.provider} · {props.showNotes.model}
                   </span>
-                  <button
-                    type="button"
-                    onClick={props.onDownloadShowNotesMd}
-                    className="inline-flex h-6 items-center gap-1 rounded border border-[#374053] bg-[#1f2634] px-2 text-[10px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
-                  >
-                    <Download className="h-2.5 w-2.5" /> .MD
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={props.onDownloadShowNotesMd}
+                      className="inline-flex h-6 items-center gap-1 rounded border border-[#374053] bg-[#1f2634] px-2 text-[10px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                    >
+                      <Download className="h-2.5 w-2.5" /> .MD
+                    </button>
+                    <button
+                      type="button"
+                      onClick={props.onDownloadRssXml}
+                      className="inline-flex h-6 items-center gap-1 rounded border border-[#374053] bg-[#1f2634] px-2 text-[10px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                    >
+                      <Download className="h-2.5 w-2.5" /> RSS
+                    </button>
+                  </div>
                 </div>
 
                 {props.showNotes.titles.length > 0 && (
@@ -654,6 +691,15 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               <p className="text-[10.5px] text-[#94a3b8]">
                 80 Hz rumble filter · +2.5 dB presence EQ (3.5 kHz) · 4:1 vocal leveler compressor.
               </p>
+              <label className="flex items-center gap-2 text-[11px] text-[#dce3ef] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={props.denoiseEnabled}
+                  onChange={e => props.onToggleDenoise(e.target.checked)}
+                  className="accent-[#38bdf8]"
+                />
+                FFmpeg Denoiser (afftdn hiss / fan cut on export)
+              </label>
               <label className="block space-y-1">
                 <span className="text-[10.5px] text-[#98a2b3]">Loudness target</span>
                 <select

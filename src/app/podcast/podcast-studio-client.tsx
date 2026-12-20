@@ -39,7 +39,9 @@ import {
 } from "@/lib/audio-intelligence";
 import {
   applySkipRangesToCuts,
+  buildAutoSplitWideShotCuts,
   buildAutoSwitchCuts,
+  buildPodcastRssXml,
   buildPodcastSrt,
   buildPodcastVtt,
   computeFaceFramingCrop,
@@ -50,13 +52,21 @@ import {
   formatYouTubeChapters,
   getSecondaryCameraSlot,
   normalizeCutList,
+  removeCueRangeFromCuts,
   selectActiveSpeakerFace,
   splitCutAtTime,
   type PodcastCameraProfile,
+  type PodcastCaptionStyle,
   type PodcastCutItem,
   type PodcastSlotNumber,
   type SpeakerFaceBox
 } from "@/lib/podcast-engine";
+import {
+  appendRecoveryChunk,
+  clearRecoveryRecording,
+  initRecoverySession,
+  loadRecoveryRecording
+} from "@/lib/podcast-recovery-db";
 import {
   PodcastAiDock,
   type PodcastAiShowNotes,
@@ -327,6 +337,8 @@ export function PodcastStudioClient({
   // Audio Lab & Sync state
   const [syncingCameras, setSyncingCameras] = useState(false);
   const [voiceChainEnabled, setVoiceChainEnabled] = useState(false);
+  const [denoiseEnabled, setDenoiseEnabled] = useState(false);
+  const [autoPiloting, setAutoPiloting] = useState(false);
   const [loudnessTarget, setLoudnessTarget] = useState<-16 | -14 | -19>(-16);
   const [analyzingAudio, setAnalyzingAudio] = useState(false);
   const [audioFingerprint, setAudioFingerprint] = useState<AudioFingerprint | null>(null);
@@ -346,10 +358,11 @@ export function PodcastStudioClient({
   const [cutRedoStack, setCutRedoStack] = useState<PodcastCutItem[][]>([]);
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
   const [loadingWaveform, setLoadingWaveform] = useState(false);
-  const [captionStyle, setCaptionStyle] = useState<"off" | "clean" | "bold" | "yellow">("off");
+  const [captionStyle, setCaptionStyle] = useState<PodcastCaptionStyle>("off");
   const [saving, setSaving] = useState(false);
   const [showExportBar, setShowExportBar] = useState(false);
-  const [exportFormat, setExportFormat] = useState<"mp4" | "mp3" | "wav">("mp4");
+  const [exportFormat, setExportFormat] = useState<"mp4" | "audiogram" | "mp3" | "wav">("mp4");
+  const [recoveredInfo, setRecoveredInfo] = useState<{ blob: Blob; startedAt: number } | null>(null);
   const [exportResolution, setExportResolution] = useState<"720p" | "1080p">("1080p");
   const [exportSaveToProject, setExportSaveToProject] = useState(false);
   const [exportingMp4, setExportingMp4] = useState(false);
@@ -502,6 +515,17 @@ export function PodcastStudioClient({
     skipFillersEnabled,
     loudnessTarget
   ]);
+
+  // Check IndexedDB for any crash-interrupted recording from a previous session
+  useEffect(() => {
+    void loadRecoveryRecording()
+      .then(rec => {
+        if (rec && rec.blob.size > 1024) {
+          setRecoveredInfo({ blob: rec.blob, startedAt: rec.meta.startedAt });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Clean up object URLs, recorder streams, and voice AudioContext on unmount
   useEffect(() => {
@@ -982,25 +1006,48 @@ export function PodcastStudioClient({
     setStatus(`Pinned "${label}" face at (${Math.round(cx * 100)}%, ${Math.round(cy * 100)}%). Framing locked!`);
   }
 
-  // AI Transcription via existing /api/transcribe (Groq Whisper / Gemini Audio)
-  async function handleRunTranscribe() {
+  // AI Transcription via /api/transcribe (automatically uses FFmpeg server-side audio extraction for videos > 20 MB!)
+  async function handleRunTranscribe(): Promise<PodcastTranscriptCue[]> {
     if (!projectId || !activeVideoAsset) {
       setStatus("Assign a camera video first to transcribe.");
-      return;
+      return [];
     }
     setTranscribing(true);
     setDockTab("transcript");
-    setStatus(`Transcribing "${activeVideoAsset.name}" with DRIX AI Speech-to-Text…`);
+    const isLarge = typeof activeVideoAsset.sizeBytes === "number" && activeVideoAsset.sizeBytes > 20 * 1024 * 1024;
     try {
-      const res = await fetch("/api/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          assetId: activeVideoAsset.id,
-          durationSeconds: Math.max(5, Math.round(duration || 60))
-        })
-      });
+      let res: Response;
+      if (isLarge) {
+        setStatus(`Extracting lightweight 16 kHz audio from "${activeVideoAsset.name}" via FFmpeg…`);
+        const extRes = await fetch("/api/podcast/extract-audio", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId, assetId: activeVideoAsset.id })
+        });
+        if (!extRes.ok) {
+          const e = (await extRes.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(e?.error || `Audio extract HTTP ${extRes.status}`);
+        }
+        const mp3Blob = await extRes.blob();
+        setStatus(`Transcribing ${(mp3Blob.size / (1024 * 1024)).toFixed(1)} MB extracted audio with DRIX AI…`);
+        const fd = new FormData();
+        fd.append("projectId", projectId);
+        fd.append("durationSeconds", String(Math.max(5, Math.round(duration || 60))));
+        fd.append("file", mp3Blob, "podcast-audio.mp3");
+        res = await fetch("/api/transcribe", { method: "POST", body: fd });
+      } else {
+        setStatus(`Transcribing "${activeVideoAsset.name}" with DRIX AI Speech-to-Text…`);
+        res = await fetch("/api/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            projectId,
+            assetId: activeVideoAsset.id,
+            durationSeconds: Math.max(5, Math.round(duration || 60))
+          })
+        });
+      }
+
       const data = (await res.json()) as {
         provider?: string;
         captions?: PodcastTranscriptCue[];
@@ -1009,11 +1056,108 @@ export function PodcastStudioClient({
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       const cues = Array.isArray(data.captions) ? data.captions : [];
       setTranscript(cues);
-      setStatus(`Transcribed ${cues.length} phrases (${data.provider || "DRIX AI"}). Fillers & pauses scanned automatically!`);
+      setStatus(`Transcribed ${cues.length} phrases (${data.provider || "DRIX AI"}). Karaoke captions & filler scan ready!`);
+      return cues;
     } catch (err) {
       setStatus(`Transcription failed: ${err instanceof Error ? err.message : "Error"}`);
+      return [];
     } finally {
       setTranscribing(false);
+    }
+  }
+
+  function handleAutoSplitWideShot() {
+    if (!activeVideoAsset || detectedFaces.length === 0) {
+      setStatus("Detect or pin speaker faces first before splitting the wide shot.");
+      return;
+    }
+    const generated = buildAutoSplitWideShotCuts(
+      activeVideoAsset.id,
+      activeSlot,
+      activeCamera.label,
+      totalEpisodeDuration,
+      detectedFaces,
+      Math.max(1.5, minShotSec),
+      makeId
+    );
+    pushCutHistory(cuts);
+    setCuts(generated.map(({ face: _face, ...cut }) => {
+      void _face;
+      return cut;
+    }));
+    if (faceCropMode === "off") setFaceCropMode("auto");
+    setStatus(`Split wide shot into ${generated.length} speaker-face cuts! Ready to preview or Export MP4.`);
+  }
+
+  function handleDeleteTranscriptCue(cue: PodcastTranscriptCue) {
+    const baseCuts =
+      cuts.length > 0
+        ? cuts
+        : activeVideoAsset
+          ? [{ id: makeId(), slot: activeSlot, assetId: activeVideoAsset.id, label: activeCamera.label, start: 0, end: totalEpisodeDuration }]
+          : [];
+    pushCutHistory(baseCuts);
+    const updated = removeCueRangeFromCuts(baseCuts, cue.start, cue.end);
+    setCuts(updated);
+    setTranscript(prev => prev.filter(item => item.id !== cue.id));
+    setStatus(`Removed "${cue.text.slice(0, 32)}…" from transcript & video timeline (Ctrl+Z to undo).`);
+  }
+
+  function handleDownloadRssXml() {
+    const title = projects.find(p => p.id === projectId)?.name || "DRIX Podcast";
+    const xml = buildPodcastRssXml({
+      title,
+      description: showNotes?.summary || "Published from DRIX Studio Podcast Studio",
+      author: activeCamera.speakerName || "DRIX Creator",
+      siteUrl: typeof window !== "undefined" ? window.location.origin : "https://drix.studio",
+      episodes: [
+        {
+          title: showNotes?.titles[0] || title,
+          description: showNotes?.summary || "Episode export from DRIX Studio",
+          audioUrl: `${typeof window !== "undefined" ? window.location.origin : "https://drix.studio"}/podcast-master.mp3`,
+          durationSec: totalEpisodeDuration
+        }
+      ]
+    });
+    const blob = new Blob([xml], { type: "application/rss+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.replace(/[^\w\- ]+/g, "").trim() || "podcast"}-feed.xml`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setStatus("Downloaded Spotify / Apple Podcasts RSS XML feed.");
+  }
+
+  // 1-Click Auto-Pilot Pipeline: Transcribe -> AI Detect Faces -> Auto-Split / Auto-Switch -> AI Show Notes & Clips
+  async function handleRunAutoPilot() {
+    if (!projectId || !activeVideoAsset) {
+      setStatus("Assign a camera video first to run Auto-Pilot.");
+      return;
+    }
+    setAutoPiloting(true);
+    try {
+      setStatus("Auto-Pilot 1/4: Transcribing audio & scanning fillers…");
+      const cues = transcript.length > 0 ? transcript : await handleRunTranscribe();
+      setStatus("Auto-Pilot 2/4: Detecting speaker faces with DRIX AI Vision…");
+      await handleRunAiFaceDetection();
+      setStatus("Auto-Pilot 3/4: Building smart camera cuts…");
+      if (cameras.filter(c => Boolean(c.assetId)).length >= 2) {
+        await runVoiceActivityAutoSwitch();
+      } else if (detectedFaces.length > 0) {
+        handleAutoSplitWideShot();
+      }
+      if (cues.length > 0) {
+        setStatus("Auto-Pilot 4/4: Generating titles, summary, chapters & viral clips…");
+        await handleGenerateShowNotes();
+      }
+      if (captionStyle === "off" && cues.length > 0) setCaptionStyle("yellow");
+      setDockTab("notes");
+      setStatus("Auto-Pilot complete! Review cuts, karaoke captions, and click Export 9:16 Clip anytime.");
+    } finally {
+      setAutoPiloting(false);
     }
   }
 
@@ -1308,8 +1452,13 @@ export function PodcastStudioClient({
       const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) ?? "";
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       recordChunksRef.current = [];
+      let chunkIdx = 0;
+      void initRecoverySession(projectId, mimeType || (recordMode === "av" ? "video/webm" : "audio/webm")).catch(() => {});
       recorder.ondataavailable = ev => {
-        if (ev.data.size > 0) recordChunksRef.current.push(ev.data);
+        if (ev.data.size > 0) {
+          recordChunksRef.current.push(ev.data);
+          void appendRecoveryChunk(chunkIdx++, ev.data).catch(() => {});
+        }
       };
       recorder.onstop = () => {
         const blob = new Blob(recordChunksRef.current, {
@@ -1320,6 +1469,8 @@ export function PodcastStudioClient({
           return URL.createObjectURL(blob);
         });
         setRecordedBlob(blob);
+        setRecoveredInfo(null);
+        void clearRecoveryRecording().catch(() => {});
         stream.getTracks().forEach(t => t.stop());
         recordStreamRef.current = null;
         if (recorderPreviewRef.current) recorderPreviewRef.current.srcObject = null;
@@ -1493,9 +1644,16 @@ export function PodcastStudioClient({
           outputFormat: exportFormat,
           faceCropMode,
           voiceChainEnabled,
+          denoiseEnabled,
           loudnessTarget,
           captionStyle,
-          subtitleCues: transcript.map(c => ({ start: c.start, end: c.end, text: c.text, speaker: c.speaker })),
+          subtitleCues: transcript.map(c => ({
+            start: c.start,
+            end: c.end,
+            text: c.text,
+            speaker: c.speaker,
+            ...(c.words ? { words: c.words } : {})
+          })),
           saveToProject: exportSaveToProject
         })
       });
@@ -1657,7 +1815,18 @@ export function PodcastStudioClient({
         start: Math.max(0, Number((c.start - clip.start).toFixed(2))),
         end: Math.min(clip.end - clip.start, Number((c.end - clip.start).toFixed(2))),
         text: c.text,
-        speaker: c.speaker
+        speaker: c.speaker,
+        ...(c.words
+          ? {
+              words: c.words
+                .filter(w => w.end > clip.start && w.start < clip.end)
+                .map(w => ({
+                  word: w.word,
+                  start: Math.max(0, Number((w.start - clip.start).toFixed(2))),
+                  end: Math.min(clip.end - clip.start, Number((w.end - clip.start).toFixed(2)))
+                }))
+            }
+          : {})
       }));
 
     setExportingMp4(true);
@@ -1683,6 +1852,7 @@ export function PodcastStudioClient({
           outputFormat: "mp4",
           faceCropMode: facePick ? "auto" : "off",
           voiceChainEnabled: true,
+          denoiseEnabled,
           loudnessTarget: -14,
           captionStyle: captionStyle === "off" ? "bold" : captionStyle,
           subtitleCues: shiftedCues,
@@ -1817,6 +1987,15 @@ export function PodcastStudioClient({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            disabled={autoPiloting || !activeVideoAsset}
+            onClick={() => void handleRunAutoPilot()}
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-gradient-to-r from-[#2563eb] to-[#c91522] px-2.5 text-[11.5px] font-semibold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {autoPiloting ? "Auto-Pilot…" : "Auto-Pilot"}
+          </button>
+          <button
+            type="button"
             disabled={detectingFaces || !activeVideoAsset}
             onClick={() => void handleRunAiFaceDetection()}
             className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4f73] bg-[#172338] px-2.5 text-[11.5px] font-semibold text-[#93c5fd] hover:text-white disabled:opacity-40 cursor-pointer"
@@ -1858,22 +2037,74 @@ export function PodcastStudioClient({
         </div>
       </div>
 
-      {/* Collapsible Server-Side Face-Cropped MP4 / Podcast Audio Export Bar */}
+      {/* Crash-Safe IndexedDB Recording Recovery Banner */}
+      {recoveredInfo && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#b45309] bg-[#2a1d08] px-3 py-2 text-[11.5px] text-[#fde68a]">
+          <span>
+            Recovered an unsaved podcast recording from{" "}
+            <strong>{new Date(recoveredInfo.startedAt).toLocaleString()}</strong> (
+            {(recoveredInfo.blob.size / (1024 * 1024)).toFixed(1)} MB).
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const url = URL.createObjectURL(recoveredInfo.blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = formatPodcastRecordingName(new Date(recoveredInfo.startedAt), "webm");
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+              }}
+              className="rounded bg-[#d97706] px-2.5 py-1 font-semibold text-white cursor-pointer"
+            >
+              Download Recovery
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRecordedBlob(recoveredInfo.blob);
+                setRecordedUrl(URL.createObjectURL(recoveredInfo.blob));
+                setShowRecorder(true);
+                setRecoveredInfo(null);
+              }}
+              className="rounded border border-[#d97706] px-2.5 py-1 font-medium text-[#fde68a] cursor-pointer"
+            >
+              Load in Recorder
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void clearRecoveryRecording().catch(() => {});
+                setRecoveredInfo(null);
+              }}
+              className="rounded px-2 py-1 text-[#fca5a5] hover:underline cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible Server-Side Face-Cropped MP4 / Audiogram / Podcast Audio Export Bar */}
       {showExportBar && (
         <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-[#2b6b46] bg-[#0e1b14] px-3 py-2.5 text-[11.5px]">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-[#86efac]">Server-Side Export</span>
             <select
               value={exportFormat}
-              onChange={e => setExportFormat(e.target.value as "mp4" | "mp3" | "wav")}
+              onChange={e => setExportFormat(e.target.value as "mp4" | "audiogram" | "mp3" | "wav")}
               aria-label="Export format"
               className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
             >
               <option value="mp4">MP4 Video</option>
+              <option value="audiogram">Audiogram MP4 (Waveform)</option>
               <option value="mp3">MP3 Audio (Spotify/Apple)</option>
               <option value="wav">WAV Audio (24-bit Master)</option>
             </select>
-            {exportFormat === "mp4" && (
+            {(exportFormat === "mp4" || exportFormat === "audiogram") && (
               <>
                 <select
                   value={targetAspect}
@@ -1893,26 +2124,29 @@ export function PodcastStudioClient({
                   <option value="720p">720p (Fast)</option>
                   <option value="1080p">1080p HD</option>
                 </select>
-                <select
-                  value={faceCropMode}
-                  onChange={e => setFaceCropMode(e.target.value as "off" | "auto" | "closeup")}
-                  aria-label="Export face crop mode"
-                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
-                >
-                  <option value="off">Full Frame</option>
-                  <option value="auto">Bake Face Focus</option>
-                  <option value="closeup">Bake Strict Close-Up</option>
-                </select>
+                {exportFormat === "mp4" && (
+                  <select
+                    value={faceCropMode}
+                    onChange={e => setFaceCropMode(e.target.value as "off" | "auto" | "closeup")}
+                    aria-label="Export face crop mode"
+                    className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                  >
+                    <option value="off">Full Frame</option>
+                    <option value="auto">Bake Face Focus</option>
+                    <option value="closeup">Bake Strict Close-Up</option>
+                  </select>
+                )}
                 <select
                   value={captionStyle}
-                  onChange={e => setCaptionStyle(e.target.value as "off" | "clean" | "bold" | "yellow")}
+                  onChange={e => setCaptionStyle(e.target.value as PodcastCaptionStyle)}
                   aria-label="Burn-in captions"
                   className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
                 >
                   <option value="off">No Burn-In Captions</option>
                   <option value="clean">Captions: Clean</option>
-                  <option value="bold">Captions: Bold</option>
+                  <option value="bold">Captions: Bold Karaoke</option>
                   <option value="yellow">Captions: Yellow Punch</option>
+                  <option value="red">Captions: Red Pop</option>
                 </select>
               </>
             )}
@@ -1925,7 +2159,16 @@ export function PodcastStudioClient({
               />
               Voice Master ({loudnessTarget} LUFS)
             </label>
-            {exportFormat === "mp4" && (
+            <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={denoiseEnabled}
+                onChange={e => setDenoiseEnabled(e.target.checked)}
+                className="accent-[#38bdf8]"
+              />
+              Denoise
+            </label>
+            {(exportFormat === "mp4" || exportFormat === "audiogram") && (
               <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
                 <input
                   type="checkbox"
@@ -1944,7 +2187,7 @@ export function PodcastStudioClient({
             className="inline-flex h-8 items-center gap-1.5 rounded bg-[#1d7a4c] px-3.5 font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            {exportingMp4 ? `Rendering ${exportFormat.toUpperCase()}…` : `Render ${exportFormat.toUpperCase()}`}
+            {exportingMp4 ? `Rendering…` : `Render ${exportFormat === "audiogram" ? "Audiogram" : exportFormat.toUpperCase()}`}
           </button>
         </section>
       )}
@@ -2196,14 +2439,34 @@ export function PodcastStudioClient({
                   <div className="pointer-events-none absolute inset-x-4 bottom-14 flex justify-center">
                     <span
                       className={`max-w-[92%] rounded px-3 py-1 text-center leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
-                        captionStyle === "yellow"
-                          ? "bg-black/65 text-[15px] font-extrabold text-[#ffe600] uppercase tracking-wide"
+                        captionStyle === "yellow" || captionStyle === "red"
+                          ? "bg-black/65 text-[15px] font-extrabold text-white uppercase tracking-wide"
                           : captionStyle === "bold"
                             ? "bg-black/75 text-[15px] font-extrabold text-white"
                             : "bg-black/70 text-[13.5px] font-medium text-white"
                       }`}
                     >
-                      {activeCaptionCue.text}
+                      {activeCaptionCue.words && activeCaptionCue.words.length > 0
+                        ? activeCaptionCue.words.map((w, idx) => {
+                            const active = playhead >= w.start && playhead <= w.end + 0.08;
+                            const activeCls =
+                              captionStyle === "yellow"
+                                ? "text-[#ffe600] scale-105"
+                                : captionStyle === "red"
+                                  ? "text-[#ff4552] scale-105"
+                                  : captionStyle === "bold"
+                                    ? "text-[#4ade80] scale-105"
+                                    : "underline decoration-white/70";
+                            return (
+                              <span
+                                key={`${w.word}-${idx}`}
+                                className={`inline-block mx-[2px] transition-all duration-75 ${active ? activeCls : "opacity-90"}`}
+                              >
+                                {w.word}
+                              </span>
+                            );
+                          })
+                        : activeCaptionCue.text}
                     </span>
                   </div>
                 )}
@@ -2392,12 +2655,14 @@ export function PodcastStudioClient({
           onClearFaces={() => { setDetectedFaces([]); setSelectedFaceId(null); setFaceCropMode("off"); }}
           detectingFaces={detectingFaces}
           onRunAiFaceDetection={() => void handleRunAiFaceDetection()}
+          onAutoSplitWideShot={handleAutoSplitWideShot}
           pinFaceMode={pinFaceMode}
           onTogglePinFaceMode={() => setPinFaceMode(v => !v)}
           faceProviderLabel={faceProviderLabel}
           transcript={transcript}
           transcribing={transcribing}
           onRunTranscribe={() => void handleRunTranscribe()}
+          onDeleteTranscriptCue={handleDeleteTranscriptCue}
           skipRanges={skipRanges}
           skipFillersEnabled={skipFillersEnabled}
           onToggleSkipFillers={setSkipFillersEnabled}
@@ -2412,12 +2677,15 @@ export function PodcastStudioClient({
           generatingNotes={generatingNotes}
           onGenerateShowNotes={() => void handleGenerateShowNotes()}
           onDownloadShowNotesMd={handleDownloadShowNotesMd}
+          onDownloadRssXml={handleDownloadRssXml}
           onExportViralClip={clip => void handleExportViralClip(clip)}
           exportingMp4={exportingMp4}
           syncingCameras={syncingCameras}
           onAutoSyncCameras={() => void handleAutoSyncCameras()}
           voiceChainEnabled={voiceChainEnabled}
           onToggleVoiceChain={handleToggleVoiceChain}
+          denoiseEnabled={denoiseEnabled}
+          onToggleDenoise={setDenoiseEnabled}
           loudnessTarget={loudnessTarget}
           onLoudnessTargetChange={lufs => {
             setLoudnessTarget(lufs);

@@ -9,15 +9,19 @@ import { createClient } from "@/lib/supabase/server";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { resolveFfmpegExecutable } from "@/lib/ffmpeg-path";
 import {
+  buildFfmpegAssSubtitleFilter,
+  buildFfmpegAudiogramFilter,
   buildFfmpegFaceCropFilter,
   buildFfmpegSubtitleFilter,
   buildFfmpegVoiceChainFilter,
+  buildPodcastAssKaraoke,
   buildPodcastSrt,
   formatPodcastAudioExportFilename,
   formatPodcastExportFilename,
+  type PodcastCaptionStyle,
   type PodcastExportAspect,
   type PodcastExportResolution,
-  type PodcastSubtitleCue,
+  type PodcastKaraokeCue,
   type SpeakerFaceBox
 } from "@/lib/podcast-engine";
 
@@ -192,26 +196,48 @@ export async function POST(request: Request) {
   const faceCropMode: "off" | "auto" | "closeup" =
     body.faceCropMode === "closeup" ? "closeup" : body.faceCropMode === "auto" ? "auto" : "off";
   const voiceChainEnabled = body.voiceChainEnabled === true;
+  const denoiseEnabled = body.denoiseEnabled === true;
   const loudnessTarget: -16 | -14 | -19 =
     body.loudnessTarget === -14 ? -14 : body.loudnessTarget === -19 ? -19 : -16;
   const saveToProject = body.saveToProject === true;
   const projectName = typeof body.projectName === "string" ? body.projectName : "Podcast Episode";
-  const outputFormat: "mp4" | "mp3" | "wav" =
-    body.outputFormat === "mp3" ? "mp3" : body.outputFormat === "wav" ? "wav" : "mp4";
-  const captionStyle: "off" | "clean" | "bold" | "yellow" =
-    body.captionStyle === "clean" || body.captionStyle === "bold" || body.captionStyle === "yellow"
+  const outputFormat: "mp4" | "audiogram" | "mp3" | "wav" =
+    body.outputFormat === "audiogram"
+      ? "audiogram"
+      : body.outputFormat === "mp3"
+        ? "mp3"
+        : body.outputFormat === "wav"
+          ? "wav"
+          : "mp4";
+  const captionStyle: PodcastCaptionStyle =
+    body.captionStyle === "clean" ||
+    body.captionStyle === "bold" ||
+    body.captionStyle === "yellow" ||
+    body.captionStyle === "red"
       ? body.captionStyle
       : "off";
   const rawCues = Array.isArray(body.subtitleCues) ? body.subtitleCues : [];
-  const subtitleCues: PodcastSubtitleCue[] = rawCues
+  const subtitleCues: PodcastKaraokeCue[] = rawCues
     .slice(0, 600)
     .map(c => {
       const rec = (c ?? {}) as Record<string, unknown>;
+      const rawWords = Array.isArray(rec.words) ? rec.words : [];
+      const words = rawWords
+        .map(w => {
+          const wr = (w ?? {}) as Record<string, unknown>;
+          return {
+            word: typeof wr.word === "string" ? wr.word.slice(0, 48) : "",
+            start: Number(wr.start) || 0,
+            end: Number(wr.end) || 0
+          };
+        })
+        .filter(w => w.word.length > 0 && w.end > w.start);
       return {
         start: Number(rec.start) || 0,
         end: Number(rec.end) || 0,
         text: typeof rec.text === "string" ? rec.text.slice(0, 180) : "",
-        speaker: typeof rec.speaker === "string" ? rec.speaker.slice(0, 32) : undefined
+        speaker: typeof rec.speaker === "string" ? rec.speaker.slice(0, 32) : undefined,
+        ...(words.length > 0 ? { words } : {})
       };
     })
     .filter(c => c.text.trim().length > 0 && c.end > c.start);
@@ -255,8 +281,8 @@ export async function POST(request: Request) {
       localInputPaths.set(asset.id, filePath);
     }
 
-    // 2. Render each segment with exact FFmpeg face-crop + Lanczos scale + Broadcast Voice Chain
-    const af = buildFfmpegVoiceChainFilter({ enabled: voiceChainEnabled, loudnessTarget });
+    // 2. Render each segment with exact FFmpeg face-crop + Lanczos scale + Broadcast Voice Chain (+ optional afftdn denoiser)
+    const af = buildFfmpegVoiceChainFilter({ enabled: voiceChainEnabled, loudnessTarget, denoise: denoiseEnabled });
     const segmentFiles: string[] = [];
 
     for (let i = 0; i < segments.length; i++) {
@@ -341,18 +367,46 @@ export async function POST(request: Request) {
       });
     }
 
-    // 3c. Optional burned-in captions pass across the final concatenated video
-    let finalPath = concatPath;
+    // 3b. Animated Audiogram MP4 export (waveform visualizer over broadcast canvas)
+    let visualSourcePath = concatPath;
+    if (outputFormat === "audiogram") {
+      const audiogramPath = path.join(workDir, "audiogram-base.mp4");
+      const agFilter = buildFfmpegAudiogramFilter(aspect, resolution);
+      await execFileAsync(
+        ffmpegPath,
+        [
+          "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
+          "-filter_complex", agFilter,
+          "-map", "[vout]", "-map", "0:a:0",
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+          "-c:a", "copy", "-shortest", "-movflags", "+faststart",
+          audiogramPath
+        ],
+        { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
+      );
+      visualSourcePath = audiogramPath;
+    }
+
+    // 3c. Optional burned-in word-level ASS karaoke captions (falls back cleanly to SRT)
+    let finalPath = visualSourcePath;
     if (captionStyle !== "off" && subtitleCues.length > 0) {
-      const srtPath = path.join(workDir, "captions.srt");
-      await fs.writeFile(srtPath, buildPodcastSrt(subtitleCues), "utf8");
       const captionedPath = path.join(workDir, "final-captioned.mp4");
-      const subFilter = buildFfmpegSubtitleFilter(srtPath, captionStyle, aspect);
+      const hasWordTimings = subtitleCues.some(c => c.words && c.words.length > 0);
       try {
+        let subFilter: string;
+        if (hasWordTimings) {
+          const assPath = path.join(workDir, "captions.ass");
+          await fs.writeFile(assPath, buildPodcastAssKaraoke(subtitleCues, captionStyle, aspect), "utf8");
+          subFilter = buildFfmpegAssSubtitleFilter(assPath);
+        } else {
+          const srtPath = path.join(workDir, "captions.srt");
+          await fs.writeFile(srtPath, buildPodcastSrt(subtitleCues), "utf8");
+          subFilter = buildFfmpegSubtitleFilter(srtPath, captionStyle, aspect);
+        }
         await execFileAsync(
           ffmpegPath,
           [
-            "-y", "-hide_banner", "-loglevel", "error", "-i", concatPath,
+            "-y", "-hide_banner", "-loglevel", "error", "-i", visualSourcePath,
             "-vf", subFilter,
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
             "-c:a", "copy", "-movflags", "+faststart",
@@ -362,8 +416,7 @@ export async function POST(request: Request) {
         );
         finalPath = captionedPath;
       } catch {
-        // Gracefully return clean uncaptioned MP4 if libass fonts aren't available in host FFmpeg
-        finalPath = concatPath;
+        finalPath = visualSourcePath;
       }
     }
 
