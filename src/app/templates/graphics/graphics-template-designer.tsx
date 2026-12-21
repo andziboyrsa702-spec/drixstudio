@@ -1245,7 +1245,20 @@ export function GraphicsTemplateDesigner({
               DRIX STUDIO direct canvas layers · Live broadcast graphics output · 1920×1080 transparent key
             </p>
           </div>
-          <div className="flex items-center gap-1 border-l border-[#262c36] pl-3">
+          <div className="flex items-center gap-1 border-l border-[#26262a] pl-3">
+            <button
+              type="button"
+              onClick={() => {
+                const expanding = leftOpen || rightOpen;
+                setLeftOpen(!expanding);
+                setRightOpen(!expanding);
+              }}
+              title={leftOpen || rightOpen ? "Expand canvas to full width" : "Restore side panels"}
+              className="inline-flex h-8 items-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[11px] font-medium text-[#e5e5e5] hover:border-[#525252] hover:text-white cursor-pointer"
+            >
+              {leftOpen || rightOpen ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
+              <span>{leftOpen || rightOpen ? "Focus Canvas" : "Show Panels"}</span>
+            </button>
             <button
               type="button"
               onClick={undo}
@@ -1328,11 +1341,11 @@ export function GraphicsTemplateDesigner({
       <div
         className={`grid items-start gap-2.5 ${
           leftOpen && rightOpen
-            ? "xl:grid-cols-[290px_minmax(0,1fr)_300px]"
+            ? "xl:grid-cols-[248px_minmax(0,1fr)_260px] 2xl:grid-cols-[276px_minmax(0,1fr)_288px]"
             : leftOpen && !rightOpen
-              ? "xl:grid-cols-[290px_minmax(0,1fr)]"
+              ? "xl:grid-cols-[248px_minmax(0,1fr)] 2xl:grid-cols-[276px_minmax(0,1fr)]"
               : !leftOpen && rightOpen
-                ? "xl:grid-cols-[minmax(0,1fr)_300px]"
+                ? "xl:grid-cols-[minmax(0,1fr)_260px] 2xl:grid-cols-[minmax(0,1fr)_288px]"
                 : "xl:grid-cols-[minmax(0,1fr)]"
         }`}
       >
@@ -2138,7 +2151,7 @@ export function GraphicsTemplateDesigner({
                   e.preventDefault();
                   setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
                 }}
-                className="flex min-h-[580px] flex-1 items-center justify-center overflow-auto bg-[radial-gradient(#1f1f22_1px,transparent_1px)] [background-size:20px_20px] p-8 sm:p-12"
+                className="flex min-h-[600px] flex-1 overflow-auto bg-[radial-gradient(#1f1f22_1px,transparent_1px)] [background-size:20px_20px] p-10 sm:p-14"
               >
                 <div
                   ref={stageRef}
@@ -2146,11 +2159,14 @@ export function GraphicsTemplateDesigner({
                     setSelectedLayerId(null);
                     setEditingLayerId(null);
                   }}
+                  onDoubleClick={() => {
+                    if (!design.freeformMode) unlockTemplateToLayers();
+                  }}
                   style={{
                     aspectRatio: `${stageDims.width} / ${stageDims.height}`,
                     width: `${canvasZoom}%`
                   }}
-                  className={`relative shrink-0 overflow-visible rounded-[2px] border border-[#303034] bg-[#08080a] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none ${
+                  className={`group relative m-auto shrink-0 overflow-visible rounded-[2px] border border-[#303034] bg-[#08080a] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none ${
                     design.aspectRatio === "9:16"
                       ? "max-w-[440px]"
                       : design.aspectRatio === "4:5"
@@ -2160,6 +2176,16 @@ export function GraphicsTemplateDesigner({
                           : "min-w-[420px]"
                   }`}
                 >
+                  {!design.freeformMode && layers.length === 0 && (
+                    <button
+                      type="button"
+                      onPointerDown={e => e.stopPropagation()}
+                      onClick={unlockTemplateToLayers}
+                      className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 inline-flex items-center gap-1.5 rounded border border-white/25 bg-[#09090b]/90 px-3 py-1 font-mono text-[10px] text-[#f4f4f4] opacity-0 shadow-xl transition-opacity group-hover:opacity-100 hover:border-white cursor-pointer"
+                    >
+                      <Unlock className="h-3 w-3" /> Double-click or click here to unlock &amp; move every element
+                    </button>
+                  )}
                   <LiveGraphicCanvas
                     template={design}
                     animated
