@@ -2138,7 +2138,7 @@ export function PodcastStudioClient({
             type="button"
             onClick={() => uploadInputRef.current?.click()}
             disabled={uploading || !projectId}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1b2230] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#252f42] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1f232c] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#2a2f3a] disabled:opacity-40 cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             {uploading ? "Uploading…" : "Add Video"}
@@ -2150,9 +2150,9 @@ export function PodcastStudioClient({
               if (!guestPair) setGuestPair(createVdoNinjaPair());
               setShowGuestModal(true);
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1b2230] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#252f42] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1f232c] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#2a2f3a] cursor-pointer"
           >
-            <UserPlus className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <UserPlus className="h-3.5 w-3.5 text-[#b8beca]" />
             Guest
           </button>
 
@@ -2164,7 +2164,7 @@ export function PodcastStudioClient({
                 ? "border-[#ef4444] bg-[#3b1214] text-[#ffb0b3] animate-pulse"
                 : showRecorder
                   ? "border-[#ed1c2b] bg-[#2a1417] text-white"
-                  : "border-[#354055] bg-[#1b2230] text-[#e2e8f0] hover:bg-[#252f42]"
+                  : "border-[#354055] bg-[#1f232c] text-[#e2e8f0] hover:bg-[#2a2f3a]"
             }`}
           >
             <Mic className="h-3.5 w-3.5" />
@@ -2177,7 +2177,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={autoPiloting || !activeVideoAsset}
             onClick={() => void handleRunAutoPilot()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-gradient-to-r from-[#2563eb] to-[#c91522] px-2.5 text-[11.5px] font-semibold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2a2f3a] border border-[#3e4554] px-2.5 text-[11.5px] font-semibold text-white hover:bg-[#353c49] disabled:opacity-40 cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
             {autoPiloting ? "Auto-Pilot…" : "Auto-Pilot"}
@@ -2186,7 +2186,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={detectingFaces || !activeVideoAsset}
             onClick={() => void handleRunAiFaceDetection()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4f73] bg-[#172338] px-2.5 text-[11.5px] font-semibold text-[#93c5fd] hover:text-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-2.5 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
             {detectingFaces ? "Scanning…" : "AI Face Focus"}
@@ -2197,7 +2197,7 @@ export function PodcastStudioClient({
             onClick={() => void runVoiceActivityAutoSwitch()}
             className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4559] bg-[#252c3b] px-2.5 text-[11.5px] font-medium text-white hover:border-[#5b6a84] disabled:opacity-40 cursor-pointer"
           >
-            <Activity className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <Activity className="h-3.5 w-3.5 text-[#b8beca]" />
             {autoSwitching ? "Analyzing…" : "Auto-Switch"}
           </button>
           <button
@@ -2206,8 +2206,8 @@ export function PodcastStudioClient({
             onClick={() => setShowExportBar(v => !v)}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-semibold cursor-pointer disabled:opacity-40 ${
               showExportBar
-                ? "border-[#22c55e] bg-[#102b1c] text-[#86efac]"
-                : "border-[#2b6b46] bg-[#12261b] text-[#a7f3d0] hover:text-white"
+                ? "border-[#d4d8df] bg-[#1b1f27] text-[#d4d8df]"
+                : "border-[#323846] bg-[#12261b] text-[#cbd2dc] hover:text-white"
             }`}
           >
             <Download className="h-3.5 w-3.5" />
@@ -2227,7 +2227,7 @@ export function PodcastStudioClient({
 
       {/* Crash-Safe IndexedDB Recording Recovery Banner */}
       {recoveredInfo && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#b45309] bg-[#2a1d08] px-3 py-2 text-[11.5px] text-[#fde68a]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#3d4454] bg-[#181b22] px-3 py-2 text-[11.5px] text-[#d4d8df]">
           <span>
             Recovered an unsaved podcast recording from{" "}
             <strong>{new Date(recoveredInfo.startedAt).toLocaleString()}</strong> (
@@ -2246,7 +2246,7 @@ export function PodcastStudioClient({
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
               }}
-              className="rounded bg-[#d97706] px-2.5 py-1 font-semibold text-white cursor-pointer"
+              className="rounded bg-[#272c37] px-2.5 py-1 font-semibold text-white cursor-pointer"
             >
               Download Recovery
             </button>
@@ -2258,7 +2258,7 @@ export function PodcastStudioClient({
                 setShowRecorder(true);
                 setRecoveredInfo(null);
               }}
-              className="rounded border border-[#d97706] px-2.5 py-1 font-medium text-[#fde68a] cursor-pointer"
+              className="rounded border border-[#4b5365] px-2.5 py-1 font-medium text-[#d4d8df] cursor-pointer"
             >
               Load in Recorder
             </button>
@@ -2278,14 +2278,14 @@ export function PodcastStudioClient({
 
       {/* Collapsible Server-Side Face-Cropped MP4 / Audiogram / Podcast Audio Export Bar */}
       {showExportBar && (
-        <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-[#2b6b46] bg-[#0e1b14] px-3 py-2.5 text-[11.5px]">
+        <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-[#323846] bg-[#14171d] px-3 py-2.5 text-[11.5px]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-[#86efac]">Server-Side Export</span>
+            <span className="font-semibold text-[#d4d8df]">Server-Side Export</span>
             <select
               value={exportFormat}
               onChange={e => setExportFormat(e.target.value as "mp4" | "audiogram" | "mp3" | "wav")}
               aria-label="Export format"
-              className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+              className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
             >
               <option value="mp4">MP4 Video</option>
               <option value="audiogram">Audiogram MP4 (Waveform)</option>
@@ -2298,7 +2298,7 @@ export function PodcastStudioClient({
                   value={targetAspect}
                   onChange={e => setTargetAspect(e.target.value as "16:9" | "9:16")}
                   aria-label="Export aspect ratio"
-                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                  className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
                 >
                   <option value="16:9">16:9 YouTube</option>
                   <option value="9:16">9:16 Shorts / Reels</option>
@@ -2307,7 +2307,7 @@ export function PodcastStudioClient({
                   value={exportResolution}
                   onChange={e => setExportResolution(e.target.value as "720p" | "1080p")}
                   aria-label="Export resolution"
-                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                  className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
                 >
                   <option value="720p">720p (Fast)</option>
                   <option value="1080p">1080p HD</option>
@@ -2317,7 +2317,7 @@ export function PodcastStudioClient({
                     value={faceCropMode}
                     onChange={e => setFaceCropMode(e.target.value as "off" | "auto" | "closeup")}
                     aria-label="Export face crop mode"
-                    className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                    className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
                   >
                     <option value="off">Full Frame</option>
                     <option value="auto">Bake Face Focus</option>
@@ -2328,7 +2328,7 @@ export function PodcastStudioClient({
                   value={captionStyle}
                   onChange={e => setCaptionStyle(e.target.value as PodcastCaptionStyle)}
                   aria-label="Burn-in captions"
-                  className="h-7 rounded border border-[#2f5d42] bg-[#0a130e] px-2 text-white"
+                  className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
                 >
                   <option value="off">No Burn-In Captions</option>
                   <option value="clean">Captions: Clean</option>
@@ -2338,31 +2338,31 @@ export function PodcastStudioClient({
                 </select>
               </>
             )}
-            <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[#c8cdd6] cursor-pointer">
               <input
                 type="checkbox"
                 checked={voiceChainEnabled}
                 onChange={e => handleToggleVoiceChain(e.target.checked)}
-                className="accent-[#22c55e]"
+                className="accent-[#d4d8df]"
               />
               Voice Master ({loudnessTarget} LUFS)
             </label>
-            <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[#c8cdd6] cursor-pointer">
               <input
                 type="checkbox"
                 checked={denoiseEnabled}
                 onChange={e => setDenoiseEnabled(e.target.checked)}
-                className="accent-[#38bdf8]"
+                className="accent-[#d4d8df]"
               />
               Denoise
             </label>
             {(exportFormat === "mp4" || exportFormat === "audiogram") && (
-              <label className="inline-flex items-center gap-1.5 text-[#d1fae5] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[#c8cdd6] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={exportSaveToProject}
                   onChange={e => setExportSaveToProject(e.target.checked)}
-                  className="accent-[#22c55e]"
+                  className="accent-[#d4d8df]"
                 />
                 Save to Library
               </label>
@@ -2372,7 +2372,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={exportingMp4}
             onClick={() => void handleExportFaceCroppedMp4()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#1d7a4c] px-3.5 font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#272c37] px-3.5 font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             {exportingMp4 ? `Rendering…` : `Render ${exportFormat === "audiogram" ? "Audiogram" : exportFormat.toUpperCase()}`}
@@ -2382,14 +2382,14 @@ export function PodcastStudioClient({
 
       {/* Live Background Render Progress Bar */}
       {renderProgress && (
-        <div className="rounded-md border border-[#2b6b46] bg-[#0d1c14] px-3 py-2 space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-medium text-[#a7f3d0]">
+        <div className="rounded-md border border-[#323846] bg-[#14171d] px-3 py-2 space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[#cbd2dc]">
             <span>{renderProgress.label}</span>
             <span className="tabular-nums">{renderProgress.percent}%</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#152e20]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#222732]">
             <div
-              className="h-full bg-[#22c55e] transition-all duration-300"
+              className="h-full bg-[#e2e5ea] transition-all duration-300"
               style={{ width: `${Math.max(3, Math.min(100, renderProgress.percent))}%` }}
             />
           </div>
@@ -2402,35 +2402,35 @@ export function PodcastStudioClient({
         <button
           type="button"
           onClick={() => setDockTab("cuts")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${assignedCamCount > 0 ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${assignedCamCount > 0 ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
         >
           {assignedCamCount}/4 Cameras
         </button>
         <button
           type="button"
           onClick={() => setDockTab("faces")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${detectedFaces.length > 0 && faceCropMode !== "off" ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${detectedFaces.length > 0 && faceCropMode !== "off" ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
         >
           {detectedFaces.length > 0 ? `Face Lock: ${faceCropMode === "off" ? "Paused" : "ON"} (${detectedFaces.length})` : "No Face Locks"}
         </button>
         <button
           type="button"
           onClick={() => setDockTab("transcript")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${transcript.length > 0 ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${transcript.length > 0 ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
         >
           {transcript.length > 0 ? `Transcript · ${skipRanges.length} skips` : "Not Transcribed"}
         </button>
         <button
           type="button"
           onClick={() => setDockTab("audio")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${audioFingerprint ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${audioFingerprint ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
         >
           {audioFingerprint ? `Audio ${audioFingerprint.peakDbfs.toFixed(1)} dBFS` : "Audio Unchecked"}
         </button>
         <button
           type="button"
           onClick={() => setDockTab("notes")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${showNotes ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${showNotes ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
         >
           {showNotes ? `${showNotes.viralClips.length} Viral Clips Ready` : "Show Notes Needed"}
         </button>
@@ -2438,7 +2438,7 @@ export function PodcastStudioClient({
           <span
             className={`ml-auto rounded-full border px-2 py-0.5 text-[10px] ${
               cloudSyncState === "synced"
-                ? "border-[#1f5c3a] bg-[#0e2418] text-[#86efac]"
+                ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]"
                 : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"
             }`}
           >
@@ -2474,7 +2474,7 @@ export function PodcastStudioClient({
                   <button type="button" onClick={downloadRecordedFile} className="inline-flex h-7 items-center gap-1 rounded border border-[#3a4559] bg-[#1e2636] px-2.5 text-[11.5px] text-white cursor-pointer">
                     <Download className="h-3.5 w-3.5" /> Download
                   </button>
-                  <button type="button" disabled={savingRecording || !projectId} onClick={() => void saveRecordingToProject()} className="inline-flex h-7 items-center gap-1 rounded bg-[#1d7a4c] px-2.5 text-[11.5px] font-semibold text-white cursor-pointer">
+                  <button type="button" disabled={savingRecording || !projectId} onClick={() => void saveRecordingToProject()} className="inline-flex h-7 items-center gap-1 rounded bg-[#272c37] px-2.5 text-[11.5px] font-semibold text-white cursor-pointer">
                     <Save className="h-3.5 w-3.5" /> {savingRecording ? "Saving…" : "Save to Camera Slot"}
                   </button>
                 </>
@@ -2499,12 +2499,12 @@ export function PodcastStudioClient({
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCamera.color }} />
                 Program · {activeCamera.label}
                 {faceCropMode !== "off" && activeSpeakerFace && (
-                  <span className="rounded border border-[#2b6b46] bg-[#0f291a] px-1.5 py-0.5 text-[10px] text-[#86efac]">
+                  <span className="rounded border border-[#323846] bg-[#1b1f27] px-1.5 py-0.5 text-[10px] text-[#d4d8df]">
                     Face-Only: {activeSpeakerFace.label}
                   </span>
                 )}
                 {voiceChainEnabled && (
-                  <span className="rounded border border-[#3a4f73] bg-[#172338] px-1.5 py-0.5 text-[10px] text-[#93c5fd]">
+                  <span className="rounded border border-[#323846] bg-[#181c24] px-1.5 py-0.5 text-[10px] text-[#cbd2dc]">
                     Voice Chain ON
                   </span>
                 )}
@@ -2554,7 +2554,7 @@ export function PodcastStudioClient({
                 onClick={handleMonitorClick}
                 className={`relative overflow-hidden bg-black ${
                   targetAspect === "9:16" ? "aspect-[9/16] h-[440px]" : "aspect-video w-full"
-                } ${pinFaceMode ? "cursor-crosshair ring-2 ring-[#22c55e]" : ""}`}
+                } ${pinFaceMode ? "cursor-crosshair ring-2 ring-white/60" : ""}`}
               >
                 {activeVideoAsset?.url ? (
                   layoutMode === "split" && secondaryVideoAsset?.url ? (
@@ -2607,14 +2607,14 @@ export function PodcastStudioClient({
                       <span className="text-[#4a5568]">·</span>
                       <button type="button" onClick={() => setShowRecorder(true)} className="text-[#ff6b72] underline cursor-pointer">Record here</button>
                       <span className="text-[#4a5568]">·</span>
-                      <Link href="/media" className="text-[#93c5fd] underline">Media Library</Link>
+                      <Link href="/media" className="text-[#cbd2dc] underline">Media Library</Link>
                     </div>
                   </div>
                 )}
 
                 {pinFaceMode && (
                   <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
-                    <span className="rounded-full bg-[#102b1c]/95 border border-[#22c55e] px-3 py-1 text-[11px] font-semibold text-[#86efac]">
+                    <span className="rounded-full bg-[#15181f]/95 border border-[#d4d8df] px-3 py-1 text-[11px] font-semibold text-[#d4d8df]">
                       Click directly on the speaking person&apos;s face to lock framing
                     </span>
                   </div>
@@ -2670,7 +2670,7 @@ export function PodcastStudioClient({
                                 : captionStyle === "red"
                                   ? "text-[#ff4552] scale-105"
                                   : captionStyle === "bold"
-                                    ? "text-[#4ade80] scale-105"
+                                    ? "text-white scale-105"
                                     : "underline decoration-white/70";
                             return (
                               <span
@@ -2821,7 +2821,7 @@ export function PodcastStudioClient({
               </div>
             </label>
             <label className="flex h-7 items-center gap-2 self-end rounded border border-[#2d3646] bg-[#12161e] px-2.5 text-[11px] text-[#dce3ef] cursor-pointer">
-              <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#16a34a]" />
+              <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#d4d8df]" />
               <span className="truncate">Wide shot on crosstalk (CAM C)</span>
             </label>
           </section>
@@ -2939,7 +2939,7 @@ export function PodcastStudioClient({
           >
             <div className="flex items-center justify-between border-b border-[#222a38] pb-2.5">
               <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                <UserPlus className="h-4 w-4 text-[#38bdf8]" />
+                <UserPlus className="h-4 w-4 text-[#b8beca]" />
                 Invite Remote Podcast Guest
               </div>
               <button
@@ -2967,7 +2967,7 @@ export function PodcastStudioClient({
                   setCopiedGuestUrl(true);
                   window.setTimeout(() => setCopiedGuestUrl(false), 1800);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded bg-[#2563eb] px-3 text-[11.5px] font-semibold text-white hover:bg-[#3b82f6] cursor-pointer"
+                className="inline-flex h-8 items-center gap-1 rounded bg-[#272c37] px-3 text-[11.5px] font-semibold text-white hover:bg-[#343b49] cursor-pointer"
               >
                 {copiedGuestUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedGuestUrl ? "Copied!" : "Copy Link"}

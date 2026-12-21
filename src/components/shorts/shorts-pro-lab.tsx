@@ -120,9 +120,9 @@ export function ShortsProLabPanel({
             <span
               className={`rounded px-1.5 py-0.5 tabular-nums text-[10.5px] font-bold ${
                 hookScore >= 75
-                  ? "bg-[#102b1c] text-[#86efac]"
+                  ? "bg-[#1b1f27] text-[#d4d8df]"
                   : hookScore >= 50
-                    ? "bg-[#2a210a] text-[#fde68a]"
+                    ? "bg-[#1f232c] text-[#d4d8df]"
                     : "bg-[#2a1214] text-[#fca5a5]"
               }`}
             >
@@ -131,7 +131,7 @@ export function ShortsProLabPanel({
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1e2636]">
             <div
-              className={`h-full transition-all ${hookScore >= 75 ? "bg-[#22c55e]" : hookScore >= 50 ? "bg-[#f59e0b]" : "bg-[#ef4444]"}`}
+              className={`h-full transition-all ${hookScore >= 75 ? "bg-[#e2e5ea]" : hookScore >= 50 ? "bg-[#a1a8b5]" : "bg-[#ef4444]"}`}
               style={{ width: `${hookScore}%` }}
             />
           </div>
@@ -145,7 +145,7 @@ export function ShortsProLabPanel({
         {/* Retention Engine Controls */}
         <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Zap className="h-3.5 w-3.5 text-[#facc15]" />
+            <Zap className="h-3.5 w-3.5 text-[#d4d8df]" />
             Anti-Scroll Pattern-Interrupts
           </div>
           <div className="grid grid-cols-3 gap-1">
@@ -156,7 +156,7 @@ export function ShortsProLabPanel({
                 onClick={() => onAntiScrollChange(level)}
                 className={`h-7 rounded border text-[10.5px] font-semibold uppercase cursor-pointer ${
                   antiScroll === level
-                    ? "border-[#facc15] bg-[#2a2408] text-[#fde047]"
+                    ? "border-[#d4d8df] bg-[#222630] text-white"
                     : "border-[#343d4f] bg-[#171d28] text-[#94a3b8] hover:text-white"
                 }`}
               >
@@ -175,7 +175,7 @@ export function ShortsProLabPanel({
               50/50 Split Wave
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" checked={loopEnd} onChange={e => onToggleLoopEnd(e.target.checked)} className="accent-[#22c55e]" />
+              <input type="checkbox" checked={loopEnd} onChange={e => onToggleLoopEnd(e.target.checked)} className="accent-[#d4d8df]" />
               Loop-End Fade
             </label>
           </div>
@@ -186,7 +186,7 @@ export function ShortsProLabPanel({
           type="button"
           disabled={generatingHooks}
           onClick={onGenerateHooks}
-          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-gradient-to-r from-[#2563eb] to-[#c91522] text-[11.5px] font-semibold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
+          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#2a2f3a] border border-[#3e4554] text-[11.5px] font-semibold text-white hover:bg-[#353c49] disabled:opacity-40 cursor-pointer"
         >
           <Sparkles className="h-3.5 w-3.5" />
           {generatingHooks ? "Scanning Cold-Open Hooks…" : "Generate 3 Cold-Open Hooks"}
@@ -195,12 +195,12 @@ export function ShortsProLabPanel({
         {hookVariants.length > 0 ? (
           <div className="space-y-2">
             {hookVariants.map((h, i) => (
-              <div key={h.id} className="rounded border border-[#34435d] bg-[#161f2e] p-2.5 space-y-1.5">
+              <div key={h.id} className="rounded border border-[#2e3440] bg-[#161920] p-2.5 space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[11.5px] font-semibold text-white">
                     Variant {String.fromCharCode(65 + i)}: {h.headline}
                   </span>
-                  <span className="shrink-0 rounded bg-[#102b1c] px-1.5 py-0.5 tabular-nums text-[9.5px] font-bold text-[#86efac]">
+                  <span className="shrink-0 rounded bg-[#1b1f27] px-1.5 py-0.5 tabular-nums text-[9.5px] font-bold text-[#d4d8df]">
                     {h.score}%
                   </span>
                 </div>
@@ -218,7 +218,7 @@ export function ShortsProLabPanel({
                     type="button"
                     disabled={exporting}
                     onClick={() => onExportHookVariant(h)}
-                    className="inline-flex h-6 items-center gap-1 rounded bg-[#1d7a4c] px-2 text-[10px] font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-6 items-center gap-1 rounded bg-[#272c37] px-2 text-[10px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
                   >
                     <Download className="h-2.5 w-2.5" /> Export Splice MP4
                   </button>
@@ -241,7 +241,7 @@ export function ShortsProLabPanel({
         {/* Multi-Language Instant Translation Pack */}
         <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
           <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-white">
-            <Globe className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <Globe className="h-3.5 w-3.5 text-[#b8beca]" />
             Global Multi-Language Pack
           </div>
           <div className="flex gap-1.5">
@@ -261,17 +261,17 @@ export function ShortsProLabPanel({
               type="button"
               disabled={translating}
               onClick={onTranslateClip}
-              className="inline-flex h-8 items-center gap-1 rounded bg-[#2563eb] px-3 text-[11px] font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1 rounded bg-[#272c37] px-3 text-[11px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
             >
               {translating ? "Translating…" : "Translate"}
             </button>
           </div>
           {translatedPack && (
-            <div className="space-y-2 rounded border border-[#2e435f] bg-[#162133] p-2 text-[11px]">
-              <div className="font-semibold text-[#93c5fd]">{translatedPack.language} Hook:</div>
+            <div className="space-y-2 rounded border border-[#2e3440] bg-[#161920] p-2 text-[11px]">
+              <div className="font-semibold text-[#cbd2dc]">{translatedPack.language} Hook:</div>
               <div className="text-white">{translatedPack.hook}</div>
               {translatedPack.hashtags.length > 0 && (
-                <div className="text-[10px] text-[#7dd3fc]">{translatedPack.hashtags.join(" ")}</div>
+                <div className="text-[10px] text-[#9aa2b1]">{translatedPack.hashtags.join(" ")}</div>
               )}
               <div className="grid grid-cols-2 gap-1.5 pt-1">
                 <button
@@ -285,7 +285,7 @@ export function ShortsProLabPanel({
                   type="button"
                   disabled={exporting}
                   onClick={onExportTranslatedMp4}
-                  className="h-7 rounded bg-[#1d7a4c] text-[10.5px] font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+                  className="h-7 rounded bg-[#272c37] text-[10.5px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
                 >
                   Export {translatedPack.language} MP4
                 </button>
@@ -297,7 +297,7 @@ export function ShortsProLabPanel({
         {/* AI Best Cover Thumbnail Picker */}
         <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
           <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-white">
-            <ImageIcon className="h-3.5 w-3.5 text-[#f472b6]" />
+            <ImageIcon className="h-3.5 w-3.5 text-[#b8beca]" />
             AI Best Cover Thumbnail Picker
           </div>
           <p className="text-[10px] text-[#94a3b8]">
@@ -314,7 +314,7 @@ export function ShortsProLabPanel({
           </button>
 
           {coverResult && (
-            <div className="space-y-2 rounded border border-[#3c344f] bg-[#1a1624] p-2">
+            <div className="space-y-2 rounded border border-[#2e3440] bg-[#161920] p-2">
               <div className="relative mx-auto aspect-[9/16] w-36 overflow-hidden rounded border border-white/20 bg-black">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={coverResult.imageDataUrl} alt="Generated viral cover" className="h-full w-full object-cover" />
@@ -323,7 +323,7 @@ export function ShortsProLabPanel({
               <button
                 type="button"
                 onClick={onDownloadCoverPng}
-                className="inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-[#2563eb] text-[10.5px] font-semibold text-white cursor-pointer"
+                className="inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-[#272c37] text-[10.5px] font-semibold text-white cursor-pointer"
               >
                 <Download className="h-3 w-3" /> Download 1080×1920 Cover PNG
               </button>
@@ -339,7 +339,7 @@ export function ShortsProLabPanel({
     <div className="space-y-3">
       <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
         <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-white">
-          <Palette className="h-3.5 w-3.5 text-[#a78bfa]" />
+          <Palette className="h-3.5 w-3.5 text-[#b8beca]" />
           Series Identity DNA Presets
         </div>
         <p className="text-[10px] text-[#94a3b8]">
@@ -356,7 +356,7 @@ export function ShortsProLabPanel({
           <button
             type="button"
             onClick={onSaveSeriesPreset}
-            className="h-8 rounded bg-[#2563eb] px-3 text-[11px] font-semibold text-white cursor-pointer"
+            className="h-8 rounded bg-[#272c37] px-3 text-[11px] font-semibold text-white cursor-pointer"
           >
             Save
           </button>

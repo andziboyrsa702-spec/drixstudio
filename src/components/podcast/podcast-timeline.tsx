@@ -120,7 +120,7 @@ export function PodcastTimeline({
             <Redo2 className="h-3 w-3" />
           </button>
           {loadingWaveform && (
-            <span className="ml-1 text-[#7dd3fc]">Drawing waveform…</span>
+            <span className="ml-1 text-[#9aa2b1]">Drawing waveform…</span>
           )}
         </div>
 

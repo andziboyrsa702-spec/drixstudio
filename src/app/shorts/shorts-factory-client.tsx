@@ -1055,7 +1055,7 @@ export function ShortsFactoryClient({
             type="button"
             disabled={uploading || !projectId}
             onClick={() => uploadInputRef.current?.click()}
-            className="inline-flex h-8 items-center gap-1 rounded border border-[#374053] bg-[#1b2230] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#252f42] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded border border-[#374053] bg-[#1f232c] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#2a2f3a] disabled:opacity-40 cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             {uploading ? "Uploading…" : "Add Video"}
@@ -1079,7 +1079,7 @@ export function ShortsFactoryClient({
             type="button"
             disabled={!activeVideo || scanning}
             onClick={() => void scanHighlights()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-3 text-[11.5px] font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#272c37] px-3 text-[11.5px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
           >
             <Activity className="h-3.5 w-3.5" />
             {scanning ? "Scanning…" : "Auto-Detect Highlights"}
@@ -1102,7 +1102,7 @@ export function ShortsFactoryClient({
                 key={r}
                 type="button"
                 onClick={() => setAspect(r)}
-                className={`rounded px-2 py-0.5 cursor-pointer ${aspect === r ? "bg-[#2563eb] font-semibold text-white" : "text-[#8a94a6] hover:text-white"}`}
+                className={`rounded px-2 py-0.5 cursor-pointer ${aspect === r ? "bg-[#272c37] font-semibold text-white" : "text-[#8a94a6] hover:text-white"}`}
               >
                 {r}
               </button>
@@ -1112,7 +1112,7 @@ export function ShortsFactoryClient({
             type="button"
             onClick={() => setShowSafeZones(v => !v)}
             title="Toggle TikTok/Reels/Shorts safe-zone guides"
-            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${showSafeZones ? "border-[#f59e0b] bg-[#2a1f08] text-[#fde68a]" : "border-[#343d4f] bg-[#12161c] text-[#94a3b8] hover:text-white"}`}
+            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${showSafeZones ? "border-[#9aa2b1] bg-[#222630] text-[#d4d8df]" : "border-[#343d4f] bg-[#12161c] text-[#94a3b8] hover:text-white"}`}
           >
             <Eye className="h-3 w-3" /> Safe Zone
           </button>
@@ -1121,7 +1121,7 @@ export function ShortsFactoryClient({
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11.5px] text-[#94a3b8]">
         <span>{statusMsg}</span>
-        {batchStatus && <span className="font-semibold text-[#86efac]">{batchStatus}</span>}
+        {batchStatus && <span className="font-semibold text-[#d4d8df]">{batchStatus}</span>}
       </div>
 
       {/* MAIN WORKSPACE */}
@@ -1138,7 +1138,7 @@ export function ShortsFactoryClient({
                   type="button"
                   onClick={() => setCandidates(prev => prev.map(c => ({ ...c, status: "approved" })))}
                   title="Approve all clips"
-                  className="inline-flex h-6 items-center gap-1 rounded border border-[#344055] bg-[#1b2230] px-1.5 text-[10px] text-[#dce3ef] hover:text-white cursor-pointer"
+                  className="inline-flex h-6 items-center gap-1 rounded border border-[#344055] bg-[#1f232c] px-1.5 text-[10px] text-[#dce3ef] hover:text-white cursor-pointer"
                 >
                   <CheckCheck className="h-3 w-3" /> All
                 </button>
@@ -1156,12 +1156,12 @@ export function ShortsFactoryClient({
           </div>
 
           {approvedCandidates.length > 0 && (
-            <div className="border-b border-[#263242] bg-[#102419] px-3 py-2">
+            <div className="border-b border-[#263242] bg-[#15181f] px-3 py-2">
               <button
                 type="button"
                 disabled={instantExporting}
                 onClick={() => void handleExportAllApproved()}
-                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded bg-[#1d7a4c] text-[11px] font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded bg-[#272c37] text-[11px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 {instantExporting ? "Exporting…" : `Export All Approved (${approvedCandidates.length})`}
@@ -1191,11 +1191,11 @@ export function ShortsFactoryClient({
                         setCurrentTime(c.start);
                       }
                     }}
-                    className={`studio-card cursor-pointer space-y-1.5 rounded-md p-2.5 transition-colors ${isSel ? "border-[#3b82f6] bg-[#172030]" : "hover:border-[#3c4a61]"}`}
+                    className={`studio-card cursor-pointer space-y-1.5 rounded-md p-2.5 transition-colors ${isSel ? "border-[#d4d8df] bg-[#1c2029]" : "hover:border-[#4b5365]"}`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[12px] font-semibold text-white">{c.title}</span>
-                      <span className="shrink-0 rounded border border-[#374053] bg-[#11151d] px-1.5 py-0.5 tabular-nums text-[10px] font-semibold text-[#86efac]">
+                      <span className="shrink-0 rounded border border-[#374053] bg-[#11151d] px-1.5 py-0.5 tabular-nums text-[10px] font-semibold text-[#d4d8df]">
                         {c.energyScore}%
                       </span>
                     </div>
@@ -1206,7 +1206,7 @@ export function ShortsFactoryClient({
                     {c.signals.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {c.signals.slice(0, 3).map(signal => (
-                          <span key={signal} className="rounded bg-[#1f293a] px-1.5 py-0.5 text-[9.5px] text-[#93c5fd]">{signal}</span>
+                          <span key={signal} className="rounded bg-[#222630] px-1.5 py-0.5 text-[9.5px] text-[#cbd2dc]">{signal}</span>
                         ))}
                       </div>
                     )}
@@ -1214,7 +1214,7 @@ export function ShortsFactoryClient({
                       <button
                         type="button"
                         onClick={e => { e.stopPropagation(); updateCandidate(c.id, { status: "approved" }); }}
-                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10px] font-medium cursor-pointer ${c.status === "approved" ? "bg-[#2563eb] text-white" : "border border-[#353e50] bg-[#222834] text-[#cbd5e1]"}`}
+                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10px] font-medium cursor-pointer ${c.status === "approved" ? "bg-[#272c37] text-white" : "border border-[#353e50] bg-[#222834] text-[#cbd5e1]"}`}
                       >
                         <Check className="h-3 w-3" /> Approve
                       </button>
@@ -1278,7 +1278,7 @@ export function ShortsFactoryClient({
                       {[30, 58, 86, 44, 96, 62, 78, 38, 90, 50, 72, 42, 84, 56, 32].map((h, i) => (
                         <span
                           key={i}
-                          className={`w-1.5 rounded-full bg-gradient-to-t from-[#ed1c2b] to-white ${playing ? "animate-pulse" : "opacity-60"}`}
+                          className={`w-1.5 rounded-full bg-[#c8cdd6] ${playing ? "animate-pulse" : "opacity-60"}`}
                           style={{ height: `${h}%`, animationDelay: `${i * 70}ms` }}
                         />
                       ))}
@@ -1291,12 +1291,12 @@ export function ShortsFactoryClient({
 
                 {/* TikTok / Reels / YT Shorts Safe-Zone Guide */}
                 {showSafeZones && (
-                  <div className="pointer-events-none absolute inset-0 border-2 border-dashed border-[#f59e0b]/65">
-                    <div className="absolute right-0 top-[24%] bottom-[22%] w-[16%] border-l border-dashed border-[#f59e0b]/70 bg-[#f59e0b]/10 flex items-center justify-center">
-                      <span className="rotate-90 text-[8px] font-bold tracking-wider text-[#fde68a]">UI</span>
+                  <div className="pointer-events-none absolute inset-0 border-2 border-dashed border-white/40">
+                    <div className="absolute right-0 top-[24%] bottom-[22%] w-[16%] border-l border-dashed border-white/45 bg-[#a1a8b5]/10 flex items-center justify-center">
+                      <span className="rotate-90 text-[8px] font-bold tracking-wider text-[#d4d8df]">UI</span>
                     </div>
-                    <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-[#f59e0b]/70 bg-[#f59e0b]/10 flex items-center justify-center">
-                      <span className="text-[8px] font-bold tracking-wider text-[#fde68a]">CAPTION SAFE AREA</span>
+                    <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-white/45 bg-[#a1a8b5]/10 flex items-center justify-center">
+                      <span className="text-[8px] font-bold tracking-wider text-[#d4d8df]">CAPTION SAFE AREA</span>
                     </div>
                   </div>
                 )}
@@ -1311,7 +1311,7 @@ export function ShortsFactoryClient({
                       {activeCaptionCue?.words && activeCaptionCue.words.length > 0
                         ? activeCaptionCue.words.map((w, idx) => {
                             const active = relPlayhead >= w.start && relPlayhead <= w.end + 0.08;
-                            const cls = karaokeStyle === "yellow" ? "text-[#ffe600] scale-105" : karaokeStyle === "red" ? "text-[#ff4552] scale-105" : karaokeStyle === "bold" ? "text-[#4ade80] scale-105" : "underline";
+                            const cls = karaokeStyle === "yellow" ? "text-[#ffe600] scale-105" : karaokeStyle === "red" ? "text-[#ff4552] scale-105" : karaokeStyle === "bold" ? "text-white scale-105" : "underline";
                             return <span key={`${w.word}-${idx}`} className={`inline-block mx-[2px] ${active ? cls : "opacity-90"}`}>{w.word}</span>;
                           })
                         : activeCaptionCue?.text ?? activeCandidate?.hook}
@@ -1355,7 +1355,7 @@ export function ShortsFactoryClient({
                     setPlaying(true);
                   }
                 }}
-                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2563eb] px-4 text-[12px] font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#272c37] px-4 text-[12px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
               >
                 {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {playing ? "Pause" : "Preview Short"}
@@ -1366,7 +1366,7 @@ export function ShortsFactoryClient({
                     type="button"
                     disabled={reframing || !activeVideo?.url}
                     onClick={() => void handleAutoReframeFace()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4f73] bg-[#162236] px-3 text-[11.5px] font-semibold text-[#93c5fd] hover:text-white disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-3 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
                     {reframing ? "Detecting…" : "AI Face Reframe"}
@@ -1374,9 +1374,9 @@ export function ShortsFactoryClient({
                   <button
                     type="button"
                     onClick={() => void handleCopyPostCaption()}
-                    className="inline-flex h-8 items-center gap-1 rounded border border-[#343d4f] bg-[#1b2230] px-2.5 text-[11px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1 rounded border border-[#343d4f] bg-[#1f232c] px-2.5 text-[11px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
                   >
-                    {copiedPost ? <Check className="h-3 w-3 text-[#22c55e]" /> : <Copy className="h-3 w-3" />}
+                    {copiedPost ? <Check className="h-3 w-3 text-[#d4d8df]" /> : <Copy className="h-3 w-3" />}
                     {copiedPost ? "Copied!" : "Hashtags"}
                   </button>
                 </>
@@ -1556,8 +1556,8 @@ export function ShortsFactoryClient({
                     <div className="flex items-center justify-between">
                       <span className="text-[10.5px] font-semibold text-[#cbd5e1]">Captions ({activeCandidate.captions.length})</span>
                       <div className="flex gap-2 text-[10px]">
-                        <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`} download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`} className="text-[#93c5fd] hover:text-white">.SRT</a>
-                        <button type="button" onClick={handleDownloadVtt} className="text-[#93c5fd] hover:text-white cursor-pointer">.VTT</button>
+                        <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(exportToSRT(activeCandidate.captions))}`} download={`${activeCandidate.title.replace(/[^a-z0-9-_]+/gi, "-")}.srt`} className="text-[#cbd2dc] hover:text-white">.SRT</a>
+                        <button type="button" onClick={handleDownloadVtt} className="text-[#cbd2dc] hover:text-white cursor-pointer">.VTT</button>
                       </div>
                     </div>
                     <div className="max-h-32 space-y-1.5 overflow-y-auto">
@@ -1595,7 +1595,7 @@ export function ShortsFactoryClient({
                       <input type="range" min={0} max={60} value={Math.round(activeCandidate.musicVolume * 100)}
                         onChange={e => updateCandidate(activeCandidate.id, { musicVolume: Number(e.target.value) / 100 })} className="studio-slider w-full" />
                       <label className="flex items-center gap-1.5 text-[10px] text-[#dce3ef] cursor-pointer">
-                        <input type="checkbox" checked={duckMusicEnabled} onChange={e => setDuckMusicEnabled(e.target.checked)} className="accent-[#22c55e]" />
+                        <input type="checkbox" checked={duckMusicEnabled} onChange={e => setDuckMusicEnabled(e.target.checked)} className="accent-[#d4d8df]" />
                         Auto-duck music under speech
                       </label>
                     </div>
@@ -1603,10 +1603,10 @@ export function ShortsFactoryClient({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#cbd5e1]">
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionUpper} onChange={e => setCaptionUpper(e.target.checked)} className="accent-[#3b82f6]" />CAPS</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionBg} onChange={e => setCaptionBg(e.target.checked)} className="accent-[#3b82f6]" />Box</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={denoiseEnabled} onChange={e => setDenoiseEnabled(e.target.checked)} className="accent-[#38bdf8]" />Denoise</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={saveExportToLibrary} onChange={e => setSaveExportToLibrary(e.target.checked)} className="accent-[#22c55e]" />Save</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionUpper} onChange={e => setCaptionUpper(e.target.checked)} className="accent-[#d4d8df]" />CAPS</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionBg} onChange={e => setCaptionBg(e.target.checked)} className="accent-[#d4d8df]" />Box</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={denoiseEnabled} onChange={e => setDenoiseEnabled(e.target.checked)} className="accent-[#d4d8df]" />Denoise</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={saveExportToLibrary} onChange={e => setSaveExportToLibrary(e.target.checked)} className="accent-[#d4d8df]" />Save</label>
                 </div>
 
                 {/* PRIMARY: INSTANT SERVER-SIDE FFMPEG MP4 EXPORT */}
@@ -1615,7 +1615,7 @@ export function ShortsFactoryClient({
                     type="button"
                     disabled={instantExporting || !activeVideo}
                     onClick={() => void handleInstantExportShort(activeCandidate)}
-                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#1d7a4c] text-[12px] font-semibold text-white hover:bg-[#22915a] disabled:opacity-40 cursor-pointer"
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#272c37] text-[12px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     {instantExporting ? "Rendering MP4…" : `Instant Export ${aspect} MP4`}
@@ -1631,12 +1631,12 @@ export function ShortsFactoryClient({
                   </button>
                   {renderJob && (
                     <div className="space-y-1.5 rounded border border-[#374053] bg-[#181c24] p-2">
-                      <div className="flex justify-between text-[10px] text-[#a9c5ef]">
+                      <div className="flex justify-between text-[10px] text-[#cbd2dc]">
                         <span>{renderLabel || renderJob.status}</span>
                         <span className="tabular-nums">{renderJob.progress}%</span>
                       </div>
                       {renderJob.status === "succeeded" && renderJob.downloadUrl && (
-                        <a href={renderJob.downloadUrl} download className="inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-[#2563eb] text-[11px] font-medium text-white">
+                        <a href={renderJob.downloadUrl} download className="inline-flex h-7 w-full items-center justify-center gap-1 rounded bg-[#272c37] text-[11px] font-medium text-white">
                           <Download className="h-3 w-3" /> Download Worker MP4
                         </a>
                       )}
