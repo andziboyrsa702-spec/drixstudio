@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlignCenter,
+  AlignVerticalJustifyCenter,
   ArrowDown,
   ArrowUp,
   Circle,
@@ -17,7 +18,13 @@ import {
   Layers3,
   LayoutGrid,
   Lock,
+  Maximize2,
+  Minimize2,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   Plus,
@@ -31,7 +38,9 @@ import {
   Trash2,
   Type,
   Undo2,
-  Unlock
+  Unlock,
+  ZoomIn,
+  ZoomOut
 } from "lucide-react";
 import {
   DESIGNER_COLOR_PALETTES,
@@ -352,6 +361,9 @@ export function GraphicsTemplateDesigner({
   const [safeGuides, setSafeGuides] = useState(false);
   const [showRulers, setShowRulers] = useState(true);
   const [showSwissGrid, setShowSwissGrid] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [canvasZoom, setCanvasZoom] = useState(100);
   const [previewActive, setPreviewActive] = useState(true);
   const [animNonce, setAnimNonce] = useState(() => Date.now());
   const [autoSyncLive, setAutoSyncLive] = useState(false);
@@ -510,10 +522,46 @@ export function GraphicsTemplateDesigner({
         }));
         setSelectedLayerId(null);
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && selectedLayerId && !isInput) {
+        e.preventDefault();
+        const found = (design.customLayers ?? []).find(l => l.id === selectedLayerId);
+        if (found) {
+          const copy: LiveGraphicCustomLayer = {
+            ...found,
+            id: `layer-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            name: `${found.name} Copy`,
+            x: found.x + 28,
+            y: found.y + 28
+          };
+          commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), copy] }));
+          setSelectedLayerId(copy.id);
+          setStatus(`Duplicated ${found.name}.`);
+        }
+      }
+      if (
+        selectedLayerId &&
+        !isInput &&
+        (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight")
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 16 : 2;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        setDesign(curr => ({
+          ...curr,
+          customLayers: (curr.customLayers ?? []).map(l =>
+            l.id === selectedLayerId && !l.locked ? { ...l, x: l.x + dx, y: l.y + dy } : l
+          )
+        }));
+      }
+      if (e.key === "Escape" && !isInput) {
+        setEditingLayerId(null);
+        setSelectedLayerId(null);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, selectedLayerId, commitChange]);
+  }, [undo, redo, selectedLayerId, commitChange, design.customLayers]);
 
   const pushLiveUpdate = useCallback((tpl: LiveGraphicTemplate, openWindow: boolean) => {
     const handoff = { template: tpl, nonce: Date.now() };
@@ -602,6 +650,281 @@ export function GraphicsTemplateDesigner({
 
   const stageDims = getAspectDimensions(design.aspectRatio);
 
+  function unlockTemplateToLayers() {
+    const W = stageDims.width;
+    const H = stageDims.height;
+    const isLowerThird = design.variant === "lower-third";
+    const stamp = Date.now();
+    const uid = (tag: string) => `unlock-${tag}-${stamp}-${Math.random().toString(36).slice(2, 5)}`;
+    const nextLayers: LiveGraphicCustomLayer[] = [];
+
+    if (isLowerThird) {
+      const cardY = Math.max(260, Math.min(H - 280, design.titleY));
+      const cardW = Math.min(W - 176, 1280);
+      nextLayers.push({
+        id: uid("card"),
+        kind: "rect",
+        name: "Lower-Third Card",
+        x: 88,
+        y: cardY,
+        width: cardW,
+        height: 210,
+        text: "",
+        fontSize: 18,
+        fontWeight: 600,
+        color: design.foreground,
+        background: design.background,
+        opacity: 94,
+        borderRadius: 6,
+        align: "left",
+        visible: true
+      });
+      nextLayers.push({
+        id: uid("bar"),
+        kind: "accent-bar",
+        name: "Accent Bar",
+        x: 88,
+        y: cardY,
+        width: 10,
+        height: 210,
+        text: "",
+        fontSize: 14,
+        fontWeight: 600,
+        color: design.accent,
+        background: design.accent,
+        opacity: 100,
+        borderRadius: 2,
+        align: "left",
+        visible: true
+      });
+      if (design.showEyebrow && design.eyebrow.trim()) {
+        nextLayers.push({
+          id: uid("eyebrow"),
+          kind: "pill",
+          name: "Eyebrow Tag",
+          x: 126,
+          y: cardY + 24,
+          width: Math.min(480, Math.max(180, design.eyebrow.length * 16 + 48)),
+          height: 44,
+          text: design.eyebrow,
+          fontSize: 20,
+          fontWeight: 700,
+          fontFamily: design.bodyFontFamily,
+          color: "#FFFFFF",
+          background: design.accent,
+          uppercase: true,
+          opacity: 100,
+          borderRadius: 4,
+          align: "center",
+          visible: true
+        });
+      }
+      nextLayers.push({
+        id: uid("title"),
+        kind: "text",
+        name: "Headline Title",
+        x: 126,
+        y: cardY + 78,
+        width: cardW - 76,
+        height: 76,
+        text: design.title || "Headline Title",
+        fontSize: Math.round(62 * (design.titleScale / 100)),
+        fontWeight: 800,
+        fontFamily: design.fontFamily,
+        color: design.foreground,
+        background: "transparent",
+        textEffect: design.textEffect,
+        opacity: 100,
+        borderRadius: 0,
+        align: "left",
+        visible: true
+      });
+      if (design.showSubtitle && design.subtitle.trim()) {
+        nextLayers.push({
+          id: uid("subtitle"),
+          kind: "text",
+          name: "Subtitle",
+          x: 126,
+          y: cardY + 150,
+          width: cardW - 76,
+          height: 44,
+          text: design.subtitle,
+          fontSize: 30,
+          fontWeight: 500,
+          fontFamily: design.bodyFontFamily,
+          color: design.muted,
+          background: "transparent",
+          opacity: 100,
+          borderRadius: 0,
+          align: "left",
+          visible: true
+        });
+      }
+    } else {
+      const padX = Math.round(W * 0.08);
+      const innerW = W - padX * 2;
+      if (design.featureImageDataUrl) {
+        nextLayers.push({
+          id: uid("feature"),
+          kind: "image",
+          name: "Feature Photo",
+          x: Math.round(W * 0.56),
+          y: Math.round(H * 0.14),
+          width: Math.round(W * 0.36),
+          height: Math.round(H * 0.72),
+          text: "",
+          fontSize: 16,
+          fontWeight: 500,
+          color: "#FFFFFF",
+          background: "transparent",
+          imageSrc: design.featureImageDataUrl,
+          imageShape: "rounded",
+          opacity: 100,
+          borderRadius: 12,
+          align: "center",
+          visible: true
+        });
+      }
+      nextLayers.push({
+        id: uid("bar"),
+        kind: "accent-bar",
+        name: "Accent Bar",
+        x: padX,
+        y: Math.round(H * 0.28),
+        width: 120,
+        height: 8,
+        text: "",
+        fontSize: 14,
+        fontWeight: 600,
+        color: design.accent,
+        background: design.accent,
+        opacity: 100,
+        borderRadius: 2,
+        align: "left",
+        visible: true
+      });
+      if (design.showEyebrow && design.eyebrow.trim()) {
+        nextLayers.push({
+          id: uid("eyebrow"),
+          kind: "pill",
+          name: "Eyebrow Tag",
+          x: padX,
+          y: Math.round(H * 0.19),
+          width: Math.min(480, Math.max(180, design.eyebrow.length * 16 + 48)),
+          height: 46,
+          text: design.eyebrow,
+          fontSize: 22,
+          fontWeight: 700,
+          fontFamily: design.bodyFontFamily,
+          color: "#FFFFFF",
+          background: design.accent,
+          uppercase: true,
+          opacity: 100,
+          borderRadius: 4,
+          align: "center",
+          visible: true
+        });
+      }
+      nextLayers.push({
+        id: uid("title"),
+        kind: "text",
+        name: "Headline Title",
+        x: padX,
+        y: Math.round(H * 0.32),
+        width: Math.round(design.featureImageDataUrl ? W * 0.44 : innerW * 0.85),
+        height: Math.round(H * 0.24),
+        text: design.title || "Your Headline",
+        fontSize: Math.round((W <= 1080 ? 84 : 96) * (design.titleScale / 100)),
+        fontWeight: 800,
+        fontFamily: design.fontFamily,
+        color: design.foreground,
+        background: "transparent",
+        textEffect: design.textEffect,
+        opacity: 100,
+        borderRadius: 0,
+        align: "left",
+        visible: true
+      });
+      if (design.showSubtitle && design.subtitle.trim()) {
+        nextLayers.push({
+          id: uid("subtitle"),
+          kind: "text",
+          name: "Subtitle",
+          x: padX,
+          y: Math.round(H * 0.58),
+          width: Math.round(design.featureImageDataUrl ? W * 0.44 : innerW * 0.7),
+          height: Math.round(H * 0.12),
+          text: design.subtitle,
+          fontSize: 36,
+          fontWeight: 500,
+          fontFamily: design.bodyFontFamily,
+          color: design.muted,
+          background: "transparent",
+          opacity: 100,
+          borderRadius: 0,
+          align: "left",
+          visible: true
+        });
+      }
+    }
+
+    if (design.brandLabel.trim()) {
+      nextLayers.push({
+        id: uid("brand"),
+        kind: "text",
+        name: "Brand Label",
+        x: 88,
+        y: 60,
+        width: 420,
+        height: 44,
+        text: design.brandLabel.toUpperCase(),
+        fontSize: 22,
+        fontWeight: 700,
+        fontFamily: design.bodyFontFamily,
+        color: design.foreground,
+        background: "transparent",
+        uppercase: true,
+        opacity: 85,
+        borderRadius: 0,
+        align: "left",
+        visible: true
+      });
+    }
+
+    if (design.showLogo && design.logoDataUrl) {
+      nextLayers.push({
+        id: uid("logo"),
+        kind: "image",
+        name: "Brand Logo",
+        x: W - 240,
+        y: 52,
+        width: 160,
+        height: 110,
+        text: "",
+        fontSize: 16,
+        fontWeight: 500,
+        color: "#FFFFFF",
+        background: "transparent",
+        imageSrc: design.logoDataUrl,
+        imageShape: "rect",
+        opacity: 100,
+        borderRadius: 4,
+        align: "center",
+        visible: true
+      });
+    }
+
+    commitChange(curr => ({
+      ...curr,
+      freeformMode: true,
+      customLayers: [...nextLayers, ...(curr.customLayers ?? [])].slice(0, 32)
+    }));
+    const titleLayer = nextLayers.find(l => l.name === "Headline Title") ?? nextLayers[0];
+    if (titleLayer) setSelectedLayerId(titleLayer.id);
+    setToolTab("layers");
+    setStatus("Unlocked all template elements — drag, resize from any edge, double-click to edit, or Ctrl+Z to revert.");
+  }
+
   function startLayerDrag(e: React.PointerEvent, layer: LiveGraphicCustomLayer) {
     if (layer.locked) return;
     e.stopPropagation();
@@ -612,13 +935,16 @@ export function GraphicsTemplateDesigner({
     const startClientY = e.clientY;
     const origX = layer.x;
     const origY = layer.y;
+    const beforeSnap = design;
+    let moved = false;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 
     const onMove = (ev: PointerEvent) => {
       const dx = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * stageDims.width;
       const dy = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * stageDims.height;
-      let nx = Math.round(Math.max(-200, Math.min(stageDims.width - 20, origX + dx)));
-      let ny = Math.round(Math.max(-100, Math.min(stageDims.height - 20, origY + dy)));
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
+      let nx = Math.round(Math.max(-stageDims.width * 0.5, Math.min(stageDims.width * 0.96, origX + dx)));
+      let ny = Math.round(Math.max(-stageDims.height * 0.5, Math.min(stageDims.height * 0.96, origY + dy)));
 
       // Magnetic center snap
       const cx = nx + layer.width / 2;
@@ -639,6 +965,10 @@ export function GraphicsTemplateDesigner({
     };
 
     const onUp = () => {
+      if (moved) {
+        setHistoryPast(past => [...past.slice(-24), beforeSnap]);
+        setHistoryFuture([]);
+      }
       setSnapGuideX(false);
       setSnapGuideY(false);
       window.removeEventListener("pointermove", onMove);
@@ -648,7 +978,11 @@ export function GraphicsTemplateDesigner({
     window.addEventListener("pointerup", onUp);
   }
 
-  function startLayerResize(e: React.PointerEvent, layer: LiveGraphicCustomLayer) {
+  function startLayerResize(
+    e: React.PointerEvent,
+    layer: LiveGraphicCustomLayer,
+    handle: "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w"
+  ) {
     if (layer.locked) return;
     e.stopPropagation();
     const stage = stageRef.current;
@@ -656,18 +990,48 @@ export function GraphicsTemplateDesigner({
     const rect = stage.getBoundingClientRect();
     const startClientX = e.clientX;
     const startClientY = e.clientY;
+    const origX = layer.x;
+    const origY = layer.y;
     const origW = layer.width;
     const origH = layer.height;
+    const beforeSnap = design;
+    let moved = false;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 
     const onMove = (ev: PointerEvent) => {
-      const dw = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * stageDims.width;
-      const dh = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * stageDims.height;
+      const dx = ((ev.clientX - startClientX) / Math.max(1, rect.width)) * stageDims.width;
+      const dy = ((ev.clientY - startClientY) / Math.max(1, rect.height)) * stageDims.height;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
+      let nx = origX;
+      let ny = origY;
+      let nw = origW;
+      let nh = origH;
+
+      if (handle.includes("e")) nw = origW + dx;
+      if (handle.includes("s")) nh = origH + dy;
+      if (handle.includes("w")) {
+        const clampedW = Math.max(24, origW - dx);
+        nx = origX + (origW - clampedW);
+        nw = clampedW;
+      }
+      if (handle.includes("n")) {
+        const clampedH = Math.max(6, origH - dy);
+        ny = origY + (origH - clampedH);
+        nh = clampedH;
+      }
+
       updateLayer(layer.id, {
-        width: Math.round(Math.max(32, Math.min(stageDims.width - 20, origW + dw))),
-        height: Math.round(Math.max(4, Math.min(stageDims.height - 20, origH + dh)))
+        x: Math.round(nx),
+        y: Math.round(ny),
+        width: Math.round(Math.max(24, nw)),
+        height: Math.round(Math.max(6, nh))
       });
     };
     const onUp = () => {
+      if (moved) {
+        setHistoryPast(past => [...past.slice(-24), beforeSnap]);
+        setHistoryFuture([]);
+      }
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
@@ -868,9 +1232,9 @@ export function GraphicsTemplateDesigner({
   }
 
   return (
-    <div className="mx-auto max-w-[1720px] space-y-3">
+    <div className="w-full space-y-2.5">
       {/* Studio Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#262b34] bg-[#14171d] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
@@ -960,10 +1324,21 @@ export function GraphicsTemplateDesigner({
         </div>
       )}
 
-      {/* Main 3-Zone DRIX STUDIO Graphics Workspace */}
-      <div className="grid gap-3 xl:grid-cols-[310px_minmax(0,1fr)_320px]">
+      {/* Main 3-Zone DRIX STUDIO Graphics Workspace (Collapsible for Maximum Space) */}
+      <div
+        className={`grid items-start gap-2.5 ${
+          leftOpen && rightOpen
+            ? "xl:grid-cols-[290px_minmax(0,1fr)_300px]"
+            : leftOpen && !rightOpen
+              ? "xl:grid-cols-[290px_minmax(0,1fr)]"
+              : !leftOpen && rightOpen
+                ? "xl:grid-cols-[minmax(0,1fr)_300px]"
+                : "xl:grid-cols-[minmax(0,1fr)]"
+        }`}
+      >
         {/* Left: Tool Rail + Drawer */}
-        <aside className="flex min-h-[680px] overflow-hidden rounded-lg border border-[#262b34] bg-[#14171d]">
+        {leftOpen && (
+        <aside className="flex min-h-[700px] overflow-hidden rounded-lg border border-[#1d1d1d] bg-[#0e0e0e]">
           {/* Vertical Icon Rail */}
           <div className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-[#242932] bg-[#101217] py-2.5">
             {(
@@ -1537,6 +1912,7 @@ export function GraphicsTemplateDesigner({
             )}
           </div>
         </aside>
+        )}
 
         {/* Center: Live Interactive 60fps Broadcast Stage */}
         <section className="flex min-w-0 flex-col space-y-2.5">
@@ -1613,9 +1989,83 @@ export function GraphicsTemplateDesigner({
               >
                 12-Col
               </button>
+              <div className="mx-1 h-4 w-px bg-[#26262a]" />
+              <button
+                type="button"
+                onClick={() => setLeftOpen(v => !v)}
+                title={leftOpen ? "Hide left panel for more space" : "Show left panel"}
+                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
+              >
+                {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const expanding = leftOpen || rightOpen;
+                  setLeftOpen(!expanding);
+                  setRightOpen(!expanding);
+                }}
+                title={leftOpen || rightOpen ? "Focus canvas (full width)" : "Restore side panels"}
+                className="inline-flex h-6 items-center gap-1 rounded border border-[#242428] bg-[#070708] px-1.5 font-mono text-[10px] text-[#a3a3a3] hover:text-white cursor-pointer"
+              >
+                {leftOpen || rightOpen ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
+                <span>{leftOpen || rightOpen ? "Focus" : "Panels"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightOpen(v => !v)}
+                title={rightOpen ? "Hide inspector for more space" : "Show inspector"}
+                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
+              >
+                {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+              </button>
+              <div className="mx-1 h-4 w-px bg-[#26262a]" />
+              <button
+                type="button"
+                onClick={() => setCanvasZoom(z => Math.max(50, z - 15))}
+                title="Zoom out"
+                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
+              >
+                <ZoomOut className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCanvasZoom(100)}
+                className="min-w-[38px] font-mono text-[10px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                title="Reset zoom to 100%"
+              >
+                {canvasZoom}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setCanvasZoom(z => Math.min(180, z + 15))}
+                title="Zoom in"
+                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
+              >
+                <ZoomIn className="h-3 w-3" />
+              </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {design.freeformMode ? (
+                <button
+                  type="button"
+                  onClick={() => commitChange(curr => ({ ...curr, freeformMode: false }))}
+                  className="inline-flex h-7 items-center gap-1 rounded border border-[#4a1c20] bg-[#1a0b0c] px-2.5 text-[10.5px] font-medium text-[#ff9aa2] hover:bg-[#2a1215] cursor-pointer"
+                  title="Switch back to locked preset template layout"
+                >
+                  <Lock className="h-3 w-3" /> Freeform Active · Revert
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={unlockTemplateToLayers}
+                  className="inline-flex h-7 items-center gap-1 rounded border border-[#525252] bg-[#1f1f22] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#2b2b30] cursor-pointer"
+                  title="Convert every element on this template into draggable, editable layers"
+                >
+                  <Unlock className="h-3 w-3" /> Unlock All Elements
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1682,22 +2132,32 @@ export function GraphicsTemplateDesigner({
                   ))}
                 </div>
               )}
-              <div className="flex flex-1 items-center justify-center bg-[radial-gradient(#1f1f22_1px,transparent_1px)] [background-size:20px_20px] p-3">
+              <div
+                onWheel={e => {
+                  if (!e.ctrlKey && !e.metaKey) return;
+                  e.preventDefault();
+                  setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
+                }}
+                className="flex min-h-[580px] flex-1 items-center justify-center overflow-auto bg-[radial-gradient(#1f1f22_1px,transparent_1px)] [background-size:20px_20px] p-8 sm:p-12"
+              >
                 <div
                   ref={stageRef}
                   onPointerDown={() => {
                     setSelectedLayerId(null);
                     setEditingLayerId(null);
                   }}
-                  style={{ aspectRatio: `${stageDims.width} / ${stageDims.height}` }}
-                  className={`relative w-full overflow-hidden rounded-[2px] border border-[#303034] bg-[#08080a] shadow-[0_24px_70px_rgba(0,0,0,0.8)] select-none ${
+                  style={{
+                    aspectRatio: `${stageDims.width} / ${stageDims.height}`,
+                    width: `${canvasZoom}%`
+                  }}
+                  className={`relative shrink-0 overflow-visible rounded-[2px] border border-[#303034] bg-[#08080a] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none ${
                     design.aspectRatio === "9:16"
-                      ? "max-w-[360px]"
+                      ? "max-w-[440px]"
                       : design.aspectRatio === "4:5"
-                        ? "max-w-[500px]"
+                        ? "max-w-[580px]"
                         : design.aspectRatio === "1:1"
-                          ? "max-w-[600px]"
-                          : ""
+                          ? "max-w-[680px]"
+                          : "min-w-[420px]"
                   }`}
                 >
                   <LiveGraphicCanvas
@@ -1754,12 +2214,12 @@ export function GraphicsTemplateDesigner({
                   }}
                   className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${
                     isSelected
-                      ? "ring-2 ring-[#2d8cff] bg-[#2d8cff]/10"
-                      : "hover:ring-1 hover:ring-white/45"
+                      ? "ring-2 ring-white bg-white/[0.04]"
+                      : "hover:ring-1 hover:ring-white/50"
                   }`}
                 >
                   {isEditing && canInlineEdit && (
-                    <input
+                    <textarea
                       autoFocus
                       value={layer.text}
                       maxLength={240}
@@ -1767,29 +2227,55 @@ export function GraphicsTemplateDesigner({
                       onChange={e => updateLayer(layer.id, { text: e.target.value })}
                       onBlur={() => setEditingLayerId(null)}
                       onKeyDown={e => {
-                        if (e.key === "Enter" || e.key === "Escape") setEditingLayerId(null);
+                        if (e.key === "Escape") setEditingLayerId(null);
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          setEditingLayerId(null);
+                        }
                       }}
-                      className="h-full w-full bg-[#0b0e14]/90 px-2 text-center text-[13px] font-bold text-white outline-none ring-2 ring-[#ed1c2b]"
+                      style={{ textAlign: layer.align, fontWeight: layer.fontWeight }}
+                      className="h-full w-full resize-none bg-[#09090b]/92 px-2 py-1 text-[14px] leading-snug text-white outline-none ring-2 ring-[#ed1c2b]"
                     />
                   )}
                   {isSelected && (
                     <>
-                      <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-[#3a4252] bg-[#14171d]/95 px-1.5 py-0.5 shadow-lg">
+                      <div className="absolute -top-8 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-[#303034] bg-[#0d0d0f]/95 px-1.5 py-0.5 shadow-xl whitespace-nowrap">
+                        <span className="mr-1 max-w-[100px] truncate font-mono text-[8.5px] uppercase text-[#8a8a8a]">
+                          {layer.name}
+                        </span>
                         <button
                           type="button"
                           onPointerDown={e => e.stopPropagation()}
                           onClick={() => updateLayer(layer.id, { x: Math.round(stageDims.width / 2 - layer.width / 2) })}
                           title="Center horizontally"
-                          className="p-0.5 text-[#cfd7e3] hover:text-[#3b9bff] cursor-pointer"
+                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
                         >
                           <AlignCenter className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
                           onPointerDown={e => e.stopPropagation()}
+                          onClick={() => updateLayer(layer.id, { y: Math.round(stageDims.height / 2 - layer.height / 2) })}
+                          title="Center vertically"
+                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
+                        >
+                          <AlignVerticalJustifyCenter className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={() => updateLayer(layer.id, { locked: !layer.locked })}
+                          title={layer.locked ? "Unlock layer" : "Lock layer"}
+                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
+                        >
+                          {layer.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                        </button>
+                        <button
+                          type="button"
+                          onPointerDown={e => e.stopPropagation()}
                           onClick={() => duplicateLayer(layer.id)}
-                          title="Duplicate"
-                          className="p-0.5 text-[#cfd7e3] hover:text-white cursor-pointer"
+                          title="Duplicate (Ctrl+D)"
+                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
                         >
                           <Copy className="h-3 w-3" />
                         </button>
@@ -1798,17 +2284,31 @@ export function GraphicsTemplateDesigner({
                           onPointerDown={e => e.stopPropagation()}
                           onClick={() => deleteLayer(layer.id)}
                           title="Delete"
-                          className="p-0.5 text-[#cfd7e3] hover:text-[#ef4444] cursor-pointer"
+                          className="p-0.5 text-[#d4d4d4] hover:text-[#ed1c2b] cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
                       {!layer.locked && (
-                        <div
-                          onPointerDown={e => startLayerResize(e, layer)}
-                          title="Drag to resize"
-                          className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-full border-2 border-[#2d8cff] bg-white"
-                        />
+                        <>
+                          {([
+                            ["nw", "-top-1.5 -left-1.5 cursor-nwse-resize"],
+                            ["n", "-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize"],
+                            ["ne", "-top-1.5 -right-1.5 cursor-nesw-resize"],
+                            ["e", "top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize"],
+                            ["se", "-bottom-1.5 -right-1.5 cursor-nwse-resize"],
+                            ["s", "-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize"],
+                            ["sw", "-bottom-1.5 -left-1.5 cursor-nesw-resize"],
+                            ["w", "top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize"]
+                          ] as const).map(([handle, posClass]) => (
+                            <div
+                              key={handle}
+                              onPointerDown={e => startLayerResize(e, layer, handle)}
+                              title="Drag to resize"
+                              className={`absolute h-2.5 w-2.5 rounded-[1px] border border-[#0a0a0c] bg-white shadow ${posClass}`}
+                            />
+                          ))}
+                        </>
                       )}
                     </>
                   )}
@@ -1934,7 +2434,8 @@ export function GraphicsTemplateDesigner({
         </section>
 
         {/* Right: DRIX STUDIO Graphics Inspector */}
-        <aside className="max-h-[780px] space-y-4 overflow-y-auto rounded-lg border border-[#262b34] bg-[#14171d] p-4">
+        {rightOpen && (
+        <aside className="max-h-[calc(100vh-140px)] space-y-4 overflow-y-auto rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
           {selectedLayer ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between border-b border-[#262c37] pb-2.5">
@@ -2479,6 +2980,7 @@ export function GraphicsTemplateDesigner({
             </div>
           )}
         </aside>
+        )}
       </div>
     </div>
   );

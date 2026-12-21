@@ -134,6 +134,7 @@ export type LiveGraphicTemplate = {
   homeScore?: number;
   awayScore?: number;
   matchClock?: string;
+  freeformMode?: boolean;
   customLayers?: LiveGraphicCustomLayer[];
 };
 
@@ -344,6 +345,7 @@ export function validateLiveGraphicTemplate(value: unknown): value is LiveGraphi
   if (typeof item.homeScore !== "undefined" && (typeof item.homeScore !== "number" || !Number.isFinite(item.homeScore) || item.homeScore < 0 || item.homeScore > 999)) return false;
   if (typeof item.awayScore !== "undefined" && (typeof item.awayScore !== "number" || !Number.isFinite(item.awayScore) || item.awayScore < 0 || item.awayScore > 999)) return false;
   if (typeof item.matchClock !== "undefined" && (typeof item.matchClock !== "string" || item.matchClock.length > 32)) return false;
+  if (typeof item.freeformMode !== "undefined" && typeof item.freeformMode !== "boolean") return false;
   if (typeof item.customLayers !== "undefined") {
     if (!Array.isArray(item.customLayers) || item.customLayers.length > 32) return false;
     if (!item.customLayers.every(isValidCustomLayer)) return false;
@@ -2245,6 +2247,28 @@ export function drawLiveGraphicTemplate(
   ctx.scale(sx, sy);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
+
+  // ── 0. FREEFORM UNLOCKED LAYER MODE (100% draggable / editable Adobe canvas) ──
+  if (template.freeformMode) {
+    if (template.variant !== "lower-third" || template.backgroundImageDataUrl) {
+      ctx.fillStyle = template.background;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (template.backgroundImageDataUrl) {
+      drawImageCoverInRect(ctx, template.backgroundImageDataUrl, 0, 0, W, H, filterStr, 0.5);
+      const scrim = Math.max(0, Math.min(95, template.backgroundScrimOpacity ?? 45)) / 100;
+      if (scrim > 0) {
+        ctx.fillStyle = `rgba(0,0,0,${scrim})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+    if (template.surfaceTexture && template.surfaceTexture !== "none") {
+      drawSurfaceTextureOverlay(ctx, template.surfaceTexture, W, H, template.surfaceTextureOpacity ?? 32, template.accent);
+    }
+    drawCustomLayers(ctx, template, now);
+    ctx.restore();
+    return true;
+  }
 
   // ── 1. BROADCAST DESK LOWER THIRD (CNN / BBC / Sky News Pro) ───────────
   if (archetype === "broadcast-desk") {
