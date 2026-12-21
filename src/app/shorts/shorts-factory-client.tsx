@@ -31,6 +31,19 @@ import {
   type TranscriptSegment
 } from "@/lib/shorts-engine";
 import {
+  buildAntiScrollBeats,
+  buildColdOpenSegments,
+  scoreOpeningHook,
+  type AntiScrollIntensity,
+  type ShortsSeriesPreset
+} from "@/lib/shorts-pro-engine";
+import {
+  ShortsProLabPanel,
+  type CoverPickResult,
+  type HookVariant,
+  type TranslatedPack
+} from "@/components/shorts/shorts-pro-lab";
+import {
   buildVideoFilterCss,
   COLOR_PRESETS,
   DEFAULT_COLOR_GRADE,
@@ -150,6 +163,21 @@ export function ShortsFactoryClient({
   const [denoiseEnabled, setDenoiseEnabled] = useState(true);
   const [duckMusicEnabled, setDuckMusicEnabled] = useState(true);
 
+  // Shock-the-World Pro Lab state
+  const [rightTab, setRightTab] = useState<"reframe" | "hooks" | "global" | "brand">("reframe");
+  const [antiScroll, setAntiScroll] = useState<AntiScrollIntensity>("subtle");
+  const [splitWave, setSplitWave] = useState(false);
+  const [loopEnd, setLoopEnd] = useState(false);
+  const [hookVariants, setHookVariants] = useState<HookVariant[]>([]);
+  const [generatingHooks, setGeneratingHooks] = useState(false);
+  const [selectedLang, setSelectedLang] = useState("Spanish");
+  const [translating, setTranslating] = useState(false);
+  const [translatedPack, setTranslatedPack] = useState<TranslatedPack | null>(null);
+  const [pickingCover, setPickingCover] = useState(false);
+  const [coverResult, setCoverResult] = useState<CoverPickResult | null>(null);
+  const [seriesPresets, setSeriesPresets] = useState<ShortsSeriesPreset[]>([]);
+  const [presetName, setPresetName] = useState("");
+
   // Instant FFmpeg export state + batch queue
   const [instantExporting, setInstantExporting] = useState(false);
   const [batchStatus, setBatchStatus] = useState("");
@@ -174,6 +202,27 @@ export function ShortsFactoryClient({
   useEffect(() => {
     setVideos(initialVideos);
   }, [initialVideos]);
+
+  // Load saved Series Identity DNA presets
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("drix_shorts_series_presets_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as ShortsSeriesPreset[];
+        if (Array.isArray(parsed)) setSeriesPresets(parsed);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("drix_shorts_series_presets_v1", JSON.stringify(seriesPresets));
+    } catch {
+      // ignore
+    }
+  }, [seriesPresets]);
 
   const activeCandidate = candidates.find(c => c.id === activeCandId) ?? candidates[0] ?? null;
 
@@ -571,41 +620,72 @@ export function ShortsFactoryClient({
     }
   }
 
-  // Instant Server-Side FFmpeg Export (karaoke ASS + face crop + music ducking + afftdn + -14 LUFS)
-  async function handleInstantExportShort(clip: CandidateShort) {
+  const antiScrollBeats = useMemo(() => {
+    if (!activeCandidate) return [];
+    const dur = Math.max(2, activeCandidate.end - activeCandidate.start);
+    return buildAntiScrollBeats(dur, activeCandidate.captions, antiScroll);
+  }, [activeCandidate, antiScroll]);
+
+  const hookAnalysis = useMemo(() => {
+    if (!activeCandidate) return { score: 0, notes: ["Select a clip to score its 2-second opening hook."] };
+    const firstDur = activeCandidate.captions[0]
+      ? Math.max(0.5, activeCandidate.captions[0].end - activeCandidate.captions[0].start)
+      : 4;
+    return scoreOpeningHook(activeCandidate.hook, firstDur, Boolean(activeCandidate.faceBox || activeCandidate.panX !== 0));
+  }, [activeCandidate]);
+
+  // Instant Server-Side FFmpeg Export (supports overrides for cold-open hooks & translated packs!)
+  async function handleInstantExportShort(
+    clip: CandidateShort,
+    override?: {
+      customSegments?: Array<{ assetId: string; startSec: number; endSec: number; label: string; face?: { cx: number; cy: number; w: number; h: number } | null }>;
+      customCaptions?: Array<{ start: number; end: number; speaker?: string; text: string; words?: Array<{ word: string; start: number; end: number }> }>;
+      projectNameOverride?: string;
+    }
+  ) {
     if (!projectId || !activeVideo) return;
     setInstantExporting(true);
-    setStatusMsg(`Rendering "${clip.title}" with FFmpeg (${aspect} · karaoke captions · -14 LUFS)…`);
+    setStatusMsg(`Rendering "${override?.projectNameOverride || clip.title}" (${aspect}${antiScroll !== "off" ? ` · Anti-Scroll ${antiScroll}` : ""}${splitWave ? " · Split Wave" : ""} · -14 LUFS)…`);
     try {
       const exportAspect: "9:16" | "16:9" = aspect === "16:9" ? "16:9" : "9:16";
+      const faceVal = clip.faceBox ?? (clip.panX !== 0 ? { cx: Math.max(0.08, Math.min(0.92, 0.5 - clip.panX / 80)), cy: 0.36, w: 0.22, h: 0.32 } : null);
+      const segments = override?.customSegments ?? [
+        {
+          assetId: activeVideo.id,
+          startSec: Math.max(0, clip.start),
+          endSec: Math.max(clip.start + 1, clip.end),
+          label: clip.title,
+          face: faceVal
+        }
+      ];
+      const captionsToUse = override?.customCaptions ?? (
+        clip.captions.length > 0
+          ? clip.captions.map(c => ({ start: c.start, end: c.end, text: c.text, speaker: c.speaker, ...(c.words ? { words: c.words } : {}) }))
+          : clip.hook.trim()
+            ? [{ start: 0, end: Math.max(2, Math.min(5, clip.end - clip.start)), text: clip.hook.trim() }]
+            : []
+      );
+      const beats = buildAntiScrollBeats(Math.max(2, clip.end - clip.start), captionsToUse, antiScroll);
+
       const res = await fetch("/api/podcast/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId,
-          projectName: clip.title,
-          segments: [
-            {
-              assetId: activeVideo.id,
-              startSec: Math.max(0, clip.start),
-              endSec: Math.max(clip.start + 1, clip.end),
-              label: clip.title,
-              face: clip.faceBox ?? (clip.panX !== 0 ? { cx: Math.max(0.08, Math.min(0.92, 0.5 - clip.panX / 80)), cy: 0.36, w: 0.22, h: 0.32 } : null)
-            }
-          ],
+          projectName: override?.projectNameOverride || clip.title,
+          segments,
           aspect: exportAspect,
           resolution: "1080p",
           outputFormat: "mp4",
-          faceCropMode: clip.faceBox || clip.panX !== 0 ? "auto" : "off",
+          faceCropMode: faceVal ? "auto" : "off",
+          layoutMode: splitWave ? "split-wave" : "standard",
+          antiScrollBeats: beats,
+          loopEnd,
           voiceChainEnabled: true,
           denoiseEnabled,
           loudnessTarget: -14,
           captionStyle: karaokeStyle,
-          subtitleCues: clip.captions.length > 0
-            ? clip.captions.map(c => ({ start: c.start, end: c.end, text: c.text, speaker: c.speaker, ...(c.words ? { words: c.words } : {}) }))
-            : clip.hook.trim()
-              ? [{ start: 0, end: Math.max(2, Math.min(5, clip.end - clip.start)), text: clip.hook.trim() }]
-              : [],
+          subtitleCues: captionsToUse,
           musicAssetId: clip.musicAssetId || undefined,
           musicVolume: clip.musicVolume,
           musicDuckEnabled: duckMusicEnabled,
@@ -632,6 +712,198 @@ export function ShortsFactoryClient({
     } finally {
       setInstantExporting(false);
     }
+  }
+
+  async function handleGenerateHooks() {
+    if (!activeCandidate) return;
+    setGeneratingHooks(true);
+    setStatusMsg("DRIX AI is crafting 3 cold-open scroll-stopper hook variants…");
+    try {
+      const res = await fetch("/api/shorts/ai-lab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "hook-lab",
+          title: activeCandidate.title,
+          clipStart: activeCandidate.start,
+          clipEnd: activeCandidate.end,
+          captions: activeCandidate.captions
+        })
+      });
+      const data = await res.json() as { hooks?: HookVariant[]; error?: string };
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setHookVariants(data.hooks ?? []);
+      setStatusMsg(`Generated ${data.hooks?.length ?? 0} cold-open hook variants! Click Export Splice MP4 on any variant.`);
+    } catch (err) {
+      setStatusMsg(`Hook Lab failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setGeneratingHooks(false);
+    }
+  }
+
+  async function handleExportHookVariant(hook: HookVariant) {
+    if (!activeCandidate || !activeVideo) return;
+    const segs = buildColdOpenSegments({
+      assetId: activeVideo.id,
+      clipStart: activeCandidate.start,
+      clipEnd: activeCandidate.end,
+      hookStart: hook.sourceStart,
+      hookEnd: hook.sourceEnd,
+      title: hook.headline,
+      face: activeCandidate.faceBox ?? null
+    });
+    const teaserDur = segs[0].endSec - segs[0].startSec;
+    const shiftedCaps = [
+      { start: 0, end: Number(teaserDur.toFixed(2)), text: hook.headline },
+      ...activeCandidate.captions.map(c => ({
+        start: Number((c.start + teaserDur).toFixed(2)),
+        end: Number((c.end + teaserDur).toFixed(2)),
+        text: c.text,
+        speaker: c.speaker
+      }))
+    ];
+    await handleInstantExportShort(activeCandidate, {
+      customSegments: segs,
+      customCaptions: shiftedCaps,
+      projectNameOverride: `${activeCandidate.title} - Hook`
+    });
+  }
+
+  async function handleTranslateClip() {
+    if (!activeCandidate) return;
+    setTranslating(true);
+    setStatusMsg(`Translating hook & captions into ${selectedLang}…`);
+    try {
+      const res = await fetch("/api/shorts/ai-lab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "translate-pack",
+          language: selectedLang,
+          hook: activeCandidate.hook,
+          captions: activeCandidate.captions
+        })
+      });
+      const data = await res.json() as TranslatedPack & { error?: string };
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setTranslatedPack({
+        language: data.language,
+        hook: data.hook,
+        captions: data.captions ?? [],
+        hashtags: data.hashtags ?? []
+      });
+      setStatusMsg(`Translated into ${data.language}! Download .SRT or Export localized MP4.`);
+    } catch (err) {
+      setStatusMsg(`Translation failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  async function handlePickAiCover() {
+    if (!activeCandidate || !videoRef.current) return;
+    setPickingCover(true);
+    setStatusMsg("Sampling frames and picking the #1 viral reaction cover with Gemini Vision…");
+    const vid = videoRef.current;
+    const origTime = vid.currentTime;
+    try {
+      const frames: Array<{ timeSec: number; imageDataUrl: string }> = [];
+      const dur = Math.max(2, activeCandidate.end - activeCandidate.start);
+      for (let i = 0; i < 4; i++) {
+        const t = activeCandidate.start + (dur * (i + 0.5)) / 4;
+        await new Promise<void>(r => {
+          const to = window.setTimeout(r, 900);
+          vid.onseeked = () => { window.clearTimeout(to); r(); };
+          try { vid.currentTime = t; } catch { window.clearTimeout(to); r(); }
+        });
+        frames.push({ timeSec: t, imageDataUrl: await captureFrameDataUrl(vid) });
+      }
+      const res = await fetch("/api/shorts/ai-lab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "pick-thumbnail", title: activeCandidate.title, frames })
+      });
+      const data = await res.json() as { bestFrameIndex?: number; headline?: string; reason?: string; error?: string };
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const chosen = frames[data.bestFrameIndex ?? 0] ?? frames[0];
+      const headline = data.headline || activeCandidate.hook.split(/\s+/).slice(0, 4).join(" ").toUpperCase() || "WATCH THIS";
+
+      // Compose crisp 1080x1920 vertical cover PNG with burned headline
+      const img = new Image();
+      img.src = chosen.imageDataUrl;
+      await new Promise<void>((r, rej) => { img.onload = () => r(); img.onerror = () => rej(new Error("Frame decode failed")); });
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext("2d")!;
+      const scale = Math.max(1080 / img.width, 1920 / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      ctx.drawImage(img, (1080 - dw) / 2, (1920 - dh) / 2, dw, dh);
+      const grad = ctx.createLinearGradient(0, 1200, 0, 1920);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(1, "rgba(0,0,0,0.88)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 1200, 1080, 720);
+      ctx.fillStyle = "#ffe600";
+      ctx.font = "900 104px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.shadowColor = "rgba(0,0,0,0.9)";
+      ctx.shadowBlur = 18;
+      const words = headline.split(/\s+/);
+      const line1 = words.slice(0, 2).join(" ");
+      const line2 = words.slice(2, 5).join(" ");
+      ctx.fillText(line1, 540, line2 ? 1560 : 1650);
+      if (line2) ctx.fillText(line2, 540, 1690);
+      setCoverResult({
+        imageDataUrl: canvas.toDataURL("image/png"),
+        headline,
+        reason: data.reason || "Best expression & sharpness",
+        timeSec: chosen.timeSec
+      });
+      setStatusMsg(`Picked viral cover "${headline}"! Ready to download PNG.`);
+    } catch (err) {
+      setStatusMsg(`Cover picker failed: ${err instanceof Error ? err.message : "Error"}`);
+    } finally {
+      try { vid.currentTime = origTime; } catch { /* ignore */ }
+      setPickingCover(false);
+    }
+  }
+
+  function handleSaveSeriesPreset() {
+    const clean = presetName.trim();
+    if (!clean || !activeCandidate) return;
+    const preset: ShortsSeriesPreset = {
+      id: makeId(),
+      name: clean,
+      aspect,
+      colorPreset: activeCandidate.colorPreset,
+      karaokeStyle,
+      antiScroll,
+      splitWave,
+      loopEnd,
+      denoise: denoiseEnabled,
+      duckMusic: duckMusicEnabled,
+      captionUpper,
+      captionBg
+    };
+    setSeriesPresets(prev => [preset, ...prev]);
+    setPresetName("");
+    setStatusMsg(`Saved Series Identity Preset "${clean}".`);
+  }
+
+  function handleApplySeriesPreset(preset: ShortsSeriesPreset) {
+    setAspect(preset.aspect);
+    setKaraokeStyle(preset.karaokeStyle);
+    setAntiScroll(preset.antiScroll);
+    setSplitWave(preset.splitWave);
+    setLoopEnd(preset.loopEnd);
+    setDenoiseEnabled(preset.denoise);
+    setDuckMusicEnabled(preset.duckMusic);
+    setCaptionUpper(preset.captionUpper);
+    setCaptionBg(preset.captionBg);
+    if (activeCandidate) updateCandidate(activeCandidate.id, { colorPreset: preset.colorPreset });
+    setStatusMsg(`Applied Series Preset "${preset.name}".`);
   }
 
   async function handleExportAllApproved() {
@@ -993,13 +1265,29 @@ export function ShortsFactoryClient({
                       e.currentTarget.currentTime = activeCandidate.start;
                     }
                   }}
-                  className="h-full w-full object-cover"
+                  className={`w-full object-cover ${splitWave ? "h-[56%]" : "h-full"}`}
                   style={{
                     filter: buildVideoFilterCss(activeColorGrade),
                     transform: activeCandidate ? `translateX(${activeCandidate.panX}%) scale(${activeCandidate.zoom / 100})` : undefined,
                     transition: "transform 180ms ease-out"
                   }}
                 />
+                {splitWave && (
+                  <div className="flex h-[44%] w-full flex-col items-center justify-center border-t border-[#ed1c2b]/60 bg-[#0a0d14] px-3 text-center gap-2">
+                    <div className="flex items-end gap-1 h-12">
+                      {[30, 58, 86, 44, 96, 62, 78, 38, 90, 50, 72, 42, 84, 56, 32].map((h, i) => (
+                        <span
+                          key={i}
+                          className={`w-1.5 rounded-full bg-gradient-to-t from-[#ed1c2b] to-white ${playing ? "animate-pulse" : "opacity-60"}`}
+                          style={{ height: `${h}%`, animationDelay: `${i * 70}ms` }}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#94a3b8]">
+                      50/50 Split Retention Preview
+                    </span>
+                  </div>
+                )}
 
                 {/* TikTok / Reels / YT Shorts Safe-Zone Guide */}
                 {showSafeZones && (
@@ -1097,14 +1385,94 @@ export function ShortsFactoryClient({
           </div>
         </div>
 
-        {/* RIGHT: REFRAME, KARAOKE, BRAND & INSTANT EXPORT */}
+        {/* RIGHT: 4-TAB PRO STUDIO LAB */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
-          <div className="studio-toolbar border-b border-[#2a313f] px-3.5 py-2 text-[12px] font-semibold text-white">
-            Reframe, Karaoke &amp; Export
+          <div className="grid grid-cols-4 gap-0.5 border-b border-[#2a313f] bg-[#12161d] p-1 text-[10.5px] font-semibold">
+            {([
+              { id: "reframe", label: "Reframe" },
+              { id: "hooks", label: "Hook Lab" },
+              { id: "global", label: "Global" },
+              { id: "brand", label: "Series" }
+            ] as const).map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRightTab(tab.id)}
+                className={`h-7 rounded cursor-pointer transition-colors ${rightTab === tab.id ? "bg-[#283142] text-white" : "text-[#8a94a6] hover:text-white"}`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           <div className="max-h-[620px] space-y-3 overflow-y-auto p-3.5">
-            {activeCandidate ? (
+            {rightTab !== "reframe" ? (
+              <ShortsProLabPanel
+                mode={rightTab}
+                hookScore={hookAnalysis.score}
+                hookNotes={hookAnalysis.notes}
+                hookVariants={hookVariants}
+                generatingHooks={generatingHooks}
+                onGenerateHooks={() => void handleGenerateHooks()}
+                onPreviewTimestamp={sec => {
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = sec;
+                    setCurrentTime(sec);
+                  }
+                }}
+                onExportHookVariant={h => void handleExportHookVariant(h)}
+                antiScroll={antiScroll}
+                antiScrollBeats={antiScrollBeats}
+                onAntiScrollChange={setAntiScroll}
+                splitWave={splitWave}
+                onToggleSplitWave={setSplitWave}
+                loopEnd={loopEnd}
+                onToggleLoopEnd={setLoopEnd}
+                selectedLang={selectedLang}
+                onSelectLang={setSelectedLang}
+                translating={translating}
+                translatedPack={translatedPack}
+                onTranslateClip={() => void handleTranslateClip()}
+                onExportTranslatedMp4={() => {
+                  if (!activeCandidate || !translatedPack) return;
+                  void handleInstantExportShort(activeCandidate, {
+                    customCaptions: translatedPack.captions,
+                    projectNameOverride: `${activeCandidate.title} - ${translatedPack.language}`
+                  });
+                }}
+                onDownloadTranslatedSrt={() => {
+                  if (!translatedPack || !activeCandidate) return;
+                  const blob = new Blob([exportToSRT(translatedPack.captions)], { type: "text/plain;charset=utf-8" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${activeCandidate.title.replace(/[^\w\- ]+/g, "-")}-${translatedPack.language}.srt`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                }}
+                pickingCover={pickingCover}
+                coverResult={coverResult}
+                onPickAiCover={() => void handlePickAiCover()}
+                onDownloadCoverPng={() => {
+                  if (!coverResult || !activeCandidate) return;
+                  const a = document.createElement("a");
+                  a.href = coverResult.imageDataUrl;
+                  a.download = `${activeCandidate.title.replace(/[^\w\- ]+/g, "-")}-cover.png`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                }}
+                seriesPresets={seriesPresets}
+                presetName={presetName}
+                onPresetNameChange={setPresetName}
+                onSaveSeriesPreset={handleSaveSeriesPreset}
+                onApplySeriesPreset={handleApplySeriesPreset}
+                onDeleteSeriesPreset={id => setSeriesPresets(prev => prev.filter(p => p.id !== id))}
+                exporting={instantExporting}
+              />
+            ) : activeCandidate ? (
               <>
                 <label className="block space-y-1">
                   <span className="text-[11px] text-[#8f9ab0]">Clip Title</span>

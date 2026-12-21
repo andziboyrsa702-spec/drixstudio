@@ -20,6 +20,7 @@ import {
   buildPodcastSrt,
   formatPodcastAudioExportFilename,
   formatPodcastExportFilename,
+  resolvePodcastExportDimensions,
   type ColorMatchAdjustment,
   type PodcastCaptionStyle,
   type PodcastExportAspect,
@@ -27,6 +28,11 @@ import {
   type PodcastKaraokeCue,
   type SpeakerFaceBox
 } from "@/lib/podcast-engine";
+import {
+  buildFfmpegAntiScrollFilter,
+  buildFfmpegSplitRetentionFilter,
+  type AntiScrollBeat
+} from "@/lib/shorts-pro-engine";
 import {
   createPodcastRenderJob,
   deletePodcastRenderJob,
@@ -142,6 +148,9 @@ type RenderJobParams = {
   musicSignedUrl: string | null;
   musicVolume: number;
   musicDuckEnabled: boolean;
+  splitWaveLayout: boolean;
+  antiScrollBeats: AntiScrollBeat[];
+  loopEnd: boolean;
   saveToProject: boolean;
   assetUrlMap: Map<string, { url: string; ext: string }>;
   onProgress?: (patch: { status: "downloading" | "rendering" | "mixing"; phaseLabel: string; currentSegment: number; percent: number }) => void;
@@ -279,7 +288,7 @@ async function executePodcastRender(
     };
   }
 
-  // 3d. Audiogram visualizer MP4
+  // 3d. Audiogram visualizer MP4 OR 50/50 Dual-Screen Split Retention Stack
   let visualSourcePath = mixedPath;
   if (params.outputFormat === "audiogram") {
     params.onProgress?.({ status: "mixing", phaseLabel: "Generating animated audiogram waveform…", currentSegment: total, percent: 89 });
@@ -298,6 +307,52 @@ async function executePodcastRender(
       { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
     );
     visualSourcePath = audiogramPath;
+  } else if (params.splitWaveLayout) {
+    params.onProgress?.({ status: "mixing", phaseLabel: "Building 50/50 Dual-Screen Split Retention layout…", currentSegment: total, percent: 88 });
+    const splitPath = path.join(workDir, "split-retention.mp4");
+    const dims = resolvePodcastExportDimensions(params.aspect, params.resolution);
+    const splitFilter = buildFfmpegSplitRetentionFilter(dims.width, dims.height);
+    try {
+      await execFileAsync(
+        ffmpegPath,
+        [
+          "-y", "-hide_banner", "-loglevel", "error", "-i", mixedPath,
+          "-filter_complex", splitFilter,
+          "-map", "[vout]", "-map", "0:a:0",
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+          "-c:a", "copy", "-shortest", "-movflags", "+faststart",
+          splitPath
+        ],
+        { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 }
+      );
+      visualSourcePath = splitPath;
+    } catch {
+      visualSourcePath = mixedPath;
+    }
+  }
+
+  // 3d-2. Anti-Scroll Retention Pattern-Interrupt zooms (+ optional seamless Loop-End micro-fade)
+  if (params.outputFormat === "mp4" && (params.antiScrollBeats.length > 0 || params.loopEnd)) {
+    const dims = resolvePodcastExportDimensions(params.aspect, params.resolution);
+    const zoomVf = buildFfmpegAntiScrollFilter(params.antiScrollBeats, dims.width, dims.height);
+    if (zoomVf || params.loopEnd) {
+      params.onProgress?.({ status: "mixing", phaseLabel: "Applying Anti-Scroll pattern-interrupt cuts…", currentSegment: total, percent: 91 });
+      const fxPath = path.join(workDir, "anti-scroll.mp4");
+      const fxArgs = ["-y", "-hide_banner", "-loglevel", "error", "-i", visualSourcePath];
+      if (zoomVf) fxArgs.push("-vf", zoomVf);
+      if (params.loopEnd) {
+        const totalDur = Math.max(1, params.segments.reduce((acc, s) => acc + Math.max(0.25, s.endSec - s.startSec), 0));
+        const fadeOutStart = Math.max(0.3, totalDur - 0.18).toFixed(2);
+        fxArgs.push("-af", `afade=t=in:st=0:d=0.12,afade=t=out:st=${fadeOutStart}:d=0.18`);
+      }
+      fxArgs.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-c:a", params.loopEnd ? "aac" : "copy", "-movflags", "+faststart", fxPath);
+      try {
+        await execFileAsync(ffmpegPath, fxArgs, { maxBuffer: 8 * 1024 * 1024, timeout: 180_000 });
+        visualSourcePath = fxPath;
+      } catch {
+        // Keep base video if dynamic filter isn't supported
+      }
+    }
   }
 
   // 3e. Word-level ASS karaoke captions burn-in (fallback to SRT)
@@ -461,6 +516,19 @@ export async function POST(request: Request) {
   const musicAssetId = typeof body.musicAssetId === "string" && UUID_RE.test(body.musicAssetId) ? body.musicAssetId : "";
   const musicVolume = typeof body.musicVolume === "number" && Number.isFinite(body.musicVolume) ? Math.max(0.02, Math.min(0.8, body.musicVolume)) : 0.18;
   const musicDuckEnabled = body.musicDuckEnabled !== false;
+  const splitWaveLayout = body.layoutMode === "split-wave";
+  const loopEnd = body.loopEnd === true;
+  const rawBeats = Array.isArray(body.antiScrollBeats) ? body.antiScrollBeats : [];
+  const antiScrollBeats: AntiScrollBeat[] = rawBeats.slice(0, 14).map(b => {
+    const rec = (b ?? {}) as Record<string, unknown>;
+    return {
+      timeSec: Math.max(0.1, Number(rec.timeSec) || 0.5),
+      durationSec: Math.max(0.3, Math.min(4, Number(rec.durationSec) || 1.4)),
+      zoomFactor: Math.max(1.04, Math.min(1.25, Number(rec.zoomFactor) || 1.12)),
+      flash: rec.flash === true,
+      reason: typeof rec.reason === "string" ? rec.reason.slice(0, 40) : "Beat"
+    };
+  });
 
   const rawCues = Array.isArray(body.subtitleCues) ? body.subtitleCues : [];
   const subtitleCues: PodcastKaraokeCue[] = rawCues
@@ -535,6 +603,9 @@ export async function POST(request: Request) {
     musicSignedUrl,
     musicVolume,
     musicDuckEnabled,
+    splitWaveLayout,
+    antiScrollBeats,
+    loopEnd,
     saveToProject,
     assetUrlMap
   };
