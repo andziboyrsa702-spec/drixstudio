@@ -682,67 +682,10 @@ export function BrandStudioClient({
     <div className="mx-auto max-w-[1600px] space-y-3">
       <style>{`@media print { body { background: white !important; color: #111 !important; } .brand-no-print { display:none !important; } .brand-print { display:block !important; color:#111 !important; } }`}</style>
 
-      {/* Top Studio Header Bar */}
-      <div className="brand-no-print flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-4 py-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded border border-[#2d2d2d] bg-[#070707]">
-            <Palette className="h-4 w-4 text-[#f4f4f4]" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#f4f4f4]">
-              <span>DRIX Brand Studio</span>
-              {active && isDirty && (
-                <span className="inline-flex items-center gap-1 rounded border border-[#4a1c20] bg-[#1a0b0c] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#ed1c2b]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" /> Unsaved
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-[#7a7a7a]">
-              Design tokens, colour engineering, typography scale, asset inspection and version diffs.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {active && (
-            <>
-              <span className="rounded border border-[#242424] bg-[#070707] px-2.5 py-1.5 font-mono text-[10px] text-[#a3a3a3]">
-                v{active.version}
-              </span>
-              <button
-                type="button"
-                onClick={() => void createKit(active)}
-                className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1.5 text-[11px] text-[#d4d4d4] hover:border-[#404040] hover:text-white"
-              >
-                <Copy className="h-3 w-3" /> Duplicate
-              </button>
-              <button
-                type="button"
-                onClick={() => void saveKit()}
-                disabled={saving}
-                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-                  isDirty
-                    ? "bg-[#c91522] text-white hover:bg-[#ed1c2b]"
-                    : "border border-[#2d2d2d] bg-[#161616] text-[#f4f4f4] hover:border-[#525252]"
-                }`}
-              >
-                {saving ? "Saving…" : "Save changes"}
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => void createKit()}
-            className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#0a0a0a] px-3 py-1.5 text-[11px] font-medium text-[#f4f4f4] hover:border-[#525252]"
-          >
-            <Plus className="h-3.5 w-3.5" /> New identity
-          </button>
-        </div>
-      </div>
-
       {/* Main Workspace Grid */}
-      <div className="brand-no-print grid gap-3 xl:grid-cols-[248px_minmax(0,1fr)]">
+      <div className="brand-no-print grid items-start gap-3 xl:grid-cols-[240px_minmax(0,1fr)]">
         {/* Left Navigation & Kit Switcher */}
-        <aside className="flex flex-col rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3">
+        <aside className="flex flex-col rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3 xl:sticky xl:top-[64px]">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-[#f4f4f4]">Identities</span>
             <span className="font-mono text-[10px] text-[#6e6e6e]">{kits.length}</span>
@@ -884,15 +827,22 @@ export function BrandStudioClient({
             </div>
           ) : (
             <>
-              {/* Active Identity Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <input
-                    value={active.name}
-                    onChange={(e) => patchKit({ name: e.target.value })}
-                    className="w-full bg-transparent text-sm font-semibold text-[#f4f4f4] outline-none"
-                    aria-label="Brand identity name"
-                  />
+              {/* Unified Sticky Active Identity & Action Bar */}
+              <div className="sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#242426] bg-[#0d0d0f]/95 px-3.5 py-2.5 backdrop-blur-md">
+                <div className="min-w-[180px] flex-1">
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={active.name}
+                      onChange={(e) => patchKit({ name: e.target.value })}
+                      className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#f4f4f4] outline-none"
+                      aria-label="Brand identity name"
+                    />
+                    {isDirty && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#4a1c20] bg-[#1a0b0c] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#ed1c2b]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" /> Unsaved
+                      </span>
+                    )}
+                  </div>
                   <input
                     value={active.description}
                     onChange={(e) => patchKit({ description: e.target.value })}
@@ -900,9 +850,9 @@ export function BrandStudioClient({
                     className="mt-0.5 w-full bg-transparent text-[11px] text-[#7a7a7a] outline-none"
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded border border-[#242424] bg-[#070707] px-2 py-1 font-mono text-[10px] uppercase text-[#d4d4d4]">
-                    {brandStatusLabel(active.status)}
+                    {brandStatusLabel(active.status)} · v{active.version}
                   </span>
                   <select
                     value={active.project_id ?? ""}
@@ -910,7 +860,7 @@ export function BrandStudioClient({
                       setProjectId(e.target.value || projects[0]?.id || "");
                       patchKit({ project_id: e.target.value || null });
                     }}
-                    className="max-w-[160px] rounded border border-[#242424] bg-[#070707] px-2 py-1 text-[11px] text-[#d4d4d4] outline-none"
+                    className="max-w-[155px] rounded border border-[#242424] bg-[#070707] px-2 py-1 text-[11px] text-[#d4d4d4] outline-none [color-scheme:dark]"
                   >
                     <option value="">Personal library</option>
                     {projects.map((p) => (
@@ -921,11 +871,38 @@ export function BrandStudioClient({
                   </select>
                   <button
                     type="button"
+                    onClick={() => void createKit(active)}
+                    className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[11px] text-[#d4d4d4] hover:border-[#404040] hover:text-white"
+                    title="Duplicate identity"
+                  >
+                    <Copy className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setConfirmDeleteId(confirmDeleteId === active.id ? null : active.id)}
-                    className="rounded border border-[#242424] bg-[#070707] p-1.5 text-[#7a7a7a] hover:border-[#404040] hover:text-[#ed1c2b]"
+                    className="h-7 rounded border border-[#242424] bg-[#070707] px-2 text-[#7a7a7a] hover:border-[#404040] hover:text-[#ed1c2b]"
                     title="Delete identity"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void saveKit()}
+                    disabled={saving}
+                    className={`inline-flex h-7 items-center gap-1 rounded px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                      isDirty
+                        ? "bg-[#c91522] text-white hover:bg-[#ed1c2b]"
+                        : "border border-[#2d2d2d] bg-[#161616] text-[#f4f4f4] hover:border-[#525252]"
+                    }`}
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void createKit()}
+                    className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#0a0a0a] px-2.5 text-[11px] font-medium text-[#f4f4f4] hover:border-[#525252]"
+                  >
+                    <Plus className="h-3 w-3" /> New
                   </button>
                 </div>
               </div>

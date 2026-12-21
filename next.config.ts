@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   compress: true,
   productionBrowserSourceMaps: false,
   reactStrictMode: true,
+  devIndicators: false,
   experimental: {
     optimizePackageImports: ["lucide-react"],
     middlewareClientMaxBodySize: "30mb"

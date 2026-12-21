@@ -201,7 +201,7 @@ export function BrandLogoVault({
           <select
             value={uploadRole}
             onChange={(e) => setUploadRole(e.target.value as Exclude<BrandAssetRole, "all">)}
-            className="h-8 rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#d4d4d4] outline-none"
+            className="h-8 rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#d4d4d4] outline-none [color-scheme:dark]"
           >
             {ROLE_TABS.filter((t) => t.id !== "all").map((t) => (
               <option key={t.id} value={t.id}>
@@ -259,11 +259,11 @@ export function BrandLogoVault({
         </div>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_316px]">
         {/* Asset Grid */}
         <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3">
           {visibleLogos.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-14 text-center">
+            <div className="flex flex-col items-center justify-center py-12 text-center">
               <ImageIcon className="h-7 w-7 text-[#404040]" />
               <div className="mt-2 text-xs text-[#a3a3a3]">No matching assets in this view.</div>
               <p className="mt-1 text-[11px] text-[#6e6e6e]">Upload a PNG/WebP logo above or clear your role filter.</p>
@@ -283,7 +283,7 @@ export function BrandLogoVault({
                       isSelected ? "border-[#737373] bg-[#161616]" : "border-[#1d1d1d] bg-[#070707] hover:border-[#303030]"
                     }`}
                   >
-                    <div className="checkerboard flex h-28 items-center justify-center p-3">
+                    <div className="checkerboard flex h-32 items-center justify-center p-3">
                       {asset.signedUrl && (
                         <img
                           src={asset.signedUrl}
@@ -303,48 +303,66 @@ export function BrandLogoVault({
                         />
                       )}
                     </div>
-                    <div className="border-t border-[#1d1d1d] p-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[11px] font-medium text-[#f4f4f4]">{asset.original_filename}</span>
-                        <span className="shrink-0 rounded border border-[#242424] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#8a8a8a]">
+                    <div className="border-t border-[#1d1d1d] p-2.5">
+                      <div className="truncate text-[11px] font-medium text-[#f4f4f4]">{asset.original_filename}</div>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <span className="font-mono text-[9px] text-[#6e6e6e]">
+                          {dims ? `${dims.w}×${dims.h}` : asset.projectName} · {formatBytes(asset.size_bytes ?? 0)}
+                        </span>
+                        <span className="shrink-0 rounded border border-[#242424] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[#8a8a8a]">
                           {role}
                         </span>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between font-mono text-[9px] text-[#6e6e6e]">
-                        <span>{dims ? `${dims.w}×${dims.h}` : asset.projectName}</span>
-                        <span>{formatBytes(asset.size_bytes ?? 0)}</span>
                       </div>
                     </div>
                   </button>
                 );
               })}
+              {visibleLogos.length < 3 && (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploading || !hasProject}
+                  className="flex min-h-[188px] flex-col items-center justify-center gap-1.5 rounded border border-dashed border-[#242424] bg-[#070707] p-4 text-center transition-colors hover:border-[#404040] disabled:opacity-40"
+                >
+                  <Upload className="h-4 w-4 text-[#6e6e6e]" />
+                  <span className="text-[11px] font-medium text-[#a3a3a3]">Add logo or mark</span>
+                  <span className="font-mono text-[9px] text-[#525252]">Transparent PNG / WebP</span>
+                </button>
+              )}
             </div>
           )}
         </section>
 
         {/* Inspector Sidebar */}
-        <aside className="space-y-3">
+        <aside className="space-y-2.5">
           {selected && (
-            <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3.5">
-              <div className="text-xs font-semibold text-[#f4f4f4]">Asset Inspector</div>
-              <div className="mt-1 truncate text-[11px] text-[#a3a3a3]">{selected.original_filename}</div>
+            <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#f4f4f4]">Asset Inspector</span>
+                {readiness && (
+                  <span className="rounded border border-[#242424] bg-[#070707] px-1.5 py-0.5 font-mono text-[9px] text-[#d4d4d4]">
+                    {readiness.score}% ready
+                  </span>
+                )}
+              </div>
+              <div className="mt-0.5 truncate font-mono text-[10px] text-[#8a8a8a]">{selected.original_filename}</div>
               <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[10px]">
-                <div className="rounded border border-[#1d1d1d] bg-[#070707] p-2">
-                  <div className="text-[9px] uppercase text-[#6e6e6e]">Dimensions</div>
-                  <div className="mt-0.5 text-[#f4f4f4]">{selectedDims ? `${selectedDims.w}×${selectedDims.h}` : "Loading…"}</div>
+                <div className="rounded border border-[#1d1d1d] bg-[#070707] px-2 py-1.5">
+                  <div className="text-[8px] uppercase text-[#6e6e6e]">Dimensions</div>
+                  <div className="text-[#f4f4f4]">{selectedDims ? `${selectedDims.w}×${selectedDims.h}` : "Loading…"}</div>
                 </div>
-                <div className="rounded border border-[#1d1d1d] bg-[#070707] p-2">
-                  <div className="text-[9px] uppercase text-[#6e6e6e]">Ratio</div>
-                  <div className="mt-0.5 text-[#f4f4f4]">{readiness?.aspectRatioLabel ?? "—"}</div>
+                <div className="rounded border border-[#1d1d1d] bg-[#070707] px-2 py-1.5">
+                  <div className="text-[8px] uppercase text-[#6e6e6e]">Ratio</div>
+                  <div className="text-[#f4f4f4]">{readiness?.aspectRatioLabel ?? "—"}</div>
                 </div>
               </div>
 
-              <label className="mt-3 block text-[10px] text-[#8a8a8a]">
+              <label className="mt-2.5 block text-[10px] text-[#8a8a8a]">
                 Asset role tag
                 <select
                   value={String(selected.metadata?.asset_role ?? "logo")}
                   onChange={(e) => void onUpdateAssetRole(selected.id, e.target.value as Exclude<BrandAssetRole, "all">)}
-                  className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#f4f4f4] outline-none"
+                  className="mt-1 h-7 w-full rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#f4f4f4] outline-none [color-scheme:dark]"
                 >
                   {ROLE_TABS.filter((t) => t.id !== "all").map((t) => (
                     <option key={t.id} value={t.id}>
@@ -354,9 +372,9 @@ export function BrandLogoVault({
                 </select>
               </label>
 
-              <div className="mt-3">
+              <div className="mt-2.5">
                 <div className="text-[10px] text-[#8a8a8a]">Assign to Logo Variant slot</div>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <div className="mt-1 grid grid-cols-2 gap-1">
                   {logoVariants.map((variant, vIdx) => {
                     const bound = variant.assetId === selected.id;
                     return (
@@ -364,7 +382,7 @@ export function BrandLogoVault({
                         key={`${vIdx}-${variant.name}`}
                         type="button"
                         onClick={() => onBindVariant(vIdx, selected.id)}
-                        className={`rounded border px-2 py-1.5 text-[10px] ${
+                        className={`rounded border px-2 py-1 text-[10px] ${
                           bound
                             ? "border-[#525252] bg-[#202020] font-medium text-[#f4f4f4]"
                             : "border-[#242424] bg-[#070707] text-[#a3a3a3] hover:border-[#404040] hover:text-white"
@@ -377,13 +395,13 @@ export function BrandLogoVault({
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex gap-1.5">
                 {selected.signedUrl && (
                   <>
                     <button
                       type="button"
                       onClick={() => onCopy(selected.signedUrl as string, "Signed URL")}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#242424] bg-[#070707] px-2 py-1.5 text-[10px] text-[#d4d4d4] hover:border-[#404040]"
+                      className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#242424] bg-[#070707] px-2 text-[10px] text-[#d4d4d4] hover:border-[#404040]"
                     >
                       {copyState === selected.signedUrl ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                       Copy URL
@@ -393,7 +411,7 @@ export function BrandLogoVault({
                       download={selected.original_filename}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded border border-[#242424] bg-[#070707] px-2 py-1.5 text-[10px] text-[#d4d4d4] hover:border-[#404040]"
+                      className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#242424] bg-[#070707] px-2 text-[10px] text-[#d4d4d4] hover:border-[#404040]"
                     >
                       <Download className="h-3 w-3" /> Open
                     </a>
@@ -405,29 +423,28 @@ export function BrandLogoVault({
                 type="button"
                 onClick={() => void extractColorsFromAsset(selected)}
                 disabled={extracting || !selected.signedUrl}
-                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-2 text-[11px] font-medium text-[#f4f4f4] hover:border-[#525252] disabled:opacity-40"
+                className="mt-1.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[10.5px] font-medium text-[#f4f4f4] hover:border-[#525252] disabled:opacity-40"
               >
-                <Pipette className="h-3.5 w-3.5" />
+                <Pipette className="h-3 w-3" />
                 {extracting ? "Sampling pixels…" : "Extract palette from logo"}
               </button>
 
               {readiness && (
-                <div className="mt-3 border-t border-[#1d1d1d] pt-3">
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="inline-flex items-center gap-1 font-medium text-[#d4d4d4]">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Broadcast Readiness
+                <div className="mt-2.5 border-t border-[#1d1d1d] pt-2.5">
+                  <div className="flex items-center justify-between text-[10px] font-medium text-[#d4d4d4]">
+                    <span className="inline-flex items-center gap-1">
+                      <ShieldCheck className="h-3 w-3" /> Broadcast Readiness
                     </span>
-                    <span className="font-mono text-[#f4f4f4]">{readiness.score}%</span>
                   </div>
-                  <ul className="mt-2 space-y-1.5">
+                  <ul className="mt-1.5 grid gap-1">
                     {readiness.checks.map((chk) => (
-                      <li key={chk.label} className="text-[10px]">
+                      <li key={chk.label} className="rounded border border-[#1a1a1a] bg-[#070707] px-2 py-1 text-[9.5px]">
                         <div className="flex items-center justify-between gap-2">
-                          <span className={chk.pass ? "text-[#d4d4d4]" : "text-[#8a8a8a]"}>
+                          <span className={chk.pass ? "text-[#d4d4d4]" : "text-[#a3a3a3]"}>
                             {chk.pass ? "✓" : "○"} {chk.label}
                           </span>
                         </div>
-                        <div className="pl-3.5 font-mono text-[9px] text-[#6e6e6e]">{chk.detail}</div>
+                        <div className="pl-3 font-mono text-[8.5px] text-[#6e6e6e]">{chk.detail}</div>
                       </li>
                     ))}
                   </ul>

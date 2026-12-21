@@ -173,9 +173,9 @@ export function StudioShell({
   };
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col border-r border-[#282e38] bg-[#101216]">
+    <div className="flex h-full flex-col border-r border-[#1d1d1d] bg-[#070708]">
       <div
-        className={`flex h-13 items-center border-b border-[#20242b] ${
+        className={`flex h-13 items-center border-b border-[#1d1d1d] ${
           isCompact ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
@@ -260,7 +260,7 @@ export function StudioShell({
         ))}
       </div>
 
-      <div className="border-t border-[#20242b] bg-[#111318] p-2.5">
+      <div className="border-t border-[#1d1d1d] bg-[#0a0a0b] p-2.5">
         <div
           className={`flex items-center rounded-[5px] ${
             isCompact ? "justify-center py-1" : "gap-2.5 px-2 py-1.5"
@@ -269,7 +269,7 @@ export function StudioShell({
           <Link
             href="/settings"
             title={`${displayName || "Producer"} · Account Settings`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#3b414b] bg-[#252a32] text-[11px] font-semibold text-[#e2e8f0] hover:border-[#ed1c2b]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#2d2d2d] bg-[#161618] text-[11px] font-semibold text-[#f4f4f4] hover:border-[#ed1c2b]"
           >
             {initials || "D"}
           </Link>
@@ -299,7 +299,7 @@ export function StudioShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#090a0d] text-[#eef1f6]">
+    <div className="flex min-h-screen bg-[#000000] text-[#f4f4f4]">
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <aside
@@ -326,7 +326,7 @@ export function StudioShell({
           collapsed ? "lg:pl-[58px]" : "lg:pl-[228px]"
         }`}
       >
-        <header className="studio-toolbar sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-[#282e38] px-5 sm:px-7">
+        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-[#1d1d1d] bg-[#09090a]/95 px-5 backdrop-blur-md sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -368,7 +368,7 @@ export function StudioShell({
         <main className="flex-1 px-4 py-4 sm:px-5 sm:py-5">{children}</main>
 
         {/* Pro-App Persistent Bottom Status Bar */}
-        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#20242b] bg-[#161920] px-5 text-[11px] text-[#778296] sm:px-7">
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#1d1d1d] bg-[#09090a] px-5 text-[11px] text-[#7a7a7a] sm:px-7">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#9aa5b8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
