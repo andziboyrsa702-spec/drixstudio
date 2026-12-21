@@ -350,6 +350,8 @@ export function GraphicsTemplateDesigner({
   const [search, setSearch] = useState("");
   const [backdrop, setBackdrop] = useState<CanvasBackdropMode>("stage");
   const [safeGuides, setSafeGuides] = useState(false);
+  const [showRulers, setShowRulers] = useState(true);
+  const [showSwissGrid, setShowSwissGrid] = useState(false);
   const [previewActive, setPreviewActive] = useState(true);
   const [animNonce, setAnimNonce] = useState(() => Date.now());
   const [autoSyncLive, setAutoSyncLive] = useState(false);
@@ -1539,9 +1541,9 @@ export function GraphicsTemplateDesigner({
         {/* Center: Live Interactive 60fps Broadcast Stage */}
         <section className="flex min-w-0 flex-col space-y-2.5">
           {/* Stage Controls Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#262b34] bg-[#14171d] px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[10.5px] font-medium text-[#8a94a4]">Backdrop:</span>
+              <span className="mr-1 text-[10.5px] font-medium text-[#7a7a7a]">Backdrop:</span>
               {(
                 [
                   ["stage", "Live Cam"],
@@ -1556,14 +1558,14 @@ export function GraphicsTemplateDesigner({
                   onClick={() => setBackdrop(mode)}
                   className={`rounded px-2 py-1 text-[10.5px] font-medium cursor-pointer ${
                     backdrop === mode
-                      ? "bg-[#2a3140] text-white"
-                      : "text-[#8b95a5] hover:bg-[#1d222c] hover:text-white"
+                      ? "bg-[#222225] text-white"
+                      : "text-[#8a8a8a] hover:bg-[#18181b] hover:text-white"
                   }`}
                 >
                   {label}
                 </button>
               ))}
-              <div className="mx-1 h-4 w-px bg-[#2c3340]" />
+              <div className="mx-1 h-4 w-px bg-[#26262a]" />
               {(["16:9", "9:16", "4:5", "1:1"] as LiveGraphicAspectRatio[]).map(ratio => (
                 <button
                   key={ratio}
@@ -1572,7 +1574,7 @@ export function GraphicsTemplateDesigner({
                   className={`rounded px-1.5 py-1 font-mono text-[10px] font-semibold cursor-pointer ${
                     (design.aspectRatio ?? "16:9") === ratio
                       ? "bg-[#c91522] text-white"
-                      : "text-[#8b95a5] hover:bg-[#1d222c] hover:text-white"
+                      : "text-[#8a8a8a] hover:bg-[#18181b] hover:text-white"
                   }`}
                 >
                   {ratio}
@@ -1581,13 +1583,35 @@ export function GraphicsTemplateDesigner({
               <button
                 type="button"
                 onClick={() => setSafeGuides(v => !v)}
-                className={`ml-1 rounded border px-2 py-1 text-[10.5px] font-medium cursor-pointer ${
+                className={`ml-1 rounded border px-2 py-1 font-mono text-[10px] cursor-pointer ${
                   safeGuides
-                    ? "border-[#3b9bff] bg-[#142942] text-[#8bc2ff]"
-                    : "border-[#2f3644] text-[#8b95a5] hover:text-white"
+                    ? "border-[#525252] bg-[#202022] text-white"
+                    : "border-[#242428] text-[#8a8a8a] hover:text-white"
                 }`}
               >
                 Safe Guides
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRulers(v => !v)}
+                className={`rounded border px-2 py-1 font-mono text-[10px] cursor-pointer ${
+                  showRulers
+                    ? "border-[#525252] bg-[#202022] text-white"
+                    : "border-[#242428] text-[#8a8a8a] hover:text-white"
+                }`}
+              >
+                Rulers
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSwissGrid(v => !v)}
+                className={`rounded border px-2 py-1 font-mono text-[10px] cursor-pointer ${
+                  showSwissGrid
+                    ? "border-[#525252] bg-[#202022] text-white"
+                    : "border-[#242428] text-[#8a8a8a] hover:text-white"
+                }`}
+              >
+                12-Col
               </button>
             </div>
 
@@ -1627,42 +1651,80 @@ export function GraphicsTemplateDesigner({
             </div>
           </div>
 
-          {/* Adaptive Aspect-Ratio Live Interactive Canvas Container */}
-          <div className="flex items-center justify-center rounded-lg border border-[#242a35] bg-[#07090d] p-2">
-            <div
-              ref={stageRef}
-              onPointerDown={() => {
-                setSelectedLayerId(null);
-                setEditingLayerId(null);
-              }}
-              style={{ aspectRatio: `${stageDims.width} / ${stageDims.height}` }}
-              className={`relative w-full overflow-hidden rounded-md border border-[#323a49] bg-[#080a0e] shadow-2xl select-none ${
-                design.aspectRatio === "9:16"
-                  ? "max-w-[360px]"
-                  : design.aspectRatio === "4:5"
-                    ? "max-w-[500px]"
-                    : design.aspectRatio === "1:1"
-                      ? "max-w-[600px]"
-                      : ""
-              }`}
-            >
-              <LiveGraphicCanvas
-                template={design}
-                animated
-                active={previewActive}
-                changedAt={animNonce}
-                backdrop={backdrop}
-                safeGuides={safeGuides}
-                width={stageDims.width}
-                height={stageDims.height}
-              />
+          {/* Adaptive Aspect-Ratio Live Interactive Canvas Container with Adobe Pasteboard & Rulers */}
+          <div className="overflow-hidden rounded-lg border border-[#1d1d1d] bg-[#121214]">
+            {showRulers && (
+              <div className="flex h-4 items-end border-b border-[#242426] bg-[#1a1a1c] pl-4 font-mono text-[8px] text-[#6e6e6e] select-none">
+                <div className="relative flex-1 h-full overflow-hidden">
+                  {[0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800].map(px => (
+                    <div
+                      key={`rx-${px}`}
+                      className="absolute bottom-0 h-full border-l border-[#38383c] pl-0.5 leading-none pt-0.5"
+                      style={{ left: `${(px / stageDims.width) * 100}%` }}
+                    >
+                      {px}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex">
+              {showRulers && (
+                <div className="relative w-4 shrink-0 border-r border-[#242426] bg-[#1a1a1c] font-mono text-[7px] text-[#6e6e6e] select-none">
+                  {[0, 200, 400, 600, 800, 1000].map(px => (
+                    <div
+                      key={`ry-${px}`}
+                      className="absolute left-0 w-full border-t border-[#38383c] pt-0.5"
+                      style={{ top: `${Math.min(96, (px / stageDims.height) * 100)}%` }}
+                    >
+                      <span className="[writing-mode:vertical-rl]">{px}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-1 items-center justify-center bg-[radial-gradient(#1f1f22_1px,transparent_1px)] [background-size:20px_20px] p-3">
+                <div
+                  ref={stageRef}
+                  onPointerDown={() => {
+                    setSelectedLayerId(null);
+                    setEditingLayerId(null);
+                  }}
+                  style={{ aspectRatio: `${stageDims.width} / ${stageDims.height}` }}
+                  className={`relative w-full overflow-hidden rounded-[2px] border border-[#303034] bg-[#08080a] shadow-[0_24px_70px_rgba(0,0,0,0.8)] select-none ${
+                    design.aspectRatio === "9:16"
+                      ? "max-w-[360px]"
+                      : design.aspectRatio === "4:5"
+                        ? "max-w-[500px]"
+                        : design.aspectRatio === "1:1"
+                          ? "max-w-[600px]"
+                          : ""
+                  }`}
+                >
+                  <LiveGraphicCanvas
+                    template={design}
+                    animated
+                    active={previewActive}
+                    changedAt={animNonce}
+                    backdrop={backdrop}
+                    safeGuides={safeGuides}
+                    width={stageDims.width}
+                    height={stageDims.height}
+                  />
+
+                  {showSwissGrid && (
+                    <div className="pointer-events-none absolute inset-0 z-20 grid grid-cols-12 gap-2 px-4">
+                      {Array.from({ length: 12 }, (_, idx) => (
+                        <div key={idx} className="h-full border-x border-[#ed1c2b]/20 bg-[#ed1c2b]/[0.025]" />
+                      ))}
+                    </div>
+                  )}
 
             {/* Magnetic Center Guides */}
             {snapGuideX && (
-              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-px -translate-x-1/2 bg-[#2d8cff]" />
+              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-px -translate-x-1/2 bg-[#ed1c2b]" />
             )}
             {snapGuideY && (
-              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#2d8cff]" />
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#ed1c2b]" />
             )}
 
             {/* Direct Manipulation Handles & Double-Click Inline Editing for Custom Canvas Layers */}
@@ -1753,11 +1815,13 @@ export function GraphicsTemplateDesigner({
                 </div>
               );
             })}
+                </div>
+              </div>
             </div>
           </div>
 
           {/* Live Telemetry & Quick Controls Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#262b34] bg-[#14171d] px-3 py-2 text-[11px] text-[#8d97a7]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2 text-[11px] text-[#8a8a8a]">
             <span className="truncate">{status}</span>
             <span className="font-mono text-[10px] text-[#757f8f]">
               {stageDims.width} × {stageDims.height} ({design.aspectRatio ?? "16:9"}) · 60fps Engine · {layers.length} custom layer{layers.length === 1 ? "" : "s"}

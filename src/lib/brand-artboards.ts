@@ -112,6 +112,7 @@ export const CURATED_FONT_PAIRINGS: CuratedFontPairing[] = [
 
 export type BrandArtboardId =
   | "identity-sheet"
+  | "book-spread"
   | "logo-blueprint"
   | "business-card"
   | "broadcast-thumb"
@@ -135,7 +136,15 @@ export const BRAND_ARTBOARD_SPECS: BrandArtboardSpec[] = [
     formatLabel: "16:9 · 1920×1080",
     exportWidth: 1920,
     exportHeight: 1080,
-    desc: "Swiss grid system board with colours, ratios and typography."
+    desc: "Swiss split editorial board with photography, ratios & display type."
+  },
+  {
+    id: "book-spread",
+    label: "Brand Book Spread",
+    formatLabel: "A4×2 · 1920×1080",
+    exportWidth: 1920,
+    exportHeight: 1080,
+    desc: "InDesign double-page editorial spread with spine crease & spec sheet."
   },
   {
     id: "logo-blueprint",
@@ -143,47 +152,47 @@ export const BRAND_ARTBOARD_SPECS: BrandArtboardSpec[] = [
     formatLabel: "16:9 · 1920×1080",
     exportWidth: 1920,
     exportHeight: 1080,
-    desc: "Illustrator clear-space grid, min sizes and visual DO / DON'T rules."
+    desc: "Illustrator golden-ratio guides, clear-space callouts & DO / DON'T matrix."
   },
   {
     id: "business-card",
     label: "Business Card",
-    formatLabel: "90×55mm · 1050×600",
+    formatLabel: "90×55mm · 300 DPI",
     exportWidth: 1920,
     exportHeight: 1080,
-    desc: "Double-sided print collateral with crop and bleed registration."
+    desc: "Matte/ivory/foil dual-sided print mockup with perspective & bleed ticks."
   },
   {
     id: "broadcast-thumb",
-    label: "Broadcast Thumb",
+    label: "Broadcast Frame",
     formatLabel: "16:9 · 1280×720",
     exportWidth: 1280,
     exportHeight: 720,
-    desc: "High-contrast stream & YouTube episode keyframe."
+    desc: "On-air keyframe with studio photography, vignette & lower-third."
   },
   {
     id: "podcast-cover",
-    label: "Podcast Cover",
+    label: "Vinyl & Cover",
     formatLabel: "1:1 · 1400×1400",
     exportWidth: 1400,
     exportHeight: 1400,
-    desc: "Square show artwork with signal geometry and host metadata."
+    desc: "Editorial square cover sleeve with protruding matte vinyl disc."
   },
   {
     id: "editorial-poster",
-    label: "Launch Poster",
+    label: "Gallery Poster",
     formatLabel: "4:5 · 1080×1350",
     exportWidth: 1080,
     exportHeight: 1350,
-    desc: "Vertical Swiss-grid campaign poster with display masthead."
+    desc: "Kinfolk/Vogue arched photo frame poster with Swiss typographic footer."
   },
   {
     id: "mobile-splash",
-    label: "Mobile Splash",
+    label: "Mobile & Icon",
     formatLabel: "9:16 · 1080×1920",
     exportWidth: 1080,
     exportHeight: 1920,
-    desc: "Phone splash screen & rounded app icon mark preview."
+    desc: "Titanium phone frame splash screen plus adaptive dark/light app icons."
   }
 ];
 
@@ -316,6 +325,28 @@ export function buildBrandArtboardSvg(
       <rect x="${W - 316}" y="96" width="220" height="220" rx="8" fill="${accent}" />
       <text x="${W - 206}" y="232" text-anchor="middle" fill="${text}" font-family="${headFont},sans-serif" font-size="92" font-weight="800">${monogram}</text>
       ${swatchSvg}`;
+  } else if (artboardId === "book-spread") {
+    const swatches = i.palette.slice(0, 5);
+    const swHtml = swatches
+      .map((s, idx) => `<rect x="${1040 + idx * 144}" y="580" width="128" height="168" fill="${normalizeHex(s.hex)}" stroke="rgba(0,0,0,0.12)" stroke-width="1.5" /><text x="${1040 + idx * 144}" y="776" fill="#18181b" font-family="${bodyFont},sans-serif" font-size="16" font-weight="600">${escapeAttr(s.name)}</text><text x="${1040 + idx * 144}" y="800" fill="#52525b" font-family="${capFont},monospace" font-size="13">${normalizeHex(s.hex)}</text>`)
+      .join("");
+    body += `
+      <rect width="${W}" height="${H}" fill="#171719" />
+      <rect x="110" y="96" width="850" height="888" fill="${surface}" />
+      <rect x="960" y="96" width="850" height="888" fill="#f5f3ef" />
+      <rect x="954" y="96" width="12" height="888" fill="rgba(0,0,0,0.28)" />
+      <rect x="110" y="96" width="850" height="12" fill="${accent}" />
+      <text x="176" y="182" fill="${accent}" font-family="${capFont},monospace" font-size="17" letter-spacing="4">02 · MANIFESTO</text>
+      <text x="176" y="340" fill="${text}" font-family="${headFont},sans-serif" font-size="82" font-weight="700">${brandName}</text>
+      <text x="176" y="418" fill="${primary}" fill-opacity="0.78" font-family="${bodyFont},sans-serif" font-size="26">${desc}</text>
+      <text x="176" y="914" fill="${primary}" fill-opacity="0.55" font-family="${capFont},monospace" font-size="16">BRAND MANUAL · V${kit.version}</text>
+      <text x="1040" y="182" fill="#52525b" font-family="${capFont},monospace" font-size="17" letter-spacing="4">03 · VISUAL SPECIFICATION</text>
+      <text x="1040" y="294" fill="#111113" font-family="${headFont},sans-serif" font-size="60" font-weight="700">Aa Bb Cc 0123456789</text>
+      <line x1="1040" y1="340" x2="1736" y2="340" stroke="rgba(0,0,0,0.16)" stroke-width="1.5" />
+      <text x="1040" y="396" fill="#27272a" font-family="${bodyFont},sans-serif" font-size="22">Heading: ${headFont} · Body: ${bodyFont}</text>
+      <text x="1040" y="432" fill="#52525b" font-family="${capFont},monospace" font-size="16">Caption: ${capFont} · Weights: ${escapeAttr(i.typography.weights)}</text>
+      ${swHtml}
+      <text x="1736" y="914" text-anchor="end" fill="#52525b" font-family="${capFont},monospace" font-size="16">PAGE 03</text>`;
   } else if (artboardId === "logo-blueprint") {
     const cx = W / 2;
     const cy = H / 2 - 40;

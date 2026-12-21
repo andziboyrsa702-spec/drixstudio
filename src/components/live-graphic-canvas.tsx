@@ -41,29 +41,23 @@ function drawBackdrop(
   }
 
   if (mode === "stage") {
-    // Rich simulated studio camera backdrop (warm key light + cool fill light + soft stage horizon)
+    // Neutral cinema tungsten/obsidian stage backdrop (Adobe/DaVinci grade — zero neon tint)
     const bg = ctx.createLinearGradient(0, 0, width, height);
-    bg.addColorStop(0, "#1c2330");
-    bg.addColorStop(0.52, "#111620");
-    bg.addColorStop(1, "#080b10");
+    bg.addColorStop(0, "#19191b");
+    bg.addColorStop(0.54, "#101012");
+    bg.addColorStop(1, "#060607");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
-    const keyLight = ctx.createRadialGradient(width * 0.24, height * 0.24, 10, width * 0.24, height * 0.24, width * 0.48);
-    keyLight.addColorStop(0, "rgba(255, 200, 145, 0.18)");
-    keyLight.addColorStop(1, "rgba(255, 200, 145, 0)");
+    const keyLight = ctx.createRadialGradient(width * 0.25, height * 0.22, 10, width * 0.25, height * 0.22, width * 0.52);
+    keyLight.addColorStop(0, "rgba(255, 255, 255, 0.08)");
+    keyLight.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = keyLight;
     ctx.fillRect(0, 0, width, height);
 
-    const rimLight = ctx.createRadialGradient(width * 0.78, height * 0.26, 10, width * 0.78, height * 0.26, width * 0.46);
-    rimLight.addColorStop(0, "rgba(86, 156, 255, 0.18)");
-    rimLight.addColorStop(1, "rgba(86, 156, 255, 0)");
-    ctx.fillStyle = rimLight;
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.strokeStyle = "rgba(255,255,255,0.035)";
+    ctx.strokeStyle = "rgba(255,255,255,0.03)";
     ctx.lineWidth = 1;
-    const step = Math.max(24, Math.round(width / 20));
+    const step = Math.max(24, Math.round(width / 24));
     for (let x = 0; x < width; x += step) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -74,13 +68,13 @@ function drawBackdrop(
   }
 
   const grad = ctx.createLinearGradient(0, 0, width, height);
-  grad.addColorStop(0, "#131720");
-  grad.addColorStop(1, "#080a0e");
+  grad.addColorStop(0, "#141416");
+  grad.addColorStop(1, "#070708");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
   const halo = ctx.createRadialGradient(width * 0.82, height * 0.18, 4, width * 0.82, height * 0.18, width * 0.42);
-  halo.addColorStop(0, `${accent}28`);
+  halo.addColorStop(0, `${accent}18`);
   halo.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = halo;
   ctx.fillRect(0, 0, width, height);
@@ -149,11 +143,11 @@ export function LiveGraphicCanvas({
 
       if (safeGuides) {
         ctx.save();
-        ctx.strokeStyle = "rgba(59,155,255,0.45)";
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([8, 5]);
+        ctx.strokeStyle = "rgba(255,255,255,0.44)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([6, 4]);
         ctx.strokeRect(targetW * 0.05, targetH * 0.05, targetW * 0.9, targetH * 0.9);
-        ctx.strokeStyle = "rgba(255,255,255,0.28)";
+        ctx.strokeStyle = "rgba(255,255,255,0.22)";
         ctx.strokeRect(targetW * 0.1, targetH * 0.1, targetW * 0.8, targetH * 0.8);
         ctx.restore();
       }
