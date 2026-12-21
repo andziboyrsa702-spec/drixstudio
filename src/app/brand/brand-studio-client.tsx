@@ -11,9 +11,11 @@ import {
   ChevronRight,
   Copy,
   FileImage,
+  Grid3X3,
   History,
   Image as ImageIcon,
   Layers3,
+  LayoutGrid,
   Palette,
   Plus,
   Radio,
@@ -24,7 +26,6 @@ import {
   Type
 } from "lucide-react";
 import {
-  BRAND_FONT_OPTIONS,
   brandStatusLabel,
   buildTypeScale,
   computeBrandHealthScore,
@@ -42,15 +43,22 @@ import {
   type BrandStatus,
   type BrandVersion
 } from "@/lib/brand-engine";
+import { CURATED_FONT_PAIRINGS } from "@/lib/brand-artboards";
+import { ensureDRIXFontLoaded } from "@/lib/drix-fonts-textures";
+import { DrixFontPicker } from "@/components/drix-font-picker";
+import { BrandArtboardStudio } from "@/components/brand/brand-artboard-studio";
 import { BrandColorLab } from "@/components/brand/brand-color-lab";
 import { BrandExportCenter } from "@/components/brand/brand-export-center";
 import { BrandLogoVault } from "@/components/brand/brand-logo-vault";
+import { BrandPatternStudio } from "@/components/brand/brand-pattern-studio";
 
 const SECTIONS = [
   ["overview", "Overview", Palette],
+  ["artboards", "Artboards & mockups", LayoutGrid],
   ["identity", "Identity builder", Layers3],
   ["logos", "Logo vault", ImageIcon],
   ["colours", "Colour studio", Palette],
+  ["patterns", "Patterns & grids", Grid3X3],
   ["type", "Typography", Type],
   ["broadcast", "Broadcast monitor", Radio],
   ["templates", "Templates vault", FileImage],
@@ -946,10 +954,10 @@ export function BrandStudioClient({
                         <h3 className="text-xs font-semibold text-[#f4f4f4]">Identity Snapshot</h3>
                         <button
                           type="button"
-                          onClick={() => setSection("colours")}
+                          onClick={() => setSection("artboards")}
                           className="text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]"
                         >
-                          Edit tokens ↗
+                          Open artboards ↗
                         </button>
                       </div>
                       <div className="mt-3 flex gap-2">
@@ -1007,6 +1015,15 @@ export function BrandStudioClient({
                     </section>
                   </div>
                 </div>
+              )}
+
+              {/* ARTBOARDS & MOCKUPS */}
+              {section === "artboards" && (
+                <BrandArtboardStudio
+                  kit={active}
+                  activeLogo={activeLogo}
+                  onStatus={setStatusMessage}
+                />
               )}
 
               {/* IDENTITY BUILDER */}
@@ -1175,121 +1192,187 @@ export function BrandStudioClient({
                 />
               )}
 
+              {/* PATTERNS & GRIDS */}
+              {section === "patterns" && (
+                <BrandPatternStudio
+                  kit={active}
+                  onCopy={copy}
+                  copyState={copyState}
+                />
+              )}
+
               {/* TYPOGRAPHY LAB */}
               {section === "type" && (
-                <div className="grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
-                  <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                    <h3 className="text-xs font-semibold text-[#f4f4f4]">Type System & Scale</h3>
-                    {(["heading", "body", "caption"] as const).map((role) => (
-                      <label key={role} className="block text-[10px] capitalize text-[#8a8a8a]">
-                        {role} typeface
-                        <select
-                          value={i.typography[role]}
-                          onChange={(e) =>
-                            patchIdentity({
-                              typography: { ...i.typography, [role]: e.target.value },
-                              ...(role === "heading" ? { fontFamily: resolveFontStack(e.target.value) } : {})
-                            })
-                          }
-                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#f4f4f4] outline-none"
-                        >
-                          {BRAND_FONT_OPTIONS.map((opt) => (
-                            <option key={opt.label} value={opt.label}>
-                              {opt.label} — {opt.note}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                    <label className="block text-[10px] text-[#8a8a8a]">
-                      Approved weights
-                      <input
-                        value={i.typography.weights}
-                        onChange={(e) => patchIdentity({ typography: { ...i.typography, weights: e.target.value } })}
-                        className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-[#f4f4f4] outline-none"
-                      />
-                    </label>
-                    <label className="block text-[10px] text-[#8a8a8a]">
-                      Modular scale ratio
-                      <select
-                        value={i.typography.scaleRatio ?? 1.25}
-                        onChange={(e) =>
-                          patchIdentity({ typography: { ...i.typography, scaleRatio: Number(e.target.value) } })
-                        }
-                        className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-[#f4f4f4] outline-none"
-                      >
-                        {TYPE_SCALE_RATIOS.map((r) => (
-                          <option key={r.ratio} value={r.ratio}>
-                            {r.ratio} — {r.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-[10px] text-[#8a8a8a]">
-                      Base size · {i.typography.baseSizePx ?? 16} px
-                      <input
-                        type="range"
-                        min="12"
-                        max="24"
-                        step="1"
-                        value={i.typography.baseSizePx ?? 16}
-                        onChange={(e) =>
-                          patchIdentity({ typography: { ...i.typography, baseSizePx: Number(e.target.value) } })
-                        }
-                        className="mt-2 w-full accent-[#ed1c2b]"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const css = typeScale
-                          .map((s) => `--text-${s.role}: ${s.rem}rem; /* ${s.px}px / lh ${s.lineHeight} */`)
-                          .join("\n");
-                        copy(css, "CSS type scale");
-                      }}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] py-1.5 text-[11px] text-[#f4f4f4] hover:border-[#404040]"
-                    >
-                      {copyState.includes("--text-display:") ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                      Copy CSS type tokens
-                    </button>
-                  </section>
-
+                <div className="space-y-3">
+                  {/* Curated Adobe-grade font pairings */}
                   <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#6e6e6e]">
-                      Live Responsive Type Ladder
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-semibold text-[#f4f4f4]">Curated Studio Font Pairings</h3>
+                        <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+                          One click loads real editorial, luxury, broadcast & display typefaces from the 112-font studio library.
+                        </p>
+                      </div>
                     </div>
-                    <div className="mt-3 divide-y divide-[#1d1d1d]">
-                      {typeScale.map((step) => {
-                        const fontStack =
-                          step.role === "caption" || step.role === "micro"
-                            ? resolveFontStack(i.typography.caption)
-                            : step.role === "body"
-                              ? resolveFontStack(i.typography.body)
-                              : resolveFontStack(i.typography.heading);
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                      {CURATED_FONT_PAIRINGS.map((pair) => {
+                        const selected =
+                          i.typography.heading.toLowerCase() === pair.heading.toLowerCase() &&
+                          i.typography.body.toLowerCase() === pair.body.toLowerCase();
                         return (
-                          <div key={step.role} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">
-                            <div className="w-36 shrink-0 font-mono text-[10px] text-[#7a7a7a]">
-                              <div className="font-semibold text-[#d4d4d4]">{step.label}</div>
-                              <div>{step.px}px · {step.rem}rem</div>
-                              <div>lh {step.lineHeight} · w{step.weight}</div>
+                          <button
+                            key={pair.id}
+                            type="button"
+                            onClick={() => {
+                              ensureDRIXFontLoaded(pair.heading);
+                              ensureDRIXFontLoaded(pair.body);
+                              ensureDRIXFontLoaded(pair.caption);
+                              patchIdentity({
+                                fontFamily: `'${pair.heading}', Inter, sans-serif`,
+                                typography: {
+                                  ...i.typography,
+                                  heading: pair.heading,
+                                  body: pair.body,
+                                  caption: pair.caption,
+                                  weights: pair.weights
+                                }
+                              });
+                              setStatusMessage(`Applied "${pair.name}" pairing (${pair.heading} + ${pair.body}).`);
+                            }}
+                            className={`rounded border p-3 text-left transition-colors ${
+                              selected
+                                ? "border-[#525252] bg-[#1a1a1a]"
+                                : "border-[#1d1d1d] bg-[#070707] hover:border-[#353535]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-[#f4f4f4]">{pair.name}</span>
+                              <span className="font-mono text-[9px] text-[#6e6e6e]">{pair.style}</span>
                             </div>
                             <div
-                              className="min-w-0 flex-1 truncate text-[#f4f4f4]"
-                              style={{
-                                fontFamily: fontStack,
-                                fontSize: `${Math.min(step.px, 44)}px`,
-                                lineHeight: step.lineHeight,
-                                letterSpacing: `${step.letterSpacingEm}em`,
-                                fontWeight: step.weight
-                              }}
+                              className="mt-2 truncate text-xl font-bold text-[#f4f4f4]"
+                              style={{ fontFamily: `'${pair.heading}', Inter, sans-serif` }}
                             >
-                              {step.sample}
+                              {pair.sampleHeadline}
                             </div>
-                          </div>
+                            <div className="mt-1 font-mono text-[9px] text-[#7a7a7a]">
+                              {pair.heading} · {pair.body} · {pair.caption}
+                            </div>
+                          </button>
                         );
                       })}
                     </div>
                   </section>
+
+                  <div className="grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
+                    <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                      <h3 className="text-xs font-semibold text-[#f4f4f4]">Type System & Scale (112 Fonts)</h3>
+                      {(["heading", "body", "caption"] as const).map((role) => (
+                        <div key={role} className="space-y-1">
+                          <span className="block text-[10px] capitalize text-[#8a8a8a]">{role} typeface</span>
+                          <DrixFontPicker
+                            value={i.typography[role]}
+                            onChange={(stack) => {
+                              const cleanName = stack.split(",")[0].trim().replace(/^['"]|['"]$/g, "");
+                              ensureDRIXFontLoaded(stack);
+                              patchIdentity({
+                                typography: { ...i.typography, [role]: cleanName },
+                                ...(role === "heading" ? { fontFamily: stack } : {})
+                              });
+                            }}
+                          />
+                        </div>
+                      ))}
+                      <label className="block text-[10px] text-[#8a8a8a]">
+                        Approved weights
+                        <input
+                          value={i.typography.weights}
+                          onChange={(e) => patchIdentity({ typography: { ...i.typography, weights: e.target.value } })}
+                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-[#f4f4f4] outline-none"
+                        />
+                      </label>
+                      <label className="block text-[10px] text-[#8a8a8a]">
+                        Modular scale ratio
+                        <select
+                          value={i.typography.scaleRatio ?? 1.25}
+                          onChange={(e) =>
+                            patchIdentity({ typography: { ...i.typography, scaleRatio: Number(e.target.value) } })
+                          }
+                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-[#f4f4f4] outline-none"
+                        >
+                          {TYPE_SCALE_RATIOS.map((r) => (
+                            <option key={r.ratio} value={r.ratio}>
+                              {r.ratio} — {r.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block text-[10px] text-[#8a8a8a]">
+                        Base size · {i.typography.baseSizePx ?? 16} px
+                        <input
+                          type="range"
+                          min="12"
+                          max="24"
+                          step="1"
+                          value={i.typography.baseSizePx ?? 16}
+                          onChange={(e) =>
+                            patchIdentity({ typography: { ...i.typography, baseSizePx: Number(e.target.value) } })
+                          }
+                          className="mt-2 w-full accent-[#ed1c2b]"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const css = typeScale
+                            .map((s) => `--text-${s.role}: ${s.rem}rem; /* ${s.px}px / lh ${s.lineHeight} */`)
+                            .join("\n");
+                          copy(css, "CSS type scale");
+                        }}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] py-1.5 text-[11px] text-[#f4f4f4] hover:border-[#404040]"
+                      >
+                        {copyState.includes("--text-display:") ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        Copy CSS type tokens
+                      </button>
+                    </section>
+
+                    <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                      <div className="font-mono text-[10px] uppercase tracking-wider text-[#6e6e6e]">
+                        Live Responsive Type Ladder
+                      </div>
+                      <div className="mt-3 divide-y divide-[#1d1d1d]">
+                        {typeScale.map((step) => {
+                          const fontStack =
+                            step.role === "caption" || step.role === "micro"
+                              ? resolveFontStack(i.typography.caption)
+                              : step.role === "body"
+                                ? resolveFontStack(i.typography.body)
+                                : resolveFontStack(i.typography.heading);
+                          return (
+                            <div key={step.role} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                              <div className="w-36 shrink-0 font-mono text-[10px] text-[#7a7a7a]">
+                                <div className="font-semibold text-[#d4d4d4]">{step.label}</div>
+                                <div>{step.px}px · {step.rem}rem</div>
+                                <div>lh {step.lineHeight} · w{step.weight}</div>
+                              </div>
+                              <div
+                                className="min-w-0 flex-1 truncate text-[#f4f4f4]"
+                                style={{
+                                  fontFamily: fontStack,
+                                  fontSize: `${Math.min(step.px, 44)}px`,
+                                  lineHeight: step.lineHeight,
+                                  letterSpacing: `${step.letterSpacingEm}em`,
+                                  fontWeight: step.weight
+                                }}
+                              >
+                                {step.sample}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  </div>
                 </div>
               )}
 

@@ -1,0 +1,423 @@
+import {
+  normalizeHex,
+  type BrandKit
+} from "./brand-engine";
+
+export type BrandPatternKind =
+  | "swiss-grid"
+  | "diagonal-lines"
+  | "dot-matrix"
+  | "concentric-rings"
+  | "isometric-lattice"
+  | "crosshairs"
+  | "wave-contours";
+
+export type BrandPatternConfig = {
+  kind: BrandPatternKind;
+  foregroundHex: string;
+  backgroundHex: string;
+  cellSize: number;
+  strokeWidth: number;
+  angleDeg: number;
+  opacity: number;
+};
+
+export const BRAND_PATTERN_CATALOG: Array<{
+  id: BrandPatternKind;
+  label: string;
+  desc: string;
+}> = [
+  { id: "swiss-grid", label: "Swiss Grid", desc: "Modular column & row hairlines" },
+  { id: "diagonal-lines", label: "Diagonal Hatch", desc: "Broadcast chevron stripes" },
+  { id: "dot-matrix", label: "Dot Matrix", desc: "Precision halftone points" },
+  { id: "concentric-rings", label: "Signal Rings", desc: "Broadcast & podcast arcs" },
+  { id: "isometric-lattice", label: "Isometric", desc: "Architectural diamond mesh" },
+  { id: "crosshairs", label: "Registration", desc: "Optical viewfinder markers" },
+  { id: "wave-contours", label: "Contour Waves", desc: "Layered horizontal rhythm" }
+];
+
+export type CuratedFontPairing = {
+  id: string;
+  name: string;
+  style: string;
+  heading: string;
+  body: string;
+  caption: string;
+  weights: string;
+  sampleHeadline: string;
+};
+
+export const CURATED_FONT_PAIRINGS: CuratedFontPairing[] = [
+  {
+    id: "editorial-luxury",
+    name: "Editorial Luxury",
+    style: "Magazine & fashion",
+    heading: "Playfair Display",
+    body: "Inter",
+    caption: "IBM Plex Mono",
+    weights: "400, 500, 600, 700, 800",
+    sampleHeadline: "Timeless Form."
+  },
+  {
+    id: "high-fashion",
+    name: "High Contrast Masthead",
+    style: "Vogue / cinema titles",
+    heading: "Bodoni Moda",
+    body: "DM Sans",
+    caption: "IBM Plex Mono",
+    weights: "400, 500, 700, 900",
+    sampleHeadline: "Modern Authority."
+  },
+  {
+    id: "swiss-broadcast",
+    name: "Swiss Broadcast",
+    style: "Clean technical identity",
+    heading: "Inter",
+    body: "Inter",
+    caption: "IBM Plex Mono",
+    weights: "400, 500, 600, 700",
+    sampleHeadline: "Live Precision."
+  },
+  {
+    id: "display-impact",
+    name: "Bold Display Impact",
+    style: "Sports, YouTube & promos",
+    heading: "Anton",
+    body: "DM Sans",
+    caption: "IBM Plex Mono",
+    weights: "400, 500, 700",
+    sampleHeadline: "OWN THE FRAME"
+  },
+  {
+    id: "avant-garde",
+    name: "Contemporary Studio",
+    style: "Design agencies & music",
+    heading: "Syne",
+    body: "Inter",
+    caption: "IBM Plex Mono",
+    weights: "400, 500, 600, 700, 800",
+    sampleHeadline: "Built to Move."
+  },
+  {
+    id: "heritage-press",
+    name: "Heritage Press",
+    style: "Podcasts & documentaries",
+    heading: "Cormorant Garamond",
+    body: "Inter",
+    caption: "IBM Plex Mono",
+    weights: "400, 500, 600, 700",
+    sampleHeadline: "Quiet Craft."
+  }
+];
+
+export type BrandArtboardId =
+  | "identity-sheet"
+  | "logo-blueprint"
+  | "business-card"
+  | "broadcast-thumb"
+  | "podcast-cover"
+  | "editorial-poster"
+  | "mobile-splash";
+
+export type BrandArtboardSpec = {
+  id: BrandArtboardId;
+  label: string;
+  formatLabel: string;
+  exportWidth: number;
+  exportHeight: number;
+  desc: string;
+};
+
+export const BRAND_ARTBOARD_SPECS: BrandArtboardSpec[] = [
+  {
+    id: "identity-sheet",
+    label: "Identity Sheet",
+    formatLabel: "16:9 · 1920×1080",
+    exportWidth: 1920,
+    exportHeight: 1080,
+    desc: "Swiss grid system board with colours, ratios and typography."
+  },
+  {
+    id: "logo-blueprint",
+    label: "Logo Blueprint",
+    formatLabel: "16:9 · 1920×1080",
+    exportWidth: 1920,
+    exportHeight: 1080,
+    desc: "Illustrator clear-space grid, min sizes and visual DO / DON'T rules."
+  },
+  {
+    id: "business-card",
+    label: "Business Card",
+    formatLabel: "90×55mm · 1050×600",
+    exportWidth: 1920,
+    exportHeight: 1080,
+    desc: "Double-sided print collateral with crop and bleed registration."
+  },
+  {
+    id: "broadcast-thumb",
+    label: "Broadcast Thumb",
+    formatLabel: "16:9 · 1280×720",
+    exportWidth: 1280,
+    exportHeight: 720,
+    desc: "High-contrast stream & YouTube episode keyframe."
+  },
+  {
+    id: "podcast-cover",
+    label: "Podcast Cover",
+    formatLabel: "1:1 · 1400×1400",
+    exportWidth: 1400,
+    exportHeight: 1400,
+    desc: "Square show artwork with signal geometry and host metadata."
+  },
+  {
+    id: "editorial-poster",
+    label: "Launch Poster",
+    formatLabel: "4:5 · 1080×1350",
+    exportWidth: 1080,
+    exportHeight: 1350,
+    desc: "Vertical Swiss-grid campaign poster with display masthead."
+  },
+  {
+    id: "mobile-splash",
+    label: "Mobile Splash",
+    formatLabel: "9:16 · 1080×1920",
+    exportWidth: 1080,
+    exportHeight: 1920,
+    desc: "Phone splash screen & rounded app icon mark preview."
+  }
+];
+
+function escapeAttr(value: string): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/**
+ * Generates a tileable pure-SVG vector pattern suitable for direct `.svg` export,
+ * inline rendering, or CSS `background-image` data URIs.
+ */
+export function buildBrandPatternSvg(
+  config: BrandPatternConfig,
+  width = 480,
+  height = 320
+): string {
+  const fg = normalizeHex(config.foregroundHex, "#FFFFFF");
+  const bg = normalizeHex(config.backgroundHex, "#0E0E0E");
+  const cell = Math.max(16, Math.min(180, Math.round(config.cellSize)));
+  const sw = Math.max(0.5, Math.min(8, Number(config.strokeWidth.toFixed(2))));
+  const op = Math.max(0.04, Math.min(1, Number(config.opacity.toFixed(2))));
+  const angle = ((Math.round(config.angleDeg) % 360) + 360) % 360;
+  const patternId = `drix-pat-${config.kind}`;
+
+  let tileContent = "";
+  if (config.kind === "swiss-grid") {
+    tileContent = `<path d="M ${cell} 0 L 0 0 0 ${cell}" fill="none" stroke="${fg}" stroke-width="${sw}" stroke-opacity="${op}" />`;
+  } else if (config.kind === "diagonal-lines") {
+    tileContent = `<path d="M -${cell * 0.25} ${cell * 0.25} L ${cell * 0.25} -${cell * 0.25} M 0 ${cell} L ${cell} 0 M ${cell * 0.75} ${cell * 1.25} L ${cell * 1.25} ${cell * 0.75}" fill="none" stroke="${fg}" stroke-width="${sw}" stroke-opacity="${op}" />`;
+  } else if (config.kind === "dot-matrix") {
+    const r = Math.max(1, sw * 1.15);
+    tileContent = `<circle cx="${cell / 2}" cy="${cell / 2}" r="${r.toFixed(2)}" fill="${fg}" fill-opacity="${op}" />`;
+  } else if (config.kind === "concentric-rings") {
+    const c = cell / 2;
+    tileContent = `<circle cx="${c}" cy="${c}" r="${(cell * 0.2).toFixed(2)}" fill="none" stroke="${fg}" stroke-width="${sw}" stroke-opacity="${op}" /><circle cx="${c}" cy="${c}" r="${(cell * 0.42).toFixed(2)}" fill="none" stroke="${fg}" stroke-width="${sw}" stroke-opacity="${(op * 0.72).toFixed(2)}" />`;
+  } else if (config.kind === "isometric-lattice") {
+    const h = cell / 2;
+    tileContent = `<path d="M ${h} 0 L ${cell} ${h} L ${h} ${cell} L 0 ${h} Z" fill="none" stroke="${fg}" stroke-width="${sw}" stroke-opacity="${op}" />`;
+  } else if (config.kind === "crosshairs") {
+    const c = cell / 2;
+    const arm = Math.max(4, cell * 0.14);
+    tileContent = `<path d="M ${c - arm} ${c} L ${c + arm} ${c} M ${c} ${c - arm} L ${c} ${c + arm}" fill="none" stroke="${fg}" stroke-width="${sw}" stroke-opacity="${op}" />`;
+  } else {
+    const h = cell / 2;
+    tileContent = `<path d="M 0 ${h} Q ${cell * 0.25} ${h * 0.35} ${h} ${h} T ${cell} ${h}" fill="none" stroke="${fg}" stroke-width="${sw}" stroke-opacity="${op}" />`;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <defs>
+    <pattern id="${patternId}" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})">
+      ${tileContent}
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="${bg}" />
+  <rect width="100%" height="100%" fill="url(#${patternId})" />
+</svg>`;
+}
+
+export function patternSvgToCssDataUri(config: BrandPatternConfig): string {
+  const svg = buildBrandPatternSvg(config, Math.max(64, config.cellSize * 2), Math.max(64, config.cellSize * 2));
+  const encoded = encodeURIComponent(svg.replace(/\s+/g, " ").trim());
+  return `url("data:image/svg+xml,${encoded}")`;
+}
+
+export function getBrandMonogram(name: string): string {
+  const words = String(name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return "DX";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+/**
+ * Builds a pure-SVG high-res brand artboard suitable for instant SVG download
+ * or crisp rasterization to PNG via an offscreen Image + Canvas2D.
+ */
+export function buildBrandArtboardSvg(
+  artboardId: BrandArtboardId,
+  kit: BrandKit,
+  options?: { showGrid?: boolean; showCropMarks?: boolean }
+): string {
+  const spec = BRAND_ARTBOARD_SPECS.find((s) => s.id === artboardId) ?? BRAND_ARTBOARD_SPECS[0];
+  const W = spec.exportWidth;
+  const H = spec.exportHeight;
+  const i = kit.identity;
+  const primary = normalizeHex(i.primaryColor, "#F4F4F4");
+  const accent = normalizeHex(i.accentColor, "#ED1C2B");
+  const surface = normalizeHex(i.surfaceColor, "#0E0E0E");
+  const text = normalizeHex(i.textColor, "#FFFFFF");
+  const headFont = escapeAttr(i.typography.heading || "Inter");
+  const bodyFont = escapeAttr(i.typography.body || "Inter");
+  const capFont = escapeAttr(i.typography.caption || "IBM Plex Mono");
+  const headFontUpper = escapeAttr((i.typography.heading || "Inter").toUpperCase());
+  const rawBrandName = kit.name || "DRIX STUDIO";
+  const brandName = escapeAttr(rawBrandName);
+  const brandNameUpper = escapeAttr(rawBrandName.toUpperCase());
+  const title = escapeAttr(i.lowerThirdTitle || rawBrandName);
+  const subtitle = escapeAttr(i.lowerThirdSubtitle || "Production Identity");
+  const monogram = escapeAttr(getBrandMonogram(kit.name));
+  const desc = escapeAttr((kit.description || "Engineered visual identity system.").slice(0, 96));
+
+  let body = `<rect width="${W}" height="${H}" fill="${surface}" />`;
+
+  if (artboardId === "identity-sheet") {
+    const swatches = i.palette.slice(0, 6);
+    const swW = (W - 192 - (swatches.length - 1) * 16) / Math.max(1, swatches.length);
+    const swatchSvg = swatches
+      .map((s, idx) => {
+        const x = 96 + idx * (swW + 16);
+        const hex = normalizeHex(s.hex);
+        return `<rect x="${x}" y="700" width="${swW}" height="180" rx="4" fill="${hex}" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+        <text x="${x}" y="916" fill="${text}" font-family="${bodyFont},sans-serif" font-size="22" font-weight="600">${escapeAttr(s.name)}</text>
+        <text x="${x}" y="948" fill="${primary}" fill-opacity="0.7" font-family="${capFont},monospace" font-size="18">${hex}</text>`;
+      })
+      .join("");
+    body += `
+      <rect x="0" y="0" width="24" height="${H}" fill="${accent}" />
+      <text x="96" y="128" fill="${accent}" font-family="${capFont},monospace" font-size="20" letter-spacing="5">BRAND IDENTITY SHEET · V${kit.version}</text>
+      <text x="96" y="290" fill="${text}" font-family="${headFont},sans-serif" font-size="126" font-weight="700">${brandName}</text>
+      <text x="96" y="364" fill="${primary}" fill-opacity="0.8" font-family="${bodyFont},sans-serif" font-size="32">${desc}</text>
+      <line x1="96" y1="430" x2="${W - 96}" y2="430" stroke="${primary}" stroke-opacity="0.2" stroke-width="2" />
+      <text x="96" y="510" fill="${primary}" fill-opacity="0.6" font-family="${capFont},monospace" font-size="18" letter-spacing="4">TYPOGRAPHY · ${headFontUpper} / ${bodyFont.toUpperCase()}</text>
+      <text x="96" y="610" fill="${text}" font-family="${headFont},sans-serif" font-size="76" font-weight="700">Aa Bb Cc 0123456789</text>
+      <rect x="${W - 316}" y="96" width="220" height="220" rx="8" fill="${accent}" />
+      <text x="${W - 206}" y="232" text-anchor="middle" fill="${text}" font-family="${headFont},sans-serif" font-size="92" font-weight="800">${monogram}</text>
+      ${swatchSvg}`;
+  } else if (artboardId === "logo-blueprint") {
+    const cx = W / 2;
+    const cy = H / 2 - 40;
+    const boxW = 460;
+    const boxH = 260;
+    const clear = 84;
+    body += `
+      <rect x="0" y="0" width="${W}" height="${H}" fill="#09090b" />
+      <text x="96" y="108" fill="${accent}" font-family="${capFont},monospace" font-size="20" letter-spacing="5">LOGO CONSTRUCTION &amp; CLEAR-SPACE BLUEPRINT</text>
+      <line x1="0" y1="${cy}" x2="${W}" y2="${cy}" stroke="rgba(255,255,255,0.08)" stroke-width="2" stroke-dasharray="10 10" />
+      <line x1="${cx}" y1="140" x2="${cx}" y2="${H - 220}" stroke="rgba(255,255,255,0.08)" stroke-width="2" stroke-dasharray="10 10" />
+      <rect x="${cx - boxW / 2 - clear}" y="${cy - boxH / 2 - clear}" width="${boxW + clear * 2}" height="${boxH + clear * 2}" fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="12 8" />
+      <rect x="${cx - boxW / 2}" y="${cy - boxH / 2}" width="${boxW}" height="${boxH}" fill="${surface}" stroke="rgba(255,255,255,0.45)" stroke-width="2" />
+      <text x="${cx}" y="${cy + 34}" text-anchor="middle" fill="${text}" font-family="${headFont},sans-serif" font-size="112" font-weight="800" letter-spacing="-2">${monogram}</text>
+      <text x="${cx}" y="${cy + boxH / 2 - 24}" text-anchor="middle" fill="${primary}" fill-opacity="0.7" font-family="${capFont},monospace" font-size="18" letter-spacing="6">${brandNameUpper}</text>
+      <text x="${cx}" y="${cy - boxH / 2 - clear - 20}" text-anchor="middle" fill="${accent}" font-family="${capFont},monospace" font-size="18">MIN CLEAR SPACE · ${i.clearSpaceRatio ?? 1}X</text>
+      <text x="96" y="${H - 96}" fill="${text}" font-family="${capFont},monospace" font-size="20">MIN PRINT / DIGITAL WIDTH: ${i.minLogoWidthPx ?? 120}PX</text>
+      <text x="${W - 96}" y="${H - 96}" text-anchor="end" fill="${primary}" fill-opacity="0.6" font-family="${capFont},monospace" font-size="18">NEVER STRETCH · NEVER LOW CONTRAST · NEVER TILT</text>`;
+  } else if (artboardId === "business-card") {
+    body += `
+      <rect width="${W}" height="${H}" fill="#141416" />
+      <text x="96" y="102" fill="#a3a3a3" font-family="${capFont},monospace" font-size="20" letter-spacing="4">PRINT COLLATERAL · BUSINESS CARD (90 × 55 MM)</text>
+      <g transform="translate(150,240)">
+        <rect width="760" height="464" rx="10" fill="${surface}" stroke="rgba(255,255,255,0.22)" stroke-width="2" />
+        <rect width="16" height="464" fill="${accent}" />
+        <text x="58" y="210" fill="${text}" font-family="${headFont},sans-serif" font-size="72" font-weight="800">${monogram}</text>
+        <text x="58" y="264" fill="${primary}" fill-opacity="0.78" font-family="${capFont},monospace" font-size="18" letter-spacing="6">${brandNameUpper}</text>
+        <text x="58" y="410" fill="${primary}" fill-opacity="0.55" font-family="${capFont},monospace" font-size="15">FRONT · 300 DPI BLEED</text>
+      </g>
+      <g transform="translate(1010,330)">
+        <rect width="760" height="464" rx="10" fill="${primary}" stroke="rgba(0,0,0,0.2)" stroke-width="2" />
+        <rect y="0" width="760" height="12" fill="${accent}" />
+        <text x="56" y="132" fill="${surface}" font-family="${headFont},sans-serif" font-size="44" font-weight="700">${title}</text>
+        <text x="56" y="176" fill="${surface}" fill-opacity="0.7" font-family="${bodyFont},sans-serif" font-size="22">${subtitle}</text>
+        <line x1="56" y1="260" x2="704" y2="260" stroke="${surface}" stroke-opacity="0.18" stroke-width="2" />
+        <text x="56" y="330" fill="${surface}" font-family="${capFont},monospace" font-size="18">studio@drix.media</text>
+        <text x="56" y="366" fill="${surface}" fill-opacity="0.75" font-family="${capFont},monospace" font-size="18">+1 (000) 000-0000</text>
+        <text x="56" y="412" fill="${accent}" font-family="${capFont},monospace" font-size="15" letter-spacing="3">${brandNameUpper}</text>
+      </g>`;
+  } else if (artboardId === "broadcast-thumb") {
+    body += `
+      <rect x="0" y="0" width="18" height="${H}" fill="${accent}" />
+      <rect x="76" y="72" width="150" height="42" rx="4" fill="${accent}" />
+      <text x="151" y="100" text-anchor="middle" fill="${text}" font-family="${capFont},monospace" font-size="20" font-weight="700" letter-spacing="3">EP. 01</text>
+      <text x="76" y="340" fill="${text}" font-family="${headFont},sans-serif" font-size="94" font-weight="800">${title}</text>
+      <text x="76" y="420" fill="${primary}" fill-opacity="0.82" font-family="${bodyFont},sans-serif" font-size="36">${subtitle}</text>
+      <line x1="76" y1="484" x2="680" y2="484" stroke="${accent}" stroke-width="6" />
+      <text x="76" y="646" fill="${primary}" fill-opacity="0.7" font-family="${capFont},monospace" font-size="22" letter-spacing="5">${brandNameUpper}</text>
+      <rect x="${W - 236}" y="${H - 236}" width="160" height="160" rx="12" fill="rgba(255,255,255,0.06)" stroke="${primary}" stroke-opacity="0.25" stroke-width="2" />
+      <text x="${W - 156}" y="${H - 134}" text-anchor="middle" fill="${text}" font-family="${headFont},sans-serif" font-size="64" font-weight="800">${monogram}</text>`;
+  } else if (artboardId === "podcast-cover") {
+    const cx = W / 2;
+    const cy = H / 2;
+    body += `
+      <circle cx="${cx}" cy="${cy}" r="560" fill="none" stroke="${primary}" stroke-opacity="0.1" stroke-width="2" />
+      <circle cx="${cx}" cy="${cy}" r="420" fill="none" stroke="${primary}" stroke-opacity="0.14" stroke-width="2" />
+      <circle cx="${cx}" cy="${cy}" r="280" fill="none" stroke="${accent}" stroke-opacity="0.4" stroke-width="3" />
+      <text x="108" y="156" fill="${accent}" font-family="${capFont},monospace" font-size="30" letter-spacing="6">PODCAST SERIES</text>
+      <text x="108" y="1090" fill="${text}" font-family="${headFont},sans-serif" font-size="112" font-weight="800">${title}</text>
+      <text x="108" y="1166" fill="${primary}" fill-opacity="0.82" font-family="${bodyFont},sans-serif" font-size="40">${subtitle}</text>
+      <text x="108" y="1286" fill="${primary}" fill-opacity="0.6" font-family="${capFont},monospace" font-size="28" letter-spacing="5">${brandNameUpper}</text>`;
+  } else if (artboardId === "editorial-poster") {
+    body += `
+      <rect x="0" y="0" width="${W}" height="32" fill="${accent}" />
+      <text x="84" y="132" fill="${accent}" font-family="${capFont},monospace" font-size="24" letter-spacing="6">${brandNameUpper}</text>
+      <text x="84" y="420" fill="${text}" font-family="${headFont},sans-serif" font-size="118" font-weight="800">${title}</text>
+      <line x1="84" y1="504" x2="${W - 84}" y2="504" stroke="${primary}" stroke-opacity="0.25" stroke-width="2" />
+      <text x="84" y="590" fill="${primary}" fill-opacity="0.86" font-family="${bodyFont},sans-serif" font-size="40">${subtitle}</text>
+      <rect x="84" y="760" width="${W - 168}" height="340" rx="4" fill="${accent}" fill-opacity="0.14" stroke="${accent}" stroke-width="2" />
+      <text x="${W / 2}" y="975" text-anchor="middle" fill="${text}" font-family="${headFont},sans-serif" font-size="172" font-weight="800">${monogram}</text>
+      <text x="84" y="${H - 96}" fill="${primary}" fill-opacity="0.68" font-family="${capFont},monospace" font-size="24">EDITION V${kit.version} · ${new Date().getFullYear()}</text>
+      <text x="${W - 84}" y="${H - 96}" text-anchor="end" fill="${accent}" font-family="${capFont},monospace" font-size="24">DRIX BRAND</text>`;
+  } else {
+    body += `
+      <rect x="${W / 2 - 140}" y="660" width="280" height="280" rx="64" fill="${accent}" />
+      <text x="${W / 2}" y="838" text-anchor="middle" fill="${text}" font-family="${headFont},sans-serif" font-size="120" font-weight="800">${monogram}</text>
+      <text x="${W / 2}" y="1060" text-anchor="middle" fill="${text}" font-family="${headFont},sans-serif" font-size="76" font-weight="700">${brandName}</text>
+      <text x="${W / 2}" y="1136" text-anchor="middle" fill="${primary}" fill-opacity="0.72" font-family="${bodyFont},sans-serif" font-size="36">${subtitle}</text>
+      <rect x="140" y="1620" width="${W - 280}" height="108" rx="14" fill="${accent}" />
+      <text x="${W / 2}" y="1688" text-anchor="middle" fill="${text}" font-family="${bodyFont},sans-serif" font-size="36" font-weight="700">Get Started</text>`;
+  }
+
+  if (options?.showGrid) {
+    const cols = 12;
+    const step = W / cols;
+    let lines = "";
+    for (let c = 1; c < cols; c++) {
+      lines += `<line x1="${(c * step).toFixed(1)}" y1="0" x2="${(c * step).toFixed(1)}" y2="${H}" stroke="rgba(237,28,43,0.18)" stroke-width="1" />`;
+    }
+    body += lines;
+  }
+
+  if (options?.showCropMarks) {
+    const m = 40;
+    const l = 28;
+    body += `<g stroke="rgba(255,255,255,0.45)" stroke-width="2" fill="none">
+      <path d="M ${m} ${m - l} V ${m} H ${m - l}" />
+      <path d="M ${W - m} ${m - l} V ${m} H ${W - m + l}" />
+      <path d="M ${m} ${H - m + l} V ${H - m} H ${m - l}" />
+      <path d="M ${W - m} ${H - m + l} V ${H - m} H ${W - m + l}" />
+    </g>`;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${body}</svg>`;
+}

@@ -673,10 +673,14 @@ export function buildTypeScale(basePx = 16, ratio = 1.25): TypeScaleStep[] {
 }
 
 export function resolveFontStack(labelOrValue: string): string {
+  const raw = String(labelOrValue ?? "").trim();
+  if (!raw) return BRAND_FONT_OPTIONS[0].value;
   const match = BRAND_FONT_OPTIONS.find(
-    (opt) => opt.label.toLowerCase() === labelOrValue.toLowerCase() || opt.value === labelOrValue
+    (opt) => opt.label.toLowerCase() === raw.toLowerCase() || opt.value === raw
   );
-  return match ? match.value : labelOrValue || BRAND_FONT_OPTIONS[0].value;
+  if (match) return match.value;
+  if (raw.includes(",") || raw.startsWith("'") || raw.startsWith('"')) return raw;
+  return `'${raw}', 'Inter', sans-serif`;
 }
 
 export function normalizeBrandIdentity(raw: Partial<BrandIdentity> | null | undefined): BrandIdentity {

@@ -20,16 +20,16 @@ export default async function GraphicsTemplatesPage() {
       .limit(60)
   ]);
 
-  const cloudBrandKits: CloudBrandKit[] = (brandRows ?? []).map(row => {
+  const cloudBrandKits: CloudBrandKit[] = (brandRows ?? []).map((row) => {
     const idata = (row.identity_data && typeof row.identity_data === "object"
       ? row.identity_data
       : {}) as Record<string, unknown>;
     return {
       id: row.id,
       name: row.name,
-      primaryColor: typeof idata.primaryColor === "string" ? idata.primaryColor : "#c2ccd8",
+      primaryColor: typeof idata.primaryColor === "string" ? idata.primaryColor : "#f4f4f4",
       accentColor: typeof idata.accentColor === "string" ? idata.accentColor : "#ed1c2b",
-      surfaceColor: typeof idata.surfaceColor === "string" ? idata.surfaceColor : "#10151d",
+      surfaceColor: typeof idata.surfaceColor === "string" ? idata.surfaceColor : "#0e0e0e",
       textColor: typeof idata.textColor === "string" ? idata.textColor : "#ffffff",
       fontFamily: typeof idata.fontFamily === "string" ? idata.fontFamily : "Inter, sans-serif",
       lowerThirdTitle: typeof idata.lowerThirdTitle === "string" ? idata.lowerThirdTitle : "",
@@ -37,19 +37,32 @@ export default async function GraphicsTemplatesPage() {
     };
   });
 
-  const cloudLogos: CloudBrandLogo[] = (
-    await Promise.all(
-      (imageAssets ?? []).map(async item => {
-        const { data } = await supabase.storage.from("project-media").createSignedUrl(item.object_path, 3600);
-        if (!data?.signedUrl) return null;
-        return {
-          id: item.id,
-          name: item.original_filename,
-          url: data.signedUrl
-        };
-      })
-    )
-  ).filter((item): item is CloudBrandLogo => item !== null);
+  // Single batched signed-URL call instead of up to 60 individual N+1 requests.
+  const assets = imageAssets ?? [];
+  const signedMap = new Map<string, string>();
+  const paths = assets.map((a) => a.object_path).filter((p): p is string => Boolean(p));
+  if (paths.length > 0) {
+    const { data: batchSigned } = await supabase.storage
+      .from("project-media")
+      .createSignedUrls(paths, 3600);
+    for (const entry of batchSigned ?? []) {
+      if (entry.path && entry.signedUrl) {
+        signedMap.set(entry.path, entry.signedUrl);
+      }
+    }
+  }
+
+  const cloudLogos: CloudBrandLogo[] = assets
+    .map((item) => {
+      const url = signedMap.get(item.object_path);
+      if (!url) return null;
+      return {
+        id: item.id,
+        name: item.original_filename,
+        url
+      };
+    })
+    .filter((item): item is CloudBrandLogo => item !== null);
 
   return (
     <StudioShell
