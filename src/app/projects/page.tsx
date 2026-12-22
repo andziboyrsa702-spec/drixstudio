@@ -44,33 +44,32 @@ export default async function ProjectsPage({ searchParams }: Props) {
     }
   }
 
-  const summaries: ProjectSummary[] = await Promise.all(
-    (projects ?? []).map(async p => {
-      const visual = latestVisualByProject.get(p.id);
-      let thumbnailUrl: string | null = null;
-      let thumbnailType: "video" | "image" | null = null;
-      if (visual) {
-        const { data } = await supabase.storage
-          .from("project-media")
-          .createSignedUrl(visual.object_path, 3600);
-        if (data?.signedUrl) {
-          thumbnailUrl = data.signedUrl;
-          thumbnailType = visual.media_type === "video" ? "video" : "image";
-        }
-      }
-      return {
-        id: p.id,
-        name: p.name,
-        description: p.description,
-        status: p.status as ProjectSummary["status"],
-        updated_at: p.updated_at,
-        created_at: p.created_at,
-        mediaCount: counts.get(p.id) ?? 0,
-        thumbnailUrl,
-        thumbnailType
-      };
-    })
-  );
+  const thumbSignedMap = new Map<string, string>();
+  const thumbPaths = Array.from(latestVisualByProject.values())
+    .map(v => v.object_path)
+    .filter((p): p is string => Boolean(p));
+  if (thumbPaths.length > 0) {
+    const { data: batch } = await supabase.storage.from("project-media").createSignedUrls(thumbPaths, 3600);
+    for (const entry of batch ?? []) {
+      if (entry.path && entry.signedUrl) thumbSignedMap.set(entry.path, entry.signedUrl);
+    }
+  }
+
+  const summaries: ProjectSummary[] = (projects ?? []).map(p => {
+    const visual = latestVisualByProject.get(p.id);
+    const signedUrl = visual ? thumbSignedMap.get(visual.object_path) ?? null : null;
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      status: p.status as ProjectSummary["status"],
+      updated_at: p.updated_at,
+      created_at: p.created_at,
+      mediaCount: counts.get(p.id) ?? 0,
+      thumbnailUrl: signedUrl,
+      thumbnailType: signedUrl && visual ? (visual.media_type === "video" ? "video" : "image") : null
+    };
+  });
 
   return (
     <StudioShell

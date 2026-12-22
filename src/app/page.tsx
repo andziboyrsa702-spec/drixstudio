@@ -284,13 +284,27 @@ export default async function HomePage() {
   }
 
   const exportDownloadMap = new Map<string, string>();
+  const topCompleted = completedJobs.slice(0, 5);
+  const pathsByBucket = new Map<string, Array<{ id: string; path: string }>>();
+  for (const job of topCompleted) {
+    if (!job.output_path) continue;
+    const bucket = pathsByBucket.get(job.output_bucket) ?? [];
+    bucket.push({ id: job.id, path: job.output_path });
+    pathsByBucket.set(job.output_bucket, bucket);
+  }
   await Promise.all(
-    completedJobs.slice(0, 5).map(async job => {
-      if (!job.output_path) return;
-      const { data } = await supabase.storage
-        .from(job.output_bucket)
-        .createSignedUrl(job.output_path, 3600);
-      if (data?.signedUrl) exportDownloadMap.set(job.id, data.signedUrl);
+    Array.from(pathsByBucket.entries()).map(async ([bucket, entries]) => {
+      const { data: batch } = await supabase.storage
+        .from(bucket)
+        .createSignedUrls(entries.map(e => e.path), 3600);
+      const urlByPath = new Map<string, string>();
+      for (const row of batch ?? []) {
+        if (row.path && row.signedUrl) urlByPath.set(row.path, row.signedUrl);
+      }
+      for (const e of entries) {
+        const url = urlByPath.get(e.path);
+        if (url) exportDownloadMap.set(e.id, url);
+      }
     })
   );
 

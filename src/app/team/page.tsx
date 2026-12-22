@@ -14,12 +14,21 @@ export default async function TeamWorkspacePage() {
   const { data: profiles } = ids.length
     ? await supabase.from("profiles").select("id, display_name, avatar_url").in("id", ids)
     : { data: [] };
-  const profileEntries = await Promise.all((profiles ?? []).map(async profile => {
-    if (!profile.avatar_url) return [profile.id, { ...profile, avatar_url: null }] as const;
-    const { data } = await supabase.storage.from("user-avatars").createSignedUrl(profile.avatar_url, 60 * 60);
-    return [profile.id, { ...profile, avatar_url: data?.signedUrl ?? null }] as const;
-  }));
-  const profileMap = new Map(profileEntries);
+  const profileList = profiles ?? [];
+  const avatarPaths = profileList.map(p => p.avatar_url).filter((u): u is string => Boolean(u));
+  const avatarSignedMap = new Map<string, string>();
+  if (avatarPaths.length > 0) {
+    const { data: batch } = await supabase.storage.from("user-avatars").createSignedUrls(avatarPaths, 3600);
+    for (const entry of batch ?? []) {
+      if (entry.path && entry.signedUrl) avatarSignedMap.set(entry.path, entry.signedUrl);
+    }
+  }
+  const profileMap = new Map(
+    profileList.map(profile => [
+      profile.id,
+      { ...profile, avatar_url: profile.avatar_url ? avatarSignedMap.get(profile.avatar_url) ?? null : null }
+    ])
+  );
   const items: TeamProjectItem[] = projectList.map(project => {
     const members = memberList.filter(m => m.project_id === project.id).map(m => ({
       user_id: m.user_id,
