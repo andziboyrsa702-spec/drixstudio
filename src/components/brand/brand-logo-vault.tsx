@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Download,
+  FolderPlus,
   Image as ImageIcon,
   Pipette,
   Search,
@@ -19,6 +20,7 @@ import {
   type BrandLogoAsset,
   type BrandLogoVariant
 } from "@/lib/brand-engine";
+import { classifyAssetHeuristic, findDuplicateAssetGroups } from "@/lib/brand-intelligence";
 
 const ROLE_TABS: Array<{ id: BrandAssetRole; label: string }> = [
   { id: "all", label: "All" },
@@ -68,18 +70,39 @@ export function BrandLogoVault({
   const [extracted, setExtracted] = useState<string[]>([]);
   const [extractMsg, setExtractMsg] = useState("");
   const [extracting, setExtracting] = useState(false);
+  const [collectionFilter, setCollectionFilter] = useState("all");
+  const [newCollection, setNewCollection] = useState("");
+  const [collections, setCollections] = useState<string[]>(["Core Marks", "Campaigns", "Print & Merch"]);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const duplicateGroups = useMemo(
+    () =>
+      findDuplicateAssetGroups(
+        logos.map((l) => ({
+          id: l.id,
+          filename: l.original_filename,
+          sizeBytes: l.size_bytes,
+          sha256: typeof l.metadata?.sha256 === "string" ? l.metadata.sha256 : null,
+          phash: typeof l.metadata?.phash === "string" ? l.metadata.phash : null
+        }))
+      ),
+    [logos]
+  );
 
   const visibleLogos = useMemo(() => {
     const q = search.trim().toLowerCase();
     return logos.filter((item) => {
       const matchName = !q || item.original_filename.toLowerCase().includes(q) || item.projectName.toLowerCase().includes(q);
       if (!matchName) return false;
+      if (collectionFilter !== "all") {
+        const col = String(item.metadata?.collection ?? "");
+        if (col !== collectionFilter) return false;
+      }
       if (roleFilter === "all") return true;
       const itemRole = String(item.metadata?.asset_role ?? "logo").toLowerCase();
       return itemRole === roleFilter;
     });
-  }, [logos, search, roleFilter]);
+  }, [logos, search, roleFilter, collectionFilter]);
 
   const selected = logos.find((l) => l.id === selectedLogoId) ?? visibleLogos[0] ?? null;
   const selectedDims = selected ? dimensions[selected.id] : undefined;
@@ -230,6 +253,63 @@ export function BrandLogoVault({
         </div>
       </div>
 
+      {/* Duplicate Detection Banner */}
+      {duplicateGroups.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#4a1c20] bg-[#160b0c] px-3.5 py-2 text-[11px] text-[#f4f4f4]">
+          <span>
+            Duplicate alert: <strong>{duplicateGroups.length}</strong> duplicate group(s) detected ({duplicateGroups.map((g) => g.reason).join(" · ")}).
+          </span>
+        </div>
+      )}
+
+      {/* Collections Bar + Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setCollectionFilter("all")}
+            className={`rounded border px-2 py-1 text-[10px] cursor-pointer ${
+              collectionFilter === "all" ? "border-[#525252] bg-[#1e1e20] text-[#f4f4f4]" : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a]"
+            }`}
+          >
+            All Folders
+          </button>
+          {collections.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCollectionFilter(c)}
+              className={`rounded border px-2 py-1 text-[10px] cursor-pointer ${
+                collectionFilter === c ? "border-[#525252] bg-[#1e1e20] text-[#f4f4f4]" : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a]"
+              }`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <input
+            value={newCollection}
+            onChange={(e) => setNewCollection(e.target.value)}
+            placeholder="New folder…"
+            className="h-7 w-28 rounded border border-[#242424] bg-[#070707] px-2 text-[10px] text-[#f4f4f4] outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const name = newCollection.trim();
+              if (!name || collections.includes(name)) return;
+              setCollections((prev) => [...prev, name]);
+              setCollectionFilter(name);
+              setNewCollection("");
+            }}
+            className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2 text-[10px] text-[#d4d4d4] hover:text-white cursor-pointer"
+          >
+            <FolderPlus className="h-3 w-3" /> Add
+          </button>
+        </div>
+      </div>
+
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">
@@ -310,7 +390,7 @@ export function BrandLogoVault({
                           {dims ? `${dims.w}×${dims.h}` : asset.projectName} · {formatBytes(asset.size_bytes ?? 0)}
                         </span>
                         <span className="shrink-0 rounded border border-[#242424] px-1.5 py-0.5 font-mono text-[8px] uppercase text-[#8a8a8a]">
-                          {role}
+                          {role} · {classifyAssetHeuristic({ filename: asset.original_filename, mimeType: asset.mime_type, width: dims?.w, height: dims?.h, hasAlpha: asset.mime_type === "image/png" || asset.mime_type === "image/webp" }).classification}
                         </span>
                       </div>
                     </div>

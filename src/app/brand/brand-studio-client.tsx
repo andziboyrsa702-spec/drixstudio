@@ -16,14 +16,19 @@ import {
   Image as ImageIcon,
   Layers3,
   LayoutGrid,
+  Moon,
   Palette,
   Plus,
   Radio,
+  Redo2,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Star,
+  Sun,
   Trash2,
-  Type
+  Type,
+  Undo2
 } from "lucide-react";
 import {
   brandStatusLabel,
@@ -47,16 +52,22 @@ import { CURATED_FONT_PAIRINGS } from "@/lib/brand-artboards";
 import { ensureDRIXFontLoaded } from "@/lib/drix-fonts-textures";
 import { DrixFontPicker } from "@/components/drix-font-picker";
 import { BrandArtboardStudio } from "@/components/brand/brand-artboard-studio";
+import { BrandBookPanel } from "@/components/brand/brand-book-panel";
 import { BrandColorLab } from "@/components/brand/brand-color-lab";
 import { BrandExportCenter } from "@/components/brand/brand-export-center";
+import { BrandGuardianPanel } from "@/components/brand/brand-guardian-panel";
+import { BrandIntelligencePanel } from "@/components/brand/brand-intelligence-panel";
 import { BrandLogoVault } from "@/components/brand/brand-logo-vault";
 import { BrandPatternStudio } from "@/components/brand/brand-pattern-studio";
 
 const SECTIONS = [
   ["overview", "Overview", Palette],
-  ["artboards", "Artboards & mockups", LayoutGrid],
+  ["guardian", "Brand Guardian", ShieldAlert],
+  ["brand-book", "Living Brand Book", BookOpen],
+  ["artboards", "Brand world (15)", LayoutGrid],
+  ["strategy", "Gradients & voice", Layers3],
   ["identity", "Identity builder", Layers3],
-  ["logos", "Logo vault", ImageIcon],
+  ["logos", "Asset vault", ImageIcon],
   ["colours", "Colour studio", Palette],
   ["patterns", "Patterns & grids", Grid3X3],
   ["type", "Typography", Type],
@@ -130,6 +141,9 @@ export function BrandStudioClient({
   const [showSafeZones, setShowSafeZones] = useState(true);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expandedVersionId, setExpandedVersionId] = useState<string | null>(null);
+  const [workspaceTheme, setWorkspaceTheme] = useState<"dark" | "light">("dark");
+  const [undoStack, setUndoStack] = useState<BrandIdentity[]>([]);
+  const [redoStack, setRedoStack] = useState<BrandIdentity[]>([]);
 
   const active = useMemo(() => kits.find((k) => k.id === activeId) ?? null, [kits, activeId]);
   const isDirty = active ? serializeKit(active) !== (savedSnapshots[active.id] ?? "") : false;
@@ -273,8 +287,43 @@ export function BrandStudioClient({
     window.setTimeout(() => setCopyState(""), 1400);
   }
 
+  const undoIdentity = useCallback(() => {
+    if (!active || undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((s) => [active.identity, ...s].slice(0, 30));
+    setKits((curr) => curr.map((k) => (k.id === active.id ? { ...k, identity: prev } : k)));
+    setStatusMessage("Undid last brand identity change.");
+  }, [active, undoStack]);
+
+  const redoIdentity = useCallback(() => {
+    if (!active || redoStack.length === 0) return;
+    const next = redoStack[0];
+    setRedoStack((s) => s.slice(1));
+    setUndoStack((s) => [...s.slice(-29), active.identity]);
+    setKits((curr) => curr.map((k) => (k.id === active.id ? { ...k, identity: next } : k)));
+    setStatusMessage("Redid brand identity change.");
+  }, [active, redoStack]);
+
+  useEffect(() => {
+    function onUndoRedoKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
+      if (typing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redoIdentity();
+        else undoIdentity();
+      }
+    }
+    window.addEventListener("keydown", onUndoRedoKey);
+    return () => window.removeEventListener("keydown", onUndoRedoKey);
+  }, [undoIdentity, redoIdentity]);
+
   function patchIdentity(patch: Partial<BrandIdentity>) {
     if (!active) return;
+    setUndoStack((s) => [...s.slice(-29), active.identity]);
+    setRedoStack([]);
     setKits((current) =>
       current.map((k) => {
         if (k.id !== active.id) return k;
@@ -679,8 +728,19 @@ export function BrandStudioClient({
   );
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-3">
-      <style>{`@media print { body { background: white !important; color: #111 !important; } .brand-no-print { display:none !important; } .brand-print { display:block !important; color:#111 !important; } }`}</style>
+    <div
+      data-brand-theme={workspaceTheme}
+      className="mx-auto max-w-[1640px] space-y-3 rounded-lg transition-colors"
+    >
+      <style>{`
+        @media print { body { background: white !important; color: #111 !important; } .brand-no-print { display:none !important; } .brand-print { display:block !important; color:#111 !important; } }
+        [data-brand-theme="light"] { background: #f4f4f6; padding: 10px; color: #111113; }
+        [data-brand-theme="light"] [class*="bg-[#0e0e0e]"], [data-brand-theme="light"] [class*="bg-[#0d0d0f]"] { background-color: #ffffff !important; }
+        [data-brand-theme="light"] [class*="bg-[#070707]"], [data-brand-theme="light"] [class*="bg-[#0a0a0a]"], [data-brand-theme="light"] [class*="bg-[#161616]"] { background-color: #f4f4f5 !important; }
+        [data-brand-theme="light"] [class*="border-[#1d1d1d]"], [data-brand-theme="light"] [class*="border-[#242424]"], [data-brand-theme="light"] [class*="border-[#242426]"], [data-brand-theme="light"] [class*="border-[#2d2d2d]"] { border-color: #e4e4e7 !important; }
+        [data-brand-theme="light"] [class*="text-[#f4f4f4]"], [data-brand-theme="light"] [class*="text-[#d4d4d4]"] { color: #111113 !important; }
+        [data-brand-theme="light"] [class*="text-[#a3a3a3]"], [data-brand-theme="light"] [class*="text-[#8a8a8a]"], [data-brand-theme="light"] [class*="text-[#7a7a7a]"], [data-brand-theme="light"] [class*="text-[#6e6e6e]"] { color: #52525b !important; }
+      `}</style>
 
       {/* Main Workspace Grid */}
       <div className="brand-no-print grid items-start gap-3 xl:grid-cols-[240px_minmax(0,1fr)]">
@@ -871,6 +931,32 @@ export function BrandStudioClient({
                   </select>
                   <button
                     type="button"
+                    onClick={undoIdentity}
+                    disabled={undoStack.length === 0}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#242424] bg-[#070707] text-[#d4d4d4] hover:border-[#404040] disabled:opacity-30"
+                    title="Undo (Ctrl+Z)"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={redoIdentity}
+                    disabled={redoStack.length === 0}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#242424] bg-[#070707] text-[#d4d4d4] hover:border-[#404040] disabled:opacity-30"
+                    title="Redo (Ctrl+Shift+Z)"
+                  >
+                    <Redo2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkspaceTheme((t) => (t === "dark" ? "light" : "dark"))}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#242424] bg-[#070707] text-[#d4d4d4] hover:border-[#404040]"
+                    title={workspaceTheme === "dark" ? "Switch to light studio mode" : "Switch to dark studio mode"}
+                  >
+                    {workspaceTheme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void createKit(active)}
                     className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[11px] text-[#d4d4d4] hover:border-[#404040] hover:text-white"
                     title="Duplicate identity"
@@ -992,6 +1078,26 @@ export function BrandStudioClient({
                     </section>
                   </div>
                 </div>
+              )}
+
+              {/* BRAND GUARDIAN */}
+              {section === "guardian" && (
+                <BrandGuardianPanel kit={active} onStatus={setStatusMessage} />
+              )}
+
+              {/* LIVING BRAND BOOK */}
+              {section === "brand-book" && (
+                <BrandBookPanel kit={active} assets={logos} onStatus={setStatusMessage} />
+              )}
+
+              {/* GRADIENTS, POSITIONING & VOICE */}
+              {section === "strategy" && (
+                <BrandIntelligencePanel
+                  identity={i}
+                  onPatchIdentity={patchIdentity}
+                  onCopy={copy}
+                  copyState={copyState}
+                />
               )}
 
               {/* ARTBOARDS & MOCKUPS */}

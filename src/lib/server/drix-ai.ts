@@ -7,7 +7,11 @@ export type DrixAiTask =
   | "frame-dna"
   | "multicam"
   | "audio-assistant"
-  | "broadcast-assistant";
+  | "broadcast-assistant"
+  | "brand-guardian"
+  | "brand-voice"
+  | "brand-guidelines"
+  | "brand-asset-tag";
 
 export type DrixAiProvider = "groq" | "gemini";
 

@@ -12,6 +12,40 @@ export type BrandPaletteToken = {
   role: string;
 };
 
+export type BrandGradientStop = {
+  hex: string;
+  position: number;
+};
+
+export type BrandGradient = {
+  id: string;
+  name: string;
+  type: "linear" | "radial";
+  angle: number;
+  stops: BrandGradientStop[];
+  usage: string;
+};
+
+export type BrandMessagingPillar = {
+  title: string;
+  summary: string;
+};
+
+export type BrandVoiceExample = {
+  doText: string;
+  dontText: string;
+  context: string;
+};
+
+export type BrandPositioning = {
+  mission: string;
+  vision: string;
+  archetype: string;
+  elevatorPitch: string;
+  audience: string;
+  pillars: BrandMessagingPillar[];
+};
+
 export type BrandLogoVariant = {
   name: string;
   usage: string;
@@ -53,6 +87,9 @@ export type BrandIdentity = {
   logoVariants: BrandLogoVariant[];
   clearSpaceRatio?: number;
   minLogoWidthPx?: number;
+  gradients?: BrandGradient[];
+  positioning?: BrandPositioning;
+  voiceExamples?: BrandVoiceExample[];
 };
 
 export type BrandKit = {
@@ -173,7 +210,47 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentity = {
     { name: "Icon", usage: "Compact avatar, app and corner bug" }
   ],
   clearSpaceRatio: 1,
-  minLogoWidthPx: 120
+  minLogoWidthPx: 120,
+  gradients: [
+    {
+      id: "grad-obsidian",
+      name: "Obsidian Depth",
+      type: "linear",
+      angle: 135,
+      stops: [
+        { hex: "#161618", position: 0 },
+        { hex: "#050506", position: 100 }
+      ],
+      usage: "Broadcast backgrounds, cards & presentations"
+    },
+    {
+      id: "grad-signal",
+      name: "Signal Accent",
+      type: "linear",
+      angle: 90,
+      stops: [
+        { hex: "#ED1C2B", position: 0 },
+        { hex: "#9E0E18", position: 100 }
+      ],
+      usage: "Primary emphasis strips & keyframe highlights"
+    }
+  ],
+  positioning: {
+    mission: "Deliver disciplined, unmistakable creative systems across every production surface.",
+    vision: "Become the trusted visual standard in our category.",
+    archetype: "Creator / Precision Craft",
+    elevatorPitch: "We unite editorial design clarity with broadcast-grade reliability.",
+    audience: "Directors, producers, designers and modern creative teams",
+    pillars: [
+      { title: "Precision Craft", summary: "Every line, type pairing and contrast ratio is deliberate." },
+      { title: "Consistent Identity", summary: "One source of truth spanning print, web, social and live broadcast." },
+      { title: "Direct Clarity", summary: "Confident messaging stripped of filler or exaggeration." }
+    ]
+  },
+  voiceExamples: [
+    { context: "Headline", doText: "Built for live precision.", dontText: "The world's most revolutionary game-changing solution ever!" },
+    { context: "Product Note", doText: "Saved v4 with verified WCAG AA contrast.", dontText: "Magic auto-perfected your epic brand colors!" }
+  ]
 };
 
 export function brandStatusLabel(status: BrandStatus): string {

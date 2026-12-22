@@ -619,6 +619,229 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                     </div>
                   )}
 
+                  {/* 4b. STATIONERY SUITE */}
+                  {artboardId === "stationery" && (
+                    <div className="relative flex aspect-video w-full items-center justify-center gap-8 overflow-hidden rounded-sm border border-white/15 bg-[radial-gradient(circle_at_30%_25%,#242428,#101012_72%)] p-6 sm:p-10">
+                      {grainLayer}
+                      {/* A4 Letterhead */}
+                      <div className="relative z-[2] flex h-[390px] w-[276px] flex-col justify-between overflow-hidden rounded-[2px] bg-[#f7f5f0] p-6 text-[#141416] shadow-[0_28px_60px_rgba(0,0,0,0.72)]">
+                        <div className="absolute inset-x-0 top-0 h-2" style={{ backgroundColor: accent }} />
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <div className="text-base font-bold" style={{ fontFamily: headFont }}>{kit.name}</div>
+                            <div className="font-mono text-[7px] uppercase tracking-[0.2em] text-[#71717a]">Official Letterhead</div>
+                          </div>
+                          {brandMark("h-7 w-7", "text-[10px]", true)}
+                        </div>
+                        <div className="space-y-2 py-4">
+                          <div className="h-1.5 w-24 rounded-full bg-black/25" />
+                          <div className="h-1 w-full rounded-full bg-black/10" />
+                          <div className="h-1 w-11/12 rounded-full bg-black/10" />
+                          <div className="h-1 w-full rounded-full bg-black/10" />
+                          <div className="h-1 w-4/5 rounded-full bg-black/10" />
+                          <div className="pt-3 h-1 w-full rounded-full bg-black/10" />
+                          <div className="h-1 w-3/4 rounded-full bg-black/10" />
+                        </div>
+                        <div className="border-t border-black/15 pt-2 font-mono text-[7px] text-[#71717a]">
+                          {displayEmail} · {contactPhone}
+                        </div>
+                      </div>
+                      {/* C6 Envelope */}
+                      <div
+                        className="relative z-[2] hidden h-[210px] w-[340px] flex-col justify-between overflow-hidden rounded-[2px] border border-white/15 p-6 shadow-[0_28px_60px_rgba(0,0,0,0.78)] sm:flex"
+                        style={{ backgroundColor: surface, color: text }}
+                      >
+                        <div className="absolute inset-x-0 top-0 h-px opacity-60" style={{ backgroundColor: accent }} />
+                        <div className="font-mono text-[8px] uppercase tracking-[0.2em]" style={{ color: accent }}>C6 Envelope · Matte Stock</div>
+                        <div className="flex items-end justify-between">
+                          <div>
+                            <div className="text-lg font-bold" style={{ fontFamily: headFont }}>{kit.name}</div>
+                            <div className="font-mono text-[8px] opacity-60">{displayEmail}</div>
+                          </div>
+                          {brandMark("h-9 w-9", "text-xs")}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4c. APPAREL & MERCHANDISE */}
+                  {artboardId === "apparel" && (
+                    <div className="relative grid aspect-video w-full items-center gap-6 overflow-hidden rounded-sm border border-white/15 bg-[radial-gradient(circle_at_35%_25%,#222226,#0e0e10_72%)] p-8 sm:grid-cols-2">
+                      {grainLayer}
+                      {/* Heavyweight Hoodie */}
+                      <div className="relative z-[2] flex flex-col items-center">
+                        <div className="relative flex h-64 w-56 flex-col items-center justify-center rounded-t-[44px] rounded-b-lg border border-white/15 shadow-2xl" style={{ backgroundColor: surface, color: text }}>
+                          <div className="absolute top-3 h-7 w-16 rounded-b-full border border-white/15 bg-black/35" />
+                          {brandMark("h-14 w-14", "text-2xl")}
+                          <div className="mt-2 font-mono text-[9px] uppercase tracking-[0.24em]" style={{ color: accent }}>{kit.name}</div>
+                          <div className="absolute bottom-6 h-12 w-32 rounded-t-md border border-white/10 bg-black/15" />
+                        </div>
+                        <span className="mt-2 font-mono text-[9px] uppercase tracking-widest text-white/55">450gsm Heavy Hoodie</span>
+                      </div>
+                      {/* Studio Tee */}
+                      <div className="relative z-[2] flex flex-col items-center">
+                        <div className="relative flex h-64 w-52 flex-col items-center justify-center rounded-t-[36px] rounded-b-md border border-black/15 shadow-2xl" style={{ backgroundColor: primary, color: surface }}>
+                          <div className="absolute top-3 h-4 w-14 rounded-b-full border border-black/15 bg-black/5" />
+                          <div className="absolute left-7 top-16 flex flex-col items-center">
+                            {brandMark("h-10 w-10", "text-sm", true)}
+                          </div>
+                          <div className="mt-16 text-center font-mono text-[8px] uppercase tracking-[0.22em] opacity-55">
+                            Left-Chest Mark
+                          </div>
+                        </div>
+                        <span className="mt-2 font-mono text-[9px] uppercase tracking-widest text-white/55">Organic Cotton Tee</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4d. PRODUCT PACKAGING */}
+                  {artboardId === "packaging" && (
+                    <div className="relative flex aspect-video w-full items-center justify-center gap-12 overflow-hidden rounded-sm border border-white/15 bg-[radial-gradient(circle_at_30%_30%,#252529,#0f0f11_72%)] p-8">
+                      {grainLayer}
+                      {/* Rigid Packaging Box */}
+                      <div className="relative z-[2] flex items-end" style={{ perspective: "900px" }}>
+                        <div
+                          className="flex h-64 w-48 flex-col justify-between rounded-sm border border-white/15 p-5 shadow-2xl"
+                          style={{ backgroundColor: surface, color: text, transform: "rotateY(18deg)" }}
+                        >
+                          <div className="font-mono text-[8px] uppercase tracking-[0.22em]" style={{ color: accent }}>Edition 01</div>
+                          <div>{brandMark("h-12 w-12", "text-xl")}</div>
+                          <div className="text-sm font-bold" style={{ fontFamily: headFont }}>{kit.name}</div>
+                        </div>
+                        <div
+                          className="-ml-3 flex h-64 w-24 items-center justify-center rounded-sm border border-white/10 shadow-2xl"
+                          style={{ backgroundColor: accent, color: text, transform: "rotateY(-28deg)" }}
+                        >
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.28em] [writing-mode:vertical-rl]">
+                            {kit.name}
+                          </span>
+                        </div>
+                      </div>
+                      {/* Bottle Mockup */}
+                      <div className="relative z-[2] hidden flex-col items-center sm:flex">
+                        <div className="h-8 w-12 rounded-t-sm bg-[#0b0b0d] border border-white/15" />
+                        <div className="relative flex h-56 w-28 items-center justify-center overflow-hidden rounded-t-[26px] rounded-b-lg border border-white/20 bg-[#18181b] shadow-2xl">
+                          <div className="flex w-full flex-col items-center bg-[#f4f1ea] py-5 text-[#141416]">
+                            {brandMark("h-9 w-9", "text-xs", true)}
+                            <div className="mt-1.5 font-mono text-[7px] uppercase tracking-[0.2em]" style={{ color: accent }}>{kit.name}</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4e. OUTDOOR BILLBOARD */}
+                  {artboardId === "billboard" && (
+                    <div className="relative flex aspect-video w-full flex-col items-center justify-end overflow-hidden rounded-sm border border-white/15 bg-gradient-to-b from-[#070709] via-[#111114] to-[#1a1a1f] p-6 sm:p-10">
+                      <div className="relative z-[2] w-full max-w-4xl overflow-hidden rounded-[2px] border-4 border-[#2b2b30] shadow-[0_32px_90px_rgba(0,0,0,0.9)]" style={{ backgroundColor: surface, color: text }}>
+                        <div className="grid aspect-[16/6.5] grid-cols-[1.3fr_0.7fr]">
+                          <div className="relative flex flex-col justify-between p-6 sm:p-9">
+                            <div className="absolute inset-y-0 left-0 w-2.5" style={{ backgroundColor: accent }} />
+                            <div className="font-mono text-[9px] uppercase tracking-[0.26em]" style={{ color: accent }}>{kit.name} · Out-of-Home</div>
+                            <div className="text-3xl font-extrabold leading-[0.95] sm:text-5xl" style={{ fontFamily: headFont }}>{displayTitle}</div>
+                            <div className="text-xs opacity-75 sm:text-sm" style={{ fontFamily: bodyFont, color: primary }}>{displaySubtitle}</div>
+                          </div>
+                          <div className="relative overflow-hidden border-l border-white/10">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={photoSrc} alt="Billboard campaign" className="h-full w-full object-cover" />
+                            <div className="absolute bottom-3 right-3">{brandMark("h-10 w-10", "text-sm")}</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="h-16 w-12 bg-gradient-to-b from-[#232327] to-[#0a0a0c]" />
+                    </div>
+                  )}
+
+                  {/* 4f. WEBSITE HERO */}
+                  {artboardId === "website-hero" && (
+                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-sm border border-white/15 bg-[#111114] p-5 sm:p-8">
+                      <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-white/20 shadow-2xl" style={{ backgroundColor: surface, color: text }}>
+                        <div className="flex h-7 shrink-0 items-center gap-1.5 border-b border-white/10 bg-[#1a1a1d] px-3">
+                          <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                          <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+                          <span className="ml-3 rounded bg-black/40 px-2 py-0.5 font-mono text-[8px] text-white/55">
+                            https://{slugifyBrandName(kit.name)}.media
+                          </span>
+                        </div>
+                        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/10 px-6">
+                          <div className="flex items-center gap-2">
+                            {brandMark("h-6 w-6", "text-[9px]")}
+                            <span className="text-xs font-bold" style={{ fontFamily: headFont }}>{kit.name}</span>
+                          </div>
+                          <div className="hidden gap-4 text-[10px] opacity-65 sm:flex">
+                            <span>Work</span><span>System</span><span>Guidelines</span><span>Press</span>
+                          </div>
+                        </div>
+                        <div className="grid flex-1 items-center gap-6 px-6 py-4 md:grid-cols-[1.15fr_0.85fr]">
+                          <div>
+                            <div className="font-mono text-[8px] uppercase tracking-[0.22em]" style={{ color: accent }}>Digital Identity</div>
+                            <h2 className="mt-2 text-2xl font-extrabold leading-tight sm:text-4xl" style={{ fontFamily: headFont }}>{displayTitle}</h2>
+                            <p className="mt-2 text-[11px] opacity-75" style={{ fontFamily: bodyFont, color: primary }}>{displaySubtitle}</p>
+                            <div className="mt-4 inline-flex rounded px-4 py-2 text-[11px] font-semibold" style={{ backgroundColor: accent, color: text }}>
+                              Explore System
+                            </div>
+                          </div>
+                          <div className="hidden h-full max-h-[210px] overflow-hidden rounded border border-white/15 md:block">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={photoSrc} alt="Website hero visual" className="h-full w-full object-cover" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4g. PITCH DECK 3-SLIDE SPREAD */}
+                  {artboardId === "presentation-deck" && (
+                    <div className="relative flex aspect-video w-full flex-col justify-center gap-4 overflow-hidden rounded-sm border border-white/15 bg-[#111113] p-6 sm:p-8">
+                      <div className="font-mono text-[9px] uppercase tracking-[0.24em] text-white/55">Keynote &amp; Pitch System · 3-Slide Cohesion</div>
+                      <div className="grid gap-3 md:grid-cols-3">
+                        <div className="relative flex aspect-video flex-col justify-between overflow-hidden rounded-sm border border-white/20 p-4 shadow-xl" style={{ backgroundColor: surface, color: text }}>
+                          <div className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: accent }} />
+                          <span className="font-mono text-[7px] opacity-60">01 · COVER</span>
+                          <div className="text-lg font-bold leading-tight" style={{ fontFamily: headFont }}>{kit.name}</div>
+                        </div>
+                        <div className="flex aspect-video flex-col justify-between rounded-sm p-4 shadow-xl" style={{ backgroundColor: accent, color: text }}>
+                          <span className="font-mono text-[7px] opacity-80">02 · STATEMENT</span>
+                          <div className="text-base font-extrabold leading-tight" style={{ fontFamily: headFont }}>{displayTitle}</div>
+                        </div>
+                        <div className="flex aspect-video flex-col justify-between rounded-sm bg-[#f4f1ea] p-4 text-[#141416] shadow-xl">
+                          <span className="font-mono text-[7px] text-[#71717a]">03 · IMPACT</span>
+                          <div>
+                            <div className="text-2xl font-extrabold" style={{ fontFamily: headFont }}>98%</div>
+                            <div className="text-[9px] text-[#52525b]">Brand compliance score</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4h. SOCIAL CAMPAIGN TRIPTYCH */}
+                  {artboardId === "social-campaign" && (
+                    <div className="relative flex aspect-video w-full flex-col justify-center gap-4 overflow-hidden rounded-sm border border-white/15 bg-[#101012] p-6 sm:p-8">
+                      <div className="font-mono text-[9px] uppercase tracking-[0.24em] text-white/55">Multi-Format Social Campaign · 4:5 · 1:1 · 9:16</div>
+                      <div className="flex flex-wrap items-end justify-center gap-5">
+                        <div className="relative flex h-56 w-44 flex-col justify-between overflow-hidden rounded-sm border border-white/20 p-4 shadow-2xl" style={{ backgroundColor: surface, color: text }}>
+                          <div className="absolute inset-x-0 top-0 h-1.5" style={{ backgroundColor: accent }} />
+                          <span className="font-mono text-[7px] uppercase" style={{ color: accent }}>4:5 Feed</span>
+                          <div className="text-base font-extrabold leading-tight" style={{ fontFamily: headFont }}>{displayTitle}</div>
+                        </div>
+                        <div className="flex h-48 w-48 flex-col items-center justify-between rounded-sm p-4 shadow-2xl" style={{ backgroundColor: accent, color: text }}>
+                          <span className="self-start font-mono text-[7px] uppercase opacity-85">1:1 Square</span>
+                          <span className="text-4xl font-extrabold" style={{ fontFamily: headFont }}>{monogram}</span>
+                          <span className="font-mono text-[8px] uppercase">{kit.name}</span>
+                        </div>
+                        <div className="relative flex h-64 w-36 flex-col justify-between overflow-hidden rounded-sm p-3.5 shadow-2xl" style={{ backgroundColor: primary, color: surface }}>
+                          <span className="font-mono text-[7px] uppercase" style={{ color: accent }}>9:16 Story</span>
+                          <div>
+                            <div className="text-sm font-extrabold leading-tight" style={{ fontFamily: headFont }}>{displayTitle}</div>
+                            <div className="mt-1 text-[8px] opacity-70">{displaySubtitle}</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* 5. BROADCAST ON-AIR KEYFRAME */}
                   {artboardId === "broadcast-thumb" && (
                     <div className="relative aspect-video w-full overflow-hidden rounded-sm border border-white/15 bg-black">
