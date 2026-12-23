@@ -1,7 +1,6 @@
 export function StudioPageSkeleton({
   label = "Opening DRIX STUDIO",
   detail = "Preparing workspace",
-  hasSidebar = true,
 }: {
   cards?: number;
   label?: string;
@@ -10,9 +9,7 @@ export function StudioPageSkeleton({
 }) {
   return (
     <div
-      className={`relative flex min-h-screen items-center justify-center bg-[#060607] text-[#f4f4f4] ${
-        hasSidebar ? "lg:pl-[228px]" : ""
-      }`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060607] text-[#f4f4f4]"
       role="status"
       aria-live="polite"
       aria-label={label}
@@ -22,7 +19,7 @@ export function StudioPageSkeleton({
         <div className="drix-progress-rail h-full w-1/3 bg-[#ed1c2b]" />
       </div>
 
-      {/* Subtle centered studio loader — clean mark, hairline ring & wordmark */}
+      {/* Dead-center studio loader — clean mark, hairline ring & wordmark */}
       <div className="flex flex-col items-center gap-4 px-6 text-center">
         <div className="relative flex h-16 w-16 items-center justify-center">
           <div
