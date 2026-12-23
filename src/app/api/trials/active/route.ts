@@ -17,7 +17,7 @@ export async function GET() {
   const [{ data: campaigns, error }, { data: trials }, { data: sub }] = await Promise.all([
     supabase
       .from("platform_campaigns")
-      .select("id, name, campaign_type, headline, body, cta_label, cta_href, trial_plan_tier, trial_duration_days, renewal_disclosure, requires_payment_method, starts_at, ends_at, target_audience")
+      .select("id, name, campaign_type, headline, body, cta_label, cta_href, trial_plan_tier, trial_duration_days, allow_repeat_activation, renewal_disclosure, requires_payment_method, starts_at, ends_at, target_audience")
       .eq("status", "active")
       .lte("starts_at", nowIso)
       .order("starts_at", { ascending: false })
@@ -103,6 +103,11 @@ export async function GET() {
     if (c.ends_at && new Date(c.ends_at).getTime() <= nowMs) return false;
     if (usedIds.has(c.id)) return false;
     if ((c.target_audience === "all_free" || c.target_audience === "starter_only") && hasPaidSub) return false;
+    // Match POST /api/trials/activate eligibility rules so users never see an unclaimable button
+    if (c.trial_plan_tier) {
+      if (activeTrial) return false;
+      if (!c.allow_repeat_activation && allTrials.length > 0) return false;
+    }
     return true;
   });
 

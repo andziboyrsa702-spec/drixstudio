@@ -134,6 +134,7 @@ export function AdminConsoleClient({
   const [cBody, setCBody] = useState("");
   const [cTier, setCTier] = useState("professional");
   const [cDays, setCDays] = useState(7);
+  const [cAllowRepeat, setCAllowRepeat] = useState(false);
   const [cAudience, setCAudience] = useState("all_free");
   const [cCtaLabel, setCCtaLabel] = useState("Activate Trial");
   const [cCtaHref, setCCtaHref] = useState("/billing");
@@ -220,6 +221,7 @@ export function AdminConsoleClient({
           target_audience: cAudience,
           trial_plan_tier: cType === "trial_7d" || cType === "trial_custom" ? cTier : null,
           trial_duration_days: cType === "trial_7d" ? 7 : cDays,
+          allow_repeat_activation: cAllowRepeat,
           cta_label: cCtaLabel,
           cta_href: cCtaHref,
           renewal_disclosure: cDisclosure,
@@ -463,6 +465,15 @@ export function AdminConsoleClient({
                         <option value="studio">Studio Tier</option>
                       </select>
                       <input type="number" min={1} max={30} disabled={cType === "trial_7d"} value={cType === "trial_7d" ? 7 : cDays} onChange={e => setCDays(Number(e.target.value))} className={fieldCls} />
+                      <label className="sm:col-span-2 flex items-center gap-2 text-[12px] text-[#c4c4c4] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cAllowRepeat}
+                          onChange={e => setCAllowRepeat(e.target.checked)}
+                          className="accent-[#ed1c2b]"
+                        />
+                        Allow users who previously had a different trial to activate this campaign
+                      </label>
                     </>
                   )}
                 </div>
