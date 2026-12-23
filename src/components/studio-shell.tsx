@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TrialOfferBanner } from "@/components/trial-offer-banner";
+import { StudioOnboardingGuide } from "@/components/studio-onboarding-guide";
 import {
   AudioLines,
   CreditCard,
@@ -122,6 +123,7 @@ export function StudioShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -352,6 +354,15 @@ export function StudioShell({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
+              onClick={() => setGuideOpen(true)}
+              className="studio-keycap hidden h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] text-[#98a2b3] hover:text-white md:inline-flex cursor-pointer"
+              title="Open Quick Walkthrough Guide"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>Guide</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setPaletteOpen(true)}
               className="studio-keycap hidden h-8 items-center gap-2 rounded-[5px] px-2.5 text-[12px] text-[#98a2b3] hover:text-white sm:inline-flex cursor-pointer"
               title="Open Command Palette (Ctrl+K)"
@@ -368,6 +379,11 @@ export function StudioShell({
 
         <main className="flex-1 px-4 py-4 sm:px-5 sm:py-5">
           <TrialOfferBanner variant="workspace" />
+          <StudioOnboardingGuide
+            userEmail={userEmail}
+            openOverride={guideOpen}
+            onCloseOverride={() => setGuideOpen(false)}
+          />
           {children}
         </main>
 

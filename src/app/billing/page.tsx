@@ -1,6 +1,7 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { resolvePlanTierWithTrial } from "@/lib/entitlement-access";
+import { isTrialCurrentlyActive } from "@/lib/trial-engine";
 import { BillingClient } from "./billing-client";
 
 export default async function BillingPage() {
@@ -10,13 +11,14 @@ export default async function BillingPage() {
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
 
-  const [{ data: projects }, { data: media }, { data: jobs }, { data: subscription }, { data: usage }] =
+  const [{ data: projects }, { data: media }, { data: jobs }, { data: subscription }, { data: usage }, { data: trials }] =
     await Promise.all([
       supabase.from("projects").select("id").eq("owner_id", user.id),
       supabase.from("media_assets").select("size_bytes, project_id"),
       supabase.from("render_jobs").select("id, project_id, status, output_size_bytes"),
       supabase.from("subscriptions").select("plan_tier, status, stripe_customer_id, current_period_end").eq("user_id", user.id).maybeSingle(),
       supabase.from("usage_records").select("metric, quantity").eq("user_id", user.id).gte("created_at", monthStart.toISOString()),
+      supabase.from("trial_activations").select("id, plan_tier, status, expires_at").eq("user_id", user.id),
     ]);
 
   const ownedProjectIds = (projects ?? []).map(p => p.id);
@@ -33,7 +35,9 @@ export default async function BillingPage() {
     pendingInvites = pendingRes.data ?? [];
   }
 
-  const currentTier = resolvePlanTier(subscription);
+  const activeTrialRow = (trials ?? []).find(t => isTrialCurrentlyActive(t)) ?? null;
+  const currentTier = resolvePlanTierWithTrial(subscription, activeTrialRow);
+  const effectiveStatus = activeTrialRow && subscription?.status !== "active" ? "trialing" : (subscription?.status ?? "free");
   const mediaBytes = (media ?? []).filter(i => ownedSet.has(i.project_id)).reduce((s, i) => s + (i.size_bytes ?? 0), 0);
   const ownedJobs = (jobs ?? []).filter(j => ownedSet.has(j.project_id));
   const exportBytes = ownedJobs.reduce((s, j) => s + (j.output_size_bytes ?? 0), 0);
@@ -64,8 +68,9 @@ export default async function BillingPage() {
     >
       <BillingClient
         currentTier={currentTier}
-        subscriptionStatus={subscription?.status ?? "free"}
-        periodEnd={subscription?.current_period_end ?? null}
+        subscriptionStatus={effectiveStatus}
+        activeTrial={activeTrialRow ? { planTier: activeTrialRow.plan_tier, expiresAt: activeTrialRow.expires_at } : null}
+        periodEnd={activeTrialRow ? activeTrialRow.expires_at : (subscription?.current_period_end ?? null)}
         hasStripeCustomer={Boolean(subscription?.stripe_customer_id)}
         stripeConfigured={stripeConfigured}
         portalEnabled={Boolean(process.env.STRIPE_SECRET_KEY && subscription?.stripe_customer_id)}

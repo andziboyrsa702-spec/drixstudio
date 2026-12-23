@@ -1,12 +1,13 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { resolvePlanTierWithTrial } from "@/lib/entitlement-access";
+import { isTrialCurrentlyActive } from "@/lib/trial-engine";
 import { LiveStudioClient } from "./live-studio-client";
 
 export default async function LiveStudioPage() {
   const { supabase, user, displayName } = await requireStudioUser();
 
-  const [projectsRes, subRes] = await Promise.all([
+  const [projectsRes, subRes, trialRes] = await Promise.all([
     supabase
       .from("projects")
       .select("id, name")
@@ -16,12 +17,17 @@ export default async function LiveStudioPage() {
       .from("subscriptions")
       .select("plan_tier, status")
       .eq("user_id", user.id)
-      .maybeSingle()
+      .maybeSingle(),
+    supabase
+      .from("trial_activations")
+      .select("plan_tier, status, expires_at")
+      .eq("user_id", user.id),
   ]);
 
   let planTier: "starter" | "creator" | "professional" | "studio" = "starter";
   try {
-    if (!subRes.error) planTier = resolvePlanTier(subRes.data);
+    const activeTrial = (trialRes.data ?? []).find(t => isTrialCurrentlyActive(t)) ?? null;
+    planTier = resolvePlanTierWithTrial(subRes.error ? null : subRes.data, activeTrial);
   } catch {
     planTier = "starter";
   }

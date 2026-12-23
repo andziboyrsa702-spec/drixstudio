@@ -14,7 +14,8 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import { ENTITLEMENTS, getEntitlements, type PlanTier } from "@/lib/entitlements";
+import { ENTITLEMENTS, FEATURE_PLAN_MATRIX, getEntitlements, type PlanTier } from "@/lib/entitlements";
+import { PlanBadge } from "@/components/plan-gate";
 import { formatBytes } from "@/lib/timecode";
 import {
   evaluateSeatUtilization,
@@ -84,6 +85,7 @@ type BillingProfile = {
 export function BillingClient({
   currentTier,
   subscriptionStatus,
+  activeTrial,
   periodEnd,
   hasStripeCustomer,
   stripeConfigured,
@@ -95,6 +97,7 @@ export function BillingClient({
 }: {
   currentTier: PlanTier;
   subscriptionStatus: string;
+  activeTrial?: { planTier: string; expiresAt: string } | null;
   periodEnd: string | null;
   hasStripeCustomer: boolean;
   stripeConfigured: boolean;
@@ -142,7 +145,8 @@ export function BillingClient({
   const [profileStatus, setProfileStatus] = useState("");
 
   const activePlan = getEntitlements(currentTier);
-  const subscriptionIsActive = subscriptionStatus === "active" || subscriptionStatus === "trialing";
+  const isTrialActive = Boolean(activeTrial && activeTrial.planTier === currentTier);
+  const subscriptionIsActive = subscriptionStatus === "active" || subscriptionStatus === "trialing" || isTrialActive;
 
   const seatInfo = useMemo(
     () => evaluateSeatUtilization(seatCounts.activeSeats, seatCounts.pendingInvites, activePlan.limits.teamSeats),
@@ -292,9 +296,16 @@ export function BillingClient({
           <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
             <div>
               <div className="text-[11px] uppercase tracking-wider text-[#6e6e6e]">Current Subscription</div>
-              <div className="mt-1 text-[18px] font-semibold text-[#f4f4f4]">{activePlan.name} Plan <span className="ml-2 rounded border border-[#2e2e2e] px-2 py-0.5 font-mono text-[10px] uppercase text-[#a3a3a3]">{subscriptionStatus || "free"}</span></div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-semibold text-[#f4f4f4]">
+                <span>{activePlan.name} Plan</span>
+                <PlanBadge tier={currentTier} isTrial={isTrialActive} />
+              </div>
               <div className="mt-1 text-[12px] text-[#7e7e7e]">
-                {subscriptionIsActive && periodEnd ? `Renews / ends ${new Date(periodEnd).toLocaleDateString()}` : "Manage plans, seats, invoices and tax details across the tabs above."}
+                {isTrialActive && activeTrial
+                  ? `Active free trial · Expires ${new Date(activeTrial.expiresAt).toLocaleDateString()} (no automatic charge).`
+                  : subscriptionIsActive && periodEnd
+                    ? `Renews / ends ${new Date(periodEnd).toLocaleDateString()}`
+                    : "Manage plans, seats, invoices and tax details across the tabs above."}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -352,7 +363,9 @@ export function BillingClient({
                     <div className="flex items-center justify-between">
                       <span className="text-[14px] font-semibold text-[#f4f4f4]">{plan.name}</span>
                       {isCurrent && (
-                        <span className="rounded bg-[#c91522] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white">CURRENT</span>
+                        <span className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-white ${isTrialActive ? "bg-[#1f6b46]" : "bg-[#c91522]"}`}>
+                          {isTrialActive ? "CURRENT TRIAL" : "CURRENT"}
+                        </span>
                       )}
                     </div>
                     <div className="mt-2 font-mono text-[20px] font-semibold text-white">
@@ -374,14 +387,44 @@ export function BillingClient({
                   <UpgradeButton
                     tier={plan.id}
                     planName={plan.name}
-                    isCurrent={isCurrent}
+                    isCurrent={isCurrent && !isTrialActive}
                     stripeConfigured={stripeConfigured}
-                    hasActiveSubscription={subscriptionIsActive}
+                    hasActiveSubscription={subscriptionStatus === "active"}
                     checkoutDisabledReason={currency === "ZAR" && !zarPriceConfigured && plan.id !== "starter" ? "ZAR quote billing only" : undefined}
                   />
                 </div>
               );
             })}
+          </div>
+
+          {/* Complete Feature-by-Plan Matrix */}
+          <div className="mt-6 overflow-x-auto rounded-md border border-[#1d1d1d]">
+            <table className="w-full min-w-[760px] text-left text-[12px]">
+              <thead className="border-b border-[#222] bg-[#121213] text-[#8a8a8a]">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Section</th>
+                  <th className="px-3 py-2.5 font-medium">Feature</th>
+                  <th className="px-3 py-2.5 font-medium">Starter (Free)</th>
+                  <th className="px-3 py-2.5 font-medium">Creator ($29)</th>
+                  <th className="px-3 py-2.5 font-medium">Professional ($79)</th>
+                  <th className="px-3 py-2.5 font-medium">Studio ($199)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1a1a1a]">
+                {FEATURE_PLAN_MATRIX.map(row => (
+                  <tr key={row.id} className="hover:bg-[#121214]">
+                    <td className="px-4 py-2 text-[#8a8a8a]">{row.group}</td>
+                    <td className="px-3 py-2 font-medium text-[#f4f4f4]">
+                      <Link href={row.href} className="hover:underline">{row.feature}</Link>
+                    </td>
+                    <td className={`px-3 py-2 ${row.starter === "Locked" ? "text-[#5f5f5f]" : "text-[#d4d4d4]"}`}>{row.starter}</td>
+                    <td className={`px-3 py-2 ${row.creator === "Locked" ? "text-[#5f5f5f]" : "text-[#d4d4d4]"}`}>{row.creator}</td>
+                    <td className={`px-3 py-2 ${row.professional === "Locked" ? "text-[#5f5f5f]" : "text-[#d4d4d4]"}`}>{row.professional}</td>
+                    <td className="px-3 py-2 text-white">{row.studio}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       )}

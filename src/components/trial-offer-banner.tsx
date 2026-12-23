@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell, Check, X } from "lucide-react";
+import { TrialWelcomeModal } from "@/components/trial-welcome-modal";
+import type { PlanTier } from "@/lib/entitlements";
 
 type OfferItem = {
   id: string;
@@ -23,8 +26,10 @@ type ActiveTrial = {
 };
 
 export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspace" | "billing" }) {
+  const router = useRouter();
   const [offers, setOffers] = useState<OfferItem[]>([]);
   const [activeTrial, setActiveTrial] = useState<ActiveTrial | null>(null);
+  const [welcomeTrial, setWelcomeTrial] = useState<{ tier: Exclude<PlanTier, "starter">; expiresAt: string } | null>(null);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -57,7 +62,13 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
       if (!res.ok) throw new Error(data.error || "Could not activate trial.");
       setActiveTrial(data.trial);
       setOffers(prev => prev.filter(o => o.id !== campaignId));
+      const tier = data.trial?.plan_tier;
+      if (tier === "creator" || tier === "professional" || tier === "studio") {
+        setWelcomeTrial({ tier, expiresAt: data.trial.expires_at });
+      }
       setMessage(`Trial activated. Expires ${new Date(data.trial.expires_at).toLocaleDateString()}.`);
+      // Immediately refresh server components so Billing flips to the active trial tier
+      router.refresh();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Could not activate offer.");
     } finally {
@@ -70,12 +81,19 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
   const trialKey = activeTrial ? `trial:${activeTrial.id}` : "";
   const showActiveTrial = Boolean(activeTrial && !dismissedIds.includes(trialKey));
 
-  if (!showActiveTrial && !topOffer) return null;
+  if (!showActiveTrial && !topOffer && !welcomeTrial) return null;
 
   const isBilling = variant === "billing";
 
   return (
     <div className={isBilling ? "space-y-2.5" : "mb-3 space-y-2"}>
+      {welcomeTrial && (
+        <TrialWelcomeModal
+          tier={welcomeTrial.tier}
+          expiresAt={welcomeTrial.expiresAt}
+          onClose={() => setWelcomeTrial(null)}
+        />
+      )}
       {showActiveTrial && activeTrial && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1f4d36] bg-[#0c1a13] px-4 py-2.5 text-[12px] text-[#9bd7b5]">
           <div className="flex items-center gap-2">

@@ -1,0 +1,129 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { Lock, X } from "lucide-react";
+import { ENTITLEMENTS, hasPlanAccess, type PlanTier } from "@/lib/entitlements";
+
+const BADGE_LABEL: Record<PlanTier, string> = {
+  starter: "FREE",
+  creator: "CREATOR",
+  professional: "PRO",
+  studio: "STUDIO",
+};
+
+const BADGE_CLASS: Record<PlanTier, string> = {
+  starter: "border-[#2a2a2d] bg-[#161618] text-[#a3a3a3]",
+  creator: "border-[#3a3a3f] bg-[#1d1d21] text-[#e5e5e5]",
+  professional: "border-[#6e242a] bg-[#241013] text-[#f2a2a4]",
+  studio: "border-[#ed1c2b] bg-[#2d1114] text-white",
+};
+
+export function PlanBadge({ tier, isTrial = false }: { tier: PlanTier; isTrial?: boolean }) {
+  return (
+    <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wider ${BADGE_CLASS[tier]}`}>
+      {BADGE_LABEL[tier]}
+      {isTrial ? " · TRIAL" : ""}
+    </span>
+  );
+}
+
+export function PlanLimitModal({
+  open,
+  onClose,
+  featureName,
+  requiredTier,
+  currentTier,
+  detail,
+}: {
+  open: boolean;
+  onClose: () => void;
+  featureName: string;
+  requiredTier: PlanTier;
+  currentTier: PlanTier;
+  detail?: string;
+}) {
+  if (!open) return null;
+  const reqPlan = ENTITLEMENTS[requiredTier];
+  const curPlan = ENTITLEMENTS[currentTier];
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Plan upgrade required">
+      <div className="w-full max-w-md space-y-4 rounded-lg border border-[#2a2a2d] bg-[#0e0e0f] p-6 text-[#f4f4f4]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-[#5a1f24] bg-[#1e0f11] text-[#ed1c2b]">
+              <Lock className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-[15px] font-semibold text-white">{reqPlan.name} plan required</h2>
+              <p className="text-[11.5px] text-[#8a8a8a]">You are currently on {curPlan.name}.</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-[#7e7e7e] hover:text-white cursor-pointer">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="rounded-md border border-[#222224] bg-[#141416] p-3.5 text-[12.5px] text-[#d4d4d4]">
+          <p className="font-medium text-white">{featureName}</p>
+          <p className="mt-1 text-[12px] text-[#9a9a9a]">
+            {detail || `Upgrade to ${reqPlan.name} ($${reqPlan.monthlyUsd}/mo) — or activate an available free trial on Billing — to unlock this feature.`}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className="h-9 rounded-md border border-[#2d2d2d] px-3.5 text-[12px] text-[#d4d4d4] hover:text-white cursor-pointer">
+            Not now
+          </button>
+          <Link
+            href="/billing"
+            onClick={onClose}
+            className="inline-flex h-9 items-center rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b]"
+          >
+            View Plans &amp; Trials
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PlanGate({
+  currentTier,
+  requiredTier,
+  featureName,
+  detail,
+  children,
+}: {
+  currentTier: PlanTier;
+  requiredTier: PlanTier;
+  featureName: string;
+  detail?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  if (hasPlanAccess(currentTier, requiredTier)) return <>{children}</>;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1.5 rounded-md border border-[#2a2a2d] bg-[#141416] px-2.5 py-1.5 text-[11.5px] text-[#b5b5b5] hover:border-[#c91522] hover:text-white cursor-pointer"
+      >
+        <Lock className="h-3 w-3 text-[#ed1c2b]" />
+        <span>{featureName}</span>
+        <PlanBadge tier={requiredTier} />
+      </button>
+      <PlanLimitModal
+        open={open}
+        onClose={() => setOpen(false)}
+        featureName={featureName}
+        requiredTier={requiredTier}
+        currentTier={currentTier}
+        detail={detail}
+      />
+    </>
+  );
+}
