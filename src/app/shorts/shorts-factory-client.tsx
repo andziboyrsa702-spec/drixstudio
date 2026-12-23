@@ -15,12 +15,12 @@ import {
   Play,
   Plus,
   Scissors,
-  Sparkles,
   Trash2,
   Upload,
   Wand2,
   X
 } from "lucide-react";
+import { ShortsProWorkbench } from "./shorts-pro-workbench";
 import { createClient } from "@/lib/supabase/client";
 import { exportToSRT, formatDuration } from "@/lib/timecode";
 import { buildPodcastVtt, type PodcastCaptionStyle } from "@/lib/podcast-engine";
@@ -586,7 +586,7 @@ export function ShortsFactoryClient({
   async function handleAutoReframeFace() {
     if (!activeCandidate || !videoRef.current) return;
     setReframing(true);
-    setStatusMsg("Detecting speaker's face with DRIX AI Vision to lock vertical framing…");
+    setStatusMsg("Detecting speaker position to lock vertical framing…");
     try {
       const dataUrl = await captureFrameDataUrl(videoRef.current);
       const res = await fetch("/api/podcast/ai-director", {
@@ -608,7 +608,7 @@ export function ShortsFactoryClient({
             zoom: 125,
             faceBox: { cx: best.cx, cy: best.cy, w: best.w, h: best.h }
           });
-          setStatusMsg(`AI locked speaker face (Pan X: ${panX}% · Zoom: 125%). Ready for vertical export!`);
+          setStatusMsg(`Speaker face locked (Pan X: ${panX}% · Zoom: 125%). Ready for vertical export.`);
           return;
         }
       }
@@ -717,7 +717,7 @@ export function ShortsFactoryClient({
   async function handleGenerateHooks() {
     if (!activeCandidate) return;
     setGeneratingHooks(true);
-    setStatusMsg("DRIX AI is crafting 3 cold-open scroll-stopper hook variants…");
+    setStatusMsg("Preparing 3 cold-open opening hook variants…");
     try {
       const res = await fetch("/api/shorts/ai-lab", {
         method: "POST",
@@ -803,7 +803,7 @@ export function ShortsFactoryClient({
   async function handlePickAiCover() {
     if (!activeCandidate || !videoRef.current) return;
     setPickingCover(true);
-    setStatusMsg("Sampling frames and picking the #1 viral reaction cover with Gemini Vision…");
+    setStatusMsg("Evaluating candidate frames for sharpest cover expression…");
     const vid = videoRef.current;
     const origTime = vid.currentTime;
     try {
@@ -861,7 +861,7 @@ export function ShortsFactoryClient({
         reason: data.reason || "Best expression & sharpness",
         timeSec: chosen.timeSec
       });
-      setStatusMsg(`Picked viral cover "${headline}"! Ready to download PNG.`);
+      setStatusMsg(`Selected cover "${headline}". Ready to download PNG.`);
     } catch (err) {
       setStatusMsg(`Cover picker failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {
@@ -1369,7 +1369,7 @@ export function ShortsFactoryClient({
                     className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-3 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
-                    {reframing ? "Detecting…" : "AI Face Reframe"}
+                    {reframing ? "Detecting…" : "Face Reframe"}
                   </button>
                   <button
                     type="button"
@@ -1617,7 +1617,7 @@ export function ShortsFactoryClient({
                     onClick={() => void handleInstantExportShort(activeCandidate)}
                     className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#272c37] text-[12px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Film className="h-3.5 w-3.5" />
                     {instantExporting ? "Rendering MP4…" : `Instant Export ${aspect} MP4`}
                   </button>
                   <button
@@ -1653,6 +1653,44 @@ export function ShortsFactoryClient({
           </div>
         </div>
       </div>
+
+      <ShortsProWorkbench
+        projectId={projectId}
+        candidates={candidates.map(c => ({
+          id: c.id,
+          title: c.title,
+          hook: c.hook,
+          start: c.start,
+          end: c.end,
+          status: c.status,
+          captions: c.captions,
+          panX: c.panX,
+          zoom: c.zoom,
+          colorPreset: c.colorPreset,
+        }))}
+        activeCandidate={activeCandidate ? {
+          id: activeCandidate.id,
+          title: activeCandidate.title,
+          hook: activeCandidate.hook,
+          start: activeCandidate.start,
+          end: activeCandidate.end,
+          status: activeCandidate.status,
+          captions: activeCandidate.captions,
+          panX: activeCandidate.panX,
+          zoom: activeCandidate.zoom,
+          colorPreset: activeCandidate.colorPreset,
+        } : null}
+        aspect={aspect}
+        onApplySeriesPreset={preset => {
+          setAspect(preset.aspect);
+          if (preset.colorPreset && activeCandidate) {
+            updateCandidate(activeCandidate.id, { colorPreset: preset.colorPreset });
+          }
+        }}
+        onUpdateActiveFraming={patch => {
+          if (activeCandidate) updateCandidate(activeCandidate.id, patch);
+        }}
+      />
     </div>
   );
 }

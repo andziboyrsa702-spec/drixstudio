@@ -19,7 +19,6 @@ import {
   RotateCcw,
   RotateCw,
   Save,
-  Sparkles,
   Square,
   Upload,
   UserCheck,
@@ -29,6 +28,7 @@ import {
   VolumeX,
   X
 } from "lucide-react";
+import { PodcastProWorkbench } from "./podcast-pro-workbench";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimecode } from "@/lib/timecode";
 import { createVdoNinjaPair } from "@/lib/live-broadcast-engine";
@@ -960,7 +960,7 @@ export function PodcastStudioClient({
     }
     setDetectingFaces(true);
     setDockTab("faces");
-    setStatus("Sampling keyframes and running DRIX AI Vision to lock speaker faces…");
+    setStatus("Analysing sampled frames to lock speaker positions…");
     try {
       const frames = await sampleKeyframesFromVideo(activeVideoAsset.url, 4);
       const speakerHint = cameras
@@ -989,8 +989,8 @@ export function PodcastStudioClient({
           setDetectedFaces(found);
           setSelectedFaceId(null);
           if (faceCropMode === "off") setFaceCropMode("auto");
-          setFaceProviderLabel(data.model ? `Gemini · ${data.model}` : "Gemini Vision");
-          setStatus(`Detected ${found.length} speaker face locks! Auto Face Focus is now ON — only the active speaker's face is framed.`);
+          setFaceProviderLabel("Vision framing");
+          setStatus(`Detected ${found.length} speaker face locks. Active speaker framing is ready.`);
           return;
         }
       }
@@ -1208,7 +1208,7 @@ export function PodcastStudioClient({
     try {
       setStatus("Auto-Pilot 1/4: Transcribing audio & scanning fillers…");
       const cues = transcript.length > 0 ? transcript : await handleRunTranscribe();
-      setStatus("Auto-Pilot 2/4: Detecting speaker faces with DRIX AI Vision…");
+      setStatus("Auto-Pilot 2/4: Detecting speaker positions…");
       await handleRunAiFaceDetection();
       setStatus("Auto-Pilot 3/4: Building smart camera cuts…");
       if (cameras.filter(c => Boolean(c.assetId)).length >= 2) {
@@ -1217,7 +1217,7 @@ export function PodcastStudioClient({
         handleAutoSplitWideShot();
       }
       if (cues.length > 0) {
-        setStatus("Auto-Pilot 4/4: Generating titles, summary, chapters & viral clips…");
+        setStatus("Auto-Pilot 4/4: Preparing titles, summary, chapters and clip suggestions…");
         await handleGenerateShowNotes();
       }
       if (captionStyle === "off" && cues.length > 0) setCaptionStyle("yellow");
@@ -1237,7 +1237,7 @@ export function PodcastStudioClient({
     }
     setGeneratingNotes(true);
     setDockTab("notes");
-    setStatus("Generating episode titles, summary, takeaways & viral clip picks with DRIX AI…");
+    setStatus("Preparing episode titles, summary, takeaways and clip moments…");
     try {
       const flatText = transcript.map(c => `[${formatTimecode(c.start, 30)}] ${c.text}`).join("\n");
       const res = await fetch("/api/podcast/ai-director", {
@@ -1261,7 +1261,7 @@ export function PodcastStudioClient({
         chapters: data.chapters ?? [],
         viralClips: data.viralClips ?? []
       });
-      setStatus(`AI Show Notes ready! Found ${data.viralClips?.length ?? 0} viral clip moments.`);
+      setStatus(`Show notes ready. Identified ${data.viralClips?.length ?? 0} candidate clip moments.`);
     } catch (err) {
       setStatus(`Show Notes failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {
@@ -1891,7 +1891,7 @@ export function PodcastStudioClient({
       `## Chapters`,
       ...showNotes.chapters.map(c => `- ${formatTimecode(c.timeSec, 30)} ${c.title}`),
       ``,
-      `## Viral Clip Moments`,
+      `## Candidate Clip Moments`,
       ...showNotes.viralClips.map(c => `- **${c.title}** (${formatTimecode(c.start, 30)}–${formatTimecode(c.end, 30)}): ${c.hook}`)
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
@@ -2179,7 +2179,7 @@ export function PodcastStudioClient({
             onClick={() => void handleRunAutoPilot()}
             className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2a2f3a] border border-[#3e4554] px-2.5 text-[11.5px] font-semibold text-white hover:bg-[#353c49] disabled:opacity-40 cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Activity className="h-3.5 w-3.5" />
             {autoPiloting ? "Auto-Pilot…" : "Auto-Pilot"}
           </button>
           <button
@@ -2188,8 +2188,8 @@ export function PodcastStudioClient({
             onClick={() => void handleRunAiFaceDetection()}
             className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-2.5 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            {detectingFaces ? "Scanning…" : "AI Face Focus"}
+            <UserCheck className="h-3.5 w-3.5" />
+            {detectingFaces ? "Scanning…" : "Face Focus"}
           </button>
           <button
             type="button"
@@ -2994,6 +2994,22 @@ export function PodcastStudioClient({
           </div>
         </div>
       )}
+
+      <PodcastProWorkbench
+        projectId={projectId}
+        sourceAssetId={activeVideoAsset?.id ?? ""}
+        projectName={projects.find(p => p.id === projectId)?.name ?? "Podcast Episode"}
+        durationSec={duration}
+        transcript={transcript.map(c => ({
+          id: c.id,
+          start: c.start,
+          end: c.end,
+          speaker: c.speaker ?? "",
+          text: c.text,
+          ...(c.words ? { words: c.words } : {}),
+        }))}
+        onReplaceTranscript={next => setTranscript(next)}
+      />
     </div>
   );
 }

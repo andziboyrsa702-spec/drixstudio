@@ -67,7 +67,7 @@ function parseJsonSafe<T>(raw: string): T | null {
 async function detectFacesWithGemini(frames: SampledFrameInput[], speakerHint: string) {
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY;
   if (!key) {
-    return { ok: false as const, status: 503, error: "Gemini Vision is not configured on this server (missing GEMINI_API_KEY). Use Local Face Detection or Click-to-Pin Face instead." };
+    return { ok: false as const, status: 503, error: "Automated frame detection is not configured on this server. Use Local Face Detection or Click-to-Pin Face instead." };
   }
 
   const modelCandidates = Array.from(
@@ -225,15 +225,13 @@ export async function POST(request: Request) {
       }
       return NextResponse.json(
         {
-          provider: "gemini-vision",
-          model: result.model,
           faces: result.faces
         },
         { headers: { "Cache-Control": "no-store" } }
       );
     } catch (err) {
       return NextResponse.json(
-        { error: err instanceof Error ? err.message : "AI face detection failed." },
+        { error: err instanceof Error ? err.message : "Speaker face detection failed." },
         { status: 502 }
       );
     }
@@ -281,16 +279,13 @@ export async function POST(request: Request) {
 
       if (!parsed) {
         return NextResponse.json(
-          { error: "DRIX AI returned non-JSON show notes. Try again." },
+          { error: "Could not structure episode show notes. Try again." },
           { status: 502 }
         );
       }
 
       return NextResponse.json(
         {
-          provider: aiRes.provider,
-          model: aiRes.model,
-          fallbackUsed: aiRes.fallbackUsed,
           titles: Array.isArray(parsed.titles) ? parsed.titles.slice(0, 6).map(String) : [],
           summary: typeof parsed.summary === "string" ? parsed.summary : "",
           takeaways: Array.isArray(parsed.takeaways) ? parsed.takeaways.slice(0, 8).map(String) : [],

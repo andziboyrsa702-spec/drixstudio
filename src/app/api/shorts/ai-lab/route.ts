@@ -86,9 +86,9 @@ export async function POST(request: Request) {
           why: typeof h.why === "string" ? h.why.slice(0, 160) : "High curiosity opening"
         };
       });
-      return NextResponse.json({ provider: res.provider, model: res.model, hooks });
+      return NextResponse.json({ hooks });
     } catch (err) {
-      return NextResponse.json({ error: err instanceof Error ? err.message : "Hook Lab failed." }, { status: 502 });
+      return NextResponse.json({ error: err instanceof Error ? err.message : "Could not generate opening hooks." }, { status: 502 });
     }
   }
 
@@ -144,8 +144,6 @@ export async function POST(request: Request) {
       }));
 
       return NextResponse.json({
-        provider: res.provider,
-        model: res.model,
         language,
         hook: typeof parsed.hook === "string" && parsed.hook.trim() ? parsed.hook.trim() : hook,
         captions: translatedCaptions,
@@ -160,7 +158,7 @@ export async function POST(request: Request) {
   if (mode === "pick-thumbnail") {
     const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_API_KEY;
     if (!key) {
-      return NextResponse.json({ error: "Gemini Vision not configured (missing GEMINI_API_KEY)." }, { status: 503 });
+      return NextResponse.json({ error: "Automated frame ranking is not configured on this server. Select a cover frame manually." }, { status: 503 });
     }
     const rawFrames = Array.isArray(body.frames) ? body.frames : [];
     const parts: Array<Record<string, unknown>> = [];
@@ -199,7 +197,6 @@ export async function POST(request: Request) {
         const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") ?? "{}";
         const parsed = parseJsonSafe<{ bestFrameIndex?: number; headline?: string; reason?: string }>(text);
         return NextResponse.json({
-          model,
           bestFrameIndex: Math.max(0, Math.min(rawFrames.length - 1, Math.round(Number(parsed?.bestFrameIndex) || 0))),
           headline: typeof parsed?.headline === "string" ? parsed.headline.slice(0, 36).toUpperCase() : "WATCH THIS",
           reason: typeof parsed?.reason === "string" ? parsed.reason.slice(0, 140) : "Strongest visual frame"
@@ -207,8 +204,8 @@ export async function POST(request: Request) {
       }
       if (resp.status !== 404) break;
     }
-    return NextResponse.json({ error: "Gemini Vision could not rank thumbnail frames." }, { status: 502 });
+    return NextResponse.json({ error: "Could not evaluate thumbnail frames right now." }, { status: 502 });
   }
 
-  return NextResponse.json({ error: "Unsupported AI Lab mode." }, { status: 400 });
+  return NextResponse.json({ error: "Unsupported editorial mode." }, { status: 400 });
 }

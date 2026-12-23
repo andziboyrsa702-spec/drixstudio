@@ -59,7 +59,7 @@ export default async function PodcastStudioPage({ searchParams }: Props) {
       userEmail={user.email ?? ""}
       displayName={displayName}
       sectionTitle="Podcast Studio"
-      sectionSubtitle="Multi-camera angle switching, AI face-lock, auto-ducking music, cloud sync & background MP4 export"
+      sectionSubtitle="Multicamera switching, director controls, transcript editing, audio mastering, episode production and Shorts handoff"
     >
       <PodcastStudioClient
         projects={projects ?? []}

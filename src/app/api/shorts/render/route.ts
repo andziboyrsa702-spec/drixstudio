@@ -167,7 +167,12 @@ export async function POST(request: Request) {
 
   const { data: job, error: jobError } = await supabase
     .from("render_jobs")
-    .insert({ project_id: projectId, created_by: user.id, input_timeline: timeline })
+    .insert({
+      project_id: projectId,
+      created_by: user.id,
+      input_timeline: timeline,
+      usage_reservation_id: reservation.data
+    })
     .select("id, status, created_at")
     .single();
   if (jobError || !job) {
