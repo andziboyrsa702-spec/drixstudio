@@ -26,11 +26,11 @@ export function BillingPortalButton({ enabled }: { enabled: boolean }) {
         type="button"
         disabled={!enabled || busy}
         onClick={() => void openPortal()}
-        className="inline-flex h-8 items-center rounded-md border border-[#46536a] bg-[#252d3b] px-3 text-[11px] font-medium text-white hover:border-[#71809a] disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-8 items-center rounded-md border border-[#333] bg-[#181818] px-3.5 text-[11.5px] font-medium text-[#f4f4f4] hover:border-[#525252] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
       >
-        {busy ? "Opening billing…" : "Manage subscription"}
+        {busy ? "Opening portal…" : "Manage subscription"}
       </button>
-      {error && <p role="alert" className="text-[10px] text-rose-300">{error}</p>}
+      {error && <p role="alert" className="text-[10.5px] text-[#f2a2a4]">{error}</p>}
     </div>
   );
 }

@@ -1,26 +1,22 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { SettingsClient, type StudioPrefs } from "./settings-client";
+import { normalizePlatformPreferences } from "@/lib/platform-settings-engine";
+import { getEntitlements } from "@/lib/entitlements";
+import { resolvePlanTier } from "@/lib/entitlement-access";
+import { SettingsClient } from "./settings-client";
 
-const DEFAULT_PREFERENCES = {
-  defaultResolution: "1080p" as const,
-  defaultFps: 30 as const,
-  defaultAspect: "16:9" as const,
-  defaultSampleRate: 48000 as const,
-  autosaveSeconds: 15,
-  notifyRenderDone: true,
-  notifyTeamComments: true,
-};
-
-type Props = { searchParams: Promise<{ saved?: string; error?: string }> };
+type Props = { searchParams: Promise<{ saved?: string; error?: string; section?: string }> };
 
 export default async function SettingsPage({ searchParams }: Props) {
   const { supabase, user, displayName } = await requireStudioUser();
   const params = await searchParams;
-  const [{ data: profile }, { data: preferenceRow }] = await Promise.all([
-    supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle(),
-    supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle()
-  ]);
+  const [{ data: profile }, { data: preferenceRow }, { data: subscription }, { count: projectCount }] =
+    await Promise.all([
+      supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle(),
+      supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle(),
+      supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+      supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id),
+    ]);
 
   const meta = (user.user_metadata ?? {}) as Record<string, string | undefined>;
   const providers = Array.isArray(user.app_metadata?.providers)
@@ -30,17 +26,32 @@ export default async function SettingsPage({ searchParams }: Props) {
   const { data: signedAvatar } = avatarPath
     ? await supabase.storage.from("user-avatars").createSignedUrl(avatarPath, 60 * 60)
     : { data: null };
-  const rawPrefs = preferenceRow?.preferences && typeof preferenceRow.preferences === "object"
-    ? preferenceRow.preferences as Record<string, unknown>
-    : {};
-  const initialPreferences = { ...DEFAULT_PREFERENCES, ...rawPrefs } as StudioPrefs;
+
+  const initialPreferences = normalizePlatformPreferences(preferenceRow?.preferences);
+  const planTier = resolvePlanTier(subscription);
+  const activePlan = getEntitlements(planTier);
 
   return (
-    <StudioShell userEmail={user.email ?? ""} displayName={displayName} sectionTitle="Account & Studio Settings" sectionSubtitle="Identity, security, production defaults and workspace preferences">
+    <StudioShell
+      userEmail={user.email ?? ""}
+      displayName={displayName}
+      sectionTitle="Settings & Control Centre"
+      sectionSubtitle="Platform defaults, workspace governance, integrations, security and diagnostics"
+    >
       <SettingsClient
         email={user.email ?? ""}
         providers={providers}
         initialPreferences={initialPreferences}
+        initialSection={params.section}
+        planSummary={{
+          tierName: activePlan.name,
+          monthlyUsd: activePlan.monthlyUsd,
+          projectCount: projectCount ?? 0,
+          maxProjects: activePlan.limits.maxProjects,
+          storageBytes: activePlan.limits.storageBytes,
+          teamSeats: activePlan.limits.teamSeats,
+          maxExportResolution: activePlan.limits.maxExportResolution,
+        }}
         initialProfile={{
           displayName: profile?.display_name ?? meta.full_name ?? displayName ?? "",
           studioName: meta.studio_name ?? "",
@@ -49,7 +60,7 @@ export default async function SettingsPage({ searchParams }: Props) {
           website: meta.website ?? "",
           timezone: meta.timezone ?? "Africa/Johannesburg",
           avatarUrl: signedAvatar?.signedUrl ?? "",
-          avatarPath
+          avatarPath,
         }}
         saved={params.saved}
         error={params.error}
