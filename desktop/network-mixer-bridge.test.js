@@ -12,6 +12,8 @@ test("accepts private IPv4 mixer targets and rejects public, loopback and hostna
   for (const ip of ["8.8.8.8","172.32.0.1","192.167.1.1","127.0.0.1","::1","mixer.local"]) assert.equal(isPrivateMixerAddress(ip), false, ip);
 });
 test("encodes and decodes OSC strings, integers, floats and booleans", () => {
+  const faderPacket = encodeOscMessage("/ch/01/mix/fader", [1], { floatIndices: [0] });
+  assert.ok(faderPacket.includes(Buffer.from(",f\\0\\0", "binary")));
   const decoded = decodeOscMessage(encodeOscMessage("/ch/01/mix/fader", [0.5]));
   assert.equal(decoded.address, "/ch/01/mix/fader"); assert.equal(decoded.args[0], 0.5);
   const mixed = decodeOscMessage(encodeOscMessage("/info", ["v1","Stage","XR18","1.2",1,true,false]));

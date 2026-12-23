@@ -25,12 +25,14 @@ function padOscString(value) {
   data.copy(output);
   return output;
 }
-function encodeOscMessage(address, args = []) {
+function encodeOscMessage(address, args = [], options = {}) {
+  const floatIndices = new Set(Array.isArray(options.floatIndices) ? options.floatIndices : []);
   if (typeof address !== "string" || !address.startsWith("/") || address.length > 256) throw new Error("Invalid OSC address.");
   let tags = ",";
   const parts = [padOscString(address)];
-  for (const arg of args) {
-    if (typeof arg === "number" && Number.isInteger(arg)) {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (typeof arg === "number" && Number.isInteger(arg) && !floatIndices.has(index)) {
       tags += "i"; const part = Buffer.alloc(4); part.writeInt32BE(arg, 0); parts.push(part);
     } else if (typeof arg === "number" && Number.isFinite(arg)) {
       tags += "f"; const part = Buffer.alloc(4); part.writeFloatBE(arg, 0); parts.push(part);
@@ -77,7 +79,7 @@ function createNetworkMixerBridge({ onEvent = () => {}, socketFactory = () => dg
   let socket = null, host = "", profile = null, info = null, connected = false, keepAlive = null, infoResolver = null, channels = [];
   function snapshot() { return { connected, host, profileId: profile?.id || null, manufacturer: profile?.manufacturer || null, model: info?.device_model || profile?.model || null, deviceName: info?.device_name || null, firmware: info?.device_version || null, channels: channels.map(channel => ({ ...channel })) }; }
   function publish(status, detail) { onEvent({ type: "status", status, detail: String(detail || "").slice(0, 300), ...snapshot() }); }
-  function send(address, args = []) { if (!socket || !host) return false; socket.send(encodeOscMessage(address, args), profile.port, host); return true; }
+  function send(address, args = [], options = {}) { if (!socket || !host) return false; socket.send(encodeOscMessage(address, args, options), profile.port, host); return true; }
   function handleMessage(message, remote) {
     if (!host || remote.address !== host || remote.port !== profile.port) return;
     const decoded = decodeOscMessage(message); if (!decoded) return;
@@ -128,7 +130,7 @@ function createNetworkMixerBridge({ onEvent = () => {}, socketFactory = () => dg
   function setFader(channel, value) {
     if (!connected || !profile) return { ok: false, error: "Connect to a mixer first." };
     if (!Number.isInteger(channel) || channel < 1 || channel > profile.channels || typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) return { ok: false, error: "Invalid channel or fader value." };
-    send(channelAddress(channel, "mix/fader"), [value]); return { ok: true };
+    send(channelAddress(channel, "mix/fader"), [value], { floatIndices: [0] }); return { ok: true };
   }
   function setMute(channel, muted) {
     if (!connected || !profile) return { ok: false, error: "Connect to a mixer first." };
