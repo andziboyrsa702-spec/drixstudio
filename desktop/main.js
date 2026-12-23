@@ -27,6 +27,7 @@ const {
   isTrustedIpcFrame
 } = require("./security-policy");
 const { createAudioEngineBridge } = require("./audio-engine-bridge");
+const { createNetworkMixerBridge } = require("./network-mixer-bridge");
 const {
   nextRtmpRetryDelay,
   shouldRetryRtmpDestination,
@@ -52,6 +53,7 @@ const audioEngine = createAudioEngineBridge({
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("drix:audio-engine-status", status);
   }
 });
+const networkMixer = createNetworkMixerBridge({ onEvent: event => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("drix:network-mixer-event", event); } });
 let ndiProcess = null;
 const DESKTOP_STATE_FILE = () => path.join(app.getPath("userData"), "desktop-state.json");
 const DEFAULT_DESKTOP_STATE = { setupCompleted: false, recentWorkspaces: [], recentProjects: [], preferences: { launchAtLogin: false, checkForUpdates: true } };
@@ -449,6 +451,12 @@ handleTrustedIpc("drix:audio-engine-command", async (_event, command, args = {})
   return audioEngine.request(command, args);
 });
 handleTrustedIpc("drix:audio-engine-stop", async () => audioEngine.stop());
+handleTrustedIpc("drix:network-mixer-status", async () => ({ ok: true, ...networkMixer.getStatus() }));
+handleTrustedIpc("drix:network-mixer-connect", async (_event, options) => networkMixer.connect(options));
+handleTrustedIpc("drix:network-mixer-disconnect", async () => networkMixer.disconnect());
+handleTrustedIpc("drix:network-mixer-refresh", async () => networkMixer.refresh());
+handleTrustedIpc("drix:network-mixer-set-fader", async (_event, channel, value) => networkMixer.setFader(channel, value));
+handleTrustedIpc("drix:network-mixer-set-mute", async (_event, channel, muted) => networkMixer.setMute(channel, muted));
 
 handleTrustedIpc("drix:check-updates", async () => {
   if (!autoUpdater || !app.isPackaged) return { ok: false, error: "Updates are available in packaged releases." };
@@ -1477,6 +1485,7 @@ if (!gotSingleInstanceLock) {
 
 app.on("before-quit", () => {
   void audioEngine.stop();
+  void networkMixer.disconnect();
   if (ndiProcess) {
     try { ndiProcess.kill("SIGTERM"); } catch {}
     ndiProcess = null;

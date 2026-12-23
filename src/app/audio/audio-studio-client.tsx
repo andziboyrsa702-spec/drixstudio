@@ -31,6 +31,7 @@ import { createClient } from "@/lib/supabase/client";
 import { AutomationLaneEditor } from "@/components/audio/automation-lane-editor";
 import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
+import { NetworkMixerPanel } from "@/components/audio/network-mixer-panel";
 import { RecordingSuite } from "@/components/audio/recording-suite";
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
 import { SonicField3D } from "@/components/audio/sonic-field-3d";
@@ -4086,6 +4087,7 @@ export function AudioStudioClient({
         void handleImportLocalFile(file);
       }} />
       <NativeAudioEnginePanel />
+      <NetworkMixerPanel />
       </div>
       <div data-audio-workspaces="analysis" className={activeWorkspace === "analysis" ? "space-y-4" : "hidden"}>
       <SonicField3D tracks={tracks} analyser={analyserLRef.current} isPlaying={playing} />
