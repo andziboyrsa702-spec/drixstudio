@@ -4086,6 +4086,16 @@ export function AudioStudioClient({
         void handleImportLocalFile(file);
       }} />
       <NativeAudioEnginePanel />
+      <details className="rounded-md border border-[#242426] bg-[#0e0e0f]">
+        <summary className="cursor-pointer px-4 py-2.5 text-[12px] font-medium text-[#d4d4d4] hover:text-white">Quick Browser Stream Capture (WebM / Ogg)</summary>
+        <div className="border-t border-[#1d1d1f] p-3">
+          <LiveInputConsole onRecorded={(blob, name) => {
+            const extension = blob.type.includes("ogg") ? "ogg" : "webm";
+            const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
+            void handleImportLocalFile(file);
+          }} />
+        </div>
+      </details>
       </div>
       <div data-audio-workspaces="analysis" className={activeWorkspace === "analysis" ? "space-y-4" : "hidden"}>
       <SonicField3D tracks={tracks} analyser={analyserLRef.current} isPlaying={playing} />
@@ -4095,13 +4105,7 @@ export function AudioStudioClient({
       <div data-audio-workspaces="processing" className={activeWorkspace === "processing" ? "space-y-4" : "hidden"}>
       <Vst3SubstitutionPanel />
       </div>
-      <div data-audio-workspaces="recording" className={activeWorkspace === "recording" ? "space-y-4" : "hidden"}>
-      <LiveInputConsole onRecorded={(blob, name) => {
-        const extension = blob.type.includes("ogg") ? "ogg" : "webm";
-        const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
-        void handleImportLocalFile(file);
-      }} />
-      </div>
+
       <div data-audio-workspaces="mixing" className={activeWorkspace === "mixing" ? "space-y-4" : "hidden"}>
       {/* PROFESSIONAL MIXING CONSOLE — Studio One / Cubase Pro channel-strip architecture */}
       <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-[#39424f]" aria-label="Professional audio mixer">

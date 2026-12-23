@@ -38,6 +38,35 @@ create table if not exists public.publishing_jobs (
   unique (owner_id, idempotency_key)
 );
 
+-- Compatibility when public.publishing_jobs already existed from 20261208001200_production_studio_schema.sql
+alter table public.publishing_jobs add column if not exists owner_id uuid references auth.users(id) on delete cascade;
+alter table public.publishing_jobs add column if not exists export_id uuid references public.render_jobs(id) on delete set null;
+alter table public.publishing_jobs add column if not exists connection_account_id text;
+alter table public.publishing_jobs add column if not exists connection_account_name text;
+alter table public.publishing_jobs add column if not exists idempotency_key text;
+alter table public.publishing_jobs add column if not exists progress_percent integer not null default 0;
+alter table public.publishing_jobs add column if not exists timezone text not null default 'UTC';
+alter table public.publishing_jobs add column if not exists metadata jsonb not null default '{}'::jsonb;
+alter table public.publishing_jobs add column if not exists provider_post_id text;
+alter table public.publishing_jobs add column if not exists provider_response jsonb not null default '{}'::jsonb;
+alter table public.publishing_jobs add column if not exists error_code text;
+alter table public.publishing_jobs add column if not exists attempt_count integer not null default 0;
+alter table public.publishing_jobs add column if not exists max_attempts integer not null default 3;
+alter table public.publishing_jobs add column if not exists next_retry_at timestamptz;
+alter table public.publishing_jobs add column if not exists locked_at timestamptz;
+alter table public.publishing_jobs add column if not exists locked_by text;
+alter table public.publishing_jobs add column if not exists published_at timestamptz;
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'publishing_jobs' and column_name = 'created_by'
+  ) then
+    execute 'update public.publishing_jobs set owner_id = created_by where owner_id is null';
+  end if;
+end $$;
+create unique index if not exists publishing_jobs_owner_idempotency_uidx on public.publishing_jobs(owner_id, idempotency_key) where owner_id is not null and idempotency_key is not null;
+
 create table if not exists public.publishing_thumbnails (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,

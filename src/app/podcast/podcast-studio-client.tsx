@@ -1103,7 +1103,7 @@ export function PodcastStudioClient({
         fd.append("file", mp3Blob, "podcast-audio.mp3");
         res = await fetch("/api/transcribe", { method: "POST", body: fd });
       } else {
-        setStatus(`Transcribing "${activeVideoAsset.name}" with DRIX AI Speech-to-Text…`);
+        setStatus(`Transcribing "${activeVideoAsset.name}"…`);
         res = await fetch("/api/transcribe", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1201,28 +1201,28 @@ export function PodcastStudioClient({
   // 1-Click Auto-Pilot Pipeline: Transcribe -> AI Detect Faces -> Auto-Split / Auto-Switch -> AI Show Notes & Clips
   async function handleRunAutoPilot() {
     if (!projectId || !activeVideoAsset) {
-      setStatus("Assign a camera video first to run Auto-Pilot.");
+      setStatus("Assign a camera video first to prepare this episode.");
       return;
     }
     setAutoPiloting(true);
     try {
-      setStatus("Auto-Pilot 1/4: Transcribing audio & scanning fillers…");
+      setStatus("Step 1/4: Transcribing audio & scanning fillers…");
       const cues = transcript.length > 0 ? transcript : await handleRunTranscribe();
-      setStatus("Auto-Pilot 2/4: Detecting speaker positions…");
+      setStatus("Step 2/4: Detecting speaker positions…");
       await handleRunAiFaceDetection();
-      setStatus("Auto-Pilot 3/4: Building smart camera cuts…");
+      setStatus("Step 3/4: Building camera cut list…");
       if (cameras.filter(c => Boolean(c.assetId)).length >= 2) {
         await runVoiceActivityAutoSwitch();
       } else if (detectedFaces.length > 0) {
         handleAutoSplitWideShot();
       }
       if (cues.length > 0) {
-        setStatus("Auto-Pilot 4/4: Preparing titles, summary, chapters and clip suggestions…");
+        setStatus("Step 4/4: Preparing titles, summary, chapters and clip suggestions…");
         await handleGenerateShowNotes();
       }
       if (captionStyle === "off" && cues.length > 0) setCaptionStyle("yellow");
       setDockTab("notes");
-      setStatus("Auto-Pilot complete! Review cuts, karaoke captions, and click Export 9:16 Clip anytime.");
+      setStatus("Episode preparation complete. Review cuts, captions, and export clips when ready.");
     } finally {
       setAutoPiloting(false);
     }
@@ -2180,7 +2180,7 @@ export function PodcastStudioClient({
             className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2a2f3a] border border-[#3e4554] px-2.5 text-[11.5px] font-semibold text-white hover:bg-[#353c49] disabled:opacity-40 cursor-pointer"
           >
             <Activity className="h-3.5 w-3.5" />
-            {autoPiloting ? "Auto-Pilot…" : "Auto-Pilot"}
+            {autoPiloting ? "Preparing…" : "Prepare Episode"}
           </button>
           <button
             type="button"
