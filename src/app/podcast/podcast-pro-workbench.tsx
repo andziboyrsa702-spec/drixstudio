@@ -324,7 +324,7 @@ export function PodcastProWorkbench({
       {tab === "episode" && (
         <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
           <div className="space-y-3 rounded border border-[#1f1f1f] bg-[#111112] p-3">
-            {epMigrationPending && <p className="text-[11px] text-[#d6be85]">Apply migration <code>20261223000400_shorts_podcast_pro.sql</code> to persist episode metadata.</p>}
+            {epMigrationPending && <p className="text-[11px] text-[#d6be85]">Saved episode metadata is temporarily unavailable. Please try again later.</p>}
             <div className="grid gap-2.5 sm:grid-cols-2">
               <label className="space-y-1"><span className="text-[11px] text-[#a3a3a3]">Episode Title</span><input value={epTitle} onChange={e => setEpTitle(e.target.value)} className={fieldCls} /></label>
               <label className="space-y-1"><span className="text-[11px] text-[#a3a3a3]">Host / Author</span><input value={epAuthor} onChange={e => setEpAuthor(e.target.value)} className={fieldCls} /></label>

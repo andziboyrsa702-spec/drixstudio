@@ -67,7 +67,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
               )}
               <button
                 type="submit"
-                className="h-10 w-full rounded-lg bg-[#2563eb] text-[13px] font-medium text-white hover:bg-[#3b82f6] cursor-pointer"
+                className="h-10 w-full rounded-lg bg-[#c91522] text-[13px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
               >
                 Update password
               </button>

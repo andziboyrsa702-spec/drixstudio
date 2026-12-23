@@ -98,7 +98,7 @@ export async function PUT(request: Request) {
 
   if (lookupErr) {
     if (isMissingTable(lookupErr)) {
-      return NextResponse.json({ error: "Workspace tables are not migrated yet." }, { status: 503 });
+      return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     }
     return NextResponse.json({ error: "Could not verify workspace." }, { status: 500 });
   }

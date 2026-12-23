@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { safeErrorResponse } from "@/lib/server/api-error";
 
 export const runtime = "nodejs";
 
@@ -38,7 +39,7 @@ export async function POST() {
   });
   const payload = await response.json().catch(() => ({})) as { url?: string; error?: { message?: string } };
   if (!response.ok || !payload.url) {
-    return NextResponse.json({ error: payload.error?.message || "Could not open the DRIX STUDIO billing portal." }, { status: 502 });
+    return safeErrorResponse("PAYMENT_FAILED", payload.error?.message || "Billing portal failed.", 502);
   }
   return NextResponse.json({ url: payload.url });
 }

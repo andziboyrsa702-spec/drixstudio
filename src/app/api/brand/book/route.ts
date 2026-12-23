@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 import { normalizeBrandIdentity, type BrandIdentity } from "@/lib/brand-engine";
 
 function sha256Hex(value: string): string {
@@ -83,10 +84,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error || !data) {
-    return NextResponse.json(
-      { error: error?.message || "Apply migration 20261223000100_brand_intelligence_platform.sql to enable share links." },
-      { status: 503 }
-    );
+    return safeErrorResponse("FEATURE_UNAVAILABLE", error);
   }
 
   return NextResponse.json(
@@ -112,6 +110,6 @@ export async function DELETE(request: Request) {
     .eq("id", id)
     .eq("owner_id", user.id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return handleClassifiedError(error);
   return NextResponse.json({ revoked: true }, { headers: { "Cache-Control": "no-store" } });
 }

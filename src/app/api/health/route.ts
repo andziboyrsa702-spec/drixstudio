@@ -4,66 +4,32 @@ import { createClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * Layer A — Customer-safe service availability endpoint.
+ * Never exposes database providers, table names, latency, env variable names or internal secrets.
+ * Detailed diagnostics live strictly at /api/admin/diagnostics (platform admin + AAL2 MFA only).
+ */
 export async function GET() {
-  const startedAt = Date.now();
-  let dbHealthy = false;
-  let dbLatencyMs: number | null = null;
-  let dbDetail = "Database unreachable";
-
+  let available = false;
   try {
     const supabase = await createClient();
     const { error } = await supabase.from("projects").select("id", { head: true, count: "exact" }).limit(1);
-    dbLatencyMs = Date.now() - startedAt;
-    // Note: anon RLS may return count=0 with no error; treat permission errors honestly
-    if (!error) {
-      dbHealthy = true;
-      dbDetail = `Reachable (${dbLatencyMs} ms)`;
-    } else if (error.code === "42501" || /permission/i.test(error.message)) {
-      dbHealthy = true;
-      dbDetail = `Responding (${dbLatencyMs} ms, RLS active)`;
-    } else {
-      dbDetail = "Query check failed";
-    }
+    available = !error || error.code === "42501" || /permission/i.test(error.message);
   } catch {
-    dbLatencyMs = Date.now() - startedAt;
+    available = false;
   }
 
-  const checks = [
-    { id: "database", label: "Primary Database", healthy: dbHealthy, detail: dbDetail },
-    {
-      id: "billing",
-      label: "Billing Credentials",
-      healthy: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
-      detail: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET)
-        ? "Configured"
-        : "Missing Stripe server or webhook secrets",
-    },
-    {
-      id: "token_encryption",
-      label: "Token Encryption Key",
-      healthy: Boolean(process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY?.trim()),
-      detail: Boolean(process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY?.trim())
-        ? "Dedicated key set"
-        : "Dedicated key unset",
-    },
-    {
-      id: "scheduler",
-      label: "Publishing Scheduler Secret",
-      healthy: Boolean(process.env.PUBLISHING_CRON_SECRET?.trim()),
-      detail: Boolean(process.env.PUBLISHING_CRON_SECRET?.trim())
-        ? "Configured"
-        : "Unset",
-    },
-  ];
-
-  const status = dbHealthy ? "ok" : "degraded";
   return NextResponse.json(
     {
-      status,
+      status: available ? "ok" : "degraded",
+      message: available
+        ? "All services are available."
+        : "Some features are temporarily unavailable. Please try again shortly.",
       checkedAt: new Date().toISOString(),
-      dbLatencyMs,
-      checks,
     },
-    { status: dbHealthy ? 200 : 503, headers: { "Cache-Control": "no-store" } }
+    {
+      status: available ? 200 : 503,
+      headers: { "Cache-Control": "no-store" },
+    }
   );
 }

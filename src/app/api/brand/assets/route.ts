@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json({ profile: null, persisted: false, note: error.message }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ profile: null, persisted: false, note: "This feature is temporarily unavailable." }, { headers: { "Cache-Control": "no-store" } });
   }
   return NextResponse.json({ profile: data, persisted: true }, { headers: { "Cache-Control": "no-store" } });
 }

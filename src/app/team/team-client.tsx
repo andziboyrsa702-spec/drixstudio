@@ -450,7 +450,7 @@ export function TeamWorkspaceClient({
 
       {migrationPending && (
         <div className="rounded-md border border-[#3d3420] bg-[#17140b] px-4 py-2.5 text-[12px] text-[#d6be85]">
-          Apply migration <code>20261223000300_platform_settings_team_billing.sql</code> in Supabase to persist custom roles, assignments and approval sign-offs.
+          Custom roles, assignments and approval sign-offs are temporarily unavailable. Please try again later.
         </div>
       )}
       {error && <div role="alert" className="rounded-md border border-[#5a1f24] bg-[#1a0d0f] px-4 py-2.5 text-[12px] text-[#f2a2a4]">{error}</div>}
@@ -613,7 +613,7 @@ export function TeamWorkspaceClient({
           ) : (
             <p className="text-[12px] text-[#8a8a8a]">Only the project owner can issue or revoke invitations.</p>
           )}
-          <p className="text-[11px] text-[#6e6e6e]">Invitations expire in 7 days, enforce seat limits atomically and are link-based until an email provider (`RESEND_API_KEY`) is configured.</p>
+          <p className="text-[11px] text-[#6e6e6e]">Invitations expire in 7 days, enforce seat limits automatically and can be shared via secure link.</p>
           {inviteUrl && (
             <div className="rounded-md border border-[#333] bg-[#141414] p-3">
               <div className="text-[11.5px] font-medium text-white">Secure invitation link</div>

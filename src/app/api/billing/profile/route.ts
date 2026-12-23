@@ -56,7 +56,7 @@ export async function PUT(request: Request) {
 
   if (error) {
     if (isMissingTable(error)) {
-      return NextResponse.json({ error: "Billing profiles table is not migrated yet." }, { status: 503 });
+      return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     }
     return NextResponse.json({ error: "Could not save billing profile." }, { status: 500 });
   }

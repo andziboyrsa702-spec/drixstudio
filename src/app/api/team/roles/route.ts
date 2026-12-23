@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (wsErr) {
-    if (isMissingTable(wsErr)) return NextResponse.json({ error: "Custom roles table is not migrated yet." }, { status: 503 });
+    if (isMissingTable(wsErr)) return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     return NextResponse.json({ error: "Could not load workspace." }, { status: 500 });
   }
   if (!workspace) {

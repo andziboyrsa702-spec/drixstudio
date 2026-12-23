@@ -4,6 +4,7 @@ import { canUserEditProject } from "@/lib/server-project-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEntitlements } from "@/lib/entitlements";
 import { resolvePlanTier } from "@/lib/entitlement-access";
+import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 
 import type { CaptionWordTiming } from "@/lib/types";
 
@@ -552,15 +553,9 @@ export async function POST(request: Request) {
     }
 
     await releaseReservation();
-    return NextResponse.json(
-      { error: errors.join(" · ") || "Speech-to-Text engines could not transcribe this audio." },
-      { status: 502 }
-    );
+    return safeErrorResponse("UNEXPECTED_ERROR", errors.join(" · ") || "Transcription failed.", 502);
   } catch (err) {
     await releaseReservation();
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Transcription request failed." },
-      { status: 500 }
-    );
+    return handleClassifiedError(err);
   }
 }

@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { resolveFfmpegExecutable } from "@/lib/ffmpeg-path";
+import { safeErrorResponse } from "@/lib/server/api-error";
 
 export const runtime = "nodejs";
 export const maxDuration = 180;
@@ -109,10 +110,7 @@ export async function POST(request: Request) {
       }
     });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Audio extraction failed." },
-      { status: 500 }
-    );
+    return safeErrorResponse("RENDER_FAILED", err);
   } finally {
     await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

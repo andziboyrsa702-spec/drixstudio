@@ -30,7 +30,7 @@ export default async function EditorIndexPage() {
         </p>
         <Link
           href="/projects?new=1"
-          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#2563eb] px-4 text-[13px] font-medium text-white hover:bg-[#3b82f6]"
+          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#c91522] px-4 text-[13px] font-medium text-white hover:bg-[#ed1c2b]"
         >
           <Plus className="h-4 w-4" />
           New project

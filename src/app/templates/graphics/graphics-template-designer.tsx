@@ -1393,7 +1393,7 @@ export function GraphicsTemplateDesigner({
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                     placeholder="Search live templates…"
-                    className="h-8 w-full rounded border border-[#2d3442] bg-[#0e1116] pl-8 pr-2.5 text-[11.5px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] pl-8 pr-2.5 text-[11.5px] text-white"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -1767,7 +1767,7 @@ export function GraphicsTemplateDesigner({
                   <select
                     value={activeKitId}
                     onChange={e => applyBrandKit(e.target.value)}
-                    className="h-8 w-full rounded border border-[#323a49] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                   >
                     <option value="">Choose a Brand Kit…</option>
                     {allKits.map(kit => (
@@ -2449,7 +2449,7 @@ export function GraphicsTemplateDesigner({
                   <button
                     type="button"
                     onClick={() => adjustScore("away", 1)}
-                    className="h-7 flex-1 rounded bg-[#2563eb] text-xs font-bold text-white hover:bg-[#3b82f6] cursor-pointer"
+                    className="h-7 flex-1 rounded bg-[#c91522] text-xs font-bold text-white hover:bg-[#ed1c2b] cursor-pointer"
                   >
                     +1
                   </button>
@@ -2482,7 +2482,7 @@ export function GraphicsTemplateDesigner({
                 <input
                   value={selectedLayer.name}
                   onChange={e => updateLayer(selectedLayer.id, { name: e.target.value })}
-                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                 />
               </label>
               {(selectedLayer.kind === "text" || selectedLayer.kind === "pill" || selectedLayer.kind === "live-badge") && (
@@ -2493,7 +2493,7 @@ export function GraphicsTemplateDesigner({
                       value={selectedLayer.text}
                       maxLength={240}
                       onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
-                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                     />
                   </label>
                   <label className="block space-y-1 text-[10px] text-[#98a3b3]">
@@ -2509,7 +2509,7 @@ export function GraphicsTemplateDesigner({
                     <select
                       value={selectedLayer.textEffect ?? "none"}
                       onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as DrixTextEffect })}
-                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
                     >
                       {DRIX_TEXT_EFFECTS.map(ef => (
                         <option key={ef.id} value={ef.id}>
@@ -2601,7 +2601,7 @@ export function GraphicsTemplateDesigner({
                     type="color"
                     value={selectedLayer.color}
                     onChange={e => updateLayer(selectedLayer.id, { color: e.target.value })}
-                    className="h-8 w-full cursor-pointer rounded border border-[#303846] bg-[#0e1116] p-1"
+                    className="h-8 w-full cursor-pointer rounded border border-[#2a2a2a] bg-[#0b0b0c] p-1"
                   />
                 </label>
                 <label className="space-y-1 text-[10px] text-[#98a3b3]">
@@ -2610,7 +2610,7 @@ export function GraphicsTemplateDesigner({
                     type="color"
                     value={selectedLayer.background}
                     onChange={e => updateLayer(selectedLayer.id, { background: e.target.value })}
-                    className="h-8 w-full cursor-pointer rounded border border-[#303846] bg-[#0e1116] p-1"
+                    className="h-8 w-full cursor-pointer rounded border border-[#2a2a2a] bg-[#0b0b0c] p-1"
                   />
                 </label>
               </div>
@@ -2654,7 +2654,7 @@ export function GraphicsTemplateDesigner({
                     type="number"
                     value={selectedLayer.x}
                     onChange={e => updateLayer(selectedLayer.id, { x: Number(e.target.value) })}
-                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
                   />
                 </label>
                 <label className="space-y-1">
@@ -2663,7 +2663,7 @@ export function GraphicsTemplateDesigner({
                     type="number"
                     value={selectedLayer.y}
                     onChange={e => updateLayer(selectedLayer.id, { y: Number(e.target.value) })}
-                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
                   />
                 </label>
                 <label className="space-y-1">
@@ -2672,7 +2672,7 @@ export function GraphicsTemplateDesigner({
                     type="number"
                     value={selectedLayer.width}
                     onChange={e => updateLayer(selectedLayer.id, { width: Math.max(8, Number(e.target.value)) })}
-                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
                   />
                 </label>
                 <label className="space-y-1">
@@ -2681,7 +2681,7 @@ export function GraphicsTemplateDesigner({
                     type="number"
                     value={selectedLayer.height}
                     onChange={e => updateLayer(selectedLayer.id, { height: Math.max(2, Number(e.target.value)) })}
-                    className="h-7 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-white"
+                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
                   />
                 </label>
               </div>
@@ -2705,7 +2705,7 @@ export function GraphicsTemplateDesigner({
                 <input
                   value={design.name}
                   onChange={e => update({ name: e.target.value })}
-                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2.5 text-[12px] text-white"
+                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2.5 text-[12px] text-white"
                 />
               </label>
 
@@ -2714,7 +2714,7 @@ export function GraphicsTemplateDesigner({
                 <select
                   value={design.archetype ?? "broadcast-desk"}
                   onChange={e => update({ archetype: e.target.value as LiveGraphicArchetype })}
-                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                 >
                   {ARCHETYPE_OPTIONS.map(opt => (
                     <option key={opt.value} value={opt.value}>
@@ -2730,7 +2730,7 @@ export function GraphicsTemplateDesigner({
                   <select
                     value={design.variant}
                     onChange={e => update({ variant: e.target.value as LiveGraphicVariant })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
                   >
                     <option value="lower-third">Lower Third</option>
                     <option value="full-screen">Full-Screen Slate</option>
@@ -2745,7 +2745,7 @@ export function GraphicsTemplateDesigner({
                   <select
                     value={design.stylePreset ?? "broadcast"}
                     onChange={e => update({ stylePreset: e.target.value as LiveGraphicStylePreset })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
                   >
                     <option value="broadcast">Broadcast Pro</option>
                     <option value="editorial">Editorial</option>
@@ -2769,7 +2769,7 @@ export function GraphicsTemplateDesigner({
                   <select
                     value={design.textEffect ?? "none"}
                     onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
                   >
                     {DRIX_TEXT_EFFECTS.map(ef => (
                       <option key={ef.id} value={ef.id}>
@@ -2789,7 +2789,7 @@ export function GraphicsTemplateDesigner({
                 <select
                   value={design.surfaceTexture ?? "none"}
                   onChange={e => update({ surfaceTexture: e.target.value as SurfaceTextureKind })}
-                  className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11px] text-white"
+                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
                 >
                   {SURFACE_TEXTURES.map(tex => (
                     <option key={tex.id} value={tex.id}>
@@ -2847,7 +2847,7 @@ export function GraphicsTemplateDesigner({
                       maxLength={24}
                       placeholder="LIVE / BREAKING"
                       onChange={e => update({ badgeText: e.target.value })}
-                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                     />
                   </label>
                   <label className="space-y-1 text-[10px] text-[#98a3b3]">
@@ -2856,7 +2856,7 @@ export function GraphicsTemplateDesigner({
                       value={design.brandLabel}
                       maxLength={26}
                       onChange={e => update({ brandLabel: e.target.value })}
-                      className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                     />
                   </label>
                 </div>
@@ -2866,7 +2866,7 @@ export function GraphicsTemplateDesigner({
                     value={design.eyebrow}
                     maxLength={64}
                     onChange={e => update({ eyebrow: e.target.value })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                   />
                 </label>
                 <label className="block space-y-1 text-[10px] text-[#98a3b3]">
@@ -2875,7 +2875,7 @@ export function GraphicsTemplateDesigner({
                     value={design.title}
                     maxLength={80}
                     onChange={e => update({ title: e.target.value })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[12px] font-medium text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[12px] font-medium text-white"
                   />
                 </label>
                 <label className="block space-y-1 text-[10px] text-[#98a3b3]">
@@ -2884,7 +2884,7 @@ export function GraphicsTemplateDesigner({
                     value={design.subtitle}
                     maxLength={120}
                     onChange={e => update({ subtitle: e.target.value })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                   />
                 </label>
               </div>
@@ -2908,7 +2908,7 @@ export function GraphicsTemplateDesigner({
                         type="color"
                         value={key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key]}
                         onChange={e => update({ [key]: e.target.value })}
-                        className="h-8 w-full cursor-pointer rounded border border-[#303846] bg-[#0e1116] p-1"
+                        className="h-8 w-full cursor-pointer rounded border border-[#2a2a2a] bg-[#0b0b0c] p-1"
                       />
                     </label>
                   ))}
@@ -2927,7 +2927,7 @@ export function GraphicsTemplateDesigner({
                       setPreviewActive(true);
                       setAnimNonce(Date.now());
                     }}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                   >
                     <option value="none">Instant Cut</option>
                     <option value="fade">Broadcast Dissolve</option>
@@ -2989,7 +2989,7 @@ export function GraphicsTemplateDesigner({
                     maxLength={240}
                     placeholder="Breaking ticker updates…"
                     onChange={e => update({ tickerText: e.target.value })}
-                    className="h-8 w-full rounded border border-[#303846] bg-[#0e1116] px-2 text-[11.5px] text-white"
+                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
                   />
                 )}
               </div>

@@ -31,7 +31,7 @@ export default function PrivacyPage() {
 
           <h2 className="pt-3 text-[16px] font-semibold text-white">3. Security &amp; Data Isolation</h2>
           <p>
-            All cloud database tables and media storage buckets enforce strict PostgreSQL Row-Level Security (RLS) so
+            All cloud project data and media storage enforce strict access isolation so
             only authorized project owners and invited team members can access project assets. Media URLs are signed
             and time-limited.
           </p>

@@ -35,6 +35,6 @@ export async function POST(request: Request) {
   const { data, error } = await supabase.from("live_broadcast_events")
     .insert({ ...validated.value, user_id: user.id, status: "scheduled" })
     .select("*").single();
-  if (error) return NextResponse.json({ error: "Could not save this broadcast event. Confirm the live event migration has been applied." }, { status: 500 });
+  if (error) return NextResponse.json({ error: "We couldn't save this broadcast event. Please try again later." }, { status: 500 });
   return NextResponse.json({ event: data }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }

@@ -75,7 +75,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    if (isMissingTable(error)) return NextResponse.json({ error: "Series presets table is not migrated yet." }, { status: 503 });
+    if (isMissingTable(error)) return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     return NextResponse.json({ error: "Could not save series preset." }, { status: 500 });
   }
   return NextResponse.json({ preset: data }, { status: 201 });
@@ -91,7 +91,7 @@ export async function DELETE(request: Request) {
 
   const { error } = await supabase.from("shorts_series_presets").delete().eq("id", id).eq("owner_id", user.id);
   if (error) {
-    if (isMissingTable(error)) return NextResponse.json({ error: "Series presets table is not migrated yet." }, { status: 503 });
+    if (isMissingTable(error)) return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     return NextResponse.json({ error: "Could not delete series preset." }, { status: 403 });
   }
   return NextResponse.json({ deleted: true });

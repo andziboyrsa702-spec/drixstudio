@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { resolveFfmpegExecutable } from "@/lib/ffmpeg-path";
+import { safeErrorResponse } from "@/lib/server/api-error";
 import {
   buildFfmpegAssSubtitleFilter,
   buildFfmpegAudiogramFilter,
@@ -663,10 +664,11 @@ export async function POST(request: Request) {
           savedAssetId
         });
       } catch (err) {
+        console.error("[DRIX Podcast Export]", err instanceof Error ? err.message : err);
         updatePodcastRenderJob(jobId, {
           status: "error",
           phaseLabel: "Render failed",
-          error: err instanceof Error ? err.message : "Server-side render failed."
+          error: "We couldn't complete your export. Your project is still available."
         });
       }
     })();
@@ -691,10 +693,7 @@ export async function POST(request: Request) {
       }
     });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Server-side MP4 render failed." },
-      { status: 500 }
-    );
+    return safeErrorResponse("RENDER_FAILED", err);
   } finally {
     await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

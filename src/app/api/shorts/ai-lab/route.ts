@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { runDrixAi } from "@/lib/server/drix-ai";
+import { safeErrorResponse } from "@/lib/server/api-error";
 
 export const maxDuration = 60;
 
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ hooks });
     } catch (err) {
-      return NextResponse.json({ error: err instanceof Error ? err.message : "Could not generate opening hooks." }, { status: 502 });
+      return safeErrorResponse("UNEXPECTED_ERROR", err, 502);
     }
   }
 
@@ -150,7 +151,7 @@ export async function POST(request: Request) {
         hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags.slice(0, 6).map(String) : []
       });
     } catch (err) {
-      return NextResponse.json({ error: err instanceof Error ? err.message : "Translation failed." }, { status: 502 });
+      return safeErrorResponse("UNEXPECTED_ERROR", err, 502);
     }
   }
 

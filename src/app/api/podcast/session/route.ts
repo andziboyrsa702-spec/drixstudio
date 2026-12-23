@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { canUserEditProject } from "@/lib/server-project-access";
+import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -39,13 +40,13 @@ export async function GET(request: Request) {
         .select("state, updated_at")
         .eq("project_id", projectId)
         .maybeSingle();
-      if (legacy.error) return NextResponse.json({ error: legacy.error.message }, { status: 500 });
+      if (legacy.error) return safeErrorResponse("DB_UNAVAILABLE", legacy.error);
       return NextResponse.json(
         { available: true, state: legacy.data?.state ?? null, updatedAt: legacy.data?.updated_at ?? null, version: 1 },
         { headers: { "Cache-Control": "no-store" } }
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return handleClassifiedError(error);
   }
 
   return NextResponse.json(
@@ -107,10 +108,10 @@ export async function PUT(request: Request) {
         { project_id: projectId, owner_id: projectRow?.owner_id ?? user.id, state, updated_at: nowIso },
         { onConflict: "project_id" }
       );
-      if (legacyErr) return NextResponse.json({ error: legacyErr.message }, { status: 500 });
+      if (legacyErr) return safeErrorResponse("DB_WRITE_FAILED", legacyErr);
       return NextResponse.json({ available: true, saved: true, updatedAt: nowIso, version: 1 });
     }
-    return NextResponse.json({ error: existingErr.message }, { status: 500 });
+    return handleClassifiedError(existingErr);
   }
 
   if (existing) {
@@ -141,7 +142,7 @@ export async function PUT(request: Request) {
       .select("version, updated_at")
       .maybeSingle();
 
-    if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500 });
+    if (updateErr) return safeErrorResponse("DB_WRITE_FAILED", updateErr);
     if (!updated) {
       return NextResponse.json(
         { error: "Concurrent edit detected. Refresh to merge the latest changes.", conflict: true },
@@ -167,6 +168,6 @@ export async function PUT(request: Request) {
     .select("version, updated_at")
     .single();
 
-  if (insertErr) return NextResponse.json({ error: insertErr.message }, { status: 500 });
+  if (insertErr) return safeErrorResponse("DB_WRITE_FAILED", insertErr);
   return NextResponse.json({ available: true, saved: true, updatedAt: inserted.updated_at, version: inserted.version });
 }

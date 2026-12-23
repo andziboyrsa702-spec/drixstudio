@@ -681,7 +681,7 @@ export function SettingsClient({
             <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
               {wsMigrationPending && (
                 <div className="rounded-md border border-[#3d3420] bg-[#17140b] px-3.5 py-2.5 text-[12px] text-[#d6be85]">
-                  Apply migration <code>20261223000300_platform_settings_team_billing.sql</code> to enable persistent workspace governance policies.
+                  Workspace governance policies are temporarily unavailable. Please try again later.
                 </div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
@@ -878,7 +878,7 @@ export function SettingsClient({
                   </div>
                 </div>
                 {profileMigrationPending && (
-                  <p className="text-[11.5px] text-[#d6be85]">Cloud profile storage requires migration <code>20261223000300_platform_settings_team_billing.sql</code>. JSON export/import works immediately.</p>
+                  <p className="text-[11.5px] text-[#d6be85]">Saved cloud profiles are temporarily unavailable. You can still export and import settings files locally.</p>
                 )}
                 <div className="flex gap-2">
                   <input value={newProfileName} onChange={e => setNewProfileName(e.target.value)} placeholder="Profile name (e.g. Broadcast 4K60)" className={fieldCls} />
@@ -1185,7 +1185,7 @@ export function SettingsClient({
 
               <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
                 <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Backup & Retention Status</h3>
-                <p className="mt-1 text-[12px] text-[#7e7e7e]">Automated scheduled backups and custom retention purge workers are managed at the infrastructure layer (Supabase backups) and are not triggered from the browser client.</p>
+                <p className="mt-1 text-[12px] text-[#7e7e7e]">Automated backups and retention schedules are managed centrally and cannot be triggered from the browser.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-4">
                   {[
                     { href: "/legal/terms", title: "Terms & Conditions" },

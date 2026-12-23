@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Layers, RotateCcw, Sparkles, Upload, Wand2 } from "lucide-react";
+import { Layers, RotateCcw, Sliders, Upload } from "lucide-react";
 import {
   applyProVfxToCanvas,
   createBuiltInCubeLut,
@@ -53,7 +53,7 @@ export function ProVfxStudioPanel({
     <div className="space-y-2.5 rounded-[4px] border border-[#222222] bg-[#070707] p-2.5">
       <div className="flex items-center justify-between border-b border-[#1b1b1b] pb-1.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Wand2 className="h-3.5 w-3.5 text-[#ed1c2b]" />
+          <Sliders className="h-3.5 w-3.5 text-[#ed1c2b]" />
           <span>DRIX Pro VFX &amp; Motion</span>
         </div>
         <button
@@ -668,7 +668,7 @@ export function LumetriProColorPanel({
     <div className="space-y-3 rounded-[4px] border border-[#222222] bg-[#070707] p-2.5 text-[10.5px]">
       <div className="flex items-center justify-between border-b border-[#1b1b1b] pb-1.5">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Sparkles className="h-3.5 w-3.5 text-[#ed1c2b]" />
+          <Sliders className="h-3.5 w-3.5 text-[#ed1c2b]" />
           Pro 3D LUT, RGB Curves &amp; HSL
         </span>
       </div>

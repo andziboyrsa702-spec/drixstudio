@@ -161,13 +161,17 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "YouTube publishing failed.";
+    console.error("[DRIX YouTube Publish]", message.slice(0, 400));
     if (trackedJobId) {
       await supabase
         .from("publishing_jobs")
-        .update({ status: "failed", error_message: message.slice(0, 500) })
+        .update({ status: "failed", error_message: "Publication could not be completed. Verify your connected account and try again." })
         .eq("id", trackedJobId)
         .eq("owner_id", user.id);
     }
-    return NextResponse.json({ error: message, jobId: trackedJobId }, { status: 502 });
+    return NextResponse.json(
+      { error: "We couldn't complete this publication right now. Please try again.", jobId: trackedJobId },
+      { status: 502 }
+    );
   }
 }

@@ -395,7 +395,7 @@ export function ShortsProWorkbench({
               <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#f4f4f4]"><Bookmark className="h-3.5 w-3.5" /> Persistent Series Identities</div>
               <button type="button" onClick={() => void loadSeriesAndBatches()} className="text-[10.5px] text-[#8a8a8a] hover:text-white cursor-pointer"><RefreshCw className="h-3 w-3" /></button>
             </div>
-            {seriesMigrationPending && <p className="text-[11px] text-[#d6be85]">Apply migration <code>20261223000400_shorts_podcast_pro.sql</code> to persist series identities.</p>}
+            {seriesMigrationPending && <p className="text-[11px] text-[#d6be85]">Saved series identities are temporarily unavailable. Please try again later.</p>}
             <div className="flex gap-2">
               <input value={seriesName} onChange={e => setSeriesName(e.target.value)} placeholder="Series name (e.g. Daily Studio Tips)" className="h-8 flex-1 rounded border border-[#2a2a2a] bg-[#0a0a0b] px-2.5 text-[11.5px] text-white" />
               <label className="flex items-center gap-1 text-[10.5px] text-[#a3a3a3]"><input type="checkbox" checked={seriesShared} onChange={e => setSeriesShared(e.target.checked)} className="accent-[#ed1c2b]" />Share</label>
@@ -422,7 +422,7 @@ export function ShortsProWorkbench({
 
           <div className="space-y-3 rounded border border-[#1f1f1f] bg-[#111112] p-3">
             <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#f4f4f4]"><Layers className="h-3.5 w-3.5" /> Durable Batch Render Queue</div>
-            {batchMigrationPending && <p className="text-[11px] text-[#d6be85]">Apply migration <code>20261223000400_shorts_podcast_pro.sql</code> for persistent batch history.</p>}
+            {batchMigrationPending && <p className="text-[11px] text-[#d6be85]">Persistent batch history is temporarily unavailable. Please try again later.</p>}
             <div className="space-y-1 max-h-24 overflow-y-auto">
               {approvedCandidates.map(c => {
                 const checked = selectedBatchClipIds.includes(c.id);

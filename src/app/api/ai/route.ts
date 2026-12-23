@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getDrixAiConfiguration, runDrixAi, type DrixAiTask } from "@/lib/server/drix-ai";
+import { handleClassifiedError } from "@/lib/server/api-error";
 
 const TASKS = new Set<DrixAiTask>([
   "assistant", "editpilot", "scene-understanding", "continuity",
@@ -45,8 +46,6 @@ export async function POST(request: Request) {
     const result = await runDrixAi({ task, prompt, context, preferredProvider });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return NextResponse.json({
-      error: error instanceof Error ? error.message : "DRIX STUDIO request failed."
-    }, { status: 502 });
+    return handleClassifiedError(error);
   }
 }

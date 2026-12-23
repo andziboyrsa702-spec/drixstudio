@@ -10,10 +10,9 @@ import {
   Film,
   Plus,
   Scissors,
-  Sparkles,
+  Sliders,
   Trash2,
-  UserCheck,
-  Wand2
+  UserCheck
 } from "lucide-react";
 import { formatTimecode } from "@/lib/timecode";
 import type { AudioFingerprint } from "@/lib/audio-intelligence";
@@ -137,7 +136,7 @@ const TABS: ReadonlyArray<{ id: PodcastDockTab; label: string; icon: React.Compo
   { id: "cuts", label: "Cuts", icon: Scissors },
   { id: "faces", label: "Faces", icon: UserCheck },
   { id: "transcript", label: "Text", icon: AudioLines },
-  { id: "notes", label: "AI Notes", icon: Sparkles },
+  { id: "notes", label: "Notes", icon: Sliders },
   { id: "audio", label: "Audio", icon: Activity }
 ];
 
@@ -318,8 +317,8 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 onClick={props.onRunAiFaceDetection}
                 className="inline-flex h-8 items-center justify-center gap-1.5 rounded bg-[#c91522] px-2 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
               >
-                <Wand2 className="h-3.5 w-3.5" />
-                {props.detectingFaces ? "Scanning…" : "AI Detect Faces"}
+                <UserCheck className="h-3.5 w-3.5" />
+                {props.detectingFaces ? "Scanning…" : "Detect Faces"}
               </button>
               <button
                 type="button"
@@ -350,7 +349,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               onClick={props.onMatchCameraColors}
               className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-2 text-[11px] font-medium text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
             >
-              <Sparkles className="h-3 w-3" />
+              <Sliders className="h-3 w-3" />
               {props.matchingColors
                 ? "Matching camera exposure & color…"
                 : props.colorMatchCount > 0
@@ -460,8 +459,8 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 onClick={props.onRunTranscribe}
                 className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded bg-[#272c37] px-3 text-[11.5px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                {props.transcribing ? "Transcribing…" : "AI Transcribe Episode"}
+                <AudioLines className="h-3.5 w-3.5" />
+                {props.transcribing ? "Transcribing…" : "Transcribe Episode"}
               </button>
               <select
                 value={props.pauseThresholdSec}
@@ -556,9 +555,9 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                   </div>
                 ))
               ) : (
-                <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
-                  Transcribe your episode using DRIX AI (Groq Whisper / Gemini Audio) to edit by text, strip{" "}
-                  <strong>um/uh/dead air</strong>, and feed AI Show Notes.
+                <div className="rounded border border-dashed border-[#2b2b2b] bg-[#0e0e0e] p-4 text-center text-[11px] text-[#8a8a8a]">
+                  Transcribe your episode to edit by text, strip{" "}
+                  <strong>um/uh/dead air</strong>, and draft structured Show Notes.
                 </div>
               )}
             </div>
@@ -573,8 +572,8 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               onClick={props.onGenerateShowNotes}
               className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {props.generatingNotes ? "Generating with DRIX AI…" : "Generate Titles, Notes & Viral Clips"}
+              <Sliders className="h-3.5 w-3.5" />
+              {props.generatingNotes ? "Drafting Notes & Clips…" : "Draft Titles, Notes & Highlight Clips"}
             </button>
 
             {props.showNotes ? (
@@ -626,7 +625,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 {props.showNotes.viralClips.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-white">Viral Clip Moments</span>
+                      <span className="text-[11px] font-semibold text-white">Highlight Clip Moments</span>
                       <div className="flex items-center gap-2">
                         {props.showNotes.viralClips.length > 1 && (
                           <button
@@ -692,10 +691,10 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 )}
               </div>
             ) : (
-              <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
+              <div className="rounded border border-dashed border-[#2b2b2b] bg-[#0e0e0e] p-4 text-center text-[11px] text-[#8a8a8a]">
                 {props.transcript.length === 0
-                  ? "First transcribe your episode in the Text tab so DRIX AI can write accurate titles, summaries, chapters, and viral short-clip picks."
-                  : "Transcript ready — click above to generate titles, summary, takeaways, and viral clip picks."}
+                  ? "First transcribe your episode in the Text tab to draft titles, summaries, chapters, and highlight clip picks."
+                  : "Transcript ready — click above to draft titles, summary, takeaways, and highlight clip picks."}
               </div>
             )}
           </div>

@@ -17,7 +17,7 @@ import {
   Scissors,
   Trash2,
   Upload,
-  Wand2,
+  SlidersHorizontal,
   X
 } from "lucide-react";
 import { ShortsProWorkbench } from "./shorts-pro-workbench";
@@ -1368,7 +1368,7 @@ export function ShortsFactoryClient({
                     onClick={() => void handleAutoReframeFace()}
                     className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-3 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
                   >
-                    <Wand2 className="h-3.5 w-3.5" />
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
                     {reframing ? "Detecting…" : "Face Reframe"}
                   </button>
                   <button

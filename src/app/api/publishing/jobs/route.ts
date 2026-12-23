@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 import { buildIdempotencyKey, isPublishingPlatformId, validateReleaseMetadata } from "@/lib/publishing-engine";
 
 export async function GET() {
@@ -80,10 +81,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json(
-      { error: "Apply migration 20261223000200_publishing_delivery_platform.sql to enable persistent scheduling." },
-      { status: 503 }
-    );
+    return safeErrorResponse("FEATURE_UNAVAILABLE", error);
   }
   return NextResponse.json({ job: data, warnings: validation.warnings }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
@@ -125,7 +123,7 @@ export async function PATCH(request: Request) {
     .select("*")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return handleClassifiedError(error);
   return NextResponse.json({ job: data }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -144,6 +142,6 @@ export async function DELETE(request: Request) {
     .eq("owner_id", user.id)
     .in("status", ["draft", "cancelled", "dead_letter"]);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return handleClassifiedError(error);
   return NextResponse.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
 }

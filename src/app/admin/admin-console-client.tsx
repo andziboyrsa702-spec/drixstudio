@@ -102,6 +102,13 @@ const NAV: ReadonlyArray<{ id: AdminSection; label: string; icon: React.Componen
   { id: "audit", label: "Admin Audit Log", icon: ScrollText },
 ];
 
+type AdminDiagnostics = {
+  checkedAt: string;
+  runtime: string;
+  dbLatencyMs: number;
+  checks: Array<{ id: string; label: string; status: string; detail: string }>;
+};
+
 export function AdminConsoleClient({
   adminEmail,
   adminRole,
@@ -112,6 +119,8 @@ export function AdminConsoleClient({
   const [section, setSection] = useState<AdminSection>("overview");
   const [data, setData] = useState<OverviewPayload | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [diagnostics, setDiagnostics] = useState<AdminDiagnostics | null>(null);
+  const [diagLoading, setDiagLoading] = useState(false);
   const [userQuery, setUserQuery] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -152,6 +161,21 @@ export function AdminConsoleClient({
       if (res.ok) setUsers(json.users ?? []);
     } catch {
       // ignore
+    }
+  }, []);
+
+  const loadDiagnostics = useCallback(async () => {
+    setDiagLoading(true);
+    setErrorMsg("");
+    try {
+      const res = await fetch("/api/admin/diagnostics", { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not load internal diagnostics.");
+      setDiagnostics(json as AdminDiagnostics);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not load internal diagnostics.");
+    } finally {
+      setDiagLoading(false);
     }
   }, []);
 
@@ -489,9 +513,31 @@ export function AdminConsoleClient({
           {section === "security" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-4">
-                <div className="flex items-center gap-2 text-[13px] font-medium text-white"><Activity className="h-4 w-4 text-[#ed1c2b]" /> Security Event Stream & Trial Lifecycle</div>
-                <button type="button" disabled={busy} onClick={() => void runTrialExpirySweep()} className="h-8 rounded border border-[#333] px-3 text-[11.5px] text-white cursor-pointer">Run Trial Expiry Sweep</button>
+                <div className="flex items-center gap-2 text-[13px] font-medium text-white"><Activity className="h-4 w-4 text-[#ed1c2b]" /> Security Event Stream, Diagnostics & Trial Lifecycle</div>
+                <div className="flex items-center gap-2">
+                  <button type="button" disabled={diagLoading} onClick={() => void loadDiagnostics()} className="h-8 rounded border border-[#333] px-3 text-[11.5px] text-white cursor-pointer">{diagLoading ? "Checking…" : "Load Internal Diagnostics"}</button>
+                  <button type="button" disabled={busy} onClick={() => void runTrialExpirySweep()} className="h-8 rounded border border-[#333] px-3 text-[11.5px] text-white cursor-pointer">Run Trial Expiry Sweep</button>
+                </div>
               </div>
+              {diagnostics && (
+                <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8a8a8a]">
+                    <span>LAYER B INTERNAL DIAGNOSTICS · {diagnostics.runtime.toUpperCase()} · DB {diagnostics.dbLatencyMs}ms</span>
+                    <span>{new Date(diagnostics.checkedAt).toLocaleString()}</span>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {diagnostics.checks.map(c => (
+                      <div key={c.id} className="rounded border border-[#222] bg-[#141414] px-3 py-2 text-[11.5px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-white">{c.label}</span>
+                          <span className={`font-mono text-[10px] uppercase ${c.status === "healthy" ? "text-[#8fd9b2]" : c.status === "error" ? "text-[#f2a2a4]" : "text-[#e0c27d]"}`}>{c.status}</span>
+                        </div>
+                        <div className="mt-0.5 font-mono text-[10.5px] text-[#8a8a8a]">{c.detail}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
                 {(data?.securityEvents ?? []).map(ev => (
                   <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[12px]">

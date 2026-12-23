@@ -64,7 +64,7 @@ function EmailSubmit({ mode }: { mode: "signin" | "signup" }) {
     <button
       type="submit"
       disabled={pending}
-      className="mt-1 h-10 w-full rounded-lg bg-[#2563eb] text-[13px] font-medium text-white hover:bg-[#3b82f6] transition-colors hover:bg-white disabled:opacity-60 cursor-pointer"
+      className="mt-1 h-10 w-full rounded-lg bg-[#c91522] text-[13px] font-medium text-white hover:bg-[#ed1c2b] transition-colors disabled:opacity-60 cursor-pointer"
     >
       {pending ? "Please wait…" : mode === "signin" ? "Continue with email" : "Create studio account"}
     </button>
@@ -174,7 +174,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
           <div className="space-y-2.5">
             <button
               type="submit"
-              className="h-10 w-full rounded-lg bg-[#2563eb] text-[13px] font-medium text-white hover:bg-[#3b82f6] transition-colors hover:bg-white cursor-pointer"
+              className="h-10 w-full rounded-lg bg-[#c91522] text-[13px] font-medium text-white hover:bg-[#ed1c2b] transition-colors cursor-pointer"
             >
               Send recovery link
             </button>

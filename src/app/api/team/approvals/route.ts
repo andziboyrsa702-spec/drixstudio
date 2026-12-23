@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    if (isMissingTable(error)) return NextResponse.json({ error: "Approvals table is not migrated yet." }, { status: 503 });
+    if (isMissingTable(error)) return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     return NextResponse.json({ error: "Could not request approval." }, { status: 403 });
   }
   return NextResponse.json({ approval: data }, { status: 201 });
