@@ -112,10 +112,12 @@ export default async function HelpPage() {
             <Link href="/projects?new=1" className="rounded-md bg-[#b83b44] px-4 py-2 text-sm font-medium text-white hover:bg-[#ca4a53]">Create a project</Link>
             <Link href="/media" className="rounded-md border border-[#414958] px-4 py-2 text-sm text-[#e5e7eb] hover:bg-white/5">Open Media Library</Link>
             <Link href="/help/complete-guide" className="rounded-md border border-[#6a3038] px-4 py-2 text-sm text-[#ff9aa1] hover:bg-[#321b20]">Open Complete Help Centre</Link>
+            <Link href="/docs" className="rounded-md border border-[#414958] px-4 py-2 text-sm text-white hover:bg-white/5">Documentation &amp; Status →</Link>
           </div>
         </header>
         <HelpGuideSearch sections={sections} />
-        <DesktopWorkspacePanel />\n        {sections.map(section => (
+        <DesktopWorkspacePanel />
+        {sections.map(section => (
           <section id={section.id} key={section.id} className="scroll-mt-20 border-b border-[#2a313d] pb-7">
             <h3 className="text-xl font-semibold text-white">{section.title}</h3>
             <div className="mt-3 max-w-4xl space-y-3">

@@ -10,6 +10,7 @@ import {
   Clock3,
   Copy,
   ExternalLink,
+  Link2,
   MessageSquare,
   Plus,
   RefreshCw,
@@ -20,6 +21,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { ProjectShareModal } from "@/components/project-share-modal";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeDate } from "@/lib/timecode";
 import {
@@ -100,6 +102,7 @@ export function TeamWorkspaceClient({
   const [projectState, setProjectState] = useState(projects);
   const [memberSearch, setMemberSearch] = useState("");
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"editor" | "viewer">("editor");
@@ -406,6 +409,15 @@ export function TeamWorkspaceClient({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </button>
+          {selectedProject && (
+            <button
+              type="button"
+              onClick={() => setShowShareModal(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#c91522] px-3.5 text-[12px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
+            >
+              <Link2 className="h-3.5 w-3.5" /> Share Project
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-3 text-[12px]">
@@ -845,6 +857,14 @@ export function TeamWorkspaceClient({
       )}
 
       <p className="text-[10.5px] text-[#666]">Signed in as {currentUserEmail}. Removing a member never deletes their projects, timelines or uploaded media.</p>
+
+      {showShareModal && selectedProject && (
+        <ProjectShareModal
+          projectId={selectedProject.id}
+          projectName={selectedProject.name}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
     </div>
   );
 }
