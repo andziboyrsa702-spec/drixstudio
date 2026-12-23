@@ -7,6 +7,7 @@ import {
 } from "./drix-fonts-textures";
 import { EXTRA_64_TEMPLATES } from "./template-catalog-100";
 import { EXTRA_100_TEMPLATES } from "./template-catalog-extra-100";
+import { REAL_WORLD_TEMPLATE_PHOTOS } from "./real-world-photos";
 
 export type LiveGraphicAnimation = "none" | "fade" | "slide-up" | "slide-left" | "zoom";
 export type LiveGraphicVariant = "lower-third" | "full-screen" | "scoreboard" | "podcast" | "church" | "countdown";
@@ -196,7 +197,8 @@ export const STUDIO_TEMPLATE_PHOTOS: StudioTemplatePhoto[] = [
   { id: "stadium-lights", name: "Night Stadium Floodlights", category: "Sports", src: "/templates/photos/stadium-lights.jpg", orientation: "landscape" },
   { id: "arena-basketball", name: "Championship Hardwood Arena", category: "Sports", src: "/templates/photos/arena-basketball.jpg", orientation: "landscape" },
   { id: "concert-stage", name: "Festival Main Stage Beams", category: "Events", src: "/templates/photos/concert-stage.jpg", orientation: "landscape" },
-  { id: "creator-cinema", name: "Cinema Camera Studio Desk", category: "Social", src: "/templates/photos/creator-cinema.jpg", orientation: "landscape" }
+  { id: "creator-cinema", name: "Cinema Camera Studio Desk", category: "Social", src: "/templates/photos/creator-cinema.jpg", orientation: "landscape" },
+  ...REAL_WORLD_TEMPLATE_PHOTOS
 ];
 
 export const DESIGNER_COLOR_PALETTES: DesignerColorPalette[] = [

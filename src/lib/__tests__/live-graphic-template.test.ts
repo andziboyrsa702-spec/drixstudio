@@ -63,27 +63,27 @@ test("live graphic draw lifecycle includes the exit animation window", () => {
   const context = {
     save: () => calls.push("save"),
     restore: () => calls.push("restore"),
-    translate: () => {},
-    scale: () => {},
-    fillRect: () => {},
-    strokeRect: () => {},
-    beginPath: () => {},
-    rect: () => {},
-    clip: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    stroke: () => {},
-    fill: () => {},
-    arc: () => {},
-    fillText: () => {},
+    translate: () => { },
+    scale: () => { },
+    fillRect: () => { },
+    strokeRect: () => { },
+    beginPath: () => { },
+    rect: () => { },
+    clip: () => { },
+    moveTo: () => { },
+    lineTo: () => { },
+    stroke: () => { },
+    fill: () => { },
+    arc: () => { },
+    fillText: () => { },
     measureText: () => ({ width: 20 }),
-    set globalAlpha(_value: number) {},
-    set fillStyle(_value: string) {},
-    set strokeStyle(_value: string) {},
-    set lineWidth(_value: number) {},
-    set font(_value: string) {},
-    set textAlign(_value: CanvasTextAlign) {},
-    set textBaseline(_value: CanvasTextBaseline) {}
+    set globalAlpha(_value: number) { },
+    set fillStyle(_value: string) { },
+    set strokeStyle(_value: string) { },
+    set lineWidth(_value: number) { },
+    set font(_value: string) { },
+    set textAlign(_value: CanvasTextAlign) { },
+    set textBaseline(_value: CanvasTextBaseline) { }
   } as unknown as CanvasRenderingContext2D;
   const active: LiveGraphicCommand = { active: true, template, changedAt: 1_000 };
   assert.equal(drawLiveGraphicTemplate(context, active, 1920, 1080, 1_100), true);
@@ -101,7 +101,9 @@ test("curated live graphic catalog has 205 unique valid templates across all 30 
   assert.equal(uniqueIds.size, LIVE_GRAPHIC_CATALOG.length, "Every template in LIVE_GRAPHIC_CATALOG must have a unique id");
   const uniqueNames = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.name.toLowerCase()));
   assert.equal(uniqueNames.size, LIVE_GRAPHIC_CATALOG.length, "Every template in LIVE_GRAPHIC_CATALOG must have a unique name");
-  assert.ok(STUDIO_TEMPLATE_PHOTOS.length >= 10);
+  assert.ok(STUDIO_TEMPLATE_PHOTOS.length >= 66, "Expected 10 studio + 56 real-world Wikimedia Commons photos");
+  const uniquePhotos = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.backgroundImageDataUrl).filter(Boolean));
+  assert.ok(uniquePhotos.size >= 56, `Expected >= 56 distinct background photos, got ${uniquePhotos.size}`);
   assert.ok(TEMPLATE_FONT_FAMILIES.length >= 8);
   assert.ok(DRIX_FONTS.length >= 100);
   assert.equal(DRIX_TEXT_EFFECTS.length, 12);
@@ -109,36 +111,36 @@ test("curated live graphic catalog has 205 unique valid templates across all 30 
   assert.equal(validateLiveGraphicTemplate({ ...template, backgroundImageDataUrl: "/templates/photos/../../secret.jpg" }), false);
 
   const mockCtx = {
-    save: () => {},
-    restore: () => {},
-    translate: () => {},
-    rotate: () => {},
-    scale: () => {},
-    fillRect: () => {},
-    strokeRect: () => {},
-    beginPath: () => {},
-    closePath: () => {},
-    rect: () => {},
-    clip: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    stroke: () => {},
-    fill: () => {},
-    arc: () => {},
-    fillText: () => {},
-    strokeText: () => {},
+    save: () => { },
+    restore: () => { },
+    translate: () => { },
+    rotate: () => { },
+    scale: () => { },
+    fillRect: () => { },
+    strokeRect: () => { },
+    beginPath: () => { },
+    closePath: () => { },
+    rect: () => { },
+    clip: () => { },
+    moveTo: () => { },
+    lineTo: () => { },
+    stroke: () => { },
+    fill: () => { },
+    arc: () => { },
+    fillText: () => { },
+    strokeText: () => { },
     measureText: () => ({ width: 20 }),
-    set globalAlpha(_value: number) {},
-    set fillStyle(_value: string) {},
-    set strokeStyle(_value: string) {},
-    set lineWidth(_value: number) {},
-    set font(_value: string) {},
-    set textAlign(_value: CanvasTextAlign) {},
-    set textBaseline(_value: CanvasTextBaseline) {},
-    set shadowColor(_value: string) {},
-    set shadowBlur(_value: number) {},
-    set shadowOffsetX(_value: number) {},
-    set shadowOffsetY(_value: number) {}
+    set globalAlpha(_value: number) { },
+    set fillStyle(_value: string) { },
+    set strokeStyle(_value: string) { },
+    set lineWidth(_value: number) { },
+    set font(_value: string) { },
+    set textAlign(_value: CanvasTextAlign) { },
+    set textBaseline(_value: CanvasTextBaseline) { },
+    set shadowColor(_value: string) { },
+    set shadowBlur(_value: number) { },
+    set shadowOffsetX(_value: number) { },
+    set shadowOffsetY(_value: number) { }
   } as unknown as CanvasRenderingContext2D;
 
   const seenArchetypes = new Set<string>();
