@@ -98,6 +98,11 @@ create table if not exists public.project_versions (
   created_at timestamptz not null default now(),
   unique (project_id, version_number)
 );
+-- Compatibility when public.project_versions already existed from 20261208001200_production_studio_schema.sql
+alter table public.project_versions add column if not exists version_number integer not null default 1;
+alter table public.project_versions add column if not exists summary text not null default '';
+alter table public.project_versions add column if not exists snapshot_hash text not null default '';
+create unique index if not exists project_versions_project_version_number_uidx on public.project_versions(project_id, version_number);
 alter table public.project_versions enable row level security;
 drop policy if exists "Project members read versions" on public.project_versions;
 create policy "Project members read versions"
