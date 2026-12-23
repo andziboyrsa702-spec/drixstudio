@@ -297,7 +297,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
           <div className="space-y-2.5">
             <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-1">
               <div className="flex items-center justify-between text-[12px] font-semibold text-white">
-                <span>AI Speaker-Face Director</span>
+                <span>Speaker Framing</span>
                 {props.faceProviderLabel && (
                   <span className="rounded bg-[#1f242e] px-1.5 py-0.5 text-[9px] text-[#9aa2b1]">
                     {props.faceProviderLabel}
@@ -442,7 +442,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 </div>
               ) : (
                 <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
-                  Click <strong>AI Detect Faces</strong> to scan the active video with DRIX AI Vision, or click{" "}
+                  Click <strong>Detect Faces</strong> to scan the active video with Face Detection, or click{" "}
                   <strong>Pin Face Manually</strong> and tap a person&apos;s face directly on the monitor.
                 </div>
               )}
