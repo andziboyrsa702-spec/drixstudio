@@ -4,12 +4,16 @@ import { isTrialCurrentlyActive } from "@/lib/trial-engine";
 
 export const dynamic = "force-dynamic";
 
+const SEVEN_DAYS_MS = 7 * 86_400_000;
+const EXPIRING_SOON_MS = 72 * 3_600_000;
+
 export async function GET() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ offers: [], activeTrial: null });
+  if (!user) return NextResponse.json({ offers: [], activeTrial: null, recentlyEndedTrial: null });
 
-  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
   const [{ data: campaigns, error }, { data: trials }, { data: sub }] = await Promise.all([
     supabase
       .from("platform_campaigns")
@@ -20,28 +24,80 @@ export async function GET() {
       .limit(5),
     supabase
       .from("trial_activations")
-      .select("id, campaign_id, plan_tier, status, started_at, expires_at")
-      .eq("user_id", user.id),
+      .select("id, campaign_id, plan_tier, status, started_at, expires_at, cancelled_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false }),
     supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
   ]);
 
   if (error) {
-    return NextResponse.json({ offers: [], activeTrial: null, migrationPending: true }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { offers: [], activeTrial: null, recentlyEndedTrial: null, migrationPending: true },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   const hasPaidSub = sub?.status === "active" || sub?.status === "trialing";
-  const usedIds = new Set((trials ?? []).map(t => t.campaign_id));
-  const activeTrial = (trials ?? []).find(t => isTrialCurrentlyActive(t)) ?? null;
+  const allTrials = trials ?? [];
+  const usedIds = new Set(allTrials.map(t => t.campaign_id));
+  const rawActive = allTrials.find(t => isTrialCurrentlyActive(t, nowMs)) ?? null;
+
+  let activeTrial: {
+    id: string;
+    plan_tier: string;
+    expires_at: string;
+    hoursRemaining: number;
+    daysRemaining: number;
+    isExpiringSoon: boolean;
+  } | null = null;
+
+  if (rawActive) {
+    const remainingMs = Math.max(0, new Date(rawActive.expires_at).getTime() - nowMs);
+    activeTrial = {
+      id: rawActive.id,
+      plan_tier: rawActive.plan_tier,
+      expires_at: rawActive.expires_at,
+      hoursRemaining: Math.max(1, Math.ceil(remainingMs / 3_600_000)),
+      daysRemaining: Math.max(1, Math.ceil(remainingMs / 86_400_000)),
+      isExpiringSoon: remainingMs <= EXPIRING_SOON_MS,
+    };
+  }
+
+  // Show "Your trial has ended" widget for up to 7 days when user has no active trial or paid subscription
+  let recentlyEndedTrial: {
+    id: string;
+    plan_tier: string;
+    ended_at: string;
+    status: string;
+  } | null = null;
+
+  if (!activeTrial && !hasPaidSub) {
+    const ended = allTrials.find(t => {
+      const isEndedStatus = t.status === "expired" || t.status === "revoked" || t.status === "cancelled";
+      const isPastExpiry = t.status === "active" && new Date(t.expires_at).getTime() <= nowMs;
+      if (!isEndedStatus && !isPastExpiry) return false;
+      const endedAtMs = new Date((t.cancelled_at as string | null) || t.expires_at).getTime();
+      return Number.isFinite(endedAtMs) && nowMs - endedAtMs <= SEVEN_DAYS_MS;
+    });
+    if (ended) {
+      recentlyEndedTrial = {
+        id: ended.id,
+        plan_tier: ended.plan_tier,
+        ended_at: (ended.cancelled_at as string | null) || ended.expires_at,
+        status: ended.status === "active" ? "expired" : ended.status,
+      };
+    }
+  }
 
   const eligibleOffers = (campaigns ?? []).filter(c => {
-    if (c.ends_at && new Date(c.ends_at).getTime() <= Date.now()) return false;
+    if (c.ends_at && new Date(c.ends_at).getTime() <= nowMs) return false;
     if (usedIds.has(c.id)) return false;
     if ((c.target_audience === "all_free" || c.target_audience === "starter_only") && hasPaidSub) return false;
     return true;
   });
 
   return NextResponse.json(
-    { offers: eligibleOffers, activeTrial },
+    { offers: eligibleOffers, activeTrial, recentlyEndedTrial },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

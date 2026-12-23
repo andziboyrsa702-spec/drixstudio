@@ -253,7 +253,13 @@ export function AdminConsoleClient({
       if (!res.ok) throw new Error(json.error || "Could not update campaign.");
       setStatusMsg(
         `Campaign moved to "${status}"` +
-          (json.delivered ? ` · ${json.delivered} notification(s) delivered immediately.` : json.enqueued ? ` · ${json.enqueued} notification(s) queued.` : ".")
+          (json.endedTrials
+            ? ` · ${json.endedTrials} active trial(s) ended & notified.`
+            : json.delivered
+              ? ` · ${json.delivered} notification(s) delivered immediately.`
+              : json.enqueued
+                ? ` · ${json.enqueued} notification(s) queued.`
+                : ".")
       );
       void loadOverview();
     } catch (err) {

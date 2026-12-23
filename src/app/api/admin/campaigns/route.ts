@@ -237,10 +237,41 @@ export async function PATCH(request: Request) {
   // Enqueue AND immediately deliver notifications when publishing a campaign
   let enqueued = 0;
   let delivered = 0;
+  let endedTrials = 0;
   if (nextStatus === "active" && body.enqueueNotifications !== false) {
     const res = await enqueueAndDeliverCampaignNotifications(admin, updated);
     enqueued = res.enqueued;
     delivered = res.delivered;
+  }
+
+  // Immediately end active trials & notify affected users when an admin ends or cancels a campaign
+  if (nextStatus === "completed" || nextStatus === "cancelled") {
+    const nowIso = new Date().toISOString();
+    const { data: activeTrials } = await admin
+      .from("trial_activations")
+      .select("id, user_id, plan_tier")
+      .eq("campaign_id", id)
+      .eq("status", "active");
+
+    if (activeTrials && activeTrials.length > 0) {
+      const trialIds = activeTrials.map(t => t.id);
+      const { error: revokeErr } = await admin
+        .from("trial_activations")
+        .update({ status: "revoked", cancelled_at: nowIso, revoked_by: userId })
+        .in("id", trialIds);
+
+      if (!revokeErr) {
+        endedTrials = activeTrials.length;
+        const notifRows = activeTrials.map(t => ({
+          user_id: t.user_id,
+          kind: "system",
+          title: `Your ${String(t.plan_tier).charAt(0).toUpperCase() + String(t.plan_tier).slice(1)} trial has ended`,
+          body: "Your account has returned to the Starter plan. No automatic charge occurred. Upgrade anytime under Billing.",
+          href: "/billing",
+        }));
+        await admin.from("user_notifications").insert(notifRows);
+      }
+    }
   }
 
   await recordAdminAudit(admin, {
@@ -250,8 +281,8 @@ export async function PATCH(request: Request) {
     targetResource: `campaign:${id}`,
     outcome: "succeeded",
     beforeState: { status: existing.status },
-    afterState: { status: nextStatus, enqueued, delivered },
+    afterState: { status: nextStatus, enqueued, delivered, endedTrials },
   });
 
-  return NextResponse.json({ campaign: updated, enqueued, delivered });
+  return NextResponse.json({ campaign: updated, enqueued, delivered, endedTrials });
 }
