@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canUserEditProject } from "@/lib/server-project-access";
-import { getEffectiveEntitlementsForUser, requireUserCapability } from "@/lib/server/effective-entitlements";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
+import { requireUserCapability } from "@/lib/server/capability-guard";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

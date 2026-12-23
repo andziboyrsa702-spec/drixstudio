@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { requireUserCapability } from "@/lib/server/effective-entitlements";
+import { requireUserCapability } from "@/lib/server/capability-guard";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { resolveFfmpegExecutable } from "@/lib/ffmpeg-path";
 import { safeErrorResponse } from "@/lib/server/api-error";

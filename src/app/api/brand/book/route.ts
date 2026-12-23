@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { requireUserCapability } from "@/lib/server/effective-entitlements";
+import { requireUserCapability } from "@/lib/server/capability-guard";
 import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 import { normalizeBrandIdentity, type BrandIdentity } from "@/lib/brand-engine";
 

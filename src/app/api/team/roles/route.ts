@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { requireUserCapability } from "@/lib/server/effective-entitlements";
+import { requireUserCapability } from "@/lib/server/capability-guard";
 import {
   isWorkspaceRoleId,
   sanitizePermissions,

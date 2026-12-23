@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { requireUserCapability } from "@/lib/server/effective-entitlements";
+import { requireUserCapability } from "@/lib/server/capability-guard";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { getUserConnectionWithSecrets } from "@/lib/social-connections-store";
 import { buildIdempotencyKey } from "@/lib/publishing-engine";

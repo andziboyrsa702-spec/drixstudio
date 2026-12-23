@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { requireUserCapability } from "@/lib/server/effective-entitlements";
+import { requireUserCapability } from "@/lib/server/capability-guard";
 import { normalizeBrandIdentity, type BrandIdentity, type BrandKit } from "@/lib/brand-engine";
 import { evaluateBrandGuardianDeterministic } from "@/lib/brand-intelligence";
 import { analyzeCreativeWithVision } from "@/lib/server/brand-vision";

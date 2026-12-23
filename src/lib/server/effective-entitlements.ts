@@ -1,12 +1,5 @@
-import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  getEntitlements,
-  minimumTierForCapability,
-  type PlanCapabilityKey,
-  type PlanEntitlements,
-  type PlanTier
-} from "@/lib/entitlements";
+import { getEntitlements, type PlanEntitlements, type PlanTier } from "@/lib/entitlements";
 import { resolvePlanTierWithTrial } from "@/lib/entitlement-access";
 import { isTrialAndCampaignActive } from "@/lib/trial-engine";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -21,8 +14,8 @@ export type EffectiveEntitlementResult = {
 
 /**
  * Single authoritative server helper for resolving a user's effective plan tier
- * combining their paid subscription row AND any unexpired server-side trial activation.
- * Always use this in server API routes, actions, and RSC pages — never raw `resolvePlanTier()`.
+ * combining their paid subscription row AND any unexpired trial whose parent campaign is active.
+ * Safe to import from Server Actions, RSC pages, and API Route Handlers (zero `next/server` imports).
  */
 export async function getEffectiveEntitlementsForUser(
   supabase: SupabaseClient,
@@ -53,7 +46,6 @@ export async function getEffectiveEntitlementsForUser(
       .limit(5)
   ]);
 
-  // Subscription lookup failure is a hard error for authorization decisions.
   if (subRes.error) {
     return {
       tier: "starter",
@@ -64,7 +56,6 @@ export async function getEffectiveEntitlementsForUser(
     };
   }
 
-  // Filter out orphaned active trials whose parent campaign was ended, cancelled, or paused.
   const activeTrial = trialRes.error
     ? null
     : (trialRes.data ?? []).find(t => isTrialAndCampaignActive(t)) ?? null;
@@ -78,47 +69,4 @@ export async function getEffectiveEntitlementsForUser(
     activeTrial,
     error: null
   };
-}
-
-/**
- * Hard server-side capability guard for API routes.
- * Returns HTTP 403 PLAN_UPGRADE_REQUIRED whenever a user's active paid plan + unexpired active-campaign trial
- * does not include the requested capability.
- */
-export async function requireUserCapability(
-  supabase: SupabaseClient,
-  userId: string,
-  capability: PlanCapabilityKey,
-  featureLabel: string
-): Promise<
-  | { ok: true; tier: PlanTier; entitlements: PlanEntitlements }
-  | { ok: false; response: NextResponse }
-> {
-  const result = await getEffectiveEntitlementsForUser(supabase, userId);
-  if (result.error) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Could not verify your current plan access. Please try again." },
-        { status: 500 }
-      )
-    };
-  }
-  if (!result.entitlements.capabilities[capability]) {
-    const requiredTier = minimumTierForCapability(capability);
-    const reqPlan = getEntitlements(requiredTier);
-    return {
-      ok: false,
-      response: NextResponse.json(
-        {
-          error: `${featureLabel} requires the ${reqPlan.name} plan ($${reqPlan.monthlyUsd}/mo) or higher. Upgrade in Billing to unlock it.`,
-          code: "PLAN_UPGRADE_REQUIRED",
-          requiredTier,
-          currentTier: result.tier,
-        },
-        { status: 403 }
-      )
-    };
-  }
-  return { ok: true, tier: result.tier, entitlements: result.entitlements };
 }
