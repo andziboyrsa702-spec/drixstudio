@@ -48,8 +48,8 @@ export default async function PublishingPage() {
     <StudioShell
       userEmail={user.email ?? ""}
       displayName={displayName}
-      sectionTitle="Publishing Centre"
-      sectionSubtitle="Connect your social accounts in one click, prepare thumbnails, and publish directly"
+      sectionTitle="Publishing & Delivery"
+      sectionSubtitle="Publish, schedule, prepare thumbnails, deliver client packages and track verified performance"
     >
       <PublishingClient exportsList={exportsList} />
     </StudioShell>

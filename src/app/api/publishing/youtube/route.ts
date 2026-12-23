@@ -1,52 +1,40 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getUserConnectionWithSecrets, saveUserConnection } from "@/lib/social-connections-store";
 import { canUserEditProject } from "@/lib/server-project-access";
+import { getUserConnectionWithSecrets } from "@/lib/social-connections-store";
+import { buildIdempotencyKey } from "@/lib/publishing-engine";
+import { performYouTubeResumableUpload } from "@/lib/server/publishing-providers";
 
 export const runtime = "nodejs";
-
-type TokenPayload = {
-  access_token: string;
-  refresh_token?: string;
-  expires_at?: string | null;
-  scope?: string;
-};
-
-async function refreshGoogleToken(refreshToken: string) {
-  const clientId = process.env.YOUTUBE_CLIENT_ID;
-  const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
-  if (!clientId || !clientSecret) throw new Error("YouTube OAuth client credentials are not configured.");
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token"
-    }),
-    cache: "no-store"
-  });
-  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-  if (!response.ok || typeof data.access_token !== "string") {
-    throw new Error("YouTube access token refresh failed. Reconnect the account.");
-  }
-  return data;
-}
+export const maxDuration = 120;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in before publishing." }, { status: 401 });
 
-  let body: { exportId?: unknown; title?: unknown; description?: unknown; visibility?: unknown };
-  try { body = await request.json(); }
-  catch { return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 }); }
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
+  }
 
   const exportId = typeof body.exportId === "string" ? body.exportId : "";
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 100) : "";
   const description = typeof body.description === "string" ? body.description.slice(0, 5000) : "";
-  const visibility = body.visibility === "public" || body.visibility === "private" ? body.visibility : "unlisted";
+  const visibility =
+    body.visibility === "public" || body.visibility === "private" ? body.visibility : "unlisted";
+  const tags = Array.isArray(body.tags)
+    ? body.tags.filter((t): t is string => typeof t === "string").map((t) => t.trim().slice(0, 40)).filter(Boolean).slice(0, 30)
+    : [];
+  const categoryId = typeof body.categoryId === "string" && /^\d{1,3}$/.test(body.categoryId) ? body.categoryId : undefined;
+  const thumbnailDataUrl = typeof body.thumbnailDataUrl === "string" ? body.thumbnailDataUrl : null;
+  const publishAtIso =
+    typeof body.publishAt === "string" && !Number.isNaN(Date.parse(body.publishAt))
+      ? new Date(body.publishAt).toISOString()
+      : null;
+
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(exportId) || !title) {
     return NextResponse.json({ error: "Select a finished export and provide a title." }, { status: 400 });
   }
@@ -68,97 +56,118 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Export size is invalid or exceeds the supported 2 GB upload limit." }, { status: 413 });
   }
 
+  const idempotencyKey =
+    typeof body.idempotencyKey === "string" && body.idempotencyKey.length >= 8
+      ? body.idempotencyKey.slice(0, 160)
+      : buildIdempotencyKey({ exportId, platform: "youtube", title, scheduledFor: publishAtIso });
+
+  // Prevent duplicate publications when publishing_jobs migration is active
+  const { data: existingJob } = await supabase
+    .from("publishing_jobs")
+    .select("id, status, published_url, provider_post_id")
+    .eq("owner_id", user.id)
+    .eq("idempotency_key", idempotencyKey)
+    .maybeSingle();
+  if (existingJob?.status === "published" && existingJob.published_url) {
+    return NextResponse.json({
+      jobId: existingJob.id,
+      videoId: existingJob.provider_post_id,
+      url: existingJob.published_url,
+      status: "published",
+      duplicatePrevented: true
+    });
+  }
+
   const connection = await getUserConnectionWithSecrets(user.id, "youtube");
   if (!connection) {
     return NextResponse.json({ error: "Connect your YouTube account before publishing." }, { status: 409 });
   }
 
-  let tokens: TokenPayload = {
-    access_token: connection.secrets.access_token || "",
-    refresh_token: connection.secrets.refresh_token,
-    expires_at: connection.expiresAt,
-    scope: connection.secrets.scope
-  };
-
-  if (!tokens.access_token) {
-    return NextResponse.json({ error: "Reconnect your YouTube account with Google to upload directly." }, { status: 409 });
-  }
-  const expiresSoon = !connection.expiresAt || new Date(connection.expiresAt).getTime() < Date.now() + 60_000;
-  if (expiresSoon && tokens.refresh_token && process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET) {
-    try {
-      const refreshed = await refreshGoogleToken(tokens.refresh_token);
-      tokens = {
-        ...tokens,
-        access_token: String(refreshed.access_token),
-        expires_at: new Date(Date.now() + Number(refreshed.expires_in ?? 3600) * 1000).toISOString()
-      };
-      await saveUserConnection(user.id, {
+  // Create/track persistent publishing_jobs record (best effort if migration isn't pushed yet)
+  let trackedJobId: string | null = null;
+  const { data: createdJob } = await supabase
+    .from("publishing_jobs")
+    .upsert(
+      {
+        owner_id: user.id,
+        project_id: job.project_id,
+        export_id: job.id,
         platform: "youtube",
-        accountId: connection.accountId,
-        accountName: connection.accountName,
-        expiresAt: tokens.expires_at,
-        secrets: {
-          ...connection.secrets,
-          access_token: tokens.access_token,
-          expires_at: tokens.expires_at
-        }
-      });
-    } catch (error) {
-      return NextResponse.json({ error: error instanceof Error ? error.message : "YouTube sign-in expired. Please reconnect YouTube." }, { status: 401 });
-    }
-  }
+        connection_account_id: connection.accountId,
+        connection_account_name: connection.accountName,
+        idempotency_key: idempotencyKey,
+        status: "uploading",
+        progress_percent: 15,
+        scheduled_for: publishAtIso,
+        timezone: typeof body.timezone === "string" ? body.timezone.slice(0, 64) : "UTC",
+        metadata: { title, description, visibility, tags, categoryId, hasThumbnail: Boolean(thumbnailDataUrl) },
+        attempt_count: 1
+      },
+      { onConflict: "owner_id,idempotency_key" }
+    )
+    .select("id")
+    .single();
+  if (createdJob?.id) trackedJobId = createdJob.id;
 
   const { data: signed, error: signedError } = await supabase.storage
     .from(job.output_bucket)
     .createSignedUrl(job.output_path, 900);
-  if (signedError || !signed?.signedUrl) return NextResponse.json({ error: "Could not create a secure export download URL." }, { status: 500 });
+  if (signedError || !signed?.signedUrl) {
+    return NextResponse.json({ error: "Could not create a secure export download URL." }, { status: 500 });
+  }
 
   try {
-    const source = await fetch(signed.signedUrl, { cache: "no-store" });
-    if (!source.ok || !source.body) throw new Error("Could not read the completed MP4 export.");
-    const initiation = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${tokens.access_token}`,
-        "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Type": "video/mp4",
-        "X-Upload-Content-Length": String(size)
-      },
-      body: JSON.stringify({
-        snippet: { title, description },
-        status: { privacyStatus: visibility, selfDeclaredMadeForKids: false }
-      }),
-      cache: "no-store"
+    const result = await performYouTubeResumableUpload({
+      userId: user.id,
+      signedVideoUrl: signed.signedUrl,
+      sizeBytes: size,
+      title,
+      description,
+      visibility,
+      tags,
+      categoryId,
+      publishAtIso,
+      thumbnailDataUrl
     });
-    if (!initiation.ok) {
-      await source.body.cancel();
-      const detail = await initiation.text();
-      throw new Error(`YouTube upload initialization failed (${initiation.status}): ${detail.slice(0, 500)}`);
+
+    if (trackedJobId) {
+      await supabase
+        .from("publishing_jobs")
+        .update({
+          status: publishAtIso ? "scheduled" : "published",
+          progress_percent: 100,
+          provider_post_id: result.videoId,
+          published_url: result.url,
+          published_at: publishAtIso ? null : new Date().toISOString(),
+          provider_response: {
+            thumbnailUploaded: result.thumbnailUploaded,
+            thumbnailError: result.thumbnailError ?? null
+          }
+        })
+        .eq("id", trackedJobId)
+        .eq("owner_id", user.id);
     }
-    const uploadUrl = initiation.headers.get("Location");
-    if (!uploadUrl) {
-      await source.body.cancel();
-      throw new Error("YouTube did not return a resumable upload URL.");
-    }
-    const uploadOptions = {
-      method: "PUT",
-      headers: { "Content-Type": "video/mp4", "Content-Length": String(size) },
-      body: source.body,
-      duplex: "half"
-    } as RequestInit & { duplex: "half" };
-    const uploaded = await fetch(uploadUrl, uploadOptions);
-    const result = await uploaded.json().catch(() => ({})) as Record<string, unknown>;
-    if (!uploaded.ok || typeof result.id !== "string") {
-      throw new Error(`YouTube video upload failed (${uploaded.status}): ${String(result.error ?? "Unknown provider response").slice(0, 500)}`);
-    }
-    return NextResponse.json({
-      videoId: result.id,
-      url: `https://www.youtube.com/watch?v=${result.id}`,
-      status: "uploaded"
-    }, { status: 201 });
+
+    return NextResponse.json(
+      {
+        jobId: trackedJobId,
+        videoId: result.videoId,
+        url: result.url,
+        thumbnailUploaded: result.thumbnailUploaded,
+        thumbnailError: result.thumbnailError,
+        status: publishAtIso ? "scheduled" : "uploaded"
+      },
+      { status: 201 }
+    );
   } catch (error) {
-    return NextResponse.json({
-      error: error instanceof Error ? error.message : "YouTube publishing failed."
-    }, { status: 502 });
+    const message = error instanceof Error ? error.message : "YouTube publishing failed.";
+    if (trackedJobId) {
+      await supabase
+        .from("publishing_jobs")
+        .update({ status: "failed", error_message: message.slice(0, 500) })
+        .eq("id", trackedJobId)
+        .eq("owner_id", user.id);
+    }
+    return NextResponse.json({ error: message, jobId: trackedJobId }, { status: 502 });
   }
 }

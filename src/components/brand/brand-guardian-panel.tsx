@@ -213,10 +213,10 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f4f4f4]">
-              <ShieldCheck className="h-4 w-4" /> Brand Guardian — Compliance Inspector
+              <ShieldCheck className="h-4 w-4" /> Consistency Review
             </h3>
             <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
-              Upload any poster, ad, social graphic, slide or thumbnail to measure CIE76 ΔE colour accuracy, WCAG contrast, resolution, aspect fit, voice compliance and vision findings.
+              Upload any poster, ad, social graphic, slide or thumbnail to verify colour accuracy, contrast, resolution, framing and voice alignment.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -238,7 +238,7 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
               onClick={() => fileRef.current?.click()}
               className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-3 text-[11px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer"
             >
-              <Upload className="h-3.5 w-3.5" /> {analyzing ? "Inspecting…" : "Upload & Audit"}
+              <Upload className="h-3.5 w-3.5" /> {analyzing ? "Reviewing brand consistency…" : "Upload & Review"}
             </button>
             <input
               ref={fileRef}
@@ -280,7 +280,7 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
                 <div className="text-xs font-semibold text-[#f4f4f4]">{activeAudit.creative_name || fileName}</div>
                 <div className="font-mono text-[10px] text-[#7a7a7a]">
                   {imageDims.w > 0 ? `${imageDims.w}×${imageDims.h} px · ` : ""}
-                  {activeAudit.provider_meta?.usedVision ? `Hybrid (${activeAudit.provider_meta.model})` : "Deterministic ΔE + Rules"}
+                  {activeAudit.provider_meta?.usedVision ? "Visual & Metric Review" : "Measured Colour & Rule Review"}
                 </div>
               </div>
               <div className="flex items-center gap-2">

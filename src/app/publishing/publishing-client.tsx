@@ -1,19 +1,32 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
-  Camera,
+  BarChart3,
+  Calendar,
   CheckCircle2,
   Copy,
   Download,
-  FileText,
+  ExternalLink,
+  Image as ImageIcon,
+  Link2,
+  Package,
   Send
 } from "lucide-react";
 import { formatBytes, formatRelativeDate } from "@/lib/timecode";
 import {
+  PUBLISHING_PLATFORM_LIST,
+  validateReleaseMetadata,
+  type PublishingPlatformId
+} from "@/lib/publishing-engine";
+import {
   SocialConnectPanel,
   type ConnectedSocialAccount
 } from "@/components/social-connect-panel";
+import { ThumbnailStudio } from "@/components/publishing/thumbnail-studio";
+import { PublishingCalendarPanel } from "@/components/publishing/publishing-calendar";
+import { DeliveryCentrePanel } from "@/components/publishing/delivery-centre-panel";
+import { PublishingAnalyticsPanel } from "@/components/publishing/publishing-analytics-panel";
 
 export type ReadyExportItem = {
   id: string;
@@ -24,51 +37,135 @@ export type ReadyExportItem = {
   downloadUrl: string | null;
 };
 
+type Tab = "publish" | "schedule" | "thumbnails" | "delivery" | "analytics" | "accounts";
+
+const TABS: Array<{ id: Tab; label: string; icon: typeof Send }> = [
+  { id: "publish", label: "Publish", icon: Send },
+  { id: "schedule", label: "Schedule & Jobs", icon: Calendar },
+  { id: "thumbnails", label: "Thumbnail Studio", icon: ImageIcon },
+  { id: "delivery", label: "Delivery Centre", icon: Package },
+  { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "accounts", label: "Accounts", icon: Link2 }
+];
+
 export function PublishingClient({
   exportsList
 }: {
   exportsList: ReadyExportItem[];
 }) {
-  const thumbVideoRef = useRef<HTMLVideoElement>(null);
+  const [tab, setTab] = useState<Tab>("publish");
   const [selectedExportId, setSelectedExportId] = useState(exportsList[0]?.id ?? "");
+  const [platform, setPlatform] = useState<PublishingPlatformId>("youtube");
   const [title, setTitle] = useState(exportsList[0]?.projectName ?? "");
   const [description, setDescription] = useState("");
-  const [hashtags, setHashtags] = useState("#drixstudio #production #video");
-  const [visibility, setVisibility] = useState("unlisted");
+  const [hashtags, setHashtags] = useState("#production #release");
+  const [chapters, setChapters] = useState("");
+  const [visibility, setVisibility] = useState<"unlisted" | "private" | "public">("unlisted");
   const [scheduleAt, setScheduleAt] = useState("");
+  const [thumbnailDataUrl, setThumbnailDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [capturedThumbUrl, setCapturedThumbUrl] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [connections, setConnections] = useState<ConnectedSocialAccount[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState("");
+  const [publishMessage, setPublishMessage] = useState("");
   const [publishedUrl, setPublishedUrl] = useState("");
 
-  const selectedExport =
-    exportsList.find(e => e.id === selectedExportId) ?? exportsList[0] ?? null;
+  const selectedExport = exportsList.find((e) => e.id === selectedExportId) ?? exportsList[0] ?? null;
+  const youtubeConnection = connections.find((c) => c.platform === "youtube");
+  const validation = validateReleaseMetadata({
+    platform,
+    title,
+    description: [description, hashtags, chapters].filter(Boolean).join("\n\n"),
+    sizeBytes: selectedExport?.sizeBytes,
+    scheduledFor: scheduleAt || null
+  });
 
-  const youtubeConnection = connections.find(c => c.platform === "youtube");
-
-  async function publishToYouTube() {
-    if (!selectedExport || !youtubeConnection) return;
-    setPublishing(true);
+  async function prepareReleaseCopy() {
+    setPreparing(true);
     setPublishError("");
-    setPublishedUrl("");
     try {
-      const response = await fetch("/api/publishing/youtube", {
+      const res = await fetch("/api/publishing/prepare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          exportId: selectedExport.id,
-          title: title.trim(),
-          description: [description.trim(), hashtags.trim()].filter(Boolean).join("\n\n"),
-          visibility
+          projectName: title || selectedExport?.projectName || "Production",
+          summary: description,
+          platform
         })
       });
-      const result = await response.json().catch(() => ({})) as { url?: string; error?: string };
-      if (!response.ok || !result.url) throw new Error(result.error || "YouTube publishing failed.");
-      setPublishedUrl(result.url);
+      const json = (await res.json()) as {
+        suggestion?: { title: string; description: string; hashtags: string; chapters: string };
+      };
+      if (json.suggestion) {
+        setTitle(json.suggestion.title);
+        setDescription(json.suggestion.description);
+        setHashtags(json.suggestion.hashtags);
+        if (json.suggestion.chapters) setChapters(json.suggestion.chapters);
+        setPublishMessage("Prepared suggested release details. Review before publishing.");
+      }
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  async function submitRelease() {
+    if (!selectedExport) return;
+    setPublishing(true);
+    setPublishError("");
+    setPublishMessage("");
+    setPublishedUrl("");
+
+    try {
+      const fullDesc = [description.trim(), chapters.trim(), hashtags.trim()].filter(Boolean).join("\n\n");
+
+      if (platform === "youtube" && youtubeConnection && !scheduleAt) {
+        const res = await fetch("/api/publishing/youtube", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            exportId: selectedExport.id,
+            title: title.trim(),
+            description: fullDesc,
+            visibility,
+            tags: hashtags.split(/\s+/).map((t) => t.replace(/^#/, "")).filter(Boolean),
+            thumbnailDataUrl,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+          })
+        });
+        const result = (await res.json().catch(() => ({}))) as { url?: string; error?: string; duplicatePrevented?: boolean; thumbnailUploaded?: boolean };
+        if (!res.ok || !result.url) throw new Error(result.error || "YouTube publishing failed.");
+        setPublishedUrl(result.url);
+        setPublishMessage(
+          result.duplicatePrevented
+            ? "Already published — duplicate upload prevented."
+            : result.thumbnailUploaded
+              ? "Published video and thumbnail to YouTube."
+              : "Published video to YouTube."
+        );
+      } else {
+        const res = await fetch("/api/publishing/jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            exportId: selectedExport.id,
+            projectId: selectedExport.projectId,
+            platform,
+            title: title.trim(),
+            description: fullDesc,
+            hashtags,
+            chapters,
+            visibility,
+            scheduledFor: scheduleAt ? new Date(scheduleAt).toISOString() : null,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+          })
+        });
+        const result = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(result.error || "Could not queue release job.");
+        setPublishMessage(scheduleAt ? "Release scheduled on the server queue." : "Saved release job to queue.");
+      }
     } catch (error) {
-      setPublishError(error instanceof Error ? error.message : "YouTube publishing failed.");
+      setPublishError(error instanceof Error ? error.message : "Publishing failed.");
     } finally {
       setPublishing(false);
     }
@@ -76,264 +173,230 @@ export function PublishingClient({
 
   function buildMetadataKit() {
     return [
+      `DESTINATION: ${platform.toUpperCase()}`,
       `TITLE: ${title || selectedExport?.projectName || "Untitled Production"}`,
       `VISIBILITY: ${visibility.toUpperCase()}`,
-      scheduleAt ? `TARGET SCHEDULE: ${scheduleAt}` : "TARGET SCHEDULE: Immediate",
+      scheduleAt ? `SCHEDULE: ${scheduleAt}` : "SCHEDULE: Immediate",
       "",
       "DESCRIPTION:",
-      description || "(Add production summary, timestamps and links)",
-      "",
-      `TAGS / HASHTAGS: ${hashtags}`
-    ].join("\n");
-  }
-
-  function downloadMetadataKit() {
-    const blob = new Blob([buildMetadataKit()], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(title || "publish-kit").replace(/[^a-zA-Z0-9_-]+/g, "_")}_metadata.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function copyKit() {
-    await navigator.clipboard.writeText(buildMetadataKit());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
-  function captureThumbnailFrame() {
-    const v = thumbVideoRef.current;
-    if (!v || v.readyState < 2) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = v.videoWidth || 1280;
-    canvas.height = v.videoHeight || 720;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-    try {
-      const dataUrl = canvas.toDataURL("image/png");
-      setCapturedThumbUrl(dataUrl);
-    } catch {
-      // Cross-origin fallback
-    }
+      description || "(Add summary)",
+      chapters ? `\nCHAPTERS:\n${chapters}` : "",
+      `\nTAGS: ${hashtags}`
+    ].filter(Boolean).join("\n");
   }
 
   return (
-    <div className="mx-auto max-w-[1380px] space-y-5">
-      {/* OBS-Style 1-Click Connected Accounts (Zero API Jargon!) */}
-      <section className="rounded-md border border-[#222222] bg-[#0a0a0a] p-4">
-        <SocialConnectPanel
-          mode="publishing"
-          returnTo="/publishing"
-          onConnectionsChange={setConnections}
-        />
-      </section>
+    <div className="mx-auto max-w-[1440px] space-y-4">
+      {/* Unified Navigation Tabs */}
+      <div className="flex flex-wrap gap-1.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-1.5">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                active ? "bg-[#1f1f22] text-white" : "text-[#8a8a8a] hover:bg-[#151517] hover:text-[#e5e5e5]"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" /> {t.label}
+              {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" />}
+            </button>
+          );
+        })}
+      </div>
 
-      <div className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-        {/* Left: Validated Exports + Thumbnail Frame Capture */}
-        <div className="space-y-5">
-          <section className="studio-panel rounded-md border border-[#2c3442]">
-            <div className="border-b border-[#272e3b] px-4 py-3">
-              <h2 className="text-[13.5px] font-medium text-white">
-                Validated master exports ({exportsList.length})
-              </h2>
+      {/* Keep SocialConnectPanel mounted silently so account status stays fresh */}
+      <div className={tab === "accounts" ? "rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4" : "hidden"}>
+        <SocialConnectPanel mode="publishing" returnTo="/publishing" onConnectionsChange={setConnections} />
+      </div>
+
+      {tab === "publish" && (
+        <div className="grid items-start gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+          {/* Exports */}
+          <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e]">
+            <div className="border-b border-[#1d1d1d] px-4 py-3 text-xs font-semibold text-[#f4f4f4]">
+              Master Exports ({exportsList.length})
             </div>
             {exportsList.length > 0 ? (
-              <div className="divide-y divide-[#1e1e1e]">
-                {exportsList.map(exp => {
+              <div className="divide-y divide-[#1a1a1a]">
+                {exportsList.map((exp) => {
                   const active = selectedExport?.id === exp.id;
                   return (
-                    <div
+                    <button
                       key={exp.id}
+                      type="button"
                       onClick={() => {
                         setSelectedExportId(exp.id);
                         setTitle(exp.projectName);
-                        setCapturedThumbUrl(null);
                       }}
-                      className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 ${
-                        active ? "bg-[#1f1f1f]" : "hover:bg-[#212732]"
+                      className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer ${
+                        active ? "bg-[#19191b]" : "hover:bg-[#131315]"
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#4ec98c]" />
-                          <span className="truncate text-[13px] font-medium text-white">
-                            {exp.projectName}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 font-mono text-[10.5px] text-[#707070]">
-                          MP4 · {formatBytes(exp.sizeBytes)} · {formatRelativeDate(exp.createdAt)}
+                        <div className="truncate text-xs font-medium text-[#f4f4f4]">{exp.projectName}</div>
+                        <div className="mt-0.5 font-mono text-[10px] text-[#6e6e6e]">
+                          {formatBytes(exp.sizeBytes ?? 0)} · {formatRelativeDate(exp.createdAt)}
                         </div>
                       </div>
-                      {exp.downloadUrl && (
-                        <a
-                          href={exp.downloadUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={e => e.stopPropagation()}
-                          className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-[#374053] bg-[#252b38] px-2.5 text-[11px] text-white hover:border-[#4a4a4a]"
-                        >
-                          <Download className="h-3 w-3" /> MP4
-                        </a>
-                      )}
-                    </div>
+                      {active && <span className="h-2 w-2 shrink-0 rounded-full bg-[#ed1c2b]" />}
+                    </button>
                   );
                 })}
               </div>
             ) : (
-              <div className="px-6 py-10 text-center text-[12.5px] text-[#7a7a7a]">
-                No rendered MP4 exports yet. Export a sequence from the Video Editor first.
-              </div>
+              <div className="p-8 text-center text-xs text-[#6e6e6e]">Render an MP4 export first to publish or deliver.</div>
             )}
           </section>
 
-          {selectedExport?.downloadUrl && (
-            <section className="studio-panel rounded-md border border-[#2c3442] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-white">Thumbnail frame selector</span>
-                <button
-                  type="button"
-                  onClick={captureThumbnailFrame}
-                  className="inline-flex h-7 items-center gap-1.5 rounded bg-[#b83b44] px-2.5 text-[11.5px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
-                >
-                  <Camera className="h-3.5 w-3.5" /> Capture frame
-                </button>
-              </div>
-              <video
-                ref={thumbVideoRef}
-                src={selectedExport.downloadUrl}
-                crossOrigin="anonymous"
-                controls
-                className="aspect-video w-full rounded-md border border-[#2c3442] bg-black"
-              />
-              {capturedThumbUrl && (
-                <div className="flex items-center justify-between gap-3 rounded-md border border-[#2f3747] bg-[#202530] p-2.5">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={capturedThumbUrl}
-                    alt="Captured thumbnail"
-                    className="h-14 w-24 rounded object-cover border border-[#374053]"
-                  />
-                  <a
-                    href={capturedThumbUrl}
-                    download={`${(title || "thumbnail").replace(/[^a-zA-Z0-9_-]+/g, "_")}_thumb.png`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#333333] bg-[#1f1f1f] px-3 text-[12px] font-medium text-white hover:border-[#555555]"
+          {/* Release Composer */}
+          <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold text-[#f4f4f4]">Release Composer</h2>
+              <button
+                type="button"
+                disabled={preparing}
+                onClick={() => void prepareReleaseCopy()}
+                className="rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1 text-[10.5px] text-[#f4f4f4] hover:border-[#525252] disabled:opacity-50 cursor-pointer"
+              >
+                {preparing ? "Preparing your publication…" : "Suggest release details"}
+              </button>
+            </div>
+
+            {/* Honest Destination Picker */}
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
+              {PUBLISHING_PLATFORM_LIST.map((p) => {
+                const selected = platform === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPlatform(p.id)}
+                    className={`rounded border px-2 py-1.5 text-center transition-colors cursor-pointer ${
+                      selected ? "border-[#525252] bg-[#1f1f22] text-white" : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a]"
+                    }`}
+                    title={p.statusSummary}
                   >
-                    <Download className="h-3.5 w-3.5" /> Download PNG
-                  </a>
-                </div>
-              )}
-            </section>
-          )}
-        </div>
-
-        {/* Right: Metadata & Release Package Composer */}
-        <section className="studio-panel rounded-md border border-[#2c3442] p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#272e3b] pb-3">
-            <div className="flex items-center gap-2">
-              <Send className="h-4 w-4 text-[#a1a1a1]" />
-              <h2 className="text-[13.5px] font-medium text-white">Release metadata kit</h2>
+                    <div className="font-mono text-[10px] font-bold">{p.shortLabel}</div>
+                    <div className="mt-0.5 text-[8.5px] text-[#6e6e6e]">
+                      {p.directUploadStatus === "ready" ? "Direct" : p.directUploadStatus === "live_only" ? "Live" : "Package"}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void copyKit()}
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#374053] bg-[#222834] px-2.5 text-[11px] text-[#dedede] hover:border-[#4a4a4a] cursor-pointer"
-              >
-                <Copy className="h-3 w-3" /> {copied ? "Copied" : "Copy"}
-              </button>
-              <button
-                type="button"
-                onClick={downloadMetadataKit}
-                className="inline-flex h-7 items-center gap-1 rounded bg-[#b83b44] px-3 text-[11px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
-              >
-                <FileText className="h-3 w-3" /> Export .TXT
-              </button>
+
+            <label className="block text-[10px] text-[#8a8a8a]">
+              Title
+              <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2.5 text-xs text-white outline-none" />
+            </label>
+            <label className="block text-[10px] text-[#8a8a8a]">
+              Description
+              <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 min-h-20 w-full rounded border border-[#242424] bg-[#070707] p-2.5 text-xs text-white outline-none" />
+            </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block text-[10px] text-[#8a8a8a]">
+                Chapters (optional)
+                <textarea value={chapters} onChange={(e) => setChapters(e.target.value)} placeholder="00:00 Intro" className="mt-1 min-h-14 w-full rounded border border-[#242424] bg-[#070707] p-2 font-mono text-[11px] text-white outline-none" />
+              </label>
+              <label className="block text-[10px] text-[#8a8a8a]">
+                Tags / Hashtags
+                <textarea value={hashtags} onChange={(e) => setHashtags(e.target.value)} className="mt-1 min-h-14 w-full rounded border border-[#242424] bg-[#070707] p-2 text-xs text-white outline-none" />
+              </label>
             </div>
-          </div>
-
-          <div className="space-y-3">
-            <label className="block space-y-1">
-              <span className="text-[11.5px] text-[#9a9a9a]">Release title</span>
-              <input
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="Episode or campaign title"
-                className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-[11.5px] text-[#9a9a9a]">Description & chapters</span>
-              <textarea
-                rows={5}
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                placeholder={"00:00 Introduction\n02:15 Main Discussion\n14:40 Final Takeaways"}
-                className="w-full rounded-md border border-[#374053] bg-[#11141a] p-3 text-[12.5px] text-white focus:border-[#555555] focus:outline-none"
-              />
-            </label>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block space-y-1 sm:col-span-1">
-                <span className="text-[11.5px] text-[#9a9a9a]">Visibility</span>
-                <select
-                  value={visibility}
-                  onChange={e => setVisibility(e.target.value)}
-                  className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-white"
-                >
-                  <option value="public">Public</option>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block text-[10px] text-[#8a8a8a]">
+                Visibility
+                <select value={visibility} onChange={(e) => setVisibility(e.target.value as "unlisted" | "private" | "public")} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-white outline-none [color-scheme:dark]">
                   <option value="unlisted">Unlisted</option>
                   <option value="private">Private</option>
+                  <option value="public">Public</option>
                 </select>
               </label>
-              <label className="block space-y-1 sm:col-span-2">
-                <span className="text-[11.5px] text-[#9a9a9a]">Target schedule</span>
-                <input
-                  type="datetime-local"
-                  value={scheduleAt}
-                  onChange={e => setScheduleAt(e.target.value)}
-                  className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 font-mono text-[11.5px] text-white"
-                />
+              <label className="block text-[10px] text-[#8a8a8a]">
+                Schedule publish (optional)
+                <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-white outline-none [color-scheme:dark]" />
               </label>
             </div>
 
-            <label className="block space-y-1">
-              <span className="text-[11.5px] text-[#9a9a9a]">Hashtags / keywords</span>
-              <input
-                value={hashtags}
-                onChange={e => setHashtags(e.target.value)}
-                className="h-9 w-full rounded-md border border-[#374053] bg-[#11141a] px-3 font-mono text-[11.5px] text-white focus:border-[#555555] focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="border-t border-[#222222] pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11.5px] font-semibold text-white">Direct YouTube upload</p>
-                <p className="mt-0.5 text-[10.5px] text-[#8a8a8a]">
-                  {youtubeConnection
-                    ? `Upload the selected MP4 directly to ${youtubeConnection.accountName}.`
-                    : "Click Connect YouTube above to sign in with Google and upload straight from here."}
-                </p>
+            {validation.warnings.map((w) => (
+              <div key={w} className="rounded border border-[#2d2d2d] bg-[#141416] px-3 py-1.5 text-[10.5px] text-[#a3a3a3]">{w}</div>
+            ))}
+            {publishError && (
+              <div role="alert" className="rounded border border-[#4a1c20] bg-[#1a0b0c] px-3 py-2 text-[11px] text-[#ff9aa2]">{publishError}</div>
+            )}
+            {publishMessage && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/20 bg-[#141416] px-3 py-2 text-[11px] text-[#f4f4f4]">
+                <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" /> {publishMessage}</span>
+                {publishedUrl && (
+                  <a href={publishedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
+                    Open Release <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => void publishToYouTube()}
-                disabled={publishing || !selectedExport || !youtubeConnection}
-                className="inline-flex h-9 items-center justify-center rounded bg-[#c91522] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                disabled={publishing || !selectedExport || !validation.valid}
+                onClick={() => void submitRelease()}
+                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-4 text-xs font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-45 cursor-pointer"
               >
-                {publishing ? "Uploading to YouTube…" : "Upload to YouTube"}
+                <Send className="h-3.5 w-3.5" />
+                {publishing
+                  ? "Preparing your publication…"
+                  : scheduleAt
+                    ? "Schedule Release"
+                    : platform === "youtube" && youtubeConnection
+                      ? "Publish to YouTube"
+                      : "Save to Release Queue"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(buildMetadataKit());
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-3 text-xs text-[#d4d4d4] cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5" /> {copied ? "Copied" : "Copy Details"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const blob = new Blob([buildMetadataKit()], { type: "text/plain;charset=utf-8" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${(title || "release").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-release-kit.txt`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded border border-[#2d2d2d] bg-[#070707] px-3 text-xs text-[#d4d4d4] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" /> Release Kit
               </button>
             </div>
-            {publishError && <p role="alert" className="mt-3 text-[11px] text-rose-300">{publishError}</p>}
-            {publishedUrl && <a href={publishedUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-[11px] text-emerald-300 underline">Open published YouTube video</a>}
-          </div>
-        </section>
-      </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "schedule" && <PublishingCalendarPanel />}
+      {tab === "thumbnails" && (
+        <ThumbnailStudio
+          videoUrl={selectedExport?.downloadUrl ?? null}
+          defaultHeadline={title || selectedExport?.projectName || "RELEASE"}
+          activeThumbnail={thumbnailDataUrl}
+          onSelectThumbnail={setThumbnailDataUrl}
+        />
+      )}
+      {tab === "delivery" && <DeliveryCentrePanel exportsList={exportsList} />}
+      {tab === "analytics" && <PublishingAnalyticsPanel />}
     </div>
   );
 }

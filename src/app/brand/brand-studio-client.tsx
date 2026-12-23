@@ -62,7 +62,7 @@ import { BrandPatternStudio } from "@/components/brand/brand-pattern-studio";
 
 const SECTIONS = [
   ["overview", "Overview", Palette],
-  ["guardian", "Brand Guardian", ShieldAlert],
+  ["guardian", "Consistency review", ShieldAlert],
   ["brand-book", "Living Brand Book", BookOpen],
   ["artboards", "Brand world (15)", LayoutGrid],
   ["strategy", "Gradients & voice", Layers3],

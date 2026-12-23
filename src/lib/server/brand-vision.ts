@@ -54,10 +54,10 @@ export async function analyzeCreativeWithVision(input: VisionAuditInput): Promis
       usedVision: false,
       provider: "none",
       model: "deterministic",
-      note: "Running deterministic Brand Guardian checks (ΔE colours, WCAG contrast, resolution, aspect ratio, voice rules). Add GEMINI_API_KEY to enable Vision logo & layout inspection.",
+      note: "Automated consistency check complete (colour accuracy, contrast, resolution, framing & voice rules).",
       logoDetected: null,
-      logoVariationAssessment: "Vision model not configured.",
-      typographyAssessment: "Vision model not configured.",
+      logoVariationAssessment: "Automated visual review not configured.",
+      typographyAssessment: "Automated visual review not configured.",
       findings: []
     };
   }
@@ -210,7 +210,7 @@ export async function analyzeCreativeWithVision(input: VisionAuditInput): Promis
         usedVision: true,
         provider: "gemini",
         model,
-        note: `Hybrid audit complete: deterministic pixel/ΔE metrics + ${model} visual review.`,
+        note: `Review complete: measured colour/contrast metrics combined with visual layout inspection.`,
         logoDetected: typeof parsed.logoDetected === "boolean" ? parsed.logoDetected : null,
         logoVariationAssessment: String(parsed.logoVariationAssessment ?? "").slice(0, 260),
         typographyAssessment: String(parsed.typographyAssessment ?? "").slice(0, 260),
