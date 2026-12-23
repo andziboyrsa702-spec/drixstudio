@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canUserEditProject } from "@/lib/server-project-access";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -129,8 +128,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No valid clip time ranges provided." }, { status: 400 });
   }
 
-  const { data: subscription } = await supabase.from("subscriptions").select("plan_tier, status").eq("user_id", project.owner_id).maybeSingle();
-  const entitlements = getEntitlements(resolvePlanTier(subscription));
+  const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, project.owner_id);
+  if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner Shorts allowance." }, { status: 500 });
   let admin: ReturnType<typeof createAdminClient>;
   try { admin = createAdminClient(); }
   catch { return NextResponse.json({ error: "Usage metering is not configured on the server." }, { status: 503 }); }

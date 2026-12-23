@@ -1,15 +1,14 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { TeamWorkspaceClient, type TeamProjectItem } from "./team-client";
 
 export default async function TeamWorkspacePage() {
   const { supabase, user, displayName } = await requireStudioUser();
-  const [{ data: projects }, { data: memberships }, { data: subscription }] = await Promise.all([
+  const [{ data: projects }, { data: memberships }, { entitlements: plan }] = await Promise.all([
     supabase.from("projects").select("id, name, owner_id, updated_at").order("updated_at", { ascending: false }).limit(50),
     supabase.from("project_members").select("project_id, user_id, role").limit(500),
-    supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+    getEffectiveEntitlementsForUser(supabase, user.id),
   ]);
   const projectList = projects ?? [];
   const memberList = memberships ?? [];
@@ -53,7 +52,6 @@ export default async function TeamWorkspacePage() {
     return { id: project.id, name: project.name, isOwner: project.owner_id === user.id, updated_at: project.updated_at, members };
   });
 
-  const plan = getEntitlements(resolvePlanTier(subscription));
   const uniqueOwnedSeats = new Set([
     user.id,
     ...projectList.filter(p => p.owner_id === user.id).flatMap(p => memberList.filter(m => m.project_id === p.id).map(m => m.user_id)),

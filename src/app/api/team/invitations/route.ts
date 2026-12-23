@@ -1,8 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -35,8 +34,7 @@ export async function POST(request: Request) {
     .from("projects").select("id").eq("owner_id", user.id);
   if (ownedProjectsError) return NextResponse.json({ error: "Could not verify workspace ownership." }, { status: 500 });
   const ownedProjectIds = (ownedProjects ?? []).map(item => item.id);
-  const { data: subscription, error: subscriptionError } = await supabase
-    .from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle();
+  const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, user.id);
   if (subscriptionError) return NextResponse.json({ error: "Could not verify the workspace team-seat allowance." }, { status: 500 });
   let members: Array<{ user_id: string }> = [];
   let pending: Array<{ id: string; invited_email: string }> = [];
@@ -54,7 +52,6 @@ export async function POST(request: Request) {
   if ((pending ?? []).some(invitation => invitation.invited_email.toLowerCase() === email)) {
     return NextResponse.json({ error: "A pending invitation already exists for this email address." }, { status: 409 });
   }
-  const entitlements = getEntitlements(resolvePlanTier(subscription));
   const currentSeats = new Set([user.id, ...(members ?? []).map(member => member.user_id)]).size;
   const pendingSeats = new Set((pending ?? []).map(invitation => invitation.invited_email.toLowerCase())).size;
   if (currentSeats + pendingSeats >= entitlements.limits.teamSeats) {

@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 
 import type { CaptionWordTiming } from "@/lib/types";
@@ -465,15 +464,10 @@ export async function POST(request: Request) {
   let releaseReservation = async () => {};
   const hasAdminKey = Boolean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (hasAdminKey) {
-    const { data: subscription, error: subscriptionError } = await supabase
-      .from("subscriptions")
-      .select("plan_tier, status")
-      .eq("user_id", project.owner_id)
-      .maybeSingle();
+    const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, project.owner_id);
     if (subscriptionError) {
       return NextResponse.json({ error: "Could not verify project transcription entitlement." }, { status: 500 });
     }
-    const entitlements = getEntitlements(resolvePlanTier(subscription));
     const admin = createAdminClient();
     const reservation = await admin.rpc("reserve_user_usage", {
       p_user_id: project.owner_id,

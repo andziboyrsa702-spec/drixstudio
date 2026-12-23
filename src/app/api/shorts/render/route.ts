@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getEntitlements } from "@/lib/entitlements";
-import { canUseResolution, resolvePlanTier } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
+import { canUseResolution } from "@/lib/entitlement-access";
 import { COLOR_PRESETS, DEFAULT_CLIP_AUDIO, DEFAULT_COLOR_GRADE } from "@/lib/types";
 import { canUserEditProject } from "@/lib/server-project-access";
 
@@ -88,13 +88,8 @@ export async function POST(request: Request) {
   }
 
   const clipDuration = clip.end_seconds - clip.start_seconds;
-  const { data: subscription, error: subscriptionError } = await supabase
-    .from("subscriptions")
-    .select("plan_tier, status")
-     .eq("user_id", project.owner_id)
-    .maybeSingle();
+  const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, project.owner_id);
   if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render entitlement." }, { status: 500 });
-  const entitlements = getEntitlements(resolvePlanTier(subscription));
   if (!canUseResolution(entitlements, "1080p")) {
     return NextResponse.json({ error: "Your current plan does not include 1080p Shorts exports." }, { status: 403 });
   }

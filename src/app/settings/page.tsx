@@ -1,8 +1,7 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { normalizePlatformPreferences } from "@/lib/platform-settings-engine";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { SettingsClient } from "./settings-client";
 
 type Props = { searchParams: Promise<{ saved?: string; error?: string; section?: string }> };
@@ -10,11 +9,11 @@ type Props = { searchParams: Promise<{ saved?: string; error?: string; section?:
 export default async function SettingsPage({ searchParams }: Props) {
   const { supabase, user, displayName } = await requireStudioUser();
   const params = await searchParams;
-  const [{ data: profile }, { data: preferenceRow }, { data: subscription }, { count: projectCount }] =
+  const [{ data: profile }, { data: preferenceRow }, { entitlements: activePlan }, { count: projectCount }] =
     await Promise.all([
       supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).maybeSingle(),
       supabase.from("user_preferences").select("preferences").eq("user_id", user.id).maybeSingle(),
-      supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+      getEffectiveEntitlementsForUser(supabase, user.id),
       supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id),
     ]);
 
@@ -28,8 +27,6 @@ export default async function SettingsPage({ searchParams }: Props) {
     : { data: null };
 
   const initialPreferences = normalizePlatformPreferences(preferenceRow?.preferences);
-  const planTier = resolvePlanTier(subscription);
-  const activePlan = getEntitlements(planTier);
 
   return (
     <StudioShell

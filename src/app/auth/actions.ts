@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getEntitlements } from "@/lib/entitlements";
-import { canCreateProject, canUseResolution, resolvePlanTier } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
+import { canCreateProject, canUseResolution } from "@/lib/entitlement-access";
 import {
   DEFAULT_PROJECT_SPECS,
   encodeProjectDescription,
@@ -186,14 +186,13 @@ export async function createProject(formData: FormData) {
 
   const projectId = recentDuplicate?.id ?? crypto.randomUUID();
   if (!recentDuplicate) {
-    const [{ data: subscription, error: subscriptionError }, { count: projectCount, error: countError }] = await Promise.all([
-      supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+    const [{ entitlements, error: subscriptionError }, { count: projectCount, error: countError }] = await Promise.all([
+      getEffectiveEntitlementsForUser(supabase, user.id),
       supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id)
     ]);
     if (subscriptionError || countError) {
       redirect("/projects?error=Could%20not%20verify%20your%20project%20entitlements");
     }
-    const entitlements = getEntitlements(resolvePlanTier(subscription));
     if (!canCreateProject(entitlements, projectCount ?? 0)) {
       redirect("/projects?error=Your%20current%20plan%20has%20reached%20its%20project%20limit");
     }
@@ -276,12 +275,11 @@ export async function duplicateProject(formData: FormData) {
 
   if (!source) return;
 
-  const [{ data: subscription, error: subscriptionError }, { count: projectCount, error: countError }] = await Promise.all([
-    supabase.from("subscriptions").select("plan_tier, status").eq("user_id", user.id).maybeSingle(),
+  const [{ entitlements, error: subscriptionError }, { count: projectCount, error: countError }] = await Promise.all([
+    getEffectiveEntitlementsForUser(supabase, user.id),
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id)
   ]);
   if (subscriptionError || countError) redirect("/projects?error=Could%20not%20verify%20your%20project%20entitlements");
-  const entitlements = getEntitlements(resolvePlanTier(subscription));
   if (!canCreateProject(entitlements, projectCount ?? 0)) redirect("/projects?error=Your%20current%20plan%20has%20reached%20its%20project%20limit");
 
   const newId = crypto.randomUUID();

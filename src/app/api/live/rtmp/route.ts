@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import {
   getRtmpRelayStatus,
   startRtmpRelaySession,
@@ -53,6 +54,19 @@ export async function POST(request: Request) {
   }
 
   const destinations = Array.isArray(body.destinations) ? body.destinations : [];
+  const { entitlements, error: entError } = await getEffectiveEntitlementsForUser(supabase, user.id);
+  if (entError) {
+    return NextResponse.json({ error: "Could not verify streaming plan limits." }, { status: 500 });
+  }
+  if (destinations.length > entitlements.limits.maxRtmpDestinations) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Your ${entitlements.name} plan allows up to ${entitlements.limits.maxRtmpDestinations} simultaneous streaming destination${entitlements.limits.maxRtmpDestinations === 1 ? "" : "s"}. Upgrade in Billing to stream to more destinations.`
+      },
+      { status: 403 }
+    );
+  }
   const result = await startRtmpRelaySession({
     userId: user.id,
     destinations,

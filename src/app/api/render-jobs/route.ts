@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { handleClassifiedError } from "@/lib/server/api-error";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getEntitlements } from "@/lib/entitlements";
-import { resolvePlanTier, canUseResolution } from "@/lib/entitlement-access";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
+import { canUseResolution } from "@/lib/entitlement-access";
 import { estimateTimelineRenderSeconds, resolveTimelineResolution } from "@/lib/render-usage";
 import { canUserEditProject } from "@/lib/server-project-access";
 
@@ -53,13 +53,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Save a timeline with at least one clip before exporting." }, { status: 409 });
   }
 
-  const { data: subscription, error: subscriptionError } = await supabase
-    .from("subscriptions")
-    .select("plan_tier, status")
-     .eq("user_id", project.owner_id)
-    .maybeSingle();
+  const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, project.owner_id);
   if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render entitlement." }, { status: 500 });
-  const entitlements = getEntitlements(resolvePlanTier(subscription));
   const resolution = resolveTimelineResolution(session.timeline);
   if (!canUseResolution(entitlements, resolution)) {
     return NextResponse.json({ error: `Your current plan does not include ${resolution.toUpperCase()} exports.` }, { status: 403 });
