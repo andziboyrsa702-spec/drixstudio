@@ -1,5 +1,7 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
+import { PlanPageLock } from "@/components/plan-gate";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { PodcastStudioClient, type PodcastAudioAsset, type PodcastVideoAsset } from "./podcast-studio-client";
 
 type Props = { searchParams: Promise<{ project?: string }> };
@@ -7,6 +9,31 @@ type Props = { searchParams: Promise<{ project?: string }> };
 export default async function PodcastStudioPage({ searchParams }: Props) {
   const { supabase, user, displayName } = await requireStudioUser();
   const params = await searchParams;
+
+  const { tier, entitlements } = await getEffectiveEntitlementsForUser(supabase, user.id);
+  if (!entitlements.capabilities.multiCamPodcast) {
+    return (
+      <StudioShell
+        userEmail={user.email ?? ""}
+        displayName={displayName}
+        sectionTitle="Podcast Studio"
+        sectionSubtitle="Multicamera switching, director controls, transcript editing, audio mastering, episode production and Shorts handoff"
+      >
+        <PlanPageLock
+          featureName="Multi-Cam Podcast Studio"
+          description="Switch multiple camera angles with speaker framing, transcript-based cutting, voice mastering, episode management and direct handoff to Shorts Factory."
+          requiredTier="creator"
+          currentTier={tier}
+          highlights={[
+            "Multi-camera angle switching & cut-list builder",
+            "Transcript-based editing & filler removal",
+            "Speaker-focused framing & voice mastering",
+            "Direct handoff to Shorts Factory",
+          ]}
+        />
+      </StudioShell>
+    );
+  }
 
   const [{ data: projects }, { data: media }] = await Promise.all([
     supabase.from("projects").select("id, name").order("updated_at", { ascending: false }),

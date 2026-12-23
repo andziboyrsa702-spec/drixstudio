@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireUserCapability } from "@/lib/server/effective-entitlements";
 import { canUserEditProject } from "@/lib/server-project-access";
 import { resolveFfmpegExecutable } from "@/lib/ffmpeg-path";
 import { safeErrorResponse } from "@/lib/server/api-error";
@@ -452,6 +453,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required to export." }, { status: 401 });
+  const gate = await requireUserCapability(supabase, user.id, "multiCamPodcast", "Podcast Studio Export");
+  if (!gate.ok) return gate.response;
 
   let body: Record<string, unknown>;
   try {

@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireUserCapability } from "@/lib/server/effective-entitlements";
 import { runDrixAi } from "@/lib/server/drix-ai";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireUserCapability(supabase, user.id, "directPublishing", "Publishing Metadata Preparation");
+  if (!gate.ok) return gate.response;
 
   let body: Record<string, unknown>;
   try {

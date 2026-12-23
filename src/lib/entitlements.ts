@@ -62,6 +62,15 @@ export function hasPlanAccess(currentTier: PlanTier, requiredTier: PlanTier): bo
   return (TIER_RANK[currentTier] ?? 0) >= (TIER_RANK[requiredTier] ?? 0);
 }
 
+export type PlanCapabilityKey = keyof PlanEntitlements["capabilities"];
+
+export function minimumTierForCapability(capability: PlanCapabilityKey): PlanTier {
+  for (const tier of TIER_ORDER) {
+    if (ENTITLEMENTS[tier].capabilities[capability]) return tier;
+  }
+  return "studio";
+}
+
 export const ENTITLEMENTS: Record<PlanTier, PlanEntitlements> = {
   starter: {
     id: "starter",

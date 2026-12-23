@@ -36,6 +36,7 @@ type NavItem = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   matchPrefix?: string;
+  tierLabel?: "CREATOR" | "PRO" | "STUDIO";
 };
 
 type NavGroup = {
@@ -59,7 +60,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/editor", label: "Video Editor", icon: Film, matchPrefix: "/editor" },
       { href: "/audio", label: "Audio Studio", icon: AudioLines },
       { href: "/audio/lab", label: "Sound Design Lab", icon: AudioLines },
-      { href: "/podcast", label: "Podcast Studio", icon: Mic2 },
+      { href: "/podcast", label: "Podcast Studio", icon: Mic2, tierLabel: "CREATOR" },
       { href: "/live", label: "Live Studio", icon: Radio },
       { href: "/shorts", label: "Shorts Factory", icon: Scissors }
     ]
@@ -69,7 +70,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/brand", label: "Brand Library", icon: Palette },
       { href: "/templates", label: "Templates", icon: LayoutTemplate },
-      { href: "/publishing", label: "Publishing & Delivery", icon: Send }
+      { href: "/publishing", label: "Publishing & Delivery", icon: Send, tierLabel: "CREATOR" }
     ]
   },
   {
@@ -254,7 +255,16 @@ export function StudioShell({
                         active ? "text-[#ff3947]" : "text-[#6e788a]"
                       }`}
                     />
-                    {!isCompact && <span className="truncate">{item.label}</span>}
+                    {!isCompact && (
+                      <>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {item.tierLabel && (
+                          <span className="shrink-0 rounded border border-[#2c2c30] bg-[#141416] px-1 py-0.5 text-[8.5px] font-semibold tracking-wider text-[#9a9a9a]">
+                            {item.tierLabel}
+                          </span>
+                        )}
+                      </>
+                    )}
                   </Link>
                 );
               })}

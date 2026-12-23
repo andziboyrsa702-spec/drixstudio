@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireUserCapability } from "@/lib/server/effective-entitlements";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canUserEditProject } from "@/lib/server-project-access";
 import {
@@ -110,6 +111,15 @@ export async function POST(request: Request) {
   const expiresAt = body.neverExpires === true ? null : new Date(Date.now() + expiresDays * 86_400_000).toISOString();
 
   const rawPassword = typeof body.password === "string" ? body.password.trim() : "";
+  if (rawPassword.length > 0 || body.neverExpires === true || (typeof body.expiresDays === "number" && body.expiresDays > 14)) {
+    const shareGate = await requireUserCapability(
+      supabase,
+      user.id,
+      "passwordShareLinks",
+      "Password-Protected & Custom Expiring Share Links"
+    );
+    if (!shareGate.ok) return shareGate.response;
+  }
   const pw = rawPassword.length >= 4 ? hashSharePassword(rawPassword) : null;
 
   const token = generateShareToken();

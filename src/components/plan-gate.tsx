@@ -127,3 +127,73 @@ export function PlanGate({
     </>
   );
 }
+
+/**
+ * Full-page server-backed lock card shown when a user navigates directly to a module
+ * above their active plan (and backend APIs enforce the exact same check with HTTP 403).
+ */
+export function PlanPageLock({
+  featureName,
+  description,
+  requiredTier,
+  currentTier,
+  highlights,
+}: {
+  featureName: string;
+  description: string;
+  requiredTier: PlanTier;
+  currentTier: PlanTier;
+  highlights: string[];
+}) {
+  const reqPlan = ENTITLEMENTS[requiredTier];
+  const curPlan = ENTITLEMENTS[currentTier];
+
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center justify-center py-8">
+      <div className="w-full space-y-5 rounded-xl border border-[#2a2a2d] bg-[#0e0e0e] p-7 text-[#f4f4f4]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#5a1f24] bg-[#1e0f11] text-[#ed1c2b]">
+              <Lock className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="font-[family-name:var(--font-drix-display)] text-xl font-semibold text-white">
+                {featureName}
+              </h2>
+              <p className="text-[12px] text-[#9a9a9a]">
+                Included from <strong className="text-white">{reqPlan.name}</strong> (${reqPlan.monthlyUsd}/mo) · Your plan: {curPlan.name}
+              </p>
+            </div>
+          </div>
+          <PlanBadge tier={requiredTier} />
+        </div>
+
+        <p className="text-[13px] leading-relaxed text-[#c4c4c4]">{description}</p>
+
+        <ul className="grid gap-2 rounded-lg border border-[#1f1f22] bg-[#070707] p-4 text-[12px] text-[#d4d4d4] sm:grid-cols-2">
+          {highlights.map(item => (
+            <li key={item} className="flex items-start gap-2">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ed1c2b]" />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <Link
+            href="/"
+            className="inline-flex h-10 items-center rounded-md border border-[#2d2d2d] px-4 text-[12.5px] font-medium text-[#d4d4d4] hover:text-white"
+          >
+            Back to Overview
+          </Link>
+          <Link
+            href="/billing"
+            className="inline-flex h-10 items-center rounded-md bg-[#c91522] px-5 text-[12.5px] font-semibold text-white hover:bg-[#ed1c2b]"
+          >
+            Upgrade to {reqPlan.name} — ${reqPlan.monthlyUsd}/mo
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

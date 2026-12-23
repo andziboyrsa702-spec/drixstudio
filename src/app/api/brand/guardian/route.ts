@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireUserCapability } from "@/lib/server/effective-entitlements";
 import { normalizeBrandIdentity, type BrandIdentity, type BrandKit } from "@/lib/brand-engine";
 import { evaluateBrandGuardianDeterministic } from "@/lib/brand-intelligence";
 import { analyzeCreativeWithVision } from "@/lib/server/brand-vision";
@@ -36,6 +37,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireUserCapability(supabase, user.id, "livingBrandBook", "Brand Guardian Compliance Audit");
+  if (!gate.ok) return gate.response;
 
   let body: Record<string, unknown>;
   try {

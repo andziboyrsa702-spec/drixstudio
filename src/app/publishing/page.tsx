@@ -1,9 +1,36 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
+import { PlanPageLock } from "@/components/plan-gate";
+import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
 import { PublishingClient, type ReadyExportItem } from "./publishing-client";
 
 export default async function PublishingPage() {
   const { supabase, user, displayName } = await requireStudioUser();
+
+  const { tier, entitlements } = await getEffectiveEntitlementsForUser(supabase, user.id);
+  if (!entitlements.capabilities.directPublishing) {
+    return (
+      <StudioShell
+        userEmail={user.email ?? ""}
+        displayName={displayName}
+        sectionTitle="Publishing & Delivery"
+        sectionSubtitle="Publish, schedule, prepare thumbnails, deliver client packages and track verified performance"
+      >
+        <PlanPageLock
+          featureName="Publishing & Delivery"
+          description="Direct multi-platform publishing, persistent scheduling, release preparation, thumbnail checks and publication job tracking are included starting on the Creator plan."
+          requiredTier="creator"
+          currentTier={tier}
+          highlights={[
+            "Direct YouTube publishing & resumable uploads",
+            "Scheduled release queue & calendar management",
+            "Brand-aware release titles, chapters & hashtags",
+            "Persistent publishing history & retry protection",
+          ]}
+        />
+      </StudioShell>
+    );
+  }
 
   const [{ data: projects }, { data: jobs }] = await Promise.all([
     supabase.from("projects").select("id, name").eq("owner_id", user.id),

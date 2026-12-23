@@ -169,16 +169,22 @@ export function LiveStudioClient({
   projects,
   userId,
   planTier = "starter",
-  isSubscribed = false
+  isSubscribed = false,
+  maxLiveCameras = 2,
+  maxRtmpDestinations = 1
 }: {
   projects: ProjectOption[];
   userId: string;
   planTier?: "starter" | "creator" | "professional" | "studio";
   isSubscribed?: boolean;
+  maxLiveCameras?: number;
+  maxRtmpDestinations?: number;
 }) {
+  const planCameraLimit = Math.max(1, Math.min(12, Math.round(maxLiveCameras || MAX_FREE_CAMERAS)));
+  const planRtmpLimit = Math.max(1, Math.min(8, Math.round(maxRtmpDestinations || 1)));
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
-  const [visibleCamCount, setVisibleCamCount] = useState<number>(4);
+  const [visibleCamCount, setVisibleCamCount] = useState<number>(Math.min(4, planCameraLimit));
   const [showUpgradeBanner, setShowUpgradeBanner] = useState(false);
   const [showSwitcherSoundDetails, setShowSwitcherSoundDetails] = useState(true);
   const [camDeviceIds, setCamDeviceIds] = useState<string[]>(["", "", "", "", "", ""]);
@@ -968,18 +974,13 @@ export function LiveStudioClient({
   }, [ftbActive, ftbMuteAudio]);
 
   function handleAddCameraSlot() {
-    if (visibleCamCount >= MAX_FREE_CAMERAS) {
-      if (!isSubscribed) {
-        setShowUpgradeBanner(true);
-        setStatus(`Free plan (${planTier}) supports up to ${MAX_FREE_CAMERAS} cameras. Upgrade your subscription to add 7+ cameras.`);
-        return;
-      }
-      setShowUpgradeBanner(false);
-      setNetInfo("Subscribed plan active — add additional Web / VDO.Ninja cameras below!");
+    if (visibleCamCount >= planCameraLimit) {
+      setShowUpgradeBanner(true);
+      setStatus(`Your ${planTier} plan supports up to ${planCameraLimit} camera${planCameraLimit === 1 ? "" : "s"} and ${planRtmpLimit} stream destination${planRtmpLimit === 1 ? "" : "s"}. Upgrade in Billing for more.`);
       return;
     }
     setShowUpgradeBanner(false);
-    const nextCount = Math.min(MAX_FREE_CAMERAS, visibleCamCount + 1);
+    const nextCount = Math.min(planCameraLimit, visibleCamCount + 1);
     setVisibleCamCount(nextCount);
     setStatus(`Added CAM ${nextCount}. Connect a USB/capture camera or assign a web camera to CAM ${nextCount}.`);
   }
@@ -1105,9 +1106,9 @@ export function LiveStudioClient({
 
       // Enforce 6-camera limit on free plan when adding new web cameras
       const totalAssigned = Math.max(visibleCamCount, webCameras.length + 1);
-      if (webCameras.length >= MAX_FREE_CAMERAS && !isSubscribed) {
+      if (webCameras.length >= planCameraLimit) {
         setShowUpgradeBanner(true);
-        setNetInfo(`Free plan supports up to ${MAX_FREE_CAMERAS} cameras. Upgrade your subscription to add 7+ cameras.`);
+        setNetInfo(`Your ${planTier} plan supports up to ${planCameraLimit} camera${planCameraLimit === 1 ? "" : "s"}. Upgrade in Billing to add more.`);
         return;
       }
 
@@ -4566,7 +4567,7 @@ export function LiveStudioClient({
                 <Camera className="h-3.5 w-3.5" /> Cameras (USB, Capture &amp; Web / VDO.Ninja)
               </span>
               <span className="text-[10px] font-medium text-[#8b96a8]">
-                {visibleCamCount}/{MAX_FREE_CAMERAS} slots{isSubscribed ? " · Pro" : ""}
+                {visibleCamCount}/{planCameraLimit} slots · {planRtmpLimit} RTMP{isSubscribed ? ` · ${planTier}` : ""}
               </span>
             </div>
 
@@ -4639,27 +4640,25 @@ export function LiveStudioClient({
             <button
               type="button"
               onClick={handleAddCameraSlot}
-              className="flex h-8 w-full items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4c63] bg-[#121720] text-[11px] font-semibold text-[#dbeafe] hover:border-[#60a5fa] hover:bg-[#192232] cursor-pointer"
+              className="flex h-8 w-full items-center justify-center gap-1.5 rounded border border-dashed border-[var(--hairline-strong)] bg-[var(--surface)] text-[11px] font-semibold text-white hover:border-[var(--accent)] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              {visibleCamCount < MAX_FREE_CAMERAS
-                ? `Add Camera (CAM ${visibleCamCount + 1})`
-                : isSubscribed
-                  ? "Add Extra Web Camera (Pro Active)"
-                  : "Add More Cameras (Subscription Required)"}
+              {visibleCamCount < planCameraLimit
+                ? `Add Camera (CAM ${visibleCamCount + 1} · ${planCameraLimit - visibleCamCount} left on ${planTier})`
+                : `Camera Limit Reached (${planCameraLimit}/${planCameraLimit}) — Upgrade`}
             </button>
 
-            {showUpgradeBanner && !isSubscribed && (
-              <div className="space-y-1.5 rounded border border-[#7c5319] bg-[#241908] p-2.5 text-[10.5px] text-[#fde68a]">
-                <div className="font-semibold text-white">Upgrade to add more than 6 cameras</div>
-                <p className="text-[#e7d3a0]">
-                  Your current <strong>{planTier}</strong> plan includes up to 6 cameras. Subscribe to a paid plan to unlock unlimited extra cameras.
+            {showUpgradeBanner && visibleCamCount >= planCameraLimit && (
+              <div className="space-y-1.5 rounded border border-[#6e242a] bg-[#1a0d0f] p-2.5 text-[10.5px] text-[#f2a2a4]">
+                <div className="font-semibold text-white">Upgrade to unlock more live cameras</div>
+                <p className="text-[#d4a6aa]">
+                  Your current <strong className="uppercase">{planTier}</strong> plan includes up to <strong>{planCameraLimit}</strong> cameras and <strong>{planRtmpLimit}</strong> simultaneous stream destination{planRtmpLimit === 1 ? "" : "s"}.
                 </p>
                 <div className="flex items-center gap-2 pt-0.5">
-                  <a href="/account" className="rounded bg-[#ed1c2b] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#ff3342]">
-                    Manage Subscription
+                  <a href="/billing" className="rounded bg-[#c91522] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#ed1c2b]">
+                    View Plans &amp; Trials
                   </a>
-                  <button type="button" onClick={() => setShowUpgradeBanner(false)} className="text-[10px] text-[#cbb889] hover:text-white cursor-pointer">
+                  <button type="button" onClick={() => setShowUpgradeBanner(false)} className="text-[10px] text-[#b89296] hover:text-white cursor-pointer">
                     Dismiss
                   </button>
                 </div>

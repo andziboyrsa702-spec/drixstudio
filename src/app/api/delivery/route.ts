@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireUserCapability } from "@/lib/server/effective-entitlements";
 import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 
 function hashToken(raw: string): string {
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireUserCapability(supabase, user.id, "clientDeliveryPackages", "Client Delivery Packages");
+  if (!gate.ok) return gate.response;
 
   let body: Record<string, unknown>;
   try {

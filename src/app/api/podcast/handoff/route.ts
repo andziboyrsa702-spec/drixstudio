@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canUserEditProject } from "@/lib/server-project-access";
-import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlements";
+import { getEffectiveEntitlementsForUser, requireUserCapability } from "@/lib/server/effective-entitlements";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -15,6 +15,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireUserCapability(supabase, user.id, "multiCamPodcast", "Podcast-to-Shorts Handoff");
+  if (!gate.ok) return gate.response;
 
   let body: Record<string, unknown>;
   try {

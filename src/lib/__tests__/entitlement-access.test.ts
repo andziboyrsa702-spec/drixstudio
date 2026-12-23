@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getEntitlements } from "../entitlements.js";
+import { getEntitlements, minimumTierForCapability } from "../entitlements.js";
 import { canCreateProject, canUseResolution, resolvePlanTier } from "../entitlement-access.js";
 
 test("inactive and malformed subscriptions always resolve to Starter", () => {
@@ -32,4 +32,25 @@ test("monthly Shorts quotas are defined for every plan", () => {
   assert.equal(getEntitlements("creator").limits.shortsPerMonth, 50);
   assert.equal(getEntitlements("professional").limits.shortsPerMonth, 200);
   assert.equal(getEntitlements("studio").limits.shortsPerMonth, 1000);
+});
+
+test("minimumTierForCapability maps every gated feature to the lowest qualifying plan", () => {
+  assert.equal(minimumTierForCapability("multiCamPodcast"), "creator");
+  assert.equal(minimumTierForCapability("directPublishing"), "creator");
+  assert.equal(minimumTierForCapability("lanMixerControl"), "creator");
+  assert.equal(minimumTierForCapability("livingBrandBook"), "professional");
+  assert.equal(minimumTierForCapability("clientDeliveryPackages"), "professional");
+  assert.equal(minimumTierForCapability("passwordShareLinks"), "professional");
+  assert.equal(minimumTierForCapability("customRoles"), "studio");
+});
+
+test("live camera and RTMP limits scale accurately by plan tier", () => {
+  assert.equal(getEntitlements("starter").limits.maxLiveCameras, 2);
+  assert.equal(getEntitlements("creator").limits.maxLiveCameras, 4);
+  assert.equal(getEntitlements("professional").limits.maxLiveCameras, 6);
+  assert.equal(getEntitlements("studio").limits.maxLiveCameras, 12);
+  assert.equal(getEntitlements("starter").limits.maxRtmpDestinations, 1);
+  assert.equal(getEntitlements("creator").limits.maxRtmpDestinations, 2);
+  assert.equal(getEntitlements("professional").limits.maxRtmpDestinations, 4);
+  assert.equal(getEntitlements("studio").limits.maxRtmpDestinations, 8);
 });

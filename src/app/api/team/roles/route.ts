@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { requireUserCapability } from "@/lib/server/effective-entitlements";
 import {
   isWorkspaceRoleId,
   sanitizePermissions,
@@ -68,6 +69,8 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireUserCapability(supabase, user.id, "customRoles", "Custom Workspace Roles");
+  if (!gate.ok) return gate.response;
 
   let body: Record<string, unknown>;
   try {
@@ -125,6 +128,8 @@ export async function DELETE(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  const gate = await requireUserCapability(supabase, user.id, "customRoles", "Custom Workspace Roles");
+  if (!gate.ok) return gate.response;
 
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!UUID.test(id)) return NextResponse.json({ error: "Valid role ID required." }, { status: 400 });
