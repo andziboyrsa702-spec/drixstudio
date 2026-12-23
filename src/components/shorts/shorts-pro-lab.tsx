@@ -6,7 +6,7 @@ import {
   Image as ImageIcon,
   Palette,
   Play,
-  Sparkles,
+  SlidersHorizontal,
   Trash2,
   Zap
 } from "lucide-react";
@@ -182,15 +182,15 @@ export function ShortsProLabPanel({
         </div>
 
         {/* AI Cold-Open Hook Lab */}
-        <button
-          type="button"
-          disabled={generatingHooks}
-          onClick={onGenerateHooks}
-          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#2a2f3a] border border-[#3e4554] text-[11.5px] font-semibold text-white hover:bg-[#353c49] disabled:opacity-40 cursor-pointer"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {generatingHooks ? "Scanning Cold-Open Hooks…" : "Generate 3 Cold-Open Hooks"}
-        </button>
+          <button
+            type="button"
+            disabled={generatingHooks}
+            onClick={onGenerateHooks}
+            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#1c1c1c] border border-[#2f2f2f] text-[11.5px] font-semibold text-white hover:bg-[#262626] disabled:opacity-40 cursor-pointer"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            {generatingHooks ? "Scanning Opening Hooks…" : "Suggest 3 Opening Hooks"}
+          </button>
 
         {hookVariants.length > 0 ? (
           <div className="space-y-2">
@@ -294,14 +294,14 @@ export function ShortsProLabPanel({
           )}
         </div>
 
-        {/* AI Best Cover Thumbnail Picker */}
-        <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+        {/* Cover Frame Picker */}
+        <div className="rounded border border-[#242424] bg-[#0e0e0e] p-2.5 space-y-2">
           <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-white">
-            <ImageIcon className="h-3.5 w-3.5 text-[#b8beca]" />
-            AI Best Cover Thumbnail Picker
+            <ImageIcon className="h-3.5 w-3.5 text-[#a3a3a3]" />
+            Cover Frame Picker
           </div>
-          <p className="text-[10px] text-[#94a3b8]">
-            Gemini Vision picks the sharpest, eyes-open reaction frame and generates a 1080×1920 vertical cover with a 3-word headline.
+          <p className="text-[10px] text-[#8a8a8a]">
+            Selects the sharpest, eyes-open reaction frame and composes a 1080×1920 vertical cover with a 3-word headline.
           </p>
           <button
             type="button"
@@ -309,15 +309,15 @@ export function ShortsProLabPanel({
             onClick={onPickAiCover}
             className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            {pickingCover ? "Picking Best Frame…" : "Auto-Pick Viral Cover"}
+            <ImageIcon className="h-3.5 w-3.5" />
+            {pickingCover ? "Selecting Best Frame…" : "Select Best Cover Frame"}
           </button>
 
           {coverResult && (
-            <div className="space-y-2 rounded border border-[#2e3440] bg-[#161920] p-2">
+            <div className="space-y-2 rounded border border-[#262626] bg-[#121212] p-2">
               <div className="relative mx-auto aspect-[9/16] w-36 overflow-hidden rounded border border-white/20 bg-black">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={coverResult.imageDataUrl} alt="Generated viral cover" className="h-full w-full object-cover" />
+                <img src={coverResult.imageDataUrl} alt="Selected vertical cover" className="h-full w-full object-cover" />
               </div>
               <div className="text-center text-[10px] text-[#cbd5e1]">{coverResult.reason}</div>
               <button

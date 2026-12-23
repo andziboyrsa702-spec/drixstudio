@@ -76,7 +76,7 @@ const BUILTIN_TEMPLATES: StudioTemplate[] = [
   },
   {
     id: "viral-shorts-916",
-    name: "Viral Vertical Short / Reel / TikTok",
+    name: "Vertical Short / Reel / TikTok",
     category: "Shorts & Social",
     type: "social",
     resolution: "1080p",
@@ -719,7 +719,7 @@ export function TemplatesClient() {
                   className="studio-card flex flex-col justify-between overflow-hidden rounded-lg border border-[#2b3240] bg-[#151920] transition-colors hover:border-[#495468]"
                 >
                   {/* Visual Sequence Composition Schematic */}
-                  <div className="border-b border-[#252b36] bg-[#0e1116] p-4">
+                  <div className="border-b border-[#222222] bg-[#0b0b0c] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="flex h-8 w-8 items-center justify-center rounded border border-[#333c4d] bg-[#1a202a] text-white">

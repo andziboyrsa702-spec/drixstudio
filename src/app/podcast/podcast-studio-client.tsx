@@ -168,7 +168,7 @@ type PersistedPodcastState = {
 
 const DEFAULT_CAMERAS: PodcastCameraProfile[] = [
   { slot: 1, label: "CAM A · Host", speakerName: "Host", speakerRole: "Lead Anchor", assetId: "", syncOffsetMs: 0, color: "#ed1c2b" },
-  { slot: 2, label: "CAM B · Guest", speakerName: "Guest", speakerRole: "Featured Guest", assetId: "", syncOffsetMs: 0, color: "#2563eb" },
+  { slot: 2, label: "CAM B · Guest", speakerName: "Guest", speakerRole: "Featured Guest", assetId: "", syncOffsetMs: 0, color: "#c91522" },
   { slot: 3, label: "CAM C · Wide", speakerName: "Studio Wide", speakerRole: "Two-Shot", assetId: "", syncOffsetMs: 0, color: "#16a34a" },
   { slot: 4, label: "CAM D · Extra", speakerName: "Co-Host / Screen", speakerRole: "Angle 4", assetId: "", syncOffsetMs: 0, color: "#d97706" }
 ];
@@ -1908,7 +1908,7 @@ export function PodcastStudioClient({
 
   async function handleExportViralClip(clip: { start: number; end: number; title: string }) {
     if (!projectId || !activeVideoAsset) {
-      setStatus("Assign an active camera video to export this viral clip.");
+      setStatus("Assign an active camera video to export this highlight clip.");
       return;
     }
     const mid = (clip.start + clip.end) / 2;
@@ -1936,7 +1936,7 @@ export function PodcastStudioClient({
       }));
 
     setExportingMp4(true);
-    setStatus(`Exporting 9:16 Viral Clip "${clip.title}" with face focus & voice mastering…`);
+    setStatus(`Exporting 9:16 Highlight Clip "${clip.title}" with face focus & voice mastering…`);
     try {
       const res = await fetch("/api/podcast/export", {
         method: "POST",
@@ -1982,7 +1982,7 @@ export function PodcastStudioClient({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      setStatus(`Exported viral clip "${filename}"!`);
+      setStatus(`Exported highlight clip "${filename}"!`);
     } catch (err) {
       setStatus(`Clip export failed: ${err instanceof Error ? err.message : "Error"}`);
     } finally {
@@ -2432,7 +2432,7 @@ export function PodcastStudioClient({
           onClick={() => setDockTab("notes")}
           className={`rounded-full border px-2 py-0.5 cursor-pointer ${showNotes ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
         >
-          {showNotes ? `${showNotes.viralClips.length} Viral Clips Ready` : "Show Notes Needed"}
+          {showNotes ? `${showNotes.viralClips.length} Highlight Clips Ready` : "Show Notes Needed"}
         </button>
         {cloudSyncState !== "idle" && (
           <span

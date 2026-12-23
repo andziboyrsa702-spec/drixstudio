@@ -30,7 +30,6 @@ import {
   RotateCcw,
   Sliders,
   Smartphone,
-  Sparkles,
   Square,
   Trash2,
   Type,
@@ -3929,7 +3928,7 @@ export function LiveStudioClient({
                       : "border-[#343d4f] bg-[#151a22] text-[#cbd5e1] hover:text-white"
                       }`}
                   >
-                    <Sparkles className="h-3 w-3" /> Slate Setup
+                    <Sliders className="h-3 w-3" /> Slate Setup
                   </button>
                   <button
                     type="button"
@@ -3992,7 +3991,7 @@ export function LiveStudioClient({
                         onClick={() => void captureSystemOrAppAudio()}
                         className={`inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border text-[10px] font-semibold cursor-pointer ${extAudioLive && extAudioSourceKind === "system"
                           ? "border-[#e5484d] bg-[#3a1518] text-[#fca5a5]"
-                          : "border-[#334155] bg-[#161c26] text-[#dbeafe] hover:bg-[#1f2937]"
+                          : "border-[#2e2e2e] bg-[#141414] text-[#d4d4d4] hover:bg-[#1f1f1f]"
                           }`}
                       >
                         <Volume2 className="h-3 w-3" />
@@ -4515,7 +4514,7 @@ export function LiveStudioClient({
               {Array.from({ length: visibleCamCount }, (_, idx) => idx as CamSlotIndex).map(slot => {
                 const assignedWeb = webCameras.find(c => c.assignedSlot === slot) ?? null;
                 return (
-                  <div key={slot} className={`space-y-1.5 rounded border p-2 ${assignedWeb ? "border-[#2563eb]/60 bg-[#0d1626]" : "border-[#2a313f] bg-[#181c24]"}`}>
+                  <div key={slot} className={`space-y-1.5 rounded border p-2 ${assignedWeb ? "border-[#c91522]/60 bg-[#1a0d0f]" : "border-[#262626] bg-[#111112]"}`}>
                     <div className="flex items-center justify-between gap-1">
                       <span className="truncate font-sans text-[11px] font-semibold text-[#e0e0e0]">
                         CAM {slot + 1}{assignedWeb ? ` · ${assignedWeb.name}` : ""}
@@ -4628,7 +4627,7 @@ export function LiveStudioClient({
                 <button
                   type="button"
                   onClick={handleGenerateVdoPhoneLink}
-                  className="inline-flex h-6 items-center gap-1 rounded border border-[#2563eb]/60 bg-[#10203a] px-2 text-[9.5px] font-semibold text-[#93c5fd] hover:bg-[#183055] cursor-pointer"
+                  className="inline-flex h-6 items-center gap-1 rounded border border-[#c91522]/60 bg-[#1e1012] px-2 text-[9.5px] font-semibold text-[#f2a2a4] hover:bg-[#2a1417] cursor-pointer"
                 >
                   <Link2 className="h-2.5 w-2.5" /> New Phone Cam Link
                 </button>
@@ -4646,7 +4645,7 @@ export function LiveStudioClient({
                           setCopiedPushUrl(true);
                           setTimeout(() => setCopiedPushUrl(false), 1800);
                         }}
-                        className="inline-flex items-center gap-0.5 rounded bg-[#2563eb] px-1.5 py-0.5 text-[9px] font-bold text-white cursor-pointer"
+                        className="inline-flex items-center gap-0.5 rounded bg-[#c91522] px-1.5 py-0.5 text-[9px] font-bold text-white cursor-pointer"
                       >
                         {copiedPushUrl ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
                         {copiedPushUrl ? "Copied" : "Copy Phone Link"}
@@ -4731,7 +4730,7 @@ export function LiveStudioClient({
                                   onClick={() => reloadWebCamera(cam.id)}
                                   title="Reconnect web camera stream"
                                   aria-label={`Reload ${cam.name}`}
-                                  className="rounded border border-[#334155] p-0.5 text-[#cbd5e1] hover:text-white cursor-pointer"
+                                  className="rounded border border-[#2e2e2e] p-0.5 text-[#a3a3a3] hover:text-white cursor-pointer"
                                 >
                                   <RefreshCw className="h-3 w-3" />
                                 </button>
@@ -4740,7 +4739,7 @@ export function LiveStudioClient({
                                   target="_blank"
                                   rel="noreferrer"
                                   title="Open clean feed in pop-out tab"
-                                  className="rounded border border-[#334155] p-0.5 text-[#93c5fd] hover:text-white"
+                                  className="rounded border border-[#2e2e2e] p-0.5 text-[#d4d4d4] hover:text-white"
                                 >
                                   <ExternalLink className="h-3 w-3" />
                                 </a>
@@ -5046,7 +5045,7 @@ export function LiveStudioClient({
                       forceDrawRef.current();
                     }}
                     className={`h-7 rounded px-2 font-mono text-[10px] font-medium cursor-pointer ${isSelected
-                      ? "bg-[#2563eb] text-white"
+                      ? "bg-[#c91522] text-white"
                       : isLive
                         ? "border border-[#e5484d] bg-[#2a0c0f] text-[#ffb0b3]"
                         : "border border-[#262626] bg-[#121212] text-[#c7c7c7] hover:text-white"
@@ -5307,7 +5306,7 @@ export function LiveStudioClient({
                     setCopiedRemoteUrl(true);
                     setTimeout(() => setCopiedRemoteUrl(false), 1800);
                   }}
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded bg-[#2563eb] px-3 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-40"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded bg-[#c91522] px-3 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-40"
                 >
                   {copiedRemoteUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedRemoteUrl ? "Copied" : "Copy"}

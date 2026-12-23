@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { LayoutGrid, Search, Sparkles, Wand2 } from "lucide-react";
+import { LayoutGrid, Search, Sliders, Star } from "lucide-react";
 import type { CaptionCue, CaptionStylePreset } from "@/lib/types";
 import {
   DRIX_CAPTION_ART_EFFECTS,
@@ -1142,7 +1142,7 @@ export function DrixCaptionTemplateGallery({
         >
           <div className="pointer-events-none absolute inset-x-0 top-1.5 flex items-center justify-between px-2.5 text-[9px] uppercase tracking-wider text-[#8c8c8c]">
             <span className="inline-flex items-center gap-1 font-semibold text-[#f2f2f2]">
-              <Sparkles className="h-2.5 w-2.5 text-[#ed1c2b]" />
+              <Star className="h-2.5 w-2.5 text-[#ed1c2b]" />
               {previewDef.label}
             </span>
             <span className="rounded bg-black/75 px-1.5 py-0.5 text-[8.5px] text-[#c4c4c4]">
@@ -1204,7 +1204,7 @@ export function DrixCaptionTemplateGallery({
                 : "border-[#2a2a2a] bg-[#0d0d0d] text-[#d4d4d4] hover:border-[#ed1c2b] hover:text-white"
             }`}
           >
-            <Sparkles className="h-2.5 w-2.5 text-[#ed1c2b]" />
+            <Star className="h-2.5 w-2.5 text-[#ed1c2b]" />
             Signature ({signatureCount})
           </button>
           <button
@@ -1240,7 +1240,7 @@ export function DrixCaptionTemplateGallery({
 
         {/* Text Art Effect Filter Strip */}
         <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-          <Wand2 className="h-3 w-3 shrink-0 text-[#ed1c2b]" />
+          <Sliders className="h-3 w-3 shrink-0 text-[#ed1c2b]" />
           <button
             type="button"
             onClick={() => setArtFilter("All")}

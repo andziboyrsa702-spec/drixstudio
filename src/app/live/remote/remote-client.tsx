@@ -13,7 +13,6 @@ import {
   Radio,
   Sliders,
   Smartphone,
-  Sparkles,
   Volume2,
   VolumeX,
   Wifi,
@@ -410,7 +409,7 @@ export function MobileRemoteClient() {
                 : item.id === "quad4" || item.id === "split2"
                   ? Grid2x2
                   : item.id === "slate"
-                    ? Sparkles
+                    ? Sliders
                     : MonitorPlay;
 
             return (
