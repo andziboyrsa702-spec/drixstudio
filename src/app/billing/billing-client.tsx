@@ -520,7 +520,7 @@ export function BillingClient({
           <h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Billing Organisation & Tax Details</h3>
           {profileMigrationPending && (
             <div className="rounded-md border border-[#3d3420] bg-[#17140b] px-3.5 py-2.5 text-[12px] text-[#d6be85]">
-              Apply migration <code>20261223000300_platform_settings_team_billing.sql</code> to persist billing organisation details.
+              Billing organisation details are temporarily unavailable. Please try again later.
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">

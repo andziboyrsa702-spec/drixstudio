@@ -728,7 +728,7 @@ export async function GET(request: Request) {
               origin,
               returnTo,
               message:
-                "Google sign-in is not enabled in your Supabase project yet. Click the key icon next to Connect YouTube to paste your YouTube Stream Key directly, or enable Google in Supabase → Authentication → Providers → Google."
+                "Google account connection is currently unavailable. Click the key icon next to Connect YouTube to enter your YouTube Stream Key directly, or try again later."
             });
           }
         }

@@ -28,9 +28,9 @@ export default async function PlatformAdminPage() {
       return (
         <div className="flex min-h-screen items-center justify-center bg-[#070708] p-6 text-[#f4f4f4]">
           <div className="max-w-lg space-y-3 rounded-lg border border-[#3d3420] bg-[#14110a] p-7">
-            <h1 className="text-lg font-semibold">Platform Admin Migration Pending</h1>
+            <h1 className="text-lg font-semibold">Administration Unavailable</h1>
             <p className="text-[12.5px] text-[#d6be85]">
-              Apply <code>supabase/migrations/20261223000600_platform_admin_campaigns_security.sql</code> and provision your user row in <code>public.platform_admins</code> with MFA enabled to unlock <code>/admin</code>.
+              Platform administration is not currently available. Please try again later or contact your system administrator.
             </p>
           </div>
         </div>

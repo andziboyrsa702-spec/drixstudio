@@ -250,7 +250,7 @@ export function DocsCentreClient() {
           <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
             <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Recorded Incidents</h3>
             {incidents.length === 0 ? (
-              <p className="mt-2 text-[12px] text-[#737373]">No incidents recorded in the database.</p>
+              <p className="mt-2 text-[12px] text-[#737373]">No active or recent service incidents.</p>
             ) : (
               <div className="mt-3 space-y-2">
                 {incidents.map(inc => (

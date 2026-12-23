@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { handleClassifiedError, safeErrorResponse } from "@/lib/server/api-error";
 
 function hashToken(raw: string): string {
   return crypto.createHash("sha256").update(raw).digest("hex");
@@ -82,10 +83,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error || !pkg) {
-    return NextResponse.json(
-      { error: "Apply migration 20261223000200_publishing_delivery_platform.sql to create client delivery packages." },
-      { status: 503 }
-    );
+    return safeErrorResponse("FEATURE_UNAVAILABLE", error);
   }
 
   if (exportIds.length > 0) {
@@ -142,6 +140,6 @@ export async function PATCH(request: Request) {
   }
 
   const { error } = await supabase.from("delivery_packages").update(patch).eq("id", id).eq("owner_id", user.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return handleClassifiedError(error);
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -114,7 +114,7 @@ export function PublishingCalendarPanel() {
 
         {!tableReady && (
           <div className="m-4 rounded border border-[#2d2d2d] bg-[#141416] p-3 text-[11px] text-[#a3a3a3]">
-            Apply migration <code className="font-mono text-[#f4f4f4]">20261223000200_publishing_delivery_platform.sql</code> to enable persistent server-side scheduling and job history.
+            Scheduled publishing and job history are temporarily unavailable. Please try again later.
           </div>
         )}
 

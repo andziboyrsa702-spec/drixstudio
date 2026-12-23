@@ -5,6 +5,7 @@ import {
   type CampaignStatus,
 } from "@/lib/platform-admin-engine";
 import { buildNotificationIdempotencyKey } from "@/lib/trial-engine";
+import { safeErrorResponse } from "@/lib/server/api-error";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VALID_TYPES = [
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error || !data) {
-    return NextResponse.json({ error: error?.message || "Could not create campaign." }, { status: 400 });
+    return safeErrorResponse("DB_WRITE_FAILED", error ?? new Error("Campaign creation failed."), 400);
   }
 
   await recordAdminAudit(admin, {

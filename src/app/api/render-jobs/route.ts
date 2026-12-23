@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { handleClassifiedError } from "@/lib/server/api-error";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEntitlements } from "@/lib/entitlements";
 import { resolvePlanTier, canUseResolution } from "@/lib/entitlement-access";
@@ -93,9 +94,7 @@ export async function POST(request: Request) {
 
   if (insertError || !job) {
     await admin.from("usage_records").delete().eq("id", reservation.data).eq("user_id", project.owner_id);
-    return NextResponse.json({
-      error: insertError?.message ?? "Could not queue this export."
-    }, { status: 400 });
+    return handleClassifiedError(insertError ?? new Error("Could not queue export."));
   }
 
   return NextResponse.json({

@@ -101,7 +101,7 @@ export async function PUT(request: Request) {
     .single();
 
   if (error) {
-    if (isMissingTable(error)) return NextResponse.json({ error: "Podcast episodes table is not migrated yet.", rss: rssCheck }, { status: 503 });
+    if (isMissingTable(error)) return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later.", rss: rssCheck }, { status: 503 });
     return NextResponse.json({ error: "Could not save episode metadata." }, { status: 500 });
   }
   return NextResponse.json({ episode: data, rss: rssCheck });

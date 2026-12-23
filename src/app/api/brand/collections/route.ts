@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { handleClassifiedError } from "@/lib/server/api-error";
 
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     .select("id, brand_kit_id, name, description, sort_order, created_at")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return handleClassifiedError(error);
   return NextResponse.json({ collection: data }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
 
@@ -63,6 +64,6 @@ export async function DELETE(request: Request) {
     .eq("id", id)
     .eq("owner_id", user.id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return handleClassifiedError(error);
   return NextResponse.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
 }

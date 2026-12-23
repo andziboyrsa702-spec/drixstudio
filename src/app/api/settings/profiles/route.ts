@@ -86,7 +86,7 @@ export async function POST(request: Request) {
 
   if (error) {
     if (isMissingTable(error)) {
-      return NextResponse.json({ error: "Settings profiles table is not migrated yet." }, { status: 503 });
+      return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     }
     if (error.code === "23505") {
       return NextResponse.json({ error: "A profile with that name already exists." }, { status: 409 });
@@ -130,7 +130,7 @@ export async function PUT(request: Request) {
     .maybeSingle();
 
   if (error) {
-    if (isMissingTable(error)) return NextResponse.json({ error: "Settings profiles table is not migrated yet." }, { status: 503 });
+    if (isMissingTable(error)) return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     return NextResponse.json({ error: "Could not update profile." }, { status: 500 });
   }
   if (!data) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
@@ -152,7 +152,7 @@ export async function DELETE(request: Request) {
     .eq("user_id", user.id);
 
   if (error) {
-    if (isMissingTable(error)) return NextResponse.json({ error: "Settings profiles table is not migrated yet." }, { status: 503 });
+    if (isMissingTable(error)) return NextResponse.json({ error: "This feature is temporarily unavailable. Please try again later." }, { status: 503 });
     return NextResponse.json({ error: "Could not delete profile." }, { status: 500 });
   }
   return NextResponse.json({ deleted: true });

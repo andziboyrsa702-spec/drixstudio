@@ -137,7 +137,7 @@ export function ProjectShareModal({
 
         {migrationPending && (
           <div className="rounded border border-[#3d3420] bg-[#17140b] px-3 py-2 text-[11.5px] text-[#d6be85]">
-            Apply migration <code>20261223000500_sharing_collab_observability.sql</code> in Supabase to enable persistent share links.
+            Persistent share links are temporarily unavailable. Please try again later.
           </div>
         )}
 

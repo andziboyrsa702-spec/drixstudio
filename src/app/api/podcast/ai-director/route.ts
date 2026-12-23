@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { runDrixAi } from "@/lib/server/drix-ai";
+import { safeErrorResponse } from "@/lib/server/api-error";
 
 export const maxDuration = 60;
 
@@ -230,10 +231,7 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "no-store" } }
       );
     } catch (err) {
-      return NextResponse.json(
-        { error: err instanceof Error ? err.message : "Speaker face detection failed." },
-        { status: 502 }
-      );
+      return safeErrorResponse("UNEXPECTED_ERROR", err, 502);
     }
   }
 
@@ -312,10 +310,7 @@ export async function POST(request: Request) {
         { headers: { "Cache-Control": "no-store" } }
       );
     } catch (err) {
-      return NextResponse.json(
-        { error: err instanceof Error ? err.message : "AI show notes request failed." },
-        { status: 502 }
-      );
+      return safeErrorResponse("UNEXPECTED_ERROR", err, 502);
     }
   }
 

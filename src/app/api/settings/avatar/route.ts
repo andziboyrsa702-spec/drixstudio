@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
   const path = `${user.id}/${randomUUID()}.${ext}`;
   const { error: uploadError } = await supabase.storage.from("user-avatars").upload(path, file, { contentType: file.type, upsert: false });
-  if (uploadError) return NextResponse.json({ error: "Avatar upload failed. Confirm the team/settings migration has been applied." }, { status: 400 });
+  if (uploadError) return NextResponse.json({ error: "Your profile photo couldn't be uploaded. Please try again." }, { status: 400 });
   const { error: profileError } = await supabase.from("profiles").upsert({ id: user.id, avatar_url: path, updated_at: new Date().toISOString() });
   if (profileError) {
     await supabase.storage.from("user-avatars").remove([path]);
