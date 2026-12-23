@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 
 export default function CookiesPage() {
   return (
-    <main className="min-h-screen bg-[#13161b] px-6 py-12 text-[#e6e6e6]">
+    <main className="min-h-screen bg-[var(--canvas)] px-6 py-12 text-[var(--ink-primary)]">
       <div className="mx-auto max-w-3xl space-y-8">
         <Link href="/settings" className="inline-flex items-center gap-1.5 text-[13px] text-[#909090] hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to DRIX STUDIO

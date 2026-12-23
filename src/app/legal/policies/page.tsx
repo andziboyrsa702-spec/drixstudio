@@ -54,7 +54,7 @@ const policies = [
 ];
 
 export default function PoliciesPage() {
-  return <main className="min-h-screen bg-[#090a0d] px-5 py-10 text-[#e8eaf0] sm:px-8">
+  return <main className="min-h-screen bg-[var(--canvas)] px-5 py-10 text-[var(--ink-primary)] sm:px-8">
     <article className="mx-auto max-w-4xl space-y-8">
       <header className="border-b border-[#54232a] pb-7">
         <Link href="/login" className="text-xs text-[#ff7a84] hover:underline">← Back to DRIX STUDIO</Link>

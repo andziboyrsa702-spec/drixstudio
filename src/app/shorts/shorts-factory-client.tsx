@@ -1387,7 +1387,7 @@ export function ShortsFactoryClient({
 
         {/* RIGHT: 4-TAB PRO STUDIO LAB */}
         <div className="studio-panel flex flex-col overflow-hidden rounded-lg border border-[#2e3645]">
-          <div className="grid grid-cols-4 gap-0.5 border-b border-[#2a313f] bg-[#12161d] p-1 text-[10.5px] font-semibold">
+          <div className="grid grid-cols-4 gap-0.5 border-b border-[var(--hairline)] bg-[var(--rail)] p-1 text-[10.5px] font-semibold">
             {([
               { id: "reframe", label: "Reframe" },
               { id: "hooks", label: "Hook Lab" },

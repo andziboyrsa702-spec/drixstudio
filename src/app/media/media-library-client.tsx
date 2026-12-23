@@ -764,7 +764,7 @@ export function MediaLibraryClient({
                   >
                     <div
                       className={`relative flex aspect-video items-center justify-center overflow-hidden border-b border-[#1e1e1e] ${
-                        asset.media_type === "image" ? "checkerboard" : "bg-[#13161b]"
+                        asset.media_type === "image" ? "checkerboard" : "bg-[var(--well)]"
                       }`}
                     >
                       {asset.media_type === "image" && asset.signedUrl ? (
@@ -918,7 +918,7 @@ export function MediaLibraryClient({
                     <input
                       value={editingName}
                       onChange={e => setEditingName(e.target.value)}
-                      className="h-8 flex-1 rounded-md border border-[#444444] bg-[#13161b] px-2.5 text-[12.5px] text-white focus:outline-none"
+                      className="h-8 flex-1 rounded-md border border-[var(--hairline-strong)] bg-[var(--canvas)] px-2.5 text-[12.5px] text-white focus:outline-none"
                     />
                     <button
                       type="button"

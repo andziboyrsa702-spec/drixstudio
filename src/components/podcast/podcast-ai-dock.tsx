@@ -147,9 +147,9 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
   const totalSkipSec = props.skipRanges.reduce((acc, s) => acc + Math.max(0, s.end - s.start), 0);
 
   return (
-    <aside className="flex flex-col rounded-md border border-[#2a313f] bg-[#181d25] overflow-hidden">
+    <aside className="flex flex-col rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] overflow-hidden">
       {/* 5-Tab Engineering Switcher */}
-      <div className="grid grid-cols-5 border-b border-[#272e3b] bg-[#12161d] p-1 gap-0.5">
+      <div className="grid grid-cols-5 border-b border-[var(--hairline)] bg-[var(--rail)] p-1 gap-0.5">
         {TABS.map(tab => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;

@@ -3181,7 +3181,7 @@ export function AudioStudioClient({
                           x={x}
                           y={y + 3.5}
                           textAnchor="middle"
-                          fill="#0b0e12"
+                          fill="#050505"
                           fontSize="9.5"
                           fontWeight="700"
                           className="pointer-events-none select-none"
@@ -3469,7 +3469,7 @@ export function AudioStudioClient({
                       onChange={e =>
                         setDynamics(d => ({ ...d, humRemoval: e.target.value as DynamicsSettings["humRemoval"] }))
                       }
-                      className="rounded border border-[#394356] bg-[#13161b] px-1.5 py-0.5 font-mono text-[10.5px] text-white"
+                      className="rounded border border-[var(--hairline-strong)] bg-[var(--canvas)] px-1.5 py-0.5 font-mono text-[10.5px] text-white"
                     >
                       <option value="off">Off</option>
                       <option value="50hz">50 Hz</option>

@@ -1,5 +1,7 @@
 # DRIX STUDIO — whole-product gap audit
 
+> **Update (Branch `feat/platform-readiness-audit`, Dec 2026):** All 27 Supabase database checks (3 private storage buckets + 24 tables through `20261223000600`) have been verified live in hosted Supabase. Remote live pairing (`/live/remote` + `/api/live/remote`) is now hardened with 8-char CSPRNG one-time codes (10-min expiry), rate limiting, explicit host approval/revocation, and SHA-256 hashed device tokens. `src/lib/social-connections-store.ts` no longer falls back to `NEXT_PUBLIC_*` or hardcoded strings. All backend enforcement API routes now resolve both active paid subscriptions AND unexpired `trial_activations` via `src/lib/server/effective-entitlements.ts`, and `POST /api/live/rtmp` now enforces `maxRtmpDestinations`. Typography tokens in `src/app/globals.css` restore the 3-font system (`Inter`, `Space Grotesk`, `IBM Plex Mono`). Remaining public-launch blockers: configure dedicated `PUBLISHING_TOKEN_ENCRYPTION_KEY`, `STRIPE_*`, social OAuth credentials, deploy `worker/`, code-sign Windows/macOS desktop builds (`DrixelLabs INC.`), complete physical device acceptance (X AIR / cameras / RTMP / ASIO), and move in-memory pairing/podcast-export maps to durable backing before multi-instance cloud scaling.
+
 Audit baseline: `main` at `d6751e82cfa5524007c9f81be900d46eccc76c4a`, reviewed 13 December 2026. This is a source and open-pull-request audit, not a production penetration test, provider approval, or physical-device acceptance test.
 
 ## Product areas already present

@@ -95,9 +95,9 @@ function PublicStudioLanding() {
     { title: "Brand & media library", desc: "Keep transparent logos, colour palettes, footage, audio and project assets organised in one place.", icon: CheckCircle2, detail: "ASSETS · BRAND · PROJECTS" }
   ];
   return (
-    <main className="min-h-screen overflow-hidden bg-[#090a0d] text-[#f5f6f8]">
+    <main className="min-h-screen overflow-hidden bg-[var(--canvas)] text-[var(--ink-primary)]">
       <div className="pointer-events-none fixed inset-0 -z-0 opacity-30" style={{backgroundImage:"linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px)",backgroundSize:"56px 56px"}} />
-      <header className="sticky top-0 z-40 border-b border-[#282d36] bg-[#090a0d]/95 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-[var(--hairline)] bg-[var(--canvas)]/95 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
           <Link href="/" className="flex items-center gap-3">
             <img src="/brand/drix-studio-icon.png" alt="DRIX STUDIO" width={44} height={44} className="h-10 w-10 object-contain" />
@@ -205,7 +205,7 @@ function PublicStudioLanding() {
         <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-7 rounded-xl border border-[#67313a] bg-[radial-gradient(ellipse_at_90%_0%,rgba(201,21,34,.2),transparent_55%),#171a20] p-8 sm:p-12 md:flex-row md:items-center"><div><p className="font-mono text-[9px] tracking-[.2em] text-[#ed1c2b]">DRIX STUDIO DESKTOP</p><h2 className="mt-3 text-[30px] font-semibold tracking-[-.04em] text-white sm:text-[38px]">Bring the whole workflow together.</h2><p className="mt-3 text-[12px] text-[#a2a9b4]">Open your workspace and start with the work in front of you.</p></div><a href="#download" className="inline-flex h-12 shrink-0 items-center gap-2 rounded-md bg-[#c91522] px-6 text-[12px] font-semibold text-white transition hover:bg-[#ed1c2b]">Download DRIX STUDIO <Download className="h-4 w-4" /></a></div>
       </section>
 
-      <footer className="relative z-10 border-t border-[#292f39] bg-[#090a0d]">
+      <footer className="relative z-10 border-t border-[var(--hairline)] bg-[var(--canvas)]">
         <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-center lg:px-12">
           <div className="flex items-center gap-3"><img src="/brand/drix-studio-icon.png" alt="" width={34} height={34} /><div><div className="text-[12px] font-bold tracking-[.18em] text-white">DRIX STUDIO</div><div className="mt-1 text-[9px] tracking-[.18em] text-[#77808e]">VIDEO · AUDIO · PRODUCTION</div></div></div>
           <nav className="flex flex-wrap gap-x-6 gap-y-3 text-[11px] text-[#929aa6]"><Link href="/help">Help Centre</Link><Link href="/help/complete-guide">Complete Guide</Link><Link href="/legal/terms">Terms</Link><Link href="/legal/privacy">Privacy</Link><a href="https://github.com/andziboyrsa702-spec/drixstudio" target="_blank" rel="noreferrer">GitHub</a><a href={releasesUrl} target="_blank" rel="noreferrer">Releases</a></nav>

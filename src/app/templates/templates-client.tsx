@@ -383,7 +383,7 @@ export function TemplatesClient() {
             onClick={() => setViewMode("live-graphics")}
             className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-[12.5px] font-semibold cursor-pointer ${
               viewMode === "live-graphics"
-                ? "bg-[#242a35] text-white ring-1 ring-[#3d4657]"
+                ? "bg-[var(--elevated)] text-white ring-1 ring-[var(--hairline-strong)]"
                 : "text-[#8e98a8] hover:bg-[#1a1f28] hover:text-white"
             }`}
           >
@@ -398,7 +398,7 @@ export function TemplatesClient() {
             onClick={() => setViewMode("sequences")}
             className={`inline-flex h-9 items-center gap-2 rounded-md px-3.5 text-[12.5px] font-semibold cursor-pointer ${
               viewMode === "sequences"
-                ? "bg-[#242a35] text-white ring-1 ring-[#3d4657]"
+                ? "bg-[var(--elevated)] text-white ring-1 ring-[var(--hairline-strong)]"
                 : "text-[#8e98a8] hover:bg-[#1a1f28] hover:text-white"
             }`}
           >

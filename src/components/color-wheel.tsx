@@ -73,7 +73,7 @@ export function ColorWheel({
     // 2. Inner dark wheel well
     const wellGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, innerRadius);
     wellGrad.addColorStop(0, "#1d222b");
-    wellGrad.addColorStop(0.7, "#12161d");
+    wellGrad.addColorStop(0.7, "#0b0b0b");
     wellGrad.addColorStop(1, "#0b0d12");
     ctx.beginPath();
     ctx.arc(cx, cy, innerRadius - 1, 0, Math.PI * 2);

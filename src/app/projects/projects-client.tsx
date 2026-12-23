@@ -332,7 +332,7 @@ export function ProjectsClient({
               >
                 <Link
                   href={`/editor/${project.id}`}
-                  className="relative flex aspect-video items-center justify-center overflow-hidden border-b border-[#272e3b] bg-[#13161b]"
+                  className="relative flex aspect-video items-center justify-center overflow-hidden border-b border-[var(--hairline)] bg-[var(--canvas)]"
                 >
                   {project.thumbnailUrl && project.thumbnailType === "image" ? (
                     // eslint-disable-next-line @next/next/no-img-element

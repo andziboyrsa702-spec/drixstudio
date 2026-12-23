@@ -1,18 +1,21 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Self-hosted Inter across all UI, filenames, labels and data (tabular numerals). */
+  /* Three intentional DRIX STUDIO interface font roles (all self-hosted in /fonts/display-fonts.css):
+     - Inter: primary UI, navigation, buttons, forms, tables, filenames, descriptions
+     - Space Grotesk: page, workspace and major section display headings
+     - IBM Plex Mono: technical readouts, timecodes, frame numbers, bitrates, audio measurements */
   --font-sans: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-clash: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-clash: 'Space Grotesk', 'Inter', "Segoe UI", sans-serif;
   --font-poppins: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 :root {
   --font-drix-interface: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-drix-display: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-drix-display: 'Space Grotesk', 'Inter', "Segoe UI", sans-serif;
   --font-drix-label: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-drix-data: 'Inter', "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-drix-data: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
@@ -138,11 +141,11 @@ input[type="range"].studio-slider:disabled {
   cursor: not-allowed;
 }
 
-/* Tactile Slate-Graphite console surfaces */
+/* Tactile obsidian-graphite console surfaces */
 .studio-toolbar {
-  background: #1b1f26;
-  border-color: #2c3340;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: #0c0c0c;
+  border-color: #242424;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .studio-panel {
@@ -250,29 +253,29 @@ input[type="range"].studio-slider:disabled {
 }
 
 .studio-instrument {
-  background: #0b0e12;
-  border: 1px solid #303744;
+  background: #070707;
+  border: 1px solid #242424;
   border-radius: 4px;
-  box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.6);
 }
 
 .studio-divider {
-  border-color: #303744;
+  border-color: #242424;
 }
 
 
-/* DRIX workstation finish — established DAW conventions: dense functional surfaces,
-   readable labels, instrument colors and restrained highlights. */
+/* DRIX workstation finish — canonical obsidian/graphite surfaces,
+   readable labels, restrained functional meter colors and DRIX red emphasis. */
 .audio-workstation,
 .video-workstation {
-  --ws-bg: #171b21;
-  --ws-panel: #20252d;
-  --ws-panel-raised: #272e38;
-  --ws-well: #0b0e12;
-  --ws-line: #343d49;
-  --ws-line-soft: #2a313b;
-  --ws-text: #e6eaf0;
-  --ws-muted: #929cab;
+  --ws-bg: #080808;
+  --ws-panel: #101010;
+  --ws-panel-raised: #161616;
+  --ws-well: #050505;
+  --ws-line: #242424;
+  --ws-line-soft: #1b1b1b;
+  --ws-text: #f0f0f0;
+  --ws-muted: #9a9a9a;
   color: var(--ws-text);
   font-family: var(--font-sans);
   font-kerning: normal;
@@ -281,25 +284,25 @@ input[type="range"].studio-slider:disabled {
 
 .audio-workstation .studio-toolbar,
 .video-workstation > header {
-  background: linear-gradient(180deg, #252b34 0%, #1d222a 100%);
-  border-color: #3a4350;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 1px 2px rgba(0,0,0,.24);
+  background: linear-gradient(180deg, #141414 0%, #0d0d0d 100%);
+  border-color: #262626;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 1px 2px rgba(0,0,0,.35);
 }
 
 .audio-workstation .studio-card,
 .video-workstation aside,
 .video-workstation .studio-panel {
-  background: #20252d;
-  border-color: #39424f;
+  background: #101010;
+  border-color: #242424;
   border-radius: 4px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.025), 0 2px 5px rgba(0,0,0,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.02), 0 2px 5px rgba(0,0,0,.22);
 }
 
 .audio-workstation .studio-well,
 .video-workstation .studio-well {
-  background: #090c10;
-  border-color: #303946;
-  box-shadow: inset 0 2px 9px rgba(0,0,0,.72), 0 1px 0 rgba(255,255,255,.025);
+  background: #050505;
+  border-color: #202020;
+  box-shadow: inset 0 2px 9px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.02);
 }
 
 .audio-workstation .studio-section-label,
@@ -611,8 +614,8 @@ input[type="range"].studio-slider:disabled {
   width: 158px;
   min-height: 416px;
   padding: 10px 10px 11px;
-  background: linear-gradient(180deg, #212731 0%, #181d25 100%);
-  border-color: #36404e;
+  background: linear-gradient(180deg, #161616 0%, #0e0e0e 100%);
+  border-color: #282828;
 }
 .audio-workstation .studio-channel-strip:has(button[aria-pressed="true"]) {
   border-color: #8b5960;

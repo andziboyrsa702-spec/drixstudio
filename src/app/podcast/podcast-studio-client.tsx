@@ -2493,7 +2493,7 @@ export function PodcastStudioClient({
       <div className="grid gap-2.5 xl:grid-cols-[minmax(0,1fr)_370px]">
         <div className="min-w-0 space-y-2.5">
           {/* Program Monitor + Transport + Visual Timeline */}
-          <section className="rounded-md border border-[#2a313f] bg-[#181d25] p-2.5">
+          <section className="rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-2.5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98a2b3]">
               <span className="flex flex-wrap items-center gap-2 font-medium text-white">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCamera.color }} />
@@ -2753,7 +2753,7 @@ export function PodcastStudioClient({
                 <div
                   key={cam.slot}
                   style={isLive ? { borderColor: cam.color } : undefined}
-                  className={`rounded-md border p-2.5 transition-colors ${isLive ? "bg-[#1b1518]" : isSecondary ? "border-[#3b5478] bg-[#151b26]" : "border-[#2a313f] bg-[#181d25]"}`}
+                  className={`rounded-md border p-2.5 transition-colors ${isLive ? "bg-[#1b0e10]" : isSecondary ? "border-[#4b5563] bg-[#141414]" : "border-[var(--hairline-strong)] bg-[var(--surface)]"}`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold text-white">
@@ -2788,7 +2788,7 @@ export function PodcastStudioClient({
           </section>
 
           {/* Auto-Switch Tuning & Intro/Outro */}
-          <section className="grid gap-2.5 rounded-md border border-[#2a313f] bg-[#181d25] p-3 md:grid-cols-2 lg:grid-cols-4">
+          <section className="grid gap-2.5 rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-3 md:grid-cols-2 lg:grid-cols-4">
             <label className="block space-y-1">
               <span className="text-[11px] font-medium text-[#b5becd]">Episode intro clip</span>
               <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">

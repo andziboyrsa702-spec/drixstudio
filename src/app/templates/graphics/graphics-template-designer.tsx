@@ -1495,7 +1495,7 @@ export function GraphicsTemplateDesigner({
                 </div>
 
                 {/* Live Photo Color Grading & Adjustments */}
-                <div className="space-y-2 rounded-md border border-[#262d38] bg-[#101319] p-2.5">
+                <div className="space-y-2 rounded-md border border-[var(--hairline-strong)] bg-[var(--rail)] p-2.5">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8c96a7]">Photo Look</div>
                   <div className="grid grid-cols-3 gap-1">
                     {PHOTO_FILTERS.map(f => (
@@ -2541,7 +2541,7 @@ export function GraphicsTemplateDesigner({
                 </>
               )}
               {selectedLayer.kind === "image" && (
-                <div className="space-y-2 rounded border border-[#28303d] bg-[#101319] p-2.5">
+                <div className="space-y-2 rounded border border-[var(--hairline-strong)] bg-[var(--rail)] p-2.5">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">Photo Frame Mask</div>
                   <div className="grid grid-cols-4 gap-1">
                     {(["rounded", "circle", "arch", "rect"] as const).map(shape => (

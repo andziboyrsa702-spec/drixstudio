@@ -19,7 +19,7 @@
 | SSRF | Allowlisted OAuth/auth origins in `desktop/security-policy.js` | Validate any user-supplied URL before server `fetch` |
 | Insecure uploads | Bucket MIME/size caps + UUID-folder RLS policies | Add malware scanning pipeline for enterprise clients |
 | Storage exposure | Private buckets, short-lived batched `createSignedUrls` | Never share signed URLs publicly |
-| Token leakage | SHA-256 `token_hash` for invites, delivery & share links; `scrypt` link passwords | Set dedicated `PUBLISHING_TOKEN_ENCRYPTION_KEY` in prod |
+| Token leakage | SHA-256 `token_hash` for invites, delivery & share links; `scrypt` link passwords; fail-closed AES-256-GCM token encryption (`src/lib/social-connections-store.ts` refuses `NEXT_PUBLIC_*` & hardcoded fallbacks) | Set dedicated 32-byte `PUBLISHING_TOKEN_ENCRYPTION_KEY` in prod |
 | Webhook forgery / replay | HMAC timing-safe verify + `stripe_webhook_events` idempotency | Rotate `STRIPE_WEBHOOK_SECRET` on suspected leak |
 | Payment / trial manipulation | Server-authoritative `trial_activations` + `subscriptions` + monotonic RPC | Test live Stripe test-mode webhooks end-to-end |
 | Malicious Electron renderer | `contextIsolation: true`, `nodeIntegration: false`, IPC sender origin guard | Review `sandbox: true` compatibility with native modules |
@@ -48,7 +48,7 @@
 All migrations (`20261223000100`–`20261223000600`) are strictly additive. To roll back safely without losing user data, disable the calling API feature flag first before dropping any newly added table in a dedicated reverse migration.
 
 ### Remaining Security Gaps (Honest Disclosure)
-- `src/lib/social-connections-store.ts` falls back to `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` if `PUBLISHING_TOKEN_ENCRYPTION_KEY` is unset in dev/staging. **Always set `PUBLISHING_TOKEN_ENCRYPTION_KEY` in production.**
+- `src/lib/social-connections-store.ts` now **fails closed** when no server secret exists and never falls back to `NEXT_PUBLIC_*` or hardcoded literals; **always configure a dedicated 32-byte `PUBLISHING_TOKEN_ENCRYPTION_KEY` in production** so vault encryption is independent of the Supabase service credential.
+- Live Switcher Remote (`/live/remote` + `/api/live/remote`) now enforces an **8-character CSPRNG one-time pairing code** (10-minute expiry), **per-client brute-force rate limiting and lockout**, **explicit host approval** (`Approve` / `Deny` / `Revoke` in Live Studio), and **SHA-256 hashed 256-bit device session tokens** sent via `x-drix-device-token` header. Because room state and rate limits are still per-process in memory, multi-instance cloud deployments should move pairing state and rate limiting to Redis/PostgreSQL.
 - Rate limiting in `src/lib/project-sharing-engine.ts` is per-process in-memory; deploy edge/CDN or Redis-backed distributed rate limiting for horizontally scaled instances.
-- `/live/remote` 6-character pairing code bypasses Supabase login in `src/middleware.ts`; restrict network scope or add stronger expiry/rate limiting when exposed on public internet.
 - `sandbox: true` should be evaluated in `desktop/main.js` against existing native preload bridges.

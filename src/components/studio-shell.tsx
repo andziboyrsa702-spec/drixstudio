@@ -289,7 +289,7 @@ export function StudioShell({
                   type="submit"
                   title="Sign out"
                   aria-label="Sign out"
-                  className="rounded p-1.5 text-[#7c879b] transition-colors hover:bg-[#242a35] hover:text-white cursor-pointer"
+                  className="rounded p-1.5 text-[var(--ink-secondary)] transition-colors hover:bg-[var(--hover)] hover:text-white cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>

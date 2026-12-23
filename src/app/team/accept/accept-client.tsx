@@ -27,7 +27,7 @@ export function AcceptInvitationClient({ token }: { token: string }) {
   }
 
   return (
-    <main className="min-h-screen bg-[#101319] px-5 py-20 text-white">
+    <main className="min-h-screen bg-[var(--canvas)] px-5 py-20 text-[var(--ink-primary)]">
       <div className="mx-auto max-w-lg rounded-xl border border-[#2c3442] bg-[#1b2028] p-7">
         <p className="text-xs font-semibold uppercase tracking-[.18em] text-[#c65a62]">DRIX STUDIO</p>
         <h1 className="mt-3 text-2xl font-semibold">Join a project team</h1>
