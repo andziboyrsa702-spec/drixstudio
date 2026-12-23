@@ -34,9 +34,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request: { headers: forwardedHeaders } });
   }
 
+  // Public health/status probes must stay fast and never trigger cloud auth round-trips.
+  if (request.nextUrl.pathname === "/api/health" || request.nextUrl.pathname === "/api/status") {
+    return NextResponse.next({ request: { headers: forwardedHeaders } });
+  }
+
   return updateSession(request, forwardedHeaders);
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"]
+  // Exclude static assets, fonts, audio worklets, and media files so they never hit Supabase auth/MFA.
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|fonts/|audio/|brand/|screenshots/|templates/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|otf|css|js|map|mp3|wav|ogg|mp4|webm|json)$).*)"
+  ]
 };

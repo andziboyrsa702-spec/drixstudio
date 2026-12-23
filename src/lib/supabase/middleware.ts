@@ -10,6 +10,10 @@ export async function updateSession(request: NextRequest, forwardedHeaders?: Hea
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return response;
 
+  // Short-circuit unauthenticated requests so public routes skip cloud auth/MFA round-trips.
+  const hasAuthCookie = request.cookies.getAll().some(c => c.name.startsWith("sb-"));
+  if (!hasAuthCookie) return response;
+
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),
