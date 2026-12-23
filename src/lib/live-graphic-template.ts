@@ -6,6 +6,7 @@ import {
   type SurfaceTextureKind
 } from "./drix-fonts-textures";
 import { EXTRA_64_TEMPLATES } from "./template-catalog-100";
+import { EXTRA_100_TEMPLATES } from "./template-catalog-extra-100";
 
 export type LiveGraphicAnimation = "none" | "fade" | "slide-up" | "slide-left" | "zoom";
 export type LiveGraphicVariant = "lower-third" | "full-screen" | "scoreboard" | "podcast" | "church" | "countdown";
@@ -1748,7 +1749,8 @@ const CORE_36_TEMPLATES: LiveGraphicTemplate[] = [
 
 export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
   ...CORE_36_TEMPLATES,
-  ...EXTRA_64_TEMPLATES
+  ...EXTRA_64_TEMPLATES,
+  ...EXTRA_100_TEMPLATES
 ];
 
 // ── IMAGE CACHE WITH LIVE REPAINT SUBSCRIPTION ─────────────────────────────

@@ -33,6 +33,7 @@ import { LiveInputConsole } from "@/components/audio/live-input-console";
 import { NativeAudioEnginePanel } from "@/components/audio/native-audio-engine-panel";
 import { RecordingSuite } from "@/components/audio/recording-suite";
 import { AudioIntelligenceStudio } from "@/components/audio/audio-intelligence-studio";
+import { DrixPluginRack } from "@/components/audio/drix-plugin-rack";
 import { SonicField3D } from "@/components/audio/sonic-field-3d";
 import { FxEffectVisual } from "@/components/audio/fx-effect-visual";
 import { StereoFieldMonitor } from "@/components/audio/stereo-field-monitor";
@@ -204,7 +205,7 @@ type MasteringSettings = {
 };
 
 type RackTab = "eq" | "dynamics" | "pitch" | "fx" | "master";
-type AudioWorkspace = "session" | "recording" | "editing" | "processing" | "mixing" | "mastering" | "analysis";
+type AudioWorkspace = "session" | "recording" | "editing" | "processing" | "plugins" | "mixing" | "mastering" | "analysis";
 
 type SavedCustomPreset = {
   name: string;
@@ -2521,6 +2522,7 @@ export function AudioStudioClient({
             ["recording", "Recording", Mic, "Capture vocals and live inputs"],
             ["editing", "Editing", Scissors, "Comping, clip trims, fades and markers"],
             ["processing", "Processing", Sliders, "EQ, dynamics, pitch correction and effects"],
+            ["plugins", "Plugins (50)", Layers, "REAPER / FL Studio style 50-plugin FX chain rack"],
             ["mixing", "Mixing", AudioLines, "Channel strips, routing, buses and automation"],
             ["mastering", "Mastering", Disc, "Final loudness, limiting and delivery"],
             ["analysis", "Analysis", Activity, "Spectrum, spatial view and mix intelligence"]
@@ -2542,6 +2544,7 @@ export function AudioStudioClient({
             recording: "Recording · Capture new takes and monitor incoming audio.",
             editing: "Editing · Shape clips, comp vocal takes and organise sections.",
             processing: "Processing · Shape tone, dynamics, pitch and effects.",
+            plugins: "Plugins (50) · Insert, reorder and audition 50 real-time FX plugins.",
             mixing: "Mixing · Balance channels, route signals and automate the mix.",
             mastering: "Mastering · Prepare the final master and export deliverables.",
             analysis: "Analysis · Inspect the signal and get technical mix feedback."
@@ -4096,6 +4099,9 @@ export function AudioStudioClient({
           }} />
         </div>
       </details>
+      </div>
+      <div data-audio-workspaces="plugins" className={activeWorkspace === "plugins" ? "space-y-4" : "hidden"}>
+        <DrixPluginRack activeBuffer={tracks[0]?.buffer ?? null} />
       </div>
       <div data-audio-workspaces="analysis" className={activeWorkspace === "analysis" ? "space-y-4" : "hidden"}>
       <SonicField3D tracks={tracks} analyser={analyserLRef.current} isPlaying={playing} />

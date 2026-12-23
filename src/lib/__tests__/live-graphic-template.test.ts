@@ -95,10 +95,12 @@ test("live graphic draw lifecycle includes the exit animation window", () => {
   assert.ok(calls.includes("restore"));
 });
 
-test("curated live graphic catalog has 100 unique valid templates across all 30 archetypes, 112 fonts, and BG removal", () => {
-  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 100);
+test("curated live graphic catalog has 205 unique valid templates across all 30 archetypes, 112 fonts, and BG removal", () => {
+  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 200, "Expected 105 original + 100 new = 205 total templates");
   const uniqueIds = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.id));
   assert.equal(uniqueIds.size, LIVE_GRAPHIC_CATALOG.length, "Every template in LIVE_GRAPHIC_CATALOG must have a unique id");
+  const uniqueNames = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.name.toLowerCase()));
+  assert.equal(uniqueNames.size, LIVE_GRAPHIC_CATALOG.length, "Every template in LIVE_GRAPHIC_CATALOG must have a unique name");
   assert.ok(STUDIO_TEMPLATE_PHOTOS.length >= 10);
   assert.ok(TEMPLATE_FONT_FAMILIES.length >= 8);
   assert.ok(DRIX_FONTS.length >= 100);
