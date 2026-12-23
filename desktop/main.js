@@ -27,6 +27,7 @@ const {
   isTrustedIpcFrame
 } = require("./security-policy");
 const { createAudioEngineBridge } = require("./audio-engine-bridge");
+const { createNetworkMixerBridge } = require("./network-mixer-bridge");
 const {
   nextRtmpRetryDelay,
   shouldRetryRtmpDestination,
@@ -50,6 +51,11 @@ const audioEngine = createAudioEngineBridge({
   app,
   onStatus: status => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("drix:audio-engine-status", status);
+  }
+});
+const networkMixer = createNetworkMixerBridge({
+  onEvent: event => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("drix:mixer-event", event);
   }
 });
 let ndiProcess = null;
@@ -449,6 +455,24 @@ handleTrustedIpc("drix:audio-engine-command", async (_event, command, args = {})
   return audioEngine.request(command, args);
 });
 handleTrustedIpc("drix:audio-engine-stop", async () => audioEngine.stop());
+
+// Restricted IPC bridge for LAN digital mixers (Behringer X AIR / Midas M AIR OSC over UDP)
+handleTrustedIpc("drix:mixer-discover", async (_event, options = {}) => networkMixer.discover(options));
+handleTrustedIpc("drix:mixer-connect", async (_event, options = {}) => {
+  if (!options || typeof options !== "object" || Array.isArray(options)) return { ok: false, error: "Invalid mixer connection options." };
+  return networkMixer.connect({ host: options.host, port: options.port, model: options.model });
+});
+handleTrustedIpc("drix:mixer-disconnect", async () => networkMixer.disconnect());
+handleTrustedIpc("drix:mixer-state", async () => ({ ok: true, state: networkMixer.getState() }));
+handleTrustedIpc("drix:mixer-set-channel", async (_event, payload = {}) => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { ok: false, error: "Invalid channel payload." };
+  return networkMixer.setChannelParam({ channel: payload.channel, param: payload.param, value: payload.value });
+});
+handleTrustedIpc("drix:mixer-set-master", async (_event, payload = {}) => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { ok: false, error: "Invalid master payload." };
+  return networkMixer.setMasterParam({ param: payload.param, value: payload.value });
+});
+handleTrustedIpc("drix:mixer-recall-snapshot", async (_event, index) => networkMixer.recallSnapshot(index));
 
 handleTrustedIpc("drix:check-updates", async () => {
   if (!autoUpdater || !app.isPackaged) return { ok: false, error: "Updates are available in packaged releases." };
@@ -1476,6 +1500,7 @@ if (!gotSingleInstanceLock) {
 }
 
 app.on("before-quit", () => {
+  networkMixer.disconnect();
   void audioEngine.stop();
   if (ndiProcess) {
     try { ndiProcess.kill("SIGTERM"); } catch {}
