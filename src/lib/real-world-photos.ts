@@ -71,5 +71,67 @@ export const REAL_WORLD_TEMPLATE_PHOTOS: StudioTemplatePhoto[] = [
   { id: "real-people-runner", name: "Marathon Runners", category: "Sports", src: "/templates/photos/real-people-runner.jpg", orientation: "landscape" },
   { id: "real-people-cyclist", name: "Road Cycling Peloton", category: "Sports", src: "/templates/photos/real-people-cyclist.jpg", orientation: "landscape" },
   { id: "real-people-astronaut", name: "NASA Astronaut Spacewalk", category: "Events", src: "/templates/photos/real-people-astronaut.jpg", orientation: "landscape" },
-  { id: "real-people-dj", name: "Live DJ Performance", category: "Events", src: "/templates/photos/real-people-dj.jpg", orientation: "landscape" }
+  { id: "real-people-dj", name: "Live DJ Performance", category: "Events", src: "/templates/photos/real-people-dj.jpg", orientation: "landscape" },
+
+  // Football Action & Iconic Grounds (8)
+  { id: "topic-fb-corner", name: "Corner Kick Stadium Action", category: "Football", src: "/templates/photos/topic-fb-corner.jpg", orientation: "portrait" },
+  { id: "topic-fb-goalkeeper", name: "Goalkeeper Diving Save", category: "Football", src: "/templates/photos/topic-fb-goalkeeper.jpg", orientation: "landscape" },
+  { id: "topic-fb-penalty", name: "Penalty Kick Moment", category: "Football", src: "/templates/photos/topic-fb-penalty.jpg", orientation: "landscape" },
+  { id: "topic-fb-kickoff", name: "Match Kick-Off Center Circle", category: "Football", src: "/templates/photos/topic-fb-kickoff.jpg", orientation: "landscape" },
+  { id: "topic-fb-trophy", name: "Estadio Azteca Final", category: "Football", src: "/templates/photos/topic-fb-trophy.jpg", orientation: "landscape" },
+  { id: "topic-fb-training", name: "Stadio Olimpico Rome", category: "Football", src: "/templates/photos/topic-fb-training.jpg", orientation: "landscape" },
+  { id: "topic-fb-parc", name: "Parc des Princes Paris", category: "Football", src: "/templates/photos/topic-fb-parc.jpg", orientation: "landscape" },
+  { id: "topic-fb-signal", name: "Signal Iduna Park Dortmund", category: "Football", src: "/templates/photos/topic-fb-signal.jpg", orientation: "landscape" },
+
+  // Church, Cathedrals & Faith (7)
+  { id: "topic-ch-cathedral", name: "Notre-Dame Cathedral Paris", category: "Church", src: "/templates/photos/topic-ch-cathedral.jpg", orientation: "landscape" },
+  { id: "topic-ch-stained", name: "Cathedral Stained Glass Rose", category: "Church", src: "/templates/photos/topic-ch-stained.jpg", orientation: "portrait" },
+  { id: "topic-ch-organ", name: "Grand Sanctuary Pipe Organ", category: "Church", src: "/templates/photos/topic-ch-organ.jpg", orientation: "landscape" },
+  { id: "topic-ch-choir", name: "Gospel & Cathedral Choir", category: "Church", src: "/templates/photos/topic-ch-choir.jpg", orientation: "landscape" },
+  { id: "topic-ch-westminster", name: "Westminster Abbey Interior", category: "Church", src: "/templates/photos/topic-ch-westminster.jpg", orientation: "portrait" },
+  { id: "topic-ch-candles", name: "Candlelight Prayer Vigil", category: "Church", src: "/templates/photos/topic-ch-candles.jpg", orientation: "landscape" },
+  { id: "topic-ch-bible", name: "Open Scripture Study Book", category: "Church", src: "/templates/photos/topic-ch-bible.jpg", orientation: "landscape" },
+
+  // School, Campus & Education (5)
+  { id: "topic-sc-library", name: "University Historic Library", category: "School", src: "/templates/photos/topic-sc-library.jpg", orientation: "landscape" },
+  { id: "topic-sc-lecture", name: "University Lecture Hall", category: "School", src: "/templates/photos/topic-sc-lecture.jpg", orientation: "landscape" },
+  { id: "topic-sc-chalkboard", name: "Mathematics Blackboard Class", category: "School", src: "/templates/photos/topic-sc-chalkboard.jpg", orientation: "landscape" },
+  { id: "topic-sc-classroom", name: "Modern School Classroom", category: "School", src: "/templates/photos/topic-sc-classroom.jpg", orientation: "landscape" },
+  { id: "topic-cl-books", name: "Reading Room Book Stacks", category: "School", src: "/templates/photos/topic-cl-books.jpg", orientation: "landscape" },
+
+  // News, Parliament & Global Desks (5)
+  { id: "topic-nw-briefing", name: "White House Press Briefing", category: "News", src: "/templates/photos/topic-nw-briefing.jpg", orientation: "landscape" },
+  { id: "topic-nw-parliament", name: "UK Parliament Chamber", category: "News", src: "/templates/photos/topic-nw-parliament.jpg", orientation: "landscape" },
+  { id: "topic-nw-stock", name: "Stock Exchange Trading Floor", category: "News", src: "/templates/photos/topic-nw-stock.jpg", orientation: "portrait" },
+  { id: "topic-nw-ballot", name: "Election Polling Station", category: "News", src: "/templates/photos/topic-nw-ballot.jpg", orientation: "portrait" },
+  { id: "topic-nw-capetown-parl", name: "Houses of Parliament Cape Town", category: "News", src: "/templates/photos/topic-nw-capetown-parl.jpg", orientation: "landscape" },
+
+  // Business, Energy & Infrastructure (7)
+  { id: "topic-bz-port", name: "Container Shipping Terminal", category: "Business", src: "/templates/photos/topic-bz-port.jpg", orientation: "landscape" },
+  { id: "topic-bz-wind", name: "Offshore Wind Turbine Farm", category: "Business", src: "/templates/photos/topic-bz-wind.jpg", orientation: "landscape" },
+  { id: "topic-bz-solar", name: "Utility Solar Power Array", category: "Business", src: "/templates/photos/topic-bz-solar.jpg", orientation: "landscape" },
+  { id: "topic-bz-plane", name: "Commercial Jet Takeoff", category: "Business", src: "/templates/photos/topic-bz-plane.jpg", orientation: "landscape" },
+  { id: "topic-bz-office", name: "Glass Financial Tower", category: "Business", src: "/templates/photos/topic-bz-office.jpg", orientation: "landscape" },
+  { id: "topic-bz-bridge", name: "Golden Gate Bridge Span", category: "Business", src: "/templates/photos/topic-bz-bridge.jpg", orientation: "landscape" },
+  { id: "topic-bz-data", name: "Modern Cloud Data Center", category: "Business", src: "/templates/photos/topic-bz-data.jpg", orientation: "landscape" },
+
+  // Weather & Atmosphere (6)
+  { id: "topic-wx-lightning", name: "Thunderstorm Lightning Strike", category: "Weather", src: "/templates/photos/topic-wx-lightning.jpg", orientation: "landscape" },
+  { id: "topic-wx-aurora", name: "Northern Lights Aurora Sky", category: "Weather", src: "/templates/photos/topic-wx-aurora.jpg", orientation: "landscape" },
+  { id: "topic-wx-rainbow", name: "Double Rainbow Horizon", category: "Weather", src: "/templates/photos/topic-wx-rainbow.jpg", orientation: "landscape" },
+  { id: "topic-wx-lighthouse", name: "Coastal Storm Lighthouse", category: "Weather", src: "/templates/photos/topic-wx-lighthouse.jpg", orientation: "portrait" },
+  { id: "topic-wx-supercell", name: "Supercell Storm Clouds", category: "Weather", src: "/templates/photos/topic-wx-supercell.jpg", orientation: "landscape" },
+  { id: "topic-wx-snow", name: "Winter Snowfall Mountains", category: "Weather", src: "/templates/photos/topic-wx-snow.jpg", orientation: "landscape" },
+
+  // Health & Science (4)
+  { id: "topic-hl-hospital", name: "Modern Surgical Operating Room", category: "Health", src: "/templates/photos/topic-hl-hospital.jpg", orientation: "landscape" },
+  { id: "topic-hl-microscope", name: "Clinical Research Microscope", category: "Health", src: "/templates/photos/topic-hl-microscope.jpg", orientation: "portrait" },
+  { id: "topic-hl-dna", name: "Biomedical Research Lab", category: "Health", src: "/templates/photos/topic-hl-dna.jpg", orientation: "portrait" },
+  { id: "topic-hl-yoga", name: "Sunrise Wellness Practice", category: "Health", src: "/templates/photos/topic-hl-yoga.jpg", orientation: "landscape" },
+
+  // Music, Culture & Markets (4)
+  { id: "topic-ms-piano", name: "Concert Grand Piano Keys", category: "Music", src: "/templates/photos/topic-ms-piano.jpg", orientation: "portrait" },
+  { id: "topic-cl-museum", name: "Art Museum Exhibition Hall", category: "Events", src: "/templates/photos/topic-cl-museum.jpg", orientation: "landscape" },
+  { id: "topic-cl-theatre", name: "Historic Opera Theatre Hall", category: "Events", src: "/templates/photos/topic-cl-theatre.jpg", orientation: "landscape" },
+  { id: "topic-cl-market", name: "Night Lantern Street Market", category: "Social", src: "/templates/photos/topic-cl-market.jpg", orientation: "landscape" }
 ];

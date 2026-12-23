@@ -7,11 +7,26 @@ import {
 } from "./drix-fonts-textures";
 import { EXTRA_64_TEMPLATES } from "./template-catalog-100";
 import { EXTRA_100_TEMPLATES } from "./template-catalog-extra-100";
+import { EXTRA_TOPIC_TEMPLATES } from "./template-catalog-topics";
 import { REAL_WORLD_TEMPLATE_PHOTOS } from "./real-world-photos";
 
 export type LiveGraphicAnimation = "none" | "fade" | "slide-up" | "slide-left" | "zoom";
 export type LiveGraphicVariant = "lower-third" | "full-screen" | "scoreboard" | "podcast" | "church" | "countdown";
-export type LiveGraphicCategory = "Video" | "Church" | "News" | "Sports" | "Podcast" | "Corporate" | "Events" | "Social";
+export type LiveGraphicCategory =
+  | "Video"
+  | "Church"
+  | "Football"
+  | "School"
+  | "News"
+  | "Business"
+  | "Sports"
+  | "Podcast"
+  | "Weather"
+  | "Health"
+  | "Music"
+  | "Corporate"
+  | "Events"
+  | "Social";
 export type LiveGraphicStylePreset = "broadcast" | "editorial" | "glass" | "minimal" | "sport";
 export type LiveGraphicAspectRatio = "16:9" | "9:16" | "4:5" | "1:1";
 export type LiveGraphicPhotoFilter = "none" | "cinematic" | "warm" | "editorial-bw" | "vivid" | "moody";
@@ -225,7 +240,22 @@ export function getAspectDimensions(ratio?: LiveGraphicAspectRatio): { width: nu
 
 const animations = new Set<LiveGraphicAnimation>(["none", "fade", "slide-up", "slide-left", "zoom"]);
 const variants = new Set<LiveGraphicVariant>(["lower-third", "full-screen", "scoreboard", "podcast", "church", "countdown"]);
-const categories = new Set<LiveGraphicCategory>(["Video", "Church", "News", "Sports", "Podcast", "Corporate", "Events", "Social"]);
+const categories = new Set<LiveGraphicCategory>([
+  "Video",
+  "Church",
+  "Football",
+  "School",
+  "News",
+  "Business",
+  "Sports",
+  "Podcast",
+  "Weather",
+  "Health",
+  "Music",
+  "Corporate",
+  "Events",
+  "Social"
+]);
 const stylePresets = new Set<LiveGraphicStylePreset>(["broadcast", "editorial", "glass", "minimal", "sport"]);
 const aspectRatios = new Set<LiveGraphicAspectRatio>(["16:9", "9:16", "4:5", "1:1"]);
 const photoFilters = new Set<LiveGraphicPhotoFilter>(["none", "cinematic", "warm", "editorial-bw", "vivid", "moody"]);
@@ -1749,11 +1779,88 @@ const CORE_36_TEMPLATES: LiveGraphicTemplate[] = [
   }
 ];
 
-export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = [
+function inferTopicCategory(tpl: LiveGraphicTemplate): LiveGraphicCategory {
+  if (tpl.id.startsWith("tp-")) return tpl.category;
+  const text = `${tpl.id} ${tpl.name} ${tpl.title}`.toLowerCase();
+  if (tpl.category === "Sports" && /stadium|etihad|wembley|bernabeu|camp-nou|fnb|old-trafford|anfield|allianz|san-siro|maracana|football|matchday|derby|premier|cup final|kickoff/.test(text)) {
+    return "Football";
+  }
+  if (/news|breaking|markets|election|parliament|bulletin|briefing|press|correspondent|headline|investigative|debate/.test(text) && tpl.category === "News") {
+    return "News";
+  }
+  if (/weather|eclipse|alps|matterhorn|storm|radar|snow|aurora/.test(text) && (tpl.category === "News" || tpl.category === "Events" || tpl.category === "Video")) {
+    return "Weather";
+  }
+  if (/music|vinyl|orchestra|symphony|dj |festival|recital|violin|quartet|elbphilharmonie|glastonbury|console/.test(text) && (tpl.category === "Events" || tpl.category === "Social")) {
+    return "Music";
+  }
+  if (/summit|markets|earnings|investor|trade|finance|corporate|keynote|forum|strategy|economic/.test(text) && tpl.category === "Corporate") {
+    return "Business";
+  }
+  if (/school|university|academy|course|tutorial|masterclass|lesson|education|campus|workshop|study/.test(text) && (tpl.category === "Corporate" || tpl.category === "Events" || tpl.category === "Video")) {
+    return "School";
+  }
+  if (/meditation|breathwork|health|wellness|clinic|hospital|medical/.test(text) && (tpl.category === "Social" || tpl.category === "Corporate")) {
+    return "Health";
+  }
+  return tpl.category;
+}
+
+/**
+ * Guarantees two strict catalog invariants across all 250+ templates:
+ * 1. Each template owns AT MOST ONE picture (never both backgroundImageDataUrl & featureImageDataUrl).
+ * 2. ZERO repeated pictures across the entire LIVE_GRAPHIC_CATALOG (each real-world photo appears once).
+ * Priority order ensures the 46 new topic photos + 56 real-world photos + 10 studio photos all keep
+ * their exact best-matched hero template, while excess entries render cleanly as photo-free designs.
+ */
+function buildDeduplicatedCatalog(all: LiveGraphicTemplate[]): LiveGraphicTemplate[] {
+  const byPriority = [
+    ...all.filter(t => t.id.startsWith("tp-")),
+    ...all.filter(t => t.id.startsWith("x100-")),
+    ...all.filter(t => !t.id.startsWith("tp-") && !t.id.startsWith("x100-"))
+  ];
+  const claimedPhotos = new Set<string>();
+  const resolved = new Map<string, LiveGraphicTemplate>();
+
+  for (const raw of byPriority) {
+    const category = inferTopicCategory(raw);
+    const primaryBg = raw.backgroundImageDataUrl;
+    const primaryFeat = raw.featureImageDataUrl;
+    // Choose the single intended photo slot (feature frame wins for framed layouts; otherwise bg)
+    const candidate = primaryFeat || primaryBg;
+    if (candidate && !claimedPhotos.has(candidate)) {
+      claimedPhotos.add(candidate);
+      resolved.set(raw.id, {
+        ...raw,
+        category,
+        backgroundImageDataUrl: primaryFeat ? undefined : primaryBg,
+        featureImageDataUrl: primaryFeat ? primaryFeat : undefined
+      });
+    } else {
+      // Strip duplicate/excess photo so ZERO images repeat across the catalog
+      resolved.set(raw.id, {
+        ...raw,
+        category,
+        backgroundImageDataUrl: undefined,
+        featureImageDataUrl: undefined
+      });
+    }
+  }
+
+  // Keep featured topic + real-world templates up front alongside flagship news/core templates
+  return [
+    ...all.filter(t => t.category === "News").map(t => resolved.get(t.id)!),
+    ...all.filter(t => t.category !== "News" && t.id.startsWith("tp-")).map(t => resolved.get(t.id)!),
+    ...all.filter(t => t.category !== "News" && !t.id.startsWith("tp-")).map(t => resolved.get(t.id)!)
+  ];
+}
+
+export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = buildDeduplicatedCatalog([
   ...CORE_36_TEMPLATES,
   ...EXTRA_64_TEMPLATES,
-  ...EXTRA_100_TEMPLATES
-];
+  ...EXTRA_100_TEMPLATES,
+  ...EXTRA_TOPIC_TEMPLATES
+]);
 
 // ── IMAGE CACHE WITH LIVE REPAINT SUBSCRIPTION ─────────────────────────────
 const imageCache = new Map<string, HTMLImageElement>();
@@ -1877,6 +1984,36 @@ function drawLogo(ctx: CanvasRenderingContext2D, dataUrl: string, x: number, y: 
   }
 }
 
+function drawArchitecturalPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) {
+  ctx.save();
+  if (typeof ctx.createLinearGradient === "function") {
+    const grad = ctx.createLinearGradient(x, y, x + width, y + height);
+    grad.addColorStop(0, "rgba(255,255,255,0.08)");
+    grad.addColorStop(0.5, "rgba(255,255,255,0.02)");
+    grad.addColorStop(1, "rgba(0,0,0,0.28)");
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = "rgba(255,255,255,0.04)";
+  }
+  ctx.fillRect(x, y, width, height);
+  ctx.strokeStyle = "rgba(255,255,255,0.09)";
+  ctx.lineWidth = 1;
+  const step = Math.max(40, Math.round(Math.min(width, height) / 7));
+  for (let gx = x + step; gx < x + width; gx += step) {
+    ctx.beginPath();
+    ctx.moveTo(gx, y);
+    ctx.lineTo(gx, y + height);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawImageCoverInRect(
   ctx: CanvasRenderingContext2D,
   src: string,
@@ -1887,6 +2024,10 @@ function drawImageCoverInRect(
   filterStr = "none",
   focalY = 0.5
 ): boolean {
+  if (!src) {
+    drawArchitecturalPanel(ctx, x, y, width, height);
+    return false;
+  }
   const image = getCachedImage(src);
   if (!image) return false;
   const ratio = Math.max(width / image.naturalWidth, height / image.naturalHeight);
@@ -1912,6 +2053,7 @@ function drawCoverPhoto(
   tintColor: string,
   filterStr = "none"
 ) {
+  if (!src) return false;
   const drawn = drawImageCoverInRect(ctx, src, 0, 0, width, height, filterStr, 0.45);
   if (!drawn) return false;
   if (scrimOpacity > 0) {
@@ -2274,64 +2416,212 @@ export function drawLiveGraphicTemplate(
     return true;
   }
 
-  // ── 1. BROADCAST DESK LOWER THIRD (CNN / BBC / Sky News Pro) ───────────
+  // ── 1. PREMIUM INTERNATIONAL BROADCAST NEWS DESK (BBC / Reuters / Bloomberg / Field) ──
   if (archetype === "broadcast-desk") {
-    const cardX = 88;
-    const cardY = Math.max(520, Math.min(H - 280, template.titleY));
-    const cardW = Math.min(W - 176, 1340);
-    const cardH = 212;
-
-    drawGlassPlate(ctx, cardX, cardY, cardW, cardH, 10, template.background, 0.94);
-
-    drawSlantedBar(ctx, cardX - 4, cardY, 26, cardH, 10);
-    ctx.fillStyle = template.accent;
-    ctx.fill();
-    drawSlantedBar(ctx, cardX + 18, cardY + 22, 8, cardH - 44, 6);
-    ctx.fillStyle = hexToRgba(secondary, 0.85);
-    ctx.fill();
-
+    const preset = template.stylePreset ?? "broadcast";
+    const cardX = 76;
+    const cardW = Math.min(W - 152, preset === "minimal" ? 1120 : 1440);
+    const cardH = preset === "minimal" ? 148 : 196;
+    const cardY = Math.max(460, Math.min(H - (template.showTicker ? cardH + 74 : cardH + 56), template.titleY));
     const badge = (template.badgeText || "LIVE").toUpperCase().slice(0, 18);
-    drawSlantedBar(ctx, cardX + 36, cardY - 26, 214, 42, 12);
-    ctx.fillStyle = template.accent;
-    ctx.fill();
-    const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-    ctx.save();
-    ctx.globalAlpha *= pulse;
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(cardX + 64, cardY - 5, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `800 18px ${sansFont}`;
-    ctx.fillText(badge, cardX + 82, cardY - 4);
-
     const d = new Date(now);
     const clockStr = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
-    drawSlantedBar(ctx, cardX + 256, cardY - 26, 136, 42, 12);
-    ctx.fillStyle = "rgba(18,24,36,0.95)";
-    ctx.fill();
-    ctx.fillStyle = "#d4deec";
-    ctx.font = `700 17px ${monoFont}`;
-    ctx.textAlign = "center";
-    ctx.fillText(clockStr, cardX + 324, cardY - 4);
-    ctx.textAlign = "left";
+    const pulse = 0.45 + 0.55 * Math.sin(now / 260);
 
-    if (template.showEyebrow) {
+    if (preset === "minimal") {
+      // Reuters / Documentary Field Correspondent Strap — ultra-clean architectural lower-third
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 6);
+      ctx.fillStyle = hexToRgba(template.background, 0.9);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Precision vertical accent spine
       ctx.fillStyle = template.accent;
-      ctx.font = `700 22px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), cardW - 120), cardX + 52, cardY + 54);
-    }
-    ctx.fillStyle = template.foreground;
-    ctx.font = `800 ${(58 * template.titleScale) / 100}px ${fontFamily}`;
-    ctx.fillText(fittedText(ctx, template.title, cardW - 110), cardX + 52, cardY + 114);
+      ctx.fillRect(cardX, cardY, 6, cardH);
 
-    ctx.fillStyle = "rgba(255,255,255,0.09)";
-    ctx.fillRect(cardX + 52, cardY + 154, cardW - 96, 1.5);
-    if (template.showSubtitle) {
+      // Top micro pill + bureau
+      drawRoundedRect(ctx, cardX + 28, cardY + 20, Math.min(200, Math.max(122, badge.length * 12 + 44)), 28, 4);
+      ctx.fillStyle = hexToRgba(template.accent, 0.2);
+      ctx.fill();
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      ctx.fillStyle = template.accent;
+      ctx.beginPath();
+      ctx.arc(cardX + 44, cardY + 34, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `700 13px ${monoFont}`;
+      ctx.fillText(badge, cardX + 58, cardY + 34);
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.accent;
+        ctx.font = `600 17px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), cardW - 280), cardX + Math.min(242, Math.max(168, badge.length * 12 + 88)), cardY + 34);
+      }
+
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 ${Math.round((48 * template.titleScale) / 100)}px ${fontFamily}`;
+      ctx.fillText(fittedText(ctx, template.title, cardW - 180), cardX + 28, cardY + 84);
+
+      if (template.showSubtitle) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `400 22px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.subtitle, cardW - 180), cardX + 28, cardY + 124);
+      }
+
+      // Live bureau clock right-aligned
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(255,255,255,0.52)";
+      ctx.font = `600 15px ${monoFont}`;
+      ctx.fillText(clockStr, cardX + cardW - 24, cardY + 34);
+      ctx.textAlign = "left";
+    } else if (preset === "editorial") {
+      // Bloomberg / Financial Times Markets Desk — razor-sharp obsidian plate + index strip
+      const topBarH = 40;
+      ctx.fillStyle = hexToRgba(template.background, 0.95);
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+
+      // Top hairline rule + secondary accent segment
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      ctx.fillRect(cardX, cardY, cardW, topBarH);
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(cardX, cardY, 280, 3);
+      ctx.fillStyle = secondary;
+      ctx.fillRect(cardX + 280, cardY, cardW - 280, 2);
+
+      // Left badge block inside header strip
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(cardX, cardY + 3, 166, topBarH - 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 14px ${monoFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(badge, cardX + 83, cardY + 21);
+      ctx.textAlign = "left";
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = "#dce6f2";
+        ctx.font = `700 15px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), cardW - 420), cardX + 186, cardY + 21);
+      }
+
+      // Live tabular market clock + live dot right side of top strip
+      ctx.fillStyle = secondary;
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      ctx.beginPath();
+      ctx.arc(cardX + cardW - 134, cardY + 21, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#b8c8db";
+      ctx.font = `600 15px ${monoFont}`;
+      ctx.fillText(`CAT ${clockStr}`, cardX + cardW - 22, cardY + 21);
+      ctx.textAlign = "left";
+
+      // Main headline area
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 ${Math.round((56 * template.titleScale) / 100)}px ${fontFamily}`;
+      ctx.fillText(fittedText(ctx, template.title, cardW - 210), cardX + 30, cardY + 98);
+
+      // Thin divider + analyst credit
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(cardX + 30, cardY + 138, cardW - 60, 1);
+      if (template.showSubtitle) {
+        ctx.fillStyle = secondary;
+        ctx.fillRect(cardX + 30, cardY + 157, 10, 18);
+        ctx.fillStyle = template.muted;
+        ctx.font = `500 22px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.subtitle, cardW - 220), cardX + 52, cardY + 166);
+      }
+
+      // Right-edge desk stamp box
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.fillRect(cardX + cardW - 150, cardY + topBarH, 150, cardH - topBarH);
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(cardX + cardW - 150, cardY + topBarH, 1, cardH - topBarH);
+      ctx.textAlign = "center";
       ctx.fillStyle = template.muted;
-      ctx.font = `500 24px ${sansFont}`;
-      ctx.fillText(fittedText(ctx, template.subtitle, cardW - 120), cardX + 52, cardY + 182);
+      ctx.font = `600 12px ${monoFont}`;
+      ctx.fillText("LIVE DESK", cardX + cardW - 75, cardY + 90);
+      ctx.fillStyle = secondary;
+      ctx.font = `700 26px ${monoFont}`;
+      ctx.fillText("HD 24", cardX + cardW - 75, cardY + 124);
+      ctx.textAlign = "left";
+    } else {
+      // BBC World / Reuters / CNN International Architectural Breaking News Desk
+      const railW = 176;
+      const topH = 44;
+
+      // Crisp obsidian main plate with subtle frame stroke
+      ctx.fillStyle = "rgba(9, 11, 15, 0.96)";
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+      ctx.strokeStyle = "rgba(255,255,255,0.14)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+      // Full-height left crimson masthead block
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(cardX, cardY, railW, cardH);
+      ctx.fillStyle = "rgba(0,0,0,0.2)";
+      ctx.fillRect(cardX, cardY + cardH - 42, railW, 42);
+
+      // Pulsing LIVE dot inside masthead block
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cardX + 34, cardY + 46, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 18px ${monoFont}`;
+      ctx.fillText("LIVE", cardX + 50, cardY + 46);
+      ctx.font = `800 20px ${sansFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(fittedText(ctx, badge, railW - 22), cardX + railW / 2, cardY + 100);
+      ctx.font = `700 14px ${monoFont}`;
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.fillText(clockStr, cardX + railW / 2, cardY + cardH - 21);
+      ctx.textAlign = "left";
+
+      // Top metadata header band inside right content zone
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.fillRect(cardX + railW, cardY, cardW - railW, topH);
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(cardX + railW, cardY + topH, cardW - railW, 1);
+
+      if (template.showEyebrow) {
+        ctx.fillStyle = template.accent;
+        ctx.fillRect(cardX + railW + 24, cardY + 16, 4, 14);
+        ctx.fillStyle = "#f4f4f4";
+        ctx.font = `700 16px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), cardW - railW - 220), cardX + railW + 38, cardY + 23);
+      }
+
+      // Network edition tag top-right
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(255,255,255,0.58)";
+      ctx.font = `600 13px ${monoFont}`;
+      ctx.fillText(template.brandLabel.toUpperCase().slice(0, 18), cardX + cardW - 24, cardY + 23);
+      ctx.textAlign = "left";
+
+      // Crisp bold headline row
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 ${Math.round((58 * template.titleScale) / 100)}px ${fontFamily}`;
+      ctx.fillText(fittedText(ctx, template.title, cardW - railW - 60), cardX + railW + 28, cardY + 104);
+
+      // Subtle footer hairline + reporter/source strap
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      ctx.fillRect(cardX + railW + 28, cardY + 144, cardW - railW - 56, 1);
+      if (template.showSubtitle) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `500 22px ${sansFont}`;
+        ctx.fillText(fittedText(ctx, template.subtitle, cardW - railW - 60), cardX + railW + 28, cardY + 170);
+      }
     }
   }
 
@@ -2341,7 +2631,7 @@ export function drawLiveGraphicTemplate(
     ctx.fillStyle = template.background;
     ctx.fillRect(0, 0, W, H);
 
-    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/editorial-ceramic.jpg";
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
     if (isPortrait) {
       // Top 50% crisp editorial photo, bottom 50% luxury paper/editorial typography
       const photoH = Math.round(H * 0.5);
@@ -2485,7 +2775,7 @@ export function drawLiveGraphicTemplate(
   else if (archetype === "arch-poster") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
     const isPortrait = H > W;
-    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/worship-sanctuary.jpg";
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
 
     if (isPortrait) {
       // Classic luxury arched window centered on upper-middle canvas with serif masthead & footer
@@ -2629,7 +2919,7 @@ export function drawLiveGraphicTemplate(
       ctx.fillRect(0, 0, W, H);
     }
 
-    const portraitSrc = template.featureImageDataUrl || "/templates/photos/speaker-portrait.jpg";
+    const portraitSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
     const isSquare = Math.abs(W - H) < 80;
 
     if (isSquare) {
@@ -2809,7 +3099,7 @@ export function drawLiveGraphicTemplate(
     const photoY = 208;
     const photoW = W - photoX - 88;
     const photoH = H - 416;
-    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/creator-cinema.jpg";
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
     ctx.save();
     ctx.beginPath();
     ctx.rect(photoX, photoY, photoW, photoH);
@@ -2834,8 +3124,10 @@ export function drawLiveGraphicTemplate(
 
   // ── 6. VERTICAL 9:16 & 4:5 FULL-BLEED EDITORIAL STORY SPOTLIGHT ────────
   else if (archetype === "story-spotlight") {
-    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "/templates/photos/terracotta-arch.jpg";
-    drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 18, template.background, filterStr);
+    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "";
+    if (!drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 18, template.background, filterStr)) {
+      fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
+    }
 
     // Silky editorial bottom-up vignette so upper photography stays luminous & crisp
     if (typeof ctx.createLinearGradient === "function") {
@@ -2912,8 +3204,10 @@ export function drawLiveGraphicTemplate(
 
   // ── 7. CINEMA / NETFLIX / CONCERT DRAMATIC MOVIE POSTER ────────────────
   else if (archetype === "movie-poster") {
-    const photoSrc = template.backgroundImageDataUrl || "/templates/photos/concert-stage.jpg";
-    drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 30, template.background, filterStr);
+    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "";
+    if (!drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 30, template.background, filterStr)) {
+      fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
+    }
 
     if (typeof ctx.createLinearGradient === "function") {
       const topFade = ctx.createLinearGradient(0, 0, 0, H * 0.35);
@@ -3807,8 +4101,10 @@ export function drawLiveGraphicTemplate(
 
   // ── 21. VOGUE / GQ / TIME MAGAZINE MASTHEAD COVER ──────────────────────
   else if (archetype === "magazine-cover") {
-    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "/templates/photos/speaker-portrait.jpg";
-    drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 22, template.background, filterStr);
+    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "";
+    if (!drawCoverPhoto(ctx, photoSrc, W, H, template.backgroundScrimOpacity ?? 22, template.background, filterStr)) {
+      fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
+    }
 
     // Subtle top & bottom editorial readability wash
     if (typeof ctx.createLinearGradient === "function") {
@@ -3894,10 +4190,32 @@ export function drawLiveGraphicTemplate(
   // ── 22. DRIX MULTI-POLAROID / SCRAPBOOK COLLAGE ───────────────────────
   else if (archetype === "polaroid-collage") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
-    const p1 = template.featureImageDataUrl || "/templates/photos/editorial-ceramic.jpg";
-    const p2 = template.backgroundImageDataUrl && template.backgroundImageDataUrl !== p1
-      ? template.backgroundImageDataUrl
-      : "/templates/photos/terracotta-arch.jpg";
+    // Strictly ONE photo per poster: primary polaroid shows the single image; secondary overlapping card is a crisp editorial stamp note.
+    const singlePhoto = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
+
+    const drawNoteCard = (cx: number, cy: number, pw: number, ph: number, rotDeg: number, heading: string, caption: string) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((rotDeg * Math.PI) / 180);
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.fillRect(-pw / 2 + 12, -ph / 2 + 16, pw, ph);
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(-pw / 2 + 22, -ph / 2 + 22, pw - 44, ph - 102);
+      ctx.strokeStyle = "rgba(255,255,255,0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-pw / 2 + 22, -ph / 2 + 22, pw - 44, ph - 102);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 30px ${fontFamily}`;
+      const noteLines = wrapLines(ctx, heading.toUpperCase(), pw - 76, 3);
+      noteLines.forEach((l, i) => ctx.fillText(l, 0, -40 + i * 40));
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ctx.font = `600 19px ${monoFont}`;
+      ctx.fillText(fittedText(ctx, caption.toUpperCase(), pw - 52), 0, ph / 2 - 42);
+      ctx.restore();
+    };
 
     const drawPolaroid = (cx: number, cy: number, pw: number, ph: number, rotDeg: number, src: string, caption: string) => {
       ctx.save();
@@ -3915,7 +4233,6 @@ export function drawLiveGraphicTemplate(
       ctx.clip();
       drawImageCoverInRect(ctx, src, -pw / 2 + pad, -ph / 2 + pad, pw - pad * 2, imgH, filterStr, 0.35);
       ctx.restore();
-      // Subtle translucent masking tape across top center
       ctx.fillStyle = hexToRgba(template.accent, 0.42);
       ctx.fillRect(-52, -ph / 2 - 14, 104, 28);
       ctx.fillStyle = "#26211c";
@@ -3926,8 +4243,8 @@ export function drawLiveGraphicTemplate(
     };
 
     if (H > W) {
-      drawPolaroid(W * 0.36, H * 0.33, 470, 560, -6, p1, template.badgeText || "MOMENT 01");
-      drawPolaroid(W * 0.66, H * 0.44, 430, 510, 5, p2, template.brandLabel);
+      drawNoteCard(W * 0.66, H * 0.44, 410, 490, 5, template.eyebrow || template.brandLabel, template.brandLabel);
+      drawPolaroid(W * 0.36, H * 0.33, 470, 560, -6, singlePhoto, template.badgeText || "EDITION 01");
       ctx.textAlign = "center";
       if (template.showEyebrow) {
         ctx.fillStyle = template.accent;
@@ -3947,8 +4264,8 @@ export function drawLiveGraphicTemplate(
       }
       ctx.textAlign = "left";
     } else {
-      drawPolaroid(W * 0.65, H * 0.46, 460, 540, -5, p1, template.badgeText || "FRAME 01");
-      drawPolaroid(W * 0.82, H * 0.57, 410, 480, 6, p2, template.brandLabel);
+      drawNoteCard(W * 0.82, H * 0.57, 390, 460, 6, template.eyebrow || template.brandLabel, template.brandLabel);
+      drawPolaroid(W * 0.65, H * 0.46, 460, 540, -5, singlePhoto, template.badgeText || "FRAME 01");
       const lx = 104;
       if (template.badgeText?.trim()) {
         drawRoundedRect(ctx, lx, 168, 224, 42, 999);
@@ -3982,8 +4299,11 @@ export function drawLiveGraphicTemplate(
 
   // ── 23. SPOTIFY / DRIX BOLD DUOTONE COLOR-BLOCK ───────────────────────
   else if (archetype === "duotone-bold") {
-    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "/templates/photos/concert-stage.jpg";
-    drawCoverPhoto(ctx, photoSrc, W, H, 0, template.background, "grayscale(100%) contrast(128%)");
+    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "";
+    if (!drawCoverPhoto(ctx, photoSrc, W, H, 0, template.background, "grayscale(100%) contrast(128%)")) {
+      ctx.fillStyle = template.background;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Rich duotone diagonal multiply/wash
     if (typeof ctx.createLinearGradient === "function") {
@@ -4089,7 +4409,7 @@ export function drawLiveGraphicTemplate(
   else if (archetype === "diagonal-split") {
     ctx.fillStyle = template.background;
     ctx.fillRect(0, 0, W, H);
-    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/stadium-lights.jpg";
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
 
     ctx.save();
     ctx.beginPath();
@@ -4244,7 +4564,7 @@ export function drawLiveGraphicTemplate(
 
     // Tile 2 (Top Right): Framed Studio Photograph
     const rx = pad + leftW + gap;
-    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/creator-cinema.jpg";
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
     ctx.save();
     drawRoundedRect(ctx, rx, pad, rightW, topH, 28);
     ctx.clip();
@@ -4312,7 +4632,7 @@ export function drawLiveGraphicTemplate(
   else if (archetype === "circle-spotlight") {
     fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
     const isPortrait = H > W;
-    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "/templates/photos/speaker-portrait.jpg";
+    const photoSrc = template.featureImageDataUrl || template.backgroundImageDataUrl || "";
 
     const circleR = isPortrait ? Math.round(W * 0.31) : Math.round(H * 0.34);
     const cx = isPortrait ? W / 2 : W * 0.72;
@@ -4401,7 +4721,7 @@ export function drawLiveGraphicTemplate(
     ctx.fillStyle = "#08090c";
     ctx.fillRect(0, 0, W, H);
     const barH = 92;
-    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "/templates/photos/creator-cinema.jpg";
+    const photoSrc = template.backgroundImageDataUrl || template.featureImageDataUrl || "";
 
     ctx.save();
     ctx.beginPath();
@@ -4459,27 +4779,38 @@ export function drawLiveGraphicTemplate(
   // Render custom DRIX draggable layers on top
   drawCustomLayers(ctx, template, now);
 
-  // Scrolling News/Broadcast Ticker Bar
+  // Scrolling News/Broadcast Ticker Bar — crisp international newsroom style
   if (template.showTicker && template.tickerText.trim()) {
-    const tickerY = H - 46;
-    ctx.fillStyle = "rgba(7,11,17,0.96)";
-    ctx.fillRect(0, tickerY, W, 46);
+    const tickerH = 48;
+    const tickerY = H - tickerH;
+    ctx.fillStyle = "rgba(8,10,14,0.97)";
+    ctx.fillRect(0, tickerY, W, tickerH);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(0, tickerY, W, 1);
     ctx.fillStyle = template.accent;
-    ctx.fillRect(0, tickerY, 178, 46);
+    ctx.fillRect(0, tickerY, 206, tickerH);
+    const tPulse = 0.45 + 0.55 * Math.sin(now / 260);
+    ctx.save();
+    ctx.globalAlpha *= tPulse;
     ctx.fillStyle = "#ffffff";
-    ctx.font = `800 16px ${sansFont}`;
-    ctx.textAlign = "center";
-    ctx.fillText((template.badgeText || "UPDATES").toUpperCase().slice(0, 12), 89, tickerY + 23);
+    ctx.beginPath();
+    ctx.arc(24, tickerY + tickerH / 2, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 14px ${monoFont}`;
     ctx.textAlign = "left";
-    ctx.font = `600 18px ${sansFont}`;
-    const tickerText = template.tickerText.trim().slice(0, 260) + "   •   ";
+    ctx.fillText((template.badgeText || "UPDATES").toUpperCase().slice(0, 12), 38, tickerY + tickerH / 2);
+    ctx.font = `600 17px ${sansFont}`;
+    ctx.fillStyle = "#f4f4f4";
+    const tickerText = template.tickerText.trim().slice(0, 260) + "    |    ";
     const cycleWidth = Math.max(180, ctx.measureText(tickerText).width);
-    const tickerOffset = (now / 38) % cycleWidth;
+    const tickerOffset = (now / 40) % cycleWidth;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(186, tickerY, W - 186, 46);
+    ctx.rect(214, tickerY, W - 214, tickerH);
     ctx.clip();
-    for (let x = 194 - tickerOffset; x < W; x += cycleWidth) ctx.fillText(tickerText, x, tickerY + 23);
+    for (let x = 224 - tickerOffset; x < W; x += cycleWidth) ctx.fillText(tickerText, x, tickerY + tickerH / 2);
     ctx.restore();
   }
 

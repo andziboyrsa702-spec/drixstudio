@@ -101,9 +101,20 @@ test("curated live graphic catalog has 205 unique valid templates across all 30 
   assert.equal(uniqueIds.size, LIVE_GRAPHIC_CATALOG.length, "Every template in LIVE_GRAPHIC_CATALOG must have a unique id");
   const uniqueNames = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.name.toLowerCase()));
   assert.equal(uniqueNames.size, LIVE_GRAPHIC_CATALOG.length, "Every template in LIVE_GRAPHIC_CATALOG must have a unique name");
-  assert.ok(STUDIO_TEMPLATE_PHOTOS.length >= 66, "Expected 10 studio + 56 real-world Wikimedia Commons photos");
-  const uniquePhotos = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.backgroundImageDataUrl).filter(Boolean));
-  assert.ok(uniquePhotos.size >= 56, `Expected >= 56 distinct background photos, got ${uniquePhotos.size}`);
+  assert.ok(STUDIO_TEMPLATE_PHOTOS.length >= 112, "Expected 10 studio + 102 real-world Wikimedia Commons photos");
+  const uniqueCats = new Set(LIVE_GRAPHIC_CATALOG.map(t => t.category));
+  assert.ok(uniqueCats.size >= 12, `Expected >= 12 distinct topic categories, got ${uniqueCats.size}`);
+  // Strict zero-duplicate-photo & single-photo-per-poster invariants across the ENTIRE catalog
+  const seenPhotos = new Set<string>();
+  for (const tpl of LIVE_GRAPHIC_CATALOG) {
+    assert.ok(!(tpl.backgroundImageDataUrl && tpl.featureImageDataUrl), `Template ${tpl.id} must have at most ONE photo`);
+    const p = tpl.backgroundImageDataUrl || tpl.featureImageDataUrl;
+    if (p) {
+      assert.equal(seenPhotos.has(p), false, `Photo ${p} is repeated on template ${tpl.id}`);
+      seenPhotos.add(p);
+    }
+  }
+  assert.ok(seenPhotos.size >= 100, `Expected >= 100 unique photos assigned across catalog, got ${seenPhotos.size}`);
   assert.ok(TEMPLATE_FONT_FAMILIES.length >= 8);
   assert.ok(DRIX_FONTS.length >= 100);
   assert.equal(DRIX_TEXT_EFFECTS.length, 12);

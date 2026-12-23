@@ -109,16 +109,35 @@ const PHOTO_FILTERS: Array<{ value: LiveGraphicPhotoFilter; label: string }> = [
 
 const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
   "All",
+  "News",
+  "Football",
+  "Church",
+  "School",
+  "Business",
+  "Sports",
+  "Weather",
+  "Health",
+  "Music",
+  "Podcast",
   "Video",
   "Social",
-  "Podcast",
-  "Church",
-  "Sports",
-  "News",
   "Corporate",
   "Events",
   "Saved"
 ];
+
+const FEATURE_PHOTO_ARCHETYPES = new Set<LiveGraphicArchetype>([
+  "split-editorial",
+  "arch-poster",
+  "polaroid-collage",
+  "diagonal-split",
+  "kinetic-typography",
+  "glass-bento",
+  "circle-spotlight",
+  "podcast-studio",
+  "swiss-poster",
+  "podcast-cover"
+]);
 
 const ARCHETYPE_OPTIONS: Array<{ value: LiveGraphicArchetype; label: string }> = [
   { value: "split-editorial", label: "50-50 Split Editorial" },
@@ -371,6 +390,8 @@ export function GraphicsTemplateDesigner({
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
   const [snapGuideX, setSnapGuideX] = useState(false);
   const [snapGuideY, setSnapGuideY] = useState(false);
+  const [photoDropActive, setPhotoDropActive] = useState(false);
+  const [dropTargetLayerId, setDropTargetLayerId] = useState<string | null>(null);
   const [historyPast, setHistoryPast] = useState<LiveGraphicTemplate[]>([]);
   const [historyFuture, setHistoryFuture] = useState<LiveGraphicTemplate[]>([]);
   const [status, setStatus] = useState("Select a live template or drag elements directly on the 1920×1080 canvas.");
@@ -481,6 +502,67 @@ export function GraphicsTemplateDesigner({
       commitChange(current => ({ ...current, ...patch }));
     },
     [commitChange]
+  );
+
+  // Canva-style atomic single-photo replacement: removes the old photo so each poster always holds ONE picture.
+  const replacePosterPhoto = useCallback(
+    (src: string, label?: string, mode?: "auto" | "bg" | "feature") => {
+      commitChange(current => {
+        const useFeature =
+          mode === "feature"
+            ? true
+            : mode === "bg"
+              ? false
+              : current.featureImageDataUrl
+                ? true
+                : current.backgroundImageDataUrl
+                  ? false
+                  : Boolean(current.archetype && FEATURE_PHOTO_ARCHETYPES.has(current.archetype));
+        if (useFeature) {
+          return {
+            ...current,
+            featureImageDataUrl: src,
+            backgroundImageDataUrl: undefined
+          };
+        }
+        return {
+          ...current,
+          backgroundImageDataUrl: src,
+          featureImageDataUrl: undefined,
+          backgroundScrimOpacity: current.backgroundScrimOpacity ?? 38
+        };
+      });
+      setStatus(label ? `Replaced poster photo with ${label}.` : "Replaced poster photo.");
+    },
+    [commitChange]
+  );
+
+  const handleStageDropFile = useCallback(
+    (file: File | undefined, targetLayerId?: string) => {
+      if (!file) return;
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 2_000_000) {
+        setLogoError("Drop a PNG, JPG or WebP image under 2 MB.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const value = typeof reader.result === "string" ? reader.result : "";
+        if (!value) return;
+        setLogoError("");
+        if (targetLayerId) {
+          setDesign(curr => ({
+            ...curr,
+            customLayers: (curr.customLayers ?? []).map(l => (l.id === targetLayerId ? { ...l, imageSrc: value } : l))
+          }));
+          setStatus(`Replaced photo inside layer with ${file.name}.`);
+        } else {
+          replacePosterPhoto(value, file.name, "auto");
+        }
+      };
+      reader.onerror = () => setLogoError("Could not read that dropped image.");
+      reader.readAsDataURL(file);
+    },
+    [replacePosterPhoto]
   );
 
   const undo = useCallback(() => {
@@ -1130,11 +1212,9 @@ export function GraphicsTemplateDesigner({
       if (!value) return;
       setLogoError("");
       if (target === "bg") {
-        update({ backgroundImageDataUrl: value, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 42 });
-        setStatus("Applied custom background photograph.");
+        replacePosterPhoto(value, file.name, "bg");
       } else if (target === "feature") {
-        update({ featureImageDataUrl: value });
-        setStatus("Replaced template photo frame.");
+        replacePosterPhoto(value, file.name, "feature");
       } else if (target === "replace-layer" && selectedLayerId) {
         updateLayer(selectedLayerId, { imageSrc: value });
         setStatus("Updated photo inside selected layer.");
@@ -1198,9 +1278,8 @@ export function GraphicsTemplateDesigner({
     const reader = new FileReader();
     reader.onload = () => {
       const value = typeof reader.result === "string" ? reader.result : "";
-      update({ backgroundImageDataUrl: value, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 52 });
+      replacePosterPhoto(value, file.name, "bg");
       setLogoError("");
-      setStatus("Custom background photo applied to template.");
     };
     reader.onerror = () => setLogoError("Could not read that background image.");
     reader.readAsDataURL(file);
@@ -1461,33 +1540,33 @@ export function GraphicsTemplateDesigner({
                 <div>
                   <div className="text-[12px] font-semibold text-white">Studio Photos &amp; Grading</div>
                   <p className="mt-0.5 text-[10.5px] text-[#8690a0]">
-                    Swap background or editorial photo frames in 1 click, or drop any photo onto the canvas.
+                    Drag any photo straight onto the poster—or click a photo—to replace the existing image instantly.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5">
                   <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-2 text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b]">
                     <ImagePlus className="h-3.5 w-3.5" />
-                    <span>Upload BG</span>
+                    <span>Replace Photo</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
                       className="hidden"
                       onChange={e => {
-                        uploadCustomPhotoForTarget(e.target.files?.[0], "bg");
+                        handleStageDropFile(e.target.files?.[0]);
                         e.currentTarget.value = "";
                       }}
                     />
                   </label>
                   <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-2 text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b]">
                     <ImagePlus className="h-3.5 w-3.5" />
-                    <span>Upload Frame</span>
+                    <span>Add Layer</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
                       className="hidden"
                       onChange={e => {
-                        uploadCustomPhotoForTarget(e.target.files?.[0], "feature");
+                        uploadCustomPhotoForTarget(e.target.files?.[0], "layer");
                         e.currentTarget.value = "";
                       }}
                     />
@@ -1559,33 +1638,44 @@ export function GraphicsTemplateDesigner({
                   </label>
                 </div>
 
-                {/* Curated Studio Photography Grid */}
+                {/* Curated Studio Photography Grid (Draggable Canva-style Photo Replacement!) */}
                 <div className="grid grid-cols-2 gap-2">
                   {STUDIO_TEMPLATE_PHOTOS.map(photo => (
-                    <div key={photo.id} className="overflow-hidden rounded-md border border-[#2a303c] bg-[#171b22]">
-                      <div className="relative h-20 w-full overflow-hidden bg-[#0c0e13]">
+                    <div
+                      key={photo.id}
+                      draggable
+                      onDragStart={e => {
+                        e.dataTransfer.setData("application/x-drix-photo", JSON.stringify({ src: photo.src, name: photo.name }));
+                        e.dataTransfer.setData("text/plain", photo.src);
+                        e.dataTransfer.effectAllowed = "copy";
+                      }}
+                      className="group overflow-hidden rounded-md border border-[#2a303c] bg-[#171b22] transition hover:border-[#ed1c2b] cursor-grab active:cursor-grabbing"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => replacePosterPhoto(photo.src, photo.name, "auto")}
+                        title={`Click or drag to replace poster photo with ${photo.name}`}
+                        className="relative block h-20 w-full overflow-hidden bg-[#0c0e13] cursor-grab active:cursor-grabbing"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={photo.src} alt={photo.name} className="h-full w-full object-cover" />
-                      </div>
+                        <img src={photo.src} alt={photo.name} draggable={false} className="h-full w-full object-cover transition group-hover:scale-105" />
+                        <span className="absolute inset-x-0 bottom-0 bg-black/75 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-white opacity-0 transition group-hover:opacity-100">
+                          Replace Poster Photo
+                        </span>
+                      </button>
                       <div className="p-1.5">
                         <div className="truncate text-[9.5px] font-medium text-[#dce3ee]">{photo.name}</div>
                         <div className="mt-1 flex gap-1">
                           <button
                             type="button"
-                            onClick={() => {
-                              update({ backgroundImageDataUrl: photo.src, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 38 });
-                              setStatus(`Background photo: ${photo.name}`);
-                            }}
+                            onClick={() => replacePosterPhoto(photo.src, photo.name, "bg")}
                             className="flex-1 rounded bg-[#232a36] py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#333d4f] cursor-pointer"
                           >
                             BG
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              update({ featureImageDataUrl: photo.src });
-                              setStatus(`Editorial photo frame: ${photo.name}`);
-                            }}
+                            onClick={() => replacePosterPhoto(photo.src, photo.name, "feature")}
                             className="flex-1 rounded bg-[#232a36] py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#333d4f] cursor-pointer"
                           >
                             Frame
@@ -1594,7 +1684,7 @@ export function GraphicsTemplateDesigner({
                             type="button"
                             onClick={() => addElement("image", { imageSrc: photo.src, imageShape: "rounded", name: photo.name })}
                             className="rounded bg-[#c91522] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
-                            title="Add as draggable photo layer"
+                            title="Add as extra draggable photo layer"
                           >
                             +
                           </button>
@@ -1879,15 +1969,21 @@ export function GraphicsTemplateDesigner({
                       {cloudLogos.map(logo => (
                         <div
                           key={logo.id}
-                          className={`overflow-hidden rounded border p-1.5 text-left ${
+                          draggable
+                          onDragStart={e => {
+                            e.dataTransfer.setData("application/x-drix-photo", JSON.stringify({ src: logo.url, name: logo.name }));
+                            e.dataTransfer.setData("text/plain", logo.url);
+                            e.dataTransfer.effectAllowed = "copy";
+                          }}
+                          className={`overflow-hidden rounded border p-1.5 text-left cursor-grab active:cursor-grabbing ${
                             design.logoDataUrl === logo.url
                               ? "border-[#ed1c2b] bg-[#22191d]"
-                              : "border-[#2c3340] bg-[#171b22]"
+                              : "border-[#2c3340] bg-[#171b22] hover:border-[#ed1c2b]"
                           }`}
                         >
                           <div className="checkerboard flex h-12 items-center justify-center rounded p-1">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={logo.url} alt={logo.name} className="max-h-full max-w-full object-contain" />
+                            <img src={logo.url} alt={logo.name} draggable={false} className="max-h-full max-w-full object-contain" />
                           </div>
                           <div className="mt-1 truncate text-[9.5px] text-[#c5cedb]">{logo.name}</div>
                           <div className="mt-1 flex gap-1">
@@ -1903,13 +1999,10 @@ export function GraphicsTemplateDesigner({
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                update({ backgroundImageDataUrl: logo.url, backgroundScrimOpacity: design.backgroundScrimOpacity ?? 52 });
-                                setStatus(`Applied photo backdrop: ${logo.name}`);
-                              }}
+                              onClick={() => replacePosterPhoto(logo.url, logo.name, "auto")}
                               className="flex-1 rounded bg-[#1d232e] py-0.5 text-[9px] text-[#cfd7e3] hover:text-white cursor-pointer"
                             >
-                              BG
+                              Photo
                             </button>
                           </div>
                         </div>
@@ -2159,6 +2252,41 @@ export function GraphicsTemplateDesigner({
                     setSelectedLayerId(null);
                     setEditingLayerId(null);
                   }}
+                  onDragOver={e => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "copy";
+                    if (!photoDropActive) setPhotoDropActive(true);
+                  }}
+                  onDragLeave={e => {
+                    if (e.currentTarget === e.target) {
+                      setPhotoDropActive(false);
+                      setDropTargetLayerId(null);
+                    }
+                  }}
+                  onDrop={e => {
+                    e.preventDefault();
+                    setPhotoDropActive(false);
+                    setDropTargetLayerId(null);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file && file.type.startsWith("image/")) {
+                      handleStageDropFile(file);
+                      return;
+                    }
+                    const raw = e.dataTransfer.getData("application/x-drix-photo");
+                    if (raw) {
+                      try {
+                        const parsed = JSON.parse(raw) as { src?: string; name?: string };
+                        if (parsed.src) replacePosterPhoto(parsed.src, parsed.name, "auto");
+                      } catch {
+                        // ignore malformed payload
+                      }
+                      return;
+                    }
+                    const plain = e.dataTransfer.getData("text/plain");
+                    if (plain && (plain.startsWith("/templates/photos/") || plain.startsWith("data:image/"))) {
+                      replacePosterPhoto(plain, undefined, "auto");
+                    }
+                  }}
                   onDoubleClick={() => {
                     if (!design.freeformMode) unlockTemplateToLayers();
                   }}
@@ -2166,7 +2294,9 @@ export function GraphicsTemplateDesigner({
                     aspectRatio: `${stageDims.width} / ${stageDims.height}`,
                     width: `${canvasZoom}%`
                   }}
-                  className={`group relative m-auto shrink-0 overflow-visible rounded-[2px] border border-[#303034] bg-[#08080a] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none ${
+                  className={`group relative m-auto shrink-0 overflow-visible rounded-[2px] border bg-[#08080a] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none transition ${
+                    photoDropActive ? "border-[#ed1c2b] ring-4 ring-[#ed1c2b]/40" : "border-[#303034]"
+                  } ${
                     design.aspectRatio === "9:16"
                       ? "max-w-[440px]"
                       : design.aspectRatio === "4:5"
@@ -2176,16 +2306,53 @@ export function GraphicsTemplateDesigner({
                           : "min-w-[420px]"
                   }`}
                 >
-                  {!design.freeformMode && layers.length === 0 && (
-                    <button
-                      type="button"
-                      onPointerDown={e => e.stopPropagation()}
-                      onClick={unlockTemplateToLayers}
-                      className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 inline-flex items-center gap-1.5 rounded border border-white/25 bg-[#09090b]/90 px-3 py-1 font-mono text-[10px] text-[#f4f4f4] opacity-0 shadow-xl transition-opacity group-hover:opacity-100 hover:border-white cursor-pointer"
-                    >
-                      <Unlock className="h-3 w-3" /> Double-click or click here to unlock &amp; move every element
-                    </button>
+                  {photoDropActive && (
+                    <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[2px] bg-[#0a0a0c]/72 backdrop-blur-[2px]">
+                      <div className="flex flex-col items-center gap-1.5 rounded-lg border-2 border-dashed border-[#ed1c2b] bg-[#140b0d]/95 px-6 py-4 text-center shadow-2xl">
+                        <ImagePlus className="h-6 w-6 text-[#ed1c2b]" />
+                        <span className="text-[13px] font-semibold text-white">Drop photo to replace poster image</span>
+                        <span className="text-[10.5px] text-[#a3a3a3]">The previous photo will be removed automatically</span>
+                      </div>
+                    </div>
                   )}
+                  <div
+                    onPointerDown={e => e.stopPropagation()}
+                    className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-white/20 bg-[#09090b]/92 px-2 py-1 shadow-xl opacity-0 transition-opacity group-hover:opacity-100"
+                  >
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium text-white hover:bg-[#c91522]">
+                      <ImagePlus className="h-3 w-3" />
+                      <span>{design.backgroundImageDataUrl || design.featureImageDataUrl ? "Replace Photo" : "Add Photo"}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={e => {
+                          handleStageDropFile(e.target.files?.[0]);
+                          e.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                    {(design.backgroundImageDataUrl || design.featureImageDataUrl) && (
+                      <button
+                        type="button"
+                        onClick={() => update({ backgroundImageDataUrl: undefined, featureImageDataUrl: undefined })}
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#d4d4d4] hover:bg-[#2a1215] hover:text-[#ff9aa2] cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Remove Photo</span>
+                      </button>
+                    )}
+                    {!design.freeformMode && (
+                      <button
+                        type="button"
+                        onClick={unlockTemplateToLayers}
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#f4f4f4] hover:bg-[#26262a] cursor-pointer"
+                      >
+                        <Unlock className="h-3 w-3" />
+                        <span>Unlock &amp; Edit All</span>
+                      </button>
+                    )}
+                  </div>
                   <LiveGraphicCanvas
                     template={design}
                     animated
@@ -2232,6 +2399,39 @@ export function GraphicsTemplateDesigner({
                     setSelectedLayerId(layer.id);
                     setEditingLayerId(layer.id);
                   }}
+                  onDragOver={e => {
+                    if (layer.kind !== "image" || layer.locked) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDropTargetLayerId(layer.id);
+                  }}
+                  onDrop={e => {
+                    if (layer.kind !== "image" || layer.locked) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setPhotoDropActive(false);
+                    setDropTargetLayerId(null);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file && file.type.startsWith("image/")) {
+                      handleStageDropFile(file, layer.id);
+                      return;
+                    }
+                    const raw = e.dataTransfer.getData("application/x-drix-photo");
+                    if (raw) {
+                      try {
+                        const parsed = JSON.parse(raw) as { src?: string; name?: string };
+                        if (parsed.src) {
+                          commitChange(curr => ({
+                            ...curr,
+                            customLayers: (curr.customLayers ?? []).map(l => (l.id === layer.id ? { ...l, imageSrc: parsed.src } : l))
+                          }));
+                          setStatus(`Replaced photo in ${layer.name}.`);
+                        }
+                      } catch {
+                        // ignore
+                      }
+                    }
+                  }}
                   style={{
                     left: `${(layer.x / stageDims.width) * 100}%`,
                     top: `${(layer.y / stageDims.height) * 100}%`,
@@ -2239,9 +2439,11 @@ export function GraphicsTemplateDesigner({
                     height: `${(layer.height / stageDims.height) * 100}%`
                   }}
                   className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${
-                    isSelected
-                      ? "ring-2 ring-white bg-white/[0.04]"
-                      : "hover:ring-1 hover:ring-white/50"
+                    dropTargetLayerId === layer.id
+                      ? "ring-4 ring-[#ed1c2b] bg-[#ed1c2b]/15"
+                      : isSelected
+                        ? "ring-2 ring-white bg-white/[0.04]"
+                        : "hover:ring-1 hover:ring-white/50"
                   }`}
                 >
                   {isEditing && canInlineEdit && (

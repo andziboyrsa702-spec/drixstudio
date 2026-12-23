@@ -558,5 +558,465 @@
     "wikimediaTitle": "File:Pete_Rock_@_The_Brookyln_Bowl_in_2016.jpg",
     "license": "CC BY 2.0",
     "artist": "Steven Pisano"
+  },
+  {
+    "file": "topic-fb-corner.jpg",
+    "name": "Corner Kick Stadium Action",
+    "category": "Football",
+    "orientation": "portrait",
+    "bytes": 878969,
+    "wikimediaTitle": "File:Man_U_vs_Spurs_2006,_Jenas_taking_a_corner_kick.jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "Dan Flies"
+  },
+  {
+    "file": "topic-fb-goalkeeper.jpg",
+    "name": "Goalkeeper Diving Save",
+    "category": "Football",
+    "orientation": "landscape",
+    "bytes": 182859,
+    "wikimediaTitle": "File:Belgium_goalkeeper_Thibaut_Courtois_making_a_save_during_the_match_against_Brazil,_6_July_2018.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Эдгар Брещанов"
+  },
+  {
+    "file": "topic-fb-penalty.jpg",
+    "name": "Penalty Kick Moment",
+    "category": "Football",
+    "orientation": "landscape",
+    "bytes": 411479,
+    "wikimediaTitle": "File:FIFA_Women's_World_Cup_Canada_2015_-_Edmonton_(18821505113).jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "IQRemix from Canada"
+  },
+  {
+    "file": "topic-fb-kickoff.jpg",
+    "name": "Match Kick-Off Center Circle",
+    "category": "Football",
+    "orientation": "landscape",
+    "bytes": 302521,
+    "wikimediaTitle": "File:Milwaukee_vs._Marquette_men's_soccer_2022_12_(kick-off).jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Michael Barera"
+  },
+  {
+    "file": "topic-fb-trophy.jpg",
+    "name": "Champions Stadium Final",
+    "category": "Football",
+    "orientation": "landscape",
+    "bytes": 435299,
+    "wikimediaTitle": "File:Vista_aérea_del_Estadio_Azteca_-_2026_-_02.jpg",
+    "license": "CC BY 4.0",
+    "artist": "ProtoplasmaKid"
+  },
+  {
+    "file": "topic-fb-training.jpg",
+    "name": "Football Training Ground",
+    "category": "Football",
+    "orientation": "landscape",
+    "bytes": 374211,
+    "wikimediaTitle": "File:Stadio_Olimpico_2024.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Messapi, cropped by Blackcat"
+  },
+  {
+    "file": "topic-fb-parc.jpg",
+    "name": "Parc des Princes Paris",
+    "category": "Football",
+    "orientation": "landscape",
+    "bytes": 536235,
+    "wikimediaTitle": "File:Paris_Le_Parc_des_Princes.jpg",
+    "license": "Wikimedia Free License",
+    "artist": ""
+  },
+  {
+    "file": "topic-fb-signal.jpg",
+    "name": "Signal Iduna Park Dortmund",
+    "category": "Football",
+    "orientation": "landscape",
+    "bytes": 386135,
+    "wikimediaTitle": "File:Signal_iduna_park_stadium_dortmund_4.jpg",
+    "license": "CC BY-SA 3.0 de",
+    "artist": "Arne Müseler / www.arne-mueseler.com"
+  },
+  {
+    "file": "topic-ch-cathedral.jpg",
+    "name": "Notre-Dame Cathedral Paris",
+    "category": "Church",
+    "orientation": "landscape",
+    "bytes": 349463,
+    "wikimediaTitle": "File:Notre-Dame_de_Paris,_4_October_2017.jpg",
+    "license": "CC0",
+    "artist": "Ali Sabbagh"
+  },
+  {
+    "file": "topic-ch-stained.jpg",
+    "name": "Cathedral Stained Glass Rose",
+    "category": "Church",
+    "orientation": "portrait",
+    "bytes": 183627,
+    "wikimediaTitle": "File:Strassburg_Rose_exterior.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "User:Magadan, modified  TTaylor"
+  },
+  {
+    "file": "topic-ch-organ.jpg",
+    "name": "Grand Sanctuary Pipe Organ",
+    "category": "Church",
+    "orientation": "landscape",
+    "bytes": 383543,
+    "wikimediaTitle": "File:Neunkirchen_am_Brand_Kirche_Orgel-20210411-RM-155230.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Ermell"
+  },
+  {
+    "file": "topic-ch-choir.jpg",
+    "name": "Gospel & Cathedral Choir",
+    "category": "Church",
+    "orientation": "landscape",
+    "bytes": 327036,
+    "wikimediaTitle": "File:Engelbrektskyrkan_högmässa_Alla_själars_dag_2026_körframträdande.jpg",
+    "license": "CC0",
+    "artist": "Atleett"
+  },
+  {
+    "file": "topic-ch-westminster.jpg",
+    "name": "Westminster Abbey Interior",
+    "category": "Church",
+    "orientation": "portrait",
+    "bytes": 1293357,
+    "wikimediaTitle": "File:Westminster_Abbey,_Westminster.jpg",
+    "license": "CC BY 4.0",
+    "artist": "Antiquary"
+  },
+  {
+    "file": "topic-ch-candles.jpg",
+    "name": "Candlelight Prayer Vigil",
+    "category": "Church",
+    "orientation": "landscape",
+    "bytes": 139516,
+    "wikimediaTitle": "File:Grace_Cathedral_-_Votive_Rack.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Zarn02"
+  },
+  {
+    "file": "topic-ch-bible.jpg",
+    "name": "Open Scripture Study Book",
+    "category": "Church",
+    "orientation": "landscape",
+    "bytes": 279612,
+    "wikimediaTitle": "File:Gutenberg_Bible,_Lenox_Copy,_New_York_Public_Library,_2009._Pic_01.jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "NYC Wanderer (Kevin Eng)"
+  },
+  {
+    "file": "topic-sc-library.jpg",
+    "name": "University Historic Library",
+    "category": "School",
+    "orientation": "landscape",
+    "bytes": 475922,
+    "wikimediaTitle": "File:Long_Room_Interior,_Trinity_College_Dublin,_Ireland_-_Diliff.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Diliff"
+  },
+  {
+    "file": "topic-sc-lecture.jpg",
+    "name": "University Lecture Hall",
+    "category": "School",
+    "orientation": "landscape",
+    "bytes": 871502,
+    "wikimediaTitle": "File:5th_Floor_Lecture_Hall.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Xbxg32000"
+  },
+  {
+    "file": "topic-sc-chalkboard.jpg",
+    "name": "Mathematics Blackboard Class",
+    "category": "School",
+    "orientation": "landscape",
+    "bytes": 306322,
+    "wikimediaTitle": "File:Homer_E_Newell_NASA.jpg",
+    "license": "Public domain",
+    "artist": "Unknown authorUnknown author"
+  },
+  {
+    "file": "topic-sc-classroom.jpg",
+    "name": "Modern School Classroom",
+    "category": "School",
+    "orientation": "landscape",
+    "bytes": 308004,
+    "wikimediaTitle": "File:Elementary_classroom_in_Alaska.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Liz"
+  },
+  {
+    "file": "topic-nw-briefing.jpg",
+    "name": "White House Press Briefing",
+    "category": "News",
+    "orientation": "landscape",
+    "bytes": 216841,
+    "wikimediaTitle": "File:Press_Secretary_Katie_Zacharia_holds_first_press_briefing_in_the_James_S_Brady_Press_Briefing_Room,_October_13,_2026_(P20261013AH-0778).jpg",
+    "license": "Public domain",
+    "artist": "The White House"
+  },
+  {
+    "file": "topic-nw-parliament.jpg",
+    "name": "UK Parliament Chamber",
+    "category": "News",
+    "orientation": "landscape",
+    "bytes": 358527,
+    "wikimediaTitle": "File:Palace_of_Westminster_as_seen_from_Westminster_Bridge.jpg",
+    "license": "CC0",
+    "artist": "ThatsTheBoss"
+  },
+  {
+    "file": "topic-nw-stock.jpg",
+    "name": "Stock Exchange Trading Floor",
+    "category": "News",
+    "orientation": "portrait",
+    "bytes": 838953,
+    "wikimediaTitle": "File:New_York_Stock_Exchange_Facade_2015.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Jeffrey Zeldman from Manhattan, USA"
+  },
+  {
+    "file": "topic-nw-ballot.jpg",
+    "name": "Election Polling Station",
+    "category": "News",
+    "orientation": "portrait",
+    "bytes": 218662,
+    "wikimediaTitle": "File:PollingStation_UK_2005.jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": ""
+  },
+  {
+    "file": "topic-nw-capetown-parl.jpg",
+    "name": "Houses of Parliament Cape Town",
+    "category": "News",
+    "orientation": "landscape",
+    "bytes": 442758,
+    "wikimediaTitle": "File:Houses_of_Parliament_(Cape_Town).jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "PhilippN"
+  },
+  {
+    "file": "topic-bz-port.jpg",
+    "name": "Container Shipping Terminal",
+    "category": "Business",
+    "orientation": "landscape",
+    "bytes": 250570,
+    "wikimediaTitle": "File:MAERSK_MC_KINNEY_MÖLLER_&_MARSEILLE_MAERSK_(48694054418).jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "kees torn"
+  },
+  {
+    "file": "topic-bz-wind.jpg",
+    "name": "Offshore Wind Turbine Farm",
+    "category": "Business",
+    "orientation": "landscape",
+    "bytes": 211204,
+    "wikimediaTitle": "File:Wind_turbines_in_southern_California_2016.jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "Erik Wilde from Berkeley, CA, USA"
+  },
+  {
+    "file": "topic-bz-solar.jpg",
+    "name": "Utility Solar Power Array",
+    "category": "Business",
+    "orientation": "landscape",
+    "bytes": 157005,
+    "wikimediaTitle": "File:Solarpark_Jännersdorf.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Parabel GmbH"
+  },
+  {
+    "file": "topic-bz-plane.jpg",
+    "name": "Commercial Jet Takeoff",
+    "category": "Business",
+    "orientation": "landscape",
+    "bytes": 81414,
+    "wikimediaTitle": "File:EGLF_-_Airbus_A350-941_-_F-WZNW.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Steve Lynes"
+  },
+  {
+    "file": "topic-bz-office.jpg",
+    "name": "Glass Financial Tower",
+    "category": "Business",
+    "orientation": "landscape",
+    "bytes": 331311,
+    "wikimediaTitle": "File:Canary_Wharf_from_entrance_to_Limehouse_Basin_-_2022-04-03.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "The wub"
+  },
+  {
+    "file": "topic-bz-bridge.jpg",
+    "name": "Golden Gate Bridge Span",
+    "category": "Business",
+    "orientation": "landscape",
+    "bytes": 252184,
+    "wikimediaTitle": "File:Golden_Gate_Bridge_as_seen_from_Battery_East.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Frank Schulenburg"
+  },
+  {
+    "file": "topic-bz-data.jpg",
+    "name": "Modern Cloud Data Center",
+    "category": "Business",
+    "orientation": "landscape",
+    "bytes": 143390,
+    "wikimediaTitle": "File:Utah_Data_Center_Panorama_(cropped).jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Swilsonmc"
+  },
+  {
+    "file": "topic-wx-lightning.jpg",
+    "name": "Thunderstorm Lightning Strike",
+    "category": "Weather",
+    "orientation": "landscape",
+    "bytes": 145130,
+    "wikimediaTitle": "File:Port_and_lighthouse_overnight_storm_with_lightning_in_Port-la-Nouvelle.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Maxime Raynal from France"
+  },
+  {
+    "file": "topic-wx-aurora.jpg",
+    "name": "Northern Lights Aurora Sky",
+    "category": "Weather",
+    "orientation": "landscape",
+    "bytes": 155790,
+    "wikimediaTitle": "File:Aurora_borealis_over_Eielson_Air_Force_Base,_Alaska.jpg",
+    "license": "Public domain",
+    "artist": "United States Air Force photo by Senior Airman Joshua Strang"
+  },
+  {
+    "file": "topic-wx-rainbow.jpg",
+    "name": "Double Rainbow Horizon",
+    "category": "Weather",
+    "orientation": "landscape",
+    "bytes": 342472,
+    "wikimediaTitle": "File:Double-alaskan-rainbow.jpg",
+    "license": "CC BY-SA 2.5",
+    "artist": "Eric Rolph at English Wikipedia"
+  },
+  {
+    "file": "topic-wx-lighthouse.jpg",
+    "name": "Coastal Storm Lighthouse",
+    "category": "Weather",
+    "orientation": "portrait",
+    "bytes": 433373,
+    "wikimediaTitle": "File:Aerial_photograph_60D_2012_05_13_8760_DxO_retusche.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Walter Rademacher, derivative work Lämpel"
+  },
+  {
+    "file": "topic-wx-supercell.jpg",
+    "name": "Supercell Storm Clouds",
+    "category": "Weather",
+    "orientation": "landscape",
+    "bytes": 86659,
+    "wikimediaTitle": "File:Low_Precipitation_Supercell_Thunderstorm.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Stefan Klein"
+  },
+  {
+    "file": "topic-wx-snow.jpg",
+    "name": "Winter Snowfall Mountains",
+    "category": "Weather",
+    "orientation": "landscape",
+    "bytes": 350023,
+    "wikimediaTitle": "File:Mont_Blanc_Aiguille.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Hseugut"
+  },
+  {
+    "file": "topic-hl-hospital.jpg",
+    "name": "Modern Surgical Operating Room",
+    "category": "Health",
+    "orientation": "landscape",
+    "bytes": 301428,
+    "wikimediaTitle": "File:Thailand_Nonthaburi_ศูนย์การแพทย์ปัญญานันทภิกขุ_ชลประทาน_(ธันวาคม_2022)_operating_room.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Chainwit."
+  },
+  {
+    "file": "topic-hl-microscope.jpg",
+    "name": "Clinical Research Microscope",
+    "category": "Health",
+    "orientation": "portrait",
+    "bytes": 207774,
+    "wikimediaTitle": "File:Ukrainian_microscope_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Ann 2000"
+  },
+  {
+    "file": "topic-hl-dna.jpg",
+    "name": "Biomedical Research Lab",
+    "category": "Health",
+    "orientation": "portrait",
+    "bytes": 490756,
+    "wikimediaTitle": "File:Faculty_of_Food_Engineering_and_Biotechnology_4.jpg",
+    "license": "CC BY 4.0",
+    "artist": "Ibrahim Khairov"
+  },
+  {
+    "file": "topic-hl-yoga.jpg",
+    "name": "Sunrise Wellness Practice",
+    "category": "Health",
+    "orientation": "landscape",
+    "bytes": 132699,
+    "wikimediaTitle": "File:Shiva_Bangalore.jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "Kalyan Kumar"
+  },
+  {
+    "file": "topic-ms-piano.jpg",
+    "name": "Concert Grand Piano Keys",
+    "category": "Music",
+    "orientation": "portrait",
+    "bytes": 439786,
+    "wikimediaTitle": "File:Steinway_Vienna_002.JPG",
+    "license": "CC BY-SA 3.0",
+    "artist": "Gryffindor"
+  },
+  {
+    "file": "topic-cl-museum.jpg",
+    "name": "Art Museum Exhibition Hall",
+    "category": "Events",
+    "orientation": "landscape",
+    "bytes": 329930,
+    "wikimediaTitle": "File:British_Museum_from_NE_2.JPG",
+    "license": "CC BY-SA 3.0",
+    "artist": "Ham"
+  },
+  {
+    "file": "topic-cl-theatre.jpg",
+    "name": "Historic Opera Theatre Hall",
+    "category": "Events",
+    "orientation": "landscape",
+    "bytes": 330502,
+    "wikimediaTitle": "File:Exterior_Teatro_Alla_Scala_high_quality_01.jpg",
+    "license": "CC BY 2.0",
+    "artist": "John Picken"
+  },
+  {
+    "file": "topic-cl-books.jpg",
+    "name": "Reading Room Book Stacks",
+    "category": "School",
+    "orientation": "landscape",
+    "bytes": 430208,
+    "wikimediaTitle": "File:LOC_Main_Reading_Room_Highsmith.jpg",
+    "license": "Public domain",
+    "artist": "Carol M. Highsmith"
+  },
+  {
+    "file": "topic-cl-market.jpg",
+    "name": "Night Lantern Street Market",
+    "category": "Social",
+    "orientation": "landscape",
+    "bytes": 488235,
+    "wikimediaTitle": "File:Myeongdong_night_market_seoul_4.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Sgroey"
   }
 ]
