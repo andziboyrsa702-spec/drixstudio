@@ -1,7 +1,8 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export async function requireStudioUser() {
+export const requireStudioUser = cache(async function requireStudioUser() {
   const supabase = await createClient();
   const {
     data: { user }
@@ -28,4 +29,4 @@ export async function requireStudioUser() {
       user.email?.split("@")[0] ||
       "Producer"
   };
-}
+});

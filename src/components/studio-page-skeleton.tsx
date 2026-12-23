@@ -1,21 +1,31 @@
-export function StudioPageSkeleton({ cards = 6 }: { cards?: number }) {
+export function StudioPageSkeleton({
+  label = "Loading workspace",
+  detail,
+}: {
+  cards?: number;
+  label?: string;
+  detail?: string;
+}) {
   return (
-    <div className="min-h-screen bg-[#000000] p-4 text-[#f4f4f4] sm:p-5 lg:pl-[248px]">
-      <div className="mx-auto max-w-[1480px] animate-pulse space-y-3">
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-4 py-3">
-          <div className="space-y-1.5">
-            <div className="h-4 w-44 rounded bg-[#1a1a1a]" />
-            <div className="h-3 w-64 rounded bg-[#141414]" />
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-24 rounded bg-[#1a1a1a]" />
-            <div className="h-8 w-28 rounded bg-[#2a1214]" />
-          </div>
+    <div
+      className="relative flex min-h-screen items-center justify-center bg-[#000000] text-[#f4f4f4] lg:pl-[248px]"
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+    >
+      {/* Razor-thin top progress rail */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] overflow-hidden bg-[#1a1a1c]">
+        <div className="drix-progress-rail h-full w-1/3 bg-[#ed1c2b]" />
+      </div>
+
+      {/* Minimal obsidian status indicator — zero pulsing shadow boxes */}
+      <div className="flex flex-col items-center gap-3 px-6 text-center">
+        <div className="relative flex h-9 w-9 items-center justify-center rounded-md border border-[#242426] bg-[#0e0e0f]">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#ed1c2b]" />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: cards }, (_, idx) => (
-            <div key={idx} className="h-44 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e]" />
-          ))}
+        <div className="space-y-1">
+          <p className="text-[13.5px] font-medium tracking-[-0.01em] text-[#f4f4f4]">{label}</p>
+          {detail && <p className="text-[11.5px] text-[#7e7e7e]">{detail}</p>}
         </div>
       </div>
     </div>

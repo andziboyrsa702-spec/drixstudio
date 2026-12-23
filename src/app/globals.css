@@ -741,3 +741,13 @@ img, video, canvas, svg { max-width: 100%; }
 :where(.studio-panel, .studio-card, .studio-well) { min-width: 0; }
 @media (hover: hover) and (pointer: fine) { :where(button, a) { touch-action: manipulation; } }
 @media (prefers-reduced-motion: no-preference) { :where(a, button) { transition-duration: 100ms; } }
+
+/* Sleek 2px top progress rail for instant studio section transitions */
+@keyframes drix-progress-rail {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(60%); }
+  100% { transform: translateX(220%); }
+}
+.drix-progress-rail {
+  animation: drix-progress-rail 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

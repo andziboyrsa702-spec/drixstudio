@@ -2,6 +2,7 @@
   "name": "drix-studio-desktop",
   "version": "1.3.0",
   "description": "DRIX STUDIO Desktop — Professional Video Editing, Audio Engineering & Live Broadcast Suite",
+  "author": "DrixelLabs INC.",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -29,6 +30,7 @@
   "build": {
     "appId": "com.drixstudio.desktop",
     "productName": "DRIX STUDIO",
+    "copyright": "Copyright © 2026 DrixelLabs INC.",
     "directories": {
       "output": "dist"
     },
@@ -47,6 +49,10 @@
       "icon.ico"
     ],
     "win": {
+      "publisherName": [
+        "DrixelLabs INC."
+      ],
+      "legalTrademarks": "DrixelLabs INC.",
       "target": [
         {
           "target": "portable",

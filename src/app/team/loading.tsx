@@ -1,2 +1,2 @@
 import { StudioPageSkeleton } from "@/components/studio-page-skeleton";
-export default function Loading() { return <StudioPageSkeleton cards={4} />; }
+export default function Loading() { return <StudioPageSkeleton label="Opening Team Workspace" detail="Loading members, roles and review items" />; }
