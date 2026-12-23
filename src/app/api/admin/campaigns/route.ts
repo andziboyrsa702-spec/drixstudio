@@ -82,18 +82,29 @@ async function enqueueAndDeliverCampaignNotifications(
     .limit(500);
 
   for (const row of pending ?? []) {
-    const { error: insErr } = await admin.from("user_notifications").insert({
-      user_id: row.recipient_user_id,
-      kind: "system",
-      title: row.title,
-      body: row.body,
-      href: row.href || "/billing",
-    });
+    const { error: insErr } = await admin.from("user_notifications").upsert(
+      {
+        user_id: row.recipient_user_id,
+        campaign_id: campaign.id,
+        notification_type: notifType,
+        event_type: notifType,
+        title: row.title,
+        body: row.body,
+        href: row.href || "/billing",
+        idempotency_key: buildNotificationIdempotencyKey(campaign.id, row.recipient_user_id, "campaign_offer"),
+      },
+      { onConflict: "user_id,idempotency_key", ignoreDuplicates: true }
+    );
     if (!insErr) {
       delivered++;
       await admin
         .from("notification_outbox")
         .update({ status: "delivered", delivered_at: nowIso, last_error: null })
+        .eq("id", row.id);
+    } else {
+      await admin
+        .from("notification_outbox")
+        .update({ status: "failed", last_error: insErr.message.slice(0, 300) })
         .eq("id", row.id);
     }
   }
@@ -244,8 +255,8 @@ export async function PATCH(request: Request) {
     delivered = res.delivered;
   }
 
-  // Immediately end active trials & notify affected users when an admin ends or cancels a campaign
-  if (nextStatus === "completed" || nextStatus === "cancelled") {
+  // Immediately end active trials & notify affected users when an admin pauses, ends, or cancels a campaign
+  if (nextStatus === "completed" || nextStatus === "cancelled" || nextStatus === "paused") {
     const nowIso = new Date().toISOString();
     const { data: activeTrials } = await admin
       .from("trial_activations")
@@ -253,7 +264,7 @@ export async function PATCH(request: Request) {
       .eq("campaign_id", id)
       .eq("status", "active");
 
-    if (activeTrials && activeTrials.length > 0) {
+    if (activeTrials && activeTrials.length > 0 && (nextStatus === "completed" || nextStatus === "cancelled")) {
       const trialIds = activeTrials.map(t => t.id);
       const { error: revokeErr } = await admin
         .from("trial_activations")
@@ -262,14 +273,22 @@ export async function PATCH(request: Request) {
 
       if (!revokeErr) {
         endedTrials = activeTrials.length;
-        const notifRows = activeTrials.map(t => ({
-          user_id: t.user_id,
-          kind: "system",
-          title: `Your ${String(t.plan_tier).charAt(0).toUpperCase() + String(t.plan_tier).slice(1)} trial has ended`,
-          body: "Your account has returned to the Starter plan. No automatic charge occurred. Upgrade anytime under Billing.",
-          href: "/billing",
-        }));
-        await admin.from("user_notifications").insert(notifRows);
+        for (const t of activeTrials) {
+          const tierLabel = String(t.plan_tier).charAt(0).toUpperCase() + String(t.plan_tier).slice(1);
+          await admin.from("user_notifications").upsert(
+            {
+              user_id: t.user_id,
+              campaign_id: id,
+              notification_type: "billing",
+              event_type: "trial_ended",
+              title: `Your ${tierLabel} trial has ended`,
+              body: "Your account has returned to the Starter plan. No automatic charge occurred. Upgrade anytime under Billing.",
+              href: "/billing",
+              idempotency_key: `trial_revoked:${t.id}`,
+            },
+            { onConflict: "user_id,idempotency_key", ignoreDuplicates: true }
+          );
+        }
       }
     }
   }

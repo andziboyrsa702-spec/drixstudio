@@ -1,7 +1,7 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { resolvePlanTierWithTrial } from "@/lib/entitlement-access";
-import { isTrialCurrentlyActive } from "@/lib/trial-engine";
+import { isTrialAndCampaignActive } from "@/lib/trial-engine";
 import { LiveStudioClient } from "./live-studio-client";
 
 export default async function LiveStudioPage() {
@@ -20,13 +20,13 @@ export default async function LiveStudioPage() {
       .maybeSingle(),
     supabase
       .from("trial_activations")
-      .select("plan_tier, status, expires_at")
+      .select("plan_tier, status, expires_at, campaign_id, platform_campaigns(status)")
       .eq("user_id", user.id),
   ]);
 
   let planTier: "starter" | "creator" | "professional" | "studio" = "starter";
   try {
-    const activeTrial = (trialRes.data ?? []).find(t => isTrialCurrentlyActive(t)) ?? null;
+    const activeTrial = (trialRes.data ?? []).find(t => isTrialAndCampaignActive(t)) ?? null;
     planTier = resolvePlanTierWithTrial(subRes.error ? null : subRes.data, activeTrial);
   } catch {
     planTier = "starter";

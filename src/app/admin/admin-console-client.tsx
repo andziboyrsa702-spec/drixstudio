@@ -281,15 +281,37 @@ export function AdminConsoleClient({
   }
 
   async function runTrialExpirySweep() {
-    setBusy(true); setStatusMsg("");
+    setBusy(true); setStatusMsg(""); setErrorMsg("");
     try {
       const res = await fetch("/api/admin/trials/expire", { method: "POST" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Sweep failed.");
-      setStatusMsg(`Trial expiry sweep complete: ${json.expired} trial(s) expired.`);
+      setStatusMsg(
+        `Trial cleanup complete: ${json.expired ?? 0} expired, ${json.revokedOrphaned ?? 0} stuck ended-campaign trial(s) revoked & notified.`
+      );
+      void loadUsers(userQuery);
       void loadOverview();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Sweep failed.");
+    } finally { setBusy(false); }
+  }
+
+  async function revokeUserTrial(userId: string, displayName: string) {
+    if (!window.confirm(`End the active trial for "${displayName}" immediately and return them to Starter?`)) return;
+    setBusy(true); setStatusMsg(""); setErrorMsg("");
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, action: "revoke_trial", reason: "Ended by platform administrator" }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not end trial.");
+      setStatusMsg(`Ended ${json.revokedCount ?? 0} active trial(s) for ${displayName} & notified user.`);
+      void loadUsers(userQuery);
+      void loadOverview();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not end trial.");
     } finally { setBusy(false); }
   }
 
@@ -453,6 +475,17 @@ export function AdminConsoleClient({
               </form>
 
               <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1d] bg-[#121213] px-4 py-2.5 text-[11.5px]">
+                  <span className="text-[#a3a3a3]">Sync &amp; revoke any trials left active on ended or expired campaigns.</span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void runTrialExpirySweep()}
+                    className="h-7 rounded border border-[#5a2226] bg-[#1a0d0f] px-3 text-[11px] font-medium text-[#f2a2a4] hover:border-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                  >
+                    End Stuck &amp; Expired Trials
+                  </button>
+                </div>
                 {(data?.campaigns ?? []).map(c => (
                   <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[12px]">
                     <div>
@@ -488,7 +521,17 @@ export function AdminConsoleClient({
           {/* 5. USERS */}
           {section === "users" && (
             <section className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
-              <input value={userQuery} onChange={e => setUserQuery(e.target.value)} placeholder="Search display name, plan or user ID…" className={fieldCls} />
+              <div className="flex flex-wrap items-center gap-2">
+                <input value={userQuery} onChange={e => setUserQuery(e.target.value)} placeholder="Search display name, plan or user ID…" className={`${fieldCls} flex-1`} />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void runTrialExpirySweep()}
+                  className="h-9 shrink-0 rounded border border-[#5a2226] bg-[#1a0d0f] px-3 text-[11.5px] font-medium text-[#f2a2a4] hover:border-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                >
+                  End Stuck Trials
+                </button>
+              </div>
               <div className="divide-y divide-[#1d1d1d] rounded border border-[#1d1d1d]">
                 {users.map(u => (
                   <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[12px]">
@@ -496,11 +539,23 @@ export function AdminConsoleClient({
                       <div className="font-medium text-white">{u.displayName} <span className="ml-2 font-mono text-[10px] uppercase text-[#a3a3a3]">{u.planTier}</span></div>
                       <div className="font-mono text-[10px] text-[#737373]">{u.id} · {u.accountStatus}{u.activeTrial ? ` · Active trial (${u.activeTrial.plan_tier})` : ""}</div>
                     </div>
-                    {u.accountStatus === "active" ? (
-                      <button type="button" onClick={() => void toggleUserStatus(u.id, "suspend")} className="rounded border border-[#5a2226] px-2.5 py-1 text-[11px] text-[#f2a2a4] cursor-pointer">Suspend</button>
-                    ) : (
-                      <button type="button" onClick={() => void toggleUserStatus(u.id, "restore")} className="rounded border border-[#1f4d36] px-2.5 py-1 text-[11px] text-[#8fd9b2] cursor-pointer">Restore</button>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {u.activeTrial && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void revokeUserTrial(u.id, u.displayName)}
+                          className="rounded border border-[#6e242a] bg-[#1a0d0f] px-2.5 py-1 text-[11px] font-medium text-[#f2a2a4] hover:border-[#ed1c2b] cursor-pointer"
+                        >
+                          End Trial
+                        </button>
+                      )}
+                      {u.accountStatus === "active" ? (
+                        <button type="button" onClick={() => void toggleUserStatus(u.id, "suspend")} className="rounded border border-[#5a2226] px-2.5 py-1 text-[11px] text-[#f2a2a4] cursor-pointer">Suspend</button>
+                      ) : (
+                        <button type="button" onClick={() => void toggleUserStatus(u.id, "restore")} className="rounded border border-[#1f4d36] px-2.5 py-1 text-[11px] text-[#8fd9b2] cursor-pointer">Restore</button>
+                      )}
+                    </div>
                   </div>
                 ))}
                 {users.length === 0 && <p className="p-5 text-[12px] text-[#737373]">No matching accounts.</p>}

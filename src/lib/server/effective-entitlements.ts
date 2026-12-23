@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getEntitlements, type PlanEntitlements, type PlanTier } from "@/lib/entitlements";
 import { resolvePlanTierWithTrial } from "@/lib/entitlement-access";
+import { isTrialAndCampaignActive } from "@/lib/trial-engine";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type EffectiveEntitlementResult = {
@@ -37,13 +38,12 @@ export async function getEffectiveEntitlementsForUser(
       .maybeSingle(),
     reader
       .from("trial_activations")
-      .select("plan_tier, status, expires_at")
+      .select("plan_tier, status, expires_at, campaign_id, platform_campaigns(status)")
       .eq("user_id", userId)
       .eq("status", "active")
       .gt("expires_at", nowIso)
       .order("expires_at", { ascending: false })
-      .limit(1)
-      .maybeSingle()
+      .limit(5)
   ]);
 
   // Subscription lookup failure is a hard error for authorization decisions.
@@ -57,8 +57,10 @@ export async function getEffectiveEntitlementsForUser(
     };
   }
 
-  // If trial_activations table is absent or temporarily unavailable, fail safely to paid tier only.
-  const activeTrial = trialRes.error ? null : trialRes.data;
+  // Filter out orphaned active trials whose parent campaign was ended, cancelled, or paused.
+  const activeTrial = trialRes.error
+    ? null
+    : (trialRes.data ?? []).find(t => isTrialAndCampaignActive(t)) ?? null;
   const subscription = subRes.data;
   const tier = resolvePlanTierWithTrial(subscription, activeTrial);
 

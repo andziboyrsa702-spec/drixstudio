@@ -1,7 +1,7 @@
 import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { resolvePlanTierWithTrial } from "@/lib/entitlement-access";
-import { isTrialCurrentlyActive } from "@/lib/trial-engine";
+import { isTrialAndCampaignActive } from "@/lib/trial-engine";
 import { BillingClient } from "./billing-client";
 
 export default async function BillingPage() {
@@ -18,7 +18,7 @@ export default async function BillingPage() {
       supabase.from("render_jobs").select("id, project_id, status, output_size_bytes"),
       supabase.from("subscriptions").select("plan_tier, status, stripe_customer_id, current_period_end").eq("user_id", user.id).maybeSingle(),
       supabase.from("usage_records").select("metric, quantity").eq("user_id", user.id).gte("created_at", monthStart.toISOString()),
-      supabase.from("trial_activations").select("id, plan_tier, status, expires_at").eq("user_id", user.id),
+      supabase.from("trial_activations").select("id, plan_tier, status, expires_at, campaign_id, platform_campaigns(status)").eq("user_id", user.id),
     ]);
 
   const ownedProjectIds = (projects ?? []).map(p => p.id);
@@ -35,7 +35,7 @@ export default async function BillingPage() {
     pendingInvites = pendingRes.data ?? [];
   }
 
-  const activeTrialRow = (trials ?? []).find(t => isTrialCurrentlyActive(t)) ?? null;
+  const activeTrialRow = (trials ?? []).find(t => isTrialAndCampaignActive(t)) ?? null;
   const currentTier = resolvePlanTierWithTrial(subscription, activeTrialRow);
   const effectiveStatus = activeTrialRow && subscription?.status !== "active" ? "trialing" : (subscription?.status ?? "free");
   const mediaBytes = (media ?? []).filter(i => ownedSet.has(i.project_id)).reduce((s, i) => s + (i.size_bytes ?? 0), 0);

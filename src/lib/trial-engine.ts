@@ -86,6 +86,26 @@ export function isTrialCurrentlyActive(
   return Number.isFinite(exp) && exp > nowMs;
 }
 
+/**
+ * Stronger check used across billing, workspace UI, and backend API enforcement:
+ * ensures BOTH the trial activation row AND its parent campaign are still active
+ * (never grants access from orphaned rows left behind when a campaign was ended/cancelled).
+ */
+export function isTrialAndCampaignActive(
+  trial: { status?: unknown; expires_at?: unknown; campaign_status?: unknown; platform_campaigns?: { status?: unknown } | Array<{ status?: unknown }> | null } | null | undefined,
+  nowMs = Date.now()
+): boolean {
+  if (!isTrialCurrentlyActive(trial, nowMs)) return false;
+  const direct = trial?.campaign_status;
+  const nested = Array.isArray(trial?.platform_campaigns)
+    ? trial?.platform_campaigns[0]?.status
+    : trial?.platform_campaigns?.status;
+  const campStatus = typeof direct === "string" ? direct : typeof nested === "string" ? nested : null;
+  // If parent campaign status is known and ended/cancelled/paused, immediately revoke access.
+  if (campStatus !== null && campStatus !== "active") return false;
+  return true;
+}
+
 export function buildNotificationIdempotencyKey(
   campaignId: string,
   userId: string,

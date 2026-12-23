@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildNotificationIdempotencyKey,
+  isTrialAndCampaignActive,
   isTrialCurrentlyActive,
   validateTrialEligibility,
 } from "../trial-engine.ts";
@@ -61,6 +62,30 @@ test("expired, cancelled or revoked trials grant zero premium entitlement", () =
   assert.equal(
     resolvePlanTierWithTrial(null, { plan_tier: "professional", status: "active", expires_at: "2026-12-29T00:00:00Z" }, NOW),
     "professional"
+  );
+});
+
+test("orphaned active trial rows from ended, cancelled or paused campaigns grant zero entitlement", () => {
+  const future = "2026-12-30T00:00:00Z";
+  assert.equal(
+    isTrialAndCampaignActive({ status: "active", expires_at: future, platform_campaigns: { status: "active" } }, NOW),
+    true
+  );
+  assert.equal(
+    isTrialAndCampaignActive({ status: "active", expires_at: future, platform_campaigns: { status: "completed" } }, NOW),
+    false
+  );
+  assert.equal(
+    isTrialAndCampaignActive({ status: "active", expires_at: future, platform_campaigns: { status: "cancelled" } }, NOW),
+    false
+  );
+  assert.equal(
+    isTrialAndCampaignActive({ status: "active", expires_at: future, platform_campaigns: { status: "paused" } }, NOW),
+    false
+  );
+  assert.equal(
+    isTrialAndCampaignActive({ status: "active", expires_at: future, platform_campaigns: [{ status: "completed" }] }, NOW),
+    false
   );
 });
 
