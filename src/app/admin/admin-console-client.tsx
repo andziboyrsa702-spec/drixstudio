@@ -24,6 +24,7 @@ import {
   type CampaignType,
   type PlatformAdminRole,
 } from "@/lib/platform-admin-types";
+import { ADMIN_CAMPAIGN_TEMPLATES, type AdminCampaignTemplate } from "@/lib/admin-campaign-templates";
 
 type AdminSection =
   | "overview"
@@ -134,7 +135,23 @@ export function AdminConsoleClient({
   const [cTier, setCTier] = useState("professional");
   const [cDays, setCDays] = useState(7);
   const [cAudience, setCAudience] = useState("all_free");
+  const [cCtaLabel, setCCtaLabel] = useState("Activate Trial");
+  const [cCtaHref, setCCtaHref] = useState("/billing");
   const [cDisclosure, setCDisclosure] = useState("No automatic charge occurs when this trial ends.");
+
+  function applyTemplate(tpl: AdminCampaignTemplate) {
+    setCName(tpl.name);
+    setCType(tpl.campaign_type);
+    setCHeadline(tpl.headline);
+    setCBody(tpl.body);
+    setCAudience(tpl.target_audience);
+    setCTier(tpl.trial_plan_tier ?? "professional");
+    setCDays(tpl.trial_duration_days);
+    setCCtaLabel(tpl.cta_label);
+    setCCtaHref(tpl.cta_href);
+    setCDisclosure(tpl.renewal_disclosure);
+    setStatusMsg(`Loaded template "${tpl.label}". Review and click Publish Immediately.`);
+  }
 
   // Feature flag form
   const [fKey, setFKey] = useState("");
@@ -187,8 +204,9 @@ export function AdminConsoleClient({
     if (section === "users") void loadUsers(userQuery);
   }, [section, userQuery, loadUsers]);
 
-  async function createCampaign(e: React.FormEvent) {
+  async function createCampaign(e: React.FormEvent, publishNow = false) {
     e.preventDefault();
+    if (publishNow && !window.confirm("Publish this live across the entire platform and notify eligible users right now?")) return;
     setBusy(true); setStatusMsg(""); setErrorMsg("");
     try {
       const res = await fetch("/api/admin/campaigns", {
@@ -202,13 +220,20 @@ export function AdminConsoleClient({
           target_audience: cAudience,
           trial_plan_tier: cType === "trial_7d" || cType === "trial_custom" ? cTier : null,
           trial_duration_days: cType === "trial_7d" ? 7 : cDays,
+          cta_label: cCtaLabel,
+          cta_href: cCtaHref,
           renewal_disclosure: cDisclosure,
+          publishNow,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Could not create campaign.");
       setCName(""); setCHeadline(""); setCBody("");
-      setStatusMsg(`Draft campaign "${json.campaign.name}" created.`);
+      setStatusMsg(
+        publishNow
+          ? `Published "${json.campaign.name}" live · ${json.delivered ?? 0} notification(s) delivered immediately.`
+          : `Draft campaign "${json.campaign.name}" created.`
+      );
       void loadOverview();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Campaign creation failed.");
@@ -226,7 +251,10 @@ export function AdminConsoleClient({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Could not update campaign.");
-      setStatusMsg(`Campaign moved to "${status}"${json.enqueued ? ` · ${json.enqueued} notification(s) queued.` : "."}`);
+      setStatusMsg(
+        `Campaign moved to "${status}"` +
+          (json.delivered ? ` · ${json.delivered} notification(s) delivered immediately.` : json.enqueued ? ` · ${json.enqueued} notification(s) queued.` : ".")
+      );
       void loadOverview();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Status update failed.");
@@ -356,21 +384,49 @@ export function AdminConsoleClient({
           {/* 2 & 3. CAMPAIGNS & ANNOUNCEMENTS */}
           {(section === "campaigns" || section === "announcements") && (
             <div className="space-y-4">
-              <form onSubmit={e => void createCampaign(e)} className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
+              {/* Ready-to-use Template Library */}
+              <section className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[14px] font-semibold text-white">One-Click Templates</h2>
+                    <p className="text-[11.5px] text-[#7e7e7e]">Pick a ready-made free trial, discount, release or maintenance notice — edit anything or publish right away.</p>
+                  </div>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {ADMIN_CAMPAIGN_TEMPLATES.map(tpl => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => applyTemplate(tpl)}
+                      className="rounded-md border border-[#242426] bg-[#121213] p-3 text-left transition-colors hover:border-[#c91522] hover:bg-[#171213] cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-semibold text-white">{tpl.label}</span>
+                        <span className="rounded bg-[#1e1e21] px-1.5 py-0.5 text-[9.5px] uppercase text-[#a3a3a3]">{tpl.category}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#8a8a8a]">{tpl.summary}</p>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <form onSubmit={e => void createCampaign(e, false)} className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
                 <h2 className="text-[14px] font-semibold text-white">
-                  {section === "announcements" ? "Create Announcement" : "Create Campaign / 7-Day Free Trial"}
+                  {section === "announcements" ? "Create Announcement" : "Create Campaign / Free Trial"}
                 </h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input required value={cName} onChange={e => setCName(e.target.value)} placeholder="Campaign name" className={fieldCls} />
                   <select value={cType} onChange={e => setCType(e.target.value as CampaignType)} className={fieldCls}>
                     {CAMPAIGN_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
-                  <input required value={cHeadline} onChange={e => setCHeadline(e.target.value)} placeholder="Promotional headline" className={fieldCls} />
+                  <input required value={cHeadline} onChange={e => setCHeadline(e.target.value)} placeholder="Headline shown to users" className={fieldCls} />
                   <select value={cAudience} onChange={e => setCAudience(e.target.value)} className={fieldCls}>
                     <option value="all_free">All Free / Starter Users</option>
                     <option value="all_users">All Users</option>
                     <option value="returning_users">Returning Users</option>
                   </select>
+                  <input value={cCtaLabel} onChange={e => setCCtaLabel(e.target.value)} placeholder="Button label (e.g. Activate Trial)" className={fieldCls} />
+                  <input value={cCtaHref} onChange={e => setCCtaHref(e.target.value)} placeholder="Destination route (e.g. /billing)" className={fieldCls} />
                   {(cType === "trial_7d" || cType === "trial_custom") && (
                     <>
                       <select value={cTier} onChange={e => setCTier(e.target.value)} className={fieldCls}>
@@ -384,7 +440,10 @@ export function AdminConsoleClient({
                 </div>
                 <textarea rows={2} value={cBody} onChange={e => setCBody(e.target.value)} placeholder="Campaign body message…" className="w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] p-3 text-[12.5px] text-white" />
                 <input value={cDisclosure} onChange={e => setCDisclosure(e.target.value)} placeholder="Renewal / payment disclosure" className={fieldCls} />
-                <button disabled={busy} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer">Save Draft Campaign</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={busy || !cName.trim() || !cHeadline.trim()} onClick={e => void createCampaign(e, true)} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer">Publish Immediately</button>
+                  <button type="submit" disabled={busy} className="h-9 rounded-md border border-[#2f2f32] bg-[#161618] px-4 text-[12px] font-medium text-[#e5e5e5] hover:border-[#4d4d52] disabled:opacity-40 cursor-pointer">Save as Draft</button>
+                </div>
               </form>
 
               <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">

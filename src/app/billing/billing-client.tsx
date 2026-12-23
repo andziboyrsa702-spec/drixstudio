@@ -23,6 +23,7 @@ import {
   type CurrencyPreference,
 } from "@/lib/billing-intelligence";
 import { UpgradeButton } from "./upgrade-button";
+import { TrialOfferBanner } from "@/components/trial-offer-banner";
 import { BillingPortalButton } from "./portal-button";
 
 type BillingTab = "overview" | "plans" | "payment" | "invoices" | "usage" | "seats" | "org" | "alerts";
@@ -232,6 +233,8 @@ export function BillingClient({
       </nav>
 
       {/* Active alert strip */}
+      <TrialOfferBanner variant="billing" />
+
       {activeAlerts.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#5a1f24] bg-[#1a0d0f] px-4 py-2.5 text-[12px] text-[#f2a2a4]">
           <div className="flex items-center gap-2">

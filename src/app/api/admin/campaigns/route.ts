@@ -14,6 +14,93 @@ const VALID_TYPES = [
 ];
 const VALID_STATUSES: CampaignStatus[] = ["draft", "scheduled", "active", "paused", "completed", "cancelled"];
 
+import { createAdminClient } from "@/lib/supabase/admin";
+
+async function enqueueAndDeliverCampaignNotifications(
+  admin: ReturnType<typeof createAdminClient>,
+  campaign: {
+    id: string;
+    campaign_type: string;
+    headline: string;
+    body?: string | null;
+    description?: string | null;
+    cta_href?: string | null;
+    target_audience: string;
+    target_user_ids?: unknown;
+    starts_at?: string | null;
+  }
+): Promise<{ enqueued: number; delivered: number }> {
+  const [{ data: profiles }, { data: subs }] = await Promise.all([
+    admin.from("profiles").select("id").limit(500),
+    admin.from("subscriptions").select("user_id, status"),
+  ]);
+  const paidUsers = new Set((subs ?? []).filter(s => s.status === "active" || s.status === "trialing").map(s => s.user_id));
+  const recipients = (profiles ?? [])
+    .map(p => p.id)
+    .filter(uid => {
+      if (campaign.target_audience === "all_free" || campaign.target_audience === "starter_only") {
+        return !paidUsers.has(uid);
+      }
+      if (campaign.target_audience === "specific_users") {
+        return Array.isArray(campaign.target_user_ids) && campaign.target_user_ids.includes(uid);
+      }
+      return true;
+    });
+
+  if (recipients.length === 0) return { enqueued: 0, delivered: 0 };
+
+  const notifType = campaign.campaign_type === "maintenance" ? "maintenance" : "promotional";
+  const safeTitle = campaign.headline.slice(0, 160);
+  const safeBody = (campaign.body || campaign.description || "View your new update inside DRIX STUDIO.").slice(0, 500);
+  const safeHref = campaign.cta_href || "/billing";
+  const nowIso = new Date().toISOString();
+
+  const outboxRows = recipients.map(recipientId => ({
+    campaign_id: campaign.id,
+    recipient_user_id: recipientId,
+    notification_type: notifType,
+    title: safeTitle,
+    body: safeBody,
+    href: safeHref,
+    idempotency_key: buildNotificationIdempotencyKey(campaign.id, recipientId, "campaign_offer"),
+    scheduled_for: campaign.starts_at || nowIso,
+    status: "pending",
+  }));
+
+  const { error: outboxErr } = await admin
+    .from("notification_outbox")
+    .upsert(outboxRows, { onConflict: "idempotency_key", ignoreDuplicates: true });
+
+  if (outboxErr) return { enqueued: 0, delivered: 0 };
+
+  let delivered = 0;
+  const { data: pending } = await admin
+    .from("notification_outbox")
+    .select("id, recipient_user_id, title, body, href")
+    .eq("campaign_id", campaign.id)
+    .eq("status", "pending")
+    .limit(500);
+
+  for (const row of pending ?? []) {
+    const { error: insErr } = await admin.from("user_notifications").insert({
+      user_id: row.recipient_user_id,
+      kind: "system",
+      title: row.title,
+      body: row.body,
+      href: row.href || "/billing",
+    });
+    if (!insErr) {
+      delivered++;
+      await admin
+        .from("notification_outbox")
+        .update({ status: "delivered", delivered_at: nowIso, last_error: null })
+        .eq("id", row.id);
+    }
+  }
+
+  return { enqueued: outboxRows.length, delivered };
+}
+
 export async function POST(request: Request) {
   const auth = await requirePlatformAdmin("campaign.create");
   if (!auth.ok) return auth.response;
@@ -47,13 +134,17 @@ export async function POST(request: Request) {
     ? new Date(body.ends_at).toISOString()
     : null;
 
+  const publishNow = body.publishNow === true;
+  const targetStatus: CampaignStatus = publishNow ? "active" : "draft";
+
   const { data, error } = await admin
     .from("platform_campaigns")
     .insert({
       name,
       description: typeof body.description === "string" ? body.description.trim().slice(0, 1000) : "",
       campaign_type: campaignType,
-      status: "draft",
+      status: targetStatus,
+      ...(publishNow ? { published_at: new Date().toISOString() } : {}),
       headline,
       body: typeof body.body === "string" ? body.body.trim().slice(0, 4000) : "",
       image_url: typeof body.image_url === "string" ? body.image_url.trim().slice(0, 500) : "",
@@ -81,16 +172,24 @@ export async function POST(request: Request) {
     return safeErrorResponse("DB_WRITE_FAILED", error ?? new Error("Campaign creation failed."), 400);
   }
 
+  let enqueued = 0;
+  let delivered = 0;
+  if (publishNow && body.enqueueNotifications !== false) {
+    const res = await enqueueAndDeliverCampaignNotifications(admin, data);
+    enqueued = res.enqueued;
+    delivered = res.delivered;
+  }
+
   await recordAdminAudit(admin, {
     actorId: userId,
     actorRole: role,
-    action: "campaign.create",
+    action: publishNow ? "campaign.publish" : "campaign.create",
     targetResource: `campaign:${data.id}`,
     outcome: "succeeded",
-    afterState: { name: data.name, type: data.campaign_type, status: data.status },
+    afterState: { name: data.name, type: data.campaign_type, status: data.status, enqueued, delivered },
   });
 
-  return NextResponse.json({ campaign: data }, { status: 201 });
+  return NextResponse.json({ campaign: data, enqueued, delivered }, { status: 201 });
 }
 
 export async function PATCH(request: Request) {
@@ -135,43 +234,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Could not update campaign." }, { status: 500 });
   }
 
-  // Enqueue idempotent transactional outbox notifications when publishing a campaign
+  // Enqueue AND immediately deliver notifications when publishing a campaign
   let enqueued = 0;
+  let delivered = 0;
   if (nextStatus === "active" && body.enqueueNotifications !== false) {
-    const [{ data: profiles }, { data: subs }] = await Promise.all([
-      admin.from("profiles").select("id").limit(500),
-      admin.from("subscriptions").select("user_id, status"),
-    ]);
-    const paidUsers = new Set((subs ?? []).filter(s => s.status === "active" || s.status === "trialing").map(s => s.user_id));
-    const recipients = (profiles ?? [])
-      .map(p => p.id)
-      .filter(uid => {
-        if (updated.target_audience === "all_free" || updated.target_audience === "starter_only") {
-          return !paidUsers.has(uid);
-        }
-        if (updated.target_audience === "specific_users") {
-          return Array.isArray(updated.target_user_ids) && updated.target_user_ids.includes(uid);
-        }
-        return true;
-      });
-
-    if (recipients.length > 0) {
-      const outboxRows = recipients.map(recipientId => ({
-        campaign_id: updated.id,
-        recipient_user_id: recipientId,
-        notification_type: updated.campaign_type === "maintenance" ? "maintenance" : "promotional",
-        title: updated.headline.slice(0, 160),
-        body: (updated.body || updated.description || "View your new offer inside DRIX Studio.").slice(0, 500),
-        href: updated.cta_href || "/billing",
-        idempotency_key: buildNotificationIdempotencyKey(updated.id, recipientId, "campaign_offer"),
-        scheduled_for: updated.starts_at || new Date().toISOString(),
-        status: "pending",
-      }));
-      const { error: outboxErr } = await admin
-        .from("notification_outbox")
-        .upsert(outboxRows, { onConflict: "idempotency_key", ignoreDuplicates: true });
-      if (!outboxErr) enqueued = outboxRows.length;
-    }
+    const res = await enqueueAndDeliverCampaignNotifications(admin, updated);
+    enqueued = res.enqueued;
+    delivered = res.delivered;
   }
 
   await recordAdminAudit(admin, {
@@ -181,8 +250,8 @@ export async function PATCH(request: Request) {
     targetResource: `campaign:${id}`,
     outcome: "succeeded",
     beforeState: { status: existing.status },
-    afterState: { status: nextStatus, enqueued },
+    afterState: { status: nextStatus, enqueued, delivered },
   });
 
-  return NextResponse.json({ campaign: updated, enqueued });
+  return NextResponse.json({ campaign: updated, enqueued, delivered });
 }

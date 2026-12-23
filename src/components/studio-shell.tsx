@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { TrialOfferBanner } from "@/components/trial-offer-banner";
 import {
   AudioLines,
   CreditCard,
@@ -365,7 +366,10 @@ export function StudioShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-4 sm:px-5 sm:py-5">{children}</main>
+        <main className="flex-1 px-4 py-4 sm:px-5 sm:py-5">
+          <TrialOfferBanner variant="workspace" />
+          {children}
+        </main>
 
         {/* Pro-App Persistent Bottom Status Bar */}
         <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#1d1d1d] bg-[#09090a] px-5 text-[11px] text-[#7a7a7a] sm:px-7">
