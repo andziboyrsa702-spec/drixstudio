@@ -80,7 +80,9 @@ import {
   closeRemoteRoom,
   createOrReuseRemoteRoom,
   enqueueRemoteMobileCommand,
-  getRemoteRoomForMobile,
+  getRemoteRoomForDevice,
+  pairRemoteDeviceWithCode,
+  setRemoteDeviceApproval,
   syncRemoteHostState
 } from "../live-remote-store.js";
 import { resolveBroadcastEncoderProfile } from "../live-broadcast-engine.js";
@@ -936,38 +938,45 @@ test("OBS-style social platform connect, signed external-browser OAuth tickets, 
   assert.equal(sanitizeReturnPath("//evil.example/steal"), "/live");
   assert.equal(sanitizeReturnPath("https://evil.example"), "/live");
 
-  // Signed external-browser OAuth tickets verify & reject tampering
-  const ticket = createOAuthConnectTicket("user-obs-test", "youtube", "/live", 300);
-  const verified = verifyOAuthConnectTicket(ticket);
-  assert.ok(verified);
-  assert.equal(verified?.userId, "user-obs-test");
-  assert.equal(verified?.platform, "youtube");
-  assert.equal(verified?.returnTo, "/live");
-  assert.equal(verifyOAuthConnectTicket(`${ticket}tampered`), null);
+  // Signed external-browser OAuth tickets verify & reject tampering (with explicit 32-byte key; no hardcoded fallback)
+  const prevVaultKey = process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY;
+  process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY = "a".repeat(64);
+  try {
+    const ticket = createOAuthConnectTicket("user-obs-test", "youtube", "/live", 300);
+    const verified = verifyOAuthConnectTicket(ticket);
+    assert.ok(verified);
+    assert.equal(verified?.userId, "user-obs-test");
+    assert.equal(verified?.platform, "youtube");
+    assert.equal(verified?.returnTo, "/live");
+    assert.equal(verifyOAuthConnectTicket(`${ticket}tampered`), null);
 
-  // Encrypted local vault round-trips secrets without leaking tokens into public metadata
-  const testUser = `drix-test-vault-${Date.now()}`;
-  const pub = await saveUserConnection(testUser, {
-    platform: "instagram",
-    accountId: "ig-test-1",
-    accountName: "@drixstudio",
-    secrets: { stream_key: "secret-stream-key-1234", auth_method: "stream-key" }
-  });
-  assert.equal(pub.platform, "instagram");
-  assert.equal(pub.accountName, "@drixstudio");
-  assert.equal(pub.liveReady, true);
-  assert.equal("secrets" in pub, false);
+    // Encrypted local vault round-trips secrets without leaking tokens into public metadata
+    const testUser = `drix-test-vault-${Date.now()}`;
+    const pub = await saveUserConnection(testUser, {
+      platform: "instagram",
+      accountId: "ig-test-1",
+      accountName: "@drixstudio",
+      secrets: { stream_key: "secret-stream-key-1234", auth_method: "stream-key" }
+    });
+    assert.equal(pub.platform, "instagram");
+    assert.equal(pub.accountName, "@drixstudio");
+    assert.equal(pub.liveReady, true);
+    assert.equal("secrets" in pub, false);
 
-  const listed = await listUserConnections(testUser);
-  assert.equal(listed.length, 1);
-  assert.equal(listed[0].accountName, "@drixstudio");
+    const listed = await listUserConnections(testUser);
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].accountName, "@drixstudio");
 
-  const full = await getUserConnectionWithSecrets(testUser, "instagram");
-  assert.equal(full?.secrets.stream_key, "secret-stream-key-1234");
+    const full = await getUserConnectionWithSecrets(testUser, "instagram");
+    assert.equal(full?.secrets.stream_key, "secret-stream-key-1234");
 
-  await deleteUserConnection(testUser, "instagram");
-  const afterDelete = await listUserConnections(testUser);
-  assert.equal(afterDelete.length, 0);
+    await deleteUserConnection(testUser, "instagram");
+    const afterDelete = await listUserConnections(testUser);
+    assert.equal(afterDelete.length, 0);
+  } finally {
+    if (prevVaultKey === undefined) delete process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY;
+    else process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY = prevVaultKey;
+  }
 });
 
 test("FastStart ISO-BMFF Mp4Muxer produces spec-compliant ftyp + moov + mdat container with H.264 & AAC-LC tracks", () => {
@@ -1195,31 +1204,37 @@ test("Adobe-grade Pro VFX, 3D .cube LUTs, RGB Curves, Luma Key, Pen Mask, Adjust
   assert.ok(buildVideoEncoderArgs("h264_qsv", qhdProfile, "30").includes("nv12"));
   assert.ok(buildVideoEncoderArgs("h264_videotoolbox", qhdProfile, "30").includes("-realtime"));
 
-  // Mobile Live Scene Switcher Remote pairing, optimistic updates, command dequeue & cleanup
+  // Mobile Live Scene Switcher Remote: hardened 8-char one-time code + explicit host approval + command dequeue & cleanup
   const room = createOrReuseRemoteRoom("test-remote-user", { scene: "cam1", previewScene: "cam2", title: "Sunday Live" });
-  assert.equal(room.code.length, 6);
-  const mobileView = getRemoteRoomForMobile(room.code.toLowerCase());
+  assert.equal(room.code.length, 8);
+  const paired = pairRemoteDeviceWithCode(room.code.toLowerCase(), "test-client", "Test Phone");
+  assert.equal(paired.ok, true);
+  assert.equal(paired.approvalStatus, "pending");
+  const approve = setRemoteDeviceApproval(room.roomId, room.hostSecret, paired.deviceId!, "approved");
+  assert.equal(approve.ok, true);
+  const mobileView = getRemoteRoomForDevice(room.roomId, paired.deviceToken!);
   assert.equal(mobileView.ok, true);
+  assert.equal(mobileView.approvalStatus, "approved");
   assert.equal(mobileView.state?.scene, "cam1");
-  const cutRes = enqueueRemoteMobileCommand(room.code, { action: "cut", scene: "slate", transition: "fade" });
+  const cutRes = enqueueRemoteMobileCommand(room.roomId, paired.deviceToken!, { action: "cut", scene: "slate", transition: "fade" });
   assert.equal(cutRes.ok, true);
   assert.equal(cutRes.state?.scene, "slate");
-  const ftbRes = enqueueRemoteMobileCommand(room.code, { action: "ftb", ftbActive: true });
+  const ftbRes = enqueueRemoteMobileCommand(room.roomId, paired.deviceToken!, { action: "ftb", ftbActive: true });
   assert.equal(ftbRes.ok, true);
   assert.equal(ftbRes.state?.ftbActive, true);
-  const micMuteRes = enqueueRemoteMobileCommand(room.code, { action: "mute-mic", muted: true });
+  const micMuteRes = enqueueRemoteMobileCommand(room.roomId, paired.deviceToken!, { action: "mute-mic", muted: true });
   assert.equal(micMuteRes.ok, true);
   assert.equal(micMuteRes.state?.micMuted, true);
-  const masterMuteRes = enqueueRemoteMobileCommand(room.code, { action: "mute-master", muted: true });
+  const masterMuteRes = enqueueRemoteMobileCommand(room.roomId, paired.deviceToken!, { action: "mute-master", muted: true });
   assert.equal(masterMuteRes.ok, true);
   assert.equal(masterMuteRes.state?.masterMuted, true);
-  const hostSync = syncRemoteHostState(room.code, room.hostSecret, { isLive: true });
+  const hostSync = syncRemoteHostState(room.roomId, room.hostSecret, { isLive: true });
   assert.equal(hostSync.ok, true);
   assert.equal(hostSync.commands?.length, 4);
   assert.equal(hostSync.commands?.[0].scene, "slate");
   assert.equal(hostSync.commands?.[1].action, "ftb");
   assert.equal(hostSync.mobileConnected, true);
-  assert.equal(syncRemoteHostState(room.code, "wrong-secret", {}).ok, false);
-  assert.equal(closeRemoteRoom(room.code, room.hostSecret), true);
-  assert.equal(getRemoteRoomForMobile(room.code).ok, false);
+  assert.equal(syncRemoteHostState(room.roomId, "wrong-secret", {}).ok, false);
+  assert.equal(closeRemoteRoom(room.roomId, room.hostSecret), true);
+  assert.equal(getRemoteRoomForDevice(room.roomId, paired.deviceToken!).ok, false);
 });

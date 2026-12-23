@@ -48,20 +48,37 @@ type LocalVaultEntry = {
   updated_at: string;
 };
 
-function deriveEncryptionKey(): Buffer {
-  const explicit = process.env.PUBLISHING_TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+let warnedMissingVaultKey = false;
+
+export function resolveSocialEncryptionKey(env: Record<string, string | undefined> = process.env): Buffer {
+  const explicit = env.PUBLISHING_TOKEN_ENCRYPTION_KEY?.trim() ?? "";
   if (explicit) {
     const buf = /^[0-9a-f]{64}$/i.test(explicit)
       ? Buffer.from(explicit, "hex")
       : Buffer.from(explicit, "base64");
-    if (buf.byteLength === 32) return buf;
+    if (buf.byteLength !== 32) {
+      throw new Error("PUBLISHING_TOKEN_ENCRYPTION_KEY must encode exactly 32 bytes (base64 or 64-char hex).");
+    }
+    return buf;
   }
-  const seed =
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    "drix-studio-local-vault-key-v1";
-  return createHash("sha256").update(`drix-social-aes256:${seed}`).digest();
+  // Never fall back to NEXT_PUBLIC_* keys or hardcoded literal strings.
+  const serverSecret = env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
+  if (serverSecret) {
+    if (!warnedMissingVaultKey && env === process.env) {
+      warnedMissingVaultKey = true;
+      console.warn(
+        "[DRIX Security] PUBLISHING_TOKEN_ENCRYPTION_KEY is not set; deriving vault key from server-only credential. Configure a dedicated 32-byte PUBLISHING_TOKEN_ENCRYPTION_KEY before public launch."
+      );
+    }
+    return createHash("sha256").update(`drix-social-aes256:${serverSecret}`).digest();
+  }
+  throw new Error(
+    "Publishing token encryption is not configured on the server. Set PUBLISHING_TOKEN_ENCRYPTION_KEY (32 bytes)."
+  );
+}
+
+function deriveEncryptionKey(): Buffer {
+  return resolveSocialEncryptionKey(process.env);
 }
 
 function encryptSecrets(secrets: StoredConnectionSecrets): { ciphertext: string; iv: string; tag: string } {

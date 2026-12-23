@@ -11,6 +11,7 @@ import {
   MicOff,
   MonitorPlay,
   Radio,
+  ShieldCheck,
   Sliders,
   Smartphone,
   Volume2,
@@ -33,6 +34,7 @@ type RemoteSceneMode =
   | "slate";
 
 type RemoteTransitionType = "cut" | "fade" | "wipe";
+type ApprovalStatus = "pending" | "approved" | "revoked";
 
 type RemoteMediaItem = {
   id: string;
@@ -75,6 +77,13 @@ type RemoteState = {
   updatedAt: number;
 };
 
+type StoredSession = {
+  roomId: string;
+  deviceToken: string;
+};
+
+const STORAGE_KEY = "drix-live-remote-session-v2";
+
 const REMOTE_SCENES: ReadonlyArray<{
   id: RemoteSceneMode;
   label: string;
@@ -93,17 +102,47 @@ const REMOTE_SCENES: ReadonlyArray<{
   { id: "slate", label: "MEDIA", sub: "Videos & Slides" }
 ];
 
+function cleanPairingCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+}
+
+function guessDeviceLabel(): string {
+  if (typeof navigator === "undefined") return "Mobile Controller";
+  const ua = navigator.userAgent || "";
+  if (/iPhone/i.test(ua)) return "iPhone Controller";
+  if (/iPad/i.test(ua)) return "iPad Controller";
+  if (/Android/i.test(ua)) return "Android Controller";
+  return "Browser Controller";
+}
+
+function saveSession(session: StoredSession | null) {
+  try {
+    if (session) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem("drix-live-remote-code");
+    }
+  } catch {
+    // ignore storage errors in private mode
+  }
+}
+
 export function MobileRemoteClient() {
   const [inputCode, setInputCode] = useState("");
-  const [roomCode, setRoomCode] = useState("");
+  const [deviceLabel, setDeviceLabel] = useState("Mobile Controller");
+  const [session, setSession] = useState<StoredSession | null>(null);
+  const [approvalStatus, setApprovalStatus] = useState<ApprovalStatus | null>(null);
   const [state, setState] = useState<RemoteState | null>(null);
   const [hostConnected, setHostConnected] = useState(false);
   const [tapMode, setTapMode] = useState<"cut" | "preview">("cut");
   const [error, setError] = useState("");
+  const [pairing, setPairing] = useState(false);
   const [busy, setBusy] = useState(false);
   const bcRef = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
+    setDeviceLabel(guessDeviceLabel());
     try {
       if (typeof BroadcastChannel !== "undefined") {
         bcRef.current = new BroadcastChannel("drix-live-remote");
@@ -111,56 +150,87 @@ export function MobileRemoteClient() {
     } catch {
       bcRef.current = null;
     }
+
     const params = new URLSearchParams(window.location.search);
-    const codeParam = (params.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-    const saved = (() => {
-      try {
-        return (window.localStorage.getItem("drix-live-remote-code") || "").toUpperCase();
-      } catch {
-        return "";
-      }
-    })();
-    const initial = codeParam || saved;
-    if (initial.length === 6) {
-      setInputCode(initial);
-      setRoomCode(initial);
+    const codeParam = cleanPairingCode(params.get("code") || "");
+    if (codeParam) {
+      setInputCode(codeParam);
     }
+
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<StoredSession>;
+        if (typeof parsed.roomId === "string" && typeof parsed.deviceToken === "string" && !codeParam) {
+          setSession({ roomId: parsed.roomId, deviceToken: parsed.deviceToken });
+          setApprovalStatus("pending");
+        }
+      }
+    } catch {
+      // ignore corrupted session
+    }
+
     return () => {
       bcRef.current?.close();
     };
   }, []);
 
-  const pollRoom = useCallback(async (code: string) => {
+  const clearSession = useCallback((message = "") => {
+    setSession(null);
+    setApprovalStatus(null);
+    setState(null);
+    setHostConnected(false);
+    setError(message);
+    saveSession(null);
+  }, []);
+
+  const pollRoom = useCallback(async (active: StoredSession) => {
     try {
-      const res = await fetch(`/api/live/remote?code=${encodeURIComponent(code)}`, {
-        cache: "no-store"
+      const res = await fetch(`/api/live/remote?roomId=${encodeURIComponent(active.roomId)}`, {
+        cache: "no-store",
+        headers: {
+          "x-drix-device-token": active.deviceToken
+        }
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        approvalStatus?: ApprovalStatus;
         state?: RemoteState;
         hostConnected?: boolean;
         error?: string;
       };
-      if (!res.ok || !json.ok || !json.state) {
+      if (res.status === 401 || res.status === 403 || res.status === 404) {
+        if (json.approvalStatus === "revoked") {
+          clearSession("Access for this device was revoked by the Live Studio host.");
+          return;
+        }
+        clearSession(json.error || "Pairing expired. Enter a new code from Live Studio.");
+        return;
+      }
+      if (!res.ok || !json.ok) {
         setHostConnected(false);
-        setError(json.error || "Could not connect to Live Studio room.");
+        setError(json.error || "Could not connect to Live Studio session.");
         return;
       }
       setError("");
-      setState(json.state);
       setHostConnected(Boolean(json.hostConnected));
+      const nextStatus = json.approvalStatus ?? "pending";
+      setApprovalStatus(nextStatus);
+      if (nextStatus === "approved" && json.state) {
+        setState(json.state);
+      }
     } catch {
       setHostConnected(false);
       setError("Network error reaching DRIX Studio.");
     }
-  }, []);
+  }, [clearSession]);
 
   useEffect(() => {
-    if (!roomCode) return;
-    void pollRoom(roomCode);
-    const timer = setInterval(() => void pollRoom(roomCode), 550);
+    if (!session) return;
+    void pollRoom(session);
+    const timer = setInterval(() => void pollRoom(session), 550);
     return () => clearInterval(timer);
-  }, [pollRoom, roomCode]);
+  }, [pollRoom, session]);
 
   async function sendCommand(payload: {
     action:
@@ -188,7 +258,7 @@ export function MobileRemoteClient() {
     value?: number;
     mediaId?: string;
   }) {
-    if (!roomCode) return;
+    if (!session || approvalStatus !== "approved") return;
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && payload.action !== "set-gain") {
       try {
         navigator.vibrate(payload.action === "ftb" ? [25, 20, 25] : 16);
@@ -197,7 +267,7 @@ export function MobileRemoteClient() {
       }
     }
     try {
-      bcRef.current?.postMessage({ type: "drix-remote-cmd", code: roomCode, ...payload });
+      bcRef.current?.postMessage({ type: "drix-remote-cmd", roomId: session.roomId, ...payload });
     } catch {
       // ignore
     }
@@ -205,14 +275,21 @@ export function MobileRemoteClient() {
     try {
       const res = await fetch("/api/live/remote", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: "mobile", code: roomCode, ...payload })
+        headers: {
+          "Content-Type": "application/json",
+          "x-drix-device-token": session.deviceToken
+        },
+        body: JSON.stringify({ role: "mobile", roomId: session.roomId, ...payload })
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         state?: RemoteState;
         error?: string;
       };
+      if (res.status === 401 || res.status === 403) {
+        clearSession(json.error || "Device access expired or revoked.");
+        return;
+      }
       if (res.ok && json.ok && json.state) {
         setState(json.state);
         setError("");
@@ -220,58 +297,77 @@ export function MobileRemoteClient() {
         setError(json.error);
       }
     } catch {
-      setError("Could not send command. Check Wi-Fi connection.");
+      setError("Could not send command. Check your local network connection.");
     } finally {
       if (payload.action !== "set-gain") setBusy(false);
     }
   }
 
-  function handlePairSubmit(e: React.FormEvent) {
+  async function handlePairSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const cleaned = inputCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-    if (cleaned.length !== 6) {
-      setError("Enter the 6-character code shown in DRIX Live Studio.");
+    const cleaned = cleanPairingCode(inputCode);
+    if (cleaned.length !== 8) {
+      setError("Enter the 8-character pairing code shown in DRIX Live Studio.");
       return;
     }
+    setPairing(true);
     setError("");
-    setRoomCode(cleaned);
     try {
-      window.localStorage.setItem("drix-live-remote-code", cleaned);
+      const res = await fetch("/api/live/remote", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role: "mobile",
+          action: "pair",
+          code: cleaned,
+          deviceLabel
+        })
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        roomId?: string;
+        deviceToken?: string;
+        approvalStatus?: ApprovalStatus;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.roomId || !json.deviceToken) {
+        setError(json.error || "Pairing code could not be verified.");
+        return;
+      }
+      const nextSession = { roomId: json.roomId, deviceToken: json.deviceToken };
+      saveSession(nextSession);
+      setSession(nextSession);
+      setApprovalStatus(json.approvalStatus ?? "pending");
+      setInputCode("");
     } catch {
-      // ignore
+      setError("Network error while pairing with Live Studio.");
+    } finally {
+      setPairing(false);
     }
   }
 
-  function handleDisconnect() {
-    setRoomCode("");
-    setState(null);
-    setHostConnected(false);
-    setError("");
-    try {
-      window.localStorage.removeItem("drix-live-remote-code");
-    } catch {
-      // ignore
-    }
-  }
-
-  if (!roomCode) {
+  if (!session) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#050505] px-5 py-8 font-sans text-white">
-        <div className="w-full max-w-sm space-y-5 rounded-2xl border border-[#242424] bg-[#0b0b0b] p-6 shadow-2xl">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--canvas)] px-5 py-8 font-sans text-[var(--ink-primary)]">
+        <div className="w-full max-w-sm space-y-5 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ed1c2b]/15 text-[#ff5a65]">
-              <Smartphone className="h-6 w-6" />
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#4a181d] bg-[#1f0a0c] text-[var(--accent)]">
+              <Smartphone className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight">DRIX Switcher Remote</h1>
-              <p className="text-xs text-[#9a9a9a]">Live camera switcher &amp; sound console</p>
+              <h1 className="font-[family-name:var(--font-drix-display)] text-lg font-semibold tracking-tight text-white">
+                DRIX Switcher Remote
+              </h1>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                One-time paired camera switcher &amp; sound console
+              </p>
             </div>
           </div>
 
-          <form onSubmit={handlePairSubmit} className="space-y-3">
+          <form onSubmit={e => void handlePairSubmit(e)} className="space-y-3">
             <label className="block space-y-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8e8e8e]">
-                6-Character Pairing Code
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                8-Character Pairing Code
               </span>
               <input
                 type="text"
@@ -279,13 +375,27 @@ export function MobileRemoteClient() {
                 autoCapitalize="characters"
                 autoComplete="off"
                 spellCheck={false}
-                maxLength={6}
+                maxLength={9}
                 value={inputCode}
-                onChange={e => setInputCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
-                placeholder="ABC123"
-                className="h-14 w-full rounded-xl border border-[#303030] bg-black text-center font-sans text-2xl font-bold tracking-[0.26em] text-white placeholder:text-[#404040] focus:border-[#ed1c2b] focus:outline-none"
+                onChange={e => setInputCode(cleanPairingCode(e.target.value))}
+                placeholder="ABCDEFGH"
+                className="h-14 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] text-center font-mono text-2xl font-bold tracking-[0.2em] text-white placeholder:text-[#3d3d3d] focus:border-[var(--accent)] focus:outline-none"
               />
             </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+                Device Name
+              </span>
+              <input
+                type="text"
+                maxLength={48}
+                value={deviceLabel}
+                onChange={e => setDeviceLabel(e.target.value)}
+                className="h-9 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] px-3 text-xs text-white focus:border-[var(--accent)] focus:outline-none"
+              />
+            </label>
+
             {error && (
               <p className="rounded-lg border border-[#5a1f25] bg-[#1f0b0e] px-3 py-2 text-xs text-[#fca5a5]">
                 {error}
@@ -293,15 +403,58 @@ export function MobileRemoteClient() {
             )}
             <button
               type="submit"
-              className="h-12 w-full rounded-xl bg-[#ed1c2b] text-sm font-bold text-white shadow-lg shadow-[#ed1c2b]/25 active:scale-[0.99] cursor-pointer"
+              disabled={pairing}
+              className="h-11 w-full rounded-lg bg-[var(--accent-solid)] text-sm font-semibold text-white hover:bg-[var(--accent)] disabled:opacity-50 cursor-pointer"
             >
-              Connect Switcher &amp; Sound
+              {pairing ? "Pairing…" : "Request Host Approval"}
             </button>
           </form>
 
-          <p className="text-center text-[11px] leading-relaxed text-[#7c7c7c]">
-            On your computer, open <strong>Live Studio → Switcher Remote</strong> to get your pairing code or direct link.
+          <p className="text-center text-[11px] leading-relaxed text-[var(--ink-muted)]">
+            Codes expire after 10 minutes and can be used once. Approve this device inside{" "}
+            <strong className="text-[var(--ink-secondary)]">Live Studio → Switcher Remote</strong>.
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (approvalStatus !== "approved") {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--canvas)] px-5 py-8 font-sans text-[var(--ink-primary)]">
+        <div className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#4a181d] bg-[#1c0a0c] text-[var(--accent)]">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <div className="space-y-1">
+            <h1 className="font-[family-name:var(--font-drix-display)] text-lg font-semibold text-white">
+              Waiting for Host Approval
+            </h1>
+            <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+              On your desktop, open <strong className="text-white">Live Studio → Switcher Remote</strong> and click{" "}
+              <strong className="text-white">Approve</strong> for <strong className="text-white">{deviceLabel}</strong>.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] bg-[var(--elevated)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]">
+            {hostConnected ? (
+              <Wifi className="h-3.5 w-3.5 text-[#22c55e]" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5 text-[#f59e0b]" />
+            )}
+            {hostConnected ? "Connected to Live Studio host" : "Waiting for host signal…"}
+          </div>
+          {error && (
+            <p className="rounded-lg border border-[#5a1f25] bg-[#1f0b0e] px-3 py-2 text-xs text-[#fca5a5]">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => clearSession("")}
+            className="h-9 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--elevated)] text-xs font-medium text-[var(--ink-secondary)] hover:text-white cursor-pointer"
+          >
+            Cancel &amp; Use New Code
+          </button>
         </div>
       </div>
     );
@@ -317,71 +470,72 @@ export function MobileRemoteClient() {
   const scenesToShow = REMOTE_SCENES.filter(s => s.camIndex === undefined || s.camIndex < visibleCamCount);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#050505] font-sans text-white select-none touch-manipulation pb-8">
-      {/* Sticky Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[#1f1f1f] bg-[#090909]/95 px-4 py-3 backdrop-blur-md">
+    <div className="flex min-h-[100dvh] flex-col bg-[var(--canvas)] font-sans text-[var(--ink-primary)] select-none touch-manipulation pb-8">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--rail)]/95 px-4 py-3 backdrop-blur-md">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {state?.isLive ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#ed1c2b] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1 rounded bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                 <Radio className="h-3 w-3 animate-pulse" /> ON AIR
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#202020] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#b5b5b5]">
+              <span className="inline-flex items-center gap-1 rounded bg-[var(--elevated)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
                 STANDBY
               </span>
             )}
-            <span className="text-xs font-medium text-[#9e9e9e]">Room {roomCode}</span>
+            <span className="text-xs font-medium text-[var(--ink-secondary)]">Paired</span>
             {hostConnected ? (
-              <Wifi className="h-3.5 w-3.5 text-[#4ade80]" />
+              <Wifi className="h-3.5 w-3.5 text-[#22c55e]" />
             ) : (
               <WifiOff className="h-3.5 w-3.5 text-[#f59e0b]" />
             )}
           </div>
-          <p className="mt-0.5 truncate text-xs text-[#bdbdbd]">
+          <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">
             {state?.title || "DRIX STUDIO Live"}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={handleDisconnect}
-          className="shrink-0 rounded-lg border border-[#2c2c2c] bg-[#141414] px-3 py-1.5 text-[11px] font-semibold text-[#cfcfcf] active:bg-[#222222] cursor-pointer"
+          onClick={() => clearSession("")}
+          className="shrink-0 rounded-md border border-[var(--hairline-strong)] bg-[var(--elevated)] px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-primary)] active:bg-[var(--hover)] cursor-pointer"
         >
-          Switch Room
+          Disconnect
         </button>
       </header>
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3.5 px-3.5 pt-3">
         {error && (
-          <div className="rounded-xl border border-[#5a1f25] bg-[#1f0b0e] px-3.5 py-2 text-xs text-[#fca5a5]">
+          <div className="rounded-lg border border-[#5a1f25] bg-[#1f0b0e] px-3.5 py-2 text-xs text-[#fca5a5]">
             {error}
           </div>
         )}
 
-        {/* PGM / PVW Tally Bar */}
         <div className="grid grid-cols-2 gap-2.5">
-          <div className={`rounded-xl border px-3 py-2 ${ftbActive ? "border-[#ef4444] bg-[#2a0a0d] animate-pulse" : "border-[#71383c] bg-[#17090b]"}`}>
+          <div className={`rounded-lg border px-3 py-2 ${ftbActive ? "border-[var(--accent)] bg-[#2a0a0d] animate-pulse" : "border-[#63242a] bg-[#160809]"}`}>
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[#ff7b82]">
               {ftbActive ? "Black (FTB)" : "Program · Live"}
             </div>
-            <div className="mt-0.5 text-base font-bold text-white">{activeScene.toUpperCase()}</div>
+            <div className="mt-0.5 font-[family-name:var(--font-drix-display)] text-base font-bold text-white">
+              {activeScene.toUpperCase()}
+            </div>
           </div>
-          <div className="rounded-xl border border-[#245e42] bg-[#091b12] px-3 py-2">
+          <div className="rounded-lg border border-[#245e42] bg-[#081710] px-3 py-2">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6ee7b7]">
               Preview · Next
             </div>
-            <div className="mt-0.5 text-base font-bold text-white">{pvwScene.toUpperCase()}</div>
+            <div className="mt-0.5 font-[family-name:var(--font-drix-display)] text-base font-bold text-white">
+              {pvwScene.toUpperCase()}
+            </div>
           </div>
         </div>
 
-        {/* Switcher Tap Mode */}
-        <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#222222] bg-[#0c0c0c] p-1">
+        <div className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-1">
           <button
             type="button"
             onClick={() => setTapMode("cut")}
-            className={`h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              tapMode === "cut" ? "bg-[#c91522] text-white" : "text-[#a3a3a3]"
+            className={`h-9 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              tapMode === "cut" ? "bg-[var(--accent-solid)] text-white" : "text-[var(--ink-secondary)]"
             }`}
           >
             Tap = Switch Live
@@ -389,15 +543,14 @@ export function MobileRemoteClient() {
           <button
             type="button"
             onClick={() => setTapMode("preview")}
-            className={`h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              tapMode === "preview" ? "bg-[#1d7a4c] text-white" : "text-[#a3a3a3]"
+            className={`h-9 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              tapMode === "preview" ? "bg-[#1b6b43] text-white" : "text-[var(--ink-secondary)]"
             }`}
           >
             Tap = Queue Preview
           </button>
         </div>
 
-        {/* Camera & Scene Switcher Grid */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {scenesToShow.map(item => {
             const isPgm = activeScene === item.id;
@@ -424,35 +577,34 @@ export function MobileRemoteClient() {
                     transition: tapMode === "cut" ? transition : undefined
                   })
                 }
-                className={`flex min-h-[70px] flex-col justify-between rounded-xl border p-3 text-left transition-transform active:scale-[0.97] cursor-pointer ${
+                className={`flex min-h-[70px] flex-col justify-between rounded-lg border p-3 text-left transition-transform active:scale-[0.97] cursor-pointer ${
                   isPgm
-                    ? "border-[#ff3b47] bg-[#2a0c0f] shadow-lg shadow-[#ed1c2b]/20"
+                    ? "border-[var(--accent)] bg-[#220a0d]"
                     : isPvw
-                      ? "border-[#34d399] bg-[#0a2317]"
-                      : "border-[#252525] bg-[#101010] active:bg-[#1a1a1a]"
+                      ? "border-[#22c55e] bg-[#091c12]"
+                      : "border-[var(--hairline-strong)] bg-[var(--surface)] active:bg-[var(--elevated)]"
                 }`}
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <Icon className="h-3.5 w-3.5 text-[#a3a3a3]" />
+                  <Icon className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                   {isPgm ? (
-                    <span className="rounded bg-[#ed1c2b] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">LIVE</span>
+                    <span className="rounded bg-[var(--accent)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">LIVE</span>
                   ) : isPvw ? (
-                    <span className="rounded bg-[#10b981] px-1.5 py-0.5 text-[9px] font-bold uppercase text-black">PVW</span>
+                    <span className="rounded bg-[#22c55e] px-1.5 py-0.5 text-[9px] font-bold uppercase text-black">PVW</span>
                   ) : camActive ? (
-                    <span className="h-2 w-2 rounded-full bg-[#4ade80]" />
+                    <span className="h-2 w-2 rounded-full bg-[#22c55e]" />
                   ) : null}
                 </div>
                 <div>
-                  <div className="text-sm font-bold text-white">{item.label}</div>
-                  <div className="text-[10.5px] text-[#8c8c8c]">{item.sub}</div>
+                  <div className="text-sm font-semibold text-white">{item.label}</div>
+                  <div className="text-[10.5px] text-[var(--ink-muted)]">{item.sub}</div>
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* Transition Controls + TAKE + FTB */}
-        <div className="space-y-2.5 rounded-2xl border border-[#222222] bg-[#0b0b0b] p-3">
+        <div className="space-y-2.5 rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-1.5">
               {(["cut", "fade", "wipe"] as RemoteTransitionType[]).map(t => (
@@ -460,10 +612,10 @@ export function MobileRemoteClient() {
                   key={t}
                   type="button"
                   onClick={() => void sendCommand({ action: "transition", transition: t })}
-                  className={`h-9 rounded-lg border px-3 text-xs font-bold uppercase cursor-pointer ${
+                  className={`h-9 rounded-md border px-3 text-xs font-semibold uppercase cursor-pointer ${
                     transition === t
-                      ? "border-[#f59e0b] bg-[#2a1e07] text-[#fcd34d]"
-                      : "border-[#262626] bg-[#121212] text-[#a3a3a3]"
+                      ? "border-[#b45309] bg-[#241605] text-[#fcd34d]"
+                      : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-[var(--ink-secondary)]"
                   }`}
                 >
                   {t}
@@ -474,7 +626,7 @@ export function MobileRemoteClient() {
               value={transitionDurationMs}
               onChange={e => void sendCommand({ action: "duration", durationMs: Number(e.target.value) })}
               aria-label="Transition duration"
-              className="h-9 rounded-lg border border-[#2a2a2a] bg-[#121212] px-2.5 text-xs font-medium text-white"
+              className="h-9 rounded-md border border-[var(--hairline-strong)] bg-[var(--elevated)] px-2.5 font-mono text-xs text-white"
             >
               <option value={150}>150ms</option>
               <option value={350}>350ms</option>
@@ -489,7 +641,7 @@ export function MobileRemoteClient() {
               type="button"
               disabled={busy}
               onClick={() => void sendCommand({ action: "take", transition: "cut" })}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#ed1c2b] text-xs font-extrabold uppercase tracking-wider text-white cursor-pointer"
+              className="flex h-12 items-center justify-center gap-2 rounded-lg bg-[var(--accent-solid)] text-xs font-bold uppercase tracking-wider text-white hover:bg-[var(--accent)] cursor-pointer"
             >
               <ArrowRightLeft className="h-4 w-4" />
               Cut Take
@@ -498,7 +650,7 @@ export function MobileRemoteClient() {
               type="button"
               disabled={busy}
               onClick={() => void sendCommand({ action: "take", transition: "fade" })}
-              className="h-12 rounded-xl border border-[#3a3a3a] bg-[#171717] px-3.5 text-xs font-bold text-white cursor-pointer"
+              className="h-12 rounded-lg border border-[var(--hairline-strong)] bg-[var(--elevated)] px-3.5 text-xs font-semibold text-white cursor-pointer"
             >
               Auto Fade
             </button>
@@ -506,8 +658,8 @@ export function MobileRemoteClient() {
               type="button"
               disabled={busy}
               onClick={() => void sendCommand({ action: "ftb", ftbActive: !ftbActive })}
-              className={`flex h-12 items-center justify-center gap-1 rounded-xl border px-3.5 text-xs font-extrabold uppercase cursor-pointer ${
-                ftbActive ? "border-[#ff5a65] bg-[#ed1c2b] text-white animate-pulse" : "border-[#383838] bg-[#141414] text-[#e5e5e5]"
+              className={`flex h-12 items-center justify-center gap-1 rounded-lg border px-3.5 text-xs font-bold uppercase cursor-pointer ${
+                ftbActive ? "border-[#ff5a65] bg-[var(--accent)] text-white animate-pulse" : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-[var(--ink-primary)]"
               }`}
             >
               <EyeOff className="h-4 w-4" />
@@ -515,30 +667,29 @@ export function MobileRemoteClient() {
             </button>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-[#a3a3a3] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
             <input
               type="checkbox"
               checked={ftbMuteAudio}
               onChange={e => void sendCommand({ action: "ftb-mute-audio", muted: e.target.checked })}
-              className="accent-[#ed1c2b]"
+              className="accent-[var(--accent)]"
             />
             Mute broadcast audio on Fade to Black (FTB)
           </label>
         </div>
 
-        {/* FULL LIVE SOUND CONTROL SYSTEM (lives on Remote!) */}
-        <section className="space-y-2.5 rounded-2xl border border-[#242c3a] bg-[#0a0d12] p-3.5">
+        <section className="space-y-2.5 rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#e2e8f0]">
+            <h2 className="font-[family-name:var(--font-drix-display)] text-xs font-semibold uppercase tracking-wider text-[var(--ink-primary)]">
               Live Sound Console
             </h2>
             <button
               type="button"
               onClick={() => void sendCommand({ action: "mute-all", muted: !state?.masterMuted })}
-              className={`rounded-lg border px-3 py-1 text-[11px] font-bold cursor-pointer ${
+              className={`rounded-md border px-3 py-1 text-[11px] font-semibold cursor-pointer ${
                 state?.masterMuted
-                  ? "border-[#ff5a65] bg-[#ed1c2b] text-white"
-                  : "border-[#364152] bg-[#151a24] text-[#e2e8f0]"
+                  ? "border-[#ff5a65] bg-[var(--accent)] text-white"
+                  : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-[var(--ink-primary)]"
               }`}
             >
               {state?.masterMuted ? "Unmute All" : "Mute All"}
@@ -547,17 +698,17 @@ export function MobileRemoteClient() {
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {/* Master */}
-            <div className={`space-y-1.5 rounded-xl border p-2.5 ${state?.masterMuted ? "border-[#71383c] bg-[#241013]" : state?.masterClip ? "border-[#ef4444] bg-[#260b0e]" : "border-[#283142] bg-[#121721]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.masterMuted ? "border-[#63242a] bg-[#1e0b0d]" : state?.masterClip ? "border-[var(--accent)] bg-[#240a0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-master", muted: !state?.masterMuted })}
-                  className={`inline-flex items-center gap-1.5 font-bold cursor-pointer ${state?.masterMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.masterMuted ? "text-[#ff7b82]" : "text-white"}`}
                 >
-                  {state?.masterMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#4ade80]" />}
+                  {state?.masterMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#22c55e]" />}
                   Master
                 </button>
-                <span className="text-[11px] font-semibold text-[#cbd5e1]">
+                <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
                   {state?.masterMuted ? "Muted" : `${Math.round((state?.masterGain ?? 1) * 100)}%`}
                 </span>
               </div>
@@ -567,26 +718,26 @@ export function MobileRemoteClient() {
                 max={200}
                 value={Math.round((state?.masterGain ?? 1) * 100)}
                 onChange={e => void sendCommand({ action: "set-gain", channel: "master", value: Number(e.target.value) / 100 })}
-                className="w-full accent-[#ed1c2b]"
+                className="w-full accent-[var(--accent)]"
               />
               <div className="flex gap-1">
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#070a0f]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakL ?? 0) >= 94 ? "bg-[#ef4444]" : "bg-[#22c55e]"}`} style={{ width: `${state?.masterPeakL ?? 0}%` }} /></div>
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#070a0f]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakR ?? 0) >= 94 ? "bg-[#ef4444]" : "bg-[#22c55e]"}`} style={{ width: `${state?.masterPeakR ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakL ?? 0) >= 94 ? "bg-[var(--accent)]" : "bg-[#22c55e]"}`} style={{ width: `${state?.masterPeakL ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakR ?? 0) >= 94 ? "bg-[var(--accent)]" : "bg-[#22c55e]"}`} style={{ width: `${state?.masterPeakR ?? 0}%` }} /></div>
               </div>
             </div>
 
             {/* Mic */}
-            <div className={`space-y-1.5 rounded-xl border p-2.5 ${state?.micMuted ? "border-[#71383c] bg-[#241013]" : "border-[#283142] bg-[#121721]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.micMuted ? "border-[#63242a] bg-[#1e0b0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-mic", muted: !state?.micMuted })}
-                  className={`inline-flex items-center gap-1.5 font-bold cursor-pointer ${state?.micMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.micMuted ? "text-[#ff7b82]" : "text-white"}`}
                 >
-                  {state?.micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#86efac]" />}
+                  {state?.micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#22c55e]" />}
                   Mic
                 </button>
-                <span className="text-[11px] font-semibold text-[#cbd5e1]">
+                <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
                   {state?.micMuted ? "Muted" : `${Math.round((state?.micGain ?? 1) * 100)}%`}
                 </span>
               </div>
@@ -596,23 +747,23 @@ export function MobileRemoteClient() {
                 max={200}
                 value={Math.round((state?.micGain ?? 1) * 100)}
                 onChange={e => void sendCommand({ action: "set-gain", channel: "mic", value: Number(e.target.value) / 100 })}
-                className="w-full accent-[#ed1c2b]"
+                className="w-full accent-[var(--accent)]"
               />
-              <div className="h-1.5 overflow-hidden rounded bg-[#070a0f]"><div className="h-full bg-[#22c55e] transition-[width] duration-75" style={{ width: `${state?.micMuted ? 0 : state?.micPeak ?? 0}%` }} /></div>
+              <div className="h-1.5 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#22c55e] transition-[width] duration-75" style={{ width: `${state?.micMuted ? 0 : state?.micPeak ?? 0}%` }} /></div>
             </div>
 
             {/* X-AIR / DAW */}
-            <div className={`space-y-1.5 rounded-xl border p-2.5 ${state?.extAudioMuted ? "border-[#71383c] bg-[#241013]" : "border-[#283142] bg-[#121721]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.extAudioMuted ? "border-[#63242a] bg-[#1e0b0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-ext", muted: !state?.extAudioMuted })}
-                  className={`inline-flex items-center gap-1.5 font-bold cursor-pointer ${state?.extAudioMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.extAudioMuted ? "text-[#ff7b82]" : "text-white"}`}
                 >
-                  <Sliders className="h-3.5 w-3.5 text-[#38bdf8]" />
+                  <Sliders className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                   X-AIR / DAW
                 </button>
-                <span className="text-[11px] font-semibold text-[#cbd5e1]">
+                <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
                   {state?.extAudioMuted ? "Muted" : `${Math.round((state?.extAudioGain ?? 1) * 100)}%`}
                 </span>
               </div>
@@ -622,26 +773,26 @@ export function MobileRemoteClient() {
                 max={200}
                 value={Math.round((state?.extAudioGain ?? 1) * 100)}
                 onChange={e => void sendCommand({ action: "set-gain", channel: "ext", value: Number(e.target.value) / 100 })}
-                className="w-full accent-[#38bdf8]"
+                className="w-full accent-[var(--accent)]"
               />
               <div className="flex gap-1">
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#070a0f]"><div className="h-full bg-[#38bdf8] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakL ?? 0}%` }} /></div>
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#070a0f]"><div className="h-full bg-[#38bdf8] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakR ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#22c55e] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakL ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#22c55e] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakR ?? 0}%` }} /></div>
               </div>
             </div>
 
             {/* MP4 Media */}
-            <div className={`space-y-1.5 rounded-xl border p-2.5 ${state?.mediaMuted ? "border-[#71383c] bg-[#241013]" : "border-[#283142] bg-[#121721]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.mediaMuted ? "border-[#63242a] bg-[#1e0b0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-media", muted: !state?.mediaMuted })}
-                  className={`inline-flex items-center gap-1.5 font-bold cursor-pointer ${state?.mediaMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.mediaMuted ? "text-[#ff7b82]" : "text-white"}`}
                 >
-                  <Film className="h-3.5 w-3.5 text-[#fde68a]" />
+                  <Film className="h-3.5 w-3.5 text-[#f59e0b]" />
                   MP4 Media
                 </button>
-                <span className="text-[11px] font-semibold text-[#cbd5e1]">
+                <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
                   {state?.mediaMuted ? "Muted" : `${Math.round((state?.mediaVolume ?? 1) * 100)}%`}
                 </span>
               </div>
@@ -653,17 +804,16 @@ export function MobileRemoteClient() {
                 onChange={e => void sendCommand({ action: "set-gain", channel: "media", value: Number(e.target.value) / 100 })}
                 className="w-full accent-[#f59e0b]"
               />
-              <div className="truncate text-[10.5px] font-sans text-[#94a3b8]">
+              <div className="truncate text-[10.5px] font-sans text-[var(--ink-muted)]">
                 {state?.activeMediaName || "No media clip playing"}
               </div>
             </div>
           </div>
         </section>
 
-        {/* Uploaded Media Library Triggers (MP4 Videos & Pictures) */}
         {(state?.mediaItems?.length ?? 0) > 0 && (
-          <section className="space-y-2 rounded-2xl border border-[#242424] bg-[#0b0b0b] p-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#fde68a]">
+          <section className="space-y-2 rounded-lg border border-[var(--hairline)] bg-[var(--surface)] p-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
               <Film className="h-3.5 w-3.5" /> Media Clips &amp; Pictures
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -672,7 +822,7 @@ export function MobileRemoteClient() {
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${isLive ? "border-[#ed1c2b] bg-[#241013]" : "border-[#2a2a2a] bg-[#121212]"}`}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${isLive ? "border-[var(--accent)] bg-[#220a0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}
                   >
                     <span className="min-w-0 truncate text-xs font-medium text-white">
                       {item.name}
@@ -681,14 +831,14 @@ export function MobileRemoteClient() {
                       <button
                         type="button"
                         onClick={() => void sendCommand({ action: "media-preview", mediaId: item.id })}
-                        className="rounded-md border border-[#3a3a3a] px-2 py-1 text-[10px] font-semibold text-[#cbd5e1] cursor-pointer"
+                        className="rounded border border-[var(--hairline-strong)] px-2 py-1 text-[10px] font-semibold text-[var(--ink-secondary)] cursor-pointer"
                       >
                         PVW
                       </button>
                       <button
                         type="button"
                         onClick={() => void sendCommand({ action: "media-live", mediaId: item.id })}
-                        className="rounded-md bg-[#c91522] px-2 py-1 text-[10px] font-bold text-white cursor-pointer"
+                        className="rounded bg-[var(--accent-solid)] px-2 py-1 text-[10px] font-bold text-white cursor-pointer"
                       >
                         {isLive ? "ON AIR" : "LIVE"}
                       </button>

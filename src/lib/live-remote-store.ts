@@ -86,17 +86,52 @@ export type RemoteCommand = {
   at: number;
 };
 
+export type RemoteDeviceApprovalStatus = "pending" | "approved" | "revoked";
+
+export type PublicRemoteDevice = {
+  id: string;
+  label: string;
+  status: RemoteDeviceApprovalStatus;
+  requestedAt: number;
+  lastSeenAt: number;
+};
+
+type RemoteDeviceRecord = PublicRemoteDevice & {
+  tokenHash: string;
+};
+
 type RemoteRoom = {
+  roomId: string;
   code: string;
-  hostSecret: string;
+  codeExpiresAt: number;
+  codeConsumed: boolean;
+  failedCodeAttempts: number;
+  hostSecretHash: string;
   userId: string;
   state: RemoteStudioSnapshot;
   commands: RemoteCommand[];
+  devices: Map<string, RemoteDeviceRecord>;
   nextSeq: number;
   createdAt: number;
   lastHostSeenAt: number;
   lastMobileSeenAt: number;
 };
+
+type AttemptBucket = {
+  count: number;
+  windowStart: number;
+  lockedUntil: number;
+};
+
+export const PAIRING_CODE_LENGTH = 8;
+export const PAIRING_CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+export const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+export const MAX_FAILED_CODE_ATTEMPTS_PER_ROOM = 5;
+export const MAX_FAILED_PAIR_ATTEMPTS_PER_CLIENT = 8;
+export const PAIR_ATTEMPT_WINDOW_MS = 5 * 60 * 1000;
+export const PAIR_CLIENT_LOCKOUT_MS = 10 * 60 * 1000;
+const MAX_DEVICES_PER_ROOM = 8;
+const HOST_PRESENCE_TTL_MS = 8_000;
 
 const VALID_SCENES = new Set<RemoteSceneMode>([
   "cam1",
@@ -117,45 +152,98 @@ const VALID_TRANSITIONS = new Set<RemoteTransitionType>(["cut", "fade", "wipe"])
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const globalStore = globalThis as unknown as {
-  __drixLiveRemoteRooms?: Map<string, RemoteRoom>;
-  __drixLiveRemoteJanitor?: ReturnType<typeof setInterval>;
+  __drixLiveRemoteRoomsV2?: Map<string, RemoteRoom>;
+  __drixLiveRemoteCodeIndex?: Map<string, string>;
+  __drixLiveRemotePairAttempts?: Map<string, AttemptBucket>;
+  __drixLiveRemoteJanitorV2?: ReturnType<typeof setInterval>;
 };
 
 function getRoomMap(): Map<string, RemoteRoom> {
-  if (!globalStore.__drixLiveRemoteRooms) {
-    globalStore.__drixLiveRemoteRooms = new Map<string, RemoteRoom>();
+  if (!globalStore.__drixLiveRemoteRoomsV2) {
+    globalStore.__drixLiveRemoteRoomsV2 = new Map<string, RemoteRoom>();
   }
-  if (!globalStore.__drixLiveRemoteJanitor) {
-    globalStore.__drixLiveRemoteJanitor = setInterval(() => {
+  if (!globalStore.__drixLiveRemoteCodeIndex) {
+    globalStore.__drixLiveRemoteCodeIndex = new Map<string, string>();
+  }
+  if (!globalStore.__drixLiveRemotePairAttempts) {
+    globalStore.__drixLiveRemotePairAttempts = new Map<string, AttemptBucket>();
+  }
+  if (!globalStore.__drixLiveRemoteJanitorV2) {
+    globalStore.__drixLiveRemoteJanitorV2 = setInterval(() => {
       const now = Date.now();
-      for (const [code, room] of globalStore.__drixLiveRemoteRooms ?? []) {
-        if (now - room.lastHostSeenAt > 6 * 60 * 60 * 1000) {
-          globalStore.__drixLiveRemoteRooms?.delete(code);
+      const rooms = globalStore.__drixLiveRemoteRoomsV2;
+      const codes = globalStore.__drixLiveRemoteCodeIndex;
+      const attempts = globalStore.__drixLiveRemotePairAttempts;
+      if (rooms && codes) {
+        for (const [roomId, room] of rooms) {
+          if (now - room.lastHostSeenAt > ROOM_IDLE_TTL_MS) {
+            codes.delete(room.code);
+            rooms.delete(roomId);
+          } else if (room.code && (room.codeConsumed || room.codeExpiresAt <= now)) {
+            codes.delete(room.code);
+          }
+        }
+      }
+      if (attempts) {
+        for (const [key, bucket] of attempts) {
+          if (now > bucket.lockedUntil && now - bucket.windowStart > PAIR_ATTEMPT_WINDOW_MS) {
+            attempts.delete(key);
+          }
         }
       }
     }, 60_000);
-    if (typeof globalStore.__drixLiveRemoteJanitor.unref === "function") {
-      globalStore.__drixLiveRemoteJanitor.unref();
+    if (typeof globalStore.__drixLiveRemoteJanitorV2.unref === "function") {
+      globalStore.__drixLiveRemoteJanitorV2.unref();
     }
   }
-  return globalStore.__drixLiveRemoteRooms;
+  return globalStore.__drixLiveRemoteRoomsV2;
+}
+
+function getCodeIndex(): Map<string, string> {
+  getRoomMap();
+  return globalStore.__drixLiveRemoteCodeIndex!;
+}
+
+function getAttemptBuckets(): Map<string, AttemptBucket> {
+  getRoomMap();
+  return globalStore.__drixLiveRemotePairAttempts!;
+}
+
+function sha256Hex(value: string): string {
+  return crypto.createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+function safeHashEqual(expectedHex: string, providedPlain: string): boolean {
+  if (!expectedHex || !providedPlain) return false;
+  try {
+    const providedHex = sha256Hex(providedPlain);
+    return crypto.timingSafeEqual(Buffer.from(expectedHex, "hex"), Buffer.from(providedHex, "hex"));
+  } catch {
+    return false;
+  }
 }
 
 export function normalizeRemoteCode(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, PAIRING_CODE_LENGTH);
 }
 
-function generateRoomCode(): string {
-  const map = getRoomMap();
-  for (let attempt = 0; attempt < 20; attempt++) {
+export function formatRemoteCodeDisplay(code: string): string {
+  const clean = normalizeRemoteCode(code);
+  if (clean.length === 8) return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  return clean;
+}
+
+function generatePairingCode(): string {
+  const index = getCodeIndex();
+  for (let attempt = 0; attempt < 25; attempt++) {
     let code = "";
-    const bytes = crypto.randomBytes(6);
-    for (let i = 0; i < 6; i++) {
+    const bytes = crypto.randomBytes(PAIRING_CODE_LENGTH);
+    for (let i = 0; i < PAIRING_CODE_LENGTH; i++) {
       code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
     }
-    if (!map.has(code)) return code;
+    if (!index.has(code)) return code;
   }
-  return crypto.randomBytes(3).toString("hex").toUpperCase();
+  return crypto.randomBytes(4).toString("hex").toUpperCase();
 }
 
 function defaultSnapshot(): RemoteStudioSnapshot {
@@ -193,39 +281,6 @@ function defaultSnapshot(): RemoteStudioSnapshot {
     camLive: [false, false, false, false, false, false],
     updatedAt: Date.now()
   };
-}
-
-export function createOrReuseRemoteRoom(
-  userId: string,
-  initialState?: Partial<RemoteStudioSnapshot>
-): { code: string; hostSecret: string; state: RemoteStudioSnapshot } {
-  const map = getRoomMap();
-  const now = Date.now();
-  for (const room of map.values()) {
-    if (room.userId === userId) {
-      room.lastHostSeenAt = now;
-      if (initialState) {
-        room.state = mergeSnapshot(room.state, initialState);
-      }
-      return { code: room.code, hostSecret: room.hostSecret, state: room.state };
-    }
-  }
-
-  const code = generateRoomCode();
-  const hostSecret = crypto.randomBytes(24).toString("hex");
-  const room: RemoteRoom = {
-    code,
-    hostSecret,
-    userId,
-    state: mergeSnapshot(defaultSnapshot(), initialState),
-    commands: [],
-    nextSeq: 1,
-    createdAt: now,
-    lastHostSeenAt: now,
-    lastMobileSeenAt: 0
-  };
-  map.set(code, room);
-  return { code, hostSecret, state: room.state };
 }
 
 function clampNum(v: unknown, fallback: number, min = 0, max = 2): number {
@@ -290,68 +345,365 @@ function mergeSnapshot(
   };
 }
 
-function verifySecret(expected: string, provided: string): boolean {
-  if (!expected || !provided || expected.length !== provided.length) return false;
-  try {
-    return crypto.timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(provided, "utf8"));
-  } catch {
-    return false;
+function listPublicDevices(room: RemoteRoom): PublicRemoteDevice[] {
+  return Array.from(room.devices.values())
+    .sort((a, b) => b.requestedAt - a.requestedAt)
+    .map(d => ({
+      id: d.id,
+      label: d.label,
+      status: d.status,
+      requestedAt: d.requestedAt,
+      lastSeenAt: d.lastSeenAt
+    }));
+}
+
+function rotateRoomCodeInternal(room: RemoteRoom, now: number): string {
+  const index = getCodeIndex();
+  if (room.code) index.delete(room.code);
+  const nextCode = generatePairingCode();
+  room.code = nextCode;
+  room.codeExpiresAt = now + PAIRING_CODE_TTL_MS;
+  room.codeConsumed = false;
+  room.failedCodeAttempts = 0;
+  index.set(nextCode, room.roomId);
+  return nextCode;
+}
+
+export function createOrReuseRemoteRoom(
+  userId: string,
+  initialState?: Partial<RemoteStudioSnapshot>,
+  now = Date.now()
+): {
+  roomId: string;
+  code: string;
+  codeExpiresAt: number;
+  hostSecret: string;
+  state: RemoteStudioSnapshot;
+  devices: PublicRemoteDevice[];
+} {
+  const rooms = getRoomMap();
+  for (const room of rooms.values()) {
+    if (room.userId === userId) {
+      room.lastHostSeenAt = now;
+      if (initialState) {
+        room.state = mergeSnapshot(room.state, initialState);
+      }
+      // Rotate hostSecret on explicit session open so stale host tabs lose authority
+      const hostSecret = crypto.randomBytes(32).toString("base64url");
+      room.hostSecretHash = sha256Hex(hostSecret);
+      if (room.codeConsumed || room.codeExpiresAt <= now) {
+        rotateRoomCodeInternal(room, now);
+      }
+      return {
+        roomId: room.roomId,
+        code: room.code,
+        codeExpiresAt: room.codeExpiresAt,
+        hostSecret,
+        state: room.state,
+        devices: listPublicDevices(room)
+      };
+    }
   }
+
+  const roomId = crypto.randomUUID();
+  const hostSecret = crypto.randomBytes(32).toString("base64url");
+  const room: RemoteRoom = {
+    roomId,
+    code: "",
+    codeExpiresAt: 0,
+    codeConsumed: false,
+    failedCodeAttempts: 0,
+    hostSecretHash: sha256Hex(hostSecret),
+    userId,
+    state: mergeSnapshot(defaultSnapshot(), initialState),
+    commands: [],
+    devices: new Map(),
+    nextSeq: 1,
+    createdAt: now,
+    lastHostSeenAt: now,
+    lastMobileSeenAt: 0
+  };
+  rotateRoomCodeInternal(room, now);
+  rooms.set(roomId, room);
+  return {
+    roomId,
+    code: room.code,
+    codeExpiresAt: room.codeExpiresAt,
+    hostSecret,
+    state: room.state,
+    devices: []
+  };
+}
+
+function resolveRoomByHost(roomIdOrCode: string, hostSecret: string): RemoteRoom | null {
+  const rooms = getRoomMap();
+  const direct = rooms.get(roomIdOrCode);
+  if (direct && safeHashEqual(direct.hostSecretHash, hostSecret)) return direct;
+  const byCodeId = getCodeIndex().get(normalizeRemoteCode(roomIdOrCode));
+  if (byCodeId) {
+    const found = rooms.get(byCodeId);
+    if (found && safeHashEqual(found.hostSecretHash, hostSecret)) return found;
+  }
+  return null;
+}
+
+export function rotateRemotePairingCode(
+  roomId: string,
+  hostSecret: string,
+  now = Date.now()
+): { ok: boolean; code?: string; codeExpiresAt?: number; error?: string } {
+  const room = resolveRoomByHost(roomId, hostSecret);
+  if (!room) return { ok: false, error: "Remote session expired." };
+  room.lastHostSeenAt = now;
+  const code = rotateRoomCodeInternal(room, now);
+  return { ok: true, code, codeExpiresAt: room.codeExpiresAt };
+}
+
+export function setRemoteDeviceApproval(
+  roomId: string,
+  hostSecret: string,
+  deviceId: string,
+  decision: "approved" | "revoked",
+  now = Date.now()
+): { ok: boolean; devices?: PublicRemoteDevice[]; error?: string } {
+  const room = resolveRoomByHost(roomId, hostSecret);
+  if (!room) return { ok: false, error: "Remote session expired." };
+  const device = room.devices.get(deviceId);
+  if (!device) return { ok: false, error: "Device request not found." };
+  device.status = decision;
+  room.lastHostSeenAt = now;
+  return { ok: true, devices: listPublicDevices(room) };
 }
 
 export function syncRemoteHostState(
-  rawCode: string,
+  roomId: string,
   hostSecret: string,
-  patch?: Partial<RemoteStudioSnapshot>
+  patch?: Partial<RemoteStudioSnapshot>,
+  now = Date.now()
 ): {
   ok: boolean;
+  code?: string;
+  codeExpiresAt?: number;
+  codeConsumed?: boolean;
   state?: RemoteStudioSnapshot;
   commands?: RemoteCommand[];
+  devices?: PublicRemoteDevice[];
   mobileConnected?: boolean;
   error?: string;
 } {
-  const code = normalizeRemoteCode(rawCode);
-  const room = getRoomMap().get(code);
-  if (!room || !verifySecret(room.hostSecret, hostSecret)) {
+  const room = resolveRoomByHost(roomId, hostSecret);
+  if (!room) {
     return { ok: false, error: "Remote pairing session expired." };
   }
-  const now = Date.now();
   room.lastHostSeenAt = now;
   if (patch) room.state = mergeSnapshot(room.state, patch);
   const commands = room.commands;
   room.commands = [];
+  const approvedConnected = Array.from(room.devices.values()).some(
+    d => d.status === "approved" && now - d.lastSeenAt < HOST_PRESENCE_TTL_MS
+  );
   return {
     ok: true,
+    code: room.codeConsumed ? "" : room.code,
+    codeExpiresAt: room.codeExpiresAt,
+    codeConsumed: room.codeConsumed,
     state: room.state,
     commands,
-    mobileConnected: now - room.lastMobileSeenAt < 8_000
+    devices: listPublicDevices(room),
+    mobileConnected: approvedConnected
   };
 }
 
-export function getRemoteRoomForMobile(rawCode: string): {
+function checkAndRecordClientFailure(clientKey: string, now: number): { locked: boolean } {
+  const buckets = getAttemptBuckets();
+  let bucket = buckets.get(clientKey);
+  if (!bucket || (now > bucket.lockedUntil && now - bucket.windowStart > PAIR_ATTEMPT_WINDOW_MS)) {
+    bucket = { count: 0, windowStart: now, lockedUntil: 0 };
+    buckets.set(clientKey, bucket);
+  }
+  if (bucket.lockedUntil > now) return { locked: true };
+  bucket.count += 1;
+  if (bucket.count >= MAX_FAILED_PAIR_ATTEMPTS_PER_CLIENT) {
+    bucket.lockedUntil = now + PAIR_CLIENT_LOCKOUT_MS;
+    return { locked: true };
+  }
+  return { locked: false };
+}
+
+function isClientLocked(clientKey: string, now: number): boolean {
+  const bucket = getAttemptBuckets().get(clientKey);
+  return Boolean(bucket && bucket.lockedUntil > now);
+}
+
+function clearClientFailures(clientKey: string): void {
+  getAttemptBuckets().delete(clientKey);
+}
+
+export function pairRemoteDeviceWithCode(
+  rawCode: string,
+  clientKey: string,
+  deviceLabel = "Mobile Controller",
+  now = Date.now()
+): {
   ok: boolean;
-  code?: string;
+  status?: number;
+  roomId?: string;
+  deviceId?: string;
+  deviceToken?: string;
+  approvalStatus?: RemoteDeviceApprovalStatus;
+  error?: string;
+} {
+  if (isClientLocked(clientKey, now)) {
+    return {
+      ok: false,
+      status: 429,
+      error: "Too many pairing attempts. Wait 10 minutes before trying again."
+    };
+  }
+
+  const code = normalizeRemoteCode(rawCode);
+  if (code.length !== PAIRING_CODE_LENGTH) {
+    const { locked } = checkAndRecordClientFailure(clientKey, now);
+    return {
+      ok: false,
+      status: locked ? 429 : 400,
+      error: locked
+        ? "Too many pairing attempts. Wait 10 minutes before trying again."
+        : "Enter the 8-character pairing code shown in DRIX Live Studio."
+    };
+  }
+
+  const index = getCodeIndex();
+  const roomId = index.get(code);
+  const room = roomId ? getRoomMap().get(roomId) : undefined;
+  if (!room || room.code !== code || room.codeConsumed || room.codeExpiresAt <= now) {
+    if (room && room.code === code && room.codeExpiresAt <= now) {
+      index.delete(code);
+    }
+    const { locked } = checkAndRecordClientFailure(clientKey, now);
+    return {
+      ok: false,
+      status: locked ? 429 : 404,
+      error: locked
+        ? "Too many pairing attempts. Wait 10 minutes before trying again."
+        : "Pairing code is invalid, already used, or expired. Generate a fresh code in Live Studio."
+    };
+  }
+
+  if (now - room.lastHostSeenAt > ROOM_IDLE_TTL_MS) {
+    index.delete(code);
+    return { ok: false, status: 404, error: "Remote session is no longer active." };
+  }
+
+  // Enforce max device count (evict oldest revoked first)
+  if (room.devices.size >= MAX_DEVICES_PER_ROOM) {
+    const revoked = Array.from(room.devices.values()).find(d => d.status === "revoked");
+    if (revoked) {
+      room.devices.delete(revoked.id);
+    } else {
+      return {
+        ok: false,
+        status: 429,
+        error: "Device limit reached for this Live Studio session. Revoke an unused device first."
+      };
+    }
+  }
+
+  // Consume pairing code immediately (strict one-time use)
+  room.codeConsumed = true;
+  index.delete(code);
+  clearClientFailures(clientKey);
+
+  const deviceId = crypto.randomUUID();
+  const deviceToken = crypto.randomBytes(32).toString("base64url");
+  const cleanLabel = String(deviceLabel || "Mobile Controller")
+    .replace(/[^\w\s.\-()]/g, "")
+    .trim()
+    .slice(0, 48) || "Mobile Controller";
+
+  room.devices.set(deviceId, {
+    id: deviceId,
+    label: cleanLabel,
+    status: "pending",
+    requestedAt: now,
+    lastSeenAt: now,
+    tokenHash: sha256Hex(deviceToken)
+  });
+
+  return {
+    ok: true,
+    roomId: room.roomId,
+    deviceId,
+    deviceToken,
+    approvalStatus: "pending"
+  };
+}
+
+function resolveAuthorizedDevice(
+  roomId: string,
+  deviceToken: string
+): { room: RemoteRoom; device: RemoteDeviceRecord } | { error: string; status: number } {
+  const room = getRoomMap().get(roomId);
+  if (!room || !deviceToken) {
+    return { error: "Remote session not found or pairing expired.", status: 404 };
+  }
+  for (const device of room.devices.values()) {
+    if (safeHashEqual(device.tokenHash, deviceToken)) {
+      return { room, device };
+    }
+  }
+  return { error: "Device is not paired with this Live Studio session.", status: 401 };
+}
+
+export function getRemoteRoomForDevice(
+  roomId: string,
+  deviceToken: string,
+  now = Date.now()
+): {
+  ok: boolean;
+  status?: number;
+  roomId?: string;
+  approvalStatus?: RemoteDeviceApprovalStatus;
   state?: RemoteStudioSnapshot;
   hostConnected?: boolean;
   error?: string;
 } {
-  const code = normalizeRemoteCode(rawCode);
-  const room = getRoomMap().get(code);
-  if (!room) {
-    return { ok: false, error: "Room code not found. Open Mobile Remote in DRIX Live Studio to get a fresh code." };
+  const resolved = resolveAuthorizedDevice(roomId, deviceToken);
+  if ("error" in resolved) {
+    return { ok: false, status: resolved.status, error: resolved.error };
   }
-  const now = Date.now();
+  const { room, device } = resolved;
+  if (device.status === "revoked") {
+    return {
+      ok: false,
+      status: 403,
+      approvalStatus: "revoked",
+      error: "Access for this device was revoked by the Live Studio host."
+    };
+  }
+  device.lastSeenAt = now;
+  const hostConnected = now - room.lastHostSeenAt < HOST_PRESENCE_TTL_MS;
+  if (device.status !== "approved") {
+    return {
+      ok: true,
+      roomId: room.roomId,
+      approvalStatus: "pending",
+      hostConnected
+    };
+  }
   room.lastMobileSeenAt = now;
   return {
     ok: true,
-    code: room.code,
+    roomId: room.roomId,
+    approvalStatus: "approved",
     state: room.state,
-    hostConnected: now - room.lastHostSeenAt < 8_000
+    hostConnected
   };
 }
 
 export function enqueueRemoteMobileCommand(
-  rawCode: string,
+  roomId: string,
+  deviceToken: string,
   payload: {
     action?: string;
     scene?: string;
@@ -362,13 +714,25 @@ export function enqueueRemoteMobileCommand(
     channel?: string;
     value?: number;
     mediaId?: string;
+  },
+  now = Date.now()
+): { ok: boolean; status?: number; state?: RemoteStudioSnapshot; error?: string } {
+  const resolved = resolveAuthorizedDevice(roomId, deviceToken);
+  if ("error" in resolved) {
+    return { ok: false, status: resolved.status, error: resolved.error };
   }
-): { ok: boolean; state?: RemoteStudioSnapshot; error?: string } {
-  const code = normalizeRemoteCode(rawCode);
-  const room = getRoomMap().get(code);
-  if (!room) {
-    return { ok: false, error: "Room code not found." };
+  const { room, device } = resolved;
+  if (device.status !== "approved") {
+    return {
+      ok: false,
+      status: 403,
+      error:
+        device.status === "revoked"
+          ? "Access for this device was revoked by the Live Studio host."
+          : "Waiting for host approval in DRIX Live Studio."
+    };
   }
+
   const action = payload.action;
   const allowedActions = new Set<RemoteCommand["action"]>([
     "cut",
@@ -388,18 +752,18 @@ export function enqueueRemoteMobileCommand(
     "media-preview"
   ]);
   if (!action || !allowedActions.has(action as RemoteCommand["action"])) {
-    return { ok: false, error: "Unsupported remote action." };
+    return { ok: false, status: 400, error: "Unsupported remote action." };
   }
 
   const cmd: RemoteCommand = {
     seq: room.nextSeq++,
     action: action as RemoteCommand["action"],
-    at: Date.now()
+    at: now
   };
 
   if (action === "cut" || action === "preview") {
     if (!payload.scene || !VALID_SCENES.has(payload.scene as RemoteSceneMode)) {
-      return { ok: false, error: "Invalid scene." };
+      return { ok: false, status: 400, error: "Invalid scene." };
     }
     cmd.scene = payload.scene as RemoteSceneMode;
   }
@@ -432,17 +796,17 @@ export function enqueueRemoteMobileCommand(
   }
   if (action === "set-gain") {
     if (payload.channel !== "master" && payload.channel !== "mic" && payload.channel !== "ext" && payload.channel !== "media") {
-      return { ok: false, error: "Invalid audio channel." };
+      return { ok: false, status: 400, error: "Invalid audio channel." };
     }
     cmd.channel = payload.channel;
     cmd.value = clampNum(payload.value, 1, 0, 2);
   }
   if (action === "media-live" || action === "media-preview") {
-    if (!payload.mediaId) return { ok: false, error: "Missing mediaId." };
+    if (!payload.mediaId) return { ok: false, status: 400, error: "Missing mediaId." };
     cmd.mediaId = String(payload.mediaId).slice(0, 80);
   }
 
-  // Optimistic update so remote UI responds instantaneously
+  // Optimistic update so approved remote UI responds instantaneously
   if (action === "cut" && cmd.scene) {
     room.state = { ...room.state, scene: cmd.scene, updatedAt: cmd.at };
   } else if (action === "preview" && cmd.scene) {
@@ -483,17 +847,23 @@ export function enqueueRemoteMobileCommand(
 
   room.commands.push(cmd);
   if (room.commands.length > 50) room.commands.shift();
+  device.lastSeenAt = cmd.at;
   room.lastMobileSeenAt = cmd.at;
   return { ok: true, state: room.state };
 }
 
-export function closeRemoteRoom(rawCode: string, hostSecret: string): boolean {
-  const code = normalizeRemoteCode(rawCode);
-  const map = getRoomMap();
-  const room = map.get(code);
-  if (!room || !verifySecret(room.hostSecret, hostSecret)) return false;
-  map.delete(code);
+export function closeRemoteRoom(roomId: string, hostSecret: string): boolean {
+  const room = resolveRoomByHost(roomId, hostSecret);
+  if (!room) return false;
+  getCodeIndex().delete(room.code);
+  getRoomMap().delete(room.roomId);
   return true;
+}
+
+export function resetRemoteStoreForTests(): void {
+  globalStore.__drixLiveRemoteRoomsV2?.clear();
+  globalStore.__drixLiveRemoteCodeIndex?.clear();
+  globalStore.__drixLiveRemotePairAttempts?.clear();
 }
 
 export function getLanRemoteUrls(code: string, protocol: string, port?: string): string[] {

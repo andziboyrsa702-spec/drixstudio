@@ -276,11 +276,14 @@ export function LiveStudioClient({
   const [masterOutPeakR, setMasterOutPeakR] = useState(0);
   const [masterOutDb, setMasterOutDb] = useState(-60);
   const [masterOutClip, setMasterOutClip] = useState(false);
-  // Mobile Remote pairing
+  // Mobile Remote pairing (one-time 8-char code + explicit host approval)
+  const [remoteRoomId, setRemoteRoomId] = useState("");
   const [remoteCode, setRemoteCode] = useState("");
+  const [remoteCodeConsumed, setRemoteCodeConsumed] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState("");
   const [remoteOriginUrl, setRemoteOriginUrl] = useState("");
   const [remoteSecret, setRemoteSecret] = useState("");
+  const [remoteDevices, setRemoteDevices] = useState<Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>>([]);
   const [remoteMobileConnected, setRemoteMobileConnected] = useState(false);
   const [showRemoteModal, setShowRemoteModal] = useState(false);
   const [copiedRemoteUrl, setCopiedRemoteUrl] = useState(false);
@@ -2003,7 +2006,7 @@ export function LiveStudioClient({
   );
 
   useEffect(() => {
-    if (!remoteCode || !remoteSecret) return;
+    if (!remoteRoomId || !remoteSecret) return;
     let active = true;
     const sync = async () => {
       try {
@@ -2012,11 +2015,10 @@ export function LiveStudioClient({
           : null;
         const res = await fetch("/api/live/remote", {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-drix-remote-secret": remoteSecret },
           body: JSON.stringify({
             role: "host",
-            code: remoteCode,
-            hostSecret: remoteSecret,
+            roomId: remoteRoomId,
             state: {
               scene: sceneRef.current,
               previewScene: previewSceneRef.current,
@@ -2055,6 +2057,9 @@ export function LiveStudioClient({
         if (!active || !res.ok) return;
         const json = (await res.json()) as {
           ok?: boolean;
+          code?: string;
+          codeConsumed?: boolean;
+          devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
           mobileConnected?: boolean;
           commands?: Array<{
             action: string;
@@ -2070,6 +2075,9 @@ export function LiveStudioClient({
         };
         if (json.ok) {
           setRemoteMobileConnected(Boolean(json.mobileConnected));
+          if (typeof json.codeConsumed === "boolean") setRemoteCodeConsumed(json.codeConsumed);
+          if (typeof json.code === "string") setRemoteCode(json.code);
+          if (Array.isArray(json.devices)) setRemoteDevices(json.devices);
           if (Array.isArray(json.commands)) {
             json.commands.forEach(cmd => applyRemoteCommand(cmd));
           }
@@ -2087,6 +2095,7 @@ export function LiveStudioClient({
         bc.onmessage = ev => {
           const data = ev.data as {
             type?: string;
+            roomId?: string;
             code?: string;
             action?: string;
             scene?: SceneMode;
@@ -2098,7 +2107,7 @@ export function LiveStudioClient({
             value?: number;
             mediaId?: string;
           };
-          if (data?.type === "drix-remote-cmd" && data.code === remoteCode && data.action) {
+          if (data?.type === "drix-remote-cmd" && data.roomId === remoteRoomId && data.action) {
             applyRemoteCommand(data as {
               action: string;
               scene?: SceneMode;
@@ -2141,7 +2150,7 @@ export function LiveStudioClient({
     micGain,
     micMuted,
     peakLevel,
-    remoteCode,
+    remoteRoomId,
     remoteSecret,
     streamTitleForRemote,
     transition,
@@ -2151,7 +2160,7 @@ export function LiveStudioClient({
 
   async function openMobileRemote() {
     setShowRemoteModal(true);
-    if (remoteCode && remoteSecret) return;
+    if (remoteRoomId && remoteSecret) return;
     try {
       const res = await fetch("/api/live/remote", {
         method: "POST",
@@ -2173,23 +2182,74 @@ export function LiveStudioClient({
       });
       const json = (await res.json()) as {
         ok?: boolean;
+        roomId?: string;
         code?: string;
         hostSecret?: string;
+        devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
         url?: string;
         originUrl?: string;
         error?: string;
       };
-      if (res.ok && json.ok && json.code && json.hostSecret) {
+      if (res.ok && json.ok && json.roomId && json.code && json.hostSecret) {
+        setRemoteRoomId(json.roomId);
         setRemoteCode(json.code);
+        setRemoteCodeConsumed(false);
         setRemoteSecret(json.hostSecret);
+        setRemoteDevices(Array.isArray(json.devices) ? json.devices : []);
         setRemoteUrl(json.url || json.originUrl || "");
         setRemoteOriginUrl(json.originUrl || json.url || "");
-        setStatus(`Mobile Remote ready — pairing code ${json.code}`);
+        setStatus(`Mobile Remote ready — one-time pairing code ${json.code}`);
       } else {
         setStatus(json.error || "Could not create Mobile Remote session.");
       }
     } catch {
       setStatus("Could not reach Mobile Remote service.");
+    }
+  }
+
+  async function rotateRemoteCode() {
+    if (!remoteRoomId || !remoteSecret) return;
+    try {
+      const res = await fetch("/api/live/remote", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-drix-remote-secret": remoteSecret },
+        body: JSON.stringify({ role: "host", roomId: remoteRoomId, hostAction: "rotate-code" })
+      });
+      const json = (await res.json()) as { ok?: boolean; code?: string; url?: string; originUrl?: string };
+      if (res.ok && json.ok && json.code) {
+        setRemoteCode(json.code);
+        setRemoteCodeConsumed(false);
+        setRemoteUrl(json.url || json.originUrl || "");
+        setRemoteOriginUrl(json.originUrl || json.url || "");
+        setStatus(`Generated fresh pairing code ${json.code}`);
+      }
+    } catch {
+      setStatus("Could not rotate pairing code.");
+    }
+  }
+
+  async function handleRemoteDeviceDecision(deviceId: string, decision: "approved" | "revoked") {
+    if (!remoteRoomId || !remoteSecret) return;
+    try {
+      const res = await fetch("/api/live/remote", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-drix-remote-secret": remoteSecret },
+        body: JSON.stringify({
+          role: "host",
+          roomId: remoteRoomId,
+          hostAction: decision === "approved" ? "approve-device" : "revoke-device",
+          deviceId
+        })
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
+      };
+      if (res.ok && json.ok && Array.isArray(json.devices)) {
+        setRemoteDevices(json.devices);
+      }
+    } catch {
+      setStatus("Could not update paired device access.");
     }
   }
 
@@ -4561,7 +4621,7 @@ export function LiveStudioClient({
                             return next;
                           })
                         }
-                        className="h-7 w-full rounded border border-[#323a4b] bg-[#13161b] px-1.5 text-[10.5px] text-[#dcdcdc]"
+                        className="h-7 w-full rounded border border-[var(--hairline-strong)] bg-[var(--canvas)] px-1.5 text-[10.5px] text-[#dcdcdc]"
                       >
                         {videoDevices.length === 0 && <option value="">Default System Camera</option>}
                         {videoDevices.map((d, idx) => (
@@ -4690,7 +4750,7 @@ export function LiveStudioClient({
                   value={netUrl}
                   onChange={e => setNetUrl(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter") void handleConnectNetworkCamera(); }}
-                  className="h-8 min-w-0 flex-1 rounded border border-[#343d4f] bg-[#13161b] px-2.5 text-[11px] text-white"
+                  className="h-8 min-w-0 flex-1 rounded border border-[var(--hairline-strong)] bg-[var(--canvas)] px-2.5 text-[11px] text-white"
                 />
                 <button
                   type="button"
@@ -4899,13 +4959,13 @@ export function LiveStudioClient({
                 type="text"
                 value={lowerThirdTitle}
                 onChange={e => setLowerThirdTitle(e.target.value)}
-                className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-white"
+                className="h-7 rounded border border-[var(--hairline-strong)] bg-[var(--canvas)] px-2 text-[11px] text-white"
               />
               <input
                 type="text"
                 value={lowerThirdSub}
                 onChange={e => setLowerThirdSub(e.target.value)}
-                className="h-7 rounded border border-[#323a4b] bg-[#13161b] px-2 text-[11px] text-[#b8b8b8]"
+                className="h-7 rounded border border-[var(--hairline-strong)] bg-[var(--canvas)] px-2 text-[11px] text-[#b8b8b8]"
               />
             </div>
           </div>
@@ -5277,26 +5337,75 @@ export function LiveStudioClient({
 
             <div className="space-y-2 rounded-lg border border-[#242424] bg-[#050505] p-4 text-center">
               <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8a8a8a]">
-                Pairing Code
+                One-Time Pairing Code (Expires in 10 min)
               </div>
-              <div className="font-mono text-3xl font-extrabold tracking-[0.3em] text-white">
-                {remoteCode || "------"}
+              <div className="font-mono text-2xl font-extrabold tracking-[0.22em] text-white">
+                {remoteCodeConsumed ? "USED" : remoteCode ? `${remoteCode.slice(0, 4)}-${remoteCode.slice(4)}` : "--------"}
               </div>
-              <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${remoteMobileConnected ? "bg-[#0b2a19] text-[#4ade80]" : "bg-[#1a1a1a] text-[#a3a3a3]"}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${remoteMobileConnected ? "bg-[#4ade80]" : "bg-[#737373]"}`} />
-                {remoteMobileConnected ? "Phone Connected" : "Waiting for phone…"}
+              <div className="flex items-center justify-center gap-2">
+                <div className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${remoteMobileConnected ? "bg-[#0b2a19] text-[#4ade80]" : "bg-[#1a1a1a] text-[#a3a3a3]"}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${remoteMobileConnected ? "bg-[#4ade80]" : "bg-[#737373]"}`} />
+                  {remoteMobileConnected ? "Approved Device Connected" : "Waiting for approval…"}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void rotateRemoteCode()}
+                  className="rounded border border-[#2e2e2e] bg-[#141414] px-2 py-0.5 text-[10px] font-semibold text-[#e5e5e5] hover:border-[#ed1c2b] cursor-pointer"
+                >
+                  New Code
+                </button>
               </div>
             </div>
 
+            {remoteDevices.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8a8a8a]">
+                  Device Requests &amp; Paired Controllers
+                </div>
+                <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                  {remoteDevices.map(dev => (
+                    <div key={dev.id} className="flex items-center justify-between gap-2 rounded-md border border-[#242424] bg-[#0b0b0b] px-2.5 py-1.5 text-[11px]">
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-white">{dev.label}</div>
+                        <div className={`text-[10px] ${dev.status === "approved" ? "text-[#4ade80]" : dev.status === "pending" ? "text-[#f59e0b]" : "text-[#a3a3a3]"}`}>
+                          {dev.status === "approved" ? "Approved" : dev.status === "pending" ? "Awaiting approval" : "Revoked"}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        {dev.status === "pending" && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoteDeviceDecision(dev.id, "approved")}
+                            className="rounded bg-[#1b6b43] px-2 py-1 text-[10px] font-semibold text-white cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {dev.status !== "revoked" && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoteDeviceDecision(dev.id, "revoked")}
+                            className="rounded border border-[#4a181d] bg-[#1f0a0c] px-2 py-1 text-[10px] font-semibold text-[#fca5a5] cursor-pointer"
+                          >
+                            {dev.status === "pending" ? "Deny" : "Revoke"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               <div className="text-[11px] text-[#9e9e9e]">
-                Open this link on your phone (same Wi-Fi network) to switch cameras, scenes, transitions, and FTB live:
+                Open this link on your phone (same Wi-Fi network), submit the one-time code, then approve the device above:
               </div>
               <div className="flex gap-1.5">
                 <input
                   readOnly
                   value={remoteUrl || remoteOriginUrl || "Creating link…"}
-                  className="h-9 min-w-0 flex-1 rounded border border-[#2c2c2c] bg-black px-2.5 font-mono text-[11px] text-[#dbeafe]"
+                  className="h-9 min-w-0 flex-1 rounded border border-[#2c2c2c] bg-black px-2.5 font-mono text-[11px] text-[#e5e5e5]"
                 />
                 <button
                   type="button"
@@ -5317,7 +5426,7 @@ export function LiveStudioClient({
                   href={remoteOriginUrl || "/live/remote"}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] font-medium text-[#8ab4f8] hover:underline"
+                  className="text-[11px] font-medium text-[#f4f4f4] hover:text-[#ed1c2b] hover:underline"
                 >
                   Open Remote in New Tab →
                 </a>
