@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   drawLiveGraphicTemplate,
   formatCountdownRemaining,
+  isVideoTemplate,
   LIVE_GRAPHIC_CATALOG,
+  MOTION_VIDEO_PRESETS,
   parseLiveGraphicTemplate,
   STUDIO_TEMPLATE_PHOTOS,
   TEMPLATE_FONT_FAMILIES,
@@ -115,6 +117,14 @@ test("curated live graphic catalog has 205 unique valid templates across all 30 
     }
   }
   assert.ok(seenPhotos.size >= 100, `Expected >= 100 unique photos assigned across catalog, got ${seenPhotos.size}`);
+  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 280, `Expected >= 280 templates including premium video/events, got ${LIVE_GRAPHIC_CATALOG.length}`);
+  assert.ok(MOTION_VIDEO_PRESETS.length >= 10);
+  const videoCount = LIVE_GRAPHIC_CATALOG.filter(isVideoTemplate).length;
+  assert.ok(videoCount >= 40, `Expected >= 40 motion video templates, got ${videoCount}`);
+  assert.equal(validateLiveGraphicTemplate({ ...template, backgroundVideoUrl: "blob:http://localhost/abc-123" }), true);
+  assert.equal(validateLiveGraphicTemplate({ ...template, backgroundVideoUrl: "/templates/videos/stage-loop.mp4" }), true);
+  assert.equal(validateLiveGraphicTemplate({ ...template, backgroundVideoUrl: "javascript:alert(1)" }), false);
+  assert.equal(validateLiveGraphicTemplate({ ...template, backgroundVideoUrl: "/templates/videos/../../secret.mp4" }), false);
   assert.ok(TEMPLATE_FONT_FAMILIES.length >= 8);
   assert.ok(DRIX_FONTS.length >= 100);
   assert.equal(DRIX_TEXT_EFFECTS.length, 12);
@@ -160,7 +170,7 @@ test("curated live graphic catalog has 205 unique valid templates across all 30 
     if (item.archetype) seenArchetypes.add(item.archetype);
     assert.equal(drawLiveGraphicTemplate(mockCtx, { active: true, template: item, changedAt: 0 }, 1920, 1080, 2_000), true);
   }
-  assert.equal(seenArchetypes.size, 30, "All 30 distinct layout archetypes must be represented in the 100 templates");
+  assert.equal(seenArchetypes.size, 34, "All 34 distinct layout archetypes (including 4 luxury Events archetypes) must be represented");
 
   // Verify real chroma-key pixel alpha removal preserves foreground and clears green backdrop
   const data = new Uint8ClampedArray(4 * 4 * 4);

@@ -8,6 +8,7 @@ import {
 import { EXTRA_64_TEMPLATES } from "./template-catalog-100";
 import { EXTRA_100_TEMPLATES } from "./template-catalog-extra-100";
 import { EXTRA_TOPIC_TEMPLATES } from "./template-catalog-topics";
+import { PREMIUM_EVENTS_AND_VIDEO_TEMPLATES } from "./template-catalog-premium-events";
 import { REAL_WORLD_TEMPLATE_PHOTOS } from "./real-world-photos";
 
 export type LiveGraphicAnimation = "none" | "fade" | "slide-up" | "slide-left" | "zoom";
@@ -31,6 +32,34 @@ export type LiveGraphicStylePreset = "broadcast" | "editorial" | "glass" | "mini
 export type LiveGraphicAspectRatio = "16:9" | "9:16" | "4:5" | "1:1";
 export type LiveGraphicPhotoFilter = "none" | "cinematic" | "warm" | "editorial-bw" | "vivid" | "moody";
 export type LiveGraphicMood = "editorial-light" | "dark-cinema" | "broadcast-overlay" | "photo-poster";
+export type LiveGraphicMotionPreset =
+  | "none"
+  | "stage-beams"
+  | "golden-bokeh"
+  | "cinema-pan"
+  | "neon-grid"
+  | "liquid-aurora"
+  | "ember-sparks"
+  | "film-flicker"
+  | "confetti-drift"
+  | "pulse-rings";
+
+export const MOTION_VIDEO_PRESETS: Array<{ value: LiveGraphicMotionPreset; label: string; desc: string }> = [
+  { value: "none", label: "Static", desc: "Still poster frame" },
+  { value: "stage-beams", label: "Stage Beams", desc: "Sweeping concert spotlights" },
+  { value: "golden-bokeh", label: "Golden Bokeh", desc: "Luxury gala floating lights" },
+  { value: "cinema-pan", label: "Cinema Pan", desc: "Slow dramatic drift & pulse" },
+  { value: "neon-grid", label: "Horizon Grid", desc: "Animated perspective grid" },
+  { value: "liquid-aurora", label: "Liquid Aurora", desc: "Silky atmospheric color drift" },
+  { value: "ember-sparks", label: "Rising Embers", desc: "Live stadium & stage sparks" },
+  { value: "film-flicker", label: "35mm Film", desc: "Projector grain & leak sweep" },
+  { value: "confetti-drift", label: "Foil Confetti", desc: "Awards & gala celebration" },
+  { value: "pulse-rings", label: "Pulse Rings", desc: "Concentric rhythmic wave rings" }
+];
+
+export function isVideoTemplate(t: LiveGraphicTemplate): boolean {
+  return Boolean(t.backgroundVideoUrl || (t.motionPreset && t.motionPreset !== "none"));
+}
 
 export type LiveGraphicArchetype =
   | "broadcast-desk"
@@ -62,7 +91,11 @@ export type LiveGraphicArchetype =
   | "glass-bento"
   | "ribbon-banner"
   | "circle-spotlight"
-  | "film-strip";
+  | "film-strip"
+  | "event-ticket"
+  | "event-editorial-gala"
+  | "event-festival-lineup"
+  | "event-marquee-countdown";
 
 export type LiveGraphicCustomLayerKind =
   | "text"
@@ -128,6 +161,8 @@ export type LiveGraphicTemplate = {
   logoDataUrl?: string;
   backgroundImageDataUrl?: string;
   featureImageDataUrl?: string;
+  backgroundVideoUrl?: string;
+  motionPreset?: LiveGraphicMotionPreset;
   backgroundScrimOpacity?: number;
   photoFilter?: LiveGraphicPhotoFilter;
   photoBrightness?: number;
@@ -292,8 +327,32 @@ const archetypes = new Set<LiveGraphicArchetype>([
   "glass-bento",
   "ribbon-banner",
   "circle-spotlight",
-  "film-strip"
+  "film-strip",
+  "event-ticket",
+  "event-editorial-gala",
+  "event-festival-lineup",
+  "event-marquee-countdown"
 ]);
+const motionPresets = new Set<LiveGraphicMotionPreset>([
+  "none",
+  "stage-beams",
+  "golden-bokeh",
+  "cinema-pan",
+  "neon-grid",
+  "liquid-aurora",
+  "ember-sparks",
+  "film-flicker",
+  "confetti-drift",
+  "pulse-rings"
+]);
+
+function isSafeVideoSrc(value: unknown): boolean {
+  return (
+    typeof value === "string" &&
+    value.length <= 2_000 &&
+    (/^blob:/i.test(value) || /^\/templates\/videos\/[a-z0-9-]+\.(mp4|webm)$/i.test(value))
+  );
+}
 const layerKinds = new Set<LiveGraphicCustomLayerKind>(["text", "image", "pill", "rect", "circle", "accent-bar", "divider", "live-badge"]);
 const layerAligns = new Set<"left" | "center" | "right">(["left", "center", "right"]);
 const imageShapes = new Set(["rect", "rounded", "circle", "arch"]);
@@ -362,6 +421,8 @@ export function validateLiveGraphicTemplate(value: unknown): value is LiveGraphi
   if (typeof item.logoDataUrl !== "undefined" && (!isSafeImageSrc(item.logoDataUrl) || (item.logoDataUrl as string).length > 950_000)) return false;
   if (typeof item.backgroundImageDataUrl !== "undefined" && !isSafeImageSrc(item.backgroundImageDataUrl)) return false;
   if (typeof item.featureImageDataUrl !== "undefined" && !isSafeImageSrc(item.featureImageDataUrl)) return false;
+  if (typeof item.backgroundVideoUrl !== "undefined" && !isSafeVideoSrc(item.backgroundVideoUrl)) return false;
+  if (typeof item.motionPreset !== "undefined" && !motionPresets.has(item.motionPreset as LiveGraphicMotionPreset)) return false;
   if (typeof item.backgroundScrimOpacity !== "undefined" && (typeof item.backgroundScrimOpacity !== "number" || item.backgroundScrimOpacity < 0 || item.backgroundScrimOpacity > 95)) return false;
   if (typeof item.photoFilter !== "undefined" && !photoFilters.has(item.photoFilter as LiveGraphicPhotoFilter)) return false;
   if (typeof item.photoBrightness !== "undefined" && (typeof item.photoBrightness !== "number" || item.photoBrightness < 40 || item.photoBrightness > 160)) return false;
@@ -1813,33 +1874,62 @@ function inferTopicCategory(tpl: LiveGraphicTemplate): LiveGraphicCategory {
  * Priority order ensures the 46 new topic photos + 56 real-world photos + 10 studio photos all keep
  * their exact best-matched hero template, while excess entries render cleanly as photo-free designs.
  */
+// Upgrades legacy Events templates into luxury ticket / gala / lineup / marquee motion designs
+const EVENT_UPGRADE_MAP: Record<string, Partial<LiveGraphicTemplate>> = {
+  "event-countdown": { archetype: "event-marquee-countdown", motionPreset: "stage-beams", accent: "#d4af37", accentSecondary: "#ed1c2b", textEffect: "gold-foil" },
+  "event-ivory-gala": { archetype: "event-editorial-gala", motionPreset: "golden-bokeh", textEffect: "gold-foil", subtitle: "24 OCT 2027|GRAND BALLROOM|BLACK TIE|VIP INVITE" },
+  "event-closing-slate": { archetype: "event-marquee-countdown", motionPreset: "film-flicker", badgeText: "REPLAY AVAILABLE", title: "THANK YOU FOR WATCHING" },
+  "event-album-polaroid": { archetype: "event-ticket", motionPreset: "pulse-rings", badgeText: "LISTENING PASS", subtitle: "FRI 21:00|STUDIO A ROOFTOP|180G VINYL|RSVP ONLY" },
+  "event-tour-schedule": { archetype: "event-festival-lineup", motionPreset: "ember-sparks", badgeText: "WORLD TOUR" },
+  "event-vip-ribbon": { archetype: "event-ticket", motionPreset: "confetti-drift", badgeText: "VIP RED CARPET", accent: "#d4af37", textEffect: "gold-foil" },
+  "x100-city-paris": { archetype: "event-editorial-gala", motionPreset: "golden-bokeh", subtitle: "CHAMP DE MARS|EVENING GALA|PARIS 2027|BLACK TIE" },
+  "x100-arch-guggenheim": { archetype: "event-editorial-gala", motionPreset: "cinema-pan", subtitle: "MAIN GALLERY|EXHIBITION|BILBAO SPAIN|OPEN DAILY" },
+  "x100-arch-louvre": { archetype: "event-editorial-gala", motionPreset: "golden-bokeh", subtitle: "NOCTURNE|GLASS COURTYARD|19:00–23:00|MEMBERS ONLY" },
+  "x100-arch-elb-schedule": { archetype: "event-festival-lineup", motionPreset: "pulse-rings", badgeText: "SEASON 2027", subtitle: "FRI: SYMPHONY NO. 9|SAT: LATE NIGHT JAZZ|SUN: CHAMBER STRINGS|HALL A|HAMBURG|TICKETS OPEN" },
+  "x100-arch-louvre-countdown": { archetype: "event-marquee-countdown", motionPreset: "golden-bokeh", textEffect: "gold-foil" },
+  "x100-food-wine-barrels": { archetype: "event-editorial-gala", motionPreset: "cinema-pan", subtitle: "BARREL VAULT|FIVE VINTAGES|PRIVATE TABLE|EST. 1892" },
+  "x100-food-cellar-invite": { archetype: "event-ticket", motionPreset: "golden-bokeh", badgeText: "CELLAR PASS", subtitle: "SAT 18:30|FRENCH OAK VAULT|24 SEATS ONLY|SOMMELIER HOSTED" },
+  "x100-nat-runner-promo": { archetype: "event-festival-lineup", motionPreset: "ember-sparks", badgeText: "RACE DAY", subtitle: "21.1 KM COASTAL|06:30 GUN START|CHIP TIMING|PACER GROUPS|FINISHER MEDAL|ENTRIES OPEN" },
+  "x100-nat-table-mtn-run": { archetype: "event-ticket", motionPreset: "stage-beams", badgeText: "RACE BIB · 35K", subtitle: "SAT 05:30|TABLE MOUNTAIN|35 KM TRAIL|START GATE A" },
+  "x100-auto-porsche-auction": { archetype: "event-ticket", motionPreset: "film-flicker", badgeText: "LOT #018", subtitle: "HERITAGE AUCTION|1973 911 COUPE|MATCHING NUMBERS|RESERVE MET" },
+  "x100-fash-runway-show": { archetype: "event-editorial-gala", motionPreset: "cinema-pan", subtitle: "AW 2027|CATWALK LIVE|FRONT ROW|PRESS INVITE" },
+  "x100-craft-clay-menu": { archetype: "event-festival-lineup", motionPreset: "golden-bokeh", badgeText: "OPEN STUDIO", subtitle: "SAT 09:00: WHEEL THROWING|SAT 13:00: TRIMMING LAB|SUN 10:00: GLAZING|KILN FIRING|ALL MATERIALS|SMALL GROUP" },
+  "x100-glob-paris-save": { archetype: "event-editorial-gala", motionPreset: "confetti-drift", badgeText: "SAVE THE DATE", subtitle: "18 OCT 2027|EIFFEL PAVILION|CHARITY GALA|FORMAL ATTIRE" },
+  "x100-glob-sydney-live": { archetype: "event-marquee-countdown", motionPreset: "liquid-aurora", badgeText: "LIVE STREAM" },
+  "tp-cl-art-museum": { archetype: "event-editorial-gala", motionPreset: "cinema-pan", subtitle: "MAIN WING|SCULPTURE SURVEY|PREVIEW NIGHT|RSVP REQUIRED" },
+  "tp-cl-opera-house": { archetype: "event-editorial-gala", motionPreset: "golden-bokeh", subtitle: "LA SCALA|DRESS CIRCLE|OVERTURE 20:00|GALA PREMIERE" }
+};
+
 function buildDeduplicatedCatalog(all: LiveGraphicTemplate[]): LiveGraphicTemplate[] {
   const byPriority = [
+    ...all.filter(t => t.id.startsWith("evx-")),
     ...all.filter(t => t.id.startsWith("tp-")),
     ...all.filter(t => t.id.startsWith("x100-")),
-    ...all.filter(t => !t.id.startsWith("tp-") && !t.id.startsWith("x100-"))
+    ...all.filter(t => !t.id.startsWith("evx-") && !t.id.startsWith("tp-") && !t.id.startsWith("x100-"))
   ];
   const claimedPhotos = new Set<string>();
   const resolved = new Map<string, LiveGraphicTemplate>();
 
   for (const raw of byPriority) {
-    const category = inferTopicCategory(raw);
-    const primaryBg = raw.backgroundImageDataUrl;
-    const primaryFeat = raw.featureImageDataUrl;
+    const upgrade = EVENT_UPGRADE_MAP[raw.id];
+    const merged = upgrade ? { ...raw, ...upgrade } : raw;
+    const category = inferTopicCategory(merged);
+    const primaryBg = merged.backgroundImageDataUrl;
+    const primaryFeat = merged.featureImageDataUrl;
     // Choose the single intended photo slot (feature frame wins for framed layouts; otherwise bg)
     const candidate = primaryFeat || primaryBg;
     if (candidate && !claimedPhotos.has(candidate)) {
       claimedPhotos.add(candidate);
-      resolved.set(raw.id, {
-        ...raw,
+      resolved.set(merged.id, {
+        ...merged,
         category,
         backgroundImageDataUrl: primaryFeat ? undefined : primaryBg,
         featureImageDataUrl: primaryFeat ? primaryFeat : undefined
       });
     } else {
       // Strip duplicate/excess photo so ZERO images repeat across the catalog
-      resolved.set(raw.id, {
-        ...raw,
+      resolved.set(merged.id, {
+        ...merged,
         category,
         backgroundImageDataUrl: undefined,
         featureImageDataUrl: undefined
@@ -1847,11 +1937,12 @@ function buildDeduplicatedCatalog(all: LiveGraphicTemplate[]): LiveGraphicTempla
     }
   }
 
-  // Keep featured topic + real-world templates up front alongside flagship news/core templates
+  // Place brand-new Premium Video & Events templates right up front alongside redesigned News & topic heroes
   return [
-    ...all.filter(t => t.category === "News").map(t => resolved.get(t.id)!),
-    ...all.filter(t => t.category !== "News" && t.id.startsWith("tp-")).map(t => resolved.get(t.id)!),
-    ...all.filter(t => t.category !== "News" && !t.id.startsWith("tp-")).map(t => resolved.get(t.id)!)
+    ...all.filter(t => t.id.startsWith("evx-")).map(t => resolved.get(t.id)!),
+    ...all.filter(t => !t.id.startsWith("evx-") && t.category === "News").map(t => resolved.get(t.id)!),
+    ...all.filter(t => !t.id.startsWith("evx-") && t.category !== "News" && t.id.startsWith("tp-")).map(t => resolved.get(t.id)!),
+    ...all.filter(t => !t.id.startsWith("evx-") && t.category !== "News" && !t.id.startsWith("tp-")).map(t => resolved.get(t.id)!)
   ];
 }
 
@@ -1859,7 +1950,8 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = buildDeduplicatedCata
   ...CORE_36_TEMPLATES,
   ...EXTRA_64_TEMPLATES,
   ...EXTRA_100_TEMPLATES,
-  ...EXTRA_TOPIC_TEMPLATES
+  ...EXTRA_TOPIC_TEMPLATES,
+  ...PREMIUM_EVENTS_AND_VIDEO_TEMPLATES
 ]);
 
 // ── IMAGE CACHE WITH LIVE REPAINT SUBSCRIPTION ─────────────────────────────
@@ -1908,6 +2000,213 @@ function getCachedImage(src: string): HTMLImageElement | null {
     imageCache.set(src, image);
   }
   return image && image.complete && image.naturalWidth > 0 ? image : null;
+}
+
+// ── REAL HTML5 VIDEO CACHE (LOOPED 60FPS VIDEO POSTER BACKGROUNDS) ─────────
+const videoCache = new Map<string, HTMLVideoElement>();
+
+function getCachedVideo(src: string): HTMLVideoElement | null {
+  if (typeof document === "undefined") return null;
+  let video = videoCache.get(src);
+  if (!video) {
+    video = document.createElement("video");
+    video.src = src;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.crossOrigin = "anonymous";
+    video.preload = "auto";
+    void video.play().catch(() => {
+      // autoplay may be deferred until user interaction
+    });
+    videoCache.set(src, video);
+  } else if (video.paused && video.readyState >= 2) {
+    void video.play().catch(() => {
+      // ignore
+    });
+  }
+  return video.readyState >= 2 && video.videoWidth > 0 ? video : null;
+}
+
+function drawVideoCoverInRect(
+  ctx: CanvasRenderingContext2D,
+  src: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  filterStr = "none",
+  scrimOpacity = 42,
+  tintColor = "#08090c"
+): boolean {
+  if (!src) return false;
+  const video = getCachedVideo(src);
+  if (!video) return false;
+  const ratio = Math.max(width / video.videoWidth, height / video.videoHeight);
+  const w = video.videoWidth * ratio;
+  const h = video.videoHeight * ratio;
+  const dx = x + (width - w) / 2;
+  const dy = y + (height - h) / 2;
+  ctx.save();
+  if ("filter" in ctx && filterStr !== "none") ctx.filter = filterStr;
+  ctx.drawImage(video, dx, dy, w, h);
+  ctx.restore();
+  if (scrimOpacity > 0) {
+    ctx.fillStyle = hexToRgba(tintColor, Math.max(0, Math.min(0.95, scrimOpacity / 100)));
+    ctx.fillRect(x, y, width, height);
+  }
+  return true;
+}
+
+/**
+ * 9 real-time 60fps procedural cinema motion-video backdrops.
+ * Scales seamlessly to 16:9 / 9:16 / 4:5 / 1:1, works 100% offline in Electron,
+ * and records directly to playable WebM/MP4 via canvas.captureStream + MediaRecorder.
+ */
+function drawMotionVideoLayer(
+  ctx: CanvasRenderingContext2D,
+  preset: LiveGraphicMotionPreset | undefined,
+  W: number,
+  H: number,
+  accent: string,
+  secondary: string,
+  now: number
+) {
+  if (!preset || preset === "none") return;
+  const t = now / 1000;
+  ctx.save();
+
+  if (preset === "stage-beams") {
+    for (let i = 0; i < 4; i++) {
+      const originX = (i + 0.5) * (W / 4);
+      const sway = Math.sin(t * (0.55 + i * 0.14) + i * 1.4) * W * 0.22;
+      const col = i % 2 === 0 ? accent : secondary;
+      if (typeof ctx.createLinearGradient === "function") {
+        const g = ctx.createLinearGradient(originX, -40, originX + sway, H * 0.92);
+        g.addColorStop(0, hexToRgba(col, 0.34));
+        g.addColorStop(0.65, hexToRgba(col, 0.08));
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = hexToRgba(col, 0.14);
+      }
+      ctx.beginPath();
+      ctx.moveTo(originX - 24, -20);
+      ctx.lineTo(originX + 24, -20);
+      ctx.lineTo(originX + sway + 190, H);
+      ctx.lineTo(originX + sway - 190, H);
+      ctx.closePath?.();
+      ctx.fill();
+    }
+  } else if (preset === "golden-bokeh") {
+    for (let i = 0; i < 18; i++) {
+      const px = ((i * 197 + Math.sin(t * 0.35 + i) * 65 + t * (12 + (i % 4) * 5)) % (W + 160)) - 80;
+      const py = ((i * 151 - t * (16 + (i % 5) * 6)) % (H + 160) + (H + 160)) % (H + 160) - 80;
+      const r = 18 + (i % 5) * 20;
+      const alpha = 0.05 + 0.08 * (0.5 + 0.5 * Math.sin(t * 1.4 + i));
+      if (typeof ctx.createRadialGradient === "function") {
+        const bg = ctx.createRadialGradient(px, py, 2, px, py, r);
+        bg.addColorStop(0, hexToRgba(i % 3 === 0 ? "#ffffff" : accent, alpha * 1.4));
+        bg.addColorStop(0.65, hexToRgba(accent, alpha * 0.45));
+        bg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = bg;
+      } else {
+        ctx.fillStyle = hexToRgba(accent, alpha);
+      }
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (preset === "neon-grid") {
+    const horizon = H * 0.56;
+    const scroll = (t * 48) % 64;
+    ctx.strokeStyle = hexToRgba(accent, 0.24);
+    ctx.lineWidth = 1.5;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + i * 28, horizon);
+      ctx.lineTo(W / 2 + i * 220, H);
+      ctx.stroke();
+    }
+    for (let j = 0; j < 9; j++) {
+      const p = ((j * 64 + scroll) / (64 * 9));
+      const y = horizon + Math.pow(p, 1.85) * (H - horizon);
+      ctx.strokeStyle = hexToRgba(secondary, 0.08 + p * 0.28);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = hexToRgba(accent, 0.45);
+    ctx.fillRect(0, horizon - 1, W, 2.5);
+  } else if (preset === "liquid-aurora") {
+    for (let i = 0; i < 3; i++) {
+      const cx = W * (0.28 + i * 0.22) + Math.sin(t * (0.4 + i * 0.12) + i) * W * 0.16;
+      const cy = H * (0.35 + Math.cos(t * 0.35 + i * 2.1) * 0.2);
+      const r = Math.max(W, H) * (0.38 + i * 0.06);
+      if (typeof ctx.createRadialGradient === "function") {
+        const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, r);
+        g.addColorStop(0, hexToRgba(i === 1 ? secondary : accent, 0.26));
+        g.addColorStop(0.55, hexToRgba(i === 0 ? accent : secondary, 0.09));
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+  } else if (preset === "ember-sparks") {
+    for (let i = 0; i < 28; i++) {
+      const life = ((t * (0.32 + (i % 5) * 0.07) + i * 0.17) % 1);
+      const x = ((i * 137) % W) + Math.sin(t * 2.1 + i) * 32;
+      const y = H - life * (H + 80);
+      const r = 2 + (i % 3) * 1.6;
+      ctx.fillStyle = hexToRgba(i % 2 === 0 ? accent : "#ffffff", (1 - life) * 0.72);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (preset === "confetti-drift") {
+    for (let i = 0; i < 30; i++) {
+      const y = ((i * 89 + t * (55 + (i % 4) * 20)) % (H + 60)) - 30;
+      const x = ((i * 173) % W) + Math.sin(t * 1.7 + i * 0.9) * 38;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * (1.2 + (i % 3) * 0.6) + i);
+      ctx.fillStyle = hexToRgba(i % 3 === 0 ? "#ffffff" : i % 2 === 0 ? accent : secondary, 0.48);
+      ctx.fillRect(-7, -3, 14, 6);
+      ctx.restore();
+    }
+  } else if (preset === "pulse-rings") {
+    for (let i = 0; i < 4; i++) {
+      const p = ((t * 0.35 + i * 0.25) % 1);
+      const r = Math.min(W, H) * (0.14 + p * 0.56);
+      ctx.strokeStyle = hexToRgba(i % 2 === 0 ? accent : secondary, (1 - p) * 0.32);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (preset === "film-flicker") {
+    const leakX = ((t * 120) % (W + 400)) - 200;
+    if (typeof ctx.createLinearGradient === "function") {
+      const leak = ctx.createLinearGradient(leakX - 180, 0, leakX + 180, H);
+      leak.addColorStop(0, "rgba(0,0,0,0)");
+      leak.addColorStop(0.5, hexToRgba(accent, 0.12 + 0.05 * Math.sin(t * 11)));
+      leak.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = leak;
+      ctx.fillRect(0, 0, W, H);
+    }
+  } else if (preset === "cinema-pan") {
+    const sweep = Math.sin(t * 0.45) * 0.5 + 0.5;
+    if (typeof ctx.createRadialGradient === "function") {
+      const glow = ctx.createRadialGradient(W * (0.25 + sweep * 0.5), H * 0.38, 20, W * (0.25 + sweep * 0.5), H * 0.38, Math.max(W, H) * 0.62);
+      glow.addColorStop(0, hexToRgba(accent, 0.2));
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  ctx.restore();
 }
 
 // ── SELF-HOSTED NEXT/FONT CSS VARIABLE RESOLVER FOR 2D CANVAS ──────────────
@@ -2141,13 +2440,22 @@ function fillAmbientBackdrop(
   bg: string,
   accent: string,
   secondary: string,
-  template: LiveGraphicTemplate
+  template: LiveGraphicTemplate,
+  now = Date.now()
 ) {
   const filterStr = buildCanvasPhotoFilter(template);
+  if (
+    template.backgroundVideoUrl &&
+    drawVideoCoverInRect(ctx, template.backgroundVideoUrl, 0, 0, W, H, filterStr, template.backgroundScrimOpacity ?? 45, bg)
+  ) {
+    drawMotionVideoLayer(ctx, template.motionPreset, W, H, accent, secondary, now);
+    return;
+  }
   if (
     template.backgroundImageDataUrl &&
     drawCoverPhoto(ctx, template.backgroundImageDataUrl, W, H, template.backgroundScrimOpacity ?? 45, bg, filterStr)
   ) {
+    drawMotionVideoLayer(ctx, template.motionPreset, W, H, accent, secondary, now);
     return;
   }
   ctx.fillStyle = bg;
@@ -2175,6 +2483,7 @@ function fillAmbientBackdrop(
     ctx.lineTo(x, H);
     ctx.stroke();
   }
+  drawMotionVideoLayer(ctx, template.motionPreset, W, H, accent, secondary, now);
 }
 
 function drawGlassPlate(
@@ -2396,11 +2705,13 @@ export function drawLiveGraphicTemplate(
 
   // ── 0. FREEFORM UNLOCKED LAYER MODE (100% draggable / editable Adobe canvas) ──
   if (template.freeformMode) {
-    if (template.variant !== "lower-third" || template.backgroundImageDataUrl) {
+    if (template.backgroundVideoUrl) {
+      drawVideoCoverInRect(ctx, template.backgroundVideoUrl, 0, 0, W, H, filterStr, template.backgroundScrimOpacity ?? 45, template.background);
+    } else if (template.variant !== "lower-third" || template.backgroundImageDataUrl) {
       ctx.fillStyle = template.background;
       ctx.fillRect(0, 0, W, H);
     }
-    if (template.backgroundImageDataUrl) {
+    if (template.backgroundImageDataUrl && !template.backgroundVideoUrl) {
       drawImageCoverInRect(ctx, template.backgroundImageDataUrl, 0, 0, W, H, filterStr, 0.5);
       const scrim = Math.max(0, Math.min(95, template.backgroundScrimOpacity ?? 45)) / 100;
       if (scrim > 0) {
@@ -2408,6 +2719,7 @@ export function drawLiveGraphicTemplate(
         ctx.fillRect(0, 0, W, H);
       }
     }
+    drawMotionVideoLayer(ctx, template.motionPreset, W, H, template.accent, secondary, now);
     if (template.surfaceTexture && template.surfaceTexture !== "none") {
       drawSurfaceTextureOverlay(ctx, template.surfaceTexture, W, H, template.surfaceTextureOpacity ?? 32, template.accent);
     }
@@ -4355,52 +4667,92 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  // ── 24. LUXURY MINIMALIST GALLERY / INVITATION CARD ────────────────────
+  // ── 24. LUXURY MINIMALIST GALLERY / INVITATION CARD (Upgraded Architecture) ──
   else if (archetype === "minimal-border-card") {
-    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template);
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
 
-    const m = Math.round(Math.min(W, H) * 0.085);
-    // Double architectural gallery mat borders + corner ticks
-    ctx.strokeStyle = hexToRgba(template.foreground, 0.28);
-    ctx.lineWidth = 1.5;
+    const m = Math.round(Math.min(W, H) * 0.08);
+    // Subtle oversized watermark behind typography
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = hexToRgba(template.foreground, 0.035);
+    ctx.font = `900 ${Math.round(Math.min(W, H) * 0.42)}px ${fontFamily}`;
+    ctx.fillText((template.brandLabel.split(/\s+/)[0] || "2027").toUpperCase().slice(0, 5), W / 2, H / 2 + 20);
+    ctx.restore();
+
+    // Double architectural mat frame + corner registration brackets
+    ctx.strokeStyle = hexToRgba(template.foreground, 0.24);
+    ctx.lineWidth = 1;
     ctx.strokeRect(m, m, W - m * 2, H - m * 2);
-    ctx.strokeStyle = hexToRgba(template.accent, 0.7);
+    ctx.strokeStyle = hexToRgba(template.accent, 0.72);
     ctx.lineWidth = 2;
     ctx.strokeRect(m + 18, m + 18, W - (m + 18) * 2, H - (m + 18) * 2);
+    const bk = 28;
+    ctx.strokeStyle = template.accent;
+    ctx.lineWidth = 3.5;
+    for (const [bx, by, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(bx, by + sy * bk);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(bx + sx * bk, by);
+      ctx.stroke();
+    }
 
     ctx.textAlign = "center";
     if (template.badgeText?.trim()) {
+      drawRoundedRect(ctx, W / 2 - 150, m + 62, 300, 38, 4);
+      ctx.fillStyle = hexToRgba(template.accent, 0.16);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(template.accent, 0.65);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.fillStyle = template.accent;
-      ctx.font = `700 20px ${sansFont}`;
-      ctx.fillText(template.badgeText.toUpperCase(), W / 2, m + 92);
+      ctx.font = `700 17px ${monoFont}`;
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 22), W / 2, m + 81);
     }
+
+    // Diamond ornament divider
+    ctx.strokeStyle = hexToRgba(template.accent, 0.6);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 140, m + 128);
+    ctx.lineTo(W / 2 - 14, m + 128);
+    ctx.moveTo(W / 2 + 14, m + 128);
+    ctx.lineTo(W / 2 + 140, m + 128);
+    ctx.stroke();
     ctx.fillStyle = template.accent;
-    ctx.fillRect(W / 2 - 44, m + 126, 88, 2);
+    ctx.beginPath();
+    ctx.moveTo(W / 2, m + 119);
+    ctx.lineTo(W / 2 + 8, m + 128);
+    ctx.lineTo(W / 2, m + 137);
+    ctx.lineTo(W / 2 - 8, m + 128);
+    ctx.closePath?.();
+    ctx.fill();
 
     if (template.showEyebrow) {
       ctx.fillStyle = template.muted;
-      ctx.font = `600 24px ${sansFont}`;
+      ctx.font = `600 22px ${sansFont}`;
       ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - m * 2 - 140), W / 2, H * 0.37);
     }
 
-    const sz = Math.round(((W < 1200 ? 84 : 104) * template.titleScale) / 100);
+    const sz = Math.round(((W < 1200 ? 86 : 108) * template.titleScale) / 100);
     ctx.font = `700 ${sz}px ${fontFamily}`;
     const lines = wrapLines(ctx, template.title, W - m * 2 - 140, 3);
-    lines.forEach((l, i) => drawStyledCanvasText(ctx, l, W / 2, H * 0.49 + i * (sz * 1.15), {
+    lines.forEach((l, i) => drawStyledCanvasText(ctx, l, W / 2, H * 0.49 + i * (sz * 1.12), {
       color: template.foreground, accent: template.accent, effect: template.textEffect || "none", fontSize: sz
     }));
 
     if (template.showSubtitle) {
       ctx.fillStyle = template.muted;
-      ctx.font = `400 28px ${sansFont}`;
+      ctx.font = `400 27px ${sansFont}`;
       const subLines = wrapLines(ctx, template.subtitle, W - m * 2 - 180, 2);
-      subLines.forEach((l, i) => ctx.fillText(l, W / 2, H * 0.74 + i * 42));
+      subLines.forEach((l, i) => ctx.fillText(l, W / 2, H * 0.72 + i * 40));
     }
 
-    ctx.fillStyle = template.accent;
-    ctx.fillRect(W / 2 - 110, H - m - 96, 220, 2);
+    ctx.fillStyle = hexToRgba(template.accent, 0.55);
+    ctx.fillRect(W / 2 - 140, H - m - 96, 280, 1.5);
     ctx.fillStyle = template.foreground;
-    ctx.font = `700 20px ${sansFont}`;
+    ctx.font = `700 18px ${monoFont}`;
     ctx.fillText(template.brandLabel.toUpperCase(), W / 2, H - m - 58);
     ctx.textAlign = "left";
   }
@@ -4769,6 +5121,436 @@ export function drawLiveGraphicTemplate(
       ctx.font = `500 28px ${sansFont}`;
       ctx.fillText(fittedText(ctx, template.subtitle, W - 200), 104, H - 142);
     }
+  }
+
+  // ── 31. LUXURY PERFORATED VIP EVENT TICKET / PASS ──────────────────────
+  else if (archetype === "event-ticket") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
+    const isPortrait = H > W;
+    const padX = Math.round(W * 0.08);
+    const padY = Math.round(H * (isPortrait ? 0.14 : 0.16));
+    const tw = W - padX * 2;
+    const th = H - padY * 2;
+    const notchR = 28;
+    const stubRatio = isPortrait ? 0.74 : 0.72;
+    const parts = template.subtitle.split("|").map(s => s.trim()).filter(Boolean);
+    const photoSrc = template.featureImageDataUrl || "";
+
+    // Drop shadow behind perforated ticket silhouette
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 18;
+    drawRoundedRect(ctx, padX, padY, tw, th, 20);
+    ctx.fillStyle = lightTheme ? "#fdfaf4" : "#0e0e11";
+    ctx.fill();
+    ctx.restore();
+
+    // Metallic accent border frame
+    drawRoundedRect(ctx, padX, padY, tw, th, 20);
+    ctx.strokeStyle = hexToRgba(template.accent, 0.85);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    drawRoundedRect(ctx, padX + 12, padY + 12, tw - 24, th - 24, 14);
+    ctx.strokeStyle = hexToRgba(template.accent, 0.25);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Dashed perforation tear-line + side notches
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(template.accent, 0.65);
+    ctx.lineWidth = 2;
+    ctx.setLineDash?.([10, 8]);
+    if (isPortrait) {
+      const splitY = padY + th * stubRatio;
+      ctx.beginPath();
+      ctx.moveTo(padX + notchR, splitY);
+      ctx.lineTo(padX + tw - notchR, splitY);
+      ctx.stroke();
+      ctx.setLineDash?.([]);
+      ctx.fillStyle = template.background;
+      ctx.beginPath();
+      ctx.arc(padX, splitY, notchR, 0, Math.PI * 2);
+      ctx.arc(padX + tw, splitY, notchR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(template.accent, 0.75);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(padX, splitY, notchR, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(padX + tw, splitY, notchR, Math.PI / 2, (Math.PI * 3) / 2);
+      ctx.stroke();
+    } else {
+      const splitX = padX + tw * stubRatio;
+      ctx.beginPath();
+      ctx.moveTo(splitX, padY + notchR);
+      ctx.lineTo(splitX, padY + th - notchR);
+      ctx.stroke();
+      ctx.setLineDash?.([]);
+      ctx.fillStyle = template.background;
+      ctx.beginPath();
+      ctx.arc(splitX, padY, notchR, 0, Math.PI * 2);
+      ctx.arc(splitX, padY + th, notchR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(template.accent, 0.75);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(splitX, padY, notchR, 0, Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(splitX, padY + th, notchR, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Left/Top ticket main face
+    const mainW = isPortrait ? tw - 110 : tw * stubRatio - 110;
+    const lx = padX + 56;
+    const topY = padY + 62;
+    if (template.badgeText?.trim()) {
+      drawRoundedRect(ctx, lx, topY, Math.min(280, Math.max(180, template.badgeText.length * 14 + 44)), 38, 4);
+      ctx.fillStyle = template.accent;
+      ctx.fill();
+      ctx.fillStyle = isLightHex(template.accent) ? "#0a0a0c" : "#ffffff";
+      ctx.font = `800 15px ${monoFont}`;
+      ctx.textAlign = "center";
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 20), lx + Math.min(280, Math.max(180, template.badgeText.length * 14 + 44)) / 2, topY + 19);
+      ctx.textAlign = "left";
+    }
+    ctx.fillStyle = template.muted;
+    ctx.font = `600 16px ${monoFont}`;
+    ctx.fillText("ADMIT ONE  ·  VERIFIED PASS", lx, topY + 68);
+
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 22px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), mainW), lx, topY + 114);
+    }
+
+    const headSz = Math.round(((isPortrait ? 78 : 88) * template.titleScale) / 100);
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title, mainW, 2);
+    lines.forEach((l, i) => drawStyledCanvasText(ctx, l, lx, topY + 216 + i * (headSz * 1.06), {
+      color: template.foreground, accent: template.accent, effect: template.textEffect || "gold-foil", fontSize: headSz
+    }));
+
+    // Structured ticket details grid (4 metadata cells parsed from "|")
+    const gridY = isPortrait ? padY + th * stubRatio - 180 : padY + th - 148;
+    const cols = isPortrait ? 2 : 4;
+    const cellW = mainW / cols;
+    const labels = ["DATE", "VENUE", "DRESS / DOORS", "ACCESS"];
+    parts.slice(0, 4).forEach((val, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = lx + col * cellW;
+      const cy = gridY + row * 72;
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 12px ${monoFont}`;
+      ctx.fillText(labels[idx] || "INFO", cx, cy);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 19px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, val, cellW - 18), cx, cy + 28);
+    });
+
+    // Right / Bottom Stub with Barcode + Optional Single Photo
+    if (!isPortrait) {
+      const stubX = padX + tw * stubRatio + 38;
+      const stubW = tw * (1 - stubRatio) - 76;
+      if (photoSrc) {
+        ctx.save();
+        drawRoundedRect(ctx, stubX, padY + 46, stubW, th * 0.44, 12);
+        ctx.clip();
+        drawImageCoverInRect(ctx, photoSrc, stubX, padY + 46, stubW, th * 0.44, filterStr, 0.35);
+        ctx.restore();
+      } else {
+        ctx.textAlign = "center";
+        ctx.fillStyle = hexToRgba(template.accent, 0.14);
+        drawRoundedRect(ctx, stubX, padY + 46, stubW, th * 0.44, 12);
+        ctx.fill();
+        ctx.fillStyle = template.accent;
+        ctx.font = `800 58px ${fontFamily}`;
+        ctx.fillText("VIP", stubX + stubW / 2, padY + 46 + th * 0.22 - 12);
+        ctx.font = `600 15px ${monoFont}`;
+        ctx.fillStyle = template.muted;
+        ctx.fillText("NO. 00428", stubX + stubW / 2, padY + 46 + th * 0.22 + 34);
+        ctx.textAlign = "left";
+      }
+      // Authentic Barcode strip
+      const bcY = padY + th - 180;
+      ctx.fillStyle = "#ffffff";
+      drawRoundedRect(ctx, stubX, bcY, stubW, 92, 6);
+      ctx.fill();
+      ctx.fillStyle = "#0a0a0c";
+      for (let b = 0; b < 32; b++) {
+        const bw = b % 4 === 0 ? 5 : b % 3 === 0 ? 3 : 2;
+        const bx = stubX + 18 + b * ((stubW - 36) / 32);
+        ctx.fillRect(bx, bcY + 12, bw, 50);
+      }
+      ctx.textAlign = "center";
+      ctx.font = `700 13px ${monoFont}`;
+      ctx.fillText(template.brandLabel.toUpperCase().slice(0, 20), stubX + stubW / 2, bcY + 78);
+      ctx.textAlign = "left";
+    } else {
+      const bcY = padY + th * stubRatio + 68;
+      ctx.fillStyle = "#ffffff";
+      drawRoundedRect(ctx, lx, bcY, tw - 112, 108, 8);
+      ctx.fill();
+      ctx.fillStyle = "#0a0a0c";
+      for (let b = 0; b < 42; b++) {
+        const bw = b % 4 === 0 ? 6 : b % 3 === 0 ? 4 : 2;
+        const bx = lx + 24 + b * ((tw - 160) / 42);
+        ctx.fillRect(bx, bcY + 16, bw, 58);
+      }
+      ctx.textAlign = "center";
+      ctx.font = `700 14px ${monoFont}`;
+      ctx.fillText(`${template.brandLabel.toUpperCase()}  ·  NO. 00428`, W / 2, bcY + 90);
+      ctx.textAlign = "left";
+    }
+  }
+
+  // ── 32. CANNES / MET GALA EDITORIAL EVENT POSTER ───────────────────────
+  else if (archetype === "event-editorial-gala") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
+    const isPortrait = H > W;
+    const photoSrc = template.featureImageDataUrl || "";
+    const parts = template.subtitle.split("|").map(s => s.trim()).filter(Boolean);
+
+    // Architectural outer frame + corner crosshairs
+    const m = 54;
+    ctx.strokeStyle = hexToRgba(template.accent, 0.34);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(m, m, W - m * 2, H - m * 2);
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(m, m, 96, 4);
+    ctx.fillRect(W - m - 96, H - m - 4, 96, 4);
+
+    // Giant faded editorial year/edition watermark
+    ctx.save();
+    ctx.fillStyle = hexToRgba(template.foreground, 0.04);
+    ctx.font = `900 ${Math.round(Math.min(W, H) * 0.44)}px ${fontFamily}`;
+    ctx.textAlign = "right";
+    ctx.fillText("2027", W - m - 24, H * 0.44);
+    ctx.restore();
+
+    if (photoSrc && !isPortrait) {
+      const px = Math.round(W * 0.56);
+      const py = 112;
+      const pw = Math.round(W * 0.36);
+      const ph = H - 270;
+      ctx.strokeStyle = hexToRgba(template.accent, 0.7);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 14, py + 14, pw, ph);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px, py, pw, ph);
+      ctx.clip();
+      drawImageCoverInRect(ctx, photoSrc, px, py, pw, ph, filterStr, 0.35);
+      ctx.restore();
+    } else if (photoSrc && isPortrait) {
+      const px = 96;
+      const py = 176;
+      const pw = W - 192;
+      const ph = Math.round(H * 0.38);
+      ctx.strokeStyle = hexToRgba(template.accent, 0.7);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 12, py + 12, pw, ph);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px, py, pw, ph);
+      ctx.clip();
+      drawImageCoverInRect(ctx, photoSrc, px, py, pw, ph, filterStr, 0.35);
+      ctx.restore();
+    }
+
+    const lx = 96;
+    const textMaxW = isPortrait ? W - 192 : photoSrc ? Math.round(W * 0.46) : W - 240;
+    const startY = isPortrait ? (photoSrc ? H * 0.56 : 240) : 200;
+
+    if (template.badgeText?.trim()) {
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 18px ${monoFont}`;
+      ctx.fillText(`◆  ${template.badgeText.toUpperCase()}`, lx, startY);
+    }
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `600 21px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), textMaxW), lx, startY + 52);
+    }
+
+    const sz = Math.round(((isPortrait ? 88 : 108) * template.titleScale) / 100);
+    ctx.font = `700 ${sz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title, textMaxW, 3);
+    lines.forEach((l, i) => drawStyledCanvasText(ctx, l, lx, startY + 156 + i * (sz * 1.08), {
+      color: template.foreground, accent: template.accent, effect: template.textEffect || "gold-foil", fontSize: sz
+    }));
+
+    // Bottom horizontal luxury event specification strip
+    const footY = H - m - 96;
+    ctx.fillStyle = hexToRgba(template.foreground, 0.16);
+    ctx.fillRect(lx, footY - 18, W - lx * 2, 1);
+    const cols = Math.min(4, Math.max(1, parts.length));
+    const colW = (W - lx * 2) / cols;
+    parts.slice(0, 4).forEach((val, idx) => {
+      const cx = lx + idx * colW;
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 12px ${monoFont}`;
+      ctx.fillText(`0${idx + 1}`, cx, footY + 12);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `600 20px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, val, colW - 22), cx, footY + 42);
+    });
+  }
+
+  // ── 33. COACHELLA / GLASTONBURY FESTIVAL & TOUR LINEUP POSTER ──────────
+  else if (archetype === "event-festival-lineup") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
+    const isPortrait = H > W;
+    const rawItems = template.subtitle.split("|").map(s => s.trim()).filter(Boolean);
+    const acts = rawItems.length ? rawItems : ["HEADLINER ACT", "SPECIAL GUEST", "OPENING ENSEMBLE", "LIVE DJ SET"];
+
+    // Bold poster outer frame
+    ctx.strokeStyle = hexToRgba(template.accent, 0.75);
+    ctx.lineWidth = 4;
+    ctx.strokeRect(48, 48, W - 96, H - 96);
+
+    ctx.textAlign = "center";
+    if (template.badgeText?.trim()) {
+      drawRoundedRect(ctx, W / 2 - 170, 96, 340, 44, 4);
+      ctx.fillStyle = template.accent;
+      ctx.fill();
+      ctx.fillStyle = isLightHex(template.accent) ? "#0a0a0c" : "#ffffff";
+      ctx.font = `800 18px ${monoFont}`;
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 22), W / 2, 118);
+    }
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `700 22px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 180), W / 2, 184);
+    }
+
+    const headSz = Math.round(((isPortrait ? 96 : 124) * template.titleScale) / 100);
+    ctx.font = `900 ${headSz}px ${fontFamily}`;
+    drawStyledCanvasText(ctx, fittedText(ctx, template.title.toUpperCase(), W - 160), W / 2, isPortrait ? 290 : 284, {
+      color: template.foreground, accent: template.accent, effect: template.textEffect || "lift", fontSize: headSz
+    });
+
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(W / 2 - 220, isPortrait ? 360 : 356, 440, 4);
+
+    // Multi-tier lineup grid
+    const gridTop = isPortrait ? 430 : 420;
+    const cols = isPortrait ? 1 : 2;
+    const rows = Math.ceil(acts.slice(0, 6).length / cols);
+    const cellW = (W - 220) / cols;
+    const rowH = isPortrait ? 112 : 118;
+    acts.slice(0, 6).forEach((act, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = cols === 1 ? W / 2 : 110 + cellW * col + cellW / 2;
+      const cy = gridTop + row * rowH + 40;
+      const actSz = idx === 0 ? 44 : 34;
+      ctx.fillStyle = idx === 0 ? template.accent : template.foreground;
+      ctx.font = `800 ${actSz}px ${fontFamily}`;
+      ctx.fillText(fittedText(ctx, act.toUpperCase(), cellW - 44), cx, cy);
+      if (row < rows - 1 || cols === 1) {
+        ctx.fillStyle = hexToRgba(template.foreground, 0.14);
+        ctx.fillRect(cx - cellW * 0.34, cy + 34, cellW * 0.68, 1);
+      }
+    });
+
+    // Bottom ticket strip
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(48, H - 122, W - 96, 74);
+    ctx.fillStyle = isLightHex(template.accent) ? "#0a0a0c" : "#ffffff";
+    ctx.font = `800 22px ${monoFont}`;
+    ctx.fillText(`${template.brandLabel.toUpperCase()}  ·  TICKETS & PASSES AVAILABLE  ·  2027`, W / 2, H - 85);
+    ctx.textAlign = "left";
+  }
+
+  // ── 34. ANIMATED STAGE MARQUEE VIDEO COUNTDOWN SLATE ───────────────────
+  else if (archetype === "event-marquee-countdown") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
+    const isPortrait = H > W;
+    const cx = W / 2;
+
+    // Animated outer glowing bezel
+    ctx.strokeStyle = hexToRgba(template.accent, 0.45);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(56, 56, W - 112, H - 112);
+
+    ctx.textAlign = "center";
+    if (template.badgeText?.trim()) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+      drawRoundedRect(ctx, cx - 165, isPortrait ? 180 : 124, 330, 44, 999);
+      ctx.fillStyle = hexToRgba(template.accent, 0.2);
+      ctx.fill();
+      ctx.strokeStyle = template.accent;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.save();
+      ctx.globalAlpha *= pulse;
+      ctx.fillStyle = template.accent;
+      ctx.beginPath();
+      ctx.arc(cx - 126, (isPortrait ? 180 : 124) + 22, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 16px ${monoFont}`;
+      ctx.fillText(template.badgeText.toUpperCase().slice(0, 18), cx + 10, (isPortrait ? 180 : 124) + 22);
+    }
+
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 22px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - 200), cx, isPortrait ? 290 : 226);
+    }
+
+    const headSz = Math.round(((isPortrait ? 78 : 96) * template.titleScale) / 100);
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title.toUpperCase(), W - 200, 2);
+    lines.forEach((l, i) => drawStyledCanvasText(ctx, l, cx, (isPortrait ? 390 : 326) + i * (headSz * 1.06), {
+      color: template.foreground, accent: template.accent, effect: template.textEffect || "gold-foil", fontSize: headSz
+    }));
+
+    // Live 4-box flip-clock countdown tiles (DAYS / HRS / MIN / SEC)
+    const remainingSec = template.liveCountdownEndMs
+      ? Math.max(0, Math.floor((template.liveCountdownEndMs - now) / 1000))
+      : Math.max(0, 3600 * 14 + 2700 - Math.floor((now / 1000) % 2700));
+    const vals = [
+      String(Math.floor(remainingSec / 86400)).padStart(2, "0"),
+      String(Math.floor((remainingSec % 86400) / 3600)).padStart(2, "0"),
+      String(Math.floor((remainingSec % 3600) / 60)).padStart(2, "0"),
+      String(remainingSec % 60).padStart(2, "0")
+    ];
+    const unitLabels = ["DAYS", "HOURS", "MINS", "SECS"];
+    const boxW = isPortrait ? 176 : 210;
+    const boxH = isPortrait ? 156 : 186;
+    const gap = isPortrait ? 22 : 34;
+    const rowW = boxW * 4 + gap * 3;
+    const startX = cx - rowW / 2;
+    const tileY = isPortrait ? H * 0.54 : H * 0.52;
+    vals.forEach((v, idx) => {
+      const bx = startX + idx * (boxW + gap);
+      drawGlassPlate(ctx, bx, tileY, boxW, boxH, 16, "#0b0b0e", 0.92);
+      ctx.fillStyle = template.accent;
+      ctx.fillRect(bx, tileY, boxW, 5);
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.fillRect(bx + 12, tileY + boxH / 2, boxW - 24, 1);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 ${isPortrait ? 68 : 82}px ${monoFont}`;
+      ctx.fillText(v, bx + boxW / 2, tileY + boxH / 2 - 6);
+      ctx.fillStyle = template.muted;
+      ctx.font = `700 13px ${monoFont}`;
+      ctx.fillText(unitLabels[idx], bx + boxW / 2, tileY + boxH - 26);
+    });
+
+    if (template.showSubtitle) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `500 26px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.subtitle, W - 220), cx, H - (isPortrait ? 180 : 128));
+    }
+    ctx.textAlign = "left";
   }
 
   // Procedural Surface & Film Texture Overlay (Linen, Film Grain, Halftone, Sun Flare, etc.)

@@ -39,13 +39,17 @@ import {
   Type,
   Undo2,
   Unlock,
+  Video,
   ZoomIn,
   ZoomOut
 } from "lucide-react";
 import {
   DESIGNER_COLOR_PALETTES,
+  drawLiveGraphicTemplate,
   getAspectDimensions,
+  isVideoTemplate,
   LIVE_GRAPHIC_CATALOG,
+  MOTION_VIDEO_PRESETS,
   parseLiveGraphicTemplate,
   renderLiveGraphicToPng,
   STUDIO_TEMPLATE_PHOTOS,
@@ -56,6 +60,7 @@ import {
   type LiveGraphicCategory,
   type LiveGraphicCustomLayer,
   type LiveGraphicCustomLayerKind,
+  type LiveGraphicMotionPreset,
   type LiveGraphicPhotoFilter,
   type LiveGraphicStylePreset,
   type LiveGraphicTemplate,
@@ -89,7 +94,7 @@ export type CloudBrandLogo = {
   url: string;
 };
 
-type LeftToolTab = "templates" | "photos" | "elements" | "layers" | "brand";
+type LeftToolTab = "templates" | "videos" | "photos" | "elements" | "layers" | "brand";
 
 const SAVED_KEY = "drix_graphic_templates_v1";
 const BRAND_KEY = "drix_brand_kits_v1";
@@ -107,8 +112,10 @@ const PHOTO_FILTERS: Array<{ value: LiveGraphicPhotoFilter; label: string }> = [
   { value: "moody", label: "Moody" }
 ];
 
-const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
+const CATEGORIES: Array<"All" | "Videos" | "Saved" | LiveGraphicCategory> = [
   "All",
+  "Videos",
+  "Events",
   "News",
   "Football",
   "Church",
@@ -122,7 +129,6 @@ const CATEGORIES: Array<"All" | "Saved" | LiveGraphicCategory> = [
   "Video",
   "Social",
   "Corporate",
-  "Events",
   "Saved"
 ];
 
@@ -140,6 +146,10 @@ const FEATURE_PHOTO_ARCHETYPES = new Set<LiveGraphicArchetype>([
 ]);
 
 const ARCHETYPE_OPTIONS: Array<{ value: LiveGraphicArchetype; label: string }> = [
+  { value: "event-ticket", label: "VIP Perforated Event Ticket / Pass" },
+  { value: "event-editorial-gala", label: "Cannes Editorial Gala Poster" },
+  { value: "event-festival-lineup", label: "Festival & Tour Lineup Poster" },
+  { value: "event-marquee-countdown", label: "Animated Stage Marquee Countdown" },
   { value: "split-editorial", label: "50-50 Split Editorial" },
   { value: "arch-poster", label: "Kinfolk Arch Photo Frame Poster" },
   { value: "magazine-cover", label: "Vogue / GQ Magazine Masthead Cover" },
@@ -374,7 +384,7 @@ export function GraphicsTemplateDesigner({
   const [localKits, setLocalKits] = useState<CloudBrandKit[]>([]);
   const [activeKitId, setActiveKitId] = useState("");
   const [toolTab, setToolTab] = useState<LeftToolTab>("templates");
-  const [category, setCategory] = useState<"All" | "Saved" | LiveGraphicCategory>("All");
+  const [category, setCategory] = useState<"All" | "Videos" | "Saved" | LiveGraphicCategory>("All");
   const [search, setSearch] = useState("");
   const [backdrop, setBackdrop] = useState<CanvasBackdropMode>("stage");
   const [safeGuides, setSafeGuides] = useState(false);
@@ -398,6 +408,8 @@ export function GraphicsTemplateDesigner({
   const [logoError, setLogoError] = useState("");
   const [importError, setImportError] = useState("");
   const [removingBg, setRemovingBg] = useState(false);
+  const [recordingVideo, setRecordingVideo] = useState(false);
+  const [recordSecondsLeft, setRecordSecondsLeft] = useState(0);
 
   async function runPhotoBgRemoval(target: "feature" | "logo" | "layer") {
     const src =
@@ -540,8 +552,25 @@ export function GraphicsTemplateDesigner({
   const handleStageDropFile = useCallback(
     (file: File | undefined, targetLayerId?: string) => {
       if (!file) return;
+      if (file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name)) {
+        if (file.size > 80_000_000) {
+          setLogoError("Choose a video file under 80 MB (.mp4, .webm or .mov).");
+          return;
+        }
+        const blobUrl = URL.createObjectURL(file);
+        setLogoError("");
+        commitChange(current => ({
+          ...current,
+          backgroundVideoUrl: blobUrl,
+          backgroundImageDataUrl: undefined,
+          featureImageDataUrl: undefined,
+          backgroundScrimOpacity: current.backgroundScrimOpacity ?? 42
+        }));
+        setStatus(`Loaded looping video background: ${file.name}. Click Export Video to save as playable video.`);
+        return;
+      }
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 2_000_000) {
-        setLogoError("Drop a PNG, JPG or WebP image under 2 MB.");
+        setLogoError("Drop a PNG, JPG or WebP image under 2 MB (or an MP4/WebM video under 80 MB).");
         return;
       }
       const reader = new FileReader();
@@ -562,8 +591,78 @@ export function GraphicsTemplateDesigner({
       reader.onerror = () => setLogoError("Could not read that dropped image.");
       reader.readAsDataURL(file);
     },
-    [replacePosterPhoto]
+    [commitChange, replacePosterPhoto]
   );
+
+  async function exportMotionVideo() {
+    if (recordingVideo) return;
+    if (typeof document === "undefined" || typeof MediaRecorder === "undefined") {
+      setStatus("Video export requires MediaRecorder support in your desktop app or browser.");
+      return;
+    }
+    const maxDim = 1280;
+    const scaleFactor = Math.min(1, maxDim / Math.max(stageDims.width, stageDims.height));
+    const recW = Math.round((stageDims.width * scaleFactor) / 2) * 2;
+    const recH = Math.round((stageDims.height * scaleFactor) / 2) * 2;
+    const offscreen = document.createElement("canvas");
+    offscreen.width = recW;
+    offscreen.height = recH;
+    const ctx = offscreen.getContext("2d");
+    if (!ctx || typeof offscreen.captureStream !== "function") {
+      setStatus("Canvas video recording is unavailable in this environment.");
+      return;
+    }
+
+    const mimeCandidates = ["video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || "";
+    const stream = offscreen.captureStream(30);
+    const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 4_500_000 } : { videoBitsPerSecond: 4_500_000 });
+    const chunks: BlobPart[] = [];
+    recorder.ondataavailable = ev => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const durationMs = 5000;
+    const startTs = Date.now();
+    setRecordingVideo(true);
+    setRecordSecondsLeft(5);
+    setStatus("Recording 5-second motion video at 30fps…");
+
+    let rafId = 0;
+    const drawFrame = () => {
+      const now = Date.now();
+      const left = Math.max(0, Math.ceil((durationMs - (now - startTs)) / 1000));
+      setRecordSecondsLeft(left);
+      ctx.fillStyle = design.background;
+      ctx.fillRect(0, 0, recW, recH);
+      drawLiveGraphicTemplate(ctx, { active: true, template: design, changedAt: startTs }, recW, recH, now);
+      if (now - startTs < durationMs) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+
+    recorder.onstop = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      const isMp4 = mimeType.includes("mp4");
+      const ext = isMp4 ? "mp4" : "webm";
+      const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "drix-motion"}-${recW}x${recH}.${ext}`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setRecordingVideo(false);
+      setRecordSecondsLeft(0);
+      setStatus(`Exported playable ${recW}×${recH} ${ext.toUpperCase()} video (${(blob.size / 1024 / 1024).toFixed(1)} MB).`);
+    };
+
+    recorder.start(250);
+    drawFrame();
+    window.setTimeout(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+    }, durationMs + 80);
+  }
 
   const undo = useCallback(() => {
     setHistoryPast(past => {
@@ -1125,7 +1224,11 @@ export function GraphicsTemplateDesigner({
     const base = category === "Saved" ? saved : [...saved, ...LIVE_GRAPHIC_CATALOG];
     const q = search.trim().toLowerCase();
     return base.filter(item => {
-      if (category !== "All" && category !== "Saved" && item.category !== category) return false;
+      if (category === "Videos") {
+        if (!isVideoTemplate(item)) return false;
+      } else if (category !== "All" && category !== "Saved" && item.category !== category) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -1381,6 +1484,15 @@ export function GraphicsTemplateDesigner({
           </button>
           <button
             type="button"
+            disabled={recordingVideo}
+            onClick={() => void exportMotionVideo()}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#525252] bg-[#1d1d20] px-3 text-[11.5px] font-semibold text-white hover:border-[#ed1c2b] hover:bg-[#2a1417] disabled:opacity-60 cursor-pointer"
+          >
+            <Video className="h-3.5 w-3.5 text-[#ed1c2b]" />
+            <span>{recordingVideo ? `Recording ${recordSecondsLeft}s…` : "Export Video"}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => exportRaster("png")}
             className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-3 text-[11.5px] font-medium text-white hover:bg-[#252c38] cursor-pointer"
           >
@@ -1436,6 +1548,7 @@ export function GraphicsTemplateDesigner({
             {(
               [
                 ["templates", "Templates", LayoutGrid],
+                ["videos", "Videos", Video],
                 ["photos", "Photos", ImageIcon],
                 ["elements", "Elements", Shapes],
                 ["layers", "Layers", Layers3],
@@ -1518,6 +1631,11 @@ export function GraphicsTemplateDesigner({
                         <span className="absolute right-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[#cfd7e3]">
                           {item.aspectRatio ?? "16:9"}
                         </span>
+                        {isVideoTemplate(item) && (
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#c91522]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white">
+                            <Play className="h-2.5 w-2.5 fill-current" /> VIDEO
+                          </span>
+                        )}
                       </div>
                       <div className="p-2">
                         <div className="truncate text-[11.5px] font-semibold text-white">{item.name}</div>
@@ -1532,6 +1650,81 @@ export function GraphicsTemplateDesigner({
                     <p className="py-8 text-center text-[11px] text-[#7c8594]">No matching live templates.</p>
                   )}
                 </div>
+              </div>
+            )}
+
+            {toolTab === "videos" && (
+              <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
+                <div>
+                  <div className="text-[12px] font-semibold text-white">Motion &amp; Video Studio</div>
+                  <p className="mt-0.5 text-[10.5px] text-[#8690a0]">
+                    Add a looping MP4/WebM video file or apply a real-time 60fps motion backdrop to any template, then click <strong>Export Video</strong>.
+                  </p>
+                </div>
+
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-[#46464c] bg-[#161619] py-4 text-center text-[11px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b]">
+                  <Video className="h-5 w-5 text-[#ed1c2b]" />
+                  <span>Upload MP4 / WebM / MOV</span>
+                  <span className="text-[9.5px] font-normal text-[#8a8a8a]">Or drag a video straight onto the poster</span>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                    className="hidden"
+                    onChange={e => {
+                      handleStageDropFile(e.target.files?.[0]);
+                      e.currentTarget.value = "";
+                    }}
+                  />
+                </label>
+
+                {design.backgroundVideoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => update({ backgroundVideoUrl: undefined })}
+                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#6e2a30] bg-[#2a1215] text-[10.5px] font-medium text-[#ff9aa2] hover:bg-[#38171b] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Remove Active Video File
+                  </button>
+                )}
+
+                <div className="space-y-1.5 border-t border-[#242428] pt-3">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8c96a7]">
+                    60fps Motion Backdrops (1-Click)
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {MOTION_VIDEO_PRESETS.map(mp => (
+                      <button
+                        key={mp.value}
+                        type="button"
+                        onClick={() => {
+                          update({ motionPreset: mp.value as LiveGraphicMotionPreset });
+                          setStatus(`Applied motion video style: ${mp.label}`);
+                        }}
+                        className={`flex items-center justify-between rounded-md border px-2.5 py-2 text-left transition cursor-pointer ${
+                          (design.motionPreset ?? "none") === mp.value
+                            ? "border-[#ed1c2b] bg-[#221215] text-white"
+                            : "border-[#2a2a2e] bg-[#161619] text-[#d4d4d8] hover:border-[#4c4c52]"
+                        }`}
+                      >
+                        <div>
+                          <div className="text-[11px] font-semibold">{mp.label}</div>
+                          <div className="text-[9.5px] text-[#8a8a8a]">{mp.desc}</div>
+                        </div>
+                        {mp.value !== "none" && <Play className="h-3 w-3 shrink-0 text-[#ed1c2b]" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={recordingVideo}
+                  onClick={() => void exportMotionVideo()}
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-60 cursor-pointer"
+                >
+                  <Video className="h-3.5 w-3.5" />
+                  {recordingVideo ? `Recording ${recordSecondsLeft}s…` : "Export 5s Video (30fps)"}
+                </button>
               </div>
             )}
 
@@ -2268,7 +2461,7 @@ export function GraphicsTemplateDesigner({
                     setPhotoDropActive(false);
                     setDropTargetLayerId(null);
                     const file = e.dataTransfer.files?.[0];
-                    if (file && file.type.startsWith("image/")) {
+                    if (file && (file.type.startsWith("image/") || file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name))) {
                       handleStageDropFile(file);
                       return;
                     }
