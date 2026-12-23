@@ -9,8 +9,8 @@ export default async function TemplatesPage() {
     <StudioShell
       userEmail={user.email ?? ""}
       displayName={displayName}
-      sectionTitle="Production Templates"
-      sectionSubtitle="Launch pre-configured broadcast sequences or save your own reusable studio templates"
+      sectionTitle="Design Studio"
+      sectionSubtitle="Templates, video intros & outros, presentations, photos and 1,500+ vector elements"
     >
       <TemplatesClient />
     </StudioShell>

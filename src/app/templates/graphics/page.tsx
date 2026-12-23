@@ -68,8 +68,8 @@ export default async function GraphicsTemplatesPage() {
     <StudioShell
       userEmail={user.email ?? ""}
       displayName={displayName}
-      sectionTitle="Live Graphics & Motion Studio"
-      sectionSubtitle="DRIX STUDIO live broadcast & graphics designer with real-time layers, motion presets, transparent PNG export and instant Live Studio sync"
+      sectionTitle="DRIX Design Studio"
+      sectionSubtitle="Posters, video intros & outros, presentations, photos, 1,500+ vector elements and live broadcast sync"
     >
       <GraphicsTemplateDesigner cloudBrandKits={cloudBrandKits} cloudLogos={cloudLogos} />
     </StudioShell>

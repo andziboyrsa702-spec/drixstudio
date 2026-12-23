@@ -7,7 +7,6 @@ import {
   AlignVerticalJustifyCenter,
   ArrowDown,
   ArrowUp,
-  Circle,
   Copy,
   Download,
   Eye,
@@ -27,7 +26,6 @@ import {
   PanelRightOpen,
   Pause,
   Play,
-  Plus,
   Radio,
   Redo2,
   RotateCcw,
@@ -36,7 +34,6 @@ import {
   Search,
   Shapes,
   Trash2,
-  Type,
   Undo2,
   Unlock,
   Video,
@@ -75,6 +72,7 @@ import {
 import { removeImageBackgroundToPng } from "@/lib/background-removal";
 import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode } from "@/components/live-graphic-canvas";
+import { DesignElementsBrowser } from "@/components/design-elements-browser";
 
 export type CloudBrandKit = {
   id: string;
@@ -114,6 +112,9 @@ const PHOTO_FILTERS: Array<{ value: LiveGraphicPhotoFilter; label: string }> = [
 
 const CATEGORIES: Array<"All" | "Videos" | "Saved" | LiveGraphicCategory> = [
   "All",
+  "Intros",
+  "Outros",
+  "Presentations",
   "Videos",
   "Events",
   "News",
@@ -146,10 +147,13 @@ const FEATURE_PHOTO_ARCHETYPES = new Set<LiveGraphicArchetype>([
 ]);
 
 const ARCHETYPE_OPTIONS: Array<{ value: LiveGraphicArchetype; label: string }> = [
-  { value: "event-ticket", label: "VIP Perforated Event Ticket / Pass" },
-  { value: "event-editorial-gala", label: "Cannes Editorial Gala Poster" },
+  { value: "video-intro", label: "Video Intro Title Sequence" },
+  { value: "video-outro", label: "Video End-Screen Outro" },
+  { value: "presentation-slide", label: "Presentation Slide (16:9 Deck)" },
+  { value: "event-ticket", label: "Event Ticket / Pass" },
+  { value: "event-editorial-gala", label: "Editorial Gala Poster" },
   { value: "event-festival-lineup", label: "Festival & Tour Lineup Poster" },
-  { value: "event-marquee-countdown", label: "Animated Stage Marquee Countdown" },
+  { value: "event-marquee-countdown", label: "Stage Countdown Slate" },
   { value: "split-editorial", label: "50-50 Split Editorial" },
   { value: "arch-poster", label: "Kinfolk Arch Photo Frame Poster" },
   { value: "magazine-cover", label: "Vogue / GQ Magazine Masthead Cover" },
@@ -1421,10 +1425,10 @@ export function GraphicsTemplateDesigner({
           <div>
             <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
               <span className="h-2 w-2 rounded-full bg-[#ed1c2b]" />
-              DRIX Live Graphics &amp; Motion Studio
+              DRIX Design Studio
             </div>
             <p className="mt-0.5 text-[11px] text-[#8b95a5]">
-              DRIX STUDIO direct canvas layers · Live broadcast graphics output · 1920×1080 transparent key
+              Templates, video intros &amp; outros, presentations, 1,500+ vector elements &amp; live export
             </p>
           </div>
           <div className="flex items-center gap-1 border-l border-[#26262a] pl-3">
@@ -1631,11 +1635,23 @@ export function GraphicsTemplateDesigner({
                         <span className="absolute right-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[#cfd7e3]">
                           {item.aspectRatio ?? "16:9"}
                         </span>
-                        {isVideoTemplate(item) && (
+                        {item.category === "Intros" ? (
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#141414]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white border border-white/25">
+                            <Play className="h-2.5 w-2.5 fill-current" /> INTRO
+                          </span>
+                        ) : item.category === "Outros" ? (
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#141414]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white border border-white/25">
+                            OUTRO
+                          </span>
+                        ) : item.category === "Presentations" ? (
+                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#141414]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white border border-white/25">
+                            SLIDE
+                          </span>
+                        ) : isVideoTemplate(item) ? (
                           <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#c91522]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white">
                             <Play className="h-2.5 w-2.5 fill-current" /> VIDEO
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <div className="p-2">
                         <div className="truncate text-[11.5px] font-semibold text-white">{item.name}</div>
@@ -1890,45 +1906,39 @@ export function GraphicsTemplateDesigner({
             )}
 
             {toolTab === "elements" && (
-              <div className="space-y-3 overflow-y-auto pr-1">
-                <div>
-                  <div className="text-[12px] font-semibold text-white">Add Live Canvas Elements</div>
-                  <p className="mt-1 text-[10.5px] text-[#8690a0]">
-                    Drop photo frames, typography, shapes, or on-air badges onto the stage. Double-click text layers to edit inline.
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 gap-2">
-                  {(
-                    [
-                      ["text", "Headline / Text Box", "Double-click on canvas to edit", Type, undefined],
-                      ["image", "Rounded Photo Frame", "Draggable framed studio photograph", ImageIcon, { imageShape: "rounded" as const, name: "Photo Frame" }],
-                      ["image", "Circle Portrait Frame", "Guest or speaker circular cutout", Circle, { imageShape: "circle" as const, name: "Circle Portrait" }],
-                      ["image", "Editorial Arch Frame", "Kinfolk architectural arch photo mask", LayoutGrid, { imageShape: "arch" as const, name: "Arch Photo Frame" }],
-                      ["live-badge", "LIVE Pulsing Badge", "Animated red on-air dot & pill", Radio, undefined],
-                      ["pill", "Accent Tag Pill", "Category, Breaking or Sponsor badge", Plus, undefined],
-                      ["rect", "Broadcast Card / Box", "Rounded tinted backdrop container", Shapes, undefined],
-                      ["circle", "Accent Circle Shape", "Badge, sticker or geometric accent", Circle, undefined],
-                      ["accent-bar", "Vertical Accent Spine", "Brand color bar beside text", Layers3, undefined],
-                      ["divider", "Horizontal Rule", "Clean separator line", AlignCenter, undefined]
-                    ] as const
-                  ).map(([kind, title, desc, Icon, opts]) => (
-                    <button
-                      key={title}
-                      type="button"
-                      onClick={() => addElement(kind, opts)}
-                      className="flex items-center gap-2.5 rounded-md border border-[#2d3442] bg-[#191d25] p-2.5 text-left hover:border-[#ed1c2b] hover:bg-[#202530] cursor-pointer"
-                    >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#242a36] text-white">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[11.5px] font-semibold text-white">{title}</div>
-                        <div className="text-[10px] text-[#848e9e]">{desc}</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <DesignElementsBrowser
+                accentColor={design.accent}
+                foregroundColor={design.foreground}
+                onAddElement={addElement}
+                onAddIconLayer={(pngDataUrl, name) => {
+                  const id = `layer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+                  const size = Math.round(Math.min(stageDims.width, stageDims.height) * 0.16);
+                  const newLayer: LiveGraphicCustomLayer = {
+                    id,
+                    kind: "image",
+                    name: `${name} Icon`,
+                    x: Math.round((stageDims.width - size) / 2),
+                    y: Math.round((stageDims.height - size) / 2),
+                    width: size,
+                    height: size,
+                    text: "",
+                    fontSize: 24,
+                    fontWeight: 700,
+                    color: design.foreground,
+                    background: "#000000",
+                    strokeWidth: 0,
+                    imageSrc: pngDataUrl,
+                    imageShape: "rect",
+                    opacity: 100,
+                    borderRadius: 0,
+                    align: "center",
+                    visible: true
+                  };
+                  commitChange(curr => ({ ...curr, customLayers: [...(curr.customLayers ?? []), newLayer] }));
+                  setSelectedLayerId(id);
+                  setStatus(`Added vector icon: ${name}. Drag or resize anywhere on the canvas.`);
+                }}
+              />
             )}
 
             {toolTab === "layers" && (

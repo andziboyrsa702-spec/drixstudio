@@ -9,11 +9,15 @@ import { EXTRA_64_TEMPLATES } from "./template-catalog-100";
 import { EXTRA_100_TEMPLATES } from "./template-catalog-extra-100";
 import { EXTRA_TOPIC_TEMPLATES } from "./template-catalog-topics";
 import { PREMIUM_EVENTS_AND_VIDEO_TEMPLATES } from "./template-catalog-premium-events";
+import { DESIGN_SUITE_TEMPLATES } from "./template-catalog-design-suite";
 import { REAL_WORLD_TEMPLATE_PHOTOS } from "./real-world-photos";
 
 export type LiveGraphicAnimation = "none" | "fade" | "slide-up" | "slide-left" | "zoom";
 export type LiveGraphicVariant = "lower-third" | "full-screen" | "scoreboard" | "podcast" | "church" | "countdown";
 export type LiveGraphicCategory =
+  | "Intros"
+  | "Outros"
+  | "Presentations"
   | "Video"
   | "Church"
   | "Football"
@@ -95,7 +99,10 @@ export type LiveGraphicArchetype =
   | "event-ticket"
   | "event-editorial-gala"
   | "event-festival-lineup"
-  | "event-marquee-countdown";
+  | "event-marquee-countdown"
+  | "video-intro"
+  | "video-outro"
+  | "presentation-slide";
 
 export type LiveGraphicCustomLayerKind =
   | "text"
@@ -276,6 +283,9 @@ export function getAspectDimensions(ratio?: LiveGraphicAspectRatio): { width: nu
 const animations = new Set<LiveGraphicAnimation>(["none", "fade", "slide-up", "slide-left", "zoom"]);
 const variants = new Set<LiveGraphicVariant>(["lower-third", "full-screen", "scoreboard", "podcast", "church", "countdown"]);
 const categories = new Set<LiveGraphicCategory>([
+  "Intros",
+  "Outros",
+  "Presentations",
   "Video",
   "Church",
   "Football",
@@ -331,7 +341,10 @@ const archetypes = new Set<LiveGraphicArchetype>([
   "event-ticket",
   "event-editorial-gala",
   "event-festival-lineup",
-  "event-marquee-countdown"
+  "event-marquee-countdown",
+  "video-intro",
+  "video-outro",
+  "presentation-slide"
 ]);
 const motionPresets = new Set<LiveGraphicMotionPreset>([
   "none",
@@ -1901,18 +1914,37 @@ const EVENT_UPGRADE_MAP: Record<string, Partial<LiveGraphicTemplate>> = {
 };
 
 function buildDeduplicatedCatalog(all: LiveGraphicTemplate[]): LiveGraphicTemplate[] {
+  // Strip cheesy glowing/gold-foil AI effects across the catalog for restrained editorial craft
   const byPriority = [
+    ...all.filter(t => t.id.startsWith("ds-")),
     ...all.filter(t => t.id.startsWith("evx-")),
     ...all.filter(t => t.id.startsWith("tp-")),
     ...all.filter(t => t.id.startsWith("x100-")),
-    ...all.filter(t => !t.id.startsWith("evx-") && !t.id.startsWith("tp-") && !t.id.startsWith("x100-"))
+    ...all.filter(t => !t.id.startsWith("ds-") && !t.id.startsWith("evx-") && !t.id.startsWith("tp-") && !t.id.startsWith("x100-"))
   ];
   const claimedPhotos = new Set<string>();
   const resolved = new Map<string, LiveGraphicTemplate>();
 
   for (const raw of byPriority) {
     const upgrade = EVENT_UPGRADE_MAP[raw.id];
-    const merged = upgrade ? { ...raw, ...upgrade } : raw;
+    const base = upgrade ? { ...raw, ...upgrade } : raw;
+    // Remove AI-looking neon/glitch/gold-foil defaults globally — clean editorial ink wins every time
+    const cleanedEffect: DrixTextEffect =
+      base.textEffect === "neon" || base.textEffect === "glitch" || base.textEffect === "sunset-gradient"
+        ? "none"
+        : base.textEffect === "gold-foil"
+          ? "none"
+          : (base.textEffect ?? "none");
+    // Replace loud bokeh/confetti/aurora defaults with restrained cinema/film/static motion
+    const cleanedMotion: LiveGraphicMotionPreset | undefined =
+      base.motionPreset === "golden-bokeh" || base.motionPreset === "confetti-drift" || base.motionPreset === "liquid-aurora" || base.motionPreset === "neon-grid"
+        ? (base.id.startsWith("ds-") ? base.motionPreset : "cinema-pan")
+        : base.motionPreset;
+    const merged: LiveGraphicTemplate = {
+      ...base,
+      textEffect: cleanedEffect,
+      motionPreset: cleanedMotion
+    };
     const category = inferTopicCategory(merged);
     const primaryBg = merged.backgroundImageDataUrl;
     const primaryFeat = merged.featureImageDataUrl;
@@ -1937,12 +1969,13 @@ function buildDeduplicatedCatalog(all: LiveGraphicTemplate[]): LiveGraphicTempla
     }
   }
 
-  // Place brand-new Premium Video & Events templates right up front alongside redesigned News & topic heroes
+  // Place brand-new Intros, Outros & Presentations up front, followed by redesigned Events, News & unique real-world templates
   return [
+    ...all.filter(t => t.id.startsWith("ds-")).map(t => resolved.get(t.id)!),
     ...all.filter(t => t.id.startsWith("evx-")).map(t => resolved.get(t.id)!),
-    ...all.filter(t => !t.id.startsWith("evx-") && t.category === "News").map(t => resolved.get(t.id)!),
-    ...all.filter(t => !t.id.startsWith("evx-") && t.category !== "News" && t.id.startsWith("tp-")).map(t => resolved.get(t.id)!),
-    ...all.filter(t => !t.id.startsWith("evx-") && t.category !== "News" && !t.id.startsWith("tp-")).map(t => resolved.get(t.id)!)
+    ...all.filter(t => !t.id.startsWith("ds-") && !t.id.startsWith("evx-") && t.category === "News").map(t => resolved.get(t.id)!),
+    ...all.filter(t => !t.id.startsWith("ds-") && !t.id.startsWith("evx-") && t.category !== "News" && t.id.startsWith("tp-")).map(t => resolved.get(t.id)!),
+    ...all.filter(t => !t.id.startsWith("ds-") && !t.id.startsWith("evx-") && t.category !== "News" && !t.id.startsWith("tp-")).map(t => resolved.get(t.id)!)
   ];
 }
 
@@ -1951,7 +1984,8 @@ export const LIVE_GRAPHIC_CATALOG: LiveGraphicTemplate[] = buildDeduplicatedCata
   ...EXTRA_64_TEMPLATES,
   ...EXTRA_100_TEMPLATES,
   ...EXTRA_TOPIC_TEMPLATES,
-  ...PREMIUM_EVENTS_AND_VIDEO_TEMPLATES
+  ...PREMIUM_EVENTS_AND_VIDEO_TEMPLATES,
+  ...DESIGN_SUITE_TEMPLATES
 ]);
 
 // ── IMAGE CACHE WITH LIVE REPAINT SUBSCRIPTION ─────────────────────────────
@@ -2458,30 +2492,16 @@ function fillAmbientBackdrop(
     drawMotionVideoLayer(ctx, template.motionPreset, W, H, accent, secondary, now);
     return;
   }
+  // Confident solid museum/editorial matte surface — NO cheesy neon radial blobs!
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
   const light = isLightHex(bg);
   if (typeof ctx.createRadialGradient === "function") {
-    const g1 = ctx.createRadialGradient(W * 0.84, H * 0.16, 20, W * 0.84, H * 0.16, Math.max(W, H) * 0.56);
-    g1.addColorStop(0, hexToRgba(accent, light ? 0.12 : 0.22));
-    g1.addColorStop(1, hexToRgba(accent, 0));
-    ctx.fillStyle = g1;
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.18, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    vig.addColorStop(0, light ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.025)");
+    vig.addColorStop(1, light ? "rgba(20,16,12,0.045)" : "rgba(0,0,0,0.34)");
+    ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
-
-    const g2 = ctx.createRadialGradient(W * 0.14, H * 0.88, 20, W * 0.14, H * 0.88, Math.max(W, H) * 0.52);
-    g2.addColorStop(0, hexToRgba(secondary, light ? 0.1 : 0.18));
-    g2.addColorStop(1, hexToRgba(secondary, 0));
-    ctx.fillStyle = g2;
-    ctx.fillRect(0, 0, W, H);
-  }
-  ctx.strokeStyle = hexToRgba(template.foreground, light ? 0.045 : 0.03);
-  ctx.lineWidth = 1;
-  const step = 96;
-  for (let x = step; x < W; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
   }
   drawMotionVideoLayer(ctx, template.motionPreset, W, H, accent, secondary, now);
 }
@@ -5550,6 +5570,279 @@ export function drawLiveGraphicTemplate(
       ctx.font = `500 26px ${sansFont}`;
       ctx.fillText(fittedText(ctx, template.subtitle, W - 220), cx, H - (isPortrait ? 180 : 128));
     }
+    ctx.textAlign = "left";
+  }
+
+  // ── 35. VIDEO INTRO TITLE SEQUENCE (Netflix / BBC / Vox / A24 Grade) ──
+  else if (archetype === "video-intro") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
+    const isPortrait = H > W;
+    const padX = Math.round(W * 0.085);
+    const padY = Math.round(H * 0.09);
+    const tLoop = ((now - command.changedAt) % 5000) / 5000;
+    const wipe = Math.min(1, tLoop * 3.2);
+
+    // Subtle cinema safe frame ticks (4 minimalist corners)
+    ctx.strokeStyle = hexToRgba(template.foreground, 0.22);
+    ctx.lineWidth = 1.5;
+    const tk = 22;
+    for (const [cx, cy, sx, sy] of [[padX, padY, 1, 1], [W - padX, padY, -1, 1], [padX, H - padY, 1, -1], [W - padX, H - padY, -1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + sy * tk);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + sx * tk, cy);
+      ctx.stroke();
+    }
+
+    // Top metadata hairline row
+    ctx.fillStyle = template.muted;
+    ctx.font = `600 16px ${monoFont}`;
+    ctx.fillText((template.badgeText || "INTRO").toUpperCase(), padX + 34, padY + 4);
+    ctx.textAlign = "right";
+    const sec = Math.floor(tLoop * 5);
+    const frm = Math.floor(((tLoop * 5) % 1) * 24);
+    ctx.fillText(`00:00:0${sec}:${String(frm).padStart(2, "0")}  ·  24 FPS`, W - padX - 34, padY + 4);
+    ctx.textAlign = "left";
+
+    // Left-aligned precision Swiss title lockup + animated wipe rule
+    const midY = H * (isPortrait ? 0.44 : 0.47);
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(padX, midY - 122, Math.max(24, (W - padX * 2) * 0.14 * wipe), 4);
+
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.accent;
+      ctx.font = `700 ${isPortrait ? 20 : 21}px ${monoFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - padX * 2), padX, midY - 78);
+    }
+
+    const headSz = Math.round(((isPortrait ? 86 : 118) * template.titleScale) / 100);
+    ctx.fillStyle = template.foreground;
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    const lines = wrapLines(ctx, template.title, W - padX * 2 - 40, 2);
+    lines.forEach((l, i) => ctx.fillText(l, padX, midY + 14 + i * (headSz * 1.04)));
+
+    if (template.showSubtitle) {
+      const subY = midY + 14 + lines.length * (headSz * 1.04) + 22;
+      ctx.fillStyle = template.muted;
+      ctx.font = `500 ${isPortrait ? 26 : 28}px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, template.subtitle, W - padX * 2), padX, subY);
+    }
+
+    // Bottom horizontal sequence progress bar
+    ctx.fillStyle = hexToRgba(template.foreground, 0.14);
+    ctx.fillRect(padX, H - padY, W - padX * 2, 2);
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(padX, H - padY - 1, (W - padX * 2) * tLoop, 3.5);
+  }
+
+  // ── 36. AUTHENTIC YOUTUBE / BROADCAST END-SCREEN VIDEO OUTRO ───────────
+  else if (archetype === "video-outro") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
+    const isPortrait = H > W;
+    const padX = Math.round(W * 0.065);
+    const parts = template.subtitle.split("|").map(s => s.trim()).filter(Boolean);
+    const slot1Label = parts[0] || "WATCH NEXT";
+    const slot2Label = parts[1] || "LATEST EPISODE";
+    const footerLine = parts[2] || "Subscribe for weekly releases";
+
+    // Top minimal header
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(padX, 72, 48, 4);
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `600 18px ${monoFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - padX * 2), padX, 108);
+    }
+    const headSz = Math.round(((isPortrait ? 64 : 74) * template.titleScale) / 100);
+    ctx.fillStyle = template.foreground;
+    ctx.font = `800 ${headSz}px ${fontFamily}`;
+    ctx.fillText(fittedText(ctx, template.title, W - padX * 2), padX, isPortrait ? 190 : 186);
+
+    if (isPortrait) {
+      const boxW = W - padX * 2;
+      const boxH = 380;
+      for (const [idx, label] of [slot1Label, slot2Label].entries()) {
+        const by = 290 + idx * (boxH + 46);
+        ctx.fillStyle = hexToRgba(template.foreground, lightTheme ? 0.05 : 0.06);
+        drawRoundedRect(ctx, padX, by, boxW, boxH, 10);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(template.foreground, 0.25);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 15px ${monoFont}`;
+        ctx.fillText(`0${idx + 1} · VIDEO SLOT`, padX + 28, by + 40);
+        ctx.fillStyle = template.foreground;
+        ctx.font = `700 32px ${fontFamily}`;
+        ctx.fillText(fittedText(ctx, label, boxW - 56), padX + 28, by + boxH - 42);
+      }
+      // Circular subscribe slot
+      const cy = 1230;
+      ctx.strokeStyle = template.accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(W / 2, cy, 92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = template.foreground;
+      ctx.font = `700 18px ${monoFont}`;
+      ctx.fillText("SUBSCRIBE", W / 2, cy);
+      ctx.fillStyle = template.muted;
+      ctx.font = `500 24px ${sansFont}`;
+      ctx.fillText(fittedText(ctx, footerLine, W - padX * 2), W / 2, cy + 148);
+      ctx.textAlign = "left";
+    } else {
+      // Authentic 16:9 YouTube End Screen grid: 2 crisp 16:9 video frames + 1 circular Subscribe button
+      const boxW = 540;
+      const boxH = 304;
+      const rowY = 304;
+      for (const [idx, label] of [slot1Label, slot2Label].entries()) {
+        const bx = padX + idx * (boxW + 44);
+        ctx.fillStyle = hexToRgba(template.foreground, lightTheme ? 0.04 : 0.05);
+        drawRoundedRect(ctx, bx, rowY, boxW, boxH, 8);
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(template.foreground, 0.26);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Minimal play triangle inside frame
+        const px = bx + boxW / 2;
+        const py = rowY + boxH / 2 - 10;
+        ctx.strokeStyle = hexToRgba(template.foreground, 0.55);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px - 14, py - 20);
+        ctx.lineTo(px + 22, py);
+        ctx.lineTo(px - 14, py + 20);
+        ctx.closePath?.();
+        ctx.stroke();
+        ctx.fillStyle = template.accent;
+        ctx.font = `700 13px ${monoFont}`;
+        ctx.fillText(`SLOT 0${idx + 1}`, bx + 24, rowY + 32);
+        ctx.fillStyle = template.foreground;
+        ctx.font = `700 24px ${fontFamily}`;
+        ctx.fillText(fittedText(ctx, label, boxW - 48), bx + 24, rowY + boxH - 30);
+      }
+
+      // Right circular Subscribe channel avatar placeholder
+      const subX = W - padX - 185;
+      const subY = rowY + boxH / 2;
+      ctx.fillStyle = hexToRgba(template.accent, 0.12);
+      ctx.beginPath();
+      ctx.arc(subX, subY, 128, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = template.accent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 20px ${monoFont}`;
+      ctx.fillText("SUBSCRIBE", subX, subY - 8);
+      ctx.fillStyle = template.muted;
+      ctx.font = `600 15px ${sansFont}`;
+      ctx.fillText(template.brandLabel.toUpperCase().slice(0, 18), subX, subY + 24);
+      ctx.textAlign = "left";
+    }
+
+    // Bottom clean editorial footer bar
+    ctx.fillStyle = hexToRgba(template.foreground, 0.14);
+    ctx.fillRect(padX, H - 108, W - padX * 2, 1);
+    ctx.fillStyle = template.muted;
+    ctx.font = `500 20px ${sansFont}`;
+    ctx.fillText(fittedText(ctx, footerLine, W - padX * 2 - 260), padX, H - 64);
+    ctx.textAlign = "right";
+    ctx.fillStyle = template.accent;
+    ctx.font = `700 18px ${monoFont}`;
+    ctx.fillText(template.brandLabel.toUpperCase().slice(0, 22), W - padX, H - 64);
+    ctx.textAlign = "left";
+  }
+
+  // ── 37. APPLE KEYNOTE / MCKINSEY / PENTAGRAM PRESENTATION SLIDE ────────
+  else if (archetype === "presentation-slide") {
+    fillAmbientBackdrop(ctx, W, H, template.background, template.accent, secondary, template, now);
+    const padX = 112;
+    const parts = template.subtitle.split("|").map(s => s.trim()).filter(Boolean);
+    const isMultiPoint = parts.length >= 2;
+
+    // Top crisp slide header bar + page index
+    ctx.fillStyle = template.accent;
+    ctx.fillRect(padX, 82, 40, 4);
+    if (template.showEyebrow) {
+      ctx.fillStyle = template.muted;
+      ctx.font = `600 17px ${monoFont}`;
+      ctx.fillText(fittedText(ctx, template.eyebrow.toUpperCase(), W - padX * 2 - 200), padX + 58, 84);
+    }
+    ctx.textAlign = "right";
+    ctx.fillStyle = template.muted;
+    ctx.font = `600 16px ${monoFont}`;
+    ctx.fillText((template.badgeText || "SLIDE 01").toUpperCase(), W - padX, 84);
+    ctx.textAlign = "left";
+    ctx.fillStyle = hexToRgba(template.foreground, 0.14);
+    ctx.fillRect(padX, 118, W - padX * 2, 1);
+
+    if (isMultiPoint) {
+      // Structured multi-column / KPI / agenda presentation slide
+      const headSz = Math.round((78 * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 ${headSz}px ${fontFamily}`;
+      ctx.fillText(fittedText(ctx, template.title, W - padX * 2), padX, 232);
+
+      const cols = Math.min(4, parts.length);
+      const isVerticalList = parts.length === 4 && parts[0].length > 22;
+      if (isVerticalList) {
+        parts.forEach((line, idx) => {
+          const ry = 360 + idx * 126;
+          ctx.fillStyle = hexToRgba(template.foreground, 0.12);
+          ctx.fillRect(padX, ry + 78, W - padX * 2, 1);
+          ctx.fillStyle = template.accent;
+          ctx.font = `700 22px ${monoFont}`;
+          ctx.fillText(`0${idx + 1}`, padX, ry + 26);
+          ctx.fillStyle = template.foreground;
+          ctx.font = `600 36px ${sansFont}`;
+          ctx.fillText(fittedText(ctx, line, W - padX * 2 - 90), padX + 86, ry + 26);
+        });
+      } else {
+        const gap = 36;
+        const colW = (W - padX * 2 - gap * (cols - 1)) / cols;
+        parts.slice(0, 4).forEach((item, idx) => {
+          const cx = padX + idx * (colW + gap);
+          const cy = 380;
+          ctx.fillStyle = hexToRgba(template.foreground, lightTheme ? 0.04 : 0.055);
+          ctx.fillRect(cx, cy, colW, 380);
+          ctx.fillStyle = idx === 0 ? template.accent : hexToRgba(template.foreground, 0.3);
+          ctx.fillRect(cx, cy, colW, 5);
+          ctx.fillStyle = template.accent;
+          ctx.font = `700 18px ${monoFont}`;
+          ctx.fillText(`0${idx + 1}`, cx + 32, cy + 56);
+          ctx.fillStyle = template.foreground;
+          ctx.font = `700 32px ${fontFamily}`;
+          const lines = wrapLines(ctx, item, colW - 64, 4);
+          lines.forEach((l, li) => ctx.fillText(l, cx + 32, cy + 148 + li * 44));
+        });
+      }
+    } else {
+      // Generous Apple Keynote Hero Title Slide
+      const headSz = Math.round((112 * template.titleScale) / 100);
+      ctx.fillStyle = template.foreground;
+      ctx.font = `800 ${headSz}px ${fontFamily}`;
+      const lines = wrapLines(ctx, template.title, W - padX * 2 - 80, 2);
+      lines.forEach((l, i) => ctx.fillText(l, padX, 430 + i * (headSz * 1.06)));
+
+      if (template.showSubtitle) {
+        ctx.fillStyle = template.muted;
+        ctx.font = `400 34px ${sansFont}`;
+        const subLines = wrapLines(ctx, template.subtitle, W * 0.68, 2);
+        subLines.forEach((l, i) => ctx.fillText(l, padX, 430 + lines.length * (headSz * 1.06) + 46 + i * 48));
+      }
+    }
+
+    // Minimalist slide deck footer
+    ctx.fillStyle = hexToRgba(template.foreground, 0.14);
+    ctx.fillRect(padX, H - 96, W - padX * 2, 1);
+    ctx.fillStyle = template.muted;
+    ctx.font = `600 15px ${monoFont}`;
+    ctx.fillText(template.brandLabel.toUpperCase(), padX, H - 56);
+    ctx.textAlign = "right";
+    ctx.fillText("16:9 PRESENTATION", W - padX, H - 56);
     ctx.textAlign = "left";
   }
 

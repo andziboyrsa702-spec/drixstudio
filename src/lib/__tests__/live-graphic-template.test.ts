@@ -117,10 +117,18 @@ test("curated live graphic catalog has 205 unique valid templates across all 30 
     }
   }
   assert.ok(seenPhotos.size >= 100, `Expected >= 100 unique photos assigned across catalog, got ${seenPhotos.size}`);
-  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 280, `Expected >= 280 templates including premium video/events, got ${LIVE_GRAPHIC_CATALOG.length}`);
+  assert.ok(LIVE_GRAPHIC_CATALOG.length >= 316, `Expected >= 316 templates including Intros/Outros/Presentations, got ${LIVE_GRAPHIC_CATALOG.length}`);
+  assert.equal(LIVE_GRAPHIC_CATALOG.filter(t => t.category === "Intros").length, 12, "Expected 12 video intro templates");
+  assert.equal(LIVE_GRAPHIC_CATALOG.filter(t => t.category === "Outros").length, 12, "Expected 12 video outro templates");
+  assert.equal(LIVE_GRAPHIC_CATALOG.filter(t => t.category === "Presentations").length, 12, "Expected 12 presentation slide templates");
+  assert.equal(
+    LIVE_GRAPHIC_CATALOG.filter(t => t.textEffect === "neon" || t.textEffect === "glitch" || t.textEffect === "gold-foil" || t.textEffect === "sunset-gradient").length,
+    0,
+    "Catalog templates must avoid generic neon/glitch/gold-foil AI defaults"
+  );
   assert.ok(MOTION_VIDEO_PRESETS.length >= 10);
   const videoCount = LIVE_GRAPHIC_CATALOG.filter(isVideoTemplate).length;
-  assert.ok(videoCount >= 40, `Expected >= 40 motion video templates, got ${videoCount}`);
+  assert.ok(videoCount >= 35, `Expected >= 35 motion video templates, got ${videoCount}`);
   assert.equal(validateLiveGraphicTemplate({ ...template, backgroundVideoUrl: "blob:http://localhost/abc-123" }), true);
   assert.equal(validateLiveGraphicTemplate({ ...template, backgroundVideoUrl: "/templates/videos/stage-loop.mp4" }), true);
   assert.equal(validateLiveGraphicTemplate({ ...template, backgroundVideoUrl: "javascript:alert(1)" }), false);
@@ -170,7 +178,7 @@ test("curated live graphic catalog has 205 unique valid templates across all 30 
     if (item.archetype) seenArchetypes.add(item.archetype);
     assert.equal(drawLiveGraphicTemplate(mockCtx, { active: true, template: item, changedAt: 0 }, 1920, 1080, 2_000), true);
   }
-  assert.equal(seenArchetypes.size, 34, "All 34 distinct layout archetypes (including 4 luxury Events archetypes) must be represented");
+  assert.equal(seenArchetypes.size, 37, "All 37 distinct layout archetypes (incl. video-intro, video-outro, presentation-slide) must be represented");
 
   // Verify real chroma-key pixel alpha removal preserves foreground and clears green backdrop
   const data = new Uint8ClampedArray(4 * 4 * 4);

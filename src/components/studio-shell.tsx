@@ -69,7 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "PRODUCTION",
     items: [
       { href: "/brand", label: "Brand Library", icon: Palette },
-      { href: "/templates", label: "Templates", icon: LayoutTemplate },
+      { href: "/templates", label: "Design", icon: LayoutTemplate },
       { href: "/publishing", label: "Publishing & Delivery", icon: Send, tierLabel: "CREATOR" }
     ]
   },

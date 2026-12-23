@@ -45,7 +45,7 @@ const COMMANDS: CommandItem[] = [
   { id: "live", label: "Live Broadcast Studio", section: "Studios", href: "/live", keywords: "live camera vdo ninja rtsp ndi stream switch", icon: Radio },
   { id: "shorts", label: "Shorts Factory", section: "Studios", href: "/shorts", keywords: "shorts reels tiktok 9:16 vertical", icon: Scissors },
   { id: "brand", label: "Brand Library", section: "Production", href: "/brand", keywords: "brand logo watermark palette lower third", icon: Palette },
-  { id: "templates", label: "Production Templates", section: "Production", href: "/templates", keywords: "templates presets cinema podcast", icon: LayoutTemplate },
+  { id: "templates", label: "Design Studio", section: "Production", href: "/templates", keywords: "design templates intros outros presentations elements icons presets", icon: LayoutTemplate },
   { id: "publishing", label: "Publishing & Delivery", section: "Production", href: "/publishing", keywords: "publish youtube tiktok instagram export", icon: Send },
   { id: "team", label: "Team Workspace", section: "Management", href: "/team", keywords: "team members roles invite", icon: Users },
   { id: "settings", label: "Account & Studio Settings", section: "Management", href: "/settings", keywords: "profile password preferences settings", icon: Settings },
