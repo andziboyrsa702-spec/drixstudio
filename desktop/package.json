@@ -38,6 +38,8 @@
       "preload.js",
       "security-policy.js",
       "rtmp-retry.js",
+      "osc-codec.js",
+      "network-mixer-bridge.js",
       "splash.html",
       "package.json",
       "audio-engine-bridge.js",
