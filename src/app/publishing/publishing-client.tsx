@@ -188,7 +188,7 @@ export function PublishingClient({
   return (
     <div className="mx-auto max-w-[1440px] space-y-4">
       {/* Unified Navigation Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-1.5">
+      <div className="flex flex-wrap gap-1.5 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-1.5">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -198,26 +198,26 @@ export function PublishingClient({
               type="button"
               onClick={() => setTab(t.id)}
               className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                active ? "bg-[#1f1f22] text-white" : "text-[#8a8a8a] hover:bg-[#151517] hover:text-[#e5e5e5]"
+                active ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
               }`}
             >
               <Icon className="h-3.5 w-3.5" /> {t.label}
-              {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" />}
+              {active && <span className="h-1.5 w-1.5 rounded-full bg-[#d11a2a]" />}
             </button>
           );
         })}
       </div>
 
       {/* Keep SocialConnectPanel mounted silently so account status stays fresh */}
-      <div className={tab === "accounts" ? "rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4" : "hidden"}>
+      <div className={tab === "accounts" ? "rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4" : "hidden"}>
         <SocialConnectPanel mode="publishing" returnTo="/publishing" onConnectionsChange={setConnections} />
       </div>
 
       {tab === "publish" && (
         <div className="grid items-start gap-4 xl:grid-cols-[0.9fr_1.1fr]">
           {/* Exports */}
-          <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e]">
-            <div className="border-b border-[#1d1d1d] px-4 py-3 text-xs font-semibold text-[#f4f4f4]">
+          <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
+            <div className="border-b border-white/[0.09] px-4 py-3 text-xs font-semibold text-[#f5f5f7]">
               Master Exports ({exportsList.length})
             </div>
             {exportsList.length > 0 ? (
@@ -233,34 +233,34 @@ export function PublishingClient({
                         setTitle(exp.projectName);
                       }}
                       className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer ${
-                        active ? "bg-[#19191b]" : "hover:bg-[#131315]"
+                        active ? "bg-[rgba(18,18,24,0.58)]" : "hover:bg-[rgba(8,8,12,0.68)]"
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-xs font-medium text-[#f4f4f4]">{exp.projectName}</div>
-                        <div className="mt-0.5 font-mono text-[10px] text-[#6e6e6e]">
+                        <div className="truncate text-xs font-medium text-[#f5f5f7]">{exp.projectName}</div>
+                        <div className="mt-0.5 font-mono text-[10px] text-[#71717a]">
                           {formatBytes(exp.sizeBytes ?? 0)} · {formatRelativeDate(exp.createdAt)}
                         </div>
                       </div>
-                      {active && <span className="h-2 w-2 shrink-0 rounded-full bg-[#ed1c2b]" />}
+                      {active && <span className="h-2 w-2 shrink-0 rounded-full bg-[#d11a2a]" />}
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <div className="p-8 text-center text-xs text-[#6e6e6e]">Render an MP4 export first to publish or deliver.</div>
+              <div className="p-8 text-center text-xs text-[#71717a]">Render an MP4 export first to publish or deliver.</div>
             )}
           </section>
 
           {/* Release Composer */}
-          <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+          <section className="space-y-3 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold text-[#f4f4f4]">Release Composer</h2>
+              <h2 className="text-xs font-semibold text-[#f5f5f7]">Release Composer</h2>
               <button
                 type="button"
                 disabled={preparing}
                 onClick={() => void prepareReleaseCopy()}
-                className="rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1 text-[10.5px] text-[#f4f4f4] hover:border-[#525252] disabled:opacity-50 cursor-pointer"
+                className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 py-1 text-[10.5px] text-[#f5f5f7] hover:border-white/[0.13] disabled:opacity-50 cursor-pointer"
               >
                 {preparing ? "Preparing your publication…" : "Suggest release details"}
               </button>
@@ -276,12 +276,12 @@ export function PublishingClient({
                     type="button"
                     onClick={() => setPlatform(p.id)}
                     className={`rounded border px-2 py-1.5 text-center transition-colors cursor-pointer ${
-                      selected ? "border-[#525252] bg-[#1f1f22] text-white" : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a]"
+                      selected ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
                     }`}
                     title={p.statusSummary}
                   >
                     <div className="font-mono text-[10px] font-bold">{p.shortLabel}</div>
-                    <div className="mt-0.5 text-[8.5px] text-[#6e6e6e]">
+                    <div className="mt-0.5 text-[8.5px] text-[#71717a]">
                       {p.directUploadStatus === "ready" ? "Direct" : p.directUploadStatus === "live_only" ? "Live" : "Package"}
                     </div>
                   </button>
@@ -289,47 +289,47 @@ export function PublishingClient({
               })}
             </div>
 
-            <label className="block text-[10px] text-[#8a8a8a]">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2.5 text-xs text-white outline-none" />
+              <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-xs text-white outline-none" />
             </label>
-            <label className="block text-[10px] text-[#8a8a8a]">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Description
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 min-h-20 w-full rounded border border-[#242424] bg-[#070707] p-2.5 text-xs text-white outline-none" />
+              <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 min-h-20 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5 text-xs text-white outline-none" />
             </label>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block text-[10px] text-[#8a8a8a]">
+              <label className="block text-[10px] text-[#a1a1aa]">
                 Chapters (optional)
-                <textarea value={chapters} onChange={(e) => setChapters(e.target.value)} placeholder="00:00 Intro" className="mt-1 min-h-14 w-full rounded border border-[#242424] bg-[#070707] p-2 font-mono text-[11px] text-white outline-none" />
+                <textarea value={chapters} onChange={(e) => setChapters(e.target.value)} placeholder="00:00 Intro" className="mt-1 min-h-14 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2 font-mono text-[11px] text-white outline-none" />
               </label>
-              <label className="block text-[10px] text-[#8a8a8a]">
+              <label className="block text-[10px] text-[#a1a1aa]">
                 Tags / Hashtags
-                <textarea value={hashtags} onChange={(e) => setHashtags(e.target.value)} className="mt-1 min-h-14 w-full rounded border border-[#242424] bg-[#070707] p-2 text-xs text-white outline-none" />
+                <textarea value={hashtags} onChange={(e) => setHashtags(e.target.value)} className="mt-1 min-h-14 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2 text-xs text-white outline-none" />
               </label>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block text-[10px] text-[#8a8a8a]">
+              <label className="block text-[10px] text-[#a1a1aa]">
                 Visibility
-                <select value={visibility} onChange={(e) => setVisibility(e.target.value as "unlisted" | "private" | "public")} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-white outline-none [color-scheme:dark]">
+                <select value={visibility} onChange={(e) => setVisibility(e.target.value as "unlisted" | "private" | "public")} className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-white outline-none [color-scheme:dark]">
                   <option value="unlisted">Unlisted</option>
                   <option value="private">Private</option>
                   <option value="public">Public</option>
                 </select>
               </label>
-              <label className="block text-[10px] text-[#8a8a8a]">
+              <label className="block text-[10px] text-[#a1a1aa]">
                 Schedule publish (optional)
-                <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-white outline-none [color-scheme:dark]" />
+                <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[11px] text-white outline-none [color-scheme:dark]" />
               </label>
             </div>
 
             {validation.warnings.map((w) => (
-              <div key={w} className="rounded border border-[#2d2d2d] bg-[#141416] px-3 py-1.5 text-[10.5px] text-[#a3a3a3]">{w}</div>
+              <div key={w} className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-1.5 text-[10.5px] text-[#a1a1aa]">{w}</div>
             ))}
             {publishError && (
-              <div role="alert" className="rounded border border-[#4a1c20] bg-[#1a0b0c] px-3 py-2 text-[11px] text-[#ff9aa2]">{publishError}</div>
+              <div role="alert" className="rounded border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-3 py-2 text-[11px] text-[#ff453a]">{publishError}</div>
             )}
             {publishMessage && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/20 bg-[#141416] px-3 py-2 text-[11px] text-[#f4f4f4]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/20 bg-[rgba(18,18,24,0.58)] px-3 py-2 text-[11px] text-[#f5f5f7]">
                 <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" /> {publishMessage}</span>
                 {publishedUrl && (
                   <a href={publishedUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
@@ -344,7 +344,7 @@ export function PublishingClient({
                 type="button"
                 disabled={publishing || !selectedExport || !validation.valid}
                 onClick={() => void submitRelease()}
-                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-4 text-xs font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-45 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-4 text-xs font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-45 cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" />
                 {publishing
@@ -362,7 +362,7 @@ export function PublishingClient({
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-3 text-xs text-[#d4d4d4] cursor-pointer"
+                className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-xs text-[#f5f5f7] cursor-pointer"
               >
                 <Copy className="h-3.5 w-3.5" /> {copied ? "Copied" : "Copy Details"}
               </button>
@@ -377,7 +377,7 @@ export function PublishingClient({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded border border-[#2d2d2d] bg-[#070707] px-3 text-xs text-[#d4d4d4] cursor-pointer"
+                className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-xs text-[#f5f5f7] cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" /> Release Kit
               </button>

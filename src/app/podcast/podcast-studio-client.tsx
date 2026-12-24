@@ -2097,18 +2097,18 @@ export function PodcastStudioClient({
       />
 
       {/* Compact Broadcast Toolbar */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2c3442] px-3 py-2">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/[0.09] px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={projectId}
             onChange={e => setProjectId(e.target.value)}
             aria-label="Project"
-            className="h-8 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-[#f2f2f2]"
+            className="h-8 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-[#f5f5f7]"
           >
             {projects.length ? projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>) : <option value="">No projects</option>}
           </select>
 
-          <div className="flex items-center rounded border border-[#2e3645] bg-[#13171e] p-0.5 text-[11.5px]">
+          <div className="flex items-center rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-0.5 text-[11.5px]">
             {(
               [
                 { id: "active", label: "Speaker", icon: UserCheck, hint: "F" },
@@ -2124,7 +2124,7 @@ export function PodcastStudioClient({
                   title={`${mode.label} (${mode.hint})`}
                   onClick={() => setLayoutMode(mode.id)}
                   className={`inline-flex items-center gap-1 rounded px-2 py-1 cursor-pointer ${
-                    layoutMode === mode.id ? "bg-[#2e3647] font-medium text-white" : "text-[#8a94a6] hover:text-white"
+                    layoutMode === mode.id ? "bg-[rgba(255,255,255,0.11)] font-medium text-white" : "text-[#a1a1aa] hover:text-white"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -2138,7 +2138,7 @@ export function PodcastStudioClient({
             type="button"
             onClick={() => uploadInputRef.current?.click()}
             disabled={uploading || !projectId}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1f232c] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#2a2f3a] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-[rgba(255,255,255,0.07)] disabled:opacity-40 cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             {uploading ? "Uploading…" : "Add Video"}
@@ -2150,9 +2150,9 @@ export function PodcastStudioClient({
               if (!guestPair) setGuestPair(createVdoNinjaPair());
               setShowGuestModal(true);
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#354055] bg-[#1f232c] px-2.5 text-[11.5px] font-medium text-[#e2e8f0] hover:bg-[#2a2f3a] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
           >
-            <UserPlus className="h-3.5 w-3.5 text-[#b8beca]" />
+            <UserPlus className="h-3.5 w-3.5 text-[#a1a1aa]" />
             Guest
           </button>
 
@@ -2161,10 +2161,10 @@ export function PodcastStudioClient({
             onClick={() => setShowRecorder(v => !v)}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               isRecording
-                ? "border-[#ef4444] bg-[#3b1214] text-[#ffb0b3] animate-pulse"
+                ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-[#ff453a] animate-pulse"
                 : showRecorder
-                  ? "border-[#ed1c2b] bg-[#2a1417] text-white"
-                  : "border-[#354055] bg-[#1f232c] text-[#e2e8f0] hover:bg-[#2a2f3a]"
+                  ? "border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] text-white"
+                  : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7] hover:bg-[rgba(255,255,255,0.07)]"
             }`}
           >
             <Mic className="h-3.5 w-3.5" />
@@ -2177,7 +2177,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={autoPiloting || !activeVideoAsset}
             onClick={() => void handleRunAutoPilot()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#2a2f3a] border border-[#3e4554] px-2.5 text-[11.5px] font-semibold text-white hover:bg-[#353c49] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[rgba(255,255,255,0.07)] border border-white/[0.13] px-2.5 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] disabled:opacity-40 cursor-pointer"
           >
             <Activity className="h-3.5 w-3.5" />
             {autoPiloting ? "Preparing…" : "Prepare Episode"}
@@ -2186,7 +2186,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={detectingFaces || !activeVideoAsset}
             onClick={() => void handleRunAiFaceDetection()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[rgba(24,24,30,0.58)] px-2.5 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(24,24,30,0.58)] px-2.5 text-[11.5px] font-semibold text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
           >
             <UserCheck className="h-3.5 w-3.5" />
             {detectingFaces ? "Scanning…" : "Face Focus"}
@@ -2195,9 +2195,9 @@ export function PodcastStudioClient({
             type="button"
             disabled={autoSwitching || !projectVideos.length}
             onClick={() => void runVoiceActivityAutoSwitch()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a4559] bg-[#252c3b] px-2.5 text-[11.5px] font-medium text-white hover:border-[#5b6a84] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-medium text-white hover:border-white/[0.20] disabled:opacity-40 cursor-pointer"
           >
-            <Activity className="h-3.5 w-3.5 text-[#b8beca]" />
+            <Activity className="h-3.5 w-3.5 text-[#a1a1aa]" />
             {autoSwitching ? "Analyzing…" : "Auto-Switch"}
           </button>
           <button
@@ -2206,8 +2206,8 @@ export function PodcastStudioClient({
             onClick={() => setShowExportBar(v => !v)}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-semibold cursor-pointer disabled:opacity-40 ${
               showExportBar
-                ? "border-[#d4d8df] bg-[#1b1f27] text-[#d4d8df]"
-                : "border-[#323846] bg-[#12261b] text-[#cbd2dc] hover:text-white"
+                ? "border-[#d4d8df] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                : "border-white/[0.13] bg-[rgba(48,209,88,0.16)] text-[#f5f5f7] hover:text-white"
             }`}
           >
             <Download className="h-3.5 w-3.5" />
@@ -2217,7 +2217,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={saving || !projectVideos.length}
             onClick={() => void sendToVideoEditor()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" />
             {saving ? "Saving…" : "Send to Editor"}
@@ -2227,7 +2227,7 @@ export function PodcastStudioClient({
 
       {/* Crash-Safe IndexedDB Recording Recovery Banner */}
       {recoveredInfo && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#3d4454] bg-[#181b22] px-3 py-2 text-[11.5px] text-[#d4d8df]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-3 py-2 text-[11.5px] text-[#f5f5f7]">
           <span>
             Recovered an unsaved podcast recording from{" "}
             <strong>{new Date(recoveredInfo.startedAt).toLocaleString()}</strong> (
@@ -2246,7 +2246,7 @@ export function PodcastStudioClient({
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
               }}
-              className="rounded bg-[#272c37] px-2.5 py-1 font-semibold text-white cursor-pointer"
+              className="rounded bg-[rgba(255,255,255,0.07)] px-2.5 py-1 font-semibold text-white cursor-pointer"
             >
               Download Recovery
             </button>
@@ -2258,7 +2258,7 @@ export function PodcastStudioClient({
                 setShowRecorder(true);
                 setRecoveredInfo(null);
               }}
-              className="rounded border border-[#4b5365] px-2.5 py-1 font-medium text-[#d4d8df] cursor-pointer"
+              className="rounded border border-white/[0.13] px-2.5 py-1 font-medium text-[#f5f5f7] cursor-pointer"
             >
               Load in Recorder
             </button>
@@ -2268,7 +2268,7 @@ export function PodcastStudioClient({
                 void clearRecoveryRecording().catch(() => {});
                 setRecoveredInfo(null);
               }}
-              className="rounded px-2 py-1 text-[#fca5a5] hover:underline cursor-pointer"
+              className="rounded px-2 py-1 text-[#ff453a] hover:underline cursor-pointer"
             >
               Dismiss
             </button>
@@ -2278,14 +2278,14 @@ export function PodcastStudioClient({
 
       {/* Collapsible Server-Side Face-Cropped MP4 / Audiogram / Podcast Audio Export Bar */}
       {showExportBar && (
-        <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-[#323846] bg-[#14171d] px-3 py-2.5 text-[11.5px]">
+        <section className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-3 py-2.5 text-[11.5px]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-[#d4d8df]">Server-Side Export</span>
+            <span className="font-semibold text-[#f5f5f7]">Server-Side Export</span>
             <select
               value={exportFormat}
               onChange={e => setExportFormat(e.target.value as "mp4" | "audiogram" | "mp3" | "wav")}
               aria-label="Export format"
-              className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
+              className="h-7 rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 text-white"
             >
               <option value="mp4">MP4 Video</option>
               <option value="audiogram">Audiogram MP4 (Waveform)</option>
@@ -2298,7 +2298,7 @@ export function PodcastStudioClient({
                   value={targetAspect}
                   onChange={e => setTargetAspect(e.target.value as "16:9" | "9:16")}
                   aria-label="Export aspect ratio"
-                  className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
+                  className="h-7 rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 text-white"
                 >
                   <option value="16:9">16:9 YouTube</option>
                   <option value="9:16">9:16 Shorts / Reels</option>
@@ -2307,7 +2307,7 @@ export function PodcastStudioClient({
                   value={exportResolution}
                   onChange={e => setExportResolution(e.target.value as "720p" | "1080p")}
                   aria-label="Export resolution"
-                  className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
+                  className="h-7 rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 text-white"
                 >
                   <option value="720p">720p (Fast)</option>
                   <option value="1080p">1080p HD</option>
@@ -2317,7 +2317,7 @@ export function PodcastStudioClient({
                     value={faceCropMode}
                     onChange={e => setFaceCropMode(e.target.value as "off" | "auto" | "closeup")}
                     aria-label="Export face crop mode"
-                    className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
+                    className="h-7 rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 text-white"
                   >
                     <option value="off">Full Frame</option>
                     <option value="auto">Bake Face Focus</option>
@@ -2328,7 +2328,7 @@ export function PodcastStudioClient({
                   value={captionStyle}
                   onChange={e => setCaptionStyle(e.target.value as PodcastCaptionStyle)}
                   aria-label="Burn-in captions"
-                  className="h-7 rounded border border-[#323846] bg-[#0f1217] px-2 text-white"
+                  className="h-7 rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 text-white"
                 >
                   <option value="off">No Burn-In Captions</option>
                   <option value="clean">Captions: Clean</option>
@@ -2338,7 +2338,7 @@ export function PodcastStudioClient({
                 </select>
               </>
             )}
-            <label className="inline-flex items-center gap-1.5 text-[#c8cdd6] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[#f5f5f7] cursor-pointer">
               <input
                 type="checkbox"
                 checked={voiceChainEnabled}
@@ -2347,7 +2347,7 @@ export function PodcastStudioClient({
               />
               Voice Master ({loudnessTarget} LUFS)
             </label>
-            <label className="inline-flex items-center gap-1.5 text-[#c8cdd6] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[#f5f5f7] cursor-pointer">
               <input
                 type="checkbox"
                 checked={denoiseEnabled}
@@ -2357,7 +2357,7 @@ export function PodcastStudioClient({
               Denoise
             </label>
             {(exportFormat === "mp4" || exportFormat === "audiogram") && (
-              <label className="inline-flex items-center gap-1.5 text-[#c8cdd6] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[#f5f5f7] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={exportSaveToProject}
@@ -2372,7 +2372,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={exportingMp4}
             onClick={() => void handleExportFaceCroppedMp4()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#272c37] px-3.5 font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[rgba(255,255,255,0.07)] px-3.5 font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] disabled:opacity-40 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             {exportingMp4 ? `Rendering…` : `Render ${exportFormat === "audiogram" ? "Audiogram" : exportFormat.toUpperCase()}`}
@@ -2382,12 +2382,12 @@ export function PodcastStudioClient({
 
       {/* Live Background Render Progress Bar */}
       {renderProgress && (
-        <div className="rounded-md border border-[#323846] bg-[#14171d] px-3 py-2 space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-medium text-[#cbd2dc]">
+        <div className="rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-3 py-2 space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-medium text-[#f5f5f7]">
             <span>{renderProgress.label}</span>
             <span className="tabular-nums">{renderProgress.percent}%</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#222732]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[rgba(255,255,255,0.07)]">
             <div
               className="h-full bg-[#e2e5ea] transition-all duration-300"
               style={{ width: `${Math.max(3, Math.min(100, renderProgress.percent))}%` }}
@@ -2397,40 +2397,40 @@ export function PodcastStudioClient({
       )}
 
       {/* Episode Readiness Strip — answers "what is needed before publishing?" */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[#11151c] px-2.5 py-1.5 text-[10.5px]">
-        <span className="mr-1 font-semibold uppercase tracking-[0.08em] text-[#6d798f]">Readiness</span>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5 text-[10.5px]">
+        <span className="mr-1 font-semibold uppercase tracking-[0.08em] text-[#71717a]">Readiness</span>
         <button
           type="button"
           onClick={() => setDockTab("cuts")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${assignedCamCount > 0 ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${assignedCamCount > 0 ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
         >
           {assignedCamCount}/4 Cameras
         </button>
         <button
           type="button"
           onClick={() => setDockTab("faces")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${detectedFaces.length > 0 && faceCropMode !== "off" ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${detectedFaces.length > 0 && faceCropMode !== "off" ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
         >
           {detectedFaces.length > 0 ? `Face Lock: ${faceCropMode === "off" ? "Paused" : "ON"} (${detectedFaces.length})` : "No Face Locks"}
         </button>
         <button
           type="button"
           onClick={() => setDockTab("transcript")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${transcript.length > 0 ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${transcript.length > 0 ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
         >
           {transcript.length > 0 ? `Transcript · ${skipRanges.length} skips` : "Not Transcribed"}
         </button>
         <button
           type="button"
           onClick={() => setDockTab("audio")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${audioFingerprint ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${audioFingerprint ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
         >
           {audioFingerprint ? `Audio ${audioFingerprint.peakDbfs.toFixed(1)} dBFS` : "Audio Unchecked"}
         </button>
         <button
           type="button"
           onClick={() => setDockTab("notes")}
-          className={`rounded-full border px-2 py-0.5 cursor-pointer ${showNotes ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]" : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"}`}
+          className={`rounded-full border px-2 py-0.5 cursor-pointer ${showNotes ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}
         >
           {showNotes ? `${showNotes.viralClips.length} Highlight Clips Ready` : "Show Notes Needed"}
         </button>
@@ -2438,8 +2438,8 @@ export function PodcastStudioClient({
           <span
             className={`ml-auto rounded-full border px-2 py-0.5 text-[10px] ${
               cloudSyncState === "synced"
-                ? "border-[#383f4f] bg-[#1b1f27] text-[#d4d8df]"
-                : "border-[#323b4d] bg-[#181d26] text-[#94a3b8]"
+                ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
             }`}
           >
             {cloudSyncState === "synced" ? "Cloud Synced" : cloudSyncState === "saving" ? "Syncing…" : "Local Saved"}
@@ -2449,32 +2449,32 @@ export function PodcastStudioClient({
 
       {/* Collapsible In-Studio Recorder */}
       {showRecorder && (
-        <section className="rounded-md border border-[#354055] bg-[#131822] p-3">
+        <section className="rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
             <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
-              <Video className="h-4 w-4 text-[#ed1c2b]" />
+              <Video className="h-4 w-4 text-[#ff453a]" />
               In-Studio Podcast Recorder
-              <div className="ml-2 flex rounded border border-[#2f394c] bg-[#0d1118] p-0.5 text-[11px] font-normal">
-                <button type="button" disabled={isRecording} onClick={() => setRecordMode("av")} className={`rounded px-2 py-0.5 cursor-pointer ${recordMode === "av" ? "bg-[#253047] text-white" : "text-[#8a94a6]"}`}>Camera + Mic</button>
-                <button type="button" disabled={isRecording} onClick={() => setRecordMode("audio")} className={`rounded px-2 py-0.5 cursor-pointer ${recordMode === "audio" ? "bg-[#253047] text-white" : "text-[#8a94a6]"}`}>Audio Only</button>
+              <div className="ml-2 flex rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] p-0.5 text-[11px] font-normal">
+                <button type="button" disabled={isRecording} onClick={() => setRecordMode("av")} className={`rounded px-2 py-0.5 cursor-pointer ${recordMode === "av" ? "bg-[rgba(255,255,255,0.07)] text-white" : "text-[#a1a1aa]"}`}>Camera + Mic</button>
+                <button type="button" disabled={isRecording} onClick={() => setRecordMode("audio")} className={`rounded px-2 py-0.5 cursor-pointer ${recordMode === "audio" ? "bg-[rgba(255,255,255,0.07)] text-white" : "text-[#a1a1aa]"}`}>Audio Only</button>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {!isRecording ? (
-                <button type="button" onClick={() => void startStudioRecording()} className="inline-flex h-7 items-center gap-1.5 rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer">
+                <button type="button" onClick={() => void startStudioRecording()} className="inline-flex h-7 items-center gap-1.5 rounded bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer">
                   <span className="h-2 w-2 rounded-full bg-white" /> Start Recording
                 </button>
               ) : (
-                <button type="button" onClick={stopStudioRecording} className="inline-flex h-7 items-center gap-1.5 rounded border border-[#ef4444] bg-[#2a1214] px-3 text-[11.5px] font-semibold text-white cursor-pointer">
+                <button type="button" onClick={stopStudioRecording} className="inline-flex h-7 items-center gap-1.5 rounded border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-3 text-[11.5px] font-semibold text-white cursor-pointer">
                   <Square className="h-3 w-3 fill-current" /> Stop ({formatTimecode(recordElapsedSec, 30)})
                 </button>
               )}
               {recordedUrl && (
                 <>
-                  <button type="button" onClick={downloadRecordedFile} className="inline-flex h-7 items-center gap-1 rounded border border-[#3a4559] bg-[#1e2636] px-2.5 text-[11.5px] text-white cursor-pointer">
+                  <button type="button" onClick={downloadRecordedFile} className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] text-white cursor-pointer">
                     <Download className="h-3.5 w-3.5" /> Download
                   </button>
-                  <button type="button" disabled={savingRecording || !projectId} onClick={() => void saveRecordingToProject()} className="inline-flex h-7 items-center gap-1 rounded bg-[#272c37] px-2.5 text-[11.5px] font-semibold text-white cursor-pointer">
+                  <button type="button" disabled={savingRecording || !projectId} onClick={() => void saveRecordingToProject()} className="inline-flex h-7 items-center gap-1 rounded bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] font-semibold text-white cursor-pointer">
                     <Save className="h-3.5 w-3.5" /> {savingRecording ? "Saving…" : "Save to Camera Slot"}
                   </button>
                 </>
@@ -2482,7 +2482,7 @@ export function PodcastStudioClient({
             </div>
           </div>
           {recordMode === "av" && isRecording && (
-            <div className="aspect-video max-h-44 overflow-hidden rounded border border-[#2a3446] bg-black">
+            <div className="aspect-video max-h-44 overflow-hidden rounded border border-white/[0.09] bg-black">
               <video ref={recorderPreviewRef} muted playsInline className="h-full w-full object-cover" />
             </div>
           )}
@@ -2494,17 +2494,17 @@ export function PodcastStudioClient({
         <div className="min-w-0 space-y-2.5">
           {/* Program Monitor + Transport + Visual Timeline */}
           <section className="rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-2.5">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98a2b3]">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a1a1aa]">
               <span className="flex flex-wrap items-center gap-2 font-medium text-white">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCamera.color }} />
                 Program · {activeCamera.label}
                 {faceCropMode !== "off" && activeSpeakerFace && (
-                  <span className="rounded border border-[#323846] bg-[#1b1f27] px-1.5 py-0.5 text-[10px] text-[#d4d8df]">
+                  <span className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 text-[10px] text-[#f5f5f7]">
                     Face-Only: {activeSpeakerFace.label}
                   </span>
                 )}
                 {voiceChainEnabled && (
-                  <span className="rounded border border-[#323846] bg-[rgba(24,24,30,0.58)] px-1.5 py-0.5 text-[10px] text-[#cbd2dc]">
+                  <span className="rounded border border-white/[0.13] bg-[rgba(24,24,30,0.58)] px-1.5 py-0.5 text-[10px] text-[#f5f5f7]">
                     Voice Chain ON
                   </span>
                 )}
@@ -2513,14 +2513,14 @@ export function PodcastStudioClient({
                 <button
                   type="button"
                   onClick={() => setTargetAspect(v => (v === "16:9" ? "9:16" : "16:9"))}
-                  className="rounded border border-[#374053] bg-[#12161e] px-2 py-0.5 text-[10.5px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                  className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 py-0.5 text-[10.5px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
                 >
                   {targetAspect}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowLowerThird(v => !v)}
-                  className={`rounded border px-2 py-0.5 text-[10.5px] cursor-pointer ${showLowerThird ? "border-[#ca4a53] bg-[#2a1719] text-white" : "border-[#374053] text-[#8a94a6]"}`}
+                  className={`rounded border px-2 py-0.5 text-[10.5px] cursor-pointer ${showLowerThird ? "border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.13] text-[#a1a1aa]"}`}
                 >
                   Lower third
                 </button>
@@ -2529,7 +2529,7 @@ export function PodcastStudioClient({
                     value={lowerThirdStyle}
                     onChange={e => setLowerThirdStyle(e.target.value as LowerThirdStyle)}
                     aria-label="Lower third style"
-                    className="h-5 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-[#d5dce8]"
+                    className="h-5 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-[#f5f5f7]"
                   >
                     <option value="bar">Bar</option>
                     <option value="pill">Pill</option>
@@ -2541,14 +2541,14 @@ export function PodcastStudioClient({
                   onClick={toggleMonitorFullscreen}
                   title="Fullscreen monitor"
                   aria-label="Fullscreen monitor"
-                  className="rounded border border-[#374053] bg-[#12161e] p-1 text-[#cbd5e1] hover:text-white cursor-pointer"
+                  className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-1 text-[#f5f5f7] hover:text-white cursor-pointer"
                 >
                   <Maximize2 className="h-3 w-3" />
                 </button>
               </div>
             </div>
 
-            <div className="flex justify-center bg-[#0a0d12] rounded border border-[#2c3442] overflow-hidden">
+            <div className="flex justify-center bg-[rgba(8,8,12,0.68)] rounded border border-white/[0.09] overflow-hidden">
               <div
                 ref={monitorContainerRef}
                 onClick={handleMonitorClick}
@@ -2558,7 +2558,7 @@ export function PodcastStudioClient({
               >
                 {activeVideoAsset?.url ? (
                   layoutMode === "split" && secondaryVideoAsset?.url ? (
-                    <div className="grid h-full w-full grid-cols-2 gap-0.5 bg-[#0e1218]">
+                    <div className="grid h-full w-full grid-cols-2 gap-0.5 bg-[rgba(8,8,12,0.68)]">
                       <video
                         ref={mainVideoRef}
                         src={activeVideoAsset.url}
@@ -2599,22 +2599,22 @@ export function PodcastStudioClient({
                     </>
                   )
                 ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[#7f899b] px-4">
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[#a1a1aa] px-4">
                     <Mic2 className="h-7 w-7 text-[#3f4a5c]" />
-                    <p className="text-[13px] font-medium text-[#e4e4e7]">No camera footage assigned</p>
+                    <p className="text-[13px] font-medium text-[#f5f5f7]">No camera footage assigned</p>
                     <div className="flex flex-wrap justify-center items-center gap-2 text-[12px]">
                       <button type="button" onClick={() => uploadInputRef.current?.click()} className="text-white underline cursor-pointer">Upload video</button>
                       <span className="text-[#4a5568]">·</span>
-                      <button type="button" onClick={() => setShowRecorder(true)} className="text-[#ff6b72] underline cursor-pointer">Record here</button>
+                      <button type="button" onClick={() => setShowRecorder(true)} className="text-[#ff453a] underline cursor-pointer">Record here</button>
                       <span className="text-[#4a5568]">·</span>
-                      <Link href="/media" className="text-[#cbd2dc] underline">Media Library</Link>
+                      <Link href="/media" className="text-[#f5f5f7] underline">Media Library</Link>
                     </div>
                   </div>
                 )}
 
                 {pinFaceMode && (
                   <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
-                    <span className="rounded-full bg-[#15181f]/95 border border-[#d4d8df] px-3 py-1 text-[11px] font-semibold text-[#d4d8df]">
+                    <span className="rounded-full bg-[rgba(18,18,24,0.58)] border border-[#d4d8df] px-3 py-1 text-[11px] font-semibold text-[#f5f5f7]">
                       Click directly on the speaking person&apos;s face to lock framing
                     </span>
                   </div>
@@ -2622,22 +2622,22 @@ export function PodcastStudioClient({
 
                 {showLowerThird && activeVideoAsset && !pinFaceMode && (
                   lowerThirdStyle === "bar" ? (
-                    <div className="pointer-events-none absolute bottom-4 left-4 flex items-stretch overflow-hidden rounded border border-white/10 bg-[#10141c]/92 backdrop-blur-sm">
+                    <div className="pointer-events-none absolute bottom-4 left-4 flex items-stretch overflow-hidden rounded border border-white/10 bg-[rgba(18,18,24,0.58)] backdrop-blur-sm">
                       <div className="w-1" style={{ backgroundColor: activeCamera.color }} />
                       <div className="px-3 py-1.5">
                         <div className="text-[13px] font-semibold text-white">
                           {faceCropMode !== "off" && activeSpeakerFace ? activeSpeakerFace.label : activeCamera.speakerName}
                         </div>
-                        <div className="text-[11px] text-[#aeb8c7]">{activeCamera.speakerRole}</div>
+                        <div className="text-[11px] text-[#a1a1aa]">{activeCamera.speakerRole}</div>
                       </div>
                     </div>
                   ) : lowerThirdStyle === "pill" ? (
-                    <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/15 bg-[#0e1218]/90 px-3.5 py-1.5 shadow-lg">
+                    <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/15 bg-[rgba(8,8,12,0.68)] px-3.5 py-1.5 shadow-lg">
                       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: activeCamera.color }} />
                       <span className="text-[12.5px] font-semibold text-white">
                         {faceCropMode !== "off" && activeSpeakerFace ? activeSpeakerFace.label : activeCamera.speakerName}
                       </span>
-                      <span className="text-[11px] text-[#98a2b3]">· {activeCamera.speakerRole}</span>
+                      <span className="text-[11px] text-[#a1a1aa]">· {activeCamera.speakerRole}</span>
                     </div>
                   ) : (
                     <div className="pointer-events-none absolute bottom-4 left-4 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
@@ -2666,9 +2666,9 @@ export function PodcastStudioClient({
                             const active = playhead >= w.start && playhead <= w.end + 0.08;
                             const activeCls =
                               captionStyle === "yellow"
-                                ? "text-[#ffe600] scale-105"
+                                ? "text-[#ffd60a] scale-105"
                                 : captionStyle === "red"
-                                  ? "text-[#ff4552] scale-105"
+                                  ? "text-[#ff453a] scale-105"
                                   : captionStyle === "bold"
                                     ? "text-white scale-105"
                                     : "underline decoration-white/70";
@@ -2711,36 +2711,36 @@ export function PodcastStudioClient({
               {/* Transport Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" disabled={!activeVideoAsset} onClick={() => seekTo(playhead - 5)} title="Back 5s (← / J)" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white disabled:opacity-35 cursor-pointer">
+                  <button type="button" disabled={!activeVideoAsset} onClick={() => seekTo(playhead - 5)} title="Back 5s (← / J)" className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white disabled:opacity-35 cursor-pointer">
                     <RotateCcw className="h-3.5 w-3.5" />
                   </button>
-                  <button type="button" disabled={!activeVideoAsset} onClick={togglePlay} className="inline-flex h-7 items-center gap-1.5 rounded bg-[#b83b44] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ca4a53] disabled:opacity-35 cursor-pointer">
+                  <button type="button" disabled={!activeVideoAsset} onClick={togglePlay} className="inline-flex h-7 items-center gap-1.5 rounded bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-35 cursor-pointer">
                     {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                     {playing ? "Pause" : "Play"}
                   </button>
-                  <button type="button" disabled={!activeVideoAsset} onClick={() => seekTo(playhead + 5)} title="Forward 5s (→ / L)" className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white disabled:opacity-35 cursor-pointer">
+                  <button type="button" disabled={!activeVideoAsset} onClick={() => seekTo(playhead + 5)} title="Forward 5s (→ / L)" className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white disabled:opacity-35 cursor-pointer">
                     <RotateCw className="h-3.5 w-3.5" />
                   </button>
                   <span className="ml-1 tabular-nums text-[12px] font-medium text-white">
                     {formatTimecode(playhead, 30)}
-                    <span className="text-[#6e7b8f]"> / {formatTimecode(totalEpisodeDuration, 30)}</span>
+                    <span className="text-[#71717a]"> / {formatTimecode(totalEpisodeDuration, 30)}</span>
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select value={playbackRate} onChange={e => setPlaybackRate(Number(e.target.value))} aria-label="Playback speed" className="h-7 rounded border border-[#323c4e] bg-[rgba(12,12,16,0.62)] px-1.5 text-[11px] text-[#dce3ef]">
+                  <select value={playbackRate} onChange={e => setPlaybackRate(Number(e.target.value))} aria-label="Playback speed" className="h-7 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[11px] text-[#f5f5f7]">
                     <option value={0.75}>0.75×</option>
                     <option value={1}>1×</option>
                     <option value={1.25}>1.25×</option>
                     <option value={1.5}>1.5×</option>
                     <option value={2}>2×</option>
                   </select>
-                  <button type="button" onClick={() => setMuted(v => !v)} aria-label={muted ? "Unmute" : "Mute"} className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white cursor-pointer">
+                  <button type="button" onClick={() => setMuted(v => !v)} aria-label={muted ? "Unmute" : "Mute"} className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white cursor-pointer">
                     {muted || volume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
                   </button>
                   <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} onChange={e => { const v = Number(e.target.value); setVolume(v); if (v > 0 && muted) setMuted(false); }} aria-label="Volume" className="h-1.5 w-16 accent-[#ed1c2b] cursor-pointer" />
                 </div>
               </div>
-              <p className="truncate text-[11px] text-[#8a94a6]">{status}</p>
+              <p className="truncate text-[11px] text-[#a1a1aa]">{status}</p>
             </div>
           </section>
 
@@ -2753,32 +2753,32 @@ export function PodcastStudioClient({
                 <div
                   key={cam.slot}
                   style={isLive ? { borderColor: cam.color } : undefined}
-                  className={`rounded-md border p-2.5 transition-colors ${isLive ? "bg-[#1b0e10]" : isSecondary ? "border-[#4b5563] bg-[#141414]" : "border-[var(--hairline-strong)] bg-[var(--surface)]"}`}
+                  className={`rounded-md border p-2.5 transition-colors ${isLive ? "bg-[rgba(18,18,24,0.58)]" : isSecondary ? "border-white/[0.13] bg-[rgba(8,8,12,0.68)]" : "border-[var(--hairline-strong)] bg-[var(--surface)]"}`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold text-white">
                       <Camera className="h-3.5 w-3.5 shrink-0" style={{ color: cam.color }} />
                       <span className="truncate">{cam.label}</span>
                     </span>
-                    <button type="button" onClick={() => switchCamera(cam.slot)} disabled={!cam.assetId} style={isLive ? { backgroundColor: cam.color } : undefined} className={`shrink-0 rounded px-2 py-0.5 text-[9.5px] font-semibold cursor-pointer disabled:opacity-35 ${isLive ? "text-white" : "border border-[#384357] bg-[#252c3a] text-[#dce3ef] hover:text-white"}`}>
+                    <button type="button" onClick={() => switchCamera(cam.slot)} disabled={!cam.assetId} style={isLive ? { backgroundColor: cam.color } : undefined} className={`shrink-0 rounded px-2 py-0.5 text-[9.5px] font-semibold cursor-pointer disabled:opacity-35 ${isLive ? "text-white" : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7] hover:text-white"}`}>
                       {isLive ? "LIVE" : `CUT ${cam.slot}`}
                     </button>
                   </div>
                   <div className="mt-2 space-y-1.5">
-                    <select value={cam.assetId} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c)))} aria-label={`${cam.label} video`} className="h-7 w-full rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-[#e5ebf5]">
+                    <select value={cam.assetId} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c)))} aria-label={`${cam.label} video`} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-[#f5f5f7]">
                       <option value="">Unassigned</option>
                       {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                     </select>
                     <div className="grid grid-cols-2 gap-1">
-                      <input value={cam.speakerName} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c)))} placeholder="Speaker" className="h-6 w-full rounded border border-[#2e3645] bg-[rgba(12,12,16,0.62)] px-1.5 text-[11px] text-white" />
-                      <input value={cam.speakerRole} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c)))} placeholder="Role" className="h-6 w-full rounded border border-[#2e3645] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10.5px] text-[#a6b0c0]" />
+                      <input value={cam.speakerName} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c)))} placeholder="Speaker" className="h-6 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[11px] text-white" />
+                      <input value={cam.speakerRole} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c)))} placeholder="Role" className="h-6 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10.5px] text-[#a1a1aa]" />
                     </div>
-                    <div className="flex items-center justify-between gap-1 text-[10.5px] text-[#8a94a6]">
+                    <div className="flex items-center justify-between gap-1 text-[10.5px] text-[#a1a1aa]">
                       <span>Sync (ms)</span>
                       <div className="flex items-center gap-0.5">
-                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs - 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#cbd5e1] cursor-pointer">-</button>
-                        <input type="number" step={25} value={cam.syncOffsetMs} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: Number(e.target.value) || 0 } : c)))} className="h-5 w-14 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1 text-center tabular-nums text-[10.5px] text-white" />
-                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs + 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#cbd5e1] cursor-pointer">+</button>
+                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs - 50 } : c)))} className="h-5 w-5 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#f5f5f7] cursor-pointer">-</button>
+                        <input type="number" step={25} value={cam.syncOffsetMs} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: Number(e.target.value) || 0 } : c)))} className="h-5 w-14 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1 text-center tabular-nums text-[10.5px] text-white" />
+                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs + 50 } : c)))} className="h-5 w-5 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#f5f5f7] cursor-pointer">+</button>
                       </div>
                     </div>
                   </div>
@@ -2790,37 +2790,37 @@ export function PodcastStudioClient({
           {/* Auto-Switch Tuning & Intro/Outro */}
           <section className="grid gap-2.5 rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-3 md:grid-cols-2 lg:grid-cols-4">
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#b5becd]">Episode intro clip</span>
-              <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
+              <span className="text-[11px] font-medium text-[#a1a1aa]">Episode intro clip</span>
+              <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                 <option value="">None</option>
                 {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#b5becd]">Episode outro clip</span>
-              <select value={outroAssetId} onChange={e => setOutroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
+              <span className="text-[11px] font-medium text-[#a1a1aa]">Episode outro clip</span>
+              <select value={outroAssetId} onChange={e => setOutroAssetId(e.target.value)} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                 <option value="">None</option>
                 {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-[#b5becd]">Min shot / Silence gate</span>
+              <span className="text-[11px] font-medium text-[#a1a1aa]">Min shot / Silence gate</span>
               <div className="flex gap-1.5">
-                <select value={minShotSec} onChange={e => setMinShotSec(Number(e.target.value))} className="h-7 flex-1 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
+                <select value={minShotSec} onChange={e => setMinShotSec(Number(e.target.value))} className="h-7 flex-1 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                   <option value={1.5}>1.5s</option>
                   <option value={2}>2s</option>
                   <option value={3}>3s</option>
                   <option value={5}>5s</option>
                   <option value={8}>8s</option>
                 </select>
-                <select value={silenceThreshold} onChange={e => setSilenceThreshold(Number(e.target.value))} aria-label="Noise gate threshold" className="h-7 flex-1 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
+                <select value={silenceThreshold} onChange={e => setSilenceThreshold(Number(e.target.value))} aria-label="Noise gate threshold" className="h-7 flex-1 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                   <option value={0.015}>Sensitive</option>
                   <option value={0.03}>Normal</option>
                   <option value={0.06}>Strict</option>
                 </select>
               </div>
             </label>
-            <label className="flex h-7 items-center gap-2 self-end rounded border border-[#2d3646] bg-[#12161e] px-2.5 text-[11px] text-[#dce3ef] cursor-pointer">
+            <label className="flex h-7 items-center gap-2 self-end rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] cursor-pointer">
               <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#d4d8df]" />
               <span className="truncate">Wide shot on crosstalk (CAM C)</span>
             </label>
@@ -2934,23 +2934,23 @@ export function PodcastStudioClient({
           onClick={() => setShowGuestModal(false)}
         >
           <div
-            className="w-full max-w-lg space-y-3 rounded-xl border border-[#2d384c] bg-[#0d1118] p-4 text-white shadow-2xl"
+            className="w-full max-w-lg space-y-3 rounded-xl border border-white/[0.13] bg-[rgba(8,8,12,0.68)] p-4 text-white shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#222a38] pb-2.5">
+            <div className="flex items-center justify-between border-b border-white/[0.09] pb-2.5">
               <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                <UserPlus className="h-4 w-4 text-[#b8beca]" />
+                <UserPlus className="h-4 w-4 text-[#a1a1aa]" />
                 Invite Remote Podcast Guest
               </div>
               <button
                 type="button"
                 onClick={() => setShowGuestModal(false)}
-                className="rounded p-1 text-[#8a94a6] hover:bg-[#1c2330] hover:text-white cursor-pointer"
+                className="rounded p-1 text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-[11.5px] text-[#98a2b3]">
+            <p className="text-[11.5px] text-[#a1a1aa]">
               Send this link to your guest or co-host. Their camera &amp; mic will appear below in crisp 16:9 landscape ready for your podcast.
             </p>
             <div className="flex items-center gap-1.5">
@@ -2958,7 +2958,7 @@ export function PodcastStudioClient({
                 readOnly
                 value={guestPair.pushUrl}
                 aria-label="Guest invite link"
-                className="h-8 flex-1 rounded border border-[#344055] bg-[#141a24] px-2.5 text-[11px] text-[#e2e8f0]"
+                className="h-8 flex-1 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7]"
               />
               <button
                 type="button"
@@ -2967,13 +2967,13 @@ export function PodcastStudioClient({
                   setCopiedGuestUrl(true);
                   window.setTimeout(() => setCopiedGuestUrl(false), 1800);
                 }}
-                className="inline-flex h-8 items-center gap-1 rounded bg-[#272c37] px-3 text-[11.5px] font-semibold text-white hover:bg-[#343b49] cursor-pointer"
+                className="inline-flex h-8 items-center gap-1 rounded bg-[rgba(255,255,255,0.07)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)] cursor-pointer"
               >
                 {copiedGuestUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedGuestUrl ? "Copied!" : "Copy Link"}
               </button>
             </div>
-            <div className="aspect-video w-full overflow-hidden rounded border border-[#2a3446] bg-black">
+            <div className="aspect-video w-full overflow-hidden rounded border border-white/[0.09] bg-black">
               <iframe
                 src={guestPair.viewUrl}
                 title="Remote Podcast Guest Preview"
@@ -2986,7 +2986,7 @@ export function PodcastStudioClient({
               <button
                 type="button"
                 onClick={() => setGuestPair(createVdoNinjaPair())}
-                className="h-7 rounded border border-[#384357] bg-[#1a2230] px-2.5 text-[11px] text-[#cbd5e1] hover:text-white cursor-pointer"
+                className="h-7 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
               >
                 Generate New Room Link
               </button>

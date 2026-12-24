@@ -23,13 +23,13 @@ export type ProjectSummary = {
 function CreateProjectSubmitButtons({ selectedType }: { selectedType: ProjectType }) {
   const { pending } = useFormStatus();
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#272e3b] pt-4">
+    <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-white/[0.09] pt-4">
       <button
         type="submit"
         name="launch"
         value="projects"
         disabled={pending}
-        className="studio-keycap inline-flex h-9 items-center rounded-md px-4 text-[12.5px] font-medium text-[#d4d4d4] hover:text-white disabled:opacity-45 cursor-pointer"
+        className="studio-keycap inline-flex h-9 items-center rounded-md px-4 text-[12.5px] font-medium text-[#f5f5f7] hover:text-white disabled:opacity-45 cursor-pointer"
       >
         {pending ? "Creating…" : "Create only"}
       </button>
@@ -44,7 +44,7 @@ function CreateProjectSubmitButtons({ selectedType }: { selectedType: ProjectTyp
               : "editor"
         }
         disabled={pending}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#b83b44] px-4 text-[12.5px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-45 cursor-pointer"
+        className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-45 cursor-pointer"
       >
         <Plus className="h-3.5 w-3.5" />
         {pending ? "Opening studio…" : "Create & open"}
@@ -100,7 +100,7 @@ export function ProjectsClient({
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-[#4a2020] bg-[#1a1010] px-4 py-3 text-[13px] text-[#f0a5a5]"
+          className="rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-4 py-3 text-[13px] text-[#ff453a]"
         >
           {error}
         </div>
@@ -108,7 +108,7 @@ export function ProjectsClient({
       {created && (
         <div
           role="status"
-          className="rounded-lg border border-[#1f4230] bg-[#0e1f16] px-4 py-3 text-[13px] text-[#8fd9b2]"
+          className="rounded-lg border border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] px-4 py-3 text-[13px] text-[#30d158]"
         >
           Project created and ready for media ingest.
         </div>
@@ -116,11 +116,11 @@ export function ProjectsClient({
 
       {/* New Project Sheet */}
       {showCreate && (
-        <section className="studio-panel rounded-md border border-[#2c3442]">
-          <div className="flex items-center justify-between border-b border-[#272e3b] px-6 py-4">
+        <section className="studio-panel rounded-md border border-white/[0.09]">
+          <div className="flex items-center justify-between border-b border-white/[0.09] px-6 py-4">
             <div>
               <h2 className="text-[14.5px] font-medium text-white">New project</h2>
-              <p className="mt-0.5 text-[12px] text-[#7a7a7a]">
+              <p className="mt-0.5 text-[12px] text-[#71717a]">
                 Configure format, resolution and frame rate for your sequence
               </p>
             </div>
@@ -128,7 +128,7 @@ export function ProjectsClient({
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="rounded-md p-1.5 text-[#7a7a7a] hover:bg-[#2c3444] hover:text-white cursor-pointer"
+                className="rounded-md p-1.5 text-[#71717a] hover:bg-[rgba(255,255,255,0.07)] hover:text-white cursor-pointer"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
@@ -138,7 +138,7 @@ export function ProjectsClient({
 
           <form action={createProject} className="space-y-5 p-6">
             <div>
-              <span className="mb-2 block text-[12px] font-medium text-[#9a9a9a]">
+              <span className="mb-2 block text-[12px] font-medium text-[#a1a1aa]">
                 Production type
               </span>
               <input type="hidden" name="project_type" value={selectedType} />
@@ -150,8 +150,8 @@ export function ProjectsClient({
                     onClick={() => handleTypeSelect(type)}
                     className={`rounded-md border px-3 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
                       selectedType === type
-                        ? "border-[#ca4a53] bg-[#b83b44] text-white hover:bg-[#ca4a53]"
-                        : "border-[#2f3747] bg-[#222834] text-[#9a9a9a] hover:border-[#3b3b3b] hover:text-white"
+                        ? "border-[#ff3746]/50 bg-[#d11a2a] text-white hover:bg-[#d11a2a]"
+                        : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa] hover:border-white/[0.13] hover:text-white"
                     }`}
                   >
                     {PROJECT_TYPE_LABELS[type]}
@@ -162,32 +162,32 @@ export function ProjectsClient({
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-[1.5fr_1.5fr_1fr_0.8fr_0.9fr]">
               <label className="block space-y-1.5">
-                <span className="block text-[12px] font-medium text-[#b0b0b0]">Project name</span>
+                <span className="block text-[12px] font-medium text-[#a1a1aa]">Project name</span>
                 <input
                   name="name"
                   required
                   maxLength={120}
                   placeholder="Episode 04 — Studio Cut"
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[12px] font-medium text-[#b0b0b0]">Notes</span>
+                <span className="block text-[12px] font-medium text-[#a1a1aa]">Notes</span>
                 <input
                   name="description"
                   maxLength={320}
                   placeholder="Optional shoot or client notes"
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[12px] font-medium text-[#b0b0b0]">Resolution</span>
+                <span className="block text-[12px] font-medium text-[#a1a1aa]">Resolution</span>
                 <select
                   name="resolution"
                   defaultValue={initialPreferences.defaultResolution}
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-white/[0.13] focus:outline-none"
                 >
                   <option value="720p">720p HD</option>
                   <option value="1080p">1080p FHD</option>
@@ -197,11 +197,11 @@ export function ProjectsClient({
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[12px] font-medium text-[#b0b0b0]">Frame rate</span>
+                <span className="block text-[12px] font-medium text-[#a1a1aa]">Frame rate</span>
                 <select
                   name="fps"
                   defaultValue={String(initialPreferences.defaultFps)}
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-white/[0.13] focus:outline-none"
                 >
                   <option value="24">24 fps</option>
                   <option value="25">25 fps</option>
@@ -212,12 +212,12 @@ export function ProjectsClient({
               </label>
 
               <label className="block space-y-1.5">
-                <span className="block text-[12px] font-medium text-[#b0b0b0]">Aspect</span>
+                <span className="block text-[12px] font-medium text-[#a1a1aa]">Aspect</span>
                 <select
                   name="aspect_ratio"
                   value={aspectRatio}
                   onChange={e => setAspectRatio(e.target.value)}
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-white/[0.13] focus:outline-none"
                 >
                   <option value="16:9">16:9</option>
                   <option value="9:16">9:16</option>
@@ -236,17 +236,17 @@ export function ProjectsClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#666666]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
             <input
               type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search projects"
-              className="h-9 w-60 rounded-md border border-[#2c3442] bg-[#1c212a] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#5c5c5c] focus:border-[#444444] focus:outline-none"
+              className="h-9 w-60 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] pl-8.5 pr-3 text-[13px] text-white placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center rounded-md border border-[#2c3442] bg-[#1c212a] p-0.5 text-[12px]">
+          <div className="flex items-center rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] p-0.5 text-[12px]">
             {(["all", "active", "draft", "archived"] as const).map(st => (
               <button
                 key={st}
@@ -254,8 +254,8 @@ export function ProjectsClient({
                 onClick={() => setStatusFilter(st)}
                 className={`rounded px-3 py-1 capitalize transition-colors cursor-pointer ${
                   statusFilter === st
-                    ? "bg-[#313a4c] font-medium text-white"
-                    : "text-[#808080] hover:text-[#cccccc]"
+                    ? "bg-[rgba(255,255,255,0.11)] font-medium text-white"
+                    : "text-[#71717a] hover:text-[#f5f5f7]"
                 }`}
               >
                 {st}
@@ -267,7 +267,7 @@ export function ProjectsClient({
             value={typeFilter}
             onChange={e => setTypeFilter(e.target.value as "all" | ProjectType)}
             aria-label="Filter by type"
-            className="h-9 rounded-md border border-[#2c3442] bg-[#1c212a] px-3 text-[12px] text-[#b8b8b8] focus:border-[#444444] focus:outline-none"
+            className="h-9 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#a1a1aa] focus:border-white/[0.13] focus:outline-none"
           >
             <option value="all">All types</option>
             {(Object.keys(PROJECT_TYPE_LABELS) as ProjectType[]).map(type => (
@@ -279,14 +279,14 @@ export function ProjectsClient({
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="flex items-center rounded-md border border-[#2c3442] bg-[#1c212a] p-0.5">
+          <div className="flex items-center rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
               title="Grid view"
               aria-label="Grid view"
               className={`rounded p-1.5 cursor-pointer ${
-                viewMode === "grid" ? "bg-[#313a4c] text-white" : "text-[#787878] hover:text-white"
+                viewMode === "grid" ? "bg-[rgba(255,255,255,0.11)] text-white" : "text-[#71717a] hover:text-white"
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -297,20 +297,20 @@ export function ProjectsClient({
               title="List view"
               aria-label="List view"
               className={`rounded p-1.5 cursor-pointer ${
-                viewMode === "list" ? "bg-[#313a4c] text-white" : "text-[#787878] hover:text-white"
+                viewMode === "list" ? "bg-[rgba(255,255,255,0.11)] text-white" : "text-[#71717a] hover:text-white"
               }`}
             >
               <List className="h-3.5 w-3.5" />
             </button>
           </div>
-          <span className="text-[12px] text-[#707070]">
+          <span className="text-[12px] text-[#71717a]">
             {filtered.length} of {projects.length}
           </span>
           {!showCreate && (
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#b83b44] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#ca4a53] cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               New project
@@ -328,7 +328,7 @@ export function ProjectsClient({
             return (
               <article
                 key={project.id}
-                className="studio-card group flex flex-col overflow-hidden rounded-lg transition-colors hover:border-[#3c3c3c]"
+                className="studio-card group flex flex-col overflow-hidden rounded-lg transition-colors hover:border-white/[0.13]"
               >
                 <Link
                   href={`/editor/${project.id}`}
@@ -351,17 +351,17 @@ export function ProjectsClient({
                     />
                   ) : (
                     <>
-                      <span className="absolute left-3 top-3 h-2.5 w-2.5 border-l border-t border-[#343d4f]" />
-                      <span className="absolute right-3 top-3 h-2.5 w-2.5 border-r border-t border-[#343d4f]" />
-                      <span className="absolute bottom-3 left-3 h-2.5 w-2.5 border-b border-l border-[#343d4f]" />
-                      <span className="absolute bottom-3 right-3 h-2.5 w-2.5 border-b border-r border-[#343d4f]" />
-                      <Film className="h-6 w-6 text-[#353535] transition-colors group-hover:text-[#9a9a9a]" />
+                      <span className="absolute left-3 top-3 h-2.5 w-2.5 border-l border-t border-white/[0.13]" />
+                      <span className="absolute right-3 top-3 h-2.5 w-2.5 border-r border-t border-white/[0.13]" />
+                      <span className="absolute bottom-3 left-3 h-2.5 w-2.5 border-b border-l border-white/[0.13]" />
+                      <span className="absolute bottom-3 right-3 h-2.5 w-2.5 border-b border-r border-white/[0.13]" />
+                      <Film className="h-6 w-6 text-[#353535] transition-colors group-hover:text-[#a1a1aa]" />
                     </>
                   )}
-                  <span className="absolute bottom-2 left-2.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-[#d4d4d4]">
+                  <span className="absolute bottom-2 left-2.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-[#f5f5f7]">
                     {specs.aspectRatio}
                   </span>
-                  <span className="absolute bottom-2 right-2.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-[#d4d4d4]">
+                  <span className="absolute bottom-2 right-2.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-[#f5f5f7]">
                     {specs.resolution.toUpperCase()} · {specs.fps}p
                   </span>
                 </Link>
@@ -369,12 +369,12 @@ export function ProjectsClient({
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="truncate text-[14.5px] font-medium text-[#f2f2f2]">
+                      <h3 className="truncate text-[14.5px] font-medium text-[#f5f5f7]">
                         <Link href={`/editor/${project.id}`} className="hover:text-white">
                           {project.name}
                         </Link>
                       </h3>
-                      <p className="mt-1 line-clamp-2 min-h-[36px] text-[12.5px] text-[#7d7d7d]">
+                      <p className="mt-1 line-clamp-2 min-h-[36px] text-[12.5px] text-[#71717a]">
                         {summary || PROJECT_TYPE_LABELS[specs.type]}
                       </p>
                     </div>
@@ -386,7 +386,7 @@ export function ProjectsClient({
                         defaultValue={project.status}
                         onChange={e => e.currentTarget.form?.requestSubmit()}
                         aria-label={`Status for ${project.name}`}
-                        className="h-6 rounded border border-[#343d4f] bg-[#242a36] px-1.5 text-[11px] capitalize text-[#a8a8a8] focus:outline-none cursor-pointer"
+                        className="h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[11px] capitalize text-[#a1a1aa] focus:outline-none cursor-pointer"
                       >
                         <option value="draft">draft</option>
                         <option value="active">active</option>
@@ -395,36 +395,36 @@ export function ProjectsClient({
                     </form>
                   </div>
 
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#1e1e1e] pt-3">
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/[0.09] pt-3">
                     <div className="flex items-center gap-1 text-[12px]">
                       <Link
                         href={`/editor/${project.id}`}
-                        className="rounded-md bg-[#2c3444] px-2.5 py-1 font-medium text-white hover:bg-[#2f2f2f]"
+                        className="rounded-md bg-[rgba(255,255,255,0.07)] px-2.5 py-1 font-medium text-white hover:bg-[rgba(255,255,255,0.07)]"
                       >
                         Editor
                       </Link>
                       <Link
                         href={`/audio?project=${project.id}`}
-                        className="rounded-md px-2 py-1 text-[#8a8a8a] hover:bg-[#2a3140] hover:text-white"
+                        className="rounded-md px-2 py-1 text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
                       >
                         Audio
                       </Link>
                       <Link
                         href={`/podcast?project=${project.id}`}
-                        className="rounded-md px-2 py-1 text-[#8a8a8a] hover:bg-[#2a3140] hover:text-white"
+                        className="rounded-md px-2 py-1 text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
                       >
                         Podcast
                       </Link>
                       <Link
                         href={`/shorts?project=${project.id}`}
-                        className="rounded-md px-2 py-1 text-[#8a8a8a] hover:bg-[#2a3140] hover:text-white"
+                        className="rounded-md px-2 py-1 text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
                       >
                         Shorts
                       </Link>
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-[#666666]">
+                      <span className="text-[11px] text-[#71717a]">
                         {project.mediaCount} · {formatRelativeDate(project.updated_at)}
                       </span>
                       <form action={duplicateProject}>
@@ -433,7 +433,7 @@ export function ProjectsClient({
                           type="submit"
                           title="Duplicate project"
                           aria-label={`Duplicate ${project.name}`}
-                          className="rounded p-1 text-[#707070] hover:bg-[#2c3444] hover:text-white cursor-pointer"
+                          className="rounded p-1 text-[#71717a] hover:bg-[rgba(255,255,255,0.07)] hover:text-white cursor-pointer"
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </button>
@@ -449,7 +449,7 @@ export function ProjectsClient({
                           type="submit"
                           title="Delete project"
                           aria-label={`Delete ${project.name}`}
-                          className="rounded p-1 text-[#666666] hover:bg-[#241414] hover:text-[#e56b6f] cursor-pointer"
+                          className="rounded p-1 text-[#71717a] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#ff453a] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -462,8 +462,8 @@ export function ProjectsClient({
           })}
         </div>
         ) : (
-          <div className="studio-panel overflow-hidden rounded-md border border-[#2c3442]">
-            <div className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr_1.2fr] gap-3 border-b border-[#282f3c] bg-[#1d222b] px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#757575]">
+          <div className="studio-panel overflow-hidden rounded-md border border-white/[0.09]">
+            <div className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr_1.2fr] gap-3 border-b border-white/[0.09] bg-[rgba(255,255,255,0.07)] px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-[#71717a]">
               <span>Project</span>
               <span>Format</span>
               <span>Status</span>
@@ -476,31 +476,31 @@ export function ProjectsClient({
                 return (
                   <div
                     key={project.id}
-                    className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr_1.2fr] items-center gap-3 px-4 py-3 text-[12.5px] hover:bg-[#212732]"
+                    className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr_1.2fr] items-center gap-3 px-4 py-3 text-[12.5px] hover:bg-[rgba(255,255,255,0.07)]"
                   >
                     <div className="min-w-0">
                       <Link href={`/editor/${project.id}`} className="truncate font-medium text-white hover:underline">
                         {project.name}
                       </Link>
-                      <div className="text-[11px] text-[#757575]">
+                      <div className="text-[11px] text-[#71717a]">
                         {PROJECT_TYPE_LABELS[specs.type]} · {project.mediaCount} assets
                       </div>
                     </div>
-                    <span className="font-mono text-[11.5px] text-[#b5b5b5]">
+                    <span className="font-mono text-[11.5px] text-[#a1a1aa]">
                       {specs.resolution.toUpperCase()} · {specs.fps}p · {specs.aspectRatio}
                     </span>
-                    <span className="capitalize text-[12px] text-[#a8a8a8]">{project.status}</span>
-                    <span className="text-[11.5px] text-[#757575]">{formatRelativeDate(project.updated_at)}</span>
+                    <span className="capitalize text-[12px] text-[#a1a1aa]">{project.status}</span>
+                    <span className="text-[11.5px] text-[#71717a]">{formatRelativeDate(project.updated_at)}</span>
                     <div className="flex items-center justify-end gap-1.5">
                       <Link
                         href={`/editor/${project.id}`}
-                        className="rounded bg-[#2c3444] px-2.5 py-1 text-[11.5px] font-medium text-white hover:bg-[#303030]"
+                        className="rounded bg-[rgba(255,255,255,0.07)] px-2.5 py-1 text-[11.5px] font-medium text-white hover:bg-[rgba(255,255,255,0.07)]"
                       >
                         Edit
                       </Link>
                       <Link
                         href={`/audio?project=${project.id}`}
-                        className="rounded px-2 py-1 text-[11.5px] text-[#9a9a9a] hover:bg-[#2a3140] hover:text-white"
+                        className="rounded px-2 py-1 text-[11.5px] text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
                       >
                         Audio
                       </Link>
@@ -509,7 +509,7 @@ export function ProjectsClient({
                         <button
                           type="submit"
                           title="Duplicate"
-                          className="rounded p-1 text-[#787878] hover:text-white cursor-pointer"
+                          className="rounded p-1 text-[#71717a] hover:text-white cursor-pointer"
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </button>
@@ -524,7 +524,7 @@ export function ProjectsClient({
                         <button
                           type="submit"
                           title="Delete"
-                          className="rounded p-1 text-[#787878] hover:text-[#e56b6f] cursor-pointer"
+                          className="rounded p-1 text-[#71717a] hover:text-[#ff453a] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -537,9 +537,9 @@ export function ProjectsClient({
           </div>
         )
       ) : (
-        <div className="rounded-lg border border-dashed border-[#323a4b] bg-[#1b2028] px-6 py-14 text-center">
+        <div className="rounded-lg border border-dashed border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-6 py-14 text-center">
           <p className="text-[14px] font-medium text-white">No matching projects</p>
-          <p className="mt-1 text-[12.5px] text-[#757575]">
+          <p className="mt-1 text-[12.5px] text-[#71717a]">
             {projects.length === 0
               ? "Create your first project above to get started."
               : "Adjust your search or status filter."}

@@ -119,25 +119,25 @@ export function CommandPalette({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="studio-panel w-full max-w-[560px] overflow-hidden rounded-lg border border-[#353d4d] shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
+      <div className="studio-panel w-full max-w-[560px] overflow-hidden rounded-lg border border-white/[0.13] shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
         <div className="flex items-center gap-2.5 border-b border-[rgba(255,255,255,0.10)] px-4 py-3">
-          <Search className="h-4 w-4 text-[#60a5fa]" />
+          <Search className="h-4 w-4 text-[#a1a1aa]" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Jump to studio, project action, or setting…"
-            className="flex-1 bg-transparent text-[13.5px] text-white placeholder:text-[#666666] focus:outline-none"
+            className="flex-1 bg-transparent text-[13.5px] text-white placeholder:text-[#71717a] focus:outline-none"
           />
-          <kbd className="rounded border border-[#2e2e2e] bg-[#181818] px-1.5 py-0.5 font-mono text-[10px] text-[#888888]">
+          <kbd className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
             ESC
           </kbd>
         </div>
 
         <div className="max-h-[380px] overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-[12.5px] text-[#787878]">
+            <div className="py-10 text-center text-[12.5px] text-[#71717a]">
               No matching commands for &ldquo;{query}&rdquo;
             </div>
           ) : (
@@ -154,21 +154,21 @@ export function CommandPalette({
                     router.push(item.href);
                   }}
                   className={`flex w-full items-center justify-between rounded-[5px] px-3 py-2 text-left transition-colors cursor-pointer ${
-                    active ? "bg-[#253145] text-white" : "text-[#98a2b3] hover:bg-[#222731]"
+                    active ? "bg-[rgba(255,255,255,0.07)] text-white" : "text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)]"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 ${active ? "text-[#60a5fa]" : "text-[#717c8f]"}`} />
+                    <Icon className={`h-4 w-4 ${active ? "text-[#a1a1aa]" : "text-[#71717a]"}`} />
                     <span className="text-[13px] font-medium">{item.label}</span>
                   </span>
-                  <span className="text-[11px] text-[#6e6e6e]">{item.section}</span>
+                  <span className="text-[11px] text-[#71717a]">{item.section}</span>
                 </button>
               );
             })
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#222222] bg-[#0f0f0f] px-4 py-2 font-mono text-[10px] text-[#707070]">
+        <div className="flex items-center justify-between border-t border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-2 font-mono text-[10px] text-[#71717a]">
           <span>↑↓ Navigate · ↵ Open</span>
           <span>DRIX STUDIO Command Palette</span>
         </div>

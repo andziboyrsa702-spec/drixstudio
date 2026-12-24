@@ -162,25 +162,25 @@ export function VoiceoverRecorderModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[440px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
+        className="w-full max-w-[440px] rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-white/[0.09] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Mic className="h-4 w-4 text-[#ed1c2b]" />
+            <Mic className="h-4 w-4 text-[#ff453a]" />
             <h3 className="text-[13px] font-semibold text-white">Voiceover Recorder (Track A2)</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[#8a8a8a] hover:bg-[#191919] hover:text-white cursor-pointer"
+            className="rounded p-1 text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-3 p-4">
-          <div className="flex items-center justify-between text-[11px] text-[#9e9e9e]">
+          <div className="flex items-center justify-between text-[11px] text-[#a1a1aa]">
             <span>Insert at playhead</span>
             <span className="font-mono text-white">{playheadLabel}</span>
           </div>
@@ -188,11 +188,11 @@ export function VoiceoverRecorderModal({
           <input
             value={label}
             onChange={e => setLabel(e.target.value)}
-            className="h-8 w-full rounded-[3px] border border-[#262626] bg-[#050505] px-2.5 text-[11px] text-white"
+            className="h-8 w-full rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11px] text-white"
             placeholder="Voiceover take label"
           />
 
-          <label className="flex items-center justify-between text-[11px] text-[#cccccc] cursor-pointer">
+          <label className="flex items-center justify-between text-[11px] text-[#f5f5f7] cursor-pointer">
             <span>Play video in sync while recording</span>
             <input
               type="checkbox"
@@ -203,12 +203,12 @@ export function VoiceoverRecorderModal({
           </label>
 
           {/* Live VU Input Meter */}
-          <div className="space-y-1.5 rounded-[4px] border border-[#1e1e1e] bg-[#0c0c0c] p-3">
+          <div className="space-y-1.5 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#949494]">{recording ? "Recording live…" : "Input Level"}</span>
+              <span className="text-[#a1a1aa]">{recording ? "Recording live…" : "Input Level"}</span>
               <span className="tabular-nums text-white">{elapsedSec.toFixed(1)}s</span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-[2px] bg-[#121212]">
+            <div className="h-2.5 w-full overflow-hidden rounded-[2px] bg-[rgba(8,8,12,0.68)]">
               <div
                 className="h-full transition-all duration-75"
                 style={{
@@ -220,7 +220,7 @@ export function VoiceoverRecorderModal({
           </div>
 
           {errMsg && (
-            <div className="rounded-[3px] border border-[#4a262c] bg-[#241619] px-3 py-2 text-[11px] text-[#f1c4c7]">
+            <div className="rounded-[3px] border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-2 text-[11px] text-[#ff453a]">
               {errMsg}
             </div>
           )}
@@ -234,7 +234,7 @@ export function VoiceoverRecorderModal({
               <button
                 type="button"
                 onClick={stopRec}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#ed1c2b] text-[12px] font-semibold text-white cursor-pointer"
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#d11a2a] text-[12px] font-semibold text-white cursor-pointer"
               >
                 <Square className="h-3.5 w-3.5" /> Stop Recording
               </button>
@@ -242,7 +242,7 @@ export function VoiceoverRecorderModal({
               <button
                 type="button"
                 onClick={() => void startRec()}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#c91522] text-[12px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#d11a2a] text-[12px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
               >
                 <Mic className="h-3.5 w-3.5" /> {recordedBlob ? "Record Again" : "Start Recording"}
               </button>
@@ -254,7 +254,7 @@ export function VoiceoverRecorderModal({
                   onInsertRecording(recordedBlob, Math.max(0.5, elapsedSec), label.trim() || "Voiceover");
                   onClose();
                 }}
-                className="flex h-9 items-center gap-1.5 rounded-[4px] border border-[#2e2e2e] bg-[#161616] px-3.5 text-[11px] font-semibold text-white hover:bg-[#222222] cursor-pointer"
+                className="flex h-9 items-center gap-1.5 rounded-[4px] border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3.5 text-[11px] font-semibold text-white hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Add to A2
               </button>
@@ -312,23 +312,23 @@ export function CopyPasteAttributesModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[440px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
+        className="w-full max-w-[440px] rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-white/[0.09] px-4 py-3">
           <div className="flex items-center gap-2">
-            <ClipboardPaste className="h-4 w-4 text-[#ed1c2b]" />
+            <ClipboardPaste className="h-4 w-4 text-[#ff453a]" />
             <h3 className="text-[13px] font-semibold text-white">Copy &amp; Paste Clip Attributes</h3>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-[#8a8a8a] hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} className="rounded p-1 text-[#a1a1aa] hover:text-white cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="space-y-3 p-4">
-          <div className="flex items-center justify-between rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] p-2.5">
+          <div className="flex items-center justify-between rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
             <div className="min-w-0">
-              <div className="text-[10px] text-[#8a8a8a]">Copied Source Clip</div>
+              <div className="text-[10px] text-[#a1a1aa]">Copied Source Clip</div>
               <div className="truncate text-[11.5px] font-medium text-white">
                 {hasCopiedSource ? sourceClipName : "Nothing copied yet"}
               </div>
@@ -336,14 +336,14 @@ export function CopyPasteAttributesModal({
             <button
               type="button"
               onClick={onCopyFromSelected}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-[#2c2c2c] bg-[#161616] px-2.5 text-[11px] font-medium text-white hover:bg-[#222222] cursor-pointer"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] font-medium text-white hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
             >
               <ClipboardCopy className="h-3 w-3" /> Copy Selected
             </button>
           </div>
 
-          <div className="space-y-2 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] p-3 text-[11px] text-[#d6d6d6]">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8a8a8a]">
+          <div className="space-y-2 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-[11px] text-[#f5f5f7]">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
               Attributes to Paste
             </div>
             {(
@@ -376,7 +376,7 @@ export function CopyPasteAttributesModal({
                 onPasteToSelected(flags);
                 onClose();
               }}
-              className="h-9 rounded-[4px] border border-[#2e2e2e] bg-[#161616] text-[11px] font-semibold text-white hover:bg-[#222222] disabled:opacity-40 cursor-pointer"
+              className="h-9 rounded-[4px] border border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[11px] font-semibold text-white hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-40 cursor-pointer"
             >
               Paste to Selected
             </button>
@@ -387,7 +387,7 @@ export function CopyPasteAttributesModal({
                 onPasteToAll(flags);
                 onClose();
               }}
-              className="h-9 rounded-[4px] bg-[#c91522] text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+              className="h-9 rounded-[4px] bg-[#d11a2a] text-[11px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
             >
               Paste to All ({clipCount}) Clips
             </button>
@@ -464,15 +464,15 @@ export function KeyboardShortcutsModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[540px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
+        className="w-full max-w-[540px] rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-white/[0.09] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Keyboard className="h-4 w-4 text-[#ed1c2b]" />
+            <Keyboard className="h-4 w-4 text-[#ff453a]" />
             <h3 className="text-[13px] font-semibold text-white">DRIX STUDIO Keyboard Shortcuts</h3>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-[#8a8a8a] hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} className="rounded p-1 text-[#a1a1aa] hover:text-white cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -480,15 +480,15 @@ export function KeyboardShortcutsModal({
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-4">
           {groups.map(g => (
             <div key={g.title} className="space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8a8a8a]">{g.title}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#a1a1aa]">{g.title}</div>
               <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                 {g.items.map(([key, desc]) => (
                   <div
                     key={key}
-                    className="flex items-center justify-between gap-2 rounded-[3px] border border-[#1e1e1e] bg-[#0e0e0e] px-2.5 py-1.5 text-[11px]"
+                    className="flex items-center justify-between gap-2 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[11px]"
                   >
-                    <span className="text-[#d6d6d6]">{desc}</span>
-                    <kbd className="shrink-0 rounded border border-[#2c2c2c] bg-[#060606] px-1.5 py-0.5 font-mono text-[10px] text-white">
+                    <span className="text-[#f5f5f7]">{desc}</span>
+                    <kbd className="shrink-0 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 font-mono text-[10px] text-white">
                       {key}
                     </kbd>
                   </div>
@@ -529,15 +529,15 @@ export function ProjectDiagnosticsModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[500px] rounded-[6px] border border-[#242424] bg-[#0a0a0a] shadow-2xl"
+        className="w-full max-w-[500px] rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#1c1c1c] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-white/[0.09] px-4 py-3">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-[#ed1c2b]" />
+            <CheckCircle2 className="h-4 w-4 text-[#ff453a]" />
             <h3 className="text-[13px] font-semibold text-white">Project Diagnostics &amp; Backup</h3>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-[#8a8a8a] hover:text-white cursor-pointer">
+          <button type="button" onClick={onClose} className="rounded p-1 text-[#a1a1aa] hover:text-white cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -547,47 +547,47 @@ export function ProjectDiagnosticsModal({
             {diagnostics.map(item => (
               <div
                 key={item.id}
-                className="flex items-start gap-2.5 rounded-[4px] border border-[#1e1e1e] bg-[#0e0e0e] px-3 py-2"
+                className="flex items-start gap-2.5 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 py-2"
               >
                 {item.severity === "ok" ? (
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22c55e]" />
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#30d158]" />
                 ) : (
-                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#d97706]" />
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ffd60a]" />
                 )}
                 <div className="min-w-0">
                   <div className="text-[11px] font-semibold text-white">{item.title}</div>
-                  <div className="text-[10px] text-[#8a8a8a]">{item.detail}</div>
+                  <div className="text-[10px] text-[#a1a1aa]">{item.detail}</div>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 border-t border-[#1c1c1c] pt-3">
+          <div className="grid grid-cols-2 gap-1.5 border-t border-white/[0.09] pt-3">
             <button
               type="button"
               onClick={onCloseGaps}
-              className="h-8 rounded-[3px] border border-[#2a2a2a] bg-[#121212] text-[11px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+              className="h-8 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[11px] font-medium text-white hover:border-[#ff3746]/50 cursor-pointer"
             >
               Close All V1 Gaps
             </button>
             <button
               type="button"
               onClick={onExportAudioOnly}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[3px] border border-[#2a2a2a] bg-[#121212] text-[11px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[11px] font-medium text-white hover:border-[#ff3746]/50 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" /> Export Audio WAV
             </button>
             <button
               type="button"
               onClick={onExportBackupJson}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[3px] border border-[#2a2a2a] bg-[#121212] text-[11px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[11px] font-medium text-white hover:border-[#ff3746]/50 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" /> Export .drix.json
             </button>
             <button
               type="button"
               onClick={() => importRef.current?.click()}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[3px] border border-[#2a2a2a] bg-[#121212] text-[11px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[11px] font-medium text-white hover:border-[#ff3746]/50 cursor-pointer"
             >
               <UploadCloud className="h-3.5 w-3.5" /> Import .drix.json
             </button>
@@ -638,19 +638,19 @@ export function ProColorWheelsPanel({
   const bKey = `${activeWheel}B` as keyof ClipColorWheels;
 
   return (
-    <div className="space-y-2.5 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+    <div className="space-y-2.5 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-semibold text-white">3-Way Color Wheels</span>
         <button
           type="button"
           onClick={() => onChangeWheels({ ...DEFAULT_COLOR_WHEELS })}
-          className="text-[10px] text-[#8a8a8a] hover:text-white cursor-pointer"
+          className="text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer"
         >
           Reset
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-[#242424] bg-[#060606] p-0.5 text-[10px]">
+      <div className="grid grid-cols-3 gap-1 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-0.5 text-[10px]">
         {(
           [
             ["lift", "Lift (Shadows)"],
@@ -663,7 +663,7 @@ export function ProColorWheelsPanel({
             type="button"
             onClick={() => setActiveWheel(id)}
             className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-              activeWheel === id ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
+              activeWheel === id ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:text-white"
             }`}
           >
             {lbl.split(" ")[0]}
@@ -681,8 +681,8 @@ export function ProColorWheelsPanel({
         ).map(([key, lbl]) => (
           <label key={key} className="block space-y-0.5">
             <div className="flex justify-between text-[10px]">
-              <span className="text-[#949494]">{lbl}</span>
-              <span className="tabular-nums text-[#eaeaea]">{w[key]}</span>
+              <span className="text-[#a1a1aa]">{lbl}</span>
+              <span className="tabular-nums text-[#f5f5f7]">{w[key]}</span>
             </div>
             <input
               type="range"
@@ -700,7 +700,7 @@ export function ProColorWheelsPanel({
         <button
           type="button"
           onClick={onAutoWhiteBalance}
-          className="h-7 rounded-[3px] border border-[#2a2a2a] bg-[#121212] text-[10px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+          className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[10px] font-medium text-white hover:border-[#ff3746]/50 cursor-pointer"
         >
           Auto White Balance
         </button>
@@ -708,12 +708,12 @@ export function ProColorWheelsPanel({
           type="button"
           disabled={!hasMultipleClips}
           onClick={onMatchPreviousClip}
-          className="h-7 rounded-[3px] border border-[#2a2a2a] bg-[#121212] text-[10px] font-medium text-white hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer"
+          className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[10px] font-medium text-white hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer"
         >
           Match Prev Clip
         </button>
       </div>
-      <label className="flex items-center justify-between text-[10.5px] text-[#c8c8c8] cursor-pointer">
+      <label className="flex items-center justify-between text-[10.5px] text-[#a1a1aa] cursor-pointer">
         <span>Overexposure Zebra Warning</span>
         <input type="checkbox" checked={showZebras} onChange={onToggleZebras} className="accent-[#ed1c2b]" />
       </label>
@@ -740,15 +740,15 @@ export function ProAudioEqPanel({
   const eq: ClipEq5 = { ...DEFAULT_CLIP_EQ5, ...eq5 };
 
   return (
-    <div className="space-y-2.5 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+    <div className="space-y-2.5 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Sliders className="h-3.5 w-3.5 text-[#b5b5b5]" /> 5-Band Live Parametric EQ
+          <Sliders className="h-3.5 w-3.5 text-[#a1a1aa]" /> 5-Band Live Parametric EQ
         </span>
         <button
           type="button"
           onClick={() => onChangeEq5({ ...DEFAULT_CLIP_EQ5 })}
-          className="text-[10px] text-[#8a8a8a] hover:text-white cursor-pointer"
+          className="text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer"
         >
           Flat
         </button>
@@ -766,7 +766,7 @@ export function ProAudioEqPanel({
             key={p.label}
             type="button"
             onClick={() => onChangeEq5({ ...p.eq })}
-            className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[10px] font-medium text-[#d6d6d6] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+            className="rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] py-1 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/50 hover:text-white cursor-pointer"
           >
             {p.label}
           </button>
@@ -785,8 +785,8 @@ export function ProAudioEqPanel({
         ).map(([band, lbl]) => (
           <label key={band} className="block space-y-0.5">
             <div className="flex justify-between text-[10px]">
-              <span className="text-[#949494]">{lbl}</span>
-              <span className="tabular-nums text-[#eaeaea]">{eq[band] > 0 ? `+${eq[band]}` : eq[band]} dB</span>
+              <span className="text-[#a1a1aa]">{lbl}</span>
+              <span className="tabular-nums text-[#f5f5f7]">{eq[band] > 0 ? `+${eq[band]}` : eq[band]} dB</span>
             </div>
             <input
               type="range"
@@ -801,10 +801,10 @@ export function ProAudioEqPanel({
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 border-t border-[#1e1e1e] pt-2">
+      <div className="grid grid-cols-2 gap-2 border-t border-white/[0.09] pt-2">
         <label className="block space-y-0.5">
           <div className="flex justify-between text-[10px]">
-            <span className="text-[#949494]">Stereo Pan</span>
+            <span className="text-[#a1a1aa]">Stereo Pan</span>
             <span className="tabular-nums text-white">
               {pan === 0 ? "C" : pan < 0 ? `L${Math.round(Math.abs(pan) * 100)}` : `R${Math.round(pan * 100)}`}
             </span>
@@ -821,7 +821,7 @@ export function ProAudioEqPanel({
         </label>
         <label className="block space-y-0.5">
           <div className="flex justify-between text-[10px]">
-            <span className="text-[#949494]">Pitch Shift</span>
+            <span className="text-[#a1a1aa]">Pitch Shift</span>
             <span className="tabular-nums text-white">{pitchSemitones ?? 0} st</span>
           </div>
           <input
@@ -902,59 +902,59 @@ export function ProNleToolboxPanel({
   return (
     <div className="space-y-3">
       {/* Timeline Power Actions */}
-      <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+      <div className="space-y-2 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
         <div className="text-[11px] font-semibold text-white">Precision Timeline Editing</div>
         <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-          <button type="button" disabled={!hasSelected} onClick={onTrimStartToPlayhead} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+          <button type="button" disabled={!hasSelected} onClick={onTrimStartToPlayhead} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
             Trim Start Here (Q)
           </button>
-          <button type="button" disabled={!hasSelected} onClick={onTrimEndToPlayhead} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+          <button type="button" disabled={!hasSelected} onClick={onTrimEndToPlayhead} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
             Trim End Here (W)
           </button>
-          <button type="button" disabled={!hasSelected} onClick={onRippleDelete} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+          <button type="button" disabled={!hasSelected} onClick={onRippleDelete} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
             Ripple Delete
           </button>
-          <button type="button" disabled={!hasClips} onClick={onCloseAllGaps} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+          <button type="button" disabled={!hasClips} onClick={onCloseAllGaps} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
             Close All Gaps
           </button>
-          <button type="button" disabled={!hasSelected} onClick={onExtractAudio} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+          <button type="button" disabled={!hasSelected} onClick={onExtractAudio} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
             Extract Audio → A2
           </button>
-          <button type="button" disabled={!hasClips} onClick={onSplitAllTracks} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+          <button type="button" disabled={!hasClips} onClick={onSplitAllTracks} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
             Split All Tracks
           </button>
-          <button type="button" disabled={!hasSelected} onClick={onInsertFreezeFrame} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+          <button type="button" disabled={!hasSelected} onClick={onInsertFreezeFrame} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
             Insert Freeze Frame
           </button>
-          <button type="button" onClick={onOpenCopyPaste} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] cursor-pointer">
+          <button type="button" onClick={onOpenCopyPaste} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 cursor-pointer">
             Copy / Paste FX
           </button>
-          <button type="button" onClick={onOpenVoiceover} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] cursor-pointer">
+          <button type="button" onClick={onOpenVoiceover} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 cursor-pointer">
             Record Voiceover
           </button>
-          <button type="button" onClick={onOpenDiagnostics} className="h-7 rounded-[3px] border border-[#252525] bg-[#111111] px-2 text-left text-[#dcdcdc] hover:border-[#ed1c2b] cursor-pointer">
+          <button type="button" onClick={onOpenDiagnostics} className="h-7 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-left text-[#f5f5f7] hover:border-[#ff3746]/50 cursor-pointer">
             Diagnostics &amp; Backup
           </button>
         </div>
 
-        <div className="space-y-1 border-t border-[#1c1c1c] pt-2">
-          <div className="text-[10px] text-[#8a8a8a]">Fast Montage &amp; Sequencing</div>
+        <div className="space-y-1 border-t border-white/[0.09] pt-2">
+          <div className="text-[10px] text-[#a1a1aa]">Fast Montage &amp; Sequencing</div>
           <div className="grid grid-cols-3 gap-1 text-[10px]">
-            <button type="button" disabled={!hasClips} onClick={() => onEqualizeDurations(1.5)} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+            <button type="button" disabled={!hasClips} onClick={() => onEqualizeDurations(1.5)} className="rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] py-1 text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
               1.5s Cuts
             </button>
-            <button type="button" disabled={!hasClips} onClick={() => onEqualizeDurations(2.5)} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+            <button type="button" disabled={!hasClips} onClick={() => onEqualizeDurations(2.5)} className="rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] py-1 text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
               2.5s Cuts
             </button>
-            <button type="button" disabled={!hasClips} onClick={onReverseClipOrder} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+            <button type="button" disabled={!hasClips} onClick={onReverseClipOrder} className="rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] py-1 text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
               Reverse Order
             </button>
           </div>
           <div className="grid grid-cols-2 gap-1 text-[10px]">
-            <button type="button" disabled={!hasBeats} onClick={onAlignToBeats} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
+            <button type="button" disabled={!hasBeats} onClick={onAlignToBeats} className="rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] py-1 text-[#f5f5f7] hover:border-[#ff3746]/50 disabled:opacity-35 cursor-pointer">
               Align Clips to Beats
             </button>
-            <button type="button" onClick={() => onInsertColorMatte("rgba(10,10,14,0.58)", "Black Title Slate")} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] cursor-pointer">
+            <button type="button" onClick={() => onInsertColorMatte("rgba(10,10,14,0.58)", "Black Title Slate")} className="rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] py-1 text-[#f5f5f7] hover:border-[#ff3746]/50 cursor-pointer">
               + Title Matte Card
             </button>
           </div>
@@ -962,7 +962,7 @@ export function ProNleToolboxPanel({
       </div>
 
       {/* 1-Click Ken Burns Keyframe Presets */}
-      <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+      <div className="space-y-2 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
         <div className="text-[11px] font-semibold text-white">1-Click Ken Burns Motion Presets</div>
         <div className="grid grid-cols-2 gap-1">
           {KEN_BURNS_PRESETS.map(kb => (
@@ -972,17 +972,17 @@ export function ProNleToolboxPanel({
               disabled={!hasSelected}
               onClick={() => onApplyKenBurns(kb.id)}
               title={kb.desc}
-              className="rounded-[3px] border border-[#252525] bg-[#111111] px-2 py-1.5 text-left text-[10px] font-medium text-[#dcdcdc] hover:border-[#ed1c2b] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1.5 text-left text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/50 hover:text-white disabled:opacity-35 cursor-pointer"
             >
               <div className="truncate">{kb.label}</div>
-              <div className="truncate text-[9px] text-[#858585]">{kb.desc}</div>
+              <div className="truncate text-[9px] text-[#a1a1aa]">{kb.desc}</div>
             </button>
           ))}
         </div>
       </div>
 
       {/* PIP Shape Frame & Cinema Letterbox */}
-      <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+      <div className="space-y-2 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
         <div className="text-[11px] font-semibold text-white">Cinema Letterbox &amp; PIP Frames</div>
         <div className="grid grid-cols-5 gap-1">
           {LETTERBOX_PRESETS.map(lb => (
@@ -992,20 +992,20 @@ export function ProNleToolboxPanel({
               onClick={() => onSelectLetterbox(lb.id)}
               className={`truncate rounded-[3px] border py-1 text-[9.5px] font-medium cursor-pointer ${
                 letterbox === lb.id
-                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#252525] bg-[#111111] text-[#b0b0b0] hover:text-white"
+                  ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-white"
+                  : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
               }`}
             >
               {lb.id === "none" ? "Off" : lb.id}
             </button>
           ))}
         </div>
-        <label className="flex items-center justify-between text-[10.5px] text-[#cccccc] cursor-pointer">
+        <label className="flex items-center justify-between text-[10.5px] text-[#f5f5f7] cursor-pointer">
           <span>Burn-In SMPTE Timecode Stamp</span>
           <input type="checkbox" checked={timecodeBurnIn} onChange={onToggleTimecodeBurnIn} className="accent-[#ed1c2b]" />
         </label>
-        <div className="border-t border-[#1c1c1c] pt-2">
-          <div className="mb-1 text-[10px] text-[#8a8a8a]">Clip / PIP Frame Shape</div>
+        <div className="border-t border-white/[0.09] pt-2">
+          <div className="mb-1 text-[10px] text-[#a1a1aa]">Clip / PIP Frame Shape</div>
           <div className="grid grid-cols-4 gap-1">
             {PIP_FRAME_PRESETS.map(pf => (
               <button
@@ -1015,8 +1015,8 @@ export function ProNleToolboxPanel({
                 onClick={() => onSelectPipFrame(pf.id)}
                 className={`truncate rounded-[3px] border px-1 py-1 text-[9.5px] font-medium cursor-pointer disabled:opacity-35 ${
                   (pipFrame ?? "none") === pf.id
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#252525] bg-[#111111] text-[#b0b0b0] hover:text-white"
+                    ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-white"
+                    : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                 }`}
               >
                 {pf.label}
@@ -1027,51 +1027,51 @@ export function ProNleToolboxPanel({
       </div>
 
       {/* Privacy Mosaic / Blur Censor Box */}
-      <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+      <div className="space-y-2 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <EyeOff className="h-3.5 w-3.5 text-[#b5b5b5]" /> Privacy Blur / Mosaic ({mosaicBoxes.length})
+            <EyeOff className="h-3.5 w-3.5 text-[#a1a1aa]" /> Privacy Blur / Mosaic ({mosaicBoxes.length})
           </span>
           <button
             type="button"
             onClick={onAddMosaicBox}
-            className="inline-flex items-center gap-1 rounded-[3px] bg-[#c91522] px-2 py-0.5 text-[10px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-[3px] bg-[#d11a2a] px-2 py-0.5 text-[10px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer"
           >
             <Plus className="h-3 w-3" /> Add Box
           </button>
         </div>
         {mosaicBoxes.map(box => (
-          <div key={box.id} className="space-y-1.5 rounded-[3px] border border-[#222222] bg-[#0f0f0f] p-2 text-[10px]">
+          <div key={box.id} className="space-y-1.5 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2 text-[10px]">
             <div className="flex items-center justify-between">
               <span className="font-medium text-white">{box.label}</span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => onUpdateMosaicBox(box.id, { mode: box.mode === "blur" ? "pixelate" : "blur" })}
-                  className="rounded border border-[#2a2a2a] bg-[#121212] px-1.5 py-0.5 text-[9.5px] capitalize text-[#dcdcdc] cursor-pointer"
+                  className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9.5px] capitalize text-[#f5f5f7] cursor-pointer"
                 >
                   {box.mode}
                 </button>
-                <button type="button" onClick={() => onDeleteMosaicBox(box.id)} className="text-[#8a8a8a] hover:text-[#ed1c2b] cursor-pointer">
+                <button type="button" onClick={() => onDeleteMosaicBox(box.id)} className="text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer">
                   <Trash2 className="h-3 w-3" />
                 </button>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <label className="block">
-                <div className="flex justify-between text-[#8a8a8a]"><span>X</span><span className="tabular-nums">{box.x}%</span></div>
+                <div className="flex justify-between text-[#a1a1aa]"><span>X</span><span className="tabular-nums">{box.x}%</span></div>
                 <input type="range" min={10} max={90} value={box.x} onChange={e => onUpdateMosaicBox(box.id, { x: Number(e.target.value) })} className="studio-slider w-full" />
               </label>
               <label className="block">
-                <div className="flex justify-between text-[#8a8a8a]"><span>Y</span><span className="tabular-nums">{box.y}%</span></div>
+                <div className="flex justify-between text-[#a1a1aa]"><span>Y</span><span className="tabular-nums">{box.y}%</span></div>
                 <input type="range" min={10} max={90} value={box.y} onChange={e => onUpdateMosaicBox(box.id, { y: Number(e.target.value) })} className="studio-slider w-full" />
               </label>
               <label className="block">
-                <div className="flex justify-between text-[#8a8a8a]"><span>Size</span><span className="tabular-nums">{box.width}%</span></div>
+                <div className="flex justify-between text-[#a1a1aa]"><span>Size</span><span className="tabular-nums">{box.width}%</span></div>
                 <input type="range" min={8} max={60} value={box.width} onChange={e => onUpdateMosaicBox(box.id, { width: Number(e.target.value), height: Number(e.target.value) })} className="studio-slider w-full" />
               </label>
               <label className="block">
-                <div className="flex justify-between text-[#8a8a8a]"><span>Blur</span><span className="tabular-nums">{box.strength}px</span></div>
+                <div className="flex justify-between text-[#a1a1aa]"><span>Blur</span><span className="tabular-nums">{box.strength}px</span></div>
                 <input type="range" min={6} max={30} value={box.strength} onChange={e => onUpdateMosaicBox(box.id, { strength: Number(e.target.value) })} className="studio-slider w-full" />
               </label>
             </div>

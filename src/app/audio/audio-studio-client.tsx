@@ -2322,17 +2322,17 @@ export function AudioStudioClient({
   return (
     <div className="audio-workstation space-y-4">
       {/* TOP HARDWARE TRANSPORT & INGEST CONSOLE */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2f3747] px-4 py-2.5">
+      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.13] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="mr-2 flex shrink-0 items-center gap-2 border-r border-[#343d4f] pr-3">
+          <div className="mr-2 flex shrink-0 items-center gap-2 border-r border-white/[0.13] pr-3">
             <img src="/brand/drix-studio-icon.png" alt="DRIX STUDIO" width={34} height={34} draggable={false} className="h-[34px] w-[34px] object-contain" />
-            <span className="hidden font-mono text-[10px] font-bold tracking-[0.18em] text-[#f2f4f7] sm:inline">DRIX <span className="font-normal text-[#8b96a9]">STUDIO</span></span>
+            <span className="hidden font-mono text-[10px] font-bold tracking-[0.18em] text-[#f5f5f7] sm:inline">DRIX <span className="font-normal text-[#a1a1aa]">STUDIO</span></span>
           </div>
           <button
             type="button"
             onClick={() => void handleTogglePlay()}
             disabled={tracks.length === 0}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-3.5 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3.5 text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             {playing ? "Pause" : "Play Mix"}
@@ -2343,7 +2343,7 @@ export function AudioStudioClient({
               stopPlayback();
               setPlayhead(0);
             }}
-            className="studio-keycap inline-flex h-8 w-8 items-center justify-center rounded text-[#d8d8d8] cursor-pointer"
+            className="studio-keycap inline-flex h-8 w-8 items-center justify-center rounded text-[#f5f5f7] cursor-pointer"
             title="Stop & return to 00:00"
           >
             <Square className="h-3 w-3" />
@@ -2353,14 +2353,14 @@ export function AudioStudioClient({
             onClick={() => void handleToggleMicRecording()}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-3 text-[12px] font-medium cursor-pointer ${
               recordingMic
-                ? "border-[#e5484d] bg-[#e5484d] text-white"
-                : "studio-keycap text-[#e5e5e5]"
+                ? "border-[#ff3746]/50 bg-[#d11a2a] text-white"
+                : "studio-keycap text-[#f5f5f7]"
             }`}
           >
             <Mic className="h-3.5 w-3.5" />
             {recordingMic ? `REC ${formatDuration(recSeconds)}` : "Record Mic"}
           </button>
-          <label className="flex h-8 items-center gap-1.5 rounded border border-[#343d4f] bg-[#151921] px-2 text-[9px] text-[#aeb8c8]">
+          <label className="flex h-8 items-center gap-1.5 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 text-[9px] text-[#a1a1aa]">
             OUTPUT
             <select
               aria-label="Audio Studio output device"
@@ -2379,7 +2379,7 @@ export function AudioStudioClient({
             type="button"
             onClick={handleSplitActiveTrack}
             disabled={!activeTrack}
-            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[11.5px] text-[#d8d8d8] disabled:opacity-40 cursor-pointer"
+            className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[11.5px] text-[#f5f5f7] disabled:opacity-40 cursor-pointer"
           >
             <Scissors className="h-3.5 w-3.5" /> Split
           </button>
@@ -2388,8 +2388,8 @@ export function AudioStudioClient({
             onClick={() => { setActiveWorkspace("processing"); setRackTab("pitch"); }}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               rackTab === "pitch"
-                ? "border-[#ca4a53] bg-[#b83b44] text-white hover:bg-[#ca4a53]"
-                : "studio-keycap text-[#e5e5e5]"
+                ? "border-[#ff3746]/50 bg-[#d11a2a] text-white hover:bg-[#d11a2a]"
+                : "studio-keycap text-[#f5f5f7]"
             }`}
           >
             <AudioLines className="h-3.5 w-3.5" /> Auto-Tune
@@ -2399,19 +2399,19 @@ export function AudioStudioClient({
             onClick={() => setLoopEnabled(v => !v)}
             className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               loopEnabled
-                ? "border-[#ca4a53] bg-[#b83b44] text-white hover:bg-[#ca4a53]"
-                : "studio-keycap text-[#d8d8d8]"
+                ? "border-[#ff3746]/50 bg-[#d11a2a] text-white hover:bg-[#d11a2a]"
+                : "studio-keycap text-[#f5f5f7]"
             }`}
             title="Loop Playback (Hotkey: L)"
           >
             <Repeat className="h-3.5 w-3.5" /> Loop
           </button>
-          <div className="flex items-center gap-1 rounded border border-[#343d4f] bg-[#151921] px-2 h-8">
+          <div className="flex items-center gap-1 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 h-8">
             <button
               type="button"
               onClick={() => setMetronomeOn(v => !v)}
               className={`font-mono text-[10.5px] font-medium cursor-pointer ${
-                metronomeOn ? "text-[#e5484d]" : "text-[#8e8e8e] hover:text-white"
+                metronomeOn ? "text-[#ff453a]" : "text-[#a1a1aa] hover:text-white"
               }`}
               title="Toggle BPM Click Metronome"
             >
@@ -2431,7 +2431,7 @@ export function AudioStudioClient({
           <button
             type="button"
             onClick={handleResetAllEffects}
-            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#cfcfcf] cursor-pointer"
+            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#f5f5f7] cursor-pointer"
             title="Reset all EQ, Dynamics, FX & Master to pure dry"
           >
             <RotateCcw className="h-3 w-3" /> Reset FX
@@ -2441,8 +2441,8 @@ export function AudioStudioClient({
             onClick={() => setBypassAll(b => !b)}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-medium cursor-pointer ${
               bypassAll
-                ? "border-[#e5484d]/70 bg-[#e5484d]/15 text-[#f2a2a4]"
-                : "border-[#394356] bg-[#242a36] text-[#d4d4d4]"
+                ? "border-[#ff3746]/50 bg-[#d11a2a]/15 text-[#ff453a]"
+                : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]"
             }`}
           >
             <Power className="h-3.5 w-3.5" />
@@ -2451,21 +2451,21 @@ export function AudioStudioClient({
         </div>
 
         {/* Precision Digital Timecode & Loudness Readout */}
-        <div className="studio-well flex items-center gap-4 rounded border border-[#2c3442] px-3.5 py-1 font-mono text-[11.5px]">
+        <div className="studio-well flex items-center gap-4 rounded border border-white/[0.09] px-3.5 py-1 font-mono text-[11.5px]">
           <span className="text-white">
             {formatDuration(playhead)} <span className="text-[#666]">/ {formatDuration(totalDuration)}</span>
           </span>
           <span className="text-[#999]">
-            LUFS <strong className="text-[#f2f2f2]">{liveMetrics.lufs.toFixed(1)}</strong>
+            LUFS <strong className="text-[#f5f5f7]">{liveMetrics.lufs.toFixed(1)}</strong>
           </span>
           <span className="text-[#999]">
-            SP <strong className={liveMetrics.clipping ? "text-[#e5484d]" : "text-[#f2f2f2]"}>{liveMetrics.peakDb.toFixed(1)} dB</strong>
+            SP <strong className={liveMetrics.clipping ? "text-[#ff453a]" : "text-[#f5f5f7]"}>{liveMetrics.peakDb.toFixed(1)} dB</strong>
           </span>
           <span className="text-[#999]">
-            TP <strong className={liveMetrics.truePeakDb >= -1 ? "text-[#e5484d]" : "text-[#f2f2f2]"}>{liveMetrics.truePeakDb.toFixed(1)} dBTP</strong>
+            TP <strong className={liveMetrics.truePeakDb >= -1 ? "text-[#ff453a]" : "text-[#f5f5f7]"}>{liveMetrics.truePeakDb.toFixed(1)} dBTP</strong>
           </span>
           <span className="text-[#999]">
-            GR <strong className="text-[#d4d4d4]">-{liveMetrics.grDb.toFixed(1)} dB</strong>
+            GR <strong className="text-[#f5f5f7]">-{liveMetrics.grDb.toFixed(1)} dB</strong>
           </span>
           <span className="text-[#999]">
             PITCH <strong className="text-white">{liveMetrics.note}</strong>
@@ -2477,7 +2477,7 @@ export function AudioStudioClient({
           <select
             value={selectedAssetId}
             onChange={e => setSelectedAssetId(e.target.value)}
-            className="h-8 max-w-[200px] rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-[#e6e6e6]"
+            className="h-8 max-w-[200px] rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-[#f5f5f7]"
           >
             {assets.length === 0 && <option value="">No project media</option>}
             {assets.map(a => (
@@ -2508,14 +2508,14 @@ export function AudioStudioClient({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#d4d4d4] cursor-pointer"
+            className="studio-keycap inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11.5px] text-[#f5f5f7] cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" /> Local File
           </button>
         </div>
       </div>
 
-      <nav aria-label="Audio Engineering workspaces" className="studio-panel sticky top-0 z-30 rounded-md border border-[#39424f] bg-[#111720]/95 p-2 shadow-xl backdrop-blur">
+      <nav aria-label="Audio Engineering workspaces" className="studio-panel sticky top-0 z-30 rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 shadow-xl backdrop-blur">
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Choose an audio workflow">
           {([
             ["session", "Session", Layers, "Tracks, arrangement and project overview"],
@@ -2533,12 +2533,12 @@ export function AudioStudioClient({
                 if (id === "mastering") setRackTab("master");
                 if (id === "processing" && rackTab === "master") setRackTab("eq");
               }}
-              className={`inline-flex min-h-9 items-center gap-2 rounded px-3 text-[11px] font-semibold transition-colors ${activeWorkspace === id ? "bg-[#b83b44] text-white shadow" : "text-[#aeb8c8] hover:bg-[#222c39] hover:text-white"}`}>
+              className={`inline-flex min-h-9 items-center gap-2 rounded px-3 text-[11px] font-semibold transition-colors ${activeWorkspace === id ? "bg-[#d11a2a] text-white shadow" : "text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"}`}>
               <Icon className="h-3.5 w-3.5" />{label}
             </button>
           ))}
         </div>
-        <p className="px-2 pt-2 text-[10px] text-[#8794a7]" aria-live="polite">
+        <p className="px-2 pt-2 text-[10px] text-[#a1a1aa]" aria-live="polite">
           {({
             session: "Session · Manage your project, tracks and arrangement.",
             recording: "Recording · Capture new takes and monitor incoming audio.",
@@ -2554,20 +2554,20 @@ export function AudioStudioClient({
 
       <div data-audio-workspaces="session editing" className={activeWorkspace === "session" || activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
       {/* MULTITRACK ARRANGE WORKSTATION */}
-      <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
-        <div className="flex items-center justify-between border-b border-[#2a313f] bg-[#1c212a] px-3.5 py-2">
-          <div className="flex items-center gap-2 text-[12px] font-medium text-[#cbd5e1]">
-            <Layers className="h-3.5 w-3.5 text-[#d46a70]" />
+      <div className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
+        <div className="flex items-center justify-between border-b border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3.5 py-2">
+          <div className="flex items-center gap-2 text-[12px] font-medium text-[#f5f5f7]">
+            <Layers className="h-3.5 w-3.5 text-[#ff453a]" />
             Tracks ({tracks.length})
           </div>
-          <span className="truncate text-[11.5px] text-[#888888]">{status}</span>
+          <span className="truncate text-[11.5px] text-[#a1a1aa]">{status}</span>
         </div>
 
         {tracks.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
             <AudioLines className="h-7 w-7 text-[#4a4a4a]" />
-            <p className="text-[13px] font-medium text-[#d8d8d8]">No audio tracks loaded in workstation</p>
-            <p className="max-w-md text-[12px] text-[#7a7a7a]">
+            <p className="text-[13px] font-medium text-[#f5f5f7]">No audio tracks loaded in workstation</p>
+            <p className="max-w-md text-[12px] text-[#71717a]">
               Add any audio or video stem from your project above, import a local WAV/MP3/FLAC file,
               or click Record Mic to capture live vocals directly into the multitrack console.
             </p>
@@ -2581,21 +2581,21 @@ export function AudioStudioClient({
                   key={track.id}
                   onClick={() => setActiveTrackId(track.id)}
                   className={`grid grid-cols-1 gap-3 p-3 transition-colors lg:grid-cols-[310px_1fr] ${
-                    isSelected ? "border-l-2 border-[#c4474f] bg-[#292329]" : "border-l-2 border-transparent bg-[rgba(24,24,30,0.58)] hover:bg-[#1d222b]"
+                    isSelected ? "border-l-2 border-[#ff3746]/50 bg-[rgba(255,255,255,0.07)]" : "border-l-2 border-transparent bg-[rgba(24,24,30,0.58)] hover:bg-[rgba(255,255,255,0.07)]"
                   }`}
                 >
                   {/* Channel Strip Header */}
-                  <div className="space-y-2 border-r border-[#2a313f] pr-3">
+                  <div className="space-y-2 border-r border-white/[0.09] pr-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex items-center gap-2">
-                        <span className="font-mono text-[10.5px] text-[#6e6e6e]">
+                        <span className="font-mono text-[10.5px] text-[#71717a]">
                           T{String(idx + 1).padStart(2, "0")}
                         </span>
                         <span className="truncate text-[12.5px] font-medium text-white">
                           {track.name}
                         </span>
                         {track.frozen && (
-                          <span className="rounded border border-[#343434] bg-[#202020] px-1 text-[9.5px] text-[#bdbdbd]">
+                          <span className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-1 text-[9.5px] text-[#a1a1aa]">
                             FROZEN
                           </span>
                         )}
@@ -2603,7 +2603,7 @@ export function AudioStudioClient({
                       <select
                         value={track.group}
                         onChange={e => updateTrack(track.id, { group: e.target.value as TrackGroup })}
-                        className="h-6 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-[#c0c0c0]"
+                        className="h-6 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-[#a1a1aa]"
                       >
                         {(["Vocals", "Dialogue", "Music", "SFX", "Master"] as TrackGroup[]).map(g => (
                           <option key={g} value={g}>{g}</option>
@@ -2620,8 +2620,8 @@ export function AudioStudioClient({
                         }}
                         className={`h-6 rounded px-2 text-[10.5px] font-mono cursor-pointer ${
                           track.muted
-                            ? "bg-[#e5484d] text-white"
-                            : "border border-[#353e50] bg-[#252b38] text-[#a0a0a0]"
+                            ? "bg-[#d11a2a] text-white"
+                            : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"
                         }`}
                       >
                         M
@@ -2634,8 +2634,8 @@ export function AudioStudioClient({
                         }}
                         className={`h-6 rounded px-2 text-[10.5px] font-mono cursor-pointer ${
                           track.solo
-                            ? "bg-[#b83b44] text-white hover:bg-[#ca4a53] font-semibold"
-                            : "border border-[#353e50] bg-[#252b38] text-[#a0a0a0]"
+                            ? "bg-[#d11a2a] text-white hover:bg-[#d11a2a] font-semibold"
+                            : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"
                         }`}
                       >
                         S
@@ -2646,7 +2646,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           updateTrack(track.id, { mono: !track.mono });
                         }}
-                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-2 font-mono text-[10px] text-[#c8c8c8] cursor-pointer"
+                        className="h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 font-mono text-[10px] text-[#a1a1aa] cursor-pointer"
                       >
                         {track.mono ? "MONO" : "STEREO"}
                       </button>
@@ -2656,7 +2656,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           handleDuplicateTrack(track);
                         }}
-                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        className="h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[#a1a1aa] hover:text-white cursor-pointer"
                         title="Duplicate track"
                       >
                         <Copy className="h-3 w-3" />
@@ -2667,7 +2667,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           void handleFreezeTrack(track);
                         }}
-                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        className="h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[#a1a1aa] hover:text-white cursor-pointer"
                         title="Freeze / Render DSP onto track"
                       >
                         <Snowflake className="h-3 w-3" />
@@ -2678,7 +2678,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           void handleExportWav(track);
                         }}
-                        className="h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#a0a0a0] hover:text-white cursor-pointer"
+                        className="h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[#a1a1aa] hover:text-white cursor-pointer"
                         title="Export individual track WAV"
                       >
                         <Download className="h-3 w-3" />
@@ -2689,24 +2689,24 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           setTracks(prev => prev.filter(t => t.id !== track.id));
                         }}
-                        className="ml-auto h-6 rounded border border-[#353e50] bg-[#252b38] px-1.5 text-[#888] hover:text-[#e5484d] cursor-pointer"
+                        className="ml-auto h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[#888] hover:text-[#ff453a] cursor-pointer"
                         title="Delete track"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
 
-                    <div className="space-y-2 rounded border border-[#2c3442] bg-[#11151b] px-2.5 py-2">
+                    <div className="space-y-2 rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 py-2">
                       {(() => {
                         const levels = trackLevels[track.id] ?? { left: 0, right: 0, leftRms: 0, rightRms: 0, leftHold: 0, rightHold: 0 };
                         const peak = Math.max(levels.left, levels.right);
                         const peakDb = peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : "-∞";
-                        const meterColor = (value: number) => value >= 0.98 ? "bg-[#e5484d]" : value >= 0.72 ? "bg-[#d4a44c]" : "bg-[#7eaa98]";
+                        const meterColor = (value: number) => value >= 0.98 ? "bg-[#d11a2a]" : value >= 0.72 ? "bg-[#ffd60a]" : "bg-[#7eaa98]";
                         return (
                           <>
-                            <div className="flex items-center justify-between font-mono text-[9.5px] text-[#8791a1]">
+                            <div className="flex items-center justify-between font-mono text-[9.5px] text-[#a1a1aa]">
                               <span>POST-FADER STEREO PEAK</span>
-                              <span className={`tabular-nums ${peak >= 0.98 ? "text-[#ef6b70]" : "text-[#d4dbe5]"}`}>{peakDb} dBFS</span>
+                              <span className={`tabular-nums ${peak >= 0.98 ? "text-[#ff453a]" : "text-[#f5f5f7]"}`}>{peakDb} dBFS</span>
                             </div>
                             {(["L", "R"] as const).map(channel => {
                               const value = channel === "L" ? levels.left : levels.right;
@@ -2714,13 +2714,13 @@ export function AudioStudioClient({
                               const hold = channel === "L" ? levels.leftHold : levels.rightHold;
                               return (
                                 <div key={channel} className="flex items-center gap-2">
-                                  <span className="w-3 font-mono text-[9px] text-[#8791a1]">{channel}</span>
-                                  <div className="relative h-2 flex-1 overflow-hidden rounded-sm bg-[#080b0f]">
+                                  <span className="w-3 font-mono text-[9px] text-[#a1a1aa]">{channel}</span>
+                                  <div className="relative h-2 flex-1 overflow-hidden rounded-sm bg-[rgba(8,8,12,0.68)]">
                                     <div className="absolute inset-y-0 left-0 bg-[#6f9e85]/45" style={{ width: `${Math.min(100, rms * 100)}%` }} />
                                     <div className={`absolute inset-y-0 left-0 ${meterColor(value)} opacity-75`} style={{ width: `${Math.min(100, value * 100)}%` }} />
-                                    <div className="absolute inset-y-0 w-px bg-[#f0e4bb]" style={{ left: `${Math.min(100, hold * 100)}%` }} />
+                                    <div className="absolute inset-y-0 w-px bg-[#ffd60a]" style={{ left: `${Math.min(100, hold * 100)}%` }} />
                                   </div>
-                                  <span className="w-12 text-right font-mono text-[9px] tabular-nums text-[#aeb7c5]">{value > 0 ? (20 * Math.log10(value)).toFixed(1) : "-∞"}</span>
+                                  <span className="w-12 text-right font-mono text-[9px] tabular-nums text-[#a1a1aa]">{value > 0 ? (20 * Math.log10(value)).toFixed(1) : "-∞"}</span>
                                 </div>
                               );
                             })}
@@ -2731,9 +2731,9 @@ export function AudioStudioClient({
 
                     <div className="grid grid-cols-2 gap-2.5 pt-0.5">
                       <label className="space-y-1">
-                        <div className="flex justify-between text-[10px] text-[#8a8a8a]">
+                        <div className="flex justify-between text-[10px] text-[#a1a1aa]">
                           <span>Gain</span>
-                          <span className="font-mono text-[#e0e0e0]">{track.volume > 0 ? `${(20 * Math.log10(track.volume)).toFixed(1)} dB` : "-∞ dB"}</span>
+                          <span className="font-mono text-[#f5f5f7]">{track.volume > 0 ? `${(20 * Math.log10(track.volume)).toFixed(1)} dB` : "-∞ dB"}</span>
                         </div>
                         <input
                           type="range"
@@ -2745,9 +2745,9 @@ export function AudioStudioClient({
                         />
                       </label>
                       <label className="space-y-1">
-                        <div className="flex justify-between text-[10px] text-[#8a8a8a]">
+                        <div className="flex justify-between text-[10px] text-[#a1a1aa]">
                           <span>Pan L/R</span>
-                          <span className="font-mono text-[#e0e0e0]">
+                          <span className="font-mono text-[#f5f5f7]">
                             {track.pan === 0 ? "C" : track.pan < 0 ? `L${Math.round(Math.abs(track.pan) * 100)}` : `R${Math.round(track.pan * 100)}`}
                           </span>
                         </div>
@@ -2819,10 +2819,10 @@ export function AudioStudioClient({
                           seekToPlayhead(totalDuration);
                         }
                       }}
-                      className="studio-well relative h-16 w-full touch-none cursor-ew-resize overflow-hidden rounded border border-[#2c3442] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
+                      className="studio-well relative h-16 w-full touch-none cursor-ew-resize overflow-hidden rounded border border-white/[0.09] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
                     >
                       {/* Center Zero-Crossing Hairline */}
-                      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#252525]" />
+                      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[rgba(255,255,255,0.07)]" />
                       {/* Continuous Waveform Bars */}
                       <div className="flex h-full items-center gap-px">
                         {track.peaks.map((pk, i) => (
@@ -2843,13 +2843,13 @@ export function AudioStudioClient({
                       {/* Playhead */}
                       {totalDuration > 0 && (
                         <div
-                          className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#e5484d]"
+                          className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#d11a2a]"
                           style={{ left: `${Math.min(100, (playhead / totalDuration) * 100)}%` }}
                         />
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-[10.5px] text-[#8a8a8a]">
+                    <div className="flex flex-wrap items-center gap-4 text-[10.5px] text-[#a1a1aa]">
                       <label className="flex items-center gap-1.5">
                         <span>In</span>
                         <input
@@ -2859,7 +2859,7 @@ export function AudioStudioClient({
                           step={0.1}
                           value={Number(track.trimStart.toFixed(2))}
                           onChange={e => updateTrack(track.id, { trimStart: Math.max(0, Number(e.target.value)) })}
-                          className="h-6 w-16 rounded border border-[#2f3747] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-16 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#f5f5f7]"
                         />
                       </label>
                       <label className="flex items-center gap-1.5">
@@ -2875,7 +2875,7 @@ export function AudioStudioClient({
                               trimEnd: Math.min(track.buffer.duration, Number(e.target.value))
                             })
                           }
-                          className="h-6 w-16 rounded border border-[#2f3747] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-16 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#f5f5f7]"
                         />
                       </label>
                       <label className="flex items-center gap-1.5">
@@ -2886,7 +2886,7 @@ export function AudioStudioClient({
                           step={0.05}
                           value={Number(track.offset.toFixed(2))}
                           onChange={e => updateTrack(track.id, { offset: Math.max(0, Number(e.target.value)) })}
-                          className="h-6 w-16 rounded border border-[#2f3747] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-16 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#f5f5f7]"
                         />
                       </label>
                       <label className="flex items-center gap-1.5">
@@ -2900,7 +2900,7 @@ export function AudioStudioClient({
                           onChange={e =>
                             updateTrack(track.id, { crossfadeSec: Math.max(0, Math.min(3, Number(e.target.value))) })
                           }
-                          className="h-6 w-14 rounded border border-[#2f3747] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#e0e0e0]"
+                          className="h-6 w-14 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 font-mono text-[#f5f5f7]"
                         />
                       </label>
                     </div>
@@ -2915,36 +2915,36 @@ export function AudioStudioClient({
 
       </div>
       <div data-audio-workspaces="editing" className={activeWorkspace === "editing" ? "space-y-4" : "hidden"}>
-      <section className="studio-panel overflow-hidden rounded-md border border-[#39424f]">
-        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-3">
-          <div><div className="text-[13px] font-semibold text-white">Production Workstation</div><div className="text-[10px] text-[#8490a2]">Arrangement · Vocal Comping · Clip Envelopes · Reference · Inserts · Stem Delivery</div></div>
-          <div className="flex flex-wrap items-center gap-2"><input aria-label="Marker name" value={markerName} onChange={e=>setMarkerName(e.target.value)} className="h-8 w-28 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white"/><button type="button" onClick={()=>setArrangementMarkers(v=>[...v,{id:crypto.randomUUID(),name:markerName.trim()||"Marker",time:playhead}].sort((a,b)=>a.time-b.time))} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">+ Add Marker</button></div>
+      <section className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.13] px-4 py-3">
+          <div><div className="text-[13px] font-semibold text-white">Production Workstation</div><div className="text-[10px] text-[#a1a1aa]">Arrangement · Vocal Comping · Clip Envelopes · Reference · Inserts · Stem Delivery</div></div>
+          <div className="flex flex-wrap items-center gap-2"><input aria-label="Marker name" value={markerName} onChange={e=>setMarkerName(e.target.value)} className="h-8 w-28 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white"/><button type="button" onClick={()=>setArrangementMarkers(v=>[...v,{id:crypto.randomUUID(),name:markerName.trim()||"Marker",time:playhead}].sort((a,b)=>a.time-b.time))} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">+ Add Marker</button></div>
         </div>
         <div className="grid gap-3 p-3 xl:grid-cols-2">
-          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Arrangement Markers</strong><span className="text-[10px] text-[#8794a7]">{arrangementMarkers.length} MARKERS</span></div>
-            {arrangementMarkers.length===0?<p className="text-[11px] text-[#7f8998]">Add named Intro, Verse, Chorus, Bridge and Outro locations.</p>:<div className="flex flex-wrap gap-1.5">{arrangementMarkers.map(m=><div key={m.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#151b24] px-2 py-1"><button type="button" onClick={()=>seekToPlayhead(m.time)} className="text-[10px] text-[#dce4ef]">{m.name} · {formatDuration(m.time)}</button><button type="button" onClick={()=>setArrangementMarkers(v=>v.filter(x=>x.id!==m.id))} className="text-[#a1a1aa]">×</button></div>)}</div>}
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Arrangement Markers</strong><span className="text-[10px] text-[#a1a1aa]">{arrangementMarkers.length} MARKERS</span></div>
+            {arrangementMarkers.length===0?<p className="text-[11px] text-[#a1a1aa]">Add named Intro, Verse, Chorus, Bridge and Outro locations.</p>:<div className="flex flex-wrap gap-1.5">{arrangementMarkers.map(m=><div key={m.id} className="flex items-center gap-1 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 py-1"><button type="button" onClick={()=>seekToPlayhead(m.time)} className="text-[10px] text-[#f5f5f7]">{m.name} · {formatDuration(m.time)}</button><button type="button" onClick={()=>setArrangementMarkers(v=>v.filter(x=>x.id!==m.id))} className="text-[#a1a1aa]">×</button></div>)}</div>}
           </div>
-          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Vocal Take Comping</strong><span className="text-[10px] text-[#8794a7]">REGION ASSEMBLY</span></div>
-            <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#8e99aa]">In · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compIn} onChange={e=>setCompIn(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-white"/></label><label className="text-[10px] text-[#8e99aa]">Out · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compOut} onChange={e=>setCompOut(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-white"/></label></div>
-            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack||compOut<=compIn||compOut>(activeTrack?.buffer.duration??0)} onClick={()=>{if(!activeTrack)return;const ctx=getAudioContext();const target=tracks.find(t=>t.id===compTrackId);const duration=Math.max(activeTrack.buffer.duration,target?.buffer.duration??0);const merged=ctx.createBuffer(Math.max(activeTrack.buffer.numberOfChannels,target?.buffer.numberOfChannels??1),Math.ceil(duration*activeTrack.buffer.sampleRate),activeTrack.buffer.sampleRate);for(let ch=0;ch<merged.numberOfChannels;ch++){const out=merged.getChannelData(ch);if(target){const old=target.buffer.getChannelData(Math.min(ch,target.buffer.numberOfChannels-1));out.set(old.subarray(0,Math.min(old.length,out.length)));}const input=activeTrack.buffer.getChannelData(Math.min(ch,activeTrack.buffer.numberOfChannels-1));const from=Math.floor(compIn*activeTrack.buffer.sampleRate);const to=Math.min(input.length,Math.floor(compOut*activeTrack.buffer.sampleRate));out.set(input.subarray(from,to),from);}if(target){updateTrack(target.id,{buffer:merged,originalBuffer:merged,trimStart:0,trimEnd:merged.duration,peaks:computePeaks(merged)});}else{const id=crypto.randomUUID();const comp:DawTrack={...activeTrack,id,name:"Vocal Comp",assetId:undefined,buffer:merged,originalBuffer:merged,group:"Vocals",volume:1,pan:0,mono:merged.numberOfChannels===1,muted:false,solo:false,frozen:false,trimStart:0,trimEnd:merged.duration,offset:activeTrack.offset,crossfadeSec:0,clipGainDb:0,fadeInSec:0,fadeOutSec:0,peaks:computePeaks(merged)};setTracks(v=>[...v,comp]);setCompTrackId(id);setActiveTrackId(id);}setStatus("Captured selected take region into Vocal Comp.");}} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] text-white disabled:opacity-40">Capture Region to Comp</button><button type="button" disabled={!activeTrack} onClick={()=>{setCompIn(activeTrack?.trimStart??0);setCompOut(activeTrack?.trimEnd??0);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Use Clip Range</button></div><p className="text-[10px] text-[#7e8999]">Choose a take and region, then capture. Further captures replace only that time range in the same comp.</p>
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Vocal Take Comping</strong><span className="text-[10px] text-[#a1a1aa]">REGION ASSEMBLY</span></div>
+            <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#a1a1aa]">In · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compIn} onChange={e=>setCompIn(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-white"/></label><label className="text-[10px] text-[#a1a1aa]">Out · seconds<input type="number" min={0} max={activeTrack?.buffer.duration??0} step={0.01} value={compOut} onChange={e=>setCompOut(Math.max(0,Number(e.target.value)||0))} className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-white"/></label></div>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack||compOut<=compIn||compOut>(activeTrack?.buffer.duration??0)} onClick={()=>{if(!activeTrack)return;const ctx=getAudioContext();const target=tracks.find(t=>t.id===compTrackId);const duration=Math.max(activeTrack.buffer.duration,target?.buffer.duration??0);const merged=ctx.createBuffer(Math.max(activeTrack.buffer.numberOfChannels,target?.buffer.numberOfChannels??1),Math.ceil(duration*activeTrack.buffer.sampleRate),activeTrack.buffer.sampleRate);for(let ch=0;ch<merged.numberOfChannels;ch++){const out=merged.getChannelData(ch);if(target){const old=target.buffer.getChannelData(Math.min(ch,target.buffer.numberOfChannels-1));out.set(old.subarray(0,Math.min(old.length,out.length)));}const input=activeTrack.buffer.getChannelData(Math.min(ch,activeTrack.buffer.numberOfChannels-1));const from=Math.floor(compIn*activeTrack.buffer.sampleRate);const to=Math.min(input.length,Math.floor(compOut*activeTrack.buffer.sampleRate));out.set(input.subarray(from,to),from);}if(target){updateTrack(target.id,{buffer:merged,originalBuffer:merged,trimStart:0,trimEnd:merged.duration,peaks:computePeaks(merged)});}else{const id=crypto.randomUUID();const comp:DawTrack={...activeTrack,id,name:"Vocal Comp",assetId:undefined,buffer:merged,originalBuffer:merged,group:"Vocals",volume:1,pan:0,mono:merged.numberOfChannels===1,muted:false,solo:false,frozen:false,trimStart:0,trimEnd:merged.duration,offset:activeTrack.offset,crossfadeSec:0,clipGainDb:0,fadeInSec:0,fadeOutSec:0,peaks:computePeaks(merged)};setTracks(v=>[...v,comp]);setCompTrackId(id);setActiveTrackId(id);}setStatus("Captured selected take region into Vocal Comp.");}} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white disabled:opacity-40">Capture Region to Comp</button><button type="button" disabled={!activeTrack} onClick={()=>{setCompIn(activeTrack?.trimStart??0);setCompOut(activeTrack?.trimEnd??0);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Use Clip Range</button></div><p className="text-[10px] text-[#a1a1aa]">Choose a take and region, then capture. Further captures replace only that time range in the same comp.</p>
           </div>
-          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Clip Gain & Fade Editor</strong><span className="text-[10px] text-[#8794a7]">{activeTrack?.name??"NO CLIP"}</span></div>
-            {activeTrack?<><label className="block text-[10px] text-[#8e99aa]">Clip Gain · {activeTrack.clipGainDb.toFixed(1)} dB<input type="range" min={-24} max={12} step={0.1} value={activeTrack.clipGainDb} onChange={e=>updateTrack(activeTrack.id,{clipGainDb:Number(e.target.value)})} className="studio-slider w-full"/></label><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#8e99aa]">Fade In · {activeTrack.fadeInSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeInSec} onChange={e=>updateTrack(activeTrack.id,{fadeInSec:Number(e.target.value)})} className="studio-slider w-full"/></label><label className="text-[10px] text-[#8e99aa]">Fade Out · {activeTrack.fadeOutSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeOutSec} onChange={e=>updateTrack(activeTrack.id,{fadeOutSec:Number(e.target.value)})} className="studio-slider w-full"/></label></div></>:<p className="text-[11px] text-[#7f8998]">Select a track to edit clip envelope.</p>}
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Clip Gain & Fade Editor</strong><span className="text-[10px] text-[#a1a1aa]">{activeTrack?.name??"NO CLIP"}</span></div>
+            {activeTrack?<><label className="block text-[10px] text-[#a1a1aa]">Clip Gain · {activeTrack.clipGainDb.toFixed(1)} dB<input type="range" min={-24} max={12} step={0.1} value={activeTrack.clipGainDb} onChange={e=>updateTrack(activeTrack.id,{clipGainDb:Number(e.target.value)})} className="studio-slider w-full"/></label><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-[#a1a1aa]">Fade In · {activeTrack.fadeInSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeInSec} onChange={e=>updateTrack(activeTrack.id,{fadeInSec:Number(e.target.value)})} className="studio-slider w-full"/></label><label className="text-[10px] text-[#a1a1aa]">Fade Out · {activeTrack.fadeOutSec.toFixed(2)} s<input type="range" min={0} max={Math.min(10,(activeTrack.trimEnd-activeTrack.trimStart)/2)} step={0.01} value={activeTrack.fadeOutSec} onChange={e=>updateTrack(activeTrack.id,{fadeOutSec:Number(e.target.value)})} className="studio-slider w-full"/></label></div></>:<p className="text-[11px] text-[#a1a1aa]">Select a track to edit clip envelope.</p>}
           </div>
-          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Reference Mix A/B</strong><span className="text-[10px] text-[#8794a7]">SOLO / RESTORE</span></div>
-            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack} onClick={()=>{setReferenceTrackId(activeTrack?.id??null);setReferenceCompare(false);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Set Active as Reference</button><button type="button" disabled={!referenceTrackId||!tracks.some(t=>t.id===referenceTrackId)} onClick={()=>{if(!referenceCompare){referenceSoloSnapshotRef.current=Object.fromEntries(tracks.map(t=>[t.id,t.solo]));setTracks(v=>v.map(t=>({...t,solo:t.id===referenceTrackId})));setReferenceCompare(true);}else{const saved=referenceSoloSnapshotRef.current??{};setTracks(v=>v.map(t=>({...t,solo:!!saved[t.id]})));referenceSoloSnapshotRef.current=null;setReferenceCompare(false);}}} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] text-white">{referenceCompare?"Restore Mix":"A/B Reference"}</button></div><p className="text-[10px] text-[#7e8999]">Reference: {tracks.find(t=>t.id===referenceTrackId)?.name??"Not assigned"}. A/B solo restores your previous solo states.</p>
+          <div className="studio-card space-y-2 rounded-md p-3"><div className="flex justify-between"><strong className="text-[12px] text-white">Reference Mix A/B</strong><span className="text-[10px] text-[#a1a1aa]">SOLO / RESTORE</span></div>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack} onClick={()=>{setReferenceTrackId(activeTrack?.id??null);setReferenceCompare(false);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Set Active as Reference</button><button type="button" disabled={!referenceTrackId||!tracks.some(t=>t.id===referenceTrackId)} onClick={()=>{if(!referenceCompare){referenceSoloSnapshotRef.current=Object.fromEntries(tracks.map(t=>[t.id,t.solo]));setTracks(v=>v.map(t=>({...t,solo:t.id===referenceTrackId})));setReferenceCompare(true);}else{const saved=referenceSoloSnapshotRef.current??{};setTracks(v=>v.map(t=>({...t,solo:!!saved[t.id]})));referenceSoloSnapshotRef.current=null;setReferenceCompare(false);}}} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white">{referenceCompare?"Restore Mix":"A/B Reference"}</button></div><p className="text-[10px] text-[#a1a1aa]">Reference: {tracks.find(t=>t.id===referenceTrackId)?.name??"Not assigned"}. A/B solo restores your previous solo states.</p>
           </div>
-          <div className="studio-card space-y-2 rounded-md p-3 xl:col-span-2"><div className="flex flex-wrap justify-between"><strong className="text-[12px] text-white">Per-Track Insert Chain & Batch Stem Export</strong><span className="text-[10px] text-[#8794a7]">ORDERED FX · WAV STEMS</span></div>
-            {activeTrack&&<div className="space-y-2 rounded border border-[#303a49] bg-[#111720] p-2"><div className="text-[10px] text-[#cbd5e1]">{activeTrack.name} · INSERTS</div><div className="flex flex-wrap gap-1.5">{(channelFxRacks[activeTrack.id]??DEFAULT_FX_RACK.map(x=>({...x}))).map((slot,idx,slots)=><div key={slot.id} className="flex items-center gap-1 rounded border border-[#354052] bg-[#1a222e] px-2 py-1"><label className="flex items-center gap-1 text-[10px] text-white"><input type="checkbox" checked={slot.enabled} onChange={e=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?{...x,enabled:e.target.checked}:x)}))} className="accent-[#ca4a53]"/>{slot.label}</label><button type="button" disabled={idx===0} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx-1]:i===idx-1?slots[idx]:x)}))} className="text-[#9aa6b8] disabled:opacity-30">↑</button><button type="button" disabled={idx===slots.length-1} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx+1]:i===idx+1?slots[idx]:x)}))} className="text-[#9aa6b8] disabled:opacity-30">↓</button></div>)}</div></div>}
-            <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] text-[#8995a6]">Stems:</span>{tracks.map(t=><label key={t.id} className="flex items-center gap-1 rounded border border-[#303a49] px-2 py-1 text-[10px] text-[#cbd5e1]"><input type="checkbox" checked={batchExportIds.includes(t.id)} onChange={e=>setBatchExportIds(v=>e.target.checked?[...v,t.id]:v.filter(id=>id!==t.id))} className="accent-[#ca4a53]"/>{t.name}</label>)}<button type="button" onClick={()=>setBatchExportIds(tracks.map(t=>t.id))} className="text-[10px] text-[#cbd5e1] underline">Select all</button><button type="button" onClick={()=>setBatchExportIds([])} className="text-[10px] text-[#cbd5e1] underline">Clear</button><button type="button" disabled={!batchExportIds.length||batchExporting} onClick={async()=>{setBatchExporting(true);let count=0;try{for(const id of batchExportIds){const track=tracks.find(t=>t.id===id);if(!track)continue;const result=await renderOfflineWav(track);const url=URL.createObjectURL(result.blob);const a=document.createElement("a");a.href=url;a.download=result.filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),15000);count++;await new Promise(resolve=>window.setTimeout(resolve,350));}setStatus("Batch export complete: "+count+" stem files.");}catch(err){setStatus("Batch export stopped after "+count+" files: "+(err instanceof Error?err.message:"Render error"));}finally{setBatchExporting(false);}}} className="h-8 rounded bg-[#b83b44] px-3 text-[11px] text-white disabled:opacity-40">{batchExporting?"Rendering…":"Export "+batchExportIds.length+" Selected Stems"}</button></div>
+          <div className="studio-card space-y-2 rounded-md p-3 xl:col-span-2"><div className="flex flex-wrap justify-between"><strong className="text-[12px] text-white">Per-Track Insert Chain & Batch Stem Export</strong><span className="text-[10px] text-[#a1a1aa]">ORDERED FX · WAV STEMS</span></div>
+            {activeTrack&&<div className="space-y-2 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2"><div className="text-[10px] text-[#f5f5f7]">{activeTrack.name} · INSERTS</div><div className="flex flex-wrap gap-1.5">{(channelFxRacks[activeTrack.id]??DEFAULT_FX_RACK.map(x=>({...x}))).map((slot,idx,slots)=><div key={slot.id} className="flex items-center gap-1 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1"><label className="flex items-center gap-1 text-[10px] text-white"><input type="checkbox" checked={slot.enabled} onChange={e=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?{...x,enabled:e.target.checked}:x)}))} className="accent-[#ca4a53]"/>{slot.label}</label><button type="button" disabled={idx===0} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx-1]:i===idx-1?slots[idx]:x)}))} className="text-[#a1a1aa] disabled:opacity-30">↑</button><button type="button" disabled={idx===slots.length-1} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx+1]:i===idx+1?slots[idx]:x)}))} className="text-[#a1a1aa] disabled:opacity-30">↓</button></div>)}</div></div>}
+            <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] text-[#a1a1aa]">Stems:</span>{tracks.map(t=><label key={t.id} className="flex items-center gap-1 rounded border border-white/[0.13] px-2 py-1 text-[10px] text-[#f5f5f7]"><input type="checkbox" checked={batchExportIds.includes(t.id)} onChange={e=>setBatchExportIds(v=>e.target.checked?[...v,t.id]:v.filter(id=>id!==t.id))} className="accent-[#ca4a53]"/>{t.name}</label>)}<button type="button" onClick={()=>setBatchExportIds(tracks.map(t=>t.id))} className="text-[10px] text-[#f5f5f7] underline">Select all</button><button type="button" onClick={()=>setBatchExportIds([])} className="text-[10px] text-[#f5f5f7] underline">Clear</button><button type="button" disabled={!batchExportIds.length||batchExporting} onClick={async()=>{setBatchExporting(true);let count=0;try{for(const id of batchExportIds){const track=tracks.find(t=>t.id===id);if(!track)continue;const result=await renderOfflineWav(track);const url=URL.createObjectURL(result.blob);const a=document.createElement("a");a.href=url;a.download=result.filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),15000);count++;await new Promise(resolve=>window.setTimeout(resolve,350));}setStatus("Batch export complete: "+count+" stem files.");}catch(err){setStatus("Batch export stopped after "+count+" files: "+(err instanceof Error?err.message:"Render error"));}finally{setBatchExporting(false);}}} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white disabled:opacity-40">{batchExporting?"Rendering…":"Export "+batchExportIds.length+" Selected Stems"}</button></div>
           </div>
         </div>
       </section>
       </div>
       <div data-audio-workspaces="processing mastering" className={activeWorkspace === "processing" || activeWorkspace === "mastering" ? "space-y-4" : "hidden"}>
       {/* PRO DSP CONSOLE RACK TABS */}
-      <div className="studio-panel overflow-hidden rounded-md border border-[#2e3645]">
-        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-[#2a313f] px-3 py-2">
+      <div className="studio-panel overflow-hidden rounded-md border border-white/[0.13]">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] px-3 py-2">
           <div className="flex flex-wrap items-center gap-1">
             {(
               [
@@ -2961,8 +2961,8 @@ export function AudioStudioClient({
                 onClick={() => setRackTab(id)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] font-medium cursor-pointer ${
                   rackTab === id
-                    ? "bg-[#b83b44] text-white hover:bg-[#ca4a53]"
-                    : "text-[#a0a0a0] hover:bg-[#1f1f1f] hover:text-white"
+                    ? "bg-[#d11a2a] text-white hover:bg-[#d11a2a]"
+                    : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" /> {label}
@@ -2977,12 +2977,12 @@ export function AudioStudioClient({
               placeholder="Save preset name…"
               value={presetNameInput}
               onChange={e => setPresetNameInput(e.target.value)}
-              className="h-7 w-36 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white"
+              className="h-7 w-36 rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white"
             />
             <button
               type="button"
               onClick={handleSaveCustomPreset}
-              className="studio-keycap inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] text-[#e0e0e0] cursor-pointer"
+              className="studio-keycap inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] text-[#f5f5f7] cursor-pointer"
             >
               <Save className="h-3 w-3" /> Save Preset
             </button>
@@ -2993,13 +2993,13 @@ export function AudioStudioClient({
           {/* TAB 1: 7-BAND PARAMETRIC EQ + REAL-TIME SPECTRUM RTA */}
           {rackTab === "eq" && (
             <div className="space-y-4">
-              <section className="studio-card space-y-3 rounded-md border border-[#2c4b61] bg-[#0c1824] p-3.5" aria-label="Dynamic EQ Matrix">
+              <section className="studio-card space-y-3 rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3.5" aria-label="Dynamic EQ Matrix">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Dynamic EQ Matrix</h3>
-                    <p className="mt-1 text-[9px] text-[#8ba9c0]">Frequency-selective envelope detection · applied during WAV render</p>
+                    <h3 className="text-[12px] font-semibold text-[#f5f5f7]">DRIX Dynamic EQ Matrix</h3>
+                    <p className="mt-1 text-[9px] text-[#a1a1aa]">Frequency-selective envelope detection · applied during WAV render</p>
                   </div>
-                  <label className="flex items-center gap-2 text-[10px] text-[#cbd5e1]">
+                  <label className="flex items-center gap-2 text-[10px] text-[#f5f5f7]">
                     <input type="checkbox" checked={dynamicEq.enabled} onChange={event => setDynamicEq(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#ca4a53]"/>
                     Dynamic processing
                   </label>
@@ -3011,26 +3011,26 @@ export function AudioStudioClient({
                     ["Attack", "attackMs", 0.1, 200, 0.5, "ms"],
                     ["Release", "releaseMs", 5, 1000, 5, "ms"]
                   ] as const).map(([label, key, min, max, step, unit]) => (
-                    <label key={key} className="space-y-1 text-[9px] text-[#91a5b8]">
+                    <label key={key} className="space-y-1 text-[9px] text-[#a1a1aa]">
                       <span className="flex justify-between gap-2"><span>{label}</span><strong className="font-mono text-white">{dynamicEq[key]} {unit}</strong></span>
                       <input type="range" min={min} max={max} step={step} value={dynamicEq[key]} onChange={event => setDynamicEq(value => ({ ...value, [key]: Number(event.target.value) }))} className="studio-slider w-full" disabled={!dynamicEq.enabled}/>
                     </label>
                   ))}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[9px] text-[#8ba9c0]">
+                <div className="flex flex-wrap items-center gap-2 text-[9px] text-[#a1a1aa]">
                   <span className="font-semibold tracking-wider">LIVE SPECTRAL PEAK CANDIDATES</span>
-                  {spectrumPeaks.length ? spectrumPeaks.map(freq => <span key={freq} className="rounded border border-[#36546b] bg-[#142638] px-2 py-1 font-mono text-[#bdeaff]">{freq >= 1000 ? (freq / 1000).toFixed(2) + " kHz" : freq + " Hz"}</span>) : <span>Play audio to detect prominent local peaks.</span>}
+                  {spectrumPeaks.length ? spectrumPeaks.map(freq => <span key={freq} className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1 font-mono text-[#f5f5f7]">{freq >= 1000 ? (freq / 1000).toFixed(2) + " kHz" : freq + " Hz"}</span>) : <span>Play audio to detect prominent local peaks.</span>}
                 </div>
-                <p className="text-[9px] text-[#718da3]">Peak candidates are spectrum peaks, not automatic proof of acoustic resonance. Dynamic EQ currently processes enabled bell bands in offline WAV rendering; live RTA remains active.</p>
+                <p className="text-[9px] text-[#a1a1aa]">Peak candidates are spectrum peaks, not automatic proof of acoustic resonance. Dynamic EQ currently processes enabled bell bands in offline WAV rendering; live RTA remains active.</p>
               </section>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => setEqBypass(v => !v)} className="h-7 rounded border border-[#343d4f] bg-[#171b22] px-2.5 text-[11px] text-white cursor-pointer">{eqBypass ? "EQ BYPASSED" : "EQ ACTIVE"}</button>
-                  <button type="button" onClick={() => setSoloEqBandId(null)} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-[#aeb5c1] cursor-pointer">Clear Solo</button>
-                  <button type="button" disabled={!eqHistory.length} onClick={() => { const previous = eqHistory[eqHistory.length - 1]; setEqFuture(next => [...next, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(previous); setEqHistory(next => next.slice(0, -1)); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Undo</button>
-                  <button type="button" disabled={!eqFuture.length} onClick={() => { const next = eqFuture[eqFuture.length - 1]; setEqHistory(history => [...history, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(next); setEqFuture(items => items.slice(0, -1)); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Redo</button>
-                  <button type="button" onClick={() => { if (!eqCompare) { setEqCompare(eqBands.map(b => ({ ...b }))); setEqCompareActive(false); } else { eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompareActive(false); setEqCompare(null); } }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white cursor-pointer">{eqCompare ? "Clear A/B" : "Capture A"}</button>
-                  {eqCompare && <button type="button" onClick={() => { const current = eqBands.map(b => ({ ...b })); eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompare(current); setEqCompareActive(v => !v); }} className="h-7 rounded border border-[#343d4f] px-2 text-[11px] text-white cursor-pointer">A/B · {eqCompareActive ? "A" : "B"}</button>}
+                  <button type="button" onClick={() => setEqBypass(v => !v)} className="h-7 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-white cursor-pointer">{eqBypass ? "EQ BYPASSED" : "EQ ACTIVE"}</button>
+                  <button type="button" onClick={() => setSoloEqBandId(null)} className="h-7 rounded border border-white/[0.13] px-2 text-[11px] text-[#a1a1aa] cursor-pointer">Clear Solo</button>
+                  <button type="button" disabled={!eqHistory.length} onClick={() => { const previous = eqHistory[eqHistory.length - 1]; setEqFuture(next => [...next, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(previous); setEqHistory(next => next.slice(0, -1)); }} className="h-7 rounded border border-white/[0.13] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Undo</button>
+                  <button type="button" disabled={!eqFuture.length} onClick={() => { const next = eqFuture[eqFuture.length - 1]; setEqHistory(history => [...history, eqBands.map(b => ({ ...b }))]); eqHistoryLockRef.current = true; setEqBands(next); setEqFuture(items => items.slice(0, -1)); }} className="h-7 rounded border border-white/[0.13] px-2 text-[11px] text-white disabled:opacity-30 cursor-pointer">Redo</button>
+                  <button type="button" onClick={() => { if (!eqCompare) { setEqCompare(eqBands.map(b => ({ ...b }))); setEqCompareActive(false); } else { eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompareActive(false); setEqCompare(null); } }} className="h-7 rounded border border-white/[0.13] px-2 text-[11px] text-white cursor-pointer">{eqCompare ? "Clear A/B" : "Capture A"}</button>
+                  {eqCompare && <button type="button" onClick={() => { const current = eqBands.map(b => ({ ...b })); eqHistoryLockRef.current = true; setEqBands(eqCompare.map(b => ({ ...b }))); setEqCompare(current); setEqCompareActive(v => !v); }} className="h-7 rounded border border-white/[0.13] px-2 text-[11px] text-white cursor-pointer">A/B · {eqCompareActive ? "A" : "B"}</button>}
                   {Object.entries(EQ_PRESETS).map(([key, preset]) => (
                     <button
                       key={key}
@@ -3041,8 +3041,8 @@ export function AudioStudioClient({
                       }}
                       className={`h-7 rounded px-2.5 text-[11.5px] cursor-pointer ${
                         activeEqPreset === key
-                          ? "bg-[#b83b44] font-medium text-white hover:bg-[#ca4a53]"
-                          : "border border-[#343d4f] bg-[#212732] text-[#b4b4b4] hover:border-[#444]"
+                          ? "bg-[#d11a2a] font-medium text-white hover:bg-[#d11a2a]"
+                          : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa] hover:border-[#444]"
                       }`}
                     >
                       {preset.label}
@@ -3059,7 +3059,7 @@ export function AudioStudioClient({
                         setDynamics({ ...cp.dynamics });
                         setStatus(`Loaded custom preset "${cp.name}"`);
                       }}
-                      className="h-7 rounded border border-[#3a3a3a] bg-[#2a3140] px-2.5 text-[11.5px] text-white cursor-pointer"
+                      className="h-7 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2.5 text-[11.5px] text-white cursor-pointer"
                     >
                       {cp.name}
                     </button>
@@ -3071,17 +3071,17 @@ export function AudioStudioClient({
                     setActiveEqPreset("flat");
                     setEqBands(DEFAULT_EQ_BANDS.map(b => ({ ...b })));
                   }}
-                  className="inline-flex items-center gap-1 text-[11.5px] text-[#8a8a8a] hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" /> Flatten EQ
                 </button>
               </div>
 
-              <div className="studio-well relative overflow-hidden rounded border border-[#2c3442] p-2">
+              <div className="studio-well relative overflow-hidden rounded border border-white/[0.09] p-2">
                 <canvas ref={rtaCanvasRef} width={960} height={250} className="h-[250px] w-full" />
-                <div className="absolute bottom-2 right-3 flex items-center gap-3 rounded bg-[#080808]/80 px-2 py-1 text-[9px] uppercase tracking-wider">
-                  <span className="flex items-center gap-1 text-[#7dbbd7]"><i className="h-2 w-2 border border-[#7dbbd7]" /> Input</span>
-                  <span className="flex items-center gap-1 text-[#d7dbe1]"><i className="h-2 w-2 bg-[#d7dbe1]" /> Output</span>
+                <div className="absolute bottom-2 right-3 flex items-center gap-3 rounded bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[9px] uppercase tracking-wider">
+                  <span className="flex items-center gap-1 text-[#a1a1aa]"><i className="h-2 w-2 border border-[#7dbbd7]" /> Input</span>
+                  <span className="flex items-center gap-1 text-[#f5f5f7]"><i className="h-2 w-2 bg-[#d7dbe1]" /> Output</span>
                 </div>
                 <svg
                   viewBox="0 0 960 250"
@@ -3213,16 +3213,16 @@ export function AudioStudioClient({
                 {eqBands.map((band, i) => (
                   <div
                     key={band.id}
-                    className={`group relative overflow-hidden rounded-[5px] border border-[#8c8d87] bg-[linear-gradient(112deg,#c6c4b9_0%,#858982_7%,#c4c2b6_14%,#6c7474_15%,#313a40_16%,#1a2228_82%,#080d11_100%)] p-3 shadow-[inset_0_1px_1px_#ffffffaa,inset_0_-2px_5px_#000d,0_10px_22px_#000c] transition-all duration-300 before:pointer-events-none before:absolute before:inset-0 before:bg-[repeating-linear-gradient(0deg,#ffffff08_0px,#ffffff08_1px,transparent_1px,transparent_3px)] before:opacity-40 ${
+                    className={`group relative overflow-hidden rounded-[5px] border border-white/[0.20] bg-[linear-gradient(112deg,#c6c4b9_0%,#858982_7%,#c4c2b6_14%,#6c7474_15%,#313a40_16%,#1a2228_82%,#080d11_100%)] p-3 shadow-[inset_0_1px_1px_#ffffffaa,inset_0_-2px_5px_#000d,0_10px_22px_#000c] transition-all duration-300 before:pointer-events-none before:absolute before:inset-0 before:bg-[repeating-linear-gradient(0deg,#ffffff08_0px,#ffffff08_1px,transparent_1px,transparent_3px)] before:opacity-40 ${
                       band.enabled ? "opacity-100 ring-1 ring-[#b68b50]/60" : "opacity-55"
                     }`}
                   >
-                    <div className="pointer-events-none absolute left-2 right-2 top-2 flex justify-between opacity-80"><span className="h-2 w-2 rounded-full border border-[#45494a] bg-[radial-gradient(circle_at_35%_30%,#f3f0df,#656b69_55%,#20272a)] shadow-[0_1px_2px_#000]"/><span className="h-2 w-2 rounded-full border border-[#45494a] bg-[radial-gradient(circle_at_35%_30%,#f3f0df,#656b69_55%,#20272a)] shadow-[0_1px_2px_#000]"/></div>
-                    <div className="mb-2 flex items-center justify-between border-b border-black/50 pb-2 text-[#eee8d8]">
-                      <div><div className="font-mono text-[8px] font-black tracking-[.18em] text-[#c7a66b]">DRIX / EQ-{String(i+1).padStart(2,"0")}</div><span className="text-[11px] font-black uppercase tracking-wide">{band.label}</span></div>
-                      <div className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full border border-black/70 ${band.enabled ? "bg-[#8de0a0] shadow-[0_0_7px_#65e58a]" : "bg-[#45494b]"}`} /><button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-[#aaa28f] bg-[#242a2e] px-1.5 py-0.5 text-[8px] font-bold text-[#f2ead9]">{soloEqBandId === band.id ? "SOLO" : "S"}</button><input aria-label={band.label+" power"} type="checkbox" checked={band.enabled} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, enabled: e.target.checked } : b))} className="accent-[#d5ad68]" /></div>
+                    <div className="pointer-events-none absolute left-2 right-2 top-2 flex justify-between opacity-80"><span className="h-2 w-2 rounded-full border border-white/[0.13] bg-[radial-gradient(circle_at_35%_30%,#f3f0df,#656b69_55%,#20272a)] shadow-[0_1px_2px_#000]"/><span className="h-2 w-2 rounded-full border border-white/[0.13] bg-[radial-gradient(circle_at_35%_30%,#f3f0df,#656b69_55%,#20272a)] shadow-[0_1px_2px_#000]"/></div>
+                    <div className="mb-2 flex items-center justify-between border-b border-black/50 pb-2 text-[#f5f5f7]">
+                      <div><div className="font-mono text-[8px] font-black tracking-[.18em] text-[#ffd60a]">DRIX / EQ-{String(i+1).padStart(2,"0")}</div><span className="text-[11px] font-black uppercase tracking-wide">{band.label}</span></div>
+                      <div className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full border border-black/70 ${band.enabled ? "bg-[#30d158] shadow-[0_0_7px_#65e58a]" : "bg-[rgba(255,255,255,0.11)]"}`} /><button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-[#aaa28f] bg-[rgba(255,255,255,0.07)] px-1.5 py-0.5 text-[8px] font-bold text-[#ffd60a]">{soloEqBandId === band.id ? "SOLO" : "S"}</button><input aria-label={band.label+" power"} type="checkbox" checked={band.enabled} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, enabled: e.target.checked } : b))} className="accent-[#d5ad68]" /></div>
                     </div>
-                    <div className="mb-2 grid grid-cols-3 gap-2 rounded-[3px] border border-[#05090c] bg-[linear-gradient(180deg,#080d11,#20282d_45%,#090e12)] px-2 py-3 shadow-[inset_0_2px_7px_#000,inset_0_1px_1px_#ffffff22]">
+                    <div className="mb-2 grid grid-cols-3 gap-2 rounded-[3px] border border-white/[0.09] bg-[linear-gradient(180deg,#080d11,#20282d_45%,#090e12)] px-2 py-3 shadow-[inset_0_2px_7px_#000,inset_0_1px_1px_#ffffff22]">
                       {[{label:"FREQ",value:Math.max(0,Math.min(1,Math.log(band.freq/(band.type==="highpass"?20:band.type==="lowpass"?4000:40))/Math.log((band.type==="highpass"?300:20000)/(band.type==="highpass"?20:band.type==="lowpass"?4000:40)))),min:band.type==="highpass"?20:band.type==="lowpass"?4000:40,max:band.type==="highpass"?300:20000,step:1,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,freq:v}:b))},{label:"GAIN",value:(band.gain+15)/30,min:-15,max:15,step:0.1,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,gain:v}:b))},{label:"Q",value:(band.q-.3)/7.7,min:0.3,max:8,step:0.05,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,q:v}:b))}].map(dial=><label key={dial.label} className="flex min-w-0 flex-col items-center gap-1.5">
                         <span
                           role="slider"
@@ -3239,20 +3239,20 @@ export function AudioStudioClient({
                           {Array.from({length:11},(_,tick)=><i key={tick} className="pointer-events-none absolute left-1/2 top-1/2 h-[5px] w-px bg-[#c9c5b5]" style={{transform:`translate(-50%,-50%) rotate(${-135+tick*27}deg) translateY(-24px)`,opacity:tick===0||tick===10?0.55:0.9}}/>)}
                           <span className="pointer-events-none absolute left-1/2 top-[7px] h-[19px] w-[3px] origin-[50%_22px] rounded-full bg-[linear-gradient(90deg,#6d5a38,#f0d49a,#8e7448)] shadow-[0_0_2px_#000]" style={{transform:`translateX(-50%) rotate(${-135+dial.value*270}deg)`}}/>
                           <span className="pointer-events-none absolute inset-[13px] rounded-full border border-[#a7aaa4]/40 bg-[radial-gradient(circle_at_35%_25%,#566168,#20272c_70%,#0a0e11)] shadow-[inset_0_1px_3px_#ffffff44,inset_0_-3px_5px_#000]"/>
-                        </span><span className="font-mono text-[8px] font-black tracking-[.2em] text-[#d8c9a7]">{dial.label}</span>
-                        <span className="font-mono text-[8px] tabular-nums text-[#f0eadb]">{dial.label==="FREQ"?(band.freq>=1000?(band.freq/1000).toFixed(2)+"kHz":Math.round(band.freq)+"Hz"):dial.label==="GAIN"?(band.gain>0?"+":"")+band.gain.toFixed(1)+"dB":"Q "+band.q.toFixed(2)}</span>
+                        </span><span className="font-mono text-[8px] font-black tracking-[.2em] text-[#a1a1aa]">{dial.label}</span>
+                        <span className="font-mono text-[8px] tabular-nums text-[#f5f5f7]">{dial.label==="FREQ"?(band.freq>=1000?(band.freq/1000).toFixed(2)+"kHz":Math.round(band.freq)+"Hz"):dial.label==="GAIN"?(band.gain>0?"+":"")+band.gain.toFixed(1)+"dB":"Q "+band.q.toFixed(2)}</span>
                       </label>)}
                     </div>
-                    <div className="mb-2 flex items-center justify-between border-y border-[#b9b29e]/20 py-1.5 font-mono text-[7px] tracking-[.16em] text-[#b8ad94]"><span>DRIX PRECISION AUDIO · CLASS-A CONTROL</span><span>CH {String(i+1).padStart(2,"0")}</span></div>
+                    <div className="mb-2 flex items-center justify-between border-y border-[#b9b29e]/20 py-1.5 font-mono text-[7px] tracking-[.16em] text-[#a1a1aa]"><span>DRIX PRECISION AUDIO · CLASS-A CONTROL</span><span>CH {String(i+1).padStart(2,"0")}</span></div>
                     <label className="block space-y-1">
                       <span className="text-[10px] text-[#888]">Filter type</span>
-                      <select value={band.type} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, type: e.target.value as BiquadFilterType } : b))} className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-white"><option value="peaking">Bell</option><option value="lowshelf">Low shelf</option><option value="highshelf">High shelf</option><option value="highpass">High-pass</option><option value="lowpass">Low-pass</option></select>
+                      <select value={band.type} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, type: e.target.value as BiquadFilterType } : b))} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-white"><option value="peaking">Bell</option><option value="lowshelf">Low shelf</option><option value="highshelf">High shelf</option><option value="highpass">High-pass</option><option value="lowpass">Low-pass</option></select>
                     </label>
-                    {(band.type === "highpass" || band.type === "lowpass") && <label className="block space-y-1"><span className="text-[10px] text-[#888]">Slope</span><select value={band.slope ?? 12} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, slope: Number(e.target.value) as 12 | 24 | 36 } : b))} className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-white"><option value={12}>12 dB/oct</option><option value={24}>24 dB/oct</option><option value={36}>36 dB/oct</option></select></label>}
+                    {(band.type === "highpass" || band.type === "lowpass") && <label className="block space-y-1"><span className="text-[10px] text-[#888]">Slope</span><select value={band.slope ?? 12} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, slope: Number(e.target.value) as 12 | 24 | 36 } : b))} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-white"><option value={12}>12 dB/oct</option><option value={24}>24 dB/oct</option><option value={36}>36 dB/oct</option></select></label>}
                     <label className="block space-y-1">
                       <div className="flex justify-between text-[10px] text-[#888]">
                         <span>Freq</span>
-                        <input aria-label={band.label+" frequency in Hz"} type="number" min={band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40} max={band.type === "highpass" ? 300 : 20000} step={1} value={Math.round(band.freq)} onChange={e => { const minHz = band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40; const maxHz = band.type === "highpass" ? 300 : 20000; const hz = Number(e.target.value); if (Number.isFinite(hz)) setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, freq: Math.max(minHz, Math.min(maxHz, hz)) } : b)); }} className="w-20 rounded border border-[#4a5058] bg-[#101519] px-1 py-0.5 text-right font-mono text-[10px] text-[#e0e0e0]" />
+                        <input aria-label={band.label+" frequency in Hz"} type="number" min={band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40} max={band.type === "highpass" ? 300 : 20000} step={1} value={Math.round(band.freq)} onChange={e => { const minHz = band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40; const maxHz = band.type === "highpass" ? 300 : 20000; const hz = Number(e.target.value); if (Number.isFinite(hz)) setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, freq: Math.max(minHz, Math.min(maxHz, hz)) } : b)); }} className="w-20 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-1 py-0.5 text-right font-mono text-[10px] text-[#f5f5f7]" />
                       </div>
                       <input
                         type="range"
@@ -3273,7 +3273,7 @@ export function AudioStudioClient({
                       <label className="block space-y-1">
                         <div className="flex justify-between text-[10px] text-[#888]">
                           <span>Gain</span>
-                          <span className="font-mono text-[#e0e0e0]">
+                          <span className="font-mono text-[#f5f5f7]">
                             {band.gain > 0 ? `+${band.gain.toFixed(1)}` : band.gain.toFixed(1)} dB
                           </span>
                         </div>
@@ -3295,7 +3295,7 @@ export function AudioStudioClient({
                     <label className="block space-y-1">
                       <div className="flex justify-between text-[10px] text-[#888]">
                         <span>Q</span>
-                        <span className="font-mono text-[#e0e0e0]">{band.q.toFixed(2)}</span>
+                        <span className="font-mono text-[#f5f5f7]">{band.q.toFixed(2)}</span>
                       </div>
                       <input
                         type="range"
@@ -3320,18 +3320,18 @@ export function AudioStudioClient({
           {/* TAB 2: DYNAMICS, MULTIBAND COMPRESSION & VOCAL CLEANUP */}
           {rackTab === "dynamics" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <section className="studio-card space-y-3 rounded-md border border-[#2c4b61] bg-[#0c1824] p-3.5 lg:col-span-2" aria-label="Intelligent Transient Designer">
+              <section className="studio-card space-y-3 rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3.5 lg:col-span-2" aria-label="Intelligent Transient Designer">
                 <div>
-                  <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Intelligent Transient Designer</h3>
-                  <p className="mt-1 text-[9px] text-[#8ba9c0]">Fast peak envelope vs slower body envelope · configure the master FX rack module below</p>
+                  <h3 className="text-[12px] font-semibold text-[#f5f5f7]">DRIX Intelligent Transient Designer</h3>
+                  <p className="mt-1 text-[9px] text-[#a1a1aa]">Fast peak envelope vs slower body envelope · configure the master FX rack module below</p>
                 </div>
-                <p className="text-[10px] leading-relaxed text-[#a8bdce]">Enable “Intelligent Transient Designer” in the FX rack and adjust Attack and Sustain there. This uses linked-stereo envelope-following PCM processing on WAV export; it is not yet a real-time playback insert.</p>
+                <p className="text-[10px] leading-relaxed text-[#a1a1aa]">Enable “Intelligent Transient Designer” in the FX rack and adjust Attack and Sustain there. This uses linked-stereo envelope-following PCM processing on WAV export; it is not yet a real-time playback insert.</p>
               </section>
               <div className="studio-card space-y-3.5 rounded-md p-4">
-                <div className="flex items-center justify-between border-b border-[#2c3442] pb-2">
+                <div className="flex items-center justify-between border-b border-white/[0.09] pb-2">
                   <span className="text-[12.5px] font-medium text-white">Compressor & Gain Reduction</span>
                   <div className="flex items-center gap-3 text-[11px]">
-                    <label className="flex items-center gap-1.5 text-[#c0c0c0]">
+                    <label className="flex items-center gap-1.5 text-[#a1a1aa]">
                       <input
                         type="checkbox"
                         checked={dynamics.multiband}
@@ -3340,7 +3340,7 @@ export function AudioStudioClient({
                       />
                       3-Band Multiband
                     </label>
-                    <label className="flex items-center gap-1.5 text-[#c0c0c0]">
+                    <label className="flex items-center gap-1.5 text-[#a1a1aa]">
                       <input
                         type="checkbox"
                         checked={dynamics.compEnabled}
@@ -3354,13 +3354,13 @@ export function AudioStudioClient({
 
                 {/* Live GR Meter */}
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-[#909090]">
+                  <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                     <span>Gain Reduction</span>
                     <span className="font-mono text-white">-{liveMetrics.grDb.toFixed(1)} dB</span>
                   </div>
-                  <div className="studio-well h-2.5 w-full overflow-hidden rounded border border-[#2c3442]">
+                  <div className="studio-well h-2.5 w-full overflow-hidden rounded border border-white/[0.09]">
                     <div
-                      className="h-full bg-[#e5484d] transition-all duration-75"
+                      className="h-full bg-[#d11a2a] transition-all duration-75"
                       style={{ width: `${Math.min(100, (liveMetrics.grDb / 24) * 100)}%` }}
                     />
                   </div>
@@ -3378,9 +3378,9 @@ export function AudioStudioClient({
                     ] as const
                   ).map(([label, key, min, max, step, unit]) => (
                     <label key={key} className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-[#909090]">
+                      <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                         <span>{label}</span>
-                        <span className="font-mono text-[#e8e8e8]">
+                        <span className="font-mono text-[#f5f5f7]">
                           {Number(dynamics[key]).toFixed(key === "attack" ? 3 : 1)} {unit}
                         </span>
                       </div>
@@ -3399,15 +3399,15 @@ export function AudioStudioClient({
               </div>
 
               <div className="studio-card space-y-3.5 rounded-md p-4">
-                <div className="border-b border-[#2c3442] pb-2 text-[12.5px] font-medium text-white">
+                <div className="border-b border-white/[0.09] pb-2 text-[12.5px] font-medium text-white">
                   Vocal Cleanup, De-Esser, Gate & Restoration
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#909090]">
+                    <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                       <span>De-Esser Cut</span>
-                      <span className="font-mono text-[#e8e8e8]">-{dynamics.deEsserAmount.toFixed(1)} dB</span>
+                      <span className="font-mono text-[#f5f5f7]">-{dynamics.deEsserAmount.toFixed(1)} dB</span>
                     </div>
                     <input
                       type="range"
@@ -3420,9 +3420,9 @@ export function AudioStudioClient({
                     />
                   </label>
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#909090]">
+                    <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                       <span>De-Esser Freq</span>
-                      <span className="font-mono text-[#e8e8e8]">{dynamics.deEsserFreq} Hz</span>
+                      <span className="font-mono text-[#f5f5f7]">{dynamics.deEsserFreq} Hz</span>
                     </div>
                     <input
                       type="range"
@@ -3435,9 +3435,9 @@ export function AudioStudioClient({
                     />
                   </label>
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#909090]">
+                    <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                       <span>Room & Echo Reduction</span>
-                      <span className="font-mono text-[#e8e8e8]">{dynamics.roomDenoise}%</span>
+                      <span className="font-mono text-[#f5f5f7]">{dynamics.roomDenoise}%</span>
                     </div>
                     <input
                       type="range"
@@ -3449,9 +3449,9 @@ export function AudioStudioClient({
                     />
                   </label>
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#909090]">
+                    <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                       <span>Noise Gate / Breath</span>
-                      <span className="font-mono text-[#e8e8e8]">{dynamics.gateThreshold} dB</span>
+                      <span className="font-mono text-[#f5f5f7]">{dynamics.gateThreshold} dB</span>
                     </div>
                     <input
                       type="range"
@@ -3465,8 +3465,8 @@ export function AudioStudioClient({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 pt-1 text-[11.5px]">
-                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
-                    <span className="text-[#c0c0c0]">Mains Hum Removal</span>
+                  <label className="flex items-center justify-between rounded border border-white/[0.09] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
+                    <span className="text-[#a1a1aa]">Mains Hum Removal</span>
                     <select
                       value={dynamics.humRemoval}
                       onChange={e =>
@@ -3479,8 +3479,8 @@ export function AudioStudioClient({
                       <option value="60hz">60 Hz</option>
                     </select>
                   </label>
-                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
-                    <span className="text-[#c0c0c0]">Plosive Pop Filter</span>
+                  <label className="flex items-center justify-between rounded border border-white/[0.09] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
+                    <span className="text-[#a1a1aa]">Plosive Pop Filter</span>
                     <input
                       type="checkbox"
                       checked={dynamics.plosiveFilter}
@@ -3488,8 +3488,8 @@ export function AudioStudioClient({
                       className="accent-[#ca4a53]"
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
-                    <span className="text-[#c0c0c0]">Voice Isolation Focus</span>
+                  <label className="flex items-center justify-between rounded border border-white/[0.09] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
+                    <span className="text-[#a1a1aa]">Voice Isolation Focus</span>
                     <input
                       type="checkbox"
                       checked={dynamics.voiceIsolate}
@@ -3497,8 +3497,8 @@ export function AudioStudioClient({
                       className="accent-[#ca4a53]"
                     />
                   </label>
-                  <label className="flex items-center justify-between rounded border border-[#2c3442] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
-                    <span className="text-[#c0c0c0]">De-Esser Active</span>
+                  <label className="flex items-center justify-between rounded border border-white/[0.09] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
+                    <span className="text-[#a1a1aa]">De-Esser Active</span>
                     <input
                       type="checkbox"
                       checked={dynamics.deEsserEnabled}
@@ -3514,17 +3514,17 @@ export function AudioStudioClient({
           {/* TAB 3: VOCAL PITCH CORRECTION & AUTO-TUNE DSP */}
           {rackTab === "pitch" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_1fr]">
-              <div className="studio-well flex flex-col items-center justify-center rounded-md border border-[#2c3442] p-5 text-center">
-                <span className="text-[11px] font-medium text-[#8a95a8]">
+              <div className="studio-well flex flex-col items-center justify-center rounded-md border border-white/[0.09] p-5 text-center">
+                <span className="text-[11px] font-medium text-[#a1a1aa]">
                   Live Pitch Detector
                 </span>
                 <div className="mt-2 font-mono text-4xl font-semibold text-white">
                   {liveMetrics.note}
                 </div>
-                <div className="mt-1 font-mono text-[12px] text-[#8f8f8f]">
+                <div className="mt-1 font-mono text-[12px] text-[#a1a1aa]">
                   {liveMetrics.hz > 0 ? `${liveMetrics.hz} Hz` : "Play vocal track to detect"}
                 </div>
-                <div className="mt-4 w-full space-y-1.5 border-t border-[#1e1e1e] pt-3 text-[11px] text-[#888]">
+                <div className="mt-4 w-full space-y-1.5 border-t border-white/[0.09] pt-3 text-[11px] text-[#888]">
                   <div>Target Scale: <strong className="text-white">{NOTE_NAMES[pitchKey]} {pitchScale}</strong></div>
                   <div>Active Track: <strong className="text-white">{activeTrack?.name ?? "None"}</strong></div>
                 </div>
@@ -3533,11 +3533,11 @@ export function AudioStudioClient({
               <div className="studio-card space-y-4 rounded-md p-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Musical Key</span>
+                    <span className="text-[11px] text-[#a1a1aa]">Musical Key</span>
                     <select
                       value={pitchKey}
                       onChange={e => setPitchKey(Number(e.target.value))}
-                      className="h-8 w-full rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[12px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[12px] text-white"
                     >
                       {NOTE_NAMES.map((n, idx) => (
                         <option key={n} value={idx}>{n}</option>
@@ -3545,11 +3545,11 @@ export function AudioStudioClient({
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Scale</span>
+                    <span className="text-[11px] text-[#a1a1aa]">Scale</span>
                     <select
                       value={pitchScale}
                       onChange={e => setPitchScale(e.target.value as ScaleType)}
-                      className="h-8 w-full rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-white"
                     >
                       <option value="chromatic">Chromatic</option>
                       <option value="major">Major</option>
@@ -3558,18 +3558,18 @@ export function AudioStudioClient({
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Tuning Style</span>
+                    <span className="text-[11px] text-[#a1a1aa]">Tuning Style</span>
                     <select
                       value={pitchMode}
                       onChange={e => setPitchMode(e.target.value as "natural" | "robotic")}
-                      className="h-8 w-full rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-white"
                     >
                       <option value="natural">Natural Vocal Correction</option>
                       <option value="robotic">Hard Creative Auto-Tune</option>
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#8f8f8f]">
+                    <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                       <span>Formant Shift</span>
                       <span className="font-mono text-white">{formantShift > 0 ? `+${formantShift}` : formantShift}</span>
                     </div>
@@ -3587,7 +3587,7 @@ export function AudioStudioClient({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#8f8f8f]">
+                    <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                       <span>Retune Speed</span>
                       <span className="font-mono text-white">{Math.round(pitchSpeed * 100)}%</span>
                     </div>
@@ -3601,7 +3601,7 @@ export function AudioStudioClient({
                     />
                   </label>
                   <label className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#8f8f8f]">
+                    <div className="flex justify-between text-[11px] text-[#a1a1aa]">
                       <span>Correction Strength</span>
                       <span className="font-mono text-white">{Math.round(pitchStrength * 100)}%</span>
                     </div>
@@ -3621,7 +3621,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={!activeTrack || processingPitch}
                     onClick={() => void handleApplyPitchCorrection()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded bg-[#b83b44] px-4 text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
                   >
                     <AudioLines className="h-3.5 w-3.5" />
                     {processingPitch ? `Processing Auto-Tune ${pitchProgress}%…` : "Apply Non-Destructive Pitch Correction"}
@@ -3630,7 +3630,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={!activeTrack}
                     onClick={handleRevertPitch}
-                    className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] text-[#d4d4d4] disabled:opacity-40 cursor-pointer"
+                    className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded px-3 text-[12px] text-[#f5f5f7] disabled:opacity-40 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Revert Original Vocal
                   </button>
@@ -3642,68 +3642,68 @@ export function AudioStudioClient({
           {/* TAB 4: CHAINABLE / REORDERABLE FX RACK & 3D SOUND DIRECTION */}
           {rackTab === "fx" && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_270px]">
-              <section className="studio-card space-y-3 rounded-md border border-[#31546b] bg-[#0c1824] p-3.5 lg:col-span-2" aria-label="Modular FX routing and modulation matrix">
+              <section className="studio-card space-y-3 rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3.5 lg:col-span-2" aria-label="Modular FX routing and modulation matrix">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-[12px] font-semibold text-[#e4f5ff]">DRIX Modular FX Designer</h3>
-                    <p className="mt-1 text-[9px] text-[#8ba9c0]">Each enabled module can run serially or as a parallel blend into the next stage.</p>
+                    <h3 className="text-[12px] font-semibold text-[#f5f5f7]">DRIX Modular FX Designer</h3>
+                    <p className="mt-1 text-[9px] text-[#a1a1aa]">Each enabled module can run serially or as a parallel blend into the next stage.</p>
                   </div>
-                  <span className="font-mono text-[8px] tracking-wider text-[#8ba9c0]">LIVE GRAPH ROUTING</span>
+                  <span className="font-mono text-[8px] tracking-wider text-[#a1a1aa]">LIVE GRAPH ROUTING</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded border border-[#3a596f] bg-[#142638] px-2 py-1 text-[9px] font-mono text-[#c4e8fa]">INPUT</span>
+                  <span className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1 text-[9px] font-mono text-[#f5f5f7]">INPUT</span>
                   {fxRack.filter(slot => slot.enabled).map(slot => (
                     <div key={slot.id} className="flex items-center gap-1">
-                      <span className="text-[#66859b]">→</span>
-                      <span className={`rounded border px-2 py-1 text-[9px] font-mono ${slot.routingMode === "parallel" ? "border-[#8b6d3f] bg-[#302718] text-[#f0d39a]" : "border-[#31546b] bg-[#142638] text-[#c4e8fa]"}`}>
+                      <span className="text-[#71717a]">→</span>
+                      <span className={`rounded border px-2 py-1 text-[9px] font-mono ${slot.routingMode === "parallel" ? "border-white/[0.20] bg-[rgba(255,255,255,0.07)] text-[#ffd60a]" : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]"}`}>
                         {slot.label}{slot.routingMode === "parallel" ? " · PARALLEL" : " · SERIAL"}
                       </span>
                     </div>
                   ))}
-                  <span className="text-[#66859b]">→</span>
-                  <span className="rounded border border-[#3a596f] bg-[#142638] px-2 py-1 text-[9px] font-mono text-[#c4e8fa]">OUTPUT</span>
-                  {!fxRack.some(slot => slot.enabled) && <span className="text-[9px] text-[#718da3]">Enable an effect to build the signal path.</span>}
+                  <span className="text-[#71717a]">→</span>
+                  <span className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1 text-[9px] font-mono text-[#f5f5f7]">OUTPUT</span>
+                  {!fxRack.some(slot => slot.enabled) && <span className="text-[9px] text-[#a1a1aa]">Enable an effect to build the signal path.</span>}
                 </div>
-                <div className="border-t border-[#2a4052] pt-3">
+                <div className="border-t border-white/[0.13] pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-[11px] font-semibold text-[#d9efff]">FX Modulation Matrix</h4>
-                      <p className="mt-1 text-[9px] text-[#8ba9c0]">Route an LFO, one-shot envelope or audio-rate signal to a supported FX parameter.</p>
+                      <h4 className="text-[11px] font-semibold text-[#f5f5f7]">FX Modulation Matrix</h4>
+                      <p className="mt-1 text-[9px] text-[#a1a1aa]">Route an LFO, one-shot envelope or audio-rate signal to a supported FX parameter.</p>
                     </div>
-                    <label className="flex items-center gap-2 text-[10px] text-[#cbd5e1]">
+                    <label className="flex items-center gap-2 text-[10px] text-[#f5f5f7]">
                       <input type="checkbox" checked={fxModulation.enabled} onChange={event => setFxModulation(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#ca4a53]"/>
                       Enable modulation route
                     </label>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Source
-                      <select value={fxModulation.source} onChange={event => setFxModulation(value => ({ ...value, source: event.target.value as FxModulationRoute["source"] }))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[10px] text-white">
+                    <label className="space-y-1 text-[9px] text-[#a1a1aa]">Source
+                      <select value={fxModulation.source} onChange={event => setFxModulation(value => ({ ...value, source: event.target.value as FxModulationRoute["source"] }))} className="w-full rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 text-[10px] text-white">
                         <option value="lfo">LFO · cyclic</option><option value="envelope">Envelope · one-shot</option><option value="audio">Audio signal · audio-rate</option>
                       </select>
                     </label>
-                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Target effect
-                      <select value={fxModulation.targetSlotId} onChange={event => setFxModulation(value => ({ ...value, targetSlotId: event.target.value, targetParam: "mix" }))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[10px] text-white">
+                    <label className="space-y-1 text-[9px] text-[#a1a1aa]">Target effect
+                      <select value={fxModulation.targetSlotId} onChange={event => setFxModulation(value => ({ ...value, targetSlotId: event.target.value, targetParam: "mix" }))} className="w-full rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 text-[10px] text-white">
                         {fxRack.map(slot => <option key={slot.id} value={slot.id}>{slot.label}</option>)}
                       </select>
                     </label>
-                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Target parameter
-                      <select value={modulationParams.includes(fxModulation.targetParam) ? fxModulation.targetParam : "mix"} onChange={event => setFxModulation(value => ({ ...value, targetParam: event.target.value as FxModulationRoute["targetParam"] }))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[10px] text-white">
+                    <label className="space-y-1 text-[9px] text-[#a1a1aa]">Target parameter
+                      <select value={modulationParams.includes(fxModulation.targetParam) ? fxModulation.targetParam : "mix"} onChange={event => setFxModulation(value => ({ ...value, targetParam: event.target.value as FxModulationRoute["targetParam"] }))} className="w-full rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 text-[10px] text-white">
                         {modulationParams.map(param => <option key={param} value={param}>{param.toUpperCase()}</option>)}
                       </select>
                     </label>
-                    <label className="space-y-1 text-[9px] text-[#9aa6b8]">Modulation depth · {fxModulation.amount.toFixed(2)}
+                    <label className="space-y-1 text-[9px] text-[#a1a1aa]">Modulation depth · {fxModulation.amount.toFixed(2)}
                       <input type="range" min={0} max={0.5} step={0.01} value={fxModulation.amount} onChange={event => setFxModulation(value => ({ ...value, amount: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/>
                     </label>
-                    {fxModulation.source === "lfo" && <label className="space-y-1 text-[9px] text-[#9aa6b8]">LFO rate · {fxModulation.rateHz.toFixed(2)} Hz
+                    {fxModulation.source === "lfo" && <label className="space-y-1 text-[9px] text-[#a1a1aa]">LFO rate · {fxModulation.rateHz.toFixed(2)} Hz
                       <input type="range" min={0.05} max={20} step={0.05} value={fxModulation.rateHz} onChange={event => setFxModulation(value => ({ ...value, rateHz: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/>
                     </label>}
                     {fxModulation.source === "envelope" && <>
-                      <label className="space-y-1 text-[9px] text-[#9aa6b8]">Attack · {fxModulation.attackMs} ms<input type="range" min={1} max={500} value={fxModulation.attackMs} onChange={event => setFxModulation(value => ({ ...value, attackMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
-                      <label className="space-y-1 text-[9px] text-[#9aa6b8]">Decay · {fxModulation.decayMs} ms<input type="range" min={1} max={1500} value={fxModulation.decayMs} onChange={event => setFxModulation(value => ({ ...value, decayMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
-                      <label className="space-y-1 text-[9px] text-[#9aa6b8]">Release · {fxModulation.releaseMs} ms<input type="range" min={5} max={3000} value={fxModulation.releaseMs} onChange={event => setFxModulation(value => ({ ...value, releaseMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
+                      <label className="space-y-1 text-[9px] text-[#a1a1aa]">Attack · {fxModulation.attackMs} ms<input type="range" min={1} max={500} value={fxModulation.attackMs} onChange={event => setFxModulation(value => ({ ...value, attackMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
+                      <label className="space-y-1 text-[9px] text-[#a1a1aa]">Decay · {fxModulation.decayMs} ms<input type="range" min={1} max={1500} value={fxModulation.decayMs} onChange={event => setFxModulation(value => ({ ...value, decayMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
+                      <label className="space-y-1 text-[9px] text-[#a1a1aa]">Release · {fxModulation.releaseMs} ms<input type="range" min={5} max={3000} value={fxModulation.releaseMs} onChange={event => setFxModulation(value => ({ ...value, releaseMs: Number(event.target.value) }))} className="studio-slider w-full" disabled={!fxModulation.enabled}/></label>
                     </>}
                   </div>
-                  <p className="mt-2 text-[9px] text-[#718da3]">Modulation targets are available only when the target effect is enabled and exposes that parameter. Audio-rate modulation uses the pre-rack input signal; envelope mode is a one-shot triggered at playback/render start.</p>
+                  <p className="mt-2 text-[9px] text-[#a1a1aa]">Modulation targets are available only when the target effect is enabled and exposes that parameter. Audio-rate modulation uses the pre-rack input signal; envelope mode is a one-shot triggered at playback/render start.</p>
                 </div>
               </section>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -3711,7 +3711,7 @@ export function AudioStudioClient({
                   <div
                     key={slot.id}
                     className={`studio-card space-y-2.5 rounded-md p-3 ${
-                      slot.enabled ? "border-[#34718d] shadow-[0_0_24px_rgba(50,180,220,.09)]" : "border-[#263b52] opacity-85"
+                      slot.enabled ? "border-white/[0.20] shadow-[0_0_24px_rgba(50,180,220,.09)]" : "border-white/[0.13] opacity-85"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -3732,7 +3732,7 @@ export function AudioStudioClient({
                         <button
                           type="button"
                           onClick={() => moveFxSlot(idx, -1)}
-                          className="rounded border border-[#343d4f] bg-[#1d222b] p-1 text-[#999] hover:text-white cursor-pointer"
+                          className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] p-1 text-[#999] hover:text-white cursor-pointer"
                           title="Move earlier in FX chain"
                         >
                           <ArrowUp className="h-3 w-3" />
@@ -3740,7 +3740,7 @@ export function AudioStudioClient({
                         <button
                           type="button"
                           onClick={() => moveFxSlot(idx, 1)}
-                          className="rounded border border-[#343d4f] bg-[#1d222b] p-1 text-[#999] hover:text-white cursor-pointer"
+                          className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] p-1 text-[#999] hover:text-white cursor-pointer"
                           title="Move later in FX chain"
                         >
                           <ArrowDown className="h-3 w-3" />
@@ -3749,13 +3749,13 @@ export function AudioStudioClient({
                     </div>
 
                     <FxEffectVisual slot={slot} />
-                    {slot.type === "transient" && <p className="text-[9px] text-[#8ba9c0]">Envelope-following DSP is applied on WAV export; real-time insert processing is a separate milestone.</p>}
-                    <div className="flex flex-wrap items-center gap-2 rounded border border-[#2b4051] bg-[#101b27] px-2 py-1.5">
-                      <span className="text-[9px] text-[#91a5b8]">Routing</span>
-                      <select value={slot.routingMode ?? "serial"} onChange={event => setFxRack(prev => prev.map((item, i) => i === idx ? { ...item, routingMode: event.target.value as "serial" | "parallel" } : item))} className="rounded border border-[#39424f] bg-[#10151c] px-2 py-1 text-[9px] text-white">
+                    {slot.type === "transient" && <p className="text-[9px] text-[#a1a1aa]">Envelope-following DSP is applied on WAV export; real-time insert processing is a separate milestone.</p>}
+                    <div className="flex flex-wrap items-center gap-2 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 py-1.5">
+                      <span className="text-[9px] text-[#a1a1aa]">Routing</span>
+                      <select value={slot.routingMode ?? "serial"} onChange={event => setFxRack(prev => prev.map((item, i) => i === idx ? { ...item, routingMode: event.target.value as "serial" | "parallel" } : item))} className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 py-1 text-[9px] text-white">
                         <option value="serial">Serial</option><option value="parallel">Parallel</option>
                       </select>
-                      {slot.routingMode === "parallel" && <label className="flex flex-1 items-center gap-2 text-[9px] text-[#91a5b8]">Blend {Math.round((slot.parallelMix ?? 0.5) * 100)}%
+                      {slot.routingMode === "parallel" && <label className="flex flex-1 items-center gap-2 text-[9px] text-[#a1a1aa]">Blend {Math.round((slot.parallelMix ?? 0.5) * 100)}%
                         <input type="range" min={0} max={100} value={Math.round((slot.parallelMix ?? 0.5) * 100)} onChange={event => setFxRack(prev => prev.map((item, i) => i === idx ? { ...item, parallelMix: Number(event.target.value) / 100 } : item))} className="studio-slider min-w-16 flex-1"/>
                       </label>}
                     </div>
@@ -3763,7 +3763,7 @@ export function AudioStudioClient({
                     <div className="grid grid-cols-2 gap-2.5">
                       {slot.type === "stereo_width" ? (
                         <label className="col-span-2 space-y-1">
-                          <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                          <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                             <span>Stereo Width (0% Mono · 100% Normal · 200% Wide)</span>
                             <span className="font-mono text-white">{Math.round(slot.param3 ?? 100)}%</span>
                           </div>
@@ -3783,7 +3783,7 @@ export function AudioStudioClient({
                       ) : slot.type === "spatial_3d" ? (
                         <>
                           <label className="space-y-1">
-                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                            <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                               <span>Azimuth Direction</span>
                               <span className="font-mono text-white">{Math.round(slot.param3 ?? 0)}°</span>
                             </div>
@@ -3801,7 +3801,7 @@ export function AudioStudioClient({
                             />
                           </label>
                           <label className="space-y-1">
-                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                            <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                               <span>Distance Depth</span>
                               <span className="font-mono text-white">{Math.round(slot.param2 * 100)}%</span>
                             </div>
@@ -3824,7 +3824,7 @@ export function AudioStudioClient({
                       ) : (
                         <>
                           <label className="space-y-1">
-                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                            <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                               <span>Wet / Dry Blend</span>
                               <span className="font-mono text-white">{Math.round(slot.mix * 100)}%</span>
                             </div>
@@ -3844,7 +3844,7 @@ export function AudioStudioClient({
                             />
                           </label>
                           <label className="space-y-1">
-                            <div className="flex justify-between text-[10.5px] text-[#8a8a8a]">
+                            <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                               <span>{slot.type === "saturation" || slot.type === "distortion" ? "Drive" : slot.type === "exciter" ? "Harmonic Amount" : slot.type === "reverb" || slot.type === "convolution" ? "Decay Time" : slot.type === "delay" || slot.type === "echo" ? "Delay Time" : slot.type === "chorus" || slot.type === "flanger" || slot.type === "phaser" || slot.type === "tremolo" ? "Modulation Rate" : slot.type === "spectral_orbit" ? "Orbit Speed" : slot.type === "vibrato" ? "Vibrato Rate" : slot.type === "micro_pitch" ? "Detune Rate" : slot.type === "transient" ? "Attack Amount" : "Effect Depth"}</span>
                               <span className="font-mono text-white">{Math.round(slot.param1 * 100)}%</span>
                             </div>
@@ -3867,7 +3867,7 @@ export function AudioStudioClient({
                       )}
                       {!["stereo_width", "spatial_3d", "saturation", "distortion"].includes(slot.type) && (
                         <label className="col-span-2 space-y-1">
-                          <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                          <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                             <span>{slot.type === "exciter" ? "Harmonic Brightness" : slot.type === "chorus" || slot.type === "flanger" ? "Modulation Depth" : slot.type === "phaser" ? "Sweep Depth" : slot.type === "tremolo" ? "Amplitude Depth" : slot.type === "delay" || slot.type === "echo" ? "Feedback" : slot.type === "reverb" || slot.type === "convolution" ? "High-Frequency Damping" : slot.type === "spectral_orbit" ? "Spatial Depth" : slot.type === "vibrato" ? "Pitch Depth" : slot.type === "micro_pitch" ? "Detune Amount" : slot.type === "transient" ? "Sustain Amount" : "Character"}</span>
                             <span className="font-mono text-white">{Math.round(slot.param2 * 100)}%</span>
                           </div>
@@ -3884,7 +3884,7 @@ export function AudioStudioClient({
                     </div>
                     {slot.type === "spectral_orbit" && (
                       <label className="block space-y-1">
-                        <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                        <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                           <span>Orbit Radius</span>
                           <span className="font-mono text-white">{Math.round(slot.param3 ?? 110)}%</span>
                         </div>
@@ -3895,7 +3895,7 @@ export function AudioStudioClient({
                     )}
                     {slot.type === "spatial_3d" && (
                       <label className="block space-y-1">
-                        <div className="flex justify-between text-[10.5px] text-[#8aafc8]">
+                        <div className="flex justify-between text-[10.5px] text-[#a1a1aa]">
                           <span>Elevation</span>
                           <span className="font-mono text-white">{Math.round((slot.param1 - 0.5) * 180)}°</span>
                         </div>
@@ -3912,7 +3912,7 @@ export function AudioStudioClient({
               <div className="studio-card flex flex-col items-center justify-between rounded-md p-4">
                 <div className="w-full text-center">
                   <div className="text-[12px] font-medium text-white">3D HRTF Source Position</div>
-                  <div className="text-[10.5px] text-[#7e7e7e]">Projected azimuth · elevation · distance</div>
+                  <div className="text-[10.5px] text-[#71717a]">Projected azimuth · elevation · distance</div>
                 </div>
                 {(() => {
                   const azimuth = ((spatialSlot?.param3 ?? 0) * Math.PI) / 180;
@@ -3939,7 +3939,7 @@ export function AudioStudioClient({
                     </svg>
                   );
                 })()}
-                <div className="text-center font-mono text-[10px] text-[#a0a0a0]">
+                <div className="text-center font-mono text-[10px] text-[#a1a1aa]">
                   <div>Azimuth {Math.round(spatialSlot?.param3 ?? 0)}° · Elevation {Math.round(((spatialSlot?.param1 ?? 0.5) - 0.5) * 143.24)}°</div>
                   <div className="mt-1">{spatialSlot?.enabled ? "HRTF PROCESSOR ENABLED" : "HRTF PROCESSOR DISABLED"} · Position preview</div>
                 </div>
@@ -3953,7 +3953,7 @@ export function AudioStudioClient({
               {/* Stereo Goniometer & Phase Correlation */}
               <div className="studio-card space-y-3 rounded-md p-3.5">
                 <div className="text-[11.5px] font-medium text-white">Stereo Vectorscope & Phase</div>
-                <div className="studio-well overflow-hidden rounded border border-[#2c3442]">
+                <div className="studio-well overflow-hidden rounded border border-white/[0.09]">
                   <canvas ref={goniometerCanvasRef} width={200} height={150} className="h-[150px] w-full" />
                 </div>
                 <StereoFieldMonitor samples={stereoFieldSamples} phaseCorrelation={liveMetrics.phase} monoCompatibilityDb={liveMetrics.monoCompatibilityDb}/>
@@ -3963,9 +3963,9 @@ export function AudioStudioClient({
                     <span className="text-white">PHASE {liveMetrics.phase.toFixed(2)}</span>
                     <span>+1 (MONO)</span>
                   </div>
-                  <div className="studio-well relative h-2 rounded border border-[#2c3442]">
+                  <div className="studio-well relative h-2 rounded border border-white/[0.09]">
                     <div
-                      className="absolute top-0 bottom-0 w-2 -translate-x-1/2 rounded-sm bg-[#f2f2f2]"
+                      className="absolute top-0 bottom-0 w-2 -translate-x-1/2 rounded-sm bg-[#f5f5f7]"
                       style={{ left: `${((liveMetrics.phase + 1) / 2) * 100}%` }}
                     />
                   </div>
@@ -3973,25 +3973,25 @@ export function AudioStudioClient({
               </div>
 
               {/* DRIX analog-style mastering hardware: every control is bound to the existing master signal chain. */}
-              <div className="overflow-hidden rounded-sm border-[5px] border-[#45464a] bg-[#b9b8b1] text-[#171717] shadow-[inset_0_0_0_2px_#e5e3d9,0_12px_28px_#0009]">
-                <div className="flex items-center justify-between border-b border-[#77766f] bg-gradient-to-r from-[#25282d] via-[#42444a] to-[#202329] px-3 py-2 font-mono text-[9px] tracking-[0.16em] text-[#f2d7a1]">
+              <div className="overflow-hidden rounded-sm border-[5px] border-white/[0.13] bg-[#b9b8b1] text-[#171717] shadow-[inset_0_0_0_2px_#e5e3d9,0_12px_28px_#0009]">
+                <div className="flex items-center justify-between border-b border-white/[0.20] bg-gradient-to-r from-[#25282d] via-[#42444a] to-[#202329] px-3 py-2 font-mono text-[9px] tracking-[0.16em] text-[#ffd60a]">
                   <span>DRIX MASTERING · WHITE 2A LEVELING AMPLIFIER</span>
-                  <span className="text-[#a9e2c0]">MASTER INSERT</span>
+                  <span className="text-[#30d158]">MASTER INSERT</span>
                 </div>
                 <div className="grid gap-3 p-3 md:grid-cols-[1fr_1.2fr_1fr] md:items-center">
                   <div className="flex flex-col items-center gap-2">
                     <div className="text-[9px] font-bold tracking-[0.16em] text-[#30302d]">INPUT / OUTPUT</div>
-                    <div className="flex h-24 w-full flex-col justify-center gap-2 rounded border border-[#696961] bg-[#d2d0c6] p-2 shadow-inner">
+                    <div className="flex h-24 w-full flex-col justify-center gap-2 rounded border border-white/[0.20] bg-[#d2d0c6] p-2 shadow-inner">
                       {[
                         { label: "LEFT", value: liveMetrics.peakDb },
                         { label: "RIGHT", value: liveMetrics.peakDb }
-                      ].map(meter => <div key={meter.label}><div className="mb-1 flex justify-between font-mono text-[8px] text-[#393a36]"><span>{meter.label}</span><span>{meter.value.toFixed(1)} dBFS</span></div><div className="h-2 overflow-hidden rounded-sm border border-[#55564e] bg-[#262923]"><div className="h-full bg-gradient-to-r from-[#6d9b43] via-[#d5b84c] to-[#b84737]" style={{ width: `${Math.max(0, Math.min(100, (meter.value + 60) / 60 * 100))}%` }}/></div></div>)}
+                      ].map(meter => <div key={meter.label}><div className="mb-1 flex justify-between font-mono text-[8px] text-[#393a36]"><span>{meter.label}</span><span>{meter.value.toFixed(1)} dBFS</span></div><div className="h-2 overflow-hidden rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)]"><div className="h-full bg-gradient-to-r from-[#6d9b43] via-[#d5b84c] to-[#b84737]" style={{ width: `${Math.max(0, Math.min(100, (meter.value + 60) / 60 * 100))}%` }}/></div></div>)}
                     </div>
                     <span className="font-mono text-[8px] text-[#34342f]">LIVE SAMPLE PEAK · STEREO LINKED</span>
                   </div>
                   <div className="flex flex-col items-center">
                     <div className="mb-2 text-[9px] font-bold tracking-[0.16em] text-[#30302d]">MASTER VU / PEAK METER</div>
-                    <div className="relative w-full max-w-[300px] rounded-md border-[7px] border-[#292a2d] bg-[#e5d7a5] p-2 shadow-[inset_0_0_12px_#5e4c2c]">
+                    <div className="relative w-full max-w-[300px] rounded-md border-[7px] border-white/[0.09] bg-[#ffd60a] p-2 shadow-[inset_0_0_12px_#5e4c2c]">
                       <svg viewBox="0 0 300 112" role="img" aria-label={`Live master peak meter: ${liveMetrics.peakDb.toFixed(1)} dBFS`} className="w-full">
                         <path d="M22 91 A128 78 0 0 1 278 91" fill="none" stroke="#4a4437" strokeWidth="3"/>
                         {Array.from({length: 21},(_,i)=>{const angle=(-180+i*9)*Math.PI/180;const x1=150+Math.cos(angle)*108;const y1=91+Math.sin(angle)*62;const x2=150+Math.cos(angle)*118;const y2=91+Math.sin(angle)*72;return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#494335" strokeWidth={i%5===0?2:1}/>;})}
@@ -4004,39 +4004,39 @@ export function AudioStudioClient({
                   </div>
                   <div className="flex flex-col items-center gap-2">
                     <div className="text-[9px] font-bold tracking-[0.16em] text-[#30302d]">PROCESSOR STATUS</div>
-                    <label className="flex w-full items-center justify-between rounded border border-[#77766d] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>GLUE COMPRESSOR</span><input type="checkbox" checked={mastering.masterComp} onChange={e=>setMastering(m=>({...m,masterComp:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
-                    <label className="flex w-full items-center justify-between rounded border border-[#77766d] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>LOOKAHEAD LIMITER</span><input type="checkbox" checked={mastering.masterLimiter} onChange={e=>setMastering(m=>({...m,masterLimiter:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
-                    <div className={`h-3 w-3 rounded-full border border-[#702a24] ${mastering.masterLimiter?"bg-[#f04438] shadow-[0_0_10px_#f04438]":"bg-[#4b514d]"}`} aria-label={mastering.masterLimiter?"Limiter active":"Limiter bypassed"}/>
+                    <label className="flex w-full items-center justify-between rounded border border-white/[0.20] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>GLUE COMPRESSOR</span><input type="checkbox" checked={mastering.masterComp} onChange={e=>setMastering(m=>({...m,masterComp:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
+                    <label className="flex w-full items-center justify-between rounded border border-white/[0.20] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>LOOKAHEAD LIMITER</span><input type="checkbox" checked={mastering.masterLimiter} onChange={e=>setMastering(m=>({...m,masterLimiter:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
+                    <div className={`h-3 w-3 rounded-full border border-[#ff3746]/50 ${mastering.masterLimiter?"bg-[#d11a2a] shadow-[0_0_10px_#f04438]":"bg-[rgba(255,255,255,0.11)]"}`} aria-label={mastering.masterLimiter?"Limiter active":"Limiter bypassed"}/>
                     <span className="font-mono text-[8px] text-[#35352f]">{mastering.masterLimiter?"LIMITER ACTIVE":"LIMITER BYPASSED"}</span>
                   </div>
                 </div>
-                <div className="grid gap-3 border-t border-[#77766f] bg-gradient-to-b from-[#d0cec4] to-[#aaa99f] p-3 sm:grid-cols-2">
+                <div className="grid gap-3 border-t border-white/[0.20] bg-gradient-to-b from-[#d0cec4] to-[#aaa99f] p-3 sm:grid-cols-2">
                   <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>OUTPUT GAIN</span><strong>{mastering.masterGainDb>0?"+":""}{mastering.masterGainDb.toFixed(1)} dB</strong></span><input aria-label="Master hardware output gain" type="range" min={-12} max={12} step={0.5} value={mastering.masterGainDb} onChange={e=>setMastering(m=>({...m,masterGainDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
                   <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>PEAK CEILING</span><strong>{mastering.limiterCeilingDb.toFixed(1)} dBFS</strong></span><input aria-label="Master hardware limiter ceiling" type="range" min={-6} max={-0.1} step={0.1} value={mastering.limiterCeilingDb} onChange={e=>setMastering(m=>({...m,limiterCeilingDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
                 </div>
-                <div className="border-t border-[#77766f] bg-[#202329] p-3 text-[#e3e7ed]"><div className="mb-3 flex justify-between font-mono text-[9px] tracking-widest"><span>DRIX MASTER RACK · REAL OFFLINE DSP</span><span>EXPORT SIGNAL PATH</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{([{label:"LOW SHELF",key:"lowShelfDb",min:-12,max:12,step:.5,unit:"dB"},{label:"PRESENCE BELL",key:"bellDb",min:-12,max:12,step:.5,unit:"dB"},{label:"AIR SHELF",key:"airDb",min:-12,max:12,step:.5,unit:"dB"},{label:"COMP THRESHOLD",key:"compThresholdDb",min:-48,max:0,step:1,unit:"dB"},{label:"COMP RATIO",key:"compRatio",min:1,max:12,step:.1,unit:":1"},{label:"ATTACK",key:"compAttackMs",min:.1,max:100,step:.1,unit:"ms"},{label:"RELEASE",key:"compReleaseMs",min:5,max:500,step:1,unit:"ms"},{label:"MAKEUP",key:"compMakeupDb",min:0,max:18,step:.5,unit:"dB"},{label:"TAPE DRIVE",key:"saturationDrive",min:0,max:1,step:.01,unit:""},{label:"TAPE MIX",key:"saturationMix",min:0,max:1,step:.01,unit:""},{label:"STEREO WIDTH",key:"stereoWidth",min:0,max:200,step:1,unit:"%"}] as const).map(x=><label key={x.key} className="space-y-1"><span className="flex justify-between font-mono text-[8px] text-[#aeb8c4]"><span>{x.label}</span><b className="text-white">{mastering[x.key].toFixed(x.step<1?1:0)} {x.unit}</b></span><input aria-label={x.label} type="range" min={x.min} max={x.max} step={x.step} value={mastering[x.key]} onChange={e=>setMastering(m=>({...m,[x.key]:Number(e.target.value)}))} className="w-full accent-[#c28a3c]"/></label>)}</div><p className="mt-3 font-mono text-[8px] text-[#aeb8c4]">PROCESS ORDER: TONE → LINKED COMPRESSOR → TAPE SATURATION → MID/SIDE WIDTH → PEAK LIMITER. Applies during master WAV render; original tracks remain untouched.</p></div>
+                <div className="border-t border-white/[0.20] bg-[rgba(255,255,255,0.07)] p-3 text-[#f5f5f7]"><div className="mb-3 flex justify-between font-mono text-[9px] tracking-widest"><span>DRIX MASTER RACK · REAL OFFLINE DSP</span><span>EXPORT SIGNAL PATH</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{([{label:"LOW SHELF",key:"lowShelfDb",min:-12,max:12,step:.5,unit:"dB"},{label:"PRESENCE BELL",key:"bellDb",min:-12,max:12,step:.5,unit:"dB"},{label:"AIR SHELF",key:"airDb",min:-12,max:12,step:.5,unit:"dB"},{label:"COMP THRESHOLD",key:"compThresholdDb",min:-48,max:0,step:1,unit:"dB"},{label:"COMP RATIO",key:"compRatio",min:1,max:12,step:.1,unit:":1"},{label:"ATTACK",key:"compAttackMs",min:.1,max:100,step:.1,unit:"ms"},{label:"RELEASE",key:"compReleaseMs",min:5,max:500,step:1,unit:"ms"},{label:"MAKEUP",key:"compMakeupDb",min:0,max:18,step:.5,unit:"dB"},{label:"TAPE DRIVE",key:"saturationDrive",min:0,max:1,step:.01,unit:""},{label:"TAPE MIX",key:"saturationMix",min:0,max:1,step:.01,unit:""},{label:"STEREO WIDTH",key:"stereoWidth",min:0,max:200,step:1,unit:"%"}] as const).map(x=><label key={x.key} className="space-y-1"><span className="flex justify-between font-mono text-[8px] text-[#a1a1aa]"><span>{x.label}</span><b className="text-white">{mastering[x.key].toFixed(x.step<1?1:0)} {x.unit}</b></span><input aria-label={x.label} type="range" min={x.min} max={x.max} step={x.step} value={mastering[x.key]} onChange={e=>setMastering(m=>({...m,[x.key]:Number(e.target.value)}))} className="w-full accent-[#c28a3c]"/></label>)}</div><p className="mt-3 font-mono text-[8px] text-[#a1a1aa]">PROCESS ORDER: TONE → LINKED COMPRESSOR → TAPE SATURATION → MID/SIDE WIDTH → PEAK LIMITER. Applies during master WAV render; original tracks remain untouched.</p></div>
 
-                <section className="border-t-[5px] border-[#3a3b3f] bg-[#171a20] p-3 text-[#e8e9ec] shadow-[inset_0_1px_0_#555]">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="font-mono text-[11px] font-bold tracking-[.2em] text-[#e5c78d]">DRIX HARDWARE INSERT BAY</div><div className="mt-1 text-[9px] text-[#9da6b2]">56 original processor models · individual inserts · offline master signal path</div></div><div className="rounded border border-[#4a505a] bg-[#252a32] px-2 py-1 font-mono text-[9px] text-[#d7b978]">{mastering.hardwareRack.length} INSERTS LOADED</div></div>
-                  <div className="mb-3 flex flex-wrap gap-2"><select aria-label="Select mastering hardware processor" id="drix-master-hardware-select" className="min-w-[220px] flex-1 rounded border border-[#5a606a] bg-[#252a32] px-3 py-2 text-[10px] text-white"><option value="">Choose a hardware processor to insert…</option>{MASTER_HARDWARE_LIBRARY.map(p=><option key={p.id} value={p.id}>{p.name} · {p.family.toUpperCase()}</option>)}</select><button type="button" onClick={()=>{const el=document.getElementById("drix-master-hardware-select") as HTMLSelectElement|null;const id=el?.value;if(!id)return;setMastering(m=>({...m,hardwareRack:[...m.hardwareRack,createMasterHardwareSlot(id,m.hardwareRack.length+1)]}));el.value="";}} className="rounded border border-[#a67c43] bg-gradient-to-b from-[#b68c50] to-[#75512b] px-4 py-2 font-mono text-[9px] font-bold text-[#171717] hover:brightness-110">+ INSERT PROCESSOR</button></div>
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{mastering.hardwareRack.map((slot,index)=>{const plugin=MASTER_HARDWARE_LIBRARY.find(p=>p.id===slot.pluginId);if(!plugin)return null;const face=plugin.skin==="ivory"?"from-[#dedbd0] to-[#aaa99f] text-[#24231f]":plugin.skin==="bronze"?"from-[#70513a] to-[#30251f] text-[#f2dfbd]":plugin.skin==="blue"?"from-[#354c62] to-[#172535] text-[#e1e9f2]":"from-[#42464d] to-[#171a20] text-[#f1f2f4]";return <article key={slot.id} className={`overflow-hidden rounded border-[3px] border-[#55585c] bg-gradient-to-b ${face} shadow-[inset_0_1px_3px_#ffffff55,0_5px_12px_#0008]`}><header className="flex items-center justify-between border-b border-black/30 bg-black/20 px-3 py-2"><div><div className="font-mono text-[9px] font-black tracking-widest">{plugin.name}</div><div className="text-[7px] uppercase tracking-[.18em] opacity-70">{plugin.family} · INSERT {index+1}</div></div><button type="button" onClick={()=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.filter(x=>x.id!==slot.id)}))} className="rounded border border-current/30 px-2 py-1 text-[8px]">REMOVE</button></header><div className="grid grid-cols-[1fr_1fr] gap-2 p-3"><div className="flex flex-col items-center"><div className="grid h-16 w-16 place-items-center rounded-full border-[5px] border-[#777] bg-[radial-gradient(circle_at_35%_30%,#777,#252525_65%,#111)] shadow-[0_3px_5px_#0009,inset_0_2px_4px_#ffffff55]"><div className="h-6 w-[2px] -translate-y-3 rotate-[35deg] bg-[#e8d7b5]"/></div><div className="mt-2 font-mono text-[8px] font-bold">DRIVE / DEPTH</div><div className="text-[10px] font-black">{slot.amount.toFixed(0)}%</div><input aria-label={plugin.name+" drive or depth"} type="range" min={0} max={100} value={slot.amount} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,amount:Number(e.target.value)}:x)}))} className="mt-2 w-full accent-[#b88643]"/></div><div className="flex flex-col justify-center gap-2"><label className="flex items-center justify-between text-[8px] font-bold"><span>POWER / BYPASS</span><input type="checkbox" checked={slot.enabled} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,enabled:e.target.checked}:x)}))}/></label><label className="space-y-1 text-[8px]"><span className="flex justify-between"><span>OUTPUT</span><b>{slot.outputDb.toFixed(1)} dB</b></span><input aria-label={plugin.name+" output gain"} type="range" min={-12} max={12} step={.5} value={slot.outputDb} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,outputDb:Number(e.target.value)}:x)}))} className="w-full accent-[#b88643]"/></label></div></div><div className="border-t border-black/20 px-3 pb-2 text-[8px] opacity-75">{plugin.description}</div><div className="flex items-center justify-between border-t border-black/30 bg-black/20 px-3 py-2 font-mono text-[7px]"><span>{slot.enabled?"PROCESSOR ACTIVE":"HARDWARE BYPASSED"}</span><span>DRIX · {plugin.id.toUpperCase()}</span></div></article>})}</div>
-                  <div className="mt-3 border-t border-[#3d444e] pt-2 font-mono text-[8px] text-[#8994a2]">SIGNAL ORDER: MAIN MASTER PROCESSORS → HARDWARE INSERTS IN DISPLAY ORDER → WAV ENCODER. Disabled inserts are skipped. Changes apply to offline master export.</div>
+                <section className="border-t-[5px] border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3 text-[#f5f5f7] shadow-[inset_0_1px_0_#555]">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="font-mono text-[11px] font-bold tracking-[.2em] text-[#ffd60a]">DRIX HARDWARE INSERT BAY</div><div className="mt-1 text-[9px] text-[#a1a1aa]">56 original processor models · individual inserts · offline master signal path</div></div><div className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1 font-mono text-[9px] text-[#ffd60a]">{mastering.hardwareRack.length} INSERTS LOADED</div></div>
+                  <div className="mb-3 flex flex-wrap gap-2"><select aria-label="Select mastering hardware processor" id="drix-master-hardware-select" className="min-w-[220px] flex-1 rounded border border-white/[0.20] bg-[rgba(255,255,255,0.07)] px-3 py-2 text-[10px] text-white"><option value="">Choose a hardware processor to insert…</option>{MASTER_HARDWARE_LIBRARY.map(p=><option key={p.id} value={p.id}>{p.name} · {p.family.toUpperCase()}</option>)}</select><button type="button" onClick={()=>{const el=document.getElementById("drix-master-hardware-select") as HTMLSelectElement|null;const id=el?.value;if(!id)return;setMastering(m=>({...m,hardwareRack:[...m.hardwareRack,createMasterHardwareSlot(id,m.hardwareRack.length+1)]}));el.value="";}} className="rounded border border-white/[0.20] bg-gradient-to-b from-[#b68c50] to-[#75512b] px-4 py-2 font-mono text-[9px] font-bold text-[#171717] hover:brightness-110">+ INSERT PROCESSOR</button></div>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{mastering.hardwareRack.map((slot,index)=>{const plugin=MASTER_HARDWARE_LIBRARY.find(p=>p.id===slot.pluginId);if(!plugin)return null;const face=plugin.skin==="ivory"?"from-[#dedbd0] to-[#aaa99f] text-[#24231f]":plugin.skin==="bronze"?"from-[#70513a] to-[#30251f] text-[#ffd60a]":plugin.skin==="blue"?"from-[#354c62] to-[#172535] text-[#f5f5f7]":"from-[#42464d] to-[#171a20] text-[#f5f5f7]";return <article key={slot.id} className={`overflow-hidden rounded border-[3px] border-white/[0.13] bg-gradient-to-b ${face} shadow-[inset_0_1px_3px_#ffffff55,0_5px_12px_#0008]`}><header className="flex items-center justify-between border-b border-black/30 bg-black/20 px-3 py-2"><div><div className="font-mono text-[9px] font-black tracking-widest">{plugin.name}</div><div className="text-[7px] uppercase tracking-[.18em] opacity-70">{plugin.family} · INSERT {index+1}</div></div><button type="button" onClick={()=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.filter(x=>x.id!==slot.id)}))} className="rounded border border-current/30 px-2 py-1 text-[8px]">REMOVE</button></header><div className="grid grid-cols-[1fr_1fr] gap-2 p-3"><div className="flex flex-col items-center"><div className="grid h-16 w-16 place-items-center rounded-full border-[5px] border-[#777] bg-[radial-gradient(circle_at_35%_30%,#777,#252525_65%,#111)] shadow-[0_3px_5px_#0009,inset_0_2px_4px_#ffffff55]"><div className="h-6 w-[2px] -translate-y-3 rotate-[35deg] bg-[#ffd60a]"/></div><div className="mt-2 font-mono text-[8px] font-bold">DRIVE / DEPTH</div><div className="text-[10px] font-black">{slot.amount.toFixed(0)}%</div><input aria-label={plugin.name+" drive or depth"} type="range" min={0} max={100} value={slot.amount} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,amount:Number(e.target.value)}:x)}))} className="mt-2 w-full accent-[#b88643]"/></div><div className="flex flex-col justify-center gap-2"><label className="flex items-center justify-between text-[8px] font-bold"><span>POWER / BYPASS</span><input type="checkbox" checked={slot.enabled} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,enabled:e.target.checked}:x)}))}/></label><label className="space-y-1 text-[8px]"><span className="flex justify-between"><span>OUTPUT</span><b>{slot.outputDb.toFixed(1)} dB</b></span><input aria-label={plugin.name+" output gain"} type="range" min={-12} max={12} step={.5} value={slot.outputDb} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,outputDb:Number(e.target.value)}:x)}))} className="w-full accent-[#b88643]"/></label></div></div><div className="border-t border-black/20 px-3 pb-2 text-[8px] opacity-75">{plugin.description}</div><div className="flex items-center justify-between border-t border-black/30 bg-black/20 px-3 py-2 font-mono text-[7px]"><span>{slot.enabled?"PROCESSOR ACTIVE":"HARDWARE BYPASSED"}</span><span>DRIX · {plugin.id.toUpperCase()}</span></div></article>})}</div>
+                  <div className="mt-3 border-t border-white/[0.13] pt-2 font-mono text-[8px] text-[#a1a1aa]">SIGNAL ORDER: MAIN MASTER PROCESSORS → HARDWARE INSERTS IN DISPLAY ORDER → WAV ENCODER. Disabled inserts are skipped. Changes apply to offline master export.</div>
                 </section>
-                <div className="flex items-center justify-between border-t border-[#77766f] bg-[#202329] px-3 py-2 font-mono text-[8px] tracking-wider text-[#c4c7c8]"><span>DRIX STUDIO · ANALOG-INSPIRED MASTER BUS</span><span>LUFS {liveMetrics.lufs.toFixed(1)} · PHASE {liveMetrics.phase.toFixed(2)}</span></div>
+                <div className="flex items-center justify-between border-t border-white/[0.20] bg-[rgba(255,255,255,0.07)] px-3 py-2 font-mono text-[8px] tracking-wider text-[#a1a1aa]"><span>DRIX STUDIO · ANALOG-INSPIRED MASTER BUS</span><span>LUFS {liveMetrics.lufs.toFixed(1)} · PHASE {liveMetrics.phase.toFixed(2)}</span></div>
               </div>
 
               {/* Hi-Res Mastering Export */}
               <div className="studio-card space-y-3 rounded-md p-4">
-                <div className="border-b border-[#2c3442] pb-2 text-[12.5px] font-medium text-white">
+                <div className="border-b border-white/[0.09] pb-2 text-[12.5px] font-medium text-white">
                   Studio Mastering Export
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Sample Rate</span>
+                    <span className="text-[11px] text-[#a1a1aa]">Sample Rate</span>
                     <select
                       value={exportSampleRate}
                       onChange={e => setExportSampleRate(Number(e.target.value) as ExportSampleRate)}
-                      className="h-8 w-full rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[11.5px] text-white"
                     >
                       <option value={44100}>44.1 kHz (CD)</option>
                       <option value={48000}>48 kHz (Broadcast)</option>
@@ -4044,11 +4044,11 @@ export function AudioStudioClient({
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[11px] text-[#8f8f8f]">Bit Depth</span>
+                    <span className="text-[11px] text-[#a1a1aa]">Bit Depth</span>
                     <select
                       value={exportBitDepth}
                       onChange={e => setExportBitDepth(Number(e.target.value) as WavBitDepth)}
-                      className="h-8 w-full rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[11.5px] text-white"
                     >
                       <option value={16}>16-bit PCM</option>
                       <option value={24}>24-bit Studio</option>
@@ -4062,7 +4062,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={tracks.length === 0 || exporting}
                     onClick={() => void handleExportWav()}
-                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#b83b44] text-[12px] font-medium text-white hover:bg-[#ca4a53] disabled:opacity-40 cursor-pointer"
+                    className="flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" />
                     {exporting ? "Rendering Master WAV…" : "Export Master WAV"}
@@ -4071,7 +4071,7 @@ export function AudioStudioClient({
                     type="button"
                     disabled={tracks.length === 0 || savingToProject}
                     onClick={() => void handleSaveMasterToProject()}
-                    className="studio-keycap flex h-9 w-full items-center justify-center gap-1.5 rounded text-[12px] text-[#e0e0e0] disabled:opacity-40 cursor-pointer"
+                    className="studio-keycap flex h-9 w-full items-center justify-center gap-1.5 rounded text-[12px] text-[#f5f5f7] disabled:opacity-40 cursor-pointer"
                   >
                     <FolderPlus className="h-3.5 w-3.5" />
                     {savingToProject ? "Uploading to Library…" : "Save Master to Project Library"}
@@ -4089,9 +4089,9 @@ export function AudioStudioClient({
         void handleImportLocalFile(file);
       }} />
       <NativeAudioEnginePanel />
-      <details className="rounded-md border border-[#242426] bg-[#0e0e0f]">
-        <summary className="cursor-pointer px-4 py-2.5 text-[12px] font-medium text-[#d4d4d4] hover:text-white">Quick Browser Stream Capture (WebM / Ogg)</summary>
-        <div className="border-t border-[#1d1d1f] p-3">
+      <details className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
+        <summary className="cursor-pointer px-4 py-2.5 text-[12px] font-medium text-[#f5f5f7] hover:text-white">Quick Browser Stream Capture (WebM / Ogg)</summary>
+        <div className="border-t border-white/[0.09] p-3">
           <LiveInputConsole onRecorded={(blob, name) => {
             const extension = blob.type.includes("ogg") ? "ogg" : "webm";
             const file = new File([blob], `${name.replace(/[^a-z0-9-_ ]/gi, "").trim() || "Live Input"}-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" });
@@ -4114,13 +4114,13 @@ export function AudioStudioClient({
 
       <div data-audio-workspaces="mixing" className={activeWorkspace === "mixing" ? "space-y-4" : "hidden"}>
       {/* PROFESSIONAL MIXING CONSOLE — Studio One / Cubase Pro channel-strip architecture */}
-      <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-[#39424f]" aria-label="Professional audio mixer">
-        <div className="overflow-hidden border-b border-[#343b47] bg-[#090c11]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#252d38] bg-[#171c24] px-3 py-2">
-            <div className="flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-[#dce3ed]"><AudioLines className="h-4 w-4 text-[#55d7dc]"/> DRIX PERFORMANCE MIXER <span className="rounded-sm bg-[#1f6f72]/30 px-1.5 py-0.5 text-[8px] text-[#69dce0]">DUAL DECK</span></div>
-            <div className="flex items-center gap-3 font-mono text-[10px] text-[#aab4c2]"><span>QUANTIZE <strong className="text-white">{bpm.toFixed(2)} BPM</strong></span><span className="text-[#62d8dc]">LIVE MIX BUS</span></div>
+      <section className="studio-mixer studio-panel overflow-hidden rounded-md border border-white/[0.13]" aria-label="Professional audio mixer">
+        <div className="overflow-hidden border-b border-white/[0.13] bg-[rgba(8,8,12,0.68)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-2">
+            <div className="flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-[#f5f5f7]"><AudioLines className="h-4 w-4 text-[#a1a1aa]"/> DRIX PERFORMANCE MIXER <span className="rounded-sm bg-[rgba(255,255,255,0.11)] px-1.5 py-0.5 text-[8px] text-[#a1a1aa]">DUAL DECK</span></div>
+            <div className="flex items-center gap-3 font-mono text-[10px] text-[#a1a1aa]"><span>QUANTIZE <strong className="text-white">{bpm.toFixed(2)} BPM</strong></span><span className="text-[#a1a1aa]">LIVE MIX BUS</span></div>
           </div>
-          <div className="grid min-w-0 gap-px bg-[#303844] xl:grid-cols-[minmax(0,1fr)_minmax(230px,0.58fr)_minmax(0,1fr)]">
+          <div className="grid min-w-0 gap-px bg-[rgba(255,255,255,0.11)] xl:grid-cols-[minmax(0,1fr)_minmax(230px,0.58fr)_minmax(0,1fr)]">
             {([
               { deck: "A", id: djDeckAId, setId: setDjDeckAId, accent: "#e64d65", side: "LEFT DECK" },
               { deck: "B", id: djDeckBId, setId: setDjDeckBId, accent: "#4fdb58", side: "RIGHT DECK" }
@@ -4129,69 +4129,69 @@ export function AudioStudioClient({
               const level = track ? trackLevels[track.id] : undefined;
               const channel = track ? { ...DEFAULT_CHANNEL_PROCESSING, ...(channelProcessing[track.id] ?? {}) } : DEFAULT_CHANNEL_PROCESSING;
               return (
-                <div key={deck} className={`min-w-0 bg-[#10141a] p-3 ${deck === "A" ? "xl:col-start-1 xl:row-start-1" : "xl:col-start-3 xl:row-start-1"}`} style={{ borderTop: `3px solid ${accent}` }}>
+                <div key={deck} className={`min-w-0 bg-[rgba(18,18,24,0.58)] p-3 ${deck === "A" ? "xl:col-start-1 xl:row-start-1" : "xl:col-start-3 xl:row-start-1"}`} style={{ borderTop: `3px solid ${accent}` }}>
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-bold tracking-[0.18em]" style={{ color: accent }}>DECK {deck} · {side}</span>
-                    <span className="font-mono text-[9px] text-[#8490a0]">{track ? formatDuration(track.buffer.duration) : "--:--"}</span>
+                    <span className="font-mono text-[9px] text-[#a1a1aa]">{track ? formatDuration(track.buffer.duration) : "--:--"}</span>
                   </div>
-                  <select aria-label={`Load track to Deck ${deck}`} value={id} onChange={event => setId(event.target.value)} className="h-8 w-full rounded-sm border border-[#343d4a] bg-[#080b10] px-2 text-[11px] text-white">
+                  <select aria-label={`Load track to Deck ${deck}`} value={id} onChange={event => setId(event.target.value)} className="h-8 w-full rounded-sm border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white">
                     <option value="">Load a track…</option>
                     {tracks.map(item => <option key={item.id} value={item.id}>{item.name} · {item.group}</option>)}
                   </select>
                   <div className="mt-2 flex min-w-0 items-center gap-2">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-[#303946] bg-[#1a2029]"><AudioLines className="h-5 w-5" style={{ color: accent }}/></div>
-                    <div className="min-w-0 flex-1"><div className="truncate text-[12px] font-semibold text-white">{track?.name ?? "No track loaded"}</div><div className="truncate text-[9px] text-[#8d98a8]">{track?.group ?? "Choose a source track"} · {track ? `${track.buffer.numberOfChannels} CH · ${track.buffer.sampleRate} Hz` : "—"}</div></div>
-                    <div className="text-right font-mono text-[9px] text-[#aeb9c8]">{level ? `${(Math.max(level.left, level.right) > 0 ? 20 * Math.log10(Math.max(level.left, level.right)) : -70).toFixed(1)} dB` : "—"}</div>
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)]"><AudioLines className="h-5 w-5" style={{ color: accent }}/></div>
+                    <div className="min-w-0 flex-1"><div className="truncate text-[12px] font-semibold text-white">{track?.name ?? "No track loaded"}</div><div className="truncate text-[9px] text-[#a1a1aa]">{track?.group ?? "Choose a source track"} · {track ? `${track.buffer.numberOfChannels} CH · ${track.buffer.sampleRate} Hz` : "—"}</div></div>
+                    <div className="text-right font-mono text-[9px] text-[#a1a1aa]">{level ? `${(Math.max(level.left, level.right) > 0 ? 20 * Math.log10(Math.max(level.left, level.right)) : -70).toFixed(1)} dB` : "—"}</div>
                   </div>
-                  <div className="mt-3 flex h-[92px] items-center gap-px overflow-hidden rounded-sm border border-[#2c3541] bg-[#080b10] px-1.5" aria-label={`Deck ${deck} source waveform`}>
-                    {track?.peaks?.length ? track.peaks.slice(0, 180).map((peak, index) => <span key={index} className="min-w-0 flex-1 rounded-[1px]" style={{ height: `${Math.max(4, Math.min(100, peak * 100))}%`, backgroundColor: index % 9 === 0 ? accent : `${accent}b8`, opacity: 0.45 + Math.min(0.55, peak) }}/>) : <span className="text-[10px] text-[#697586]">Load audio to display its source waveform</span>}
+                  <div className="mt-3 flex h-[92px] items-center gap-px overflow-hidden rounded-sm border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-1.5" aria-label={`Deck ${deck} source waveform`}>
+                    {track?.peaks?.length ? track.peaks.slice(0, 180).map((peak, index) => <span key={index} className="min-w-0 flex-1 rounded-[1px]" style={{ height: `${Math.max(4, Math.min(100, peak * 100))}%`, backgroundColor: index % 9 === 0 ? accent : `${accent}b8`, opacity: 0.45 + Math.min(0.55, peak) }}/>) : <span className="text-[10px] text-[#71717a]">Load audio to display its source waveform</span>}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <button type="button" disabled={!track} onClick={() => track && setActiveTrackId(track.id)} className="h-7 rounded-sm border border-[#3b4655] bg-[#202833] px-3 font-mono text-[9px] font-bold text-[#e2e8f0] disabled:opacity-40">FOCUS CHANNEL</button>
-                    <button type="button" disabled={!track} onClick={() => track && updateTrack(track.id, { muted: !track.muted })} className={`h-7 rounded-sm border px-3 font-mono text-[9px] font-bold ${track?.muted ? "border-[#bd4553] bg-[#702832] text-white" : "border-[#3b4655] bg-[#202833] text-[#c4ceda]"} disabled:opacity-40`}>{track?.muted ? "MUTED" : "MUTE"}</button>
-                    <button type="button" disabled={!track} onClick={() => track && updateTrack(track.id, { solo: !track.solo })} className={`h-7 rounded-sm border px-3 font-mono text-[9px] font-bold ${track?.solo ? "border-[#b68a3b] bg-[#60461f] text-white" : "border-[#3b4655] bg-[#202833] text-[#c4ceda]"} disabled:opacity-40`}>SOLO</button>
-                    <span className="ml-auto font-mono text-[9px] text-[#7e8999]">{track?.muted ? "CHANNEL MUTED" : track?.solo ? "SOLO ACTIVE" : "CHANNEL READY"}</span>
+                    <button type="button" disabled={!track} onClick={() => track && setActiveTrackId(track.id)} className="h-7 rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-3 font-mono text-[9px] font-bold text-[#f5f5f7] disabled:opacity-40">FOCUS CHANNEL</button>
+                    <button type="button" disabled={!track} onClick={() => track && updateTrack(track.id, { muted: !track.muted })} className={`h-7 rounded-sm border px-3 font-mono text-[9px] font-bold ${track?.muted ? "border-[#ff3746]/50 bg-[#d11a2a] text-white" : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]"} disabled:opacity-40`}>{track?.muted ? "MUTED" : "MUTE"}</button>
+                    <button type="button" disabled={!track} onClick={() => track && updateTrack(track.id, { solo: !track.solo })} className={`h-7 rounded-sm border px-3 font-mono text-[9px] font-bold ${track?.solo ? "border-[#ffd60a]/40 bg-[rgba(255,214,10,0.14)] text-white" : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]"} disabled:opacity-40`}>SOLO</button>
+                    <span className="ml-auto font-mono text-[9px] text-[#a1a1aa]">{track?.muted ? "CHANNEL MUTED" : track?.solo ? "SOLO ACTIVE" : "CHANNEL READY"}</span>
                   </div>
-                  {track && <div className="mt-3 grid grid-cols-[1fr_1fr_1fr] gap-2 rounded-sm border border-[#2c3541] bg-[#0b0f15] p-2">
-                    {([["LOW", "lowGainDb"], ["MID", "midGainDb"], ["HIGH", "highGainDb"]] as const).map(([label, key]) => <label key={key} className="min-w-0 text-center"><span className="block font-mono text-[8px] tracking-wider text-[#8794a6]">{label}</span><input aria-label={`Deck ${deck} ${label} EQ`} type="range" min={-12} max={12} step={0.5} value={channel[key]} onChange={event => setChannelProcessing(previous => ({ ...previous, [track.id]: { ...DEFAULT_CHANNEL_PROCESSING, ...previous[track.id], eqEnabled: true, [key]: Number(event.target.value) } }))} className="studio-slider mt-1 w-full"/><span className="font-mono text-[8px] text-[#cbd5e1]">{channel[key].toFixed(1)} dB</span></label>)}
+                  {track && <div className="mt-3 grid grid-cols-[1fr_1fr_1fr] gap-2 rounded-sm border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2">
+                    {([["LOW", "lowGainDb"], ["MID", "midGainDb"], ["HIGH", "highGainDb"]] as const).map(([label, key]) => <label key={key} className="min-w-0 text-center"><span className="block font-mono text-[8px] tracking-wider text-[#a1a1aa]">{label}</span><input aria-label={`Deck ${deck} ${label} EQ`} type="range" min={-12} max={12} step={0.5} value={channel[key]} onChange={event => setChannelProcessing(previous => ({ ...previous, [track.id]: { ...DEFAULT_CHANNEL_PROCESSING, ...previous[track.id], eqEnabled: true, [key]: Number(event.target.value) } }))} className="studio-slider mt-1 w-full"/><span className="font-mono text-[8px] text-[#f5f5f7]">{channel[key].toFixed(1)} dB</span></label>)}
                   </div>}
-                  {track && <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2"><label className="min-w-0 text-[9px] text-[#8d99a9]">CHANNEL GAIN <input aria-label={`Deck ${deck} channel gain`} type="range" min={0} max={200} value={Math.round(track.volume * 100)} onChange={event => updateDjDeckGain(track, Number(event.target.value) / 100)} className="studio-slider mt-1 w-full"/></label><span className="font-mono text-[10px] text-white">{track.volume > 0 ? (20 * Math.log10(track.volume)).toFixed(1) : "-∞"} dB</span></div>}
+                  {track && <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2"><label className="min-w-0 text-[9px] text-[#a1a1aa]">CHANNEL GAIN <input aria-label={`Deck ${deck} channel gain`} type="range" min={0} max={200} value={Math.round(track.volume * 100)} onChange={event => updateDjDeckGain(track, Number(event.target.value) / 100)} className="studio-slider mt-1 w-full"/></label><span className="font-mono text-[10px] text-white">{track.volume > 0 ? (20 * Math.log10(track.volume)).toFixed(1) : "-∞"} dB</span></div>}
                 </div>
               );
             })}
-            <div className="flex flex-col items-center justify-center gap-3 bg-[#0b0f14] px-4 py-4 xl:col-start-2 xl:row-start-1">
-              <div className="text-center"><div className="font-mono text-[9px] tracking-[0.2em] text-[#63dce0]">CENTRAL MIX SECTION</div><div className="mt-1 text-[15px] font-bold text-white">MASTER CONTROL</div><div className="mt-1 font-mono text-[9px] text-[#8995a6]">REAL CHANNEL SIGNALS</div></div>
+            <div className="flex flex-col items-center justify-center gap-3 bg-[rgba(8,8,12,0.68)] px-4 py-4 xl:col-start-2 xl:row-start-1">
+              <div className="text-center"><div className="font-mono text-[9px] tracking-[0.2em] text-[#a1a1aa]">CENTRAL MIX SECTION</div><div className="mt-1 text-[15px] font-bold text-white">MASTER CONTROL</div><div className="mt-1 font-mono text-[9px] text-[#a1a1aa]">REAL CHANNEL SIGNALS</div></div>
               <div className="grid w-full grid-cols-2 gap-2">
-                {[{ label: "DECK A", track: tracks.find(item => item.id === djDeckAId) }, { label: "DECK B", track: tracks.find(item => item.id === djDeckBId) }].map(({ label, track }) => <div key={label} className="rounded-sm border border-[#303946] bg-[#141a22] p-2 text-center"><div className="font-mono text-[8px] text-[#8491a2]">{label}</div><div className="mt-1 truncate text-[10px] font-semibold text-white">{track?.name ?? "EMPTY"}</div><div className="mt-2 flex h-16 items-end justify-center gap-1">{[0,1].map(side => <div key={side} className="relative h-full w-3 overflow-hidden rounded-sm bg-[#080b10]"><span className="absolute bottom-0 left-0 right-0" style={{ height: `${Math.max(0, Math.min(100, (side === 0 ? (track ? trackLevels[track.id]?.left ?? 0 : 0) : (track ? trackLevels[track.id]?.right ?? 0 : 0)) * 100))}%`, background: label === "DECK A" ? "#e64d65" : "#4fdb58" }}/></div>)}</div></div>)}
+                {[{ label: "DECK A", track: tracks.find(item => item.id === djDeckAId) }, { label: "DECK B", track: tracks.find(item => item.id === djDeckBId) }].map(({ label, track }) => <div key={label} className="rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 text-center"><div className="font-mono text-[8px] text-[#a1a1aa]">{label}</div><div className="mt-1 truncate text-[10px] font-semibold text-white">{track?.name ?? "EMPTY"}</div><div className="mt-2 flex h-16 items-end justify-center gap-1">{[0,1].map(side => <div key={side} className="relative h-full w-3 overflow-hidden rounded-sm bg-[rgba(8,8,12,0.68)]"><span className="absolute bottom-0 left-0 right-0" style={{ height: `${Math.max(0, Math.min(100, (side === 0 ? (track ? trackLevels[track.id]?.left ?? 0 : 0) : (track ? trackLevels[track.id]?.right ?? 0 : 0)) * 100))}%`, background: label === "DECK A" ? "#e64d65" : "#4fdb58" }}/></div>)}</div></div>)}
               </div>
-              <div className="w-full rounded-sm border border-[#303946] bg-[#141a22] p-2 text-center"><div className="font-mono text-[8px] tracking-widest text-[#8b97a8]">MASTER OUTPUT</div><div className="mt-1 text-[18px] font-bold text-white">{liveMetrics.peakDb.toFixed(1)} <span className="text-[9px] font-normal text-[#9aa6b8]">dBFS</span></div><div className={`mt-1 font-mono text-[9px] ${liveMetrics.clipping ? "text-[#ff6972]" : "text-[#66d6a0]"}`}>{liveMetrics.clipping ? "CLIPPING · CHECK LEVELS" : "SIGNAL NOMINAL"}</div><div className="mt-1 font-mono text-[8px] text-[#8793a3]">{liveMetrics.lufs.toFixed(1)} LUFS · {liveMetrics.phase.toFixed(2)} PHASE</div></div>
-              <div className="w-full rounded-sm border border-[#303946] bg-[#141a22] p-2"><div className="mb-1 flex items-center justify-between font-mono text-[8px] tracking-widest text-[#8b97a8]"><span>CROSSFADER · A / B</span><span>{djCrossfade === 0 ? "CENTER" : djCrossfade < 0 ? `A ${Math.round(-djCrossfade * 100)}%` : `B ${Math.round(djCrossfade * 100)}%`}</span></div><input aria-label="DJ crossfader A to B" type="range" min={-1} max={1} step={0.01} value={djCrossfade} onChange={event => applyDjCrossfade(Number(event.target.value))} className="studio-slider w-full"/><div className="flex justify-between font-mono text-[8px] text-[#778496]"><span>DECK A</span><span>CENTER</span><span>DECK B</span></div></div>
-              <div className="grid w-full grid-cols-2 gap-2"><button type="button" onClick={() => void handleTogglePlay()} disabled={!tracks.length} className="h-9 rounded-sm border border-[#55c8ce] bg-[#36aeb5] font-mono text-[10px] font-bold text-[#071114] disabled:opacity-40">{playing ? "PAUSE MIX" : "PLAY MIX"}</button><button type="button" onClick={() => { stopPlayback(); setPlayhead(0); }} className="h-9 rounded-sm border border-[#3b4655] bg-[#202833] font-mono text-[10px] font-bold text-[#dce4ee]">STOP / RESET</button></div>
-              <div className="w-full text-center font-mono text-[8px] leading-relaxed text-[#6f7c8d]">Deck focus, EQ and channel gain control the selected source channels. Transport controls the current multitrack mix.</div>
+              <div className="w-full rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 text-center"><div className="font-mono text-[8px] tracking-widest text-[#a1a1aa]">MASTER OUTPUT</div><div className="mt-1 text-[18px] font-bold text-white">{liveMetrics.peakDb.toFixed(1)} <span className="text-[9px] font-normal text-[#a1a1aa]">dBFS</span></div><div className={`mt-1 font-mono text-[9px] ${liveMetrics.clipping ? "text-[#ff453a]" : "text-[#30d158]"}`}>{liveMetrics.clipping ? "CLIPPING · CHECK LEVELS" : "SIGNAL NOMINAL"}</div><div className="mt-1 font-mono text-[8px] text-[#a1a1aa]">{liveMetrics.lufs.toFixed(1)} LUFS · {liveMetrics.phase.toFixed(2)} PHASE</div></div>
+              <div className="w-full rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2"><div className="mb-1 flex items-center justify-between font-mono text-[8px] tracking-widest text-[#a1a1aa]"><span>CROSSFADER · A / B</span><span>{djCrossfade === 0 ? "CENTER" : djCrossfade < 0 ? `A ${Math.round(-djCrossfade * 100)}%` : `B ${Math.round(djCrossfade * 100)}%`}</span></div><input aria-label="DJ crossfader A to B" type="range" min={-1} max={1} step={0.01} value={djCrossfade} onChange={event => applyDjCrossfade(Number(event.target.value))} className="studio-slider w-full"/><div className="flex justify-between font-mono text-[8px] text-[#a1a1aa]"><span>DECK A</span><span>CENTER</span><span>DECK B</span></div></div>
+              <div className="grid w-full grid-cols-2 gap-2"><button type="button" onClick={() => void handleTogglePlay()} disabled={!tracks.length} className="h-9 rounded-sm border border-[#55c8ce] bg-[rgba(255,255,255,0.12)] font-mono text-[10px] font-bold text-[#071114] disabled:opacity-40">{playing ? "PAUSE MIX" : "PLAY MIX"}</button><button type="button" onClick={() => { stopPlayback(); setPlayhead(0); }} className="h-9 rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)] font-mono text-[10px] font-bold text-[#f5f5f7]">STOP / RESET</button></div>
+              <div className="w-full text-center font-mono text-[8px] leading-relaxed text-[#71717a]">Deck focus, EQ and channel gain control the selected source channels. Transport controls the current multitrack mix.</div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#2b3440] bg-[#151b23] px-3 py-2">
-            <span className="font-mono text-[9px] tracking-widest text-[#8e9aaa]">TRACK COLLECTION · LOADED SOURCES</span>
-            <div className="flex flex-wrap gap-1.5">{tracks.map(track => <button key={track.id} type="button" onClick={() => setActiveTrackId(track.id)} className={`max-w-[190px] truncate rounded-sm border px-2 py-1 text-[9px] ${track.id === activeTrack?.id ? "border-[#57cbd0] bg-[#1c4649] text-white" : "border-[#35404d] bg-[#0d1219] text-[#aab5c3] hover:text-white"}`}>{track.name}</button>)}{!tracks.length && <span className="text-[9px] text-[#758194]">Import or record audio to populate the deck library.</span>}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-2">
+            <span className="font-mono text-[9px] tracking-widest text-[#a1a1aa]">TRACK COLLECTION · LOADED SOURCES</span>
+            <div className="flex flex-wrap gap-1.5">{tracks.map(track => <button key={track.id} type="button" onClick={() => setActiveTrackId(track.id)} className={`max-w-[190px] truncate rounded-sm border px-2 py-1 text-[9px] ${track.id === activeTrack?.id ? "border-[#57cbd0] bg-[rgba(255,255,255,0.07)] text-white" : "border-white/[0.13] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"}`}>{track.name}</button>)}{!tracks.length && <span className="text-[9px] text-[#71717a]">Import or record audio to populate the deck library.</span>}</div>
           </div>
         </div>
-        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-[#39424f] px-4 py-2.5">
+        <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.13] px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <Sliders className="h-4 w-4 text-[#d66a70]" />
-            <span className="text-[12.5px] font-semibold tracking-wide text-[#e6eaf0]">Mix Console</span>
-            <span className="rounded border border-[#36404e] bg-[#141920] px-2 py-0.5 font-mono text-[10.5px] text-[#9aa6b8]">
+            <Sliders className="h-4 w-4 text-[#ff453a]" />
+            <span className="text-[12.5px] font-semibold tracking-wide text-[#f5f5f7]">Mix Console</span>
+            <span className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 py-0.5 font-mono text-[10.5px] text-[#a1a1aa]">
               {tracks.length} {tracks.length === 1 ? "Channel" : "Channels"} + Master
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-[#a5afbd]">
-            <span>Peak <strong className="text-[#eef2f7]">{liveMetrics.peakDb.toFixed(1)} dBFS</strong></span>
-            <span>Loudness <strong className="text-[#eef2f7]">{liveMetrics.lufs.toFixed(1)} LUFS</strong></span>
-            <span>Phase <strong className="text-[#eef2f7]">{liveMetrics.phase.toFixed(2)}</strong></span>
+          <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-[#a1a1aa]">
+            <span>Peak <strong className="text-[#f5f5f7]">{liveMetrics.peakDb.toFixed(1)} dBFS</strong></span>
+            <span>Loudness <strong className="text-[#f5f5f7]">{liveMetrics.lufs.toFixed(1)} LUFS</strong></span>
+            <span>Phase <strong className="text-[#f5f5f7]">{liveMetrics.phase.toFixed(2)}</strong></span>
             <span
               className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
                 liveMetrics.clipping
-                  ? "border border-[#b9444c] bg-[#5c1d22] text-[#ffd4d7]"
-                  : "border border-[#2f5242] bg-[#152820] text-[#83cfa9]"
+                  ? "border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-[#ff453a]"
+                  : "border border-white/[0.13] bg-[rgba(48,209,88,0.16)] text-[#30d158]"
               }`}
             >
               {liveMetrics.clipping ? "OVERLOAD CLIP" : "NOMINAL"}
@@ -4199,12 +4199,12 @@ export function AudioStudioClient({
           </div>
         </div>
 
-        <div className="studio-mixer-scroll overflow-x-auto bg-[#0c0f13] p-2">
+        <div className="studio-mixer-scroll overflow-x-auto bg-[rgba(8,8,12,0.68)] p-2">
           <div className="studio-mixer-bank flex min-w-max items-stretch gap-1.5">
             {tracks.length === 0 ? (
-              <div className="flex min-h-[200px] w-[320px] flex-col items-center justify-center rounded border border-dashed border-[#2f3845] bg-[#14181f] px-6 text-center">
-                <span className="text-[12.5px] font-medium text-[#cbd5e1]">No mixer channels yet</span>
-                <span className="mt-1 text-[11.5px] text-[#7c889b]">
+              <div className="flex min-h-[200px] w-[320px] flex-col items-center justify-center rounded border border-dashed border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-6 text-center">
+                <span className="text-[12.5px] font-medium text-[#f5f5f7]">No mixer channels yet</span>
+                <span className="mt-1 text-[11.5px] text-[#a1a1aa]">
                   Add a project track, local audio file, or record from your microphone to populate channel strips.
                 </span>
               </div>
@@ -4233,8 +4233,8 @@ export function AudioStudioClient({
                     key={track.id}
                     className={`studio-channel-strip relative flex shrink-0 flex-col gap-2 overflow-hidden rounded-[3px] border ${
                       track.id === activeTrack?.id
-                        ? "border-[#b85a62] shadow-[inset_0_0_0_1px_rgba(214,106,112,0.28)]"
-                        : "border-[#303945]"
+                        ? "border-white/[0.20] shadow-[inset_0_0_0_1px_rgba(214,106,112,0.28)]"
+                        : "border-white/[0.13]"
                     }`}
                   >
                     {/* Group Color Identification Bar */}
@@ -4244,21 +4244,21 @@ export function AudioStudioClient({
                     <button
                       type="button"
                       onClick={() => setActiveTrackId(track.id)}
-                      className="mt-0.5 truncate border-b border-[#36404e] pb-1.5 text-left cursor-pointer"
+                      className="mt-0.5 truncate border-b border-white/[0.13] pb-1.5 text-left cursor-pointer"
                     >
-                      <div className="flex items-center justify-between font-mono text-[10px] text-[#8d99aa]">
+                      <div className="flex items-center justify-between font-mono text-[10px] text-[#a1a1aa]">
                         <span>CH {String(index + 1).padStart(2, "0")}</span>
                         <span>{track.mono ? "MONO" : "ST"}</span>
                       </div>
-                      <span className="mt-0.5 block truncate text-[12px] font-semibold text-[#eef2f7]" title={track.name}>
+                      <span className="mt-0.5 block truncate text-[12px] font-semibold text-[#f5f5f7]" title={track.name}>
                         {track.name}
                       </span>
-                      <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#8390a3]">
+                      <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#a1a1aa]">
                         <span>{track.group}</span>
-                        <span className="font-mono text-[9.5px] text-[#6f7c8f]">→ {trackRouting[track.id] ?? (track.group === "Master" ? "Master" : track.group)}</span>
+                        <span className="font-mono text-[9.5px] text-[#71717a]">→ {trackRouting[track.id] ?? (track.group === "Master" ? "Master" : track.group)}</span>
                       </div>
                     </button>
-                    <label className="space-y-1 px-0.5"><span className="text-[9px] uppercase tracking-wide text-[#738094]">Output Bus</span><select aria-label={`${track.name} output bus`} value={trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group)} onChange={event => setTrackRouting(previous => ({ ...previous, [track.id]: event.target.value as "master" | TrackGroup }))} className="h-6 w-full rounded border border-[#303a48] bg-[#111720] px-1 text-[10px] text-[#cbd5e1]"><option value="master">Master</option>{AUDIO_GROUPS.map(group => <option key={group} value={group}>{group} Bus</option>)}</select></label>
+                    <label className="space-y-1 px-0.5"><span className="text-[9px] uppercase tracking-wide text-[#71717a]">Output Bus</span><select aria-label={`${track.name} output bus`} value={trackRouting[track.id] ?? (track.group === "Master" ? "master" : track.group)} onChange={event => setTrackRouting(previous => ({ ...previous, [track.id]: event.target.value as "master" | TrackGroup }))} className="h-6 w-full rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-1 text-[10px] text-[#f5f5f7]"><option value="master">Master</option>{AUDIO_GROUPS.map(group => <option key={group} value={group}>{group} Bus</option>)}</select></label>
 
                     {/* Inserts Bay — live signal chain visibility & 1-click access */}
                     <div className="grid grid-cols-3 gap-1" aria-label="Channel inserts">
@@ -4279,11 +4279,11 @@ export function AudioStudioClient({
                           title={`Open ${shortLabel} insert rack`}
                           className={`flex h-5 items-center justify-center gap-1 rounded-[2px] border font-mono text-[9.5px] cursor-pointer ${
                             active
-                              ? "border-[#4b6a5d] bg-[#182c24] text-[#9de0bd]"
-                              : "border-[#313a47] bg-[#131820] text-[#7a8699] hover:text-white"
+                              ? "border-white/[0.13] bg-[rgba(48,209,88,0.16)] text-[#30d158]"
+                              : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"
                           }`}
                         >
-                          <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-[#5cd195]" : "bg-[#434e5e]"}`} />
+                          <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-[#30d158]" : "bg-[rgba(255,255,255,0.11)]"}`} />
                           {shortLabel}
                         </button>
                       ))}
@@ -4291,13 +4291,13 @@ export function AudioStudioClient({
 
                     {/* Pan Control with Center Detent + Double-Click to Center */}
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[10px] text-[#95a1b2]">
+                      <div className="flex items-center justify-between text-[10px] text-[#a1a1aa]">
                         <span>Pan</span>
                         <button
                           type="button"
                           onClick={() => updateTrack(track.id, { pan: 0 })}
                           title="Reset pan to Center"
-                          className="font-mono text-[#e2e8f0] hover:underline cursor-pointer"
+                          className="font-mono text-[#f5f5f7] hover:underline cursor-pointer"
                         >
                           {track.pan === 0 ? "C" : track.pan < 0 ? `L${Math.round(-track.pan * 100)}` : `R${Math.round(track.pan * 100)}`}
                         </button>
@@ -4325,8 +4325,8 @@ export function AudioStudioClient({
                         onClick={() => updateTrack(track.id, { muted: !track.muted })}
                         className={`h-6 rounded-[2px] border font-mono text-[10px] font-semibold cursor-pointer ${
                           track.muted
-                            ? "border-[#cc4d55] bg-[#a32e37] text-white"
-                            : "border-[#3f4957] bg-[#242c36] text-[#c0c9d4] hover:text-white"
+                            ? "border-[#ff3746]/50 bg-[#d11a2a] text-white"
+                            : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa] hover:text-white"
                         }`}
                       >
                         M
@@ -4337,8 +4337,8 @@ export function AudioStudioClient({
                         onClick={() => updateTrack(track.id, { solo: !track.solo })}
                         className={`h-6 rounded-[2px] border font-mono text-[10px] font-semibold cursor-pointer ${
                           track.solo
-                            ? "border-[#d7a44a] bg-[#8d6423] text-white"
-                            : "border-[#3f4957] bg-[#242c36] text-[#c0c9d4] hover:text-white"
+                            ? "border-[#ffd60a]/40 bg-[#ffd60a] text-white"
+                            : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa] hover:text-white"
                         }`}
                       >
                         S
@@ -4348,8 +4348,8 @@ export function AudioStudioClient({
                         onClick={() => setActiveTrackId(track.id)}
                         className={`h-6 rounded-[2px] border font-mono text-[10px] font-medium cursor-pointer ${
                           track.id === activeTrack?.id
-                            ? "border-[#b85a62] bg-[#3b282e] text-white"
-                            : "border-[#3f4957] bg-[#242c36] text-[#c0c9d4] hover:text-white"
+                            ? "border-white/[0.20] bg-[rgba(255,255,255,0.07)] text-white"
+                            : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa] hover:text-white"
                         }`}
                       >
                         SEL
@@ -4357,7 +4357,7 @@ export function AudioStudioClient({
                     </div>
 
                     {/* Side-by-Side Vertical Fader + Calibrated dB Scale + Stereo RMS/Peak Meter */}
-                    <div className="grid flex-1 grid-cols-[1fr_24px_34px] items-stretch gap-1 rounded-[3px] border border-[#2d3542] bg-[#0b0e13] px-1.5 py-2">
+                    <div className="grid flex-1 grid-cols-[1fr_24px_34px] items-stretch gap-1 rounded-[3px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-1.5 py-2">
                       {/* Vertical Fader */}
                       <div className="flex items-center justify-center">
                         <input
@@ -4373,9 +4373,9 @@ export function AudioStudioClient({
                       </div>
 
                       {/* Calibrated dB Scale */}
-                      <div className="flex flex-col justify-between py-0.5 text-right font-mono text-[8.5px] leading-none text-[#727f92] select-none">
+                      <div className="flex flex-col justify-between py-0.5 text-right font-mono text-[8.5px] leading-none text-[#71717a] select-none">
                         <span>+6</span>
-                        <span className="text-[#c8d1dc]">0</span>
+                        <span className="text-[#f5f5f7]">0</span>
                         <span>-6</span>
                         <span>-12</span>
                         <span>-24</span>
@@ -4387,7 +4387,7 @@ export function AudioStudioClient({
                       <div className="flex flex-col gap-1">
                         <div
                           className={`h-2 w-full rounded-[1px] ${
-                            isClip ? "bg-[#ef4444] shadow-[0_0_5px_#ef4444]" : "bg-[#1d242e]"
+                            isClip ? "bg-[#d11a2a] shadow-[0_0_5px_#ef4444]" : "bg-[rgba(255,255,255,0.07)]"
                           }`}
                           title={isClip ? "Channel Clipping!" : "Peak nominal"}
                         />
@@ -4397,9 +4397,9 @@ export function AudioStudioClient({
                             const rmsLevel = levels[side === "left" ? "leftRms" : "rightRms"] ?? 0;
                             const holdLevel = levels[side === "left" ? "leftHold" : "rightHold"] ?? peakLevel;
                             return (
-                              <div key={side} className="relative flex w-3 flex-col justify-end overflow-hidden rounded-[1px] bg-[#161c24]">
-                                <div className="absolute inset-x-0 top-[14%] h-px bg-[#d7a34e]/60" />
-                                <div className="absolute inset-x-0 top-[4%] h-px bg-[#e05259]/75" />
+                              <div key={side} className="relative flex w-3 flex-col justify-end overflow-hidden rounded-[1px] bg-[rgba(18,18,24,0.58)]">
+                                <div className="absolute inset-x-0 top-[14%] h-px bg-[#ffd60a]/60" />
+                                <div className="absolute inset-x-0 top-[4%] h-px bg-[#d11a2a]/75" />
                                 <div
                                   className="absolute bottom-0 left-0 w-full opacity-40"
                                   style={{ height: `${rmsLevel * 100}%`, background: "#7fd1a3" }}
@@ -4413,7 +4413,7 @@ export function AudioStudioClient({
                                   }}
                                 />
                                 <div
-                                  className="studio-meter-peak-hold absolute left-0 right-0 h-[2px] bg-[#f7ebbf]"
+                                  className="studio-meter-peak-hold absolute left-0 right-0 h-[2px] bg-[#ffd60a]"
                                   style={{ bottom: `${Math.min(99, holdLevel * 100)}%` }}
                                 />
                               </div>
@@ -4424,11 +4424,11 @@ export function AudioStudioClient({
                     </div>
 
                     {/* Numeric Gain & Peak dB Readout */}
-                    <div className="flex items-center justify-between border-t border-[#313a47] pt-1.5 font-mono text-[10.5px] tabular-nums">
-                      <span className="text-[#e6ecf4]" title="Fader gain (double-click fader for 0.0 dB)">
+                    <div className="flex items-center justify-between border-t border-white/[0.13] pt-1.5 font-mono text-[10.5px] tabular-nums">
+                      <span className="text-[#f5f5f7]" title="Fader gain (double-click fader for 0.0 dB)">
                         {track.volume > 0 ? `${(20 * Math.log10(track.volume)).toFixed(1)} dB` : "-∞ dB"}
                       </span>
-                      <span className={isClip ? "font-semibold text-[#f06b70]" : "text-[#8e9aad]"}>
+                      <span className={isClip ? "font-semibold text-[#ff453a]" : "text-[#a1a1aa]"}>
                         {db <= -69 ? "-∞" : db.toFixed(1)}
                       </span>
                     </div>
@@ -4439,19 +4439,19 @@ export function AudioStudioClient({
 
             {/* EXECUTIVE MASTER OUTPUT CHANNEL STRIP */}
             <div className="studio-master-strip relative flex shrink-0 flex-col gap-2 overflow-hidden rounded-[3px] border">
-              <div className="absolute inset-x-0 top-0 h-[3px] bg-[#d65b63]" />
+              <div className="absolute inset-x-0 top-0 h-[3px] bg-[#d11a2a]" />
 
-              <div className="mt-0.5 border-b border-[#594047] pb-1.5">
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#d69197]">
+              <div className="mt-0.5 border-b border-white/[0.13] pb-1.5">
+                <div className="flex items-center justify-between font-mono text-[10px] text-[#ff453a]">
                   <span>MAIN OUT</span>
                   <span>STEREO</span>
                 </div>
                 <span className="mt-0.5 block text-[13px] font-bold tracking-tight text-white">MASTER BUS</span>
-                <span className="text-[10px] text-[#b49ba0]">48 kHz · 24/32-bit</span>
+                <span className="text-[10px] text-[#a1a1aa]">48 kHz · 24/32-bit</span>
               </div>
 
               {/* Master Bus Side-by-Side Output Fader + dB Scale + Stereo Peak Meter */}
-              <div className="grid flex-1 grid-cols-[1fr_24px_38px] items-stretch gap-1 rounded-[3px] border border-[#4a3940] bg-[#0a0c10] px-2 py-2">
+              <div className="grid flex-1 grid-cols-[1fr_24px_38px] items-stretch gap-1 rounded-[3px] border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-2 py-2">
                 <div className="flex items-center justify-center">
                   <input
                     aria-label="Master output gain"
@@ -4466,10 +4466,10 @@ export function AudioStudioClient({
                   />
                 </div>
 
-                <div className="flex flex-col justify-between py-0.5 text-right font-mono text-[8.5px] leading-none text-[#8d7c82] select-none">
+                <div className="flex flex-col justify-between py-0.5 text-right font-mono text-[8.5px] leading-none text-[#71717a] select-none">
                   <span>+12</span>
                   <span>+6</span>
-                  <span className="text-[#f0d8db]">0</span>
+                  <span className="text-[#ff453a]">0</span>
                   <span>-6</span>
                   <span>-12</span>
                 </div>
@@ -4477,16 +4477,16 @@ export function AudioStudioClient({
                 <div className="flex flex-col gap-1">
                   <div
                     className={`h-2 w-full rounded-[1px] ${
-                      liveMetrics.clipping ? "bg-[#ef4444] shadow-[0_0_6px_#ef4444]" : "bg-[#241d22]"
+                      liveMetrics.clipping ? "bg-[#d11a2a] shadow-[0_0_6px_#ef4444]" : "bg-[rgba(18,18,24,0.58)]"
                     }`}
                   />
                   <div className="flex flex-1 items-stretch justify-center gap-1">
                     {[0, 1].map(side => {
                       const pct = Math.min(100, Math.max(0, ((liveMetrics.peakDb + 60) / 60) * 100));
                       return (
-                        <div key={side} className="relative flex w-3.5 flex-col justify-end overflow-hidden rounded-[1px] bg-[#18161c]">
-                          <div className="absolute inset-x-0 top-[14%] h-px bg-[#d7a34e]/60" />
-                          <div className="absolute inset-x-0 top-[4%] h-px bg-[#e05259]/80" />
+                        <div key={side} className="relative flex w-3.5 flex-col justify-end overflow-hidden rounded-[1px] bg-[rgba(18,18,24,0.58)]">
+                          <div className="absolute inset-x-0 top-[14%] h-px bg-[#ffd60a]/60" />
+                          <div className="absolute inset-x-0 top-[4%] h-px bg-[#d11a2a]/80" />
                           <div
                             className="w-full"
                             style={{
@@ -4502,14 +4502,14 @@ export function AudioStudioClient({
               </div>
 
               {/* Master Telemetry Readouts */}
-              <div className="space-y-1 border-t border-[#523b42] pt-1.5 font-mono text-[10px] text-[#b4a4a9]">
+              <div className="space-y-1 border-t border-white/[0.13] pt-1.5 font-mono text-[10px] text-[#a1a1aa]">
                 <div className="flex justify-between">
                   <span>TRIM</span>
                   <span className="text-white">{mastering.masterGainDb > 0 ? `+${mastering.masterGainDb.toFixed(1)}` : mastering.masterGainDb.toFixed(1)} dB</span>
                 </div>
                 <div className="flex justify-between">
                   <span>LUFS / TP</span>
-                  <span className={liveMetrics.clipping ? "text-[#f06b70]" : "text-white"}>
+                  <span className={liveMetrics.clipping ? "text-[#ff453a]" : "text-white"}>
                     {liveMetrics.lufs.toFixed(1)} / {liveMetrics.peakDb.toFixed(1)}
                   </span>
                 </div>
@@ -4526,8 +4526,8 @@ export function AudioStudioClient({
                   aria-pressed={mastering.masterComp}
                   className={`h-6 rounded-[2px] border font-mono text-[9.5px] font-semibold cursor-pointer ${
                     mastering.masterComp
-                      ? "border-[#b85a62] bg-[#7c2e36] text-white"
-                      : "border-[#54474e] bg-[#2a2329] text-[#c7b9be]"
+                      ? "border-white/[0.20] bg-[#d11a2a] text-white"
+                      : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"
                   }`}
                 >
                   COMP {mastering.masterComp ? "ON" : "OFF"}
@@ -4538,8 +4538,8 @@ export function AudioStudioClient({
                   aria-pressed={mastering.masterLimiter}
                   className={`h-6 rounded-[2px] border font-mono text-[9.5px] font-semibold cursor-pointer ${
                     mastering.masterLimiter
-                      ? "border-[#cc4d55] bg-[#9b2c35] text-white"
-                      : "border-[#54474e] bg-[#2a2329] text-[#c7b9be]"
+                      ? "border-[#ff3746]/50 bg-[#d11a2a] text-white"
+                      : "border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"
                   }`}
                 >
                   LIM {mastering.masterLimiter ? "ON" : "OFF"}
@@ -4551,87 +4551,87 @@ export function AudioStudioClient({
       </section>
 
       {/* GROUP BUS CONSOLE */}
-      <section className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Group buses and auxiliary sends">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="text-[12px] font-semibold text-[#e6eaf0]">Group Buses & Auxiliary Returns</div><div className="text-[10px] text-[#8791a1]">Dedicated group summing, shared delay and convolution reverb returns</div></div><span className="font-mono text-[9px] text-[#718096]">PRE / POST FADER SENDS</span></div>
+      <section className="studio-panel rounded-md border border-white/[0.13] p-3" aria-label="Group buses and auxiliary sends">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="text-[12px] font-semibold text-[#f5f5f7]">Group Buses & Auxiliary Returns</div><div className="text-[10px] text-[#a1a1aa]">Dedicated group summing, shared delay and convolution reverb returns</div></div><span className="font-mono text-[9px] text-[#71717a]">PRE / POST FADER SENDS</span></div>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {AUDIO_GROUPS.map(group => {
             const setting = groupBusSettings[group] ?? { gain: 1, muted: false };
-            return <div key={group} className="rounded border border-[#303a48] bg-[#10151c] p-2.5">
-              <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold text-[#dce3ed]">{group.toUpperCase()} BUS</span><button type="button" aria-pressed={setting.muted} onClick={() => setGroupBusSettings(previous => ({ ...previous, [group]: { ...setting, muted: !setting.muted } }))} className={`rounded border px-2 py-0.5 text-[9px] ${setting.muted ? "border-[#9b3942] bg-[#4a2028] text-white" : "border-[#39424f] text-[#9aa6b8]"}`}>{setting.muted ? "MUTED" : "ACTIVE"}</button></div>
-              <div className="flex items-center gap-2"><input aria-label={`${group} bus level`} type="range" min={0} max={150} value={Math.round(setting.gain * 100)} onChange={event => setGroupBusSettings(previous => ({ ...previous, [group]: { ...setting, gain: Number(event.target.value) / 100 } }))} className="studio-slider w-full"/><span className="w-10 text-right font-mono text-[9px] text-[#aab4c2]">{(20 * Math.log10(Math.max(0.0001, setting.gain))).toFixed(1)} dB</span></div>
+            return <div key={group} className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2.5">
+              <div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-semibold text-[#f5f5f7]">{group.toUpperCase()} BUS</span><button type="button" aria-pressed={setting.muted} onClick={() => setGroupBusSettings(previous => ({ ...previous, [group]: { ...setting, muted: !setting.muted } }))} className={`rounded border px-2 py-0.5 text-[9px] ${setting.muted ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-white" : "border-white/[0.13] text-[#a1a1aa]"}`}>{setting.muted ? "MUTED" : "ACTIVE"}</button></div>
+              <div className="flex items-center gap-2"><input aria-label={`${group} bus level`} type="range" min={0} max={150} value={Math.round(setting.gain * 100)} onChange={event => setGroupBusSettings(previous => ({ ...previous, [group]: { ...setting, gain: Number(event.target.value) / 100 } }))} className="studio-slider w-full"/><span className="w-10 text-right font-mono text-[9px] text-[#a1a1aa]">{(20 * Math.log10(Math.max(0.0001, setting.gain))).toFixed(1)} dB</span></div>
             </div>;
           })}
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5">
-            <div className="mb-2 text-[10px] font-semibold text-[#dce3ed]">AUX 1 · DELAY RETURN</div>
-            <label className="mb-2 block text-[9px] text-[#8791a1]">Time · {Math.round(auxReturnSettings.delayTimeSec * 1000)} ms<input aria-label="Aux delay time" type="range" min={50} max={900} step={10} value={Math.round(auxReturnSettings.delayTimeSec * 1000)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayTimeSec: Number(event.target.value) / 1000 }))} className="studio-slider mt-1 w-full"/></label>
-            <label className="mb-2 block text-[9px] text-[#8791a1]">Feedback · {Math.round(auxReturnSettings.delayFeedback * 100)}%<input aria-label="Aux delay feedback" type="range" min={0} max={80} value={Math.round(auxReturnSettings.delayFeedback * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayFeedback: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
-            <label className="block text-[9px] text-[#8791a1]">Return · {Math.round(auxReturnSettings.delayLevel * 100)}%<input aria-label="Aux delay return level" type="range" min={0} max={100} value={Math.round(auxReturnSettings.delayLevel * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayLevel: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
+          <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2.5">
+            <div className="mb-2 text-[10px] font-semibold text-[#f5f5f7]">AUX 1 · DELAY RETURN</div>
+            <label className="mb-2 block text-[9px] text-[#a1a1aa]">Time · {Math.round(auxReturnSettings.delayTimeSec * 1000)} ms<input aria-label="Aux delay time" type="range" min={50} max={900} step={10} value={Math.round(auxReturnSettings.delayTimeSec * 1000)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayTimeSec: Number(event.target.value) / 1000 }))} className="studio-slider mt-1 w-full"/></label>
+            <label className="mb-2 block text-[9px] text-[#a1a1aa]">Feedback · {Math.round(auxReturnSettings.delayFeedback * 100)}%<input aria-label="Aux delay feedback" type="range" min={0} max={80} value={Math.round(auxReturnSettings.delayFeedback * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayFeedback: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
+            <label className="block text-[9px] text-[#a1a1aa]">Return · {Math.round(auxReturnSettings.delayLevel * 100)}%<input aria-label="Aux delay return level" type="range" min={0} max={100} value={Math.round(auxReturnSettings.delayLevel * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, delayLevel: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
           </div>
-          <div className="rounded border border-[#303a48] bg-[#10151c] p-2.5">
-            <div className="mb-2 text-[10px] font-semibold text-[#dce3ed]">AUX 2 · REVERB RETURN</div>
-            <div className="mb-2 text-[9px] text-[#7f8b9d]">Convolution room tail · shared stereo return</div>
-            <label className="block text-[9px] text-[#8791a1]">Return · {Math.round(auxReturnSettings.reverbLevel * 100)}%<input aria-label="Aux reverb return level" type="range" min={0} max={100} value={Math.round(auxReturnSettings.reverbLevel * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, reverbLevel: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
+          <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2.5">
+            <div className="mb-2 text-[10px] font-semibold text-[#f5f5f7]">AUX 2 · REVERB RETURN</div>
+            <div className="mb-2 text-[9px] text-[#a1a1aa]">Convolution room tail · shared stereo return</div>
+            <label className="block text-[9px] text-[#a1a1aa]">Return · {Math.round(auxReturnSettings.reverbLevel * 100)}%<input aria-label="Aux reverb return level" type="range" min={0} max={100} value={Math.round(auxReturnSettings.reverbLevel * 100)} onChange={event => setAuxReturnSettings(previous => ({ ...previous, reverbLevel: Number(event.target.value) / 100 }))} className="studio-slider mt-1 w-full"/></label>
           </div>
         </div>
       </section>
 
       {/* PER-CHANNEL INSERT PROCESSING */}
-      <section id="audio-channel-processing" className="studio-panel rounded-md border border-[#39424f] p-3" aria-label="Selected channel processing">
+      <section id="audio-channel-processing" className="studio-panel rounded-md border border-white/[0.13] p-3" aria-label="Selected channel processing">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div><div className="text-[12px] font-semibold text-[#e6eaf0]">Channel Processing & Automation</div><div className="text-[10px] text-[#8791a1]">Independent EQ, dynamics, FX, sends and playback automation for the selected channel</div></div>
-          {activeTrack ? <span className="rounded border border-[#39424f] bg-[#111720] px-2 py-1 font-mono text-[10px] text-[#d7dfe9]">{activeTrack.name}</span> : <span className="text-[10px] text-[#8791a1]">Select a mixer channel</span>}
+          <div><div className="text-[12px] font-semibold text-[#f5f5f7]">Channel Processing & Automation</div><div className="text-[10px] text-[#a1a1aa]">Independent EQ, dynamics, FX, sends and playback automation for the selected channel</div></div>
+          {activeTrack ? <span className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 py-1 font-mono text-[10px] text-[#f5f5f7]">{activeTrack.name}</span> : <span className="text-[10px] text-[#a1a1aa]">Select a mixer channel</span>}
         </div>
         {activeTrack && (() => {
           const settings = channelProcessing[activeTrack.id] ?? DEFAULT_CHANNEL_PROCESSING;
           const patch = (value: Partial<ChannelProcessingSettings>) => setChannelProcessing(previous => ({ ...previous, [activeTrack.id]: { ...DEFAULT_CHANNEL_PROCESSING, ...previous[activeTrack.id], ...value } }));
           const rangeClass = "studio-slider w-full";
-          const valueClass = "font-mono text-[10px] tabular-nums text-[#dce3ed]";
+          const valueClass = "font-mono text-[10px] tabular-nums text-[#f5f5f7]";
           return (
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded border border-[#303a48] bg-[#10151c] p-3">
-                <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#cbd5e1]">3-BAND CHANNEL EQ</span><button type="button" aria-pressed={settings.eqEnabled} onClick={() => patch({ eqEnabled: !settings.eqEnabled })} className={`rounded border px-2 py-1 text-[10px] font-semibold ${settings.eqEnabled ? "border-[#47785f] bg-[#183326] text-[#9de0bd]" : "border-[#39424f] bg-[#1b222c] text-[#9aa6b8]"}`}>{settings.eqEnabled ? "INSERT ON" : "BYPASSED"}</button></div>
+              <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3">
+                <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#f5f5f7]">3-BAND CHANNEL EQ</span><button type="button" aria-pressed={settings.eqEnabled} onClick={() => patch({ eqEnabled: !settings.eqEnabled })} className={`rounded border px-2 py-1 text-[10px] font-semibold ${settings.eqEnabled ? "border-white/[0.20] bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>{settings.eqEnabled ? "INSERT ON" : "BYPASSED"}</button></div>
                 <div className="grid grid-cols-3 gap-3">
                   {([["Low · 120 Hz", "lowGainDb"], ["Mid · bell", "midGainDb"], ["High · 8 kHz", "highGainDb"]] as const).map(([label, key]) => (
-                    <label key={key} className="min-w-0 space-y-1"><div className="flex justify-between gap-1 text-[9px] text-[#8791a1]"><span>{label}</span><span className={valueClass}>{settings[key].toFixed(1)} dB</span></div><input aria-label={label} type="range" min={-12} max={12} step={0.5} value={settings[key]} disabled={!settings.eqEnabled || settings.bypass} onChange={event => patch({ [key]: Number(event.target.value) })} className={rangeClass}/></label>
+                    <label key={key} className="min-w-0 space-y-1"><div className="flex justify-between gap-1 text-[9px] text-[#a1a1aa]"><span>{label}</span><span className={valueClass}>{settings[key].toFixed(1)} dB</span></div><input aria-label={label} type="range" min={-12} max={12} step={0.5} value={settings[key]} disabled={!settings.eqEnabled || settings.bypass} onChange={event => patch({ [key]: Number(event.target.value) })} className={rangeClass}/></label>
                   ))}
                 </div>
-                <label className="mt-3 block space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Mid frequency</span><span className={valueClass}>{Math.round(settings.midFreq)} Hz</span></div><input aria-label="Channel EQ mid frequency" type="range" min={200} max={8000} step={50} value={settings.midFreq} disabled={!settings.eqEnabled || settings.bypass} onChange={event => patch({ midFreq: Number(event.target.value) })} className={rangeClass}/></label>
+                <label className="mt-3 block space-y-1"><div className="flex justify-between text-[9px] text-[#a1a1aa]"><span>Mid frequency</span><span className={valueClass}>{Math.round(settings.midFreq)} Hz</span></div><input aria-label="Channel EQ mid frequency" type="range" min={200} max={8000} step={50} value={settings.midFreq} disabled={!settings.eqEnabled || settings.bypass} onChange={event => patch({ midFreq: Number(event.target.value) })} className={rangeClass}/></label>
               </div>
-              <div className="rounded border border-[#303a48] bg-[#10151c] p-3">
-                <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#cbd5e1]">CHANNEL COMPRESSOR</span><button type="button" aria-pressed={settings.compEnabled} onClick={() => patch({ compEnabled: !settings.compEnabled })} className={`rounded border px-2 py-1 text-[10px] font-semibold ${settings.compEnabled ? "border-[#47785f] bg-[#183326] text-[#9de0bd]" : "border-[#39424f] bg-[#1b222c] text-[#9aa6b8]"}`}>{settings.compEnabled ? "INSERT ON" : "BYPASSED"}</button></div>
+              <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3">
+                <div className="mb-3 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#f5f5f7]">CHANNEL COMPRESSOR</span><button type="button" aria-pressed={settings.compEnabled} onClick={() => patch({ compEnabled: !settings.compEnabled })} className={`rounded border px-2 py-1 text-[10px] font-semibold ${settings.compEnabled ? "border-white/[0.20] bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>{settings.compEnabled ? "INSERT ON" : "BYPASSED"}</button></div>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Threshold</span><span className={valueClass}>{settings.thresholdDb} dB</span></div><input aria-label="Channel compressor threshold" type="range" min={-48} max={0} step={1} value={settings.thresholdDb} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ thresholdDb: Number(event.target.value) })} className={rangeClass}/></label>
-                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Ratio</span><span className={valueClass}>{settings.ratio.toFixed(1)}:1</span></div><input aria-label="Channel compressor ratio" type="range" min={1} max={20} step={0.5} value={settings.ratio} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ ratio: Number(event.target.value) })} className={rangeClass}/></label>
-                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Attack</span><span className={valueClass}>{(settings.attack * 1000).toFixed(0)} ms</span></div><input aria-label="Channel compressor attack" type="range" min={1} max={100} step={1} value={settings.attack * 1000} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ attack: Number(event.target.value) / 1000 })} className={rangeClass}/></label>
-                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>Release</span><span className={valueClass}>{(settings.release * 1000).toFixed(0)} ms</span></div><input aria-label="Channel compressor release" type="range" min={10} max={1000} step={10} value={settings.release * 1000} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ release: Number(event.target.value) / 1000 })} className={rangeClass}/></label>
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#a1a1aa]"><span>Threshold</span><span className={valueClass}>{settings.thresholdDb} dB</span></div><input aria-label="Channel compressor threshold" type="range" min={-48} max={0} step={1} value={settings.thresholdDb} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ thresholdDb: Number(event.target.value) })} className={rangeClass}/></label>
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#a1a1aa]"><span>Ratio</span><span className={valueClass}>{settings.ratio.toFixed(1)}:1</span></div><input aria-label="Channel compressor ratio" type="range" min={1} max={20} step={0.5} value={settings.ratio} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ ratio: Number(event.target.value) })} className={rangeClass}/></label>
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#a1a1aa]"><span>Attack</span><span className={valueClass}>{(settings.attack * 1000).toFixed(0)} ms</span></div><input aria-label="Channel compressor attack" type="range" min={1} max={100} step={1} value={settings.attack * 1000} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ attack: Number(event.target.value) / 1000 })} className={rangeClass}/></label>
+                  <label className="space-y-1"><div className="flex justify-between text-[9px] text-[#a1a1aa]"><span>Release</span><span className={valueClass}>{(settings.release * 1000).toFixed(0)} ms</span></div><input aria-label="Channel compressor release" type="range" min={10} max={1000} step={10} value={settings.release * 1000} disabled={!settings.compEnabled || settings.bypass} onChange={event => patch({ release: Number(event.target.value) / 1000 })} className={rangeClass}/></label>
                 </div>
               </div>
-              <div className="rounded border border-[#303a48] bg-[#10151c] p-3 md:col-span-2">
-                <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#cbd5e1]">INDEPENDENT CHANNEL FX RACK</span><span className="font-mono text-[9px] text-[#718096]">{(channelFxRacks[activeTrack.id] ?? DEFAULT_FX_RACK).filter(slot => slot.enabled).length} ACTIVE</span></div>
+              <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3 md:col-span-2">
+                <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#f5f5f7]">INDEPENDENT CHANNEL FX RACK</span><span className="font-mono text-[9px] text-[#71717a]">{(channelFxRacks[activeTrack.id] ?? DEFAULT_FX_RACK).filter(slot => slot.enabled).length} ACTIVE</span></div>
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {(channelFxRacks[activeTrack.id] ?? DEFAULT_FX_RACK).map(slot => <div key={slot.id} className="flex items-center gap-2 rounded border border-[#293341] bg-[#0c1118] px-2 py-1.5">
-                    <button type="button" aria-pressed={slot.enabled} onClick={() => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, enabled: !item.enabled } : item); return { ...previous, [activeTrack.id]: rack }; })} className={`w-7 shrink-0 rounded border py-1 font-mono text-[9px] ${slot.enabled ? "border-[#47785f] bg-[#183326] text-[#9de0bd]" : "border-[#39424f] text-[#8791a1]"}`}>{slot.enabled ? "ON" : "OFF"}</button>
-                    <span className="min-w-0 flex-1 truncate text-[9px] text-[#cbd5e1]">{slot.label}</span>
+                  {(channelFxRacks[activeTrack.id] ?? DEFAULT_FX_RACK).map(slot => <div key={slot.id} className="flex items-center gap-2 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1.5">
+                    <button type="button" aria-pressed={slot.enabled} onClick={() => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, enabled: !item.enabled } : item); return { ...previous, [activeTrack.id]: rack }; })} className={`w-7 shrink-0 rounded border py-1 font-mono text-[9px] ${slot.enabled ? "border-white/[0.20] bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "border-white/[0.13] text-[#a1a1aa]"}`}>{slot.enabled ? "ON" : "OFF"}</button>
+                    <span className="min-w-0 flex-1 truncate text-[9px] text-[#f5f5f7]">{slot.label}</span>
                     <input aria-label={`${slot.label} amount`} type="range" min={0} max={100} value={Math.round(slot.param1 * 100)} onChange={event => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, param1: Number(event.target.value) / 100 } : item); return { ...previous, [activeTrack.id]: rack }; })} className="studio-slider w-12"/>
                     <input aria-label={`${slot.label} wet mix`} type="range" min={0} max={100} value={Math.round(slot.mix * 100)} onChange={event => setChannelFxRacks(previous => { const rack = (previous[activeTrack.id] ?? DEFAULT_FX_RACK).map(item => item.id === slot.id ? { ...item, mix: Number(event.target.value) / 100 } : item); return { ...previous, [activeTrack.id]: rack }; })} className="studio-slider w-12"/>
-                    <span className="w-7 text-right font-mono text-[8px] text-[#8791a1]">{Math.round(slot.mix * 100)}%</span>
+                    <span className="w-7 text-right font-mono text-[8px] text-[#a1a1aa]">{Math.round(slot.mix * 100)}%</span>
                   </div>)}
                 </div>
-                <div className="mt-2 text-[9px] text-[#718096]">FX are channel-specific and are included in live playback and offline WAV export. Changes to this rack take effect on the next playback start.</div>
+                <div className="mt-2 text-[9px] text-[#71717a]">FX are channel-specific and are included in live playback and offline WAV export. Changes to this rack take effect on the next playback start.</div>
               </div>
-              <div className="rounded border border-[#303a48] bg-[#10151c] p-3 md:col-span-2">
-                <div className="mb-2 text-[11px] font-semibold text-[#cbd5e1]">AUX SENDS · {activeTrack.name}</div>
+              <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3 md:col-span-2">
+                <div className="mb-2 text-[11px] font-semibold text-[#f5f5f7]">AUX SENDS · {activeTrack.name}</div>
                 {(() => { const send = { ...DEFAULT_SEND, ...channelSends[activeTrack.id] }; const patchSend = (value: Partial<ChannelSendSettings>) => setChannelSends(previous => ({ ...previous, [activeTrack.id]: { ...DEFAULT_SEND, ...previous[activeTrack.id], ...value } })); return <div className="grid gap-3 sm:grid-cols-2">
-                  {([["Delay", "delay"], ["Reverb", "reverb"]] as const).map(([label, key]) => <label key={key} className="space-y-1"><div className="flex justify-between text-[9px] text-[#8791a1]"><span>{label} send</span><span className="font-mono text-[#dce3ed]">{Math.round(send[key] * 100)}%</span></div><input aria-label={`${label} send level`} type="range" min={0} max={100} value={Math.round(send[key] * 100)} onChange={event => patchSend({ [key]: Number(event.target.value) / 100 })} className={rangeClass}/></label>)}
-                  <label className="flex items-center gap-2 text-[10px] text-[#aab4c2] sm:col-span-2"><input type="checkbox" checked={send.preFader} onChange={event => patchSend({ preFader: event.target.checked })}/> Pre-fader sends <span className="text-[#718096]">— off = post-fader</span></label>
+                  {([["Delay", "delay"], ["Reverb", "reverb"]] as const).map(([label, key]) => <label key={key} className="space-y-1"><div className="flex justify-between text-[9px] text-[#a1a1aa]"><span>{label} send</span><span className="font-mono text-[#f5f5f7]">{Math.round(send[key] * 100)}%</span></div><input aria-label={`${label} send level`} type="range" min={0} max={100} value={Math.round(send[key] * 100)} onChange={event => patchSend({ [key]: Number(event.target.value) / 100 })} className={rangeClass}/></label>)}
+                  <label className="flex items-center gap-2 text-[10px] text-[#a1a1aa] sm:col-span-2"><input type="checkbox" checked={send.preFader} onChange={event => patchSend({ preFader: event.target.checked })}/> Pre-fader sends <span className="text-[#71717a]">— off = post-fader</span></label>
                 </div>; })()}
               </div>
-              <div className="rounded border border-[#303a48] bg-[#10151c] p-3 md:col-span-2">
+              <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3 md:col-span-2">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[#cbd5e1]">AUTOMATION LANES</span>
-                  <span className="font-mono text-[9px] text-[#718096]">PROJECT TIME · {formatDuration(playhead)}</span>
+                  <span className="text-[11px] font-semibold text-[#f5f5f7]">AUTOMATION LANES</span>
+                  <span className="font-mono text-[9px] text-[#71717a]">PROJECT TIME · {formatDuration(playhead)}</span>
                 </div>
                 {(() => {
                   const automation = trackAutomation[activeTrack.id] ?? { volume: [], pan: [] };
@@ -4662,11 +4662,11 @@ export function AudioStudioClient({
                     </div>
                   );
                 })()}
-                <div className="mt-2 text-[9px] text-[#718096]">Click a lane to add or replace a point; select a point to remove it. Curves are scheduled during playback and included in offline WAV exports.</div>
-                <div className="mt-3 rounded border border-[#293341] bg-[#0c1118] p-2.5">
+                <div className="mt-2 text-[9px] text-[#71717a]">Click a lane to add or replace a point; select a point to remove it. Curves are scheduled during playback and included in offline WAV exports.</div>
+                <div className="mt-3 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[10px] font-semibold text-[#cbd5e1]">SIDECHAIN DUCKING</span>
-                    <span className="text-[8px] text-[#718096]">External trigger · live playback</span>
+                    <span className="text-[10px] font-semibold text-[#f5f5f7]">SIDECHAIN DUCKING</span>
+                    <span className="text-[8px] text-[#71717a]">External trigger · live playback</span>
                   </div>
                   {(() => {
                     const settings = sidechainSettings[activeTrack.id] ?? { sourceTrackId: "", amount: 0.65, thresholdDb: -28, attackMs: 8, releaseMs: 160 };
@@ -4676,27 +4676,27 @@ export function AudioStudioClient({
                     }));
                     return (
                       <div className="grid gap-2 sm:grid-cols-2">
-                        <label className="space-y-1 text-[9px] text-[#8791a1]">
+                        <label className="space-y-1 text-[9px] text-[#a1a1aa]">
                           <span>Trigger track</span>
-                          <select aria-label="Sidechain trigger track" value={settings.sourceTrackId} onChange={event => patch({ sourceTrackId: event.target.value })} className="w-full rounded border border-[#394657] bg-[#111923] px-2 py-1.5 text-[10px] text-white">
+                          <select aria-label="Sidechain trigger track" value={settings.sourceTrackId} onChange={event => patch({ sourceTrackId: event.target.value })} className="w-full rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2 py-1.5 text-[10px] text-white">
                             <option value="">Off</option>
                             {tracks.filter(track => track.id !== activeTrack.id).map(track => <option key={track.id} value={track.id}>{track.name} · {track.group}</option>)}
                           </select>
                         </label>
-                        <label className="space-y-1 text-[9px] text-[#8791a1]">
+                        <label className="space-y-1 text-[9px] text-[#a1a1aa]">
                           <span className="flex justify-between"><span>Duck amount</span><span>{Math.round(settings.amount * 100)}%</span></span>
                           <input aria-label="Sidechain duck amount" type="range" min={0} max={0.9} step={0.05} value={settings.amount} onChange={event => patch({ amount: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
                         </label>
-                        <label className="space-y-1 text-[9px] text-[#8791a1]">
+                        <label className="space-y-1 text-[9px] text-[#a1a1aa]">
                           <span className="flex justify-between"><span>Threshold</span><span>{settings.thresholdDb} dB</span></span>
                           <input aria-label="Sidechain threshold" type="range" min={-48} max={-12} step={1} value={settings.thresholdDb} onChange={event => patch({ thresholdDb: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
                         </label>
                         <div className="grid grid-cols-2 gap-2">
-                          <label className="space-y-1 text-[9px] text-[#8791a1]">
+                          <label className="space-y-1 text-[9px] text-[#a1a1aa]">
                             <span>Attack · {settings.attackMs} ms</span>
                             <input aria-label="Sidechain attack" type="range" min={1} max={50} step={1} value={settings.attackMs} onChange={event => patch({ attackMs: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
                           </label>
-                          <label className="space-y-1 text-[9px] text-[#8791a1]">
+                          <label className="space-y-1 text-[9px] text-[#a1a1aa]">
                             <span>Release · {settings.releaseMs} ms</span>
                             <input aria-label="Sidechain release" type="range" min={50} max={600} step={10} value={settings.releaseMs} onChange={event => patch({ releaseMs: Number(event.target.value) })} className="studio-slider w-full" disabled={!settings.sourceTrackId}/>
                           </label>
@@ -4704,13 +4704,13 @@ export function AudioStudioClient({
                       </div>
                     );
                   })()}
-                  <p className="mt-2 text-[8px] leading-relaxed text-[#718096]">The selected trigger track controls gain reduction on this channel. The detector is not routed into the audible mix. Settings are saved with the workspace.</p>
+                  <p className="mt-2 text-[8px] leading-relaxed text-[#71717a]">The selected trigger track controls gain reduction on this channel. The detector is not routed into the audible mix. Settings are saved with the workspace.</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2">
-                <label className="flex items-center gap-2 text-[10px] text-[#aab4c2]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass EQ and compressor inserts on this channel</label>
-                <button type="button" onClick={() => setChannelProcessing(previous => { const next = { ...previous }; delete next[activeTrack.id]; return next; })} className="rounded border border-[#39424f] bg-[#1a2029] px-2.5 py-1.5 text-[10px] text-[#aab4c2] hover:text-white">Reset channel inserts</button>
-                <span className="text-[9px] text-[#718096]">Channel FX, sends, routing and automation are saved with this workspace.</span>
+                <label className="flex items-center gap-2 text-[10px] text-[#a1a1aa]"><input type="checkbox" checked={settings.bypass} onChange={event => patch({ bypass: event.target.checked })}/> Bypass EQ and compressor inserts on this channel</label>
+                <button type="button" onClick={() => setChannelProcessing(previous => { const next = { ...previous }; delete next[activeTrack.id]; return next; })} className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5 text-[10px] text-[#a1a1aa] hover:text-white">Reset channel inserts</button>
+                <span className="text-[9px] text-[#71717a]">Channel FX, sends, routing and automation are saved with this workspace.</span>
               </div>
             </div>
           );

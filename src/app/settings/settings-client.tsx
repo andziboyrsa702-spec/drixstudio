@@ -95,7 +95,7 @@ const GROUPS: ReadonlyArray<string> = [
 
 function ScopeTag({ scope }: { scope: string }) {
   return (
-    <span className="rounded border border-[#2a2a2a] bg-[#141414] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wide text-[#8c8c8c]">
+    <span className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wide text-[#a1a1aa]">
       {scope}
     </span>
   );
@@ -462,41 +462,41 @@ export function SettingsClient({
 
   const activeCategory = SETTINGS_CATEGORIES.find(c => c.id === tab) ?? SETTINGS_CATEGORIES[0];
   const initials = (initialProfile.displayName || email).slice(0, 2).toUpperCase();
-  const fieldCls = "h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] px-3 text-[13px] text-[#f4f4f4] focus:border-[#525252] focus:outline-none";
+  const fieldCls = "h-9 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[13px] text-[#f5f5f7] focus:border-white/[0.13] focus:outline-none";
 
   return (
     <div className="mx-auto max-w-[1380px] space-y-4">
       {/* Status banners */}
       {error && (
-        <div role="alert" className="rounded-md border border-[#5a1f24] bg-[#1a0d0f] px-4 py-2.5 text-[12.5px] text-[#f2a2a4]">
+        <div role="alert" className="rounded-md border border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12.5px] text-[#ff453a]">
           {error}
         </div>
       )}
       {saved && (
-        <div className="flex items-center gap-2 rounded-md border border-[#1f3d2e] bg-[#0c1a13] px-4 py-2.5 text-[12.5px] text-[#9bd7b5]">
+        <div className="flex items-center gap-2 rounded-md border border-white/[0.09] bg-[rgba(48,209,88,0.16)] px-4 py-2.5 text-[12.5px] text-[#30d158]">
           <Check className="h-4 w-4" />
           {saved === "password" ? "Account password updated successfully." : "Profile and account settings saved."}
         </div>
       )}
       {prefsStatus && (
-        <div role="status" className="flex items-center justify-between rounded-md border border-[#2a2a2a] bg-[#121212] px-4 py-2 text-[12px] text-[#d4d4d4]">
+        <div role="status" className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-2 text-[12px] text-[#f5f5f7]">
           <span>{prefsStatus}</span>
-          <button type="button" onClick={() => setPrefsStatus("")} className="text-[11px] text-[#737373] hover:text-white cursor-pointer">Dismiss</button>
+          <button type="button" onClick={() => setPrefsStatus("")} className="text-[11px] text-[#71717a] hover:text-white cursor-pointer">Dismiss</button>
         </div>
       )}
 
       {/* Unsaved changes bar */}
       {isDirty && (
-        <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#3d3d3d] bg-[#141414] px-4 py-2.5">
-          <div className="flex items-center gap-2 text-[12.5px] text-[#f4f4f4]">
-            <span className="h-2 w-2 rounded-full bg-[#ed1c2b]" />
+        <div className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-4 py-2.5">
+          <div className="flex items-center gap-2 text-[12.5px] text-[#f5f5f7]">
+            <span className="h-2 w-2 rounded-full bg-[#d11a2a]" />
             You have unsaved preference changes.
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPrefs(savedPrefs)}
-              className="h-8 rounded-md border border-[#2d2d2d] bg-[#0c0c0c] px-3 text-[12px] text-[#a3a3a3] hover:text-white cursor-pointer"
+              className="h-8 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[12px] text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               Discard
             </button>
@@ -504,7 +504,7 @@ export function SettingsClient({
               type="button"
               disabled={savingPrefs}
               onClick={() => void savePreferences()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#c91522] px-3.5 text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
               {savingPrefs ? "Saving…" : "Save Changes"}
@@ -515,7 +515,7 @@ export function SettingsClient({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[265px_1fr]">
         {/* Persistent hierarchical left nav */}
-        <aside className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0b0b0c] p-3 h-fit lg:sticky lg:top-4">
+        <aside className="space-y-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 h-fit lg:sticky lg:top-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#666]" />
             <input
@@ -523,7 +523,7 @@ export function SettingsClient({
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search settings…"
               aria-label="Search settings"
-              className="h-8 w-full rounded-md border border-[#262626] bg-[#070708] pl-8 pr-2.5 text-[12px] text-[#f4f4f4] placeholder:text-[#555] focus:border-[#4a4a4a] focus:outline-none"
+              className="h-8 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] pl-8 pr-2.5 text-[12px] text-[#f5f5f7] placeholder:text-[#555] focus:border-white/[0.13] focus:outline-none"
             />
           </div>
 
@@ -541,10 +541,10 @@ export function SettingsClient({
                     setHighlightedControl(hit.controlId);
                     setSearchQuery("");
                   }}
-                  className="w-full rounded-md px-2.5 py-2 text-left hover:bg-[#161616] cursor-pointer"
+                  className="w-full rounded-md px-2.5 py-2 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <div className="text-[12px] font-medium text-[#f4f4f4]">{hit.label}</div>
-                  <div className="text-[10.5px] text-[#737373]">{hit.categoryLabel}</div>
+                  <div className="text-[12px] font-medium text-[#f5f5f7]">{hit.label}</div>
+                  <div className="text-[10.5px] text-[#71717a]">{hit.categoryLabel}</div>
                 </button>
               ))}
               {searchResults.length === 0 && (
@@ -555,7 +555,7 @@ export function SettingsClient({
             <nav className="space-y-4">
               {GROUPS.map(group => (
                 <div key={group} className="space-y-0.5">
-                  <div className="px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.08em] text-[#5e5e5e]">
+                  <div className="px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.08em] text-[#71717a]">
                     {group}
                   </div>
                   {SETTINGS_CATEGORIES.filter(c => c.group === group).map(cat => {
@@ -571,11 +571,11 @@ export function SettingsClient({
                         }}
                         className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[12.5px] transition-colors cursor-pointer ${
                           active
-                            ? "bg-[#181818] font-medium text-white"
-                            : "text-[#949494] hover:bg-[#121212] hover:text-[#e5e5e5]"
+                            ? "bg-[rgba(18,18,24,0.58)] font-medium text-white"
+                            : "text-[#a1a1aa] hover:bg-[rgba(8,8,12,0.68)] hover:text-[#f5f5f7]"
                         }`}
                       >
-                        <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#ed1c2b]" : "text-[#666]"}`} />
+                        <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#ff453a]" : "text-[#666]"}`} />
                         <span className="truncate">{cat.label}</span>
                       </button>
                     );
@@ -588,10 +588,10 @@ export function SettingsClient({
 
         {/* Right content surface */}
         <main className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-[#1d1d1d] bg-[#0c0c0d] px-5 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-5 py-4">
             <div>
-              <h2 className="text-[16px] font-semibold tracking-tight text-[#f4f4f4]">{activeCategory.label}</h2>
-              <p className="mt-0.5 text-[12.5px] text-[#7e7e7e]">{activeCategory.description}</p>
+              <h2 className="text-[16px] font-semibold tracking-tight text-[#f5f5f7]">{activeCategory.label}</h2>
+              <p className="mt-0.5 text-[12.5px] text-[#71717a]">{activeCategory.description}</p>
             </div>
             <div className="flex items-center gap-2">
               <ScopeTag scope="personal" />
@@ -601,12 +601,12 @@ export function SettingsClient({
 
           {/* 1. ACCOUNT & IDENTITY */}
           {tab === "account" && (
-            <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <form action={updateProfile} className="space-y-5">
                 <input type="hidden" name="avatar_url" value={avatarPath} />
-                {avatarError && <p role="alert" className="text-xs text-[#f2a2a4]">{avatarError}</p>}
-                <div className="flex flex-wrap items-center gap-4 border-b border-[#1d1d1d] pb-5">
-                  <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[#2d2d2d] bg-[#161616] text-[18px] font-semibold text-white">
+                {avatarError && <p role="alert" className="text-xs text-[#ff453a]">{avatarError}</p>}
+                <div className="flex flex-wrap items-center gap-4 border-b border-white/[0.09] pb-5">
+                  <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[18px] font-semibold text-white">
                     {avatarUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
@@ -615,42 +615,42 @@ export function SettingsClient({
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
                       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void handleAvatarUpload(f); }} />
-                      <button type="button" disabled={uploadingAvatar} onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2e2e2e] bg-[#161616] px-3 text-[12px] text-[#f4f4f4] hover:border-[#4a4a4a] cursor-pointer">
+                      <button type="button" disabled={uploadingAvatar} onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13] cursor-pointer">
                         <Camera className="h-3.5 w-3.5" /> {uploadingAvatar ? "Uploading…" : "Upload Photo"}
                       </button>
                       {avatarUrl && (
-                        <button type="button" onClick={() => { void fetch("/api/settings/avatar", { method: "DELETE" }).then(() => { setAvatarUrl(""); setAvatarPath(""); }); }} className="h-8 rounded-md px-2.5 text-[12px] text-[#808080] hover:text-white cursor-pointer">
+                        <button type="button" onClick={() => { void fetch("/api/settings/avatar", { method: "DELETE" }).then(() => { setAvatarUrl(""); setAvatarPath(""); }); }} className="h-8 rounded-md px-2.5 text-[12px] text-[#71717a] hover:text-white cursor-pointer">
                           Remove
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#6e6e6e]">PNG, JPG or WebP up to 5 MB · Stored in private user storage.</p>
+                    <p className="text-[11px] text-[#71717a]">PNG, JPG or WebP up to 5 MB · Stored in private user storage.</p>
                   </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className={`space-y-1.5 ${highlightedControl === "display_name" ? "ring-1 ring-[#ed1c2b]/60 rounded p-1" : ""}`}>
-                    <span className="text-[12px] text-[#a3a3a3]">Full Name</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Full Name</span>
                     <input name="display_name" defaultValue={initialProfile.displayName} className={fieldCls} />
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Email Address</span>
-                    <input value={email} disabled className="h-9 w-full rounded-md border border-[#1d1d1d] bg-[#141414] px-3 text-[13px] text-[#737373]" />
+                    <span className="text-[12px] text-[#a1a1aa]">Email Address</span>
+                    <input value={email} disabled className="h-9 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[13px] text-[#71717a]" />
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Studio / Organisation Name</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Studio / Organisation Name</span>
                     <input name="studio_name" defaultValue={initialProfile.studioName} className={fieldCls} />
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Role / Title</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Role / Title</span>
                     <input name="role_title" defaultValue={initialProfile.roleTitle} placeholder="e.g. Executive Producer" className={fieldCls} />
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Website / Channel URL</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Website / Channel URL</span>
                     <input name="website" defaultValue={initialProfile.website} placeholder="https://" className={fieldCls} />
                   </label>
                   <label className={`space-y-1.5 ${highlightedControl === "timezone" ? "ring-1 ring-[#ed1c2b]/60 rounded p-1" : ""}`}>
-                    <span className="text-[12px] text-[#a3a3a3]">Time Zone</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Time Zone</span>
                     <select name="timezone" defaultValue={initialProfile.timezone || "Africa/Johannesburg"} className={fieldCls}>
                       <option value="Africa/Johannesburg">Africa / Johannesburg (SAST)</option>
                       <option value="UTC">UTC</option>
@@ -663,12 +663,12 @@ export function SettingsClient({
                 </div>
 
                 <label className="block space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Bio / Production Credits</span>
-                  <textarea name="bio" rows={3} defaultValue={initialProfile.bio} className="w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] p-3 text-[13px] text-[#f4f4f4] focus:border-[#525252] focus:outline-none" />
+                  <span className="text-[12px] text-[#a1a1aa]">Bio / Production Credits</span>
+                  <textarea name="bio" rows={3} defaultValue={initialProfile.bio} className="w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-[13px] text-[#f5f5f7] focus:border-white/[0.13] focus:outline-none" />
                 </label>
 
-                <div className="flex justify-end border-t border-[#1d1d1d] pt-4">
-                  <button type="submit" className="h-9 rounded-md bg-[#c91522] px-5 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">
+                <div className="flex justify-end border-t border-white/[0.09] pt-4">
+                  <button type="submit" className="h-9 rounded-md bg-[#d11a2a] px-5 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">
                     Save Profile
                   </button>
                 </div>
@@ -678,19 +678,19 @@ export function SettingsClient({
 
           {/* 2. WORKSPACE MANAGEMENT */}
           {tab === "workspace" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               {wsMigrationPending && (
-                <div className="rounded-md border border-[#3d3420] bg-[#17140b] px-3.5 py-2.5 text-[12px] text-[#d6be85]">
+                <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5 text-[12px] text-[#ffd60a]">
                   Workspace governance policies are temporarily unavailable. Please try again later.
                 </div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5">
-                  <span className="flex items-center justify-between text-[12px] text-[#a3a3a3]">Workspace Name <ScopeTag scope="workspace" /></span>
+                  <span className="flex items-center justify-between text-[12px] text-[#a1a1aa]">Workspace Name <ScopeTag scope="workspace" /></span>
                   <input value={wsName} onChange={e => setWsName(e.target.value)} className={fieldCls} />
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Default Organisation Time Zone</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Default Organisation Time Zone</span>
                   <select value={wsTimezone} onChange={e => setWsTimezone(e.target.value)} className={fieldCls}>
                     <option value="Africa/Johannesburg">Africa / Johannesburg (SAST)</option>
                     <option value="UTC">UTC</option>
@@ -701,21 +701,21 @@ export function SettingsClient({
                 </label>
               </div>
               <label className="block space-y-1.5">
-                <span className="text-[12px] text-[#a3a3a3]">Organisation Description</span>
-                <textarea rows={2} value={wsDesc} onChange={e => setWsDesc(e.target.value)} placeholder="Internal description of this studio workspace…" className="w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] p-3 text-[13px] text-[#f4f4f4]" />
+                <span className="text-[12px] text-[#a1a1aa]">Organisation Description</span>
+                <textarea rows={2} value={wsDesc} onChange={e => setWsDesc(e.target.value)} placeholder="Internal description of this studio workspace…" className="w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-[13px] text-[#f5f5f7]" />
               </label>
-              <label className="flex items-center justify-between gap-4 rounded-md border border-[#1d1d1d] bg-[#141414] px-4 py-3 text-[12.5px] text-[#d4d4d4]">
+              <label className="flex items-center justify-between gap-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                 <div>
-                  <div className="font-medium text-[#f4f4f4]">Enforce workspace production defaults</div>
-                  <div className="text-[11px] text-[#737373]">Precedence order: app-default → workspace → project → personal → device. When enabled, workspace values lock overrides.</div>
+                  <div className="font-medium text-[#f5f5f7]">Enforce workspace production defaults</div>
+                  <div className="text-[11px] text-[#71717a]">Precedence order: app-default → workspace → project → personal → device. When enabled, workspace values lock overrides.</div>
                 </div>
                 <input type="checkbox" checked={wsEnforce} onChange={e => setWsEnforce(e.target.checked)} className="accent-[#ed1c2b]" />
               </label>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1d1d1d] pt-4">
-                <span className="text-[12px] text-[#8a8a8a]">{wsStatus || "Manage members and roles inside Team Workspace."}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.09] pt-4">
+                <span className="text-[12px] text-[#a1a1aa]">{wsStatus || "Manage members and roles inside Team Workspace."}</span>
                 <div className="flex items-center gap-2">
-                  <Link href="/team" className="inline-flex h-8 items-center rounded-md border border-[#2d2d2d] px-3 text-[12px] text-[#d4d4d4] hover:border-[#4a4a4a]">Open Team →</Link>
-                  <button type="button" onClick={() => void saveWorkspaceSettings()} className="h-8 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">
+                  <Link href="/team" className="inline-flex h-8 items-center rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13]">Open Team →</Link>
+                  <button type="button" onClick={() => void saveWorkspaceSettings()} className="h-8 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">
                     Save Workspace Policy
                   </button>
                 </div>
@@ -725,10 +725,10 @@ export function SettingsClient({
 
           {/* 3. CREATIVE ENVIRONMENT */}
           {tab === "creative" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={`space-y-1.5 ${highlightedControl === "previewQuality" ? "ring-1 ring-[#ed1c2b]/60 rounded p-1" : ""}`}>
-                  <span className="flex items-center justify-between text-[12px] text-[#a3a3a3]">Preview Quality <ScopeTag scope="personal" /></span>
+                  <span className="flex items-center justify-between text-[12px] text-[#a1a1aa]">Preview Quality <ScopeTag scope="personal" /></span>
                   <select value={prefs.previewQuality} onChange={e => patchPrefs({ previewQuality: e.target.value as PlatformPreferences["previewQuality"] })} className={fieldCls}>
                     <option value="quarter">Quarter (Fastest scrubbing)</option>
                     <option value="half">Half (Balanced)</option>
@@ -736,7 +736,7 @@ export function SettingsClient({
                   </select>
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Default Layout Grid Columns</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Default Layout Grid Columns</span>
                   <select value={prefs.defaultGridColumns} onChange={e => patchPrefs({ defaultGridColumns: Number(e.target.value) as PlatformPreferences["defaultGridColumns"] })} className={fieldCls}>
                     <option value={4}>4 columns</option>
                     <option value={8}>8 columns</option>
@@ -749,13 +749,13 @@ export function SettingsClient({
                 ["timelineSnapEnabled", "Snap clips and graphics to playhead and markers"],
                 ["showSafeGuides", "Display title-safe and action-safe guides in monitors"],
               ] as const).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between rounded-md border border-[#1d1d1d] bg-[#141414] px-4 py-3 text-[12.5px] text-[#d4d4d4]">
+                <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
                   <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
                 </label>
               ))}
-              <div className="flex justify-end border-t border-[#1d1d1d] pt-4">
-                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">
+              <div className="flex justify-end border-t border-white/[0.09] pt-4">
+                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">
                   Save Environment Settings
                 </button>
               </div>
@@ -765,20 +765,20 @@ export function SettingsClient({
           {/* 4. PRODUCTION & EXPORT + SETTINGS PROFILES */}
           {tab === "production" && (
             <div className="space-y-4">
-              <section className="space-y-5 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1d] pb-3">
+              <section className="space-y-5 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] pb-3">
                   <div>
-                    <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Production & Export Defaults</h3>
-                    <p className="text-[11.5px] text-[#737373]">Auto-save interval is actively consumed by the Video Editor.</p>
+                    <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Production & Export Defaults</h3>
+                    <p className="text-[11.5px] text-[#71717a]">Auto-save interval is actively consumed by the Video Editor.</p>
                   </div>
-                  <button type="button" onClick={resetProductionDefaults} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2d2d2d] px-3 text-[11.5px] text-[#a3a3a3] hover:text-white cursor-pointer">
+                  <button type="button" onClick={resetProductionDefaults} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[11.5px] text-[#a1a1aa] hover:text-white cursor-pointer">
                     <RotateCcw className="h-3.5 w-3.5" /> Reset defaults
                   </button>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Default Resolution</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Default Resolution</span>
                     <select value={prefs.defaultResolution} onChange={e => patchPrefs({ defaultResolution: e.target.value as PlatformPreferences["defaultResolution"] })} className={fieldCls}>
                       <option value="1080p">1080p Full HD</option>
                       <option value="1440p">1440p QHD</option>
@@ -786,7 +786,7 @@ export function SettingsClient({
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Frame Rate</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Frame Rate</span>
                     <select value={prefs.defaultFps} onChange={e => patchPrefs({ defaultFps: Number(e.target.value) as PlatformPreferences["defaultFps"] })} className={fieldCls}>
                       <option value={24}>24 fps (Cinema)</option>
                       <option value={30}>30 fps (Standard)</option>
@@ -794,7 +794,7 @@ export function SettingsClient({
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Aspect Ratio</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Aspect Ratio</span>
                     <select value={prefs.defaultAspect} onChange={e => patchPrefs({ defaultAspect: e.target.value as PlatformPreferences["defaultAspect"] })} className={fieldCls}>
                       <option value="16:9">16:9 Landscape</option>
                       <option value="9:16">9:16 Vertical</option>
@@ -803,7 +803,7 @@ export function SettingsClient({
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Video Codec</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Video Codec</span>
                     <select value={prefs.exportCodec} onChange={e => patchPrefs({ exportCodec: e.target.value as PlatformPreferences["exportCodec"] })} className={fieldCls}>
                       <option value="h264">H.264 (Universal MP4)</option>
                       <option value="h265">H.265 / HEVC</option>
@@ -812,11 +812,11 @@ export function SettingsClient({
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Target Bitrate (Mbps)</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Target Bitrate (Mbps)</span>
                     <input type="number" min={2} max={200} value={prefs.exportBitrateMbps} onChange={e => patchPrefs({ exportBitrateMbps: Number(e.target.value) })} className={fieldCls} />
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Render Quality</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Render Quality</span>
                     <select value={prefs.renderQuality} onChange={e => patchPrefs({ renderQuality: e.target.value as PlatformPreferences["renderQuality"] })} className={fieldCls}>
                       <option value="draft">Draft (Fast review)</option>
                       <option value="balanced">Balanced</option>
@@ -824,7 +824,7 @@ export function SettingsClient({
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Audio Sample Rate</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Audio Sample Rate</span>
                     <select value={prefs.defaultSampleRate} onChange={e => patchPrefs({ defaultSampleRate: Number(e.target.value) as PlatformPreferences["defaultSampleRate"] })} className={fieldCls}>
                       <option value={44100}>44.1 kHz (Music)</option>
                       <option value={48000}>48 kHz (Broadcast)</option>
@@ -832,7 +832,7 @@ export function SettingsClient({
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Audio Export Format</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Audio Export Format</span>
                     <select value={prefs.audioFormat} onChange={e => patchPrefs({ audioFormat: e.target.value as PlatformPreferences["audioFormat"] })} className={fieldCls}>
                       <option value="aac">AAC (Compressed)</option>
                       <option value="wav_24">WAV 24-bit (Uncompressed)</option>
@@ -840,65 +840,65 @@ export function SettingsClient({
                     </select>
                   </label>
                   <label className="space-y-1.5">
-                    <span className="text-[12px] text-[#a3a3a3]">Auto-Save Interval (sec)</span>
+                    <span className="text-[12px] text-[#a1a1aa]">Auto-Save Interval (sec)</span>
                     <input type="number" min={5} max={120} value={prefs.autosaveSeconds} onChange={e => patchPrefs({ autosaveSeconds: Number(e.target.value) })} className={fieldCls} />
                   </label>
                 </div>
 
                 <label className="block space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Export Naming Template</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Export Naming Template</span>
                   <input value={prefs.exportNamingTemplate} onChange={e => patchPrefs({ exportNamingTemplate: e.target.value })} className={`${fieldCls} font-mono text-[12px]`} />
-                  <span className="block font-mono text-[11px] text-[#6e6e6e]">
+                  <span className="block font-mono text-[11px] text-[#71717a]">
                     Preview: {formatExportFilenamePreview(prefs.exportNamingTemplate, "Episode 04", prefs.defaultResolution, prefs.defaultFps)}.mp4
                   </span>
                 </label>
 
-                <div className="flex justify-end border-t border-[#1d1d1d] pt-4">
-                  <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">
+                <div className="flex justify-end border-t border-white/[0.09] pt-4">
+                  <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">
                     Save Production Defaults
                   </button>
                 </div>
               </section>
 
               {/* Reusable Settings Profiles */}
-              <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1d] pb-3">
+              <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] pb-3">
                   <div>
-                    <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Reusable Settings Profiles</h3>
-                    <p className="text-[11.5px] text-[#737373]">Save, apply, export or import versioned preference configurations.</p>
+                    <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Reusable Settings Profiles</h3>
+                    <p className="text-[11.5px] text-[#71717a]">Save, apply, export or import versioned preference configurations.</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <input ref={importProfileRef} type="file" accept="application/json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void handleImportProfile(f); }} />
-                    <button type="button" onClick={() => importProfileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2d2d2d] px-3 text-[11.5px] text-[#d4d4d4] hover:border-[#4a4a4a] cursor-pointer">
+                    <button type="button" onClick={() => importProfileRef.current?.click()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[11.5px] text-[#f5f5f7] hover:border-white/[0.13] cursor-pointer">
                       <Upload className="h-3.5 w-3.5" /> Import JSON
                     </button>
-                    <button type="button" onClick={() => exportProfileJson("drix-current-settings", prefs)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2d2d2d] px-3 text-[11.5px] text-[#d4d4d4] hover:border-[#4a4a4a] cursor-pointer">
+                    <button type="button" onClick={() => exportProfileJson("drix-current-settings", prefs)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[11.5px] text-[#f5f5f7] hover:border-white/[0.13] cursor-pointer">
                       <Download className="h-3.5 w-3.5" /> Export Current
                     </button>
                   </div>
                 </div>
                 {profileMigrationPending && (
-                  <p className="text-[11.5px] text-[#d6be85]">Saved cloud profiles are temporarily unavailable. You can still export and import settings files locally.</p>
+                  <p className="text-[11.5px] text-[#ffd60a]">Saved cloud profiles are temporarily unavailable. You can still export and import settings files locally.</p>
                 )}
                 <div className="flex gap-2">
                   <input value={newProfileName} onChange={e => setNewProfileName(e.target.value)} placeholder="Profile name (e.g. Broadcast 4K60)" className={fieldCls} />
-                  <button type="button" disabled={profileMigrationPending || !newProfileName.trim()} onClick={() => void createProfile()} className="h-9 shrink-0 rounded-md bg-[#1f1f1f] border border-[#333] px-4 text-[12px] text-white hover:bg-[#2a2a2a] disabled:opacity-40 cursor-pointer">
+                  <button type="button" disabled={profileMigrationPending || !newProfileName.trim()} onClick={() => void createProfile()} className="h-9 shrink-0 rounded-md bg-[rgba(18,18,24,0.58)] border border-[#333] px-4 text-[12px] text-white hover:bg-[rgba(255,255,255,0.07)] disabled:opacity-40 cursor-pointer">
                     Save Profile
                   </button>
                 </div>
                 {profiles.length > 0 && (
-                  <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+                  <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
                     {profiles.map(p => (
                       <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
                         <div>
-                          <div className="text-[12.5px] font-medium text-[#f4f4f4]">{p.name} <span className="font-mono text-[10px] text-[#666]">v{p.version}</span></div>
-                          <div className="font-mono text-[10.5px] text-[#6e6e6e]">{p.preferences.defaultResolution} · {p.preferences.defaultFps}fps · {p.preferences.exportCodec}</div>
+                          <div className="text-[12.5px] font-medium text-[#f5f5f7]">{p.name} <span className="font-mono text-[10px] text-[#666]">v{p.version}</span></div>
+                          <div className="font-mono text-[10.5px] text-[#71717a]">{p.preferences.defaultResolution} · {p.preferences.defaultFps}fps · {p.preferences.exportCodec}</div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <button type="button" onClick={() => { setPrefs(p.preferences); setPrefsStatus(`Loaded "${p.name}". Click Save Changes to apply.`); }} className="text-[11.5px] text-[#e5e5e5] hover:underline cursor-pointer">Apply</button>
-                          <button type="button" onClick={() => void createProfile(`${p.name} Copy`, p.preferences)} className="inline-flex items-center gap-1 text-[11.5px] text-[#8a8a8a] hover:text-white cursor-pointer"><Copy className="h-3 w-3" /> Duplicate</button>
-                          <button type="button" onClick={() => exportProfileJson(p.name, p.preferences)} className="text-[11.5px] text-[#8a8a8a] hover:text-white cursor-pointer">Export</button>
-                          <button type="button" onClick={() => void deleteProfile(p.id)} className="text-[11.5px] text-[#d9777b] hover:text-[#f2a2a4] cursor-pointer">Delete</button>
+                          <button type="button" onClick={() => { setPrefs(p.preferences); setPrefsStatus(`Loaded "${p.name}". Click Save Changes to apply.`); }} className="text-[11.5px] text-[#f5f5f7] hover:underline cursor-pointer">Apply</button>
+                          <button type="button" onClick={() => void createProfile(`${p.name} Copy`, p.preferences)} className="inline-flex items-center gap-1 text-[11.5px] text-[#a1a1aa] hover:text-white cursor-pointer"><Copy className="h-3 w-3" /> Duplicate</button>
+                          <button type="button" onClick={() => exportProfileJson(p.name, p.preferences)} className="text-[11.5px] text-[#a1a1aa] hover:text-white cursor-pointer">Export</button>
+                          <button type="button" onClick={() => void deleteProfile(p.id)} className="text-[11.5px] text-[#ff453a] hover:text-[#ff453a] cursor-pointer">Delete</button>
                         </div>
                       </div>
                     ))}
@@ -910,89 +910,89 @@ export function SettingsClient({
 
           {/* 5. BRAND & CREATIVE STANDARDS */}
           {tab === "brand" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               {([
                 ["enforceBrandTokens", "Warn when creative assets diverge from approved brand colour tokens"],
                 ["requireLogoClearspace", "Enforce logo clearspace guides inside Graphics & Brand studios"],
               ] as const).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between rounded-md border border-[#1d1d1d] bg-[#141414] px-4 py-3 text-[12.5px] text-[#d4d4d4]">
+                <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
                   <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
                 </label>
               ))}
               <label className="block max-w-sm space-y-1.5">
-                <span className="text-[12px] text-[#a3a3a3]">Default Caption Styling</span>
+                <span className="text-[12px] text-[#a1a1aa]">Default Caption Styling</span>
                 <select value={prefs.defaultCaptionStyle} onChange={e => patchPrefs({ defaultCaptionStyle: e.target.value as PlatformPreferences["defaultCaptionStyle"] })} className={fieldCls}>
                   <option value="minimal">Minimal Subtitle</option>
                   <option value="broadcast">Broadcast Lower-Third</option>
                   <option value="bold">Bold Vertical Kinetic</option>
                 </select>
               </label>
-              <div className="flex items-center justify-between border-t border-[#1d1d1d] pt-4">
-                <Link href="/brand" className="text-[12px] text-[#a3a3a3] hover:text-white">Open Brand Library →</Link>
-                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Save Standards</button>
+              <div className="flex items-center justify-between border-t border-white/[0.09] pt-4">
+                <Link href="/brand" className="text-[12px] text-[#a1a1aa] hover:text-white">Open Brand Library →</Link>
+                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Save Standards</button>
               </div>
             </section>
           )}
 
           {/* 6. STORAGE & MEDIA */}
           {tab === "storage" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Media Upload Naming</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Media Upload Naming</span>
                   <select value={prefs.mediaUploadNaming} onChange={e => patchPrefs({ mediaUploadNaming: e.target.value as PlatformPreferences["mediaUploadNaming"] })} className={fieldCls}>
                     <option value="preserve">Preserve original filename</option>
                     <option value="normalized">Normalize spaces & symbols</option>
                     <option value="dated">Prefix ISO upload date</option>
                   </select>
                 </label>
-                <div className="rounded-md border border-[#1d1d1d] bg-[#141414] px-4 py-3">
-                  <div className="text-[11px] uppercase tracking-wide text-[#737373]">Plan Storage Allowance</div>
-                  <div className="mt-1 font-mono text-[18px] font-semibold text-[#f4f4f4]">{formatBytes(planSummary.storageBytes)}</div>
+                <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
+                  <div className="text-[11px] uppercase tracking-wide text-[#71717a]">Plan Storage Allowance</div>
+                  <div className="mt-1 font-mono text-[18px] font-semibold text-[#f5f5f7]">{formatBytes(planSummary.storageBytes)}</div>
                 </div>
               </div>
-              <label className="flex items-center justify-between rounded-md border border-[#1d1d1d] bg-[#141414] px-4 py-3 text-[12.5px] text-[#d4d4d4]">
+              <label className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                 <span>Prepare proxy preferences for large uploads</span>
                 <input type="checkbox" checked={prefs.autoGenerateProxies} onChange={e => patchPrefs({ autoGenerateProxies: e.target.checked })} className="accent-[#ed1c2b]" />
               </label>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2a2a2a] bg-[#121212] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                 <div>
-                  <div className="text-[13px] font-medium text-[#f4f4f4]">Reset Local Studio Cache</div>
-                  <div className="text-[11.5px] text-[#737373]">Clears DAW session cache and local custom presets without affecting cloud projects.</div>
+                  <div className="text-[13px] font-medium text-[#f5f5f7]">Reset Local Studio Cache</div>
+                  <div className="text-[11.5px] text-[#71717a]">Clears DAW session cache and local custom presets without affecting cloud projects.</div>
                 </div>
-                <button type="button" onClick={handleClearLocalCache} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#333] bg-[#1a1a1a] px-3 text-[12px] text-[#f4f4f4] hover:border-[#4d4d4d] cursor-pointer">
+                <button type="button" onClick={handleClearLocalCache} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#333] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13] cursor-pointer">
                   <Trash2 className="h-3.5 w-3.5" /> Clear Cache
                 </button>
               </div>
-              <div className="flex justify-end border-t border-[#1d1d1d] pt-4">
-                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Save Storage Preferences</button>
+              <div className="flex justify-end border-t border-white/[0.09] pt-4">
+                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Save Storage Preferences</button>
               </div>
             </section>
           )}
 
           {/* 7. CONNECTED SERVICES */}
           {tab === "integrations" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[12.5px] text-[#8a8a8a]">OAuth tokens are encrypted server-side and never sent to your browser.</p>
-                <Link href="/publishing" className="inline-flex h-8 items-center rounded-md border border-[#2d2d2d] px-3 text-[12px] text-[#f4f4f4] hover:border-[#4a4a4a]">Manage in Publishing →</Link>
+                <p className="text-[12.5px] text-[#a1a1aa]">OAuth tokens are encrypted server-side and never sent to your browser.</p>
+                <Link href="/publishing" className="inline-flex h-8 items-center rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13]">Manage in Publishing →</Link>
               </div>
               {loadingConnections ? (
-                <p className="py-6 text-[12.5px] text-[#737373]">Checking connected accounts…</p>
+                <p className="py-6 text-[12.5px] text-[#71717a]">Checking connected accounts…</p>
               ) : connections.length === 0 ? (
-                <div className="rounded-md border border-[#1d1d1d] bg-[#121212] p-5 text-[12.5px] text-[#8a8a8a]">
+                <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5 text-[12.5px] text-[#a1a1aa]">
                   No external publishing accounts connected yet. Open Publishing & Delivery to connect YouTube or other supported providers.
                 </div>
               ) : (
-                <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+                <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
                   {connections.map((conn, idx) => (
                     <div key={`${conn.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div>
-                        <div className="text-[13px] font-medium capitalize text-[#f4f4f4]">{conn.platform}</div>
-                        <div className="text-[11.5px] text-[#7e7e7e]">{conn.accountName} · {conn.authMethod}</div>
+                        <div className="text-[13px] font-medium capitalize text-[#f5f5f7]">{conn.platform}</div>
+                        <div className="text-[11.5px] text-[#71717a]">{conn.accountName} · {conn.authMethod}</div>
                       </div>
-                      <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${conn.liveReady ? "border-[#1f4d36] bg-[#0e2017] text-[#8fd9b2]" : "border-[#3a3a3a] bg-[#181818] text-[#9e9e9e]"}`}>
+                      <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${conn.liveReady ? "border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"}`}>
                         {conn.liveReady ? "Connected" : "Reconnect required"}
                       </span>
                     </div>
@@ -1004,10 +1004,10 @@ export function SettingsClient({
 
           {/* 8. PUBLISHING & DELIVERY */}
           {tab === "publishing" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Default Visibility</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Default Visibility</span>
                   <select value={prefs.defaultPublishVisibility} onChange={e => patchPrefs({ defaultPublishVisibility: e.target.value as PlatformPreferences["defaultPublishVisibility"] })} className={fieldCls}>
                     <option value="private">Private</option>
                     <option value="unlisted">Unlisted</option>
@@ -1015,7 +1015,7 @@ export function SettingsClient({
                   </select>
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Delivery Link Expiry</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Delivery Link Expiry</span>
                   <select value={prefs.defaultLinkExpiryDays} onChange={e => patchPrefs({ defaultLinkExpiryDays: Number(e.target.value) as PlatformPreferences["defaultLinkExpiryDays"] })} className={fieldCls}>
                     <option value={7}>7 days</option>
                     <option value={14}>14 days</option>
@@ -1024,7 +1024,7 @@ export function SettingsClient({
                   </select>
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Scheduler Time Zone</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Scheduler Time Zone</span>
                   <select value={prefs.defaultScheduleTimezone} onChange={e => patchPrefs({ defaultScheduleTimezone: e.target.value })} className={fieldCls}>
                     <option value="Africa/Johannesburg">Africa / Johannesburg (SAST)</option>
                     <option value="UTC">UTC</option>
@@ -1034,16 +1034,16 @@ export function SettingsClient({
                   </select>
                 </label>
               </div>
-              <div className="flex items-center justify-between border-t border-[#1d1d1d] pt-4">
-                <Link href="/delivery" className="text-[12px] text-[#a3a3a3] hover:text-white">Open Delivery Centre →</Link>
-                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Save Publishing Defaults</button>
+              <div className="flex items-center justify-between border-t border-white/[0.09] pt-4">
+                <Link href="/delivery" className="text-[12px] text-[#a1a1aa] hover:text-white">Open Delivery Centre →</Link>
+                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Save Publishing Defaults</button>
               </div>
             </section>
           )}
 
           {/* 9. NOTIFICATIONS */}
           {tab === "notifications" && (
-            <section className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               {([
                 ["notifyRenderDone", "Cloud export completion & failure alerts"],
                 ["notifyTeamComments", "Team review notes & timestamped comments"],
@@ -1052,13 +1052,13 @@ export function SettingsClient({
                 ["notifyStorageWarnings", "Storage & monthly meter threshold warnings"],
                 ["notifySecurityEvents", "Sign-in, MFA and role permission change alerts"],
               ] as const).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between rounded-md border border-[#1d1d1d] bg-[#141414] px-4 py-3 text-[12.5px] text-[#d4d4d4]">
+                <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
                   <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
                 </label>
               ))}
-              <div className="flex justify-end border-t border-[#1d1d1d] pt-4">
-                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Save Alert Rules</button>
+              <div className="flex justify-end border-t border-white/[0.09] pt-4">
+                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Save Alert Rules</button>
               </div>
             </section>
           )}
@@ -1066,14 +1066,14 @@ export function SettingsClient({
           {/* 10. SECURITY & PRIVACY (Preserved MFA, Password, Global Sign-Out) */}
           {tab === "security" && (
             <div className="space-y-4">
-              <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-                <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Connected Sign-In Methods</h3>
-                <p className="mt-1 text-[12px] text-[#7e7e7e]">Authentication providers linked to <strong className="text-[#d4d4d4]">{email}</strong>.</p>
+              <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+                <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Connected Sign-In Methods</h3>
+                <p className="mt-1 text-[12px] text-[#71717a]">Authentication providers linked to <strong className="text-[#f5f5f7]">{email}</strong>.</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {["email", "google", "azure"].map(p => {
                     const active = providers.includes(p);
                     return (
-                      <div key={p} className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12px] ${active ? "border-[#333] bg-[#161616] text-white" : "border-[#1d1d1d] bg-[#0a0a0b] text-[#666]"}`}>
+                      <div key={p} className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12px] ${active ? "border-[#333] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#666]"}`}>
                         <span className={`h-2 w-2 rounded-full ${active ? "bg-emerald-400" : "bg-[#444]"}`} />
                         {p === "azure" ? "Microsoft" : p === "google" ? "Google" : "Email & Password"}
                       </div>
@@ -1082,51 +1082,51 @@ export function SettingsClient({
                 </div>
               </section>
 
-              <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-                <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[#d4d4d4]" /><h3 className="text-[14px] font-semibold text-[#f4f4f4]">Authenticator Multi-Factor Authentication</h3></div>
-                <p className="text-[12px] text-[#7e7e7e]">Require a time-based code from an authenticator app before accessing authenticated studios.</p>
-                <div className="flex items-center gap-2 text-[12px]"><span className={`h-2 w-2 rounded-full ${mfaEnabled ? "bg-emerald-400" : "bg-[#555]"}`} /><span className="text-[#d4d4d4]">{mfaEnabled ? "Authenticator enabled" : "Authenticator not enabled"}</span></div>
+              <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+                <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[#f5f5f7]" /><h3 className="text-[14px] font-semibold text-[#f5f5f7]">Authenticator Multi-Factor Authentication</h3></div>
+                <p className="text-[12px] text-[#71717a]">Require a time-based code from an authenticator app before accessing authenticated studios.</p>
+                <div className="flex items-center gap-2 text-[12px]"><span className={`h-2 w-2 rounded-full ${mfaEnabled ? "bg-emerald-400" : "bg-[#555]"}`} /><span className="text-[#f5f5f7]">{mfaEnabled ? "Authenticator enabled" : "Authenticator not enabled"}</span></div>
                 {mfaQr && (
-                  <div className="flex flex-wrap items-start gap-4 rounded-md border border-[#2a2a2a] bg-[#0a0a0b] p-4">
+                  <div className="flex flex-wrap items-start gap-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                     <img src={mfaQr} alt="Authenticator enrollment QR code" className="h-40 w-40 bg-white p-2" />
                     <div className="min-w-[210px] flex-1 space-y-2">
-                      <p className="text-xs text-[#b5b5b5]">Scan this code, then enter the 6-digit verification code.</p>
+                      <p className="text-xs text-[#a1a1aa]">Scan this code, then enter the 6-digit verification code.</p>
                       <input value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" className={`${fieldCls} font-mono tracking-[0.25em]`} />
-                      <button type="button" disabled={mfaBusy} onClick={() => void handleMfaVerify()} className="h-9 rounded-md bg-[#c91522] px-4 text-xs font-medium text-white disabled:opacity-50 cursor-pointer">{mfaBusy ? "Verifying…" : "Verify & Enable"}</button>
+                      <button type="button" disabled={mfaBusy} onClick={() => void handleMfaVerify()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-xs font-medium text-white disabled:opacity-50 cursor-pointer">{mfaBusy ? "Verifying…" : "Verify & Enable"}</button>
                     </div>
                   </div>
                 )}
-                {mfaError && <p role="alert" className="text-xs text-[#f2a2a4]">{mfaError}</p>}
-                {mfaMessage && <p role="status" className="text-xs text-[#9bd7b5]">{mfaMessage}</p>}
+                {mfaError && <p role="alert" className="text-xs text-[#ff453a]">{mfaError}</p>}
+                {mfaMessage && <p role="status" className="text-xs text-[#30d158]">{mfaMessage}</p>}
                 {!mfaQr && (
                   <div>
                     {!mfaEnabled ? (
-                      <button type="button" disabled={mfaBusy} onClick={() => void handleMfaEnroll()} className="h-9 rounded-md bg-[#c91522] px-4 text-xs font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer">{mfaBusy ? "Preparing…" : "Set Up Authenticator"}</button>
+                      <button type="button" disabled={mfaBusy} onClick={() => void handleMfaEnroll()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-xs font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer">{mfaBusy ? "Preparing…" : "Set Up Authenticator"}</button>
                     ) : (
-                      <button type="button" disabled={mfaBusy} onClick={() => void handleMfaDisable()} className="h-9 rounded-md border border-[#5a2226] px-4 text-xs text-[#f2a2a4] disabled:opacity-50 cursor-pointer">Remove Authenticator</button>
+                      <button type="button" disabled={mfaBusy} onClick={() => void handleMfaDisable()} className="h-9 rounded-md border border-[#ff3746]/50 px-4 text-xs text-[#ff453a] disabled:opacity-50 cursor-pointer">Remove Authenticator</button>
                     )}
                   </div>
                 )}
               </section>
 
-              <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-                <div className="flex items-center gap-2 text-[14px] font-semibold text-[#f4f4f4]"><KeyRound className="h-4 w-4" /> Change Password</div>
+              <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-[#f5f5f7]"><KeyRound className="h-4 w-4" /> Change Password</div>
                 <form action={changeAccountPassword} className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">New Password (min 8 chars)</span><input type="password" name="new_password" required minLength={8} className={fieldCls} /></label>
-                  <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">Confirm New Password</span><input type="password" name="confirm_password" required minLength={8} className={fieldCls} /></label>
+                  <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">New Password (min 8 chars)</span><input type="password" name="new_password" required minLength={8} className={fieldCls} /></label>
+                  <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">Confirm New Password</span><input type="password" name="confirm_password" required minLength={8} className={fieldCls} /></label>
                   <div className="sm:col-span-2 flex justify-end pt-1">
-                    <button type="submit" className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Update Password</button>
+                    <button type="submit" className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Update Password</button>
                   </div>
                 </form>
               </section>
 
-              <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#4a1e22] bg-[#160b0c] p-5">
+              <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
                 <div>
-                  <h3 className="text-[13.5px] font-semibold text-[#f4f4f4]">Active Sessions</h3>
-                  <p className="text-[12px] text-[#9e7c7e]">Sign out of DRIX STUDIO across all browsers and desktop installations.</p>
+                  <h3 className="text-[13.5px] font-semibold text-[#f5f5f7]">Active Sessions</h3>
+                  <p className="text-[12px] text-[#a1a1aa]">Sign out of DRIX STUDIO across all browsers and desktop installations.</p>
                 </div>
                 <form action={signOutAllSessions}>
-                  <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#6e2a30] bg-[#241012] px-4 text-[12px] font-medium text-[#f2a2a4] hover:bg-[#311619] cursor-pointer">
+                  <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.13] bg-[rgba(209,26,42,0.16)] px-4 text-[12px] font-medium text-[#ff453a] hover:bg-[rgba(209,26,42,0.16)] cursor-pointer">
                     <LogOut className="h-3.5 w-3.5" /> Sign Out Everywhere
                   </button>
                 </form>
@@ -1136,10 +1136,10 @@ export function SettingsClient({
 
           {/* 11. ACCESSIBILITY & INTERFACE */}
           {tab === "accessibility" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5">
-                  <span className="flex items-center justify-between text-[12px] text-[#a3a3a3]">Interface Density <ScopeTag scope="device" /></span>
+                  <span className="flex items-center justify-between text-[12px] text-[#a1a1aa]">Interface Density <ScopeTag scope="device" /></span>
                   <select value={prefs.uiScale} onChange={e => patchPrefs({ uiScale: e.target.value as PlatformPreferences["uiScale"] })} className={fieldCls}>
                     <option value="compact">Compact</option>
                     <option value="default">Standard</option>
@@ -1147,7 +1147,7 @@ export function SettingsClient({
                   </select>
                 </label>
                 <label className="space-y-1.5">
-                  <span className="text-[12px] text-[#a3a3a3]">Focus Ring Style</span>
+                  <span className="text-[12px] text-[#a1a1aa]">Focus Ring Style</span>
                   <select value={prefs.focusRingStyle} onChange={e => patchPrefs({ focusRingStyle: e.target.value as PlatformPreferences["focusRingStyle"] })} className={fieldCls}>
                     <option value="standard">Standard hairline</option>
                     <option value="prominent">Prominent high-visibility</option>
@@ -1159,13 +1159,13 @@ export function SettingsClient({
                 ["highContrastBorders", "Use higher-contrast panel borders"],
                 ["showKeyboardHints", "Display keyboard shortcut hints across studios"],
               ] as const).map(([key, label]) => (
-                <label key={key} className="flex items-center justify-between rounded-md border border-[#1d1d1d] bg-[#141414] px-4 py-3 text-[12.5px] text-[#d4d4d4]">
+                <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
                   <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
                 </label>
               ))}
-              <div className="flex justify-end border-t border-[#1d1d1d] pt-4">
-                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Save Accessibility Settings</button>
+              <div className="flex justify-end border-t border-white/[0.09] pt-4">
+                <button type="button" onClick={() => void savePreferences()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Save Accessibility Settings</button>
               </div>
             </section>
           )}
@@ -1173,19 +1173,19 @@ export function SettingsClient({
           {/* 12. DATA, BACKUP & ACCOUNT CONTROL */}
           {tab === "data" && (
             <div className="space-y-4">
-              <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+              <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
                 <div>
-                  <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Portable Account Data Export</h3>
-                  <p className="mt-1 text-[12px] text-[#7e7e7e]">Download a real JSON snapshot of your profile, settings, saved profiles, project list and usage count.</p>
+                  <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Portable Account Data Export</h3>
+                  <p className="mt-1 text-[12px] text-[#71717a]">Download a real JSON snapshot of your profile, settings, saved profiles, project list and usage count.</p>
                 </div>
-                <a href="/api/settings/export" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#333] bg-[#161616] px-4 text-[12px] font-medium text-[#f4f4f4] hover:border-[#4d4d4d]">
+                <a href="/api/settings/export" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#333] bg-[rgba(18,18,24,0.58)] px-4 text-[12px] font-medium text-[#f5f5f7] hover:border-white/[0.13]">
                   <Download className="h-3.5 w-3.5" /> Download JSON Export
                 </a>
               </section>
 
-              <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-                <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Backup & Retention Status</h3>
-                <p className="mt-1 text-[12px] text-[#7e7e7e]">Automated backups and retention schedules are managed centrally and cannot be triggered from the browser.</p>
+              <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+                <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Backup & Retention Status</h3>
+                <p className="mt-1 text-[12px] text-[#71717a]">Automated backups and retention schedules are managed centrally and cannot be triggered from the browser.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-4">
                   {[
                     { href: "/legal/terms", title: "Terms & Conditions" },
@@ -1193,77 +1193,77 @@ export function SettingsClient({
                     { href: "/legal/cookies", title: "Cookie Policy" },
                     { href: "/legal/policies", title: "Platform Policies" },
                   ].map(item => (
-                    <Link key={item.href} href={item.href} className="rounded-md border border-[#222] bg-[#141414] px-3.5 py-3 text-[12px] font-medium text-[#e5e5e5] hover:border-[#444]">
+                    <Link key={item.href} href={item.href} className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] px-3.5 py-3 text-[12px] font-medium text-[#f5f5f7] hover:border-[#444]">
                       {item.title} →
                     </Link>
                   ))}
                 </div>
               </section>
 
-              <section className="space-y-3 rounded-md border border-[#4a1e22] bg-[#140a0b] p-6">
-                <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Account Closure Request</h3>
-                <p className="text-[12px] text-[#a88284]">Account deletion is permanent and removes access to your workspace. Automated self-service purging is gated behind administrator review to prevent accidental loss of shared team projects.</p>
+              <section className="space-y-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+                <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Account Closure Request</h3>
+                <p className="text-[12px] text-[#a1a1aa]">Account deletion is permanent and removes access to your workspace. Automated self-service purging is gated behind administrator review to prevent accidental loss of shared team projects.</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <input value={confirmDeleteText} onChange={e => setConfirmDeleteText(e.target.value)} placeholder='Type "CLOSE ACCOUNT" to unlock' className="h-9 max-w-[260px] rounded-md border border-[#4a2225] bg-[#0a0506] px-3 text-[12px] text-[#f4f4f4]" />
-                  <button type="button" disabled={confirmDeleteText !== "CLOSE ACCOUNT"} onClick={() => setClosureRequested(true)} className="h-9 rounded-md border border-[#6e2a30] bg-[#2a1013] px-4 text-[12px] font-medium text-[#f2a2a4] disabled:opacity-40 cursor-pointer">
+                  <input value={confirmDeleteText} onChange={e => setConfirmDeleteText(e.target.value)} placeholder='Type "CLOSE ACCOUNT" to unlock' className="h-9 max-w-[260px] rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[12px] text-[#f5f5f7]" />
+                  <button type="button" disabled={confirmDeleteText !== "CLOSE ACCOUNT"} onClick={() => setClosureRequested(true)} className="h-9 rounded-md border border-white/[0.13] bg-[rgba(209,26,42,0.16)] px-4 text-[12px] font-medium text-[#ff453a] disabled:opacity-40 cursor-pointer">
                     Record Closure Request
                   </button>
                 </div>
-                {closureRequested && <p className="text-[12px] text-[#f2a2a4]">Before closing, download your JSON export above and contact your workspace owner or support with account email <strong>{email}</strong>.</p>}
+                {closureRequested && <p className="text-[12px] text-[#ff453a]">Before closing, download your JSON export above and contact your workspace owner or support with account email <strong>{email}</strong>.</p>}
               </section>
             </div>
           )}
 
           {/* 13. SUBSCRIPTION & USAGE */}
           {tab === "subscription" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="grid gap-3 sm:grid-cols-4">
-                <div className="rounded-md border border-[#222] bg-[#141414] p-4"><div className="text-[10.5px] uppercase text-[#737373]">Active Plan</div><div className="mt-1.5 text-[18px] font-semibold text-white">{planSummary.tierName}</div><div className="font-mono text-[11px] text-[#737373]">${planSummary.monthlyUsd}/mo list</div></div>
-                <div className="rounded-md border border-[#222] bg-[#141414] p-4"><div className="text-[10.5px] uppercase text-[#737373]">Projects</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.projectCount} / {planSummary.maxProjects ?? "∞"}</div></div>
-                <div className="rounded-md border border-[#222] bg-[#141414] p-4"><div className="text-[10.5px] uppercase text-[#737373]">Storage Quota</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{formatBytes(planSummary.storageBytes)}</div><div className="font-mono text-[11px] text-[#737373]">Max {planSummary.maxExportResolution.toUpperCase()}</div></div>
-                <div className="rounded-md border border-[#222] bg-[#141414] p-4"><div className="text-[10.5px] uppercase text-[#737373]">Team Seats</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.teamSeats}</div></div>
+                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Active Plan</div><div className="mt-1.5 text-[18px] font-semibold text-white">{planSummary.tierName}</div><div className="font-mono text-[11px] text-[#71717a]">${planSummary.monthlyUsd}/mo list</div></div>
+                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Projects</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.projectCount} / {planSummary.maxProjects ?? "∞"}</div></div>
+                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Storage Quota</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{formatBytes(planSummary.storageBytes)}</div><div className="font-mono text-[11px] text-[#71717a]">Max {planSummary.maxExportResolution.toUpperCase()}</div></div>
+                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Team Seats</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.teamSeats}</div></div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 border-t border-[#1d1d1d] pt-4">
-                <Link href="/billing" className="inline-flex h-9 items-center rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b]">Open Billing & Usage →</Link>
-                <Link href="/team" className="inline-flex h-9 items-center rounded-md border border-[#2d2d2d] px-4 text-[12px] text-[#e5e5e5] hover:border-[#4a4a4a]">Manage Team Seats →</Link>
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.09] pt-4">
+                <Link href="/billing" className="inline-flex h-9 items-center rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a]">Open Billing & Usage →</Link>
+                <Link href="/team" className="inline-flex h-9 items-center rounded-md border border-white/[0.09] px-4 text-[12px] text-[#f5f5f7] hover:border-white/[0.13]">Manage Team Seats →</Link>
               </div>
             </section>
           )}
 
           {/* 14. SYSTEM & DIAGNOSTICS */}
           {tab === "diagnostics" && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+            <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-[12px] text-[#8a8a8a]">
+                <div className="text-[12px] text-[#a1a1aa]">
                   {diagnostics ? `Version ${diagnostics.appVersion} · ${diagnostics.runtime} · Checked ${new Date(diagnostics.checkedAt).toLocaleTimeString()}` : "Run checks to inspect verified system readiness."}
                 </div>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => void refreshDiagnostics()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2d2d2d] px-3 text-[12px] text-[#e5e5e5] cursor-pointer">
+                  <button type="button" onClick={() => void refreshDiagnostics()} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] cursor-pointer">
                     <RefreshCw className={`h-3.5 w-3.5 ${loadingDiag ? "animate-spin" : ""}`} /> Re-run Checks
                   </button>
-                  <button type="button" disabled={!diagnostics} onClick={downloadDiagnostics} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2d2d2d] px-3 text-[12px] text-[#e5e5e5] disabled:opacity-40 cursor-pointer">
+                  <button type="button" disabled={!diagnostics} onClick={downloadDiagnostics} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] disabled:opacity-40 cursor-pointer">
                     <Download className="h-3.5 w-3.5" /> Export Report
                   </button>
                 </div>
               </div>
-              <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+              <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
                 {(diagnostics?.checks ?? []).map(check => (
                   <div key={check.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div>
-                      <div className="text-[13px] font-medium text-[#f4f4f4]">{check.label}</div>
-                      <div className="text-[11.5px] text-[#7e7e7e]">{check.detail}</div>
+                      <div className="text-[13px] font-medium text-[#f5f5f7]">{check.label}</div>
+                      <div className="text-[11.5px] text-[#71717a]">{check.detail}</div>
                     </div>
                     <span className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${
-                      check.status === "healthy" ? "border-[#1f4d36] bg-[#0e2017] text-[#8fd9b2]"
-                        : check.status === "error" ? "border-[#5a2226] bg-[#1f0d0f] text-[#f2a2a4]"
-                        : check.status === "warning" ? "border-[#4d3f1f] bg-[#1a150b] text-[#e0c27d]"
-                        : "border-[#2e2e2e] bg-[#161616] text-[#9a9a9a]"
+                      check.status === "healthy" ? "border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] text-[#30d158]"
+                        : check.status === "error" ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-[#ff453a]"
+                        : check.status === "warning" ? "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#ffd60a]"
+                        : "border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
                     }`}>
                       {check.status}
                     </span>
                   </div>
                 ))}
-                {!diagnostics && loadingDiag && <p className="p-4 text-[12px] text-[#737373]">Verifying platform services…</p>}
+                {!diagnostics && loadingDiag && <p className="p-4 text-[12px] text-[#71717a]">Verifying platform services…</p>}
               </div>
             </section>
           )}

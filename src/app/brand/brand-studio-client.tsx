@@ -735,29 +735,29 @@ export function BrandStudioClient({
       <style>{`
         @media print { body { background: white !important; color: #111 !important; } .brand-no-print { display:none !important; } .brand-print { display:block !important; color:#111 !important; } }
         [data-brand-theme="light"] { background: #f4f4f6; padding: 10px; color: #111113; }
-        [data-brand-theme="light"] [class*="bg-[#0e0e0e]"], [data-brand-theme="light"] [class*="bg-[#0d0d0f]"] { background-color: #ffffff !important; }
-        [data-brand-theme="light"] [class*="bg-[#070707]"], [data-brand-theme="light"] [class*="bg-[#0a0a0a]"], [data-brand-theme="light"] [class*="bg-[#161616]"] { background-color: #f4f4f5 !important; }
-        [data-brand-theme="light"] [class*="border-[#1d1d1d]"], [data-brand-theme="light"] [class*="border-[#242424]"], [data-brand-theme="light"] [class*="border-[#242426]"], [data-brand-theme="light"] [class*="border-[#2d2d2d]"] { border-color: #e4e4e7 !important; }
-        [data-brand-theme="light"] [class*="text-[#f4f4f4]"], [data-brand-theme="light"] [class*="text-[#d4d4d4]"] { color: #111113 !important; }
-        [data-brand-theme="light"] [class*="text-[#a3a3a3]"], [data-brand-theme="light"] [class*="text-[#8a8a8a]"], [data-brand-theme="light"] [class*="text-[#7a7a7a]"], [data-brand-theme="light"] [class*="text-[#6e6e6e]"] { color: #52525b !important; }
+        [data-brand-theme="light"] [class*="bg-[rgba(8,8,12,0.68)]"], [data-brand-theme="light"] [class*="bg-[rgba(8,8,12,0.68)]"] { background-color: #ffffff !important; }
+        [data-brand-theme="light"] [class*="bg-[rgba(8,8,12,0.68)]"], [data-brand-theme="light"] [class*="bg-[rgba(8,8,12,0.68)]"], [data-brand-theme="light"] [class*="bg-[rgba(18,18,24,0.58)]"] { background-color: #f4f4f5 !important; }
+        [data-brand-theme="light"] [class*="border-white/[0.09]"], [data-brand-theme="light"] [class*="border-white/[0.09]"], [data-brand-theme="light"] [class*="border-white/[0.09]"], [data-brand-theme="light"] [class*="border-white/[0.09]"] { border-color: #e4e4e7 !important; }
+        [data-brand-theme="light"] [class*="text-[#f5f5f7]"], [data-brand-theme="light"] [class*="text-[#f5f5f7]"] { color: #111113 !important; }
+        [data-brand-theme="light"] [class*="text-[#a1a1aa]"], [data-brand-theme="light"] [class*="text-[#a1a1aa]"], [data-brand-theme="light"] [class*="text-[#71717a]"], [data-brand-theme="light"] [class*="text-[#71717a]"] { color: #52525b !important; }
       `}</style>
 
       {/* Main Workspace Grid */}
       <div className="brand-no-print grid items-start gap-3 xl:grid-cols-[240px_minmax(0,1fr)]">
         {/* Left Navigation & Kit Switcher */}
-        <aside className="flex flex-col rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3 xl:sticky xl:top-[64px]">
+        <aside className="flex flex-col rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 xl:sticky xl:top-[64px]">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-[#f4f4f4]">Identities</span>
-            <span className="font-mono text-[10px] text-[#6e6e6e]">{kits.length}</span>
+            <span className="text-[11px] font-semibold text-[#f5f5f7]">Identities</span>
+            <span className="font-mono text-[10px] text-[#71717a]">{kits.length}</span>
           </div>
           {kits.length > 3 && (
             <div className="relative mt-2">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6e6e6e]" />
+              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#71717a]" />
               <input
                 value={kitSearch}
                 onChange={(e) => setKitSearch(e.target.value)}
                 placeholder="Search kits…"
-                className="h-7 w-full rounded border border-[#242424] bg-[#070707] pl-7 pr-2 text-[11px] text-[#f4f4f4] outline-none focus:border-[#404040]"
+                className="h-7 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] pl-7 pr-2 text-[11px] text-[#f5f5f7] outline-none focus:border-white/[0.13]"
               />
             </div>
           )}
@@ -770,7 +770,7 @@ export function BrandStudioClient({
                 <div
                   key={k.id}
                   className={`group rounded border transition-colors ${
-                    selected ? "border-[#525252] bg-[#161616]" : "border-transparent hover:bg-[#141414]"
+                    selected ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)]" : "border-transparent hover:bg-[rgba(8,8,12,0.68)]"
                   }`}
                 >
                   <button
@@ -788,29 +788,29 @@ export function BrandStudioClient({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[11px] font-medium text-[#f4f4f4]">{k.name}</span>
-                        {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ed1c2b]" />}
+                        <span className="truncate text-[11px] font-medium text-[#f5f5f7]">{k.name}</span>
+                        {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d11a2a]" />}
                       </div>
-                      <div className="mt-0.5 font-mono text-[9px] text-[#6e6e6e]">
+                      <div className="mt-0.5 font-mono text-[9px] text-[#71717a]">
                         {brandStatusLabel(k.status)} · v{k.version}
                       </div>
                     </div>
                   </button>
                   {selected && confirmDeleteId === k.id && (
-                    <div className="flex items-center justify-between border-t border-[#242424] px-2.5 py-1.5 text-[10px]">
-                      <span className="text-[#a3a3a3]">Delete?</span>
+                    <div className="flex items-center justify-between border-t border-white/[0.09] px-2.5 py-1.5 text-[10px]">
+                      <span className="text-[#a1a1aa]">Delete?</span>
                       <div className="flex gap-1.5">
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="rounded border border-[#2d2d2d] px-1.5 py-0.5 text-[#a3a3a3] hover:text-white"
+                          className="rounded border border-white/[0.09] px-1.5 py-0.5 text-[#a1a1aa] hover:text-white"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           onClick={() => void deleteKit(k.id)}
-                          className="rounded bg-[#c91522] px-1.5 py-0.5 text-white hover:bg-[#ed1c2b]"
+                          className="rounded bg-[#d11a2a] px-1.5 py-0.5 text-white hover:bg-[#d11a2a]"
                         >
                           Confirm
                         </button>
@@ -821,11 +821,11 @@ export function BrandStudioClient({
               );
             })}
             {!kits.length && (
-              <p className="px-2 py-4 text-[11px] text-[#6e6e6e]">Create your first brand identity to begin.</p>
+              <p className="px-2 py-4 text-[11px] text-[#71717a]">Create your first brand identity to begin.</p>
             )}
           </div>
 
-          <div className="mt-3 space-y-0.5 border-t border-[#1d1d1d] pt-3">
+          <div className="mt-3 space-y-0.5 border-t border-white/[0.09] pt-3">
             {SECTIONS.map(([id, label, Icon]) => {
               const isActive = section === id;
               return (
@@ -835,32 +835,32 @@ export function BrandStudioClient({
                   onClick={() => setSection(id)}
                   className={`flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[11px] transition-colors ${
                     isActive
-                      ? "bg-[#1e1e1e] font-medium text-[#f4f4f4]"
-                      : "text-[#8a8a8a] hover:bg-[#141414] hover:text-[#e5e5e5]"
+                      ? "bg-[rgba(18,18,24,0.58)] font-medium text-[#f5f5f7]"
+                      : "text-[#a1a1aa] hover:bg-[rgba(8,8,12,0.68)] hover:text-[#f5f5f7]"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>{label}</span>
-                  {isActive && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" />}
+                  {isActive && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#d11a2a]" />}
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-3 border-t border-[#1d1d1d] pt-3">
+          <div className="mt-3 border-t border-white/[0.09] pt-3">
             <div className="font-mono text-[9px] uppercase tracking-wider text-[#525252]">Connected Studios</div>
             <div className="mt-2 space-y-1">
-              <Link href="/templates/graphics" className="block text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]">
+              <Link href="/templates/graphics" className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
                 Graphics Studio ↗
               </Link>
-              <Link href="/live" className="block text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]">
+              <Link href="/live" className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
                 Live Studio ↗
               </Link>
-              <Link href="/podcast" className="block text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]">
+              <Link href="/podcast" className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
                 Podcast Studio ↗
               </Link>
               {projectId && (
-                <Link href={`/editor/${projectId}`} className="block text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]">
+                <Link href={`/editor/${projectId}`} className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
                   Video Editor ↗
                 </Link>
               )}
@@ -871,16 +871,16 @@ export function BrandStudioClient({
         {/* Active Panel */}
         <main className="min-w-0 space-y-3">
           {!active ? (
-            <div className="rounded-lg border border-dashed border-[#2d2d2d] bg-[#0e0e0e] p-14 text-center">
+            <div className="rounded-lg border border-dashed border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-14 text-center">
               <Layers3 className="mx-auto h-8 w-8 text-[#525252]" />
-              <h2 className="mt-3 text-base font-semibold text-[#f4f4f4]">Build your first brand identity</h2>
-              <p className="mx-auto mt-1.5 max-w-md text-xs text-[#7a7a7a]">
+              <h2 className="mt-3 text-base font-semibold text-[#f5f5f7]">Build your first brand identity</h2>
+              <p className="mx-auto mt-1.5 max-w-md text-xs text-[#71717a]">
                 Cloud-saved brand kits with WCAG contrast matrices, tonal scales, logo readiness audits, typography scales, version diffs and multi-format token exports.
               </p>
               <button
                 type="button"
                 onClick={() => void createKit()}
-                className="mt-5 rounded bg-[#c91522] px-4 py-2 text-xs font-semibold text-white hover:bg-[#ed1c2b]"
+                className="mt-5 rounded bg-[#d11a2a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#d11a2a]"
               >
                 Create brand identity
               </button>
@@ -888,18 +888,18 @@ export function BrandStudioClient({
           ) : (
             <>
               {/* Unified Sticky Active Identity & Action Bar */}
-              <div className="sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#242426] bg-[#0d0d0f]/95 px-3.5 py-2.5 backdrop-blur-md">
+              <div className="sticky top-[52px] z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5 backdrop-blur-md">
                 <div className="min-w-[180px] flex-1">
                   <div className="flex items-center gap-2">
                     <input
                       value={active.name}
                       onChange={(e) => patchKit({ name: e.target.value })}
-                      className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#f4f4f4] outline-none"
+                      className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#f5f5f7] outline-none"
                       aria-label="Brand identity name"
                     />
                     {isDirty && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#4a1c20] bg-[#1a0b0c] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#ed1c2b]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#ed1c2b]" /> Unsaved
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#ff453a]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#d11a2a]" /> Unsaved
                       </span>
                     )}
                   </div>
@@ -907,11 +907,11 @@ export function BrandStudioClient({
                     value={active.description}
                     onChange={(e) => patchKit({ description: e.target.value })}
                     placeholder="Add a concise production description…"
-                    className="mt-0.5 w-full bg-transparent text-[11px] text-[#7a7a7a] outline-none"
+                    className="mt-0.5 w-full bg-transparent text-[11px] text-[#71717a] outline-none"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded border border-[#242424] bg-[#070707] px-2 py-1 font-mono text-[10px] uppercase text-[#d4d4d4]">
+                  <span className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1 font-mono text-[10px] uppercase text-[#f5f5f7]">
                     {brandStatusLabel(active.status)} · v{active.version}
                   </span>
                   <select
@@ -920,7 +920,7 @@ export function BrandStudioClient({
                       setProjectId(e.target.value || projects[0]?.id || "");
                       patchKit({ project_id: e.target.value || null });
                     }}
-                    className="max-w-[155px] rounded border border-[#242424] bg-[#070707] px-2 py-1 text-[11px] text-[#d4d4d4] outline-none [color-scheme:dark]"
+                    className="max-w-[155px] rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[11px] text-[#f5f5f7] outline-none [color-scheme:dark]"
                   >
                     <option value="">Personal library</option>
                     {projects.map((p) => (
@@ -933,7 +933,7 @@ export function BrandStudioClient({
                     type="button"
                     onClick={undoIdentity}
                     disabled={undoStack.length === 0}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#242424] bg-[#070707] text-[#d4d4d4] hover:border-[#404040] disabled:opacity-30"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.13] disabled:opacity-30"
                     title="Undo (Ctrl+Z)"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
@@ -942,7 +942,7 @@ export function BrandStudioClient({
                     type="button"
                     onClick={redoIdentity}
                     disabled={redoStack.length === 0}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#242424] bg-[#070707] text-[#d4d4d4] hover:border-[#404040] disabled:opacity-30"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.13] disabled:opacity-30"
                     title="Redo (Ctrl+Shift+Z)"
                   >
                     <Redo2 className="h-3.5 w-3.5" />
@@ -950,7 +950,7 @@ export function BrandStudioClient({
                   <button
                     type="button"
                     onClick={() => setWorkspaceTheme((t) => (t === "dark" ? "light" : "dark"))}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#242424] bg-[#070707] text-[#d4d4d4] hover:border-[#404040]"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.13]"
                     title={workspaceTheme === "dark" ? "Switch to light studio mode" : "Switch to dark studio mode"}
                   >
                     {workspaceTheme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
@@ -958,7 +958,7 @@ export function BrandStudioClient({
                   <button
                     type="button"
                     onClick={() => void createKit(active)}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[11px] text-[#d4d4d4] hover:border-[#404040] hover:text-white"
+                    className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] hover:border-white/[0.13] hover:text-white"
                     title="Duplicate identity"
                   >
                     <Copy className="h-3 w-3" />
@@ -966,7 +966,7 @@ export function BrandStudioClient({
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteId(confirmDeleteId === active.id ? null : active.id)}
-                    className="h-7 rounded border border-[#242424] bg-[#070707] px-2 text-[#7a7a7a] hover:border-[#404040] hover:text-[#ed1c2b]"
+                    className="h-7 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[#71717a] hover:border-white/[0.13] hover:text-[#ff453a]"
                     title="Delete identity"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -977,8 +977,8 @@ export function BrandStudioClient({
                     disabled={saving}
                     className={`inline-flex h-7 items-center gap-1 rounded px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
                       isDirty
-                        ? "bg-[#c91522] text-white hover:bg-[#ed1c2b]"
-                        : "border border-[#2d2d2d] bg-[#161616] text-[#f4f4f4] hover:border-[#525252]"
+                        ? "bg-[#d11a2a] text-white hover:bg-[#d11a2a]"
+                        : "border border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.13]"
                     }`}
                   >
                     {saving ? "Saving…" : "Save"}
@@ -986,7 +986,7 @@ export function BrandStudioClient({
                   <button
                     type="button"
                     onClick={() => void createKit()}
-                    className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#0a0a0a] px-2.5 text-[11px] font-medium text-[#f4f4f4] hover:border-[#525252]"
+                    className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.13]"
                   >
                     <Plus className="h-3 w-3" /> New
                   </button>
@@ -1003,22 +1003,22 @@ export function BrandStudioClient({
                       ["Templates", String(templates.filter((t) => t.brand_kit_id === active.id).length), "Linked graphic layouts"],
                       ["Text / Surface", `${currentContrast.toFixed(2)}:1`, currentContrast >= 7 ? "WCAG AAA" : currentContrast >= 4.5 ? "WCAG AA" : "Needs contrast review"]
                     ].map(([label, value, sub]) => (
-                      <div key={label} className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#6e6e6e]">{label}</div>
-                        <div className="mt-1.5 text-2xl font-semibold text-[#f4f4f4]">{value}</div>
-                        <div className="mt-0.5 text-[10px] text-[#7a7a7a]">{sub}</div>
+                      <div key={label} className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#71717a]">{label}</div>
+                        <div className="mt-1.5 text-2xl font-semibold text-[#f5f5f7]">{value}</div>
+                        <div className="mt-0.5 text-[10px] text-[#71717a]">{sub}</div>
                       </div>
                     ))}
                   </div>
 
                   <div className="grid gap-3 lg:grid-cols-[1.25fr_1fr]">
-                    <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                    <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                       <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-semibold text-[#f4f4f4]">Identity Snapshot</h3>
+                        <h3 className="text-xs font-semibold text-[#f5f5f7]">Identity Snapshot</h3>
                         <button
                           type="button"
                           onClick={() => setSection("artboards")}
-                          className="text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]"
+                          className="text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]"
                         >
                           Open artboards ↗
                         </button>
@@ -1033,13 +1033,13 @@ export function BrandStudioClient({
                             title={`Copy ${c.hex}`}
                           >
                             <div className="h-16 rounded border border-white/10" style={{ backgroundColor: c.hex }} />
-                            <div className="mt-1.5 truncate text-[10px] text-[#d4d4d4]">{c.name}</div>
-                            <div className="font-mono text-[9px] text-[#6e6e6e]">{c.hex}</div>
+                            <div className="mt-1.5 truncate text-[10px] text-[#f5f5f7]">{c.name}</div>
+                            <div className="font-mono text-[9px] text-[#71717a]">{c.hex}</div>
                           </button>
                         ))}
                       </div>
                       <div
-                        className="mt-4 rounded border border-[#1d1d1d] p-4"
+                        className="mt-4 rounded border border-white/[0.09] p-4"
                         style={{ backgroundColor: i.surfaceColor, fontFamily: resolveFontStack(i.typography.heading) }}
                       >
                         <div className="font-mono text-[9px] uppercase tracking-[0.18em]" style={{ color: i.accentColor }}>
@@ -1054,10 +1054,10 @@ export function BrandStudioClient({
                       </div>
                     </section>
 
-                    <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                    <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                       <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-semibold text-[#f4f4f4]">Production Readiness</h3>
-                        <span className="font-mono text-[10px] text-[#a3a3a3]">{health?.score ?? 0}%</span>
+                        <h3 className="text-xs font-semibold text-[#f5f5f7]">Production Readiness</h3>
+                        <span className="font-mono text-[10px] text-[#a1a1aa]">{health?.score ?? 0}%</span>
                       </div>
                       <ul className="mt-3 space-y-1.5">
                         {(health?.checks ?? []).map((chk) => (
@@ -1065,12 +1065,12 @@ export function BrandStudioClient({
                             <button
                               type="button"
                               onClick={() => setSection(chk.section as Section)}
-                              className="flex w-full items-center justify-between rounded border border-[#1d1d1d] bg-[#070707] px-2.5 py-2 text-left text-[11px] hover:border-[#303030]"
+                              className="flex w-full items-center justify-between rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 py-2 text-left text-[11px] hover:border-white/[0.09]"
                             >
-                              <span className={chk.pass ? "text-[#d4d4d4]" : "text-[#8a8a8a]"}>
+                              <span className={chk.pass ? "text-[#f5f5f7]" : "text-[#a1a1aa]"}>
                                 {chk.pass ? "✓" : "○"} {chk.label}
                               </span>
-                              {!chk.pass && <span className="font-mono text-[9px] uppercase text-[#a3a3a3]">Fix ↗</span>}
+                              {!chk.pass && <span className="font-mono text-[9px] uppercase text-[#a1a1aa]">Fix ↗</span>}
                             </button>
                           </li>
                         ))}
@@ -1112,8 +1112,8 @@ export function BrandStudioClient({
               {/* IDENTITY BUILDER */}
               {section === "identity" && (
                 <div className="grid gap-3 lg:grid-cols-2">
-                  <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                    <h3 className="text-xs font-semibold text-[#f4f4f4]">Core Roles & Mark Specs</h3>
+                  <section className="space-y-3 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+                    <h3 className="text-xs font-semibold text-[#f5f5f7]">Core Roles & Mark Specs</h3>
                     <div className="grid grid-cols-2 gap-3">
                       {([
                         ["primaryColor", "Primary"],
@@ -1121,23 +1121,23 @@ export function BrandStudioClient({
                         ["surfaceColor", "Surface"],
                         ["textColor", "Text"]
                       ] as const).map(([field, label]) => (
-                        <label key={field} className="block text-[10px] text-[#8a8a8a]">
+                        <label key={field} className="block text-[10px] text-[#a1a1aa]">
                           {label}
-                          <div className="mt-1 flex items-center gap-2 rounded border border-[#242424] bg-[#070707] px-2 py-1.5">
+                          <div className="mt-1 flex items-center gap-2 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1.5">
                             <input
                               type="color"
                               value={i[field]}
                               onChange={(e) => patchIdentity({ [field]: e.target.value.toUpperCase() })}
                               className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
                             />
-                            <span className="font-mono text-[11px] text-[#f4f4f4]">{i[field]}</span>
+                            <span className="font-mono text-[11px] text-[#f5f5f7]">{i[field]}</span>
                           </div>
                         </label>
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 border-t border-[#1d1d1d] pt-3">
-                      <label className="text-[10px] text-[#8a8a8a]">
+                    <div className="grid grid-cols-2 gap-3 border-t border-white/[0.09] pt-3">
+                      <label className="text-[10px] text-[#a1a1aa]">
                         Clear-space ratio (× logo height)
                         <input
                           type="number"
@@ -1146,10 +1146,10 @@ export function BrandStudioClient({
                           step="0.25"
                           value={i.clearSpaceRatio ?? 1}
                           onChange={(e) => patchIdentity({ clearSpaceRatio: Number(e.target.value) })}
-                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-xs text-[#f4f4f4] outline-none"
+                          className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-xs text-[#f5f5f7] outline-none"
                         />
                       </label>
-                      <label className="text-[10px] text-[#8a8a8a]">
+                      <label className="text-[10px] text-[#a1a1aa]">
                         Minimum logo width (px)
                         <input
                           type="number"
@@ -1158,44 +1158,44 @@ export function BrandStudioClient({
                           step="4"
                           value={i.minLogoWidthPx ?? 120}
                           onChange={(e) => patchIdentity({ minLogoWidthPx: Number(e.target.value) })}
-                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-xs text-[#f4f4f4] outline-none"
+                          className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-xs text-[#f5f5f7] outline-none"
                         />
                       </label>
                     </div>
 
-                    <div className="space-y-2 border-t border-[#1d1d1d] pt-3">
-                      <div className="text-[10px] font-medium text-[#d4d4d4]">Brand Voice</div>
-                      <label className="block text-[10px] text-[#8a8a8a]">
+                    <div className="space-y-2 border-t border-white/[0.09] pt-3">
+                      <div className="text-[10px] font-medium text-[#f5f5f7]">Brand Voice</div>
+                      <label className="block text-[10px] text-[#a1a1aa]">
                         Tone
                         <input
                           value={i.voice.tone}
                           onChange={(e) => patchIdentity({ voice: { ...i.voice, tone: e.target.value } })}
-                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-[#f4f4f4] outline-none"
+                          className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-[#f5f5f7] outline-none"
                         />
                       </label>
-                      <label className="block text-[10px] text-[#8a8a8a]">
+                      <label className="block text-[10px] text-[#a1a1aa]">
                         Keywords
                         <textarea
                           value={i.voice.keywords}
                           onChange={(e) => patchIdentity({ voice: { ...i.voice, keywords: e.target.value } })}
-                          className="mt-1 min-h-16 w-full rounded border border-[#242424] bg-[#070707] p-2 text-xs text-[#f4f4f4] outline-none"
+                          className="mt-1 min-h-16 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2 text-xs text-[#f5f5f7] outline-none"
                         />
                       </label>
-                      <label className="block text-[10px] text-[#8a8a8a]">
+                      <label className="block text-[10px] text-[#a1a1aa]">
                         Avoid
                         <textarea
                           value={i.voice.avoid}
                           onChange={(e) => patchIdentity({ voice: { ...i.voice, avoid: e.target.value } })}
-                          className="mt-1 min-h-14 w-full rounded border border-[#242424] bg-[#070707] p-2 text-xs text-[#f4f4f4] outline-none"
+                          className="mt-1 min-h-14 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2 text-xs text-[#f5f5f7] outline-none"
                         />
                       </label>
                     </div>
                   </section>
 
-                  <section className="space-y-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                    <h3 className="text-xs font-semibold text-[#f4f4f4]">Logo Variant Slots</h3>
+                  <section className="space-y-2.5 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+                    <h3 className="text-xs font-semibold text-[#f5f5f7]">Logo Variant Slots</h3>
                     {i.logoVariants.map((v, idx) => (
-                      <div key={`${idx}-${v.name}`} className="rounded border border-[#1d1d1d] bg-[#070707] p-2.5 space-y-2">
+                      <div key={`${idx}-${v.name}`} className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5 space-y-2">
                         <div className="grid grid-cols-[110px_1fr] gap-2">
                           <input
                             value={v.name}
@@ -1204,7 +1204,7 @@ export function BrandStudioClient({
                                 logoVariants: i.logoVariants.map((x, j) => (j === idx ? { ...x, name: e.target.value } : x))
                               })
                             }
-                            className="rounded border border-[#242424] bg-[#0e0e0e] px-2 py-1.5 text-[11px] font-medium text-[#f4f4f4] outline-none"
+                            className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1.5 text-[11px] font-medium text-[#f5f5f7] outline-none"
                           />
                           <input
                             value={v.usage}
@@ -1213,7 +1213,7 @@ export function BrandStudioClient({
                                 logoVariants: i.logoVariants.map((x, j) => (j === idx ? { ...x, usage: e.target.value } : x))
                               })
                             }
-                            className="rounded border border-[#242424] bg-[#0e0e0e] px-2 py-1.5 text-[11px] text-[#d4d4d4] outline-none"
+                            className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 py-1.5 text-[11px] text-[#f5f5f7] outline-none"
                           />
                         </div>
                         <select
@@ -1225,7 +1225,7 @@ export function BrandStudioClient({
                               )
                             })
                           }
-                          className="h-8 w-full rounded border border-[#242424] bg-[#0e0e0e] px-2 text-[11px] text-[#d4d4d4] outline-none"
+                          className="h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-[#f5f5f7] outline-none"
                         >
                           <option value="">No asset linked</option>
                           {logos.map((asset) => (
@@ -1288,11 +1288,11 @@ export function BrandStudioClient({
               {section === "type" && (
                 <div className="space-y-3">
                   {/* Curated Adobe-grade font pairings */}
-                  <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                  <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-xs font-semibold text-[#f4f4f4]">Curated Studio Font Pairings</h3>
-                        <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+                        <h3 className="text-xs font-semibold text-[#f5f5f7]">Curated Studio Font Pairings</h3>
+                        <p className="mt-0.5 text-[11px] text-[#71717a]">
                           One click loads real editorial, luxury, broadcast & display typefaces from the 112-font studio library.
                         </p>
                       </div>
@@ -1324,21 +1324,21 @@ export function BrandStudioClient({
                             }}
                             className={`rounded border p-3 text-left transition-colors ${
                               selected
-                                ? "border-[#525252] bg-[#1a1a1a]"
-                                : "border-[#1d1d1d] bg-[#070707] hover:border-[#353535]"
+                                ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)]"
+                                : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.09]"
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-semibold text-[#f4f4f4]">{pair.name}</span>
-                              <span className="font-mono text-[9px] text-[#6e6e6e]">{pair.style}</span>
+                              <span className="text-[11px] font-semibold text-[#f5f5f7]">{pair.name}</span>
+                              <span className="font-mono text-[9px] text-[#71717a]">{pair.style}</span>
                             </div>
                             <div
-                              className="mt-2 truncate text-xl font-bold text-[#f4f4f4]"
+                              className="mt-2 truncate text-xl font-bold text-[#f5f5f7]"
                               style={{ fontFamily: `'${pair.heading}', Inter, sans-serif` }}
                             >
                               {pair.sampleHeadline}
                             </div>
-                            <div className="mt-1 font-mono text-[9px] text-[#7a7a7a]">
+                            <div className="mt-1 font-mono text-[9px] text-[#71717a]">
                               {pair.heading} · {pair.body} · {pair.caption}
                             </div>
                           </button>
@@ -1348,11 +1348,11 @@ export function BrandStudioClient({
                   </section>
 
                   <div className="grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
-                    <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                      <h3 className="text-xs font-semibold text-[#f4f4f4]">Type System & Scale (112 Fonts)</h3>
+                    <section className="space-y-3 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+                      <h3 className="text-xs font-semibold text-[#f5f5f7]">Type System & Scale (112 Fonts)</h3>
                       {(["heading", "body", "caption"] as const).map((role) => (
                         <div key={role} className="space-y-1">
-                          <span className="block text-[10px] capitalize text-[#8a8a8a]">{role} typeface</span>
+                          <span className="block text-[10px] capitalize text-[#a1a1aa]">{role} typeface</span>
                           <DrixFontPicker
                             value={i.typography[role]}
                             onChange={(stack) => {
@@ -1366,22 +1366,22 @@ export function BrandStudioClient({
                           />
                         </div>
                       ))}
-                      <label className="block text-[10px] text-[#8a8a8a]">
+                      <label className="block text-[10px] text-[#a1a1aa]">
                         Approved weights
                         <input
                           value={i.typography.weights}
                           onChange={(e) => patchIdentity({ typography: { ...i.typography, weights: e.target.value } })}
-                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-[#f4f4f4] outline-none"
+                          className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[11px] text-[#f5f5f7] outline-none"
                         />
                       </label>
-                      <label className="block text-[10px] text-[#8a8a8a]">
+                      <label className="block text-[10px] text-[#a1a1aa]">
                         Modular scale ratio
                         <select
                           value={i.typography.scaleRatio ?? 1.25}
                           onChange={(e) =>
                             patchIdentity({ typography: { ...i.typography, scaleRatio: Number(e.target.value) } })
                           }
-                          className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[11px] text-[#f4f4f4] outline-none"
+                          className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[11px] text-[#f5f5f7] outline-none"
                         >
                           {TYPE_SCALE_RATIOS.map((r) => (
                             <option key={r.ratio} value={r.ratio}>
@@ -1390,7 +1390,7 @@ export function BrandStudioClient({
                           ))}
                         </select>
                       </label>
-                      <label className="block text-[10px] text-[#8a8a8a]">
+                      <label className="block text-[10px] text-[#a1a1aa]">
                         Base size · {i.typography.baseSizePx ?? 16} px
                         <input
                           type="range"
@@ -1412,15 +1412,15 @@ export function BrandStudioClient({
                             .join("\n");
                           copy(css, "CSS type scale");
                         }}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] py-1.5 text-[11px] text-[#f4f4f4] hover:border-[#404040]"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] py-1.5 text-[11px] text-[#f5f5f7] hover:border-white/[0.13]"
                       >
                         {copyState.includes("--text-display:") ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                         Copy CSS type tokens
                       </button>
                     </section>
 
-                    <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                      <div className="font-mono text-[10px] uppercase tracking-wider text-[#6e6e6e]">
+                    <section className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+                      <div className="font-mono text-[10px] uppercase tracking-wider text-[#71717a]">
                         Live Responsive Type Ladder
                       </div>
                       <div className="mt-3 divide-y divide-[#1d1d1d]">
@@ -1433,13 +1433,13 @@ export function BrandStudioClient({
                                 : resolveFontStack(i.typography.heading);
                           return (
                             <div key={step.role} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">
-                              <div className="w-36 shrink-0 font-mono text-[10px] text-[#7a7a7a]">
-                                <div className="font-semibold text-[#d4d4d4]">{step.label}</div>
+                              <div className="w-36 shrink-0 font-mono text-[10px] text-[#71717a]">
+                                <div className="font-semibold text-[#f5f5f7]">{step.label}</div>
                                 <div>{step.px}px · {step.rem}rem</div>
                                 <div>lh {step.lineHeight} · w{step.weight}</div>
                               </div>
                               <div
-                                className="min-w-0 flex-1 truncate text-[#f4f4f4]"
+                                className="min-w-0 flex-1 truncate text-[#f5f5f7]"
                                 style={{
                                   fontFamily: fontStack,
                                   fontSize: `${Math.min(step.px, 44)}px`,
@@ -1461,11 +1461,11 @@ export function BrandStudioClient({
 
               {/* BROADCAST MONITOR */}
               {section === "broadcast" && (
-                <section className="space-y-4 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                <section className="space-y-4 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-xs font-semibold text-[#f4f4f4]">Broadcast Identity & Safe-Zone Monitor</h3>
-                      <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+                      <h3 className="text-xs font-semibold text-[#f5f5f7]">Broadcast Identity & Safe-Zone Monitor</h3>
+                      <p className="mt-0.5 text-[11px] text-[#71717a]">
                         Verify contrast, corner-bug weight and lower-third clearance before going live.
                       </p>
                     </div>
@@ -1477,8 +1477,8 @@ export function BrandStudioClient({
                           onClick={() => setPreviewRatio(r)}
                           className={`rounded border px-2 py-1 font-mono text-[10px] ${
                             previewRatio === r
-                              ? "border-[#525252] bg-[#202020] text-[#f4f4f4]"
-                              : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a]"
+                              ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                              : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
                           }`}
                         >
                           {r}
@@ -1489,8 +1489,8 @@ export function BrandStudioClient({
                         onClick={() => setShowSafeZones((v) => !v)}
                         className={`rounded border px-2 py-1 font-mono text-[10px] ${
                           showSafeZones
-                            ? "border-[#525252] bg-[#202020] text-[#f4f4f4]"
-                            : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a]"
+                            ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                            : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
                         }`}
                       >
                         Safe zones
@@ -1502,8 +1502,8 @@ export function BrandStudioClient({
                           onClick={() => setPreviewBg(v)}
                           className={`rounded border px-2 py-1 font-mono text-[10px] uppercase ${
                             previewBg === v
-                              ? "border-[#525252] bg-[#202020] text-[#f4f4f4]"
-                              : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a]"
+                              ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                              : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
                           }`}
                         >
                           {v}
@@ -1512,9 +1512,9 @@ export function BrandStudioClient({
                     </div>
                   </div>
 
-                  <div className="flex justify-center rounded border border-[#1d1d1d] bg-[#050505] p-3">
+                  <div className="flex justify-center rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3">
                     <div
-                      className={`relative overflow-hidden rounded border border-[#242424] ${
+                      className={`relative overflow-hidden rounded border border-white/[0.09] ${
                         previewRatio === "9:16" ? "aspect-[9/16] w-full max-w-[320px]" : "aspect-video w-full"
                       }`}
                       style={{
@@ -1584,47 +1584,47 @@ export function BrandStudioClient({
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <label className="text-[10px] text-[#8a8a8a]">
+                    <label className="text-[10px] text-[#a1a1aa]">
                       Lower-third title
                       <input
                         value={i.lowerThirdTitle}
                         onChange={(e) => patchIdentity({ lowerThirdTitle: e.target.value })}
-                        className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-[#f4f4f4] outline-none"
+                        className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-[#f5f5f7] outline-none"
                       />
                     </label>
-                    <label className="text-[10px] text-[#8a8a8a]">
+                    <label className="text-[10px] text-[#a1a1aa]">
                       Subtitle
                       <input
                         value={i.lowerThirdSubtitle}
                         onChange={(e) => patchIdentity({ lowerThirdSubtitle: e.target.value })}
-                        className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-[#f4f4f4] outline-none"
+                        className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-[#f5f5f7] outline-none"
                       />
                     </label>
-                    <label className="text-[10px] text-[#8a8a8a]">
+                    <label className="text-[10px] text-[#a1a1aa]">
                       Lower-third style
                       <select
                         value={i.lowerThirdStyle ?? "bar"}
                         onChange={(e) => patchIdentity({ lowerThirdStyle: e.target.value as "bar" | "pill" | "minimal" })}
-                        className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-[#f4f4f4] outline-none"
+                        className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-[#f5f5f7] outline-none"
                       >
                         <option value="bar">Broadcast Bar</option>
                         <option value="pill">Pill Overlay</option>
                         <option value="minimal">Minimal Underline</option>
                       </select>
                     </label>
-                    <label className="text-[10px] text-[#8a8a8a]">
+                    <label className="text-[10px] text-[#a1a1aa]">
                       Watermark position
                       <select
                         value={i.watermarkPosition}
                         onChange={(e) => patchIdentity({ watermarkPosition: e.target.value as BrandIdentity["watermarkPosition"] })}
-                        className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-[#f4f4f4] outline-none"
+                        className="mt-1 h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-[#f5f5f7] outline-none"
                       >
                         {["top-left", "top-right", "bottom-left", "bottom-right"].map((x) => (
                           <option key={x}>{x}</option>
                         ))}
                       </select>
                     </label>
-                    <label className="text-[10px] text-[#8a8a8a]">
+                    <label className="text-[10px] text-[#a1a1aa]">
                       Watermark opacity · {i.watermarkOpacity}%
                       <input
                         type="range"
@@ -1635,7 +1635,7 @@ export function BrandStudioClient({
                         className="mt-2.5 w-full accent-[#ed1c2b]"
                       />
                     </label>
-                    <label className="text-[10px] text-[#8a8a8a]">
+                    <label className="text-[10px] text-[#a1a1aa]">
                       Watermark scale · {i.watermarkScale ?? 100}%
                       <input
                         type="range"
@@ -1648,15 +1648,15 @@ export function BrandStudioClient({
                     </label>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 border-t border-[#1d1d1d] pt-3">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.09] pt-3">
                     <button
                       type="button"
                       onClick={() => syncBridge()}
-                      className="rounded border border-[#2d2d2d] bg-[#161616] px-3 py-1.5 text-[11px] font-medium text-[#f4f4f4] hover:border-[#404040]"
+                      className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-1.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.13]"
                     >
                       Push tokens to Live & Graphics Studios
                     </button>
-                    <Link href="/live" className="text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]">
+                    <Link href="/live" className="text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
                       Open Live Studio ↗
                     </Link>
                   </div>
@@ -1665,15 +1665,15 @@ export function BrandStudioClient({
 
               {/* TEMPLATES VAULT */}
               {section === "templates" && (
-                <div className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                <div className="space-y-3 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-xs font-semibold text-[#f4f4f4]">Brand-Linked Template Vault</h3>
-                      <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+                      <h3 className="text-xs font-semibold text-[#f5f5f7]">Brand-Linked Template Vault</h3>
+                      <p className="mt-0.5 text-[11px] text-[#71717a]">
                         Spawn editable graphics inheriting your live tokens and hand them off straight into Graphics Designer.
                       </p>
                     </div>
-                    <Link href="/templates/graphics" className="text-[11px] text-[#a3a3a3] hover:text-[#f4f4f4]">
+                    <Link href="/templates/graphics" className="text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
                       Open Designer ↗
                     </Link>
                   </div>
@@ -1684,7 +1684,7 @@ export function BrandStudioClient({
                         key={variant}
                         type="button"
                         onClick={() => void createTemplate(cat, variant)}
-                        className="rounded border border-[#1d1d1d] bg-[#070707] p-3 text-left transition-colors hover:border-[#404040]"
+                        className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-left transition-colors hover:border-white/[0.13]"
                       >
                         <div
                           className="mb-2.5 flex h-16 items-center justify-center rounded border border-white/10"
@@ -1697,13 +1697,13 @@ export function BrandStudioClient({
                             <div className="mt-0.5 text-xs font-bold">{variant.replaceAll("-", " ").toUpperCase()}</div>
                           </div>
                         </div>
-                        <div className="text-[11px] font-semibold capitalize text-[#f4f4f4]">{variant.replaceAll("-", " ")}</div>
-                        <div className="font-mono text-[9px] text-[#6e6e6e]">+ Create linked record</div>
+                        <div className="text-[11px] font-semibold capitalize text-[#f5f5f7]">{variant.replaceAll("-", " ")}</div>
+                        <div className="font-mono text-[9px] text-[#71717a]">+ Create linked record</div>
                       </button>
                     ))}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1d1d1d] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.09] pt-3">
                     <div className="flex flex-wrap gap-1">
                       {templateCategories.map((cat) => (
                         <button
@@ -1712,8 +1712,8 @@ export function BrandStudioClient({
                           onClick={() => setTemplateCategory(cat)}
                           className={`rounded border px-2 py-1 text-[10px] ${
                             templateCategory === cat
-                              ? "border-[#525252] bg-[#161616] text-[#f4f4f4]"
-                              : "border-[#1d1d1d] bg-[#070707] text-[#7a7a7a]"
+                              ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                              : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#71717a]"
                           }`}
                         >
                           {cat}
@@ -1724,7 +1724,7 @@ export function BrandStudioClient({
                       value={templateSearch}
                       onChange={(e) => setTemplateSearch(e.target.value)}
                       placeholder="Filter saved…"
-                      className="h-7 w-40 rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#f4f4f4] outline-none"
+                      className="h-7 w-40 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-[#f5f5f7] outline-none"
                     />
                   </div>
 
@@ -1732,32 +1732,32 @@ export function BrandStudioClient({
                     {activeTemplates.map((t) => (
                       <div
                         key={t.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#1d1d1d] bg-[#070707] px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 py-2"
                       >
                         <div>
-                          <div className="text-[11px] font-medium text-[#f4f4f4]">{t.name}</div>
-                          <div className="font-mono text-[9px] text-[#6e6e6e]">{t.category} · drix-template/v1</div>
+                          <div className="text-[11px] font-medium text-[#f5f5f7]">{t.name}</div>
+                          <div className="font-mono text-[9px] text-[#71717a]">{t.category} · drix-template/v1</div>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => openTemplate(t)}
-                            className="rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1 text-[10px] text-[#f4f4f4] hover:border-[#525252]"
+                            className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 py-1 text-[10px] text-[#f5f5f7] hover:border-white/[0.13]"
                           >
                             Open in Designer ↗
                           </button>
                           <button
                             type="button"
                             onClick={() => void toggleFavorite(t)}
-                            className="rounded border border-[#242424] p-1.5 text-[#a3a3a3] hover:text-[#f4f4f4]"
+                            className="rounded border border-white/[0.09] p-1.5 text-[#a1a1aa] hover:text-[#f5f5f7]"
                             title={t.is_favorite ? "Remove favorite" : "Favorite"}
                           >
-                            <Star className={`h-3 w-3 ${t.is_favorite ? "fill-[#f4f4f4] text-[#f4f4f4]" : ""}`} />
+                            <Star className={`h-3 w-3 ${t.is_favorite ? "fill-[#f4f4f4] text-[#f5f5f7]" : ""}`} />
                           </button>
                           <button
                             type="button"
                             onClick={() => void deleteTemplate(t.id)}
-                            className="rounded border border-[#242424] p-1.5 text-[#7a7a7a] hover:text-[#ed1c2b]"
+                            className="rounded border border-white/[0.09] p-1.5 text-[#71717a] hover:text-[#ff453a]"
                             title="Delete template"
                           >
                             <Trash2 className="h-3 w-3" />
@@ -1766,7 +1766,7 @@ export function BrandStudioClient({
                       </div>
                     ))}
                     {activeTemplates.length === 0 && (
-                      <div className="rounded border border-dashed border-[#242424] py-6 text-center text-[11px] text-[#6e6e6e]">
+                      <div className="rounded border border-dashed border-white/[0.09] py-6 text-center text-[11px] text-[#71717a]">
                         No saved templates match this filter yet.
                       </div>
                     )}
@@ -1776,40 +1776,40 @@ export function BrandStudioClient({
 
               {/* GUIDELINES */}
               {section === "guidelines" && (
-                <div className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                  <h3 className="text-xs font-semibold text-[#f4f4f4]">Brand Guidelines & Visual Direction</h3>
-                  <label className="block text-[10px] text-[#8a8a8a]">
+                <div className="space-y-3 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+                  <h3 className="text-xs font-semibold text-[#f5f5f7]">Brand Guidelines & Visual Direction</h3>
+                  <label className="block text-[10px] text-[#a1a1aa]">
                     Logo & layout rules
                     <textarea
                       value={i.guidelines}
                       onChange={(e) => patchIdentity({ guidelines: e.target.value })}
-                      className="mt-1 min-h-32 w-full rounded border border-[#242424] bg-[#070707] p-3 text-xs leading-relaxed text-[#f4f4f4] outline-none focus:border-[#404040]"
+                      className="mt-1 min-h-32 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-xs leading-relaxed text-[#f5f5f7] outline-none focus:border-white/[0.13]"
                     />
                   </label>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <label className="block text-[10px] text-[#8a8a8a]">
+                    <label className="block text-[10px] text-[#a1a1aa]">
                       Imagery direction
                       <textarea
                         value={i.imagery.direction}
                         onChange={(e) => patchIdentity({ imagery: { ...i.imagery, direction: e.target.value } })}
-                        className="mt-1 min-h-24 w-full rounded border border-[#242424] bg-[#070707] p-3 text-xs text-[#f4f4f4] outline-none focus:border-[#404040]"
+                        className="mt-1 min-h-24 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-xs text-[#f5f5f7] outline-none focus:border-white/[0.13]"
                       />
                     </label>
-                    <label className="block text-[10px] text-[#8a8a8a]">
+                    <label className="block text-[10px] text-[#a1a1aa]">
                       Image treatment
                       <textarea
                         value={i.imagery.treatment}
                         onChange={(e) => patchIdentity({ imagery: { ...i.imagery, treatment: e.target.value } })}
-                        className="mt-1 min-h-24 w-full rounded border border-[#242424] bg-[#070707] p-3 text-xs text-[#f4f4f4] outline-none focus:border-[#404040]"
+                        className="mt-1 min-h-24 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-xs text-[#f5f5f7] outline-none focus:border-white/[0.13]"
                       />
                     </label>
                   </div>
-                  <label className="block text-[10px] text-[#8a8a8a]">
+                  <label className="block text-[10px] text-[#a1a1aa]">
                     Patterns & graphic motifs
                     <textarea
                       value={i.patterns}
                       onChange={(e) => patchIdentity({ patterns: e.target.value })}
-                      className="mt-1 min-h-20 w-full rounded border border-[#242424] bg-[#070707] p-3 text-xs text-[#f4f4f4] outline-none focus:border-[#404040]"
+                      className="mt-1 min-h-20 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 text-xs text-[#f5f5f7] outline-none focus:border-white/[0.13]"
                     />
                   </label>
                 </div>
@@ -1818,9 +1818,9 @@ export function BrandStudioClient({
               {/* GOVERNANCE & VERSION DIFF VIEWER */}
               {section === "governance" && (
                 <div className="grid gap-3 lg:grid-cols-[360px_minmax(0,1fr)]">
-                  <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-                    <h3 className="text-xs font-semibold text-[#f4f4f4]">Approval Workflow</h3>
-                    <p className="text-[11px] text-[#7a7a7a]">
+                  <section className="space-y-3 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+                    <h3 className="text-xs font-semibold text-[#f5f5f7]">Approval Workflow</h3>
+                    <p className="text-[11px] text-[#71717a]">
                       Owner-controlled status transitions for production readiness.
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -1831,41 +1831,41 @@ export function BrandStudioClient({
                           onClick={() => void changeStatus(s)}
                           className={`rounded border px-3 py-2 text-[11px] font-medium ${
                             active.status === s
-                              ? "border-[#525252] bg-[#202020] text-[#f4f4f4]"
-                              : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a] hover:text-[#f4f4f4]"
+                              ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                              : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-[#f5f5f7]"
                           }`}
                         >
                           {brandStatusLabel(s)}
                         </button>
                       ))}
                     </div>
-                    <label className="block text-[10px] text-[#8a8a8a]">
+                    <label className="block text-[10px] text-[#a1a1aa]">
                       Review note
                       <textarea
                         value={active.review_note}
                         onChange={(e) => patchKit({ review_note: e.target.value })}
                         placeholder="Record sign-off notes or revision guidance…"
-                        className="mt-1 min-h-20 w-full rounded border border-[#242424] bg-[#070707] p-2.5 text-xs text-[#f4f4f4] outline-none"
+                        className="mt-1 min-h-20 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-2.5 text-xs text-[#f5f5f7] outline-none"
                       />
                     </label>
-                    <div className="font-mono text-[10px] text-[#6e6e6e]">
+                    <div className="font-mono text-[10px] text-[#71717a]">
                       State: {brandStatusLabel(active.status)} · Revision v{active.version}
                     </div>
                   </section>
 
-                  <section className="space-y-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+                  <section className="space-y-2.5 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f4f4f4]">
+                      <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f5f5f7]">
                         <History className="h-3.5 w-3.5" /> Version History & Snapshot Diff
                       </h3>
-                      <span className="font-mono text-[10px] text-[#6e6e6e]">{activeVersions.length} snapshots</span>
+                      <span className="font-mono text-[10px] text-[#71717a]">{activeVersions.length} snapshots</span>
                     </div>
 
                     {activeVersions.map((v) => {
                       const expanded = expandedVersionId === v.id;
                       const diffs = diffBrandSnapshots(v.snapshot, active.identity);
                       return (
-                        <div key={v.id} className="rounded border border-[#1d1d1d] bg-[#070707]">
+                        <div key={v.id} className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
                           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                             <button
                               type="button"
@@ -1873,18 +1873,18 @@ export function BrandStudioClient({
                               className="flex items-center gap-2 text-left"
                             >
                               {expanded ? (
-                                <ChevronDown className="h-3.5 w-3.5 text-[#7a7a7a]" />
+                                <ChevronDown className="h-3.5 w-3.5 text-[#71717a]" />
                               ) : (
-                                <ChevronRight className="h-3.5 w-3.5 text-[#7a7a7a]" />
+                                <ChevronRight className="h-3.5 w-3.5 text-[#71717a]" />
                               )}
                               <div>
-                                <div className="text-[11px] font-medium text-[#f4f4f4]">
+                                <div className="text-[11px] font-medium text-[#f5f5f7]">
                                   Version {v.version}{" "}
-                                  <span className="ml-1 font-mono text-[9px] text-[#6e6e6e]">
+                                  <span className="ml-1 font-mono text-[9px] text-[#71717a]">
                                     {diffs.length === 0 ? "identical" : `${diffs.length} diff(s) vs editor`}
                                   </span>
                                 </div>
-                                <div className="font-mono text-[9px] text-[#6e6e6e]">
+                                <div className="font-mono text-[9px] text-[#71717a]">
                                   {new Date(v.created_at).toLocaleString()}
                                 </div>
                               </div>
@@ -1892,16 +1892,16 @@ export function BrandStudioClient({
                             <button
                               type="button"
                               onClick={() => restoreVersion(v)}
-                              className="rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1 text-[10px] text-[#f4f4f4] hover:border-[#525252]"
+                              className="rounded border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-2.5 py-1 text-[10px] text-[#f5f5f7] hover:border-white/[0.13]"
                             >
                               Restore to editor
                             </button>
                           </div>
 
                           {expanded && (
-                            <div className="border-t border-[#1d1d1d] p-3">
+                            <div className="border-t border-white/[0.09] p-3">
                               {diffs.length === 0 ? (
-                                <div className="text-[11px] text-[#7a7a7a]">
+                                <div className="text-[11px] text-[#71717a]">
                                   This snapshot matches your current editor state.
                                 </div>
                               ) : (
@@ -1909,19 +1909,19 @@ export function BrandStudioClient({
                                   {diffs.map((d, dIdx) => (
                                     <div
                                       key={`${d.category}-${d.field}-${dIdx}`}
-                                      className="grid grid-cols-[90px_1fr] items-center gap-2 rounded border border-[#1a1a1a] bg-[#0e0e0e] px-2.5 py-1.5 text-[10px]"
+                                      className="grid grid-cols-[90px_1fr] items-center gap-2 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[10px]"
                                     >
-                                      <span className="font-mono uppercase text-[#6e6e6e]">{d.category}</span>
+                                      <span className="font-mono uppercase text-[#71717a]">{d.category}</span>
                                       <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-medium text-[#d4d4d4]">{d.field}:</span>
-                                        <span className="inline-flex items-center gap-1 font-mono text-[#7a7a7a] line-through">
+                                        <span className="font-medium text-[#f5f5f7]">{d.field}:</span>
+                                        <span className="inline-flex items-center gap-1 font-mono text-[#71717a] line-through">
                                           {d.isColor && /^#[0-9a-f]{6}$/i.test(d.before) && (
                                             <span className="h-2.5 w-2.5 rounded-sm border border-white/20" style={{ backgroundColor: d.before }} />
                                           )}
                                           {d.before || "—"}
                                         </span>
                                         <span className="text-[#525252]">→</span>
-                                        <span className="inline-flex items-center gap-1 font-mono text-[#f4f4f4]">
+                                        <span className="inline-flex items-center gap-1 font-mono text-[#f5f5f7]">
                                           {d.isColor && /^#[0-9a-f]{6}$/i.test(d.after) && (
                                             <span className="h-2.5 w-2.5 rounded-sm border border-white/20" style={{ backgroundColor: d.after }} />
                                           )}
@@ -1939,7 +1939,7 @@ export function BrandStudioClient({
                     })}
 
                     {activeVersions.length === 0 && (
-                      <div className="rounded border border-dashed border-[#242424] py-8 text-center text-[11px] text-[#6e6e6e]">
+                      <div className="rounded border border-dashed border-white/[0.09] py-8 text-center text-[11px] text-[#71717a]">
                         Save changes to generate your first version snapshot for diffing and rollback.
                       </div>
                     )}
@@ -1961,8 +1961,8 @@ export function BrandStudioClient({
           )}
 
           {/* Footer Status Line */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2">
-            <span className="text-[11px] text-[#a3a3a3]">{statusMessage}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3.5 py-2">
+            <span className="text-[11px] text-[#a1a1aa]">{statusMessage}</span>
             <span className="font-mono text-[9px] text-[#525252]">
               Ctrl+S to save · Cloud persistence · Private storage
             </span>

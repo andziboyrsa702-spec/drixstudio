@@ -50,7 +50,7 @@ function ProviderSubmit({ label, icon }: { label: string; icon: React.ReactNode 
     <button
       type="submit"
       disabled={pending}
-      className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-[#343d4f] bg-[#202530] text-[13px] font-medium text-[#ececec] transition-colors hover:border-[#3d3d3d] hover:bg-[#272e3c] disabled:opacity-50 cursor-pointer"
+      className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[13px] font-medium text-[#f5f5f7] transition-colors hover:border-white/[0.13] hover:bg-[rgba(255,255,255,0.07)] disabled:opacity-50 cursor-pointer"
     >
       {icon}
       {pending ? "Redirecting…" : label}
@@ -64,7 +64,7 @@ function EmailSubmit({ mode }: { mode: "signin" | "signup" }) {
     <button
       type="submit"
       disabled={pending}
-      className="mt-1 h-10 w-full rounded-lg bg-[#c91522] text-[13px] font-medium text-white hover:bg-[#ed1c2b] transition-colors disabled:opacity-60 cursor-pointer"
+      className="mt-1 h-10 w-full rounded-lg bg-[#d11a2a] text-[13px] font-medium text-white hover:bg-[#d11a2a] transition-colors disabled:opacity-60 cursor-pointer"
     >
       {pending ? "Please wait…" : mode === "signin" ? "Continue with email" : "Create studio account"}
     </button>
@@ -83,19 +83,19 @@ export default function AuthForm({ error, message }: { error?: string; message?:
       </div>
 
       <div className="my-6 flex items-center gap-3">
-        <div className="h-px flex-1 bg-[#2c3444]" />
-        <span className="text-[11.5px] text-[#666666]">or use email</span>
-        <div className="h-px flex-1 bg-[#2c3444]" />
+        <div className="h-px flex-1 bg-[rgba(255,255,255,0.07)]" />
+        <span className="text-[11.5px] text-[#71717a]">or use email</span>
+        <div className="h-px flex-1 bg-[rgba(255,255,255,0.07)]" />
       </div>
 
-      <div className="mb-5 grid grid-cols-2 rounded-lg border border-[#272e3b] bg-[rgba(12,12,16,0.62)] p-1">
+      <div className="mb-5 grid grid-cols-2 rounded-lg border border-white/[0.09] bg-[rgba(12,12,16,0.62)] p-1">
         {(["signin", "signup"] as const).map(m => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
             className={`rounded-md py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
-              mode === m ? "bg-[#2c3444] text-white" : "text-[#7a7a7a] hover:text-[#cccccc]"
+              mode === m ? "bg-[rgba(255,255,255,0.07)] text-white" : "text-[#71717a] hover:text-[#f5f5f7]"
             }`}
           >
             {m === "signin" ? "Sign in" : "Create account"}
@@ -109,39 +109,39 @@ export default function AuthForm({ error, message }: { error?: string; message?:
       >
         {mode === "signup" && (
           <label className="block space-y-1.5">
-            <span className="block text-[12px] font-medium text-[#b5b5b5]">Full name</span>
+            <span className="block text-[12px] font-medium text-[#a1a1aa]">Full name</span>
             <input
               name="display_name"
               type="text"
               autoComplete="name"
               placeholder="Alex Rivera"
               maxLength={80}
-              className="h-10 w-full rounded-lg border border-[#323a4b] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
             />
           </label>
         )}
 
         <label className="block space-y-1.5">
-          <span className="block text-[12px] font-medium text-[#b5b5b5]">Email</span>
+          <span className="block text-[12px] font-medium text-[#a1a1aa]">Email</span>
           <input
             name="email"
             type="email"
             autoComplete="email"
             placeholder="name@studio.com"
             required
-            className="h-10 w-full rounded-lg border border-[#323a4b] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
           />
         </label>
 
         {mode !== "recover" && (
           <label className="block space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="block text-[12px] font-medium text-[#b5b5b5]">Password</span>
+              <span className="block text-[12px] font-medium text-[#a1a1aa]">Password</span>
               {mode === "signin" && (
                 <button
                   type="button"
                   onClick={() => setMode("recover")}
-                  className="text-[11.5px] text-[#8a8a8a] hover:text-white cursor-pointer"
+                  className="text-[11.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -154,18 +154,18 @@ export default function AuthForm({ error, message }: { error?: string; message?:
               placeholder="Minimum 8 characters"
               minLength={8}
               required
-              className="h-10 w-full rounded-lg border border-[#323a4b] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
             />
           </label>
         )}
 
         {error && (
-          <div role="alert" className="rounded-lg border border-[#4a2020] bg-[#1f1010] px-3.5 py-2.5 text-[12.5px] text-[#f0a5a5]">
+          <div role="alert" className="rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3.5 py-2.5 text-[12.5px] text-[#ff453a]">
             {error}
           </div>
         )}
         {message && (
-          <div role="status" className="rounded-lg border border-[#1f4230] bg-[#0e1f16] px-3.5 py-2.5 text-[12.5px] text-[#8fd9b2]">
+          <div role="status" className="rounded-lg border border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] px-3.5 py-2.5 text-[12.5px] text-[#30d158]">
             {message}
           </div>
         )}
@@ -174,14 +174,14 @@ export default function AuthForm({ error, message }: { error?: string; message?:
           <div className="space-y-2.5">
             <button
               type="submit"
-              className="h-10 w-full rounded-lg bg-[#c91522] text-[13px] font-medium text-white hover:bg-[#ed1c2b] transition-colors cursor-pointer"
+              className="h-10 w-full rounded-lg bg-[#d11a2a] text-[13px] font-medium text-white hover:bg-[#d11a2a] transition-colors cursor-pointer"
             >
               Send recovery link
             </button>
             <button
               type="button"
               onClick={() => setMode("signin")}
-              className="h-9 w-full rounded-lg border border-[#2f3747] bg-[#1f242e] text-[12.5px] text-[#9a9a9a] hover:text-white cursor-pointer"
+              className="h-9 w-full rounded-lg border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[12.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               Back to sign in
             </button>
@@ -191,17 +191,17 @@ export default function AuthForm({ error, message }: { error?: string; message?:
         )}
       </form>
 
-      <p className="pt-1 text-center text-[11.5px] leading-relaxed text-[#707070]">
+      <p className="pt-1 text-center text-[11.5px] leading-relaxed text-[#71717a]">
         By continuing, you agree to DRIX STUDIO&apos;s{" "}
-        <Link href="/legal/terms" className="text-[#a8a8a8] underline underline-offset-2 hover:text-white">
+        <Link href="/legal/terms" className="text-[#a1a1aa] underline underline-offset-2 hover:text-white">
           Terms &amp; Conditions
         </Link>
         ,{" "}
-        <Link href="/legal/privacy" className="text-[#a8a8a8] underline underline-offset-2 hover:text-white">
+        <Link href="/legal/privacy" className="text-[#a1a1aa] underline underline-offset-2 hover:text-white">
           Privacy Policy
         </Link>{" "}
         and{" "}
-        <Link href="/legal/cookies" className="text-[#a8a8a8] underline underline-offset-2 hover:text-white">
+        <Link href="/legal/cookies" className="text-[#a1a1aa] underline underline-offset-2 hover:text-white">
           Cookie Policy
         </Link>
         .

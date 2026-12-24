@@ -216,19 +216,19 @@ export function BillingClient({
   }
 
   const maxMonthlyRender = Math.max(1, ...(usageData?.monthly.map(m => m.renderMinutes) ?? [1]));
-  const fieldCls = "h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] px-3 text-[12.5px] text-[#f4f4f4] focus:border-[#525252] focus:outline-none";
+  const fieldCls = "h-9 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[12.5px] text-[#f5f5f7] focus:border-white/[0.13] focus:outline-none";
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-4">
       {/* Navigation tabs */}
-      <nav className="flex gap-1 overflow-x-auto rounded-md border border-[#1d1d1d] bg-[#0b0b0c] p-1">
+      <nav className="flex gap-1 overflow-x-auto rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-1">
         {TABS.map(item => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
             className={`shrink-0 rounded px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === item.id ? "bg-[#1a1a1a] text-white" : "text-[#8a8a8a] hover:text-[#e5e5e5]"
+              tab === item.id ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#a1a1aa] hover:text-[#f5f5f7]"
             }`}
           >
             {item.label}
@@ -240,7 +240,7 @@ export function BillingClient({
       <TrialOfferBanner variant="billing" />
 
       {activeAlerts.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#5a1f24] bg-[#1a0d0f] px-4 py-2.5 text-[12px] text-[#f2a2a4]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12px] text-[#ff453a]">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>Approaching plan allowance: {activeAlerts.map(a => `${a.label} (${a.pct}%)`).join(", ")}.</span>
@@ -253,54 +253,54 @@ export function BillingClient({
       {tab === "overview" && (
         <div className="space-y-4">
           <section className="grid gap-3.5 md:grid-cols-3">
-            <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-              <div className="flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="flex items-center justify-between text-[11.5px] text-[#a1a1aa]">
                 <span>Storage Used (Media + Exports)</span>
-                <HardDrive className="h-4 w-4 text-[#d4d4d4]" />
+                <HardDrive className="h-4 w-4 text-[#f5f5f7]" />
               </div>
-              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f4f4f4]">{formatBytes(metrics.totalBytes)}</div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-[1px] bg-[#1c1c1c]">
-                <div className={`h-full ${meters[0].alert ? "bg-[#ed1c2b]" : "bg-[#e5e5e5]"}`} style={{ width: `${Math.max(2, meters[0].pct)}%` }} />
+              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f5f5f7]">{formatBytes(metrics.totalBytes)}</div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-[1px] bg-[rgba(18,18,24,0.58)]">
+                <div className={`h-full ${meters[0].alert ? "bg-[#d11a2a]" : "bg-[#e5e5e5]"}`} style={{ width: `${Math.max(2, meters[0].pct)}%` }} />
               </div>
-              <div className="mt-1.5 font-mono text-[10px] text-[#737373]">
+              <div className="mt-1.5 font-mono text-[10px] text-[#71717a]">
                 {meters[0].pct}% of {formatBytes(activePlan.limits.storageBytes)} ({activePlan.name})
               </div>
             </div>
 
-            <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-              <div className="flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="flex items-center justify-between text-[11.5px] text-[#a1a1aa]">
                 <span>Active Projects & Seats</span>
-                <Layers className="h-4 w-4 text-[#a3a3a3]" />
+                <Layers className="h-4 w-4 text-[#a1a1aa]" />
               </div>
-              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f4f4f4]">
+              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f5f5f7]">
                 {metrics.projectCount}
-                <span className="ml-1.5 text-[13px] font-normal text-[#6e6e6e]">/ {activePlan.limits.maxProjects ?? "∞"}</span>
+                <span className="ml-1.5 text-[13px] font-normal text-[#71717a]">/ {activePlan.limits.maxProjects ?? "∞"}</span>
               </div>
-              <div className="mt-2 font-mono text-[10.5px] text-[#737373]">
+              <div className="mt-2 font-mono text-[10.5px] text-[#71717a]">
                 Max export: {activePlan.limits.maxExportResolution.toUpperCase()} · {seatInfo.totalCommitted}/{seatInfo.seatLimit} seats
               </div>
             </div>
 
-            <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-              <div className="flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="flex items-center justify-between text-[11.5px] text-[#a1a1aa]">
                 <span>Monthly Metered Activity</span>
-                <Video className="h-4 w-4 text-[#a3a3a3]" />
+                <Video className="h-4 w-4 text-[#a1a1aa]" />
               </div>
-              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f4f4f4]">{metrics.renderMinutesUsed} min</div>
-              <div className="mt-1.5 font-mono text-[10px] text-[#737373]">
+              <div className="mt-2 font-mono text-[22px] font-semibold text-[#f5f5f7]">{metrics.renderMinutesUsed} min</div>
+              <div className="mt-1.5 font-mono text-[10px] text-[#71717a]">
                 {metrics.completedRenders}/{metrics.totalJobs} renders · {metrics.transcriptionMinutesUsed} transc min · {metrics.shortsGeneratedUsed} Shorts
               </div>
             </div>
           </section>
 
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-[#6e6e6e]">Current Subscription</div>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-semibold text-[#f4f4f4]">
+              <div className="text-[11px] uppercase tracking-wider text-[#71717a]">Current Subscription</div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-[18px] font-semibold text-[#f5f5f7]">
                 <span>{activePlan.name} Plan</span>
                 <PlanBadge tier={currentTier} isTrial={isTrialActive} />
               </div>
-              <div className="mt-1 text-[12px] text-[#7e7e7e]">
+              <div className="mt-1 text-[12px] text-[#71717a]">
                 {isTrialActive && activeTrial
                   ? `Active free trial · Expires ${new Date(activeTrial.expiresAt).toLocaleDateString()} (no automatic charge).`
                   : subscriptionIsActive && periodEnd
@@ -310,7 +310,7 @@ export function BillingClient({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <BillingPortalButton enabled={portalEnabled} />
-              <button type="button" onClick={() => setTab("plans")} className="h-8 rounded-md bg-[#c91522] px-3.5 text-[12px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Compare Plans</button>
+              <button type="button" onClick={() => setTab("plans")} className="h-8 rounded-md bg-[#d11a2a] px-3.5 text-[12px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Compare Plans</button>
             </div>
           </section>
         </div>
@@ -318,18 +318,18 @@ export function BillingClient({
 
       {/* PLANS & SUBSCRIPTIONS */}
       {tab === "plans" && (
-        <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+        <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[14.5px] font-semibold text-[#f4f4f4]">Subscription Tiers</h2>
-              <p className="text-[11.5px] text-[#7e7e7e]">
+              <h2 className="text-[14.5px] font-semibold text-[#f5f5f7]">Subscription Tiers</h2>
+              <p className="text-[11.5px] text-[#71717a]">
                 {currency === "ZAR" && !zarPriceConfigured
                   ? "ZAR checkout requires configured Stripe ZAR price IDs. No exchange rate is estimated."
                   : "Managed securely via Stripe subscriptions and server-verified webhooks."}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex rounded-md border border-[#2a2a2a] bg-[#0a0a0b] p-0.5 text-[11px]">
+              <div className="flex rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-0.5 text-[11px]">
                 {(["USD", "ZAR"] as const).map(code => (
                   <button
                     key={code}
@@ -338,7 +338,7 @@ export function BillingClient({
                       setCurrency(code);
                       setProfile(p => ({ ...p, currency_preference: code }));
                     }}
-                    className={`rounded px-2.5 py-1 font-mono cursor-pointer ${currency === code ? "bg-[#222] text-white" : "text-[#737373] hover:text-white"}`}
+                    className={`rounded px-2.5 py-1 font-mono cursor-pointer ${currency === code ? "bg-[#222] text-white" : "text-[#71717a] hover:text-white"}`}
                   >
                     {code}
                   </button>
@@ -356,31 +356,31 @@ export function BillingClient({
                 <div
                   key={plan.id}
                   className={`flex flex-col justify-between rounded-md border p-4 ${
-                    isCurrent ? "border-[#ed1c2b] bg-[#151011]" : "border-[#222] bg-[#121213]"
+                    isCurrent ? "border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)]" : "border-[#222] bg-[rgba(8,8,12,0.68)]"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-semibold text-[#f4f4f4]">{plan.name}</span>
+                      <span className="text-[14px] font-semibold text-[#f5f5f7]">{plan.name}</span>
                       {isCurrent && (
-                        <span className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-white ${isTrialActive ? "bg-[#1f6b46]" : "bg-[#c91522]"}`}>
+                        <span className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-white ${isTrialActive ? "bg-[rgba(48,209,88,0.16)]" : "bg-[#d11a2a]"}`}>
                           {isTrialActive ? "CURRENT TRIAL" : "CURRENT"}
                         </span>
                       )}
                     </div>
                     <div className="mt-2 font-mono text-[20px] font-semibold text-white">
                       {pricing.display}
-                      {currency === "USD" && plan.monthlyUsd > 0 && <span className="text-[11px] font-normal text-[#737373]"> / mo</span>}
+                      {currency === "USD" && plan.monthlyUsd > 0 && <span className="text-[11px] font-normal text-[#71717a]"> / mo</span>}
                     </div>
-                    <p className="mt-1 text-[10.5px] text-[#737373]">{pricing.note}</p>
-                    <p className="mt-2 text-[11.5px] text-[#9a9a9a]">{plan.tagline}</p>
+                    <p className="mt-1 text-[10.5px] text-[#71717a]">{pricing.note}</p>
+                    <p className="mt-2 text-[11.5px] text-[#a1a1aa]">{plan.tagline}</p>
 
-                    <ul className="mt-4 space-y-1.5 border-t border-[#1d1d1d] pt-3 text-[11.5px] text-[#cfcfcf]">
-                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#8a8a8a]" />{plan.limits.maxProjects ? `${plan.limits.maxProjects} projects` : "Unlimited projects"}</li>
-                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#8a8a8a]" />{formatBytes(plan.limits.storageBytes)} private storage</li>
-                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#8a8a8a]" />Up to {plan.limits.maxExportResolution.toUpperCase()} exports</li>
-                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#8a8a8a]" />{plan.limits.renderMinutesPerMonth} render min / mo</li>
-                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#8a8a8a]" />{plan.limits.teamSeats} team seat{plan.limits.teamSeats === 1 ? "" : "s"}</li>
+                    <ul className="mt-4 space-y-1.5 border-t border-white/[0.09] pt-3 text-[11.5px] text-[#f5f5f7]">
+                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#a1a1aa]" />{plan.limits.maxProjects ? `${plan.limits.maxProjects} projects` : "Unlimited projects"}</li>
+                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#a1a1aa]" />{formatBytes(plan.limits.storageBytes)} private storage</li>
+                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#a1a1aa]" />Up to {plan.limits.maxExportResolution.toUpperCase()} exports</li>
+                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#a1a1aa]" />{plan.limits.renderMinutesPerMonth} render min / mo</li>
+                      <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#a1a1aa]" />{plan.limits.teamSeats} team seat{plan.limits.teamSeats === 1 ? "" : "s"}</li>
                     </ul>
                   </div>
 
@@ -398,9 +398,9 @@ export function BillingClient({
           </div>
 
           {/* Complete Feature-by-Plan Matrix */}
-          <div className="mt-6 overflow-x-auto rounded-md border border-[#1d1d1d]">
+          <div className="mt-6 overflow-x-auto rounded-md border border-white/[0.09]">
             <table className="w-full min-w-[760px] text-left text-[12px]">
-              <thead className="border-b border-[#222] bg-[#121213] text-[#8a8a8a]">
+              <thead className="border-b border-[#222] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Section</th>
                   <th className="px-3 py-2.5 font-medium">Feature</th>
@@ -412,14 +412,14 @@ export function BillingClient({
               </thead>
               <tbody className="divide-y divide-[#1a1a1a]">
                 {FEATURE_PLAN_MATRIX.map(row => (
-                  <tr key={row.id} className="hover:bg-[#121214]">
-                    <td className="px-4 py-2 text-[#8a8a8a]">{row.group}</td>
-                    <td className="px-3 py-2 font-medium text-[#f4f4f4]">
+                  <tr key={row.id} className="hover:bg-[rgba(8,8,12,0.68)]">
+                    <td className="px-4 py-2 text-[#a1a1aa]">{row.group}</td>
+                    <td className="px-3 py-2 font-medium text-[#f5f5f7]">
                       <Link href={row.href} className="hover:underline">{row.feature}</Link>
                     </td>
-                    <td className={`px-3 py-2 ${row.starter === "Locked" ? "text-[#5f5f5f]" : "text-[#d4d4d4]"}`}>{row.starter}</td>
-                    <td className={`px-3 py-2 ${row.creator === "Locked" ? "text-[#5f5f5f]" : "text-[#d4d4d4]"}`}>{row.creator}</td>
-                    <td className={`px-3 py-2 ${row.professional === "Locked" ? "text-[#5f5f5f]" : "text-[#d4d4d4]"}`}>{row.professional}</td>
+                    <td className={`px-3 py-2 ${row.starter === "Locked" ? "text-[#71717a]" : "text-[#f5f5f7]"}`}>{row.starter}</td>
+                    <td className={`px-3 py-2 ${row.creator === "Locked" ? "text-[#71717a]" : "text-[#f5f5f7]"}`}>{row.creator}</td>
+                    <td className={`px-3 py-2 ${row.professional === "Locked" ? "text-[#71717a]" : "text-[#f5f5f7]"}`}>{row.professional}</td>
                     <td className="px-3 py-2 text-white">{row.studio}</td>
                   </tr>
                 ))}
@@ -431,11 +431,11 @@ export function BillingClient({
 
       {/* PAYMENT & PORTAL */}
       {tab === "payment" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-          <div className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-[#d4d4d4]" /><h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Payment Methods & Subscription Portal</h3></div>
-          <p className="text-[12.5px] text-[#8a8a8a]">DRIX STUDIO never stores card numbers or payment credentials. Update cards, switch plans, download receipts or cancel directly inside the hosted Stripe Billing Portal.</p>
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-[#222] bg-[#141414] p-4">
-            <div className="flex-1 text-[12px] text-[#d4d4d4]">
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+          <div className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-[#f5f5f7]" /><h3 className="text-[14.5px] font-semibold text-[#f5f5f7]">Payment Methods & Subscription Portal</h3></div>
+          <p className="text-[12.5px] text-[#a1a1aa]">DRIX STUDIO never stores card numbers or payment credentials. Update cards, switch plans, download receipts or cancel directly inside the hosted Stripe Billing Portal.</p>
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4">
+            <div className="flex-1 text-[12px] text-[#f5f5f7]">
               {hasStripeCustomer
                 ? "Your account has an active Stripe customer profile linked."
                 : "No Stripe billing customer record exists yet. Start a paid plan to create one."}
@@ -447,18 +447,18 @@ export function BillingClient({
 
       {/* INVOICES & HISTORY */}
       {tab === "invoices" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-          <div className="flex items-center gap-2"><Receipt className="h-4 w-4 text-[#d4d4d4]" /><h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Invoices & Payment History</h3></div>
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+          <div className="flex items-center gap-2"><Receipt className="h-4 w-4 text-[#f5f5f7]" /><h3 className="text-[14.5px] font-semibold text-[#f5f5f7]">Invoices & Payment History</h3></div>
           {!invoicesState.loaded ? (
-            <p className="text-[12px] text-[#737373]">Retrieving billing records…</p>
+            <p className="text-[12px] text-[#71717a]">Retrieving billing records…</p>
           ) : !invoicesState.available ? (
-            <div className="rounded-md border border-[#2a2a2a] bg-[#141414] p-4 text-[12px] text-[#a3a3a3]">{invoicesState.reason || "Invoices are unavailable."}</div>
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4 text-[12px] text-[#a1a1aa]">{invoicesState.reason || "Invoices are unavailable."}</div>
           ) : invoicesState.invoices.length === 0 ? (
-            <div className="rounded-md border border-[#222] bg-[#141414] p-5 text-[12px] text-[#8a8a8a]">{invoicesState.reason || "No invoices issued yet for this account."}</div>
+            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-5 text-[12px] text-[#a1a1aa]">{invoicesState.reason || "No invoices issued yet for this account."}</div>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-[#1d1d1d]">
+            <div className="overflow-x-auto rounded-md border border-white/[0.09]">
               <table className="w-full min-w-[640px] text-left text-[12px]">
-                <thead className="border-b border-[#222] bg-[#121213] text-[#7e7e7e]">
+                <thead className="border-b border-[#222] bg-[rgba(8,8,12,0.68)] text-[#71717a]">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Invoice</th>
                     <th className="px-4 py-2.5 font-medium">Date</th>
@@ -470,14 +470,14 @@ export function BillingClient({
                 <tbody className="divide-y divide-[#1a1a1a]">
                   {invoicesState.invoices.map(inv => (
                     <tr key={inv.id}>
-                      <td className="px-4 py-2.5 font-mono text-[#f4f4f4]">{inv.number}</td>
-                      <td className="px-4 py-2.5 text-[#a3a3a3]">{new Date(inv.createdAt).toLocaleDateString()}</td>
-                      <td className="px-4 py-2.5 font-mono text-[#f4f4f4]">{inv.currency} {(inv.amountPaidCents / 100).toFixed(2)}</td>
-                      <td className="px-4 py-2.5"><span className="rounded border border-[#2e2e2e] px-2 py-0.5 font-mono text-[10px] uppercase text-[#d4d4d4]">{inv.status}</span></td>
+                      <td className="px-4 py-2.5 font-mono text-[#f5f5f7]">{inv.number}</td>
+                      <td className="px-4 py-2.5 text-[#a1a1aa]">{new Date(inv.createdAt).toLocaleDateString()}</td>
+                      <td className="px-4 py-2.5 font-mono text-[#f5f5f7]">{inv.currency} {(inv.amountPaidCents / 100).toFixed(2)}</td>
+                      <td className="px-4 py-2.5"><span className="rounded border border-white/[0.09] px-2 py-0.5 font-mono text-[10px] uppercase text-[#f5f5f7]">{inv.status}</span></td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="inline-flex items-center gap-3">
-                          {inv.hostedInvoiceUrl && <a href={inv.hostedInvoiceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#d4d4d4] hover:text-white">View <ExternalLink className="h-3 w-3" /></a>}
-                          {inv.invoicePdfUrl && <a href={inv.invoicePdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#d4d4d4] hover:text-white"><FileText className="h-3 w-3" /> PDF</a>}
+                          {inv.hostedInvoiceUrl && <a href={inv.hostedInvoiceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#f5f5f7] hover:text-white">View <ExternalLink className="h-3 w-3" /></a>}
+                          {inv.invoicePdfUrl && <a href={inv.invoicePdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#f5f5f7] hover:text-white"><FileText className="h-3 w-3" /> PDF</a>}
                         </div>
                       </td>
                     </tr>
@@ -492,29 +492,29 @@ export function BillingClient({
       {/* USAGE ANALYTICS */}
       {tab === "usage" && (
         <div className="space-y-4">
-          <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-            <h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Monthly Render Minutes Trend</h3>
-            <p className="mt-0.5 text-[11.5px] text-[#737373]">Derived directly from recorded `usage_records` over the last 6 months.</p>
+          <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+            <h3 className="text-[14.5px] font-semibold text-[#f5f5f7]">Monthly Render Minutes Trend</h3>
+            <p className="mt-0.5 text-[11.5px] text-[#71717a]">Derived directly from recorded `usage_records` over the last 6 months.</p>
             {usageData ? (
               <div className="mt-5 flex h-40 items-end gap-3 border-b border-[#222] pb-2">
                 {usageData.monthly.map(bucket => (
                   <div key={bucket.monthKey} className="flex flex-1 flex-col items-center gap-1.5">
-                    <span className="font-mono text-[10px] text-[#a3a3a3]">{bucket.renderMinutes}m</span>
+                    <span className="font-mono text-[10px] text-[#a1a1aa]">{bucket.renderMinutes}m</span>
                     <div className="w-full max-w-[54px] rounded-t-sm bg-[#e5e5e5]" style={{ height: `${Math.max(4, Math.round((bucket.renderMinutes / maxMonthlyRender) * 110))}px` }} />
-                    <span className="font-mono text-[10px] text-[#6e6e6e]">{bucket.monthKey.slice(5)}</span>
+                    <span className="font-mono text-[10px] text-[#71717a]">{bucket.monthKey.slice(5)}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="mt-4 text-[12px] text-[#737373]">Loading usage history…</p>
+              <p className="mt-4 text-[12px] text-[#71717a]">Loading usage history…</p>
             )}
           </section>
 
-          <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-            <h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Project-Level Attribution</h3>
-            <div className="mt-3 overflow-x-auto rounded-md border border-[#1d1d1d]">
+          <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+            <h3 className="text-[14.5px] font-semibold text-[#f5f5f7]">Project-Level Attribution</h3>
+            <div className="mt-3 overflow-x-auto rounded-md border border-white/[0.09]">
               <table className="w-full min-w-[600px] text-left text-[12px]">
-                <thead className="border-b border-[#222] bg-[#121213] text-[#7e7e7e]">
+                <thead className="border-b border-[#222] bg-[rgba(8,8,12,0.68)] text-[#71717a]">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Project</th>
                     <th className="px-4 py-2.5 font-medium">Storage</th>
@@ -526,15 +526,15 @@ export function BillingClient({
                 <tbody className="divide-y divide-[#1a1a1a]">
                   {(usageData?.projects ?? []).map(p => (
                     <tr key={p.projectId}>
-                      <td className="px-4 py-2.5 text-[#f4f4f4]">{p.projectName}</td>
-                      <td className="px-4 py-2.5 font-mono text-[#a3a3a3]">{formatBytes(p.storageBytes)}</td>
-                      <td className="px-4 py-2.5 font-mono text-[#a3a3a3]">{p.completedRenders}/{p.renderJobs}</td>
-                      <td className="px-4 py-2.5 font-mono text-[#a3a3a3]">{p.renderMinutes}</td>
-                      <td className="px-4 py-2.5 font-mono text-[#a3a3a3]">{p.shorts}</td>
+                      <td className="px-4 py-2.5 text-[#f5f5f7]">{p.projectName}</td>
+                      <td className="px-4 py-2.5 font-mono text-[#a1a1aa]">{formatBytes(p.storageBytes)}</td>
+                      <td className="px-4 py-2.5 font-mono text-[#a1a1aa]">{p.completedRenders}/{p.renderJobs}</td>
+                      <td className="px-4 py-2.5 font-mono text-[#a1a1aa]">{p.renderMinutes}</td>
+                      <td className="px-4 py-2.5 font-mono text-[#a1a1aa]">{p.shorts}</td>
                     </tr>
                   ))}
                   {usageData && usageData.projects.length === 0 && (
-                    <tr><td colSpan={5} className="px-4 py-5 text-[#737373]">No project usage recorded yet.</td></tr>
+                    <tr><td colSpan={5} className="px-4 py-5 text-[#71717a]">No project usage recorded yet.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -545,75 +545,75 @@ export function BillingClient({
 
       {/* TEAM & SEATS */}
       {tab === "seats" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2"><Users className="h-4 w-4 text-[#d4d4d4]" /><h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Team Billing & Seat Allocation</h3></div>
-            <Link href="/team" className="inline-flex h-8 items-center rounded-md border border-[#2e2e2e] px-3 text-[12px] text-[#f4f4f4]">Manage Team →</Link>
+            <div className="flex items-center gap-2"><Users className="h-4 w-4 text-[#f5f5f7]" /><h3 className="text-[14.5px] font-semibold text-[#f5f5f7]">Team Billing & Seat Allocation</h3></div>
+            <Link href="/team" className="inline-flex h-8 items-center rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7]">Manage Team →</Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-md border border-[#222] bg-[#141414] p-4"><div className="text-[11px] uppercase text-[#737373]">Active Members</div><div className="mt-1 font-mono text-[22px] text-white">{seatInfo.activeSeats}</div></div>
-            <div className="rounded-md border border-[#222] bg-[#141414] p-4"><div className="text-[11px] uppercase text-[#737373]">Pending Invitations</div><div className="mt-1 font-mono text-[22px] text-white">{seatInfo.pendingInvites}</div></div>
-            <div className="rounded-md border border-[#222] bg-[#141414] p-4"><div className="text-[11px] uppercase text-[#737373]">Remaining Allowance</div><div className="mt-1 font-mono text-[22px] text-white">{seatInfo.remainingSeats} / {seatInfo.seatLimit}</div></div>
+            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[11px] uppercase text-[#71717a]">Active Members</div><div className="mt-1 font-mono text-[22px] text-white">{seatInfo.activeSeats}</div></div>
+            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[11px] uppercase text-[#71717a]">Pending Invitations</div><div className="mt-1 font-mono text-[22px] text-white">{seatInfo.pendingInvites}</div></div>
+            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[11px] uppercase text-[#71717a]">Remaining Allowance</div><div className="mt-1 font-mono text-[22px] text-white">{seatInfo.remainingSeats} / {seatInfo.seatLimit}</div></div>
           </div>
-          <p className="text-[12px] text-[#8a8a8a]">{seatInfo.message}</p>
-          <p className="text-[11.5px] text-[#6e6e6e]">Personal subscriptions apply to projects you own. Removing a member or downgrading a plan never deletes existing project files.</p>
+          <p className="text-[12px] text-[#a1a1aa]">{seatInfo.message}</p>
+          <p className="text-[11.5px] text-[#71717a]">Personal subscriptions apply to projects you own. Removing a member or downgrading a plan never deletes existing project files.</p>
         </section>
       )}
 
       {/* ORGANISATION & TAX */}
       {tab === "org" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-          <h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Billing Organisation & Tax Details</h3>
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+          <h3 className="text-[14.5px] font-semibold text-[#f5f5f7]">Billing Organisation & Tax Details</h3>
           {profileMigrationPending && (
-            <div className="rounded-md border border-[#3d3420] bg-[#17140b] px-3.5 py-2.5 text-[12px] text-[#d6be85]">
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5 text-[12px] text-[#ffd60a]">
               Billing organisation details are temporarily unavailable. Please try again later.
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">Legal Company / Studio Name</span><input value={profile.company_name} onChange={e => setProfile({ ...profile, company_name: e.target.value })} className={fieldCls} /></label>
-            <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">Billing Email</span><input type="email" value={profile.billing_email} onChange={e => setProfile({ ...profile, billing_email: e.target.value })} className={fieldCls} /></label>
-            <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">VAT / Tax Registration ID</span><input value={profile.tax_id} onChange={e => setProfile({ ...profile, tax_id: e.target.value })} className={fieldCls} /></label>
-            <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">Country Code (ISO)</span><input value={profile.country_code} maxLength={3} onChange={e => setProfile({ ...profile, country_code: e.target.value.toUpperCase() })} className={`${fieldCls} font-mono`} /></label>
-            <label className="space-y-1.5 sm:col-span-2"><span className="text-[12px] text-[#a3a3a3]">Street Address</span><input value={profile.address_line1} onChange={e => setProfile({ ...profile, address_line1: e.target.value })} className={fieldCls} /></label>
-            <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">City</span><input value={profile.city} onChange={e => setProfile({ ...profile, city: e.target.value })} className={fieldCls} /></label>
-            <label className="space-y-1.5"><span className="text-[12px] text-[#a3a3a3]">Postal Code</span><input value={profile.postal_code} onChange={e => setProfile({ ...profile, postal_code: e.target.value })} className={fieldCls} /></label>
+            <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">Legal Company / Studio Name</span><input value={profile.company_name} onChange={e => setProfile({ ...profile, company_name: e.target.value })} className={fieldCls} /></label>
+            <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">Billing Email</span><input type="email" value={profile.billing_email} onChange={e => setProfile({ ...profile, billing_email: e.target.value })} className={fieldCls} /></label>
+            <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">VAT / Tax Registration ID</span><input value={profile.tax_id} onChange={e => setProfile({ ...profile, tax_id: e.target.value })} className={fieldCls} /></label>
+            <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">Country Code (ISO)</span><input value={profile.country_code} maxLength={3} onChange={e => setProfile({ ...profile, country_code: e.target.value.toUpperCase() })} className={`${fieldCls} font-mono`} /></label>
+            <label className="space-y-1.5 sm:col-span-2"><span className="text-[12px] text-[#a1a1aa]">Street Address</span><input value={profile.address_line1} onChange={e => setProfile({ ...profile, address_line1: e.target.value })} className={fieldCls} /></label>
+            <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">City</span><input value={profile.city} onChange={e => setProfile({ ...profile, city: e.target.value })} className={fieldCls} /></label>
+            <label className="space-y-1.5"><span className="text-[12px] text-[#a1a1aa]">Postal Code</span><input value={profile.postal_code} onChange={e => setProfile({ ...profile, postal_code: e.target.value })} className={fieldCls} /></label>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1d1d1d] pt-4">
-            <span className="text-[12px] text-[#8a8a8a]">{profileStatus || "Tax amounts are calculated strictly by Stripe during checkout."}</span>
-            <button type="button" onClick={() => void saveBillingProfile()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Save Billing Details</button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.09] pt-4">
+            <span className="text-[12px] text-[#a1a1aa]">{profileStatus || "Tax amounts are calculated strictly by Stripe during checkout."}</span>
+            <button type="button" onClick={() => void saveBillingProfile()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Save Billing Details</button>
           </div>
         </section>
       )}
 
       {/* LIMITS & ALERTS */}
       {tab === "alerts" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-          <h3 className="text-[14.5px] font-semibold text-[#f4f4f4]">Usage Limits & Warning Thresholds</h3>
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+          <h3 className="text-[14.5px] font-semibold text-[#f5f5f7]">Usage Limits & Warning Thresholds</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5">
-              <span className="text-[12px] text-[#a3a3a3]">Monthly Meter Alert Threshold (%)</span>
+              <span className="text-[12px] text-[#a1a1aa]">Monthly Meter Alert Threshold (%)</span>
               <input type="number" min={10} max={100} value={profile.monthly_alert_pct} onChange={e => setProfile({ ...profile, monthly_alert_pct: Number(e.target.value) })} className={fieldCls} />
             </label>
             <label className="space-y-1.5">
-              <span className="text-[12px] text-[#a3a3a3]">Storage Capacity Alert Threshold (%)</span>
+              <span className="text-[12px] text-[#a1a1aa]">Storage Capacity Alert Threshold (%)</span>
               <input type="number" min={10} max={100} value={profile.storage_alert_pct} onChange={e => setProfile({ ...profile, storage_alert_pct: Number(e.target.value) })} className={fieldCls} />
             </label>
           </div>
-          <div className="space-y-2 border-t border-[#1d1d1d] pt-4">
+          <div className="space-y-2 border-t border-white/[0.09] pt-4">
             {meters.map(m => (
-              <div key={m.id} className="space-y-1 rounded-md border border-[#222] bg-[#141414] px-4 py-3">
+              <div key={m.id} className="space-y-1 rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] px-4 py-3">
                 <div className="flex items-center justify-between text-[12px]">
-                  <span className="text-[#f4f4f4]">{m.label}</span>
-                  <span className={`font-mono ${m.alert ? "text-[#f2a2a4]" : "text-[#a3a3a3]"}`}>{m.pct}%</span>
+                  <span className="text-[#f5f5f7]">{m.label}</span>
+                  <span className={`font-mono ${m.alert ? "text-[#ff453a]" : "text-[#a1a1aa]"}`}>{m.pct}%</span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-[1px] bg-[#222]">
-                  <div className={`h-full ${m.alert ? "bg-[#ed1c2b]" : "bg-[#d4d4d4]"}`} style={{ width: `${Math.max(2, m.pct)}%` }} />
+                  <div className={`h-full ${m.alert ? "bg-[#d11a2a]" : "bg-[#d4d4d4]"}`} style={{ width: `${Math.max(2, m.pct)}%` }} />
                 </div>
               </div>
             ))}
           </div>
           <div className="flex justify-end">
-            <button type="button" onClick={() => void saveBillingProfile()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">Save Thresholds</button>
+            <button type="button" onClick={() => void saveBillingProfile()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">Save Thresholds</button>
           </div>
         </section>
       )}

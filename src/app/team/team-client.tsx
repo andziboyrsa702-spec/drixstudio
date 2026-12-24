@@ -386,14 +386,14 @@ export function TeamWorkspaceClient({
     if (res.ok) setCustomRoles(prev => prev.filter(r => r.id !== id));
   }
 
-  const fieldCls = "h-9 rounded-md border border-[#2a2a2a] bg-[#0a0a0b] px-3 text-[12.5px] text-[#f4f4f4] focus:border-[#525252] focus:outline-none";
+  const fieldCls = "h-9 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[12.5px] text-[#f5f5f7] focus:border-white/[0.13] focus:outline-none";
 
   return (
     <div className="space-y-4">
       {/* Project context & navigation bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#1d1d1d] bg-[#0c0c0d] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] uppercase tracking-wider text-[#6e6e6e]">Project Scope</span>
+          <span className="text-[11px] uppercase tracking-wider text-[#71717a]">Project Scope</span>
           <select
             value={selectedProject?.id ?? ""}
             onChange={e => setSelectedProjectId(e.target.value)}
@@ -405,7 +405,7 @@ export function TeamWorkspaceClient({
           <button
             type="button"
             onClick={() => void loadProjectData(selectedProjectId)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#2a2a2a] px-3 text-[12px] text-[#d4d4d4] hover:border-[#444] cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] hover:border-[#444] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </button>
@@ -413,7 +413,7 @@ export function TeamWorkspaceClient({
             <button
               type="button"
               onClick={() => setShowShareModal(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#c91522] px-3.5 text-[12px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[12px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer"
             >
               <Link2 className="h-3.5 w-3.5" /> Share Project
             </button>
@@ -421,11 +421,11 @@ export function TeamWorkspaceClient({
         </div>
 
         <div className="flex items-center gap-3 text-[12px]">
-          <div className="text-[#8a8a8a]">
-            <span className="font-mono text-[#f4f4f4]">{seatInfo.totalCommitted}</span> / <span className="font-mono">{seatInfo.seatLimit}</span> seats ({planName})
+          <div className="text-[#a1a1aa]">
+            <span className="font-mono text-[#f5f5f7]">{seatInfo.totalCommitted}</span> / <span className="font-mono">{seatInfo.seatLimit}</span> seats ({planName})
           </div>
           {seatInfo.status !== "ok" && (
-            <Link href="/billing" className="rounded-md bg-[#c91522] px-3 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#ed1c2b]">
+            <Link href="/billing" className="rounded-md bg-[#d11a2a] px-3 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#d11a2a]">
               Manage Seats
             </Link>
           )}
@@ -433,14 +433,14 @@ export function TeamWorkspaceClient({
       </div>
 
       {/* Module tabs */}
-      <nav className="flex gap-1 overflow-x-auto rounded-md border border-[#1d1d1d] bg-[#0b0b0c] p-1">
+      <nav className="flex gap-1 overflow-x-auto rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-1">
         {TABS.map(item => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
             className={`shrink-0 rounded px-3 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
-              tab === item.id ? "bg-[#1a1a1a] text-white" : "text-[#8a8a8a] hover:text-[#e5e5e5]"
+              tab === item.id ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#a1a1aa] hover:text-[#f5f5f7]"
             }`}
           >
             {item.label}
@@ -449,70 +449,70 @@ export function TeamWorkspaceClient({
       </nav>
 
       {migrationPending && (
-        <div className="rounded-md border border-[#3d3420] bg-[#17140b] px-4 py-2.5 text-[12px] text-[#d6be85]">
+        <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12px] text-[#ffd60a]">
           Custom roles, assignments and approval sign-offs are temporarily unavailable. Please try again later.
         </div>
       )}
-      {error && <div role="alert" className="rounded-md border border-[#5a1f24] bg-[#1a0d0f] px-4 py-2.5 text-[12px] text-[#f2a2a4]">{error}</div>}
-      {status && <div role="status" className="rounded-md border border-[#1f3d2e] bg-[#0c1a13] px-4 py-2.5 text-[12px] text-[#9bd7b5]">{status}</div>}
+      {error && <div role="alert" className="rounded-md border border-[#ff3746]/50 bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12px] text-[#ff453a]">{error}</div>}
+      {status && <div role="status" className="rounded-md border border-white/[0.09] bg-[rgba(48,209,88,0.16)] px-4 py-2.5 text-[12px] text-[#30d158]">{status}</div>}
 
       {/* OVERVIEW */}
       {tab === "overview" && (
         <div className="space-y-4">
           <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-              <div className="flex items-center gap-2 text-[11.5px] text-[#8a8a8a]"><Users className="h-3.5 w-3.5" /> Project Members</div>
-              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f4f4f4]">{selectedProject?.members.length ?? 0}</div>
-              <div className="mt-1 text-[11px] text-[#6e6e6e]">{pendingInvitesCount} pending invite{pendingInvitesCount === 1 ? "" : "s"}</div>
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="flex items-center gap-2 text-[11.5px] text-[#a1a1aa]"><Users className="h-3.5 w-3.5" /> Project Members</div>
+              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f5f5f7]">{selectedProject?.members.length ?? 0}</div>
+              <div className="mt-1 text-[11px] text-[#71717a]">{pendingInvitesCount} pending invite{pendingInvitesCount === 1 ? "" : "s"}</div>
             </div>
-            <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-              <div className="flex items-center gap-2 text-[11.5px] text-[#8a8a8a]"><Briefcase className="h-3.5 w-3.5" /> Active Assignments</div>
-              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f4f4f4]">{assignments.filter(a => a.status !== "approved").length}</div>
-              <div className="mt-1 text-[11px] text-[#6e6e6e]">{assignments.filter(a => a.status === "blocked").length} blocked</div>
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="flex items-center gap-2 text-[11.5px] text-[#a1a1aa]"><Briefcase className="h-3.5 w-3.5" /> Active Assignments</div>
+              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f5f5f7]">{assignments.filter(a => a.status !== "approved").length}</div>
+              <div className="mt-1 text-[11px] text-[#71717a]">{assignments.filter(a => a.status === "blocked").length} blocked</div>
             </div>
-            <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-              <div className="flex items-center gap-2 text-[11.5px] text-[#8a8a8a]"><MessageSquare className="h-3.5 w-3.5" /> Open Reviews</div>
-              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f4f4f4]">{openNotes}</div>
-              <div className="mt-1 text-[11px] text-[#6e6e6e]">{pendingApprovals} pending sign-off{pendingApprovals === 1 ? "" : "s"}</div>
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="flex items-center gap-2 text-[11.5px] text-[#a1a1aa]"><MessageSquare className="h-3.5 w-3.5" /> Open Reviews</div>
+              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f5f5f7]">{openNotes}</div>
+              <div className="mt-1 text-[11px] text-[#71717a]">{pendingApprovals} pending sign-off{pendingApprovals === 1 ? "" : "s"}</div>
             </div>
-            <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-              <div className="flex items-center gap-2 text-[11.5px] text-[#8a8a8a]"><Activity className="h-3.5 w-3.5" /> Audit Events</div>
-              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f4f4f4]">{activity.length}</div>
-              <div className="mt-1 text-[11px] text-[#6e6e6e]">Immutable project log</div>
+            <div className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="flex items-center gap-2 text-[11.5px] text-[#a1a1aa]"><Activity className="h-3.5 w-3.5" /> Audit Events</div>
+              <div className="mt-2 font-mono text-[24px] font-semibold text-[#f5f5f7]">{activity.length}</div>
+              <div className="mt-1 text-[11px] text-[#71717a]">Immutable project log</div>
             </div>
           </div>
 
-          <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+          <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Seat Allowance & Plan Governance</h3>
-                <p className="mt-0.5 text-[12px] text-[#7e7e7e]">{seatInfo.message}</p>
+                <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Seat Allowance & Plan Governance</h3>
+                <p className="mt-0.5 text-[12px] text-[#71717a]">{seatInfo.message}</p>
               </div>
-              <Link href="/billing" className="inline-flex h-8 items-center rounded-md border border-[#2e2e2e] px-3 text-[12px] text-[#f4f4f4] hover:border-[#4a4a4a]">Open Billing →</Link>
+              <Link href="/billing" className="inline-flex h-8 items-center rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13]">Open Billing →</Link>
             </div>
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-sm bg-[#1c1c1c]">
-              <div className={`h-full ${seatInfo.status === "exceeded" || seatInfo.status === "full" ? "bg-[#ed1c2b]" : "bg-[#e5e5e5]"}`} style={{ width: `${Math.max(3, seatInfo.pct)}%` }} />
+            <div className="mt-3 h-2 w-full overflow-hidden rounded-sm bg-[rgba(18,18,24,0.58)]">
+              <div className={`h-full ${seatInfo.status === "exceeded" || seatInfo.status === "full" ? "bg-[#d11a2a]" : "bg-[#e5e5e5]"}`} style={{ width: `${Math.max(3, seatInfo.pct)}%` }} />
             </div>
           </section>
 
-          <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+          <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold text-[#f4f4f4]">In-App Notifications</h3>
-              <span className="font-mono text-[10.5px] text-[#737373]">{notifications.filter(i => !i.read_at).length} unread</span>
+              <h3 className="text-[14px] font-semibold text-[#f5f5f7]">In-App Notifications</h3>
+              <span className="font-mono text-[10.5px] text-[#71717a]">{notifications.filter(i => !i.read_at).length} unread</span>
             </div>
             <div className="space-y-2">
               {notifications.slice(0, 6).map(item => (
-                <div key={item.id} className={`flex items-start justify-between gap-3 rounded-md border px-3.5 py-2.5 ${item.read_at ? "border-[#1d1d1d] bg-[#0a0a0b]" : "border-[#3d2528] bg-[#160e10]"}`}>
+                <div key={item.id} className={`flex items-start justify-between gap-3 rounded-md border px-3.5 py-2.5 ${item.read_at ? "border-white/[0.09] bg-[rgba(8,8,12,0.68)]" : "border-white/[0.09] bg-[rgba(8,8,12,0.68)]"}`}>
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-medium text-[#f4f4f4]">{item.title}</div>
-                    <div className="mt-0.5 text-[11.5px] text-[#8a8a8a]">{item.body}</div>
+                    <div className="text-[12.5px] font-medium text-[#f5f5f7]">{item.title}</div>
+                    <div className="mt-0.5 text-[11.5px] text-[#a1a1aa]">{item.body}</div>
                   </div>
                   {!item.read_at && (
-                    <button type="button" onClick={() => void markNotificationRead(item.id)} className="shrink-0 text-[11px] text-[#f2a2a4] cursor-pointer">Mark read</button>
+                    <button type="button" onClick={() => void markNotificationRead(item.id)} className="shrink-0 text-[11px] text-[#ff453a] cursor-pointer">Mark read</button>
                   )}
                 </div>
               ))}
-              {!notifications.length && <p className="text-[12px] text-[#737373]">No notifications yet.</p>}
+              {!notifications.length && <p className="text-[12px] text-[#71717a]">No notifications yet.</p>}
             </div>
           </section>
         </div>
@@ -521,17 +521,17 @@ export function TeamWorkspaceClient({
       {/* MEMBERS */}
       {tab === "members" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+          <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="relative flex-1 max-w-sm">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#666]" />
                 <input value={memberSearch} onChange={e => setMemberSearch(e.target.value)} placeholder="Search member or role…" className={`${fieldCls} w-full pl-8`} />
               </div>
-              <Link href={selectedProject ? `/editor/${selectedProject.id}` : "/projects"} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#2d2d2d] px-3 text-[12px] text-[#d4d4d4]">
+              <Link href={selectedProject ? `/editor/${selectedProject.id}` : "/projects"} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7]">
                 Open Project <ExternalLink className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+            <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
               {filteredMembers.map(member => {
                 const wl = calculateMemberWorkload(member.user_id, assignments);
                 return (
@@ -539,58 +539,58 @@ export function TeamWorkspaceClient({
                     key={member.user_id}
                     onClick={() => setSelectedMemberId(member.user_id)}
                     className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors cursor-pointer ${
-                      selectedMemberId === member.user_id ? "bg-[#181818]" : "hover:bg-[#131314]"
+                      selectedMemberId === member.user_id ? "bg-[rgba(18,18,24,0.58)]" : "hover:bg-[rgba(8,8,12,0.68)]"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#2e2e2e] bg-[#1a1a1a] text-[11px] font-semibold text-white">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[11px] font-semibold text-white">
                         {member.avatar_url ? <img src={member.avatar_url} alt="" className="h-full w-full object-cover" /> : (member.display_name || member.user_id).slice(0, 2).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-[13px] font-medium text-[#f4f4f4]">{member.display_name || "DRIX member"}</div>
-                        <div className="truncate font-mono text-[10px] text-[#6e6e6e]">{wl.activeTasks} active task{wl.activeTasks === 1 ? "" : "s"} · {wl.overdueTasks} overdue</div>
+                        <div className="truncate text-[13px] font-medium text-[#f5f5f7]">{member.display_name || "DRIX member"}</div>
+                        <div className="truncate font-mono text-[10px] text-[#71717a]">{wl.activeTasks} active task{wl.activeTasks === 1 ? "" : "s"} · {wl.overdueTasks} overdue</div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
                       {selectedProject?.isOwner && member.role !== "owner" ? (
                         <>
-                          <select value={member.role} onChange={e => void updateMemberRole(member.user_id, e.target.value as "editor" | "viewer")} className="h-8 rounded border border-[#2d2d2d] bg-[#0a0a0b] px-2 text-[11px] text-white">
+                          <select value={member.role} onChange={e => void updateMemberRole(member.user_id, e.target.value as "editor" | "viewer")} className="h-8 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white">
                             <option value="editor">Editor</option>
                             <option value="viewer">Viewer</option>
                           </select>
-                          <button type="button" onClick={() => void removeMember(member.user_id)} title="Remove member" className="rounded p-1.5 text-[#7e7e7e] hover:text-[#f2a2a4] cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => void removeMember(member.user_id)} title="Remove member" className="rounded p-1.5 text-[#71717a] hover:text-[#ff453a] cursor-pointer"><Trash2 className="h-3.5 w-3.5" /></button>
                         </>
                       ) : (
-                        <span className="rounded border border-[#2d2d2d] px-2 py-0.5 font-mono text-[10px] uppercase text-[#a3a3a3]">{member.role}</span>
+                        <span className="rounded border border-white/[0.09] px-2 py-0.5 font-mono text-[10px] uppercase text-[#a1a1aa]">{member.role}</span>
                       )}
                     </div>
                   </div>
                 );
               })}
-              {filteredMembers.length === 0 && <p className="p-5 text-[12px] text-[#737373]">No matching members.</p>}
+              {filteredMembers.length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No matching members.</p>}
             </div>
           </section>
 
-          <aside className="h-fit rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+          <aside className="h-fit rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
             {selectedMember ? (
               <div className="space-y-3">
-                <h3 className="text-[14px] font-semibold text-[#f4f4f4]">{selectedMember.display_name || "Member Profile"}</h3>
-                <div className="font-mono text-[10px] text-[#6e6e6e] break-all">{selectedMember.user_id}</div>
-                <div className="rounded-md border border-[#222] bg-[#141414] px-3 py-2 text-[12px] capitalize text-[#d4d4d4]">Project Role: <strong>{selectedMember.role}</strong></div>
+                <h3 className="text-[14px] font-semibold text-[#f5f5f7]">{selectedMember.display_name || "Member Profile"}</h3>
+                <div className="font-mono text-[10px] text-[#71717a] break-all">{selectedMember.user_id}</div>
+                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[12px] capitalize text-[#f5f5f7]">Project Role: <strong>{selectedMember.role}</strong></div>
                 {(() => {
                   const wl = calculateMemberWorkload(selectedMember.user_id, assignments);
                   return (
                     <div className="grid grid-cols-2 gap-2 text-center">
-                      <div className="rounded border border-[#222] bg-[#121212] p-2.5"><div className="font-mono text-[16px] text-white">{wl.activeTasks}</div><div className="text-[10px] text-[#737373]">Active</div></div>
-                      <div className="rounded border border-[#222] bg-[#121212] p-2.5"><div className="font-mono text-[16px] text-white">{wl.inReviewTasks}</div><div className="text-[10px] text-[#737373]">In Review</div></div>
-                      <div className="rounded border border-[#222] bg-[#121212] p-2.5"><div className="font-mono text-[16px] text-white">{wl.blockedTasks}</div><div className="text-[10px] text-[#737373]">Blocked</div></div>
-                      <div className="rounded border border-[#222] bg-[#121212] p-2.5"><div className="font-mono text-[16px] text-white">{wl.overdueTasks}</div><div className="text-[10px] text-[#737373]">Overdue</div></div>
+                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.activeTasks}</div><div className="text-[10px] text-[#71717a]">Active</div></div>
+                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.inReviewTasks}</div><div className="text-[10px] text-[#71717a]">In Review</div></div>
+                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.blockedTasks}</div><div className="text-[10px] text-[#71717a]">Blocked</div></div>
+                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.overdueTasks}</div><div className="text-[10px] text-[#71717a]">Overdue</div></div>
                     </div>
                   );
                 })()}
               </div>
             ) : (
-              <p className="text-[12px] text-[#737373]">Select a member from the directory to inspect their workload and permissions.</p>
+              <p className="text-[12px] text-[#71717a]">Select a member from the directory to inspect their workload and permissions.</p>
             )}
           </aside>
         </div>
@@ -598,7 +598,7 @@ export function TeamWorkspaceClient({
 
       {/* INVITATIONS */}
       {tab === "invitations" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
           {selectedProject?.isOwner ? (
             <form onSubmit={e => void inviteCollaborator(e)} className="grid gap-2 sm:grid-cols-[1fr_140px_auto]">
               <input type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="Collaborator email address" className={fieldCls} />
@@ -606,38 +606,38 @@ export function TeamWorkspaceClient({
                 <option value="editor">Editor</option>
                 <option value="viewer">Viewer</option>
               </select>
-              <button disabled={saving} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer">
+              <button disabled={saving} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer">
                 <UserPlus className="h-3.5 w-3.5" /> Create Invite Link
               </button>
             </form>
           ) : (
-            <p className="text-[12px] text-[#8a8a8a]">Only the project owner can issue or revoke invitations.</p>
+            <p className="text-[12px] text-[#a1a1aa]">Only the project owner can issue or revoke invitations.</p>
           )}
-          <p className="text-[11px] text-[#6e6e6e]">Invitations expire in 7 days, enforce seat limits automatically and can be shared via secure link.</p>
+          <p className="text-[11px] text-[#71717a]">Invitations expire in 7 days, enforce seat limits automatically and can be shared via secure link.</p>
           {inviteUrl && (
-            <div className="rounded-md border border-[#333] bg-[#141414] p-3">
+            <div className="rounded-md border border-[#333] bg-[rgba(8,8,12,0.68)] p-3">
               <div className="text-[11.5px] font-medium text-white">Secure invitation link</div>
-              <div className="mt-1 break-all font-mono text-[11px] text-[#b5b5b5]">{inviteUrl}</div>
-              <button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} className="mt-2 inline-flex items-center gap-1.5 text-[11.5px] text-[#f2a2a4] cursor-pointer"><Copy className="h-3.5 w-3.5" /> Copy link</button>
+              <div className="mt-1 break-all font-mono text-[11px] text-[#a1a1aa]">{inviteUrl}</div>
+              <button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} className="mt-2 inline-flex items-center gap-1.5 text-[11.5px] text-[#ff453a] cursor-pointer"><Copy className="h-3.5 w-3.5" /> Copy link</button>
             </div>
           )}
-          <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+          <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
             {invitations.map(invite => {
               const expired = new Date(invite.expires_at).getTime() < Date.now();
               const label = invite.accepted_at ? "Accepted" : invite.revoked_at ? "Revoked" : expired ? "Expired" : `Pending · ${invite.role}`;
               return (
                 <div key={invite.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                   <div>
-                    <div className="text-[12.5px] text-[#f4f4f4]">{invite.invited_email}</div>
-                    <div className="text-[11px] text-[#737373]">{label}</div>
+                    <div className="text-[12.5px] text-[#f5f5f7]">{invite.invited_email}</div>
+                    <div className="text-[11px] text-[#71717a]">{label}</div>
                   </div>
                   {!invite.accepted_at && !invite.revoked_at && !expired && selectedProject?.isOwner && (
-                    <button type="button" onClick={() => void revokeInvitation(invite.id)} className="text-[11.5px] text-[#f2a2a4] cursor-pointer">Revoke</button>
+                    <button type="button" onClick={() => void revokeInvitation(invite.id)} className="text-[11.5px] text-[#ff453a] cursor-pointer">Revoke</button>
                   )}
                 </div>
               );
             })}
-            {invitations.length === 0 && <p className="p-5 text-[12px] text-[#737373]">No invitations recorded for this project.</p>}
+            {invitations.length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No invitations recorded for this project.</p>}
           </div>
         </section>
       )}
@@ -645,10 +645,10 @@ export function TeamWorkspaceClient({
       {/* ROLES & PERMISSIONS */}
       {tab === "roles" && (
         <div className="space-y-4">
-          <section className="overflow-x-auto rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
-            <div className="mb-3 flex items-center gap-2"><Shield className="h-4 w-4 text-[#d4d4d4]" /><h3 className="text-[14px] font-semibold text-[#f4f4f4]">Enterprise Role Permission Matrix</h3></div>
+          <section className="overflow-x-auto rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
+            <div className="mb-3 flex items-center gap-2"><Shield className="h-4 w-4 text-[#f5f5f7]" /><h3 className="text-[14px] font-semibold text-[#f5f5f7]">Enterprise Role Permission Matrix</h3></div>
             <table className="w-full min-w-[760px] text-left text-[11.5px]">
-              <thead className="border-b border-[#222] text-[#7e7e7e]">
+              <thead className="border-b border-[#222] text-[#71717a]">
                 <tr>
                   <th className="py-2 pr-3 font-medium">Permission</th>
                   {WORKSPACE_ROLE_LIST.map(r => (
@@ -660,14 +660,14 @@ export function TeamWorkspaceClient({
                 {ALL_PERMISSIONS.map(perm => (
                   <tr key={perm.id}>
                     <td className="py-2 pr-3">
-                      <div className="font-medium text-[#e5e5e5]">{perm.label}</div>
-                      <div className="text-[10.5px] text-[#6e6e6e]">{perm.group}</div>
+                      <div className="font-medium text-[#f5f5f7]">{perm.label}</div>
+                      <div className="text-[10.5px] text-[#71717a]">{perm.group}</div>
                     </td>
                     {WORKSPACE_ROLE_LIST.map(role => {
                       const granted = role.defaultPermissions.includes(perm.id);
                       return (
                         <td key={role.id} className="px-2 py-2 text-center">
-                          {granted ? <Check className="mx-auto h-3.5 w-3.5 text-[#f4f4f4]" /> : <span className="text-[#3a3a3a]">—</span>}
+                          {granted ? <Check className="mx-auto h-3.5 w-3.5 text-[#f5f5f7]" /> : <span className="text-[#3a3a3a]">—</span>}
                         </td>
                       );
                     })}
@@ -677,8 +677,8 @@ export function TeamWorkspaceClient({
             </table>
           </section>
 
-          <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
-            <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Custom Roles</h3>
+          <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
+            <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Custom Roles</h3>
             <form onSubmit={e => void createCustomRole(e)} className="space-y-3">
               <div className="grid gap-2 sm:grid-cols-2">
                 <input value={newRoleName} onChange={e => setNewRoleName(e.target.value)} placeholder="Role name (e.g. Colourist)" className={fieldCls} />
@@ -688,24 +688,24 @@ export function TeamWorkspaceClient({
                 {ALL_PERMISSIONS.map(perm => {
                   const checked = newRolePerms.includes(perm.id);
                   return (
-                    <label key={perm.id} className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] cursor-pointer ${checked ? "border-[#525252] bg-[#1a1a1a] text-white" : "border-[#222] bg-[#0a0a0b] text-[#7e7e7e]"}`}>
+                    <label key={perm.id} className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] cursor-pointer ${checked ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-white" : "border-[#222] bg-[rgba(8,8,12,0.68)] text-[#71717a]"}`}>
                       <input type="checkbox" checked={checked} onChange={e => setNewRolePerms(prev => e.target.checked ? [...prev, perm.id] : prev.filter(p => p !== perm.id))} className="accent-[#ed1c2b]" />
                       {perm.label}
                     </label>
                   );
                 })}
               </div>
-              <button disabled={saving || !newRoleName.trim()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer">Save Custom Role</button>
+              <button disabled={saving || !newRoleName.trim()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer">Save Custom Role</button>
             </form>
             {customRoles.length > 0 && (
-              <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+              <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
                 {customRoles.map(role => (
                   <div key={role.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                     <div>
-                      <div className="text-[12.5px] font-medium text-[#f4f4f4]">{role.name}</div>
-                      <div className="text-[11px] text-[#737373]">{role.description || "Custom role"} · {role.permissions.length} permission{role.permissions.length === 1 ? "" : "s"}</div>
+                      <div className="text-[12.5px] font-medium text-[#f5f5f7]">{role.name}</div>
+                      <div className="text-[11px] text-[#71717a]">{role.description || "Custom role"} · {role.permissions.length} permission{role.permissions.length === 1 ? "" : "s"}</div>
                     </div>
-                    <button type="button" onClick={() => void deleteCustomRole(role.id)} className="text-[11.5px] text-[#f2a2a4] cursor-pointer">Delete</button>
+                    <button type="button" onClick={() => void deleteCustomRole(role.id)} className="text-[11.5px] text-[#ff453a] cursor-pointer">Delete</button>
                   </div>
                 ))}
               </div>
@@ -716,7 +716,7 @@ export function TeamWorkspaceClient({
 
       {/* ASSIGNMENTS */}
       {tab === "assignments" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
           <form onSubmit={e => void createAssignment(e)} className="grid gap-2 md:grid-cols-[1fr_180px_130px_150px_auto]">
             <input value={assignResp} onChange={e => setAssignResp(e.target.value)} placeholder="Deliverable / responsibility…" className={fieldCls} />
             <select value={assignUserId} onChange={e => setAssignUserId(e.target.value)} className={fieldCls}>
@@ -729,17 +729,17 @@ export function TeamWorkspaceClient({
               <option value="urgent">Urgent</option>
             </select>
             <input type="date" value={assignDue} onChange={e => setAssignDue(e.target.value)} className={fieldCls} />
-            <button disabled={saving || !assignResp.trim()} className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer"><Plus className="h-3.5 w-3.5" /> Assign</button>
+            <button disabled={saving || !assignResp.trim()} className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer"><Plus className="h-3.5 w-3.5" /> Assign</button>
           </form>
 
-          <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+          <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
             {assignments.map(item => (
               <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div>
-                  <div className="text-[13px] font-medium text-[#f4f4f4]">{item.responsibility}</div>
-                  <div className="text-[11px] text-[#737373]">{memberName(item.assignee_id)} · Priority: {item.priority}{item.due_at ? ` · Due ${new Date(item.due_at).toLocaleDateString()}` : ""}</div>
+                  <div className="text-[13px] font-medium text-[#f5f5f7]">{item.responsibility}</div>
+                  <div className="text-[11px] text-[#71717a]">{memberName(item.assignee_id)} · Priority: {item.priority}{item.due_at ? ` · Due ${new Date(item.due_at).toLocaleDateString()}` : ""}</div>
                 </div>
-                <select value={item.status} onChange={e => void updateAssignmentStatus(item.id, e.target.value as Assignment["status"])} className="h-8 rounded border border-[#2d2d2d] bg-[#0a0a0b] px-2 text-[11px] text-white">
+                <select value={item.status} onChange={e => void updateAssignmentStatus(item.id, e.target.value as Assignment["status"])} className="h-8 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white">
                   <option value="todo">To Do</option>
                   <option value="in_progress">In Progress</option>
                   <option value="in_review">In Review</option>
@@ -748,7 +748,7 @@ export function TeamWorkspaceClient({
                 </select>
               </div>
             ))}
-            {assignments.length === 0 && <p className="p-5 text-[12px] text-[#737373]">No project assignments yet.</p>}
+            {assignments.length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No project assignments yet.</p>}
           </div>
         </section>
       )}
@@ -756,8 +756,8 @@ export function TeamWorkspaceClient({
       {/* REVIEWS & APPROVALS */}
       {tab === "reviews" && (
         <div className="grid gap-4 xl:grid-cols-2">
-          <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
-            <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Formal Sign-Off Queue</h3>
+          <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
+            <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Formal Sign-Off Queue</h3>
             <form onSubmit={e => void createApproval(e)} className="grid gap-2 sm:grid-cols-[1fr_135px_auto]">
               <input value={approvalTitle} onChange={e => setApprovalTitle(e.target.value)} placeholder="Milestone (e.g. Episode 04 Final Master)" className={fieldCls} />
               <select value={approvalStage} onChange={e => setApprovalStage(e.target.value as Approval["stage"])} className={fieldCls}>
@@ -765,52 +765,52 @@ export function TeamWorkspaceClient({
                 <option value="creative">Creative</option>
                 <option value="publishing">Publishing</option>
               </select>
-              <button disabled={saving || !approvalTitle.trim()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer">Request</button>
+              <button disabled={saving || !approvalTitle.trim()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer">Request</button>
             </form>
             <div className="space-y-2">
               {approvals.map(a => (
-                <div key={a.id} className="rounded-md border border-[#222] bg-[#141414] p-3">
+                <div key={a.id} className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="text-[12.5px] font-medium text-[#f4f4f4]">{a.title}</div>
-                      <div className="text-[10.5px] uppercase text-[#737373]">{a.stage} · {a.status.replace("_", " ")}</div>
+                      <div className="text-[12.5px] font-medium text-[#f5f5f7]">{a.title}</div>
+                      <div className="text-[10.5px] uppercase text-[#71717a]">{a.stage} · {a.status.replace("_", " ")}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button type="button" onClick={() => void decideApproval(a.id, "approved")} className="inline-flex h-7 items-center gap-1 rounded border border-[#1f4d36] bg-[#0e2017] px-2.5 text-[11px] text-[#8fd9b2] cursor-pointer"><CheckCircle2 className="h-3 w-3" /> Approve</button>
-                      <button type="button" onClick={() => void decideApproval(a.id, "changes_requested")} className="h-7 rounded border border-[#4d3f1f] bg-[#1a150b] px-2.5 text-[11px] text-[#e0c27d] cursor-pointer">Changes</button>
+                      <button type="button" onClick={() => void decideApproval(a.id, "approved")} className="inline-flex h-7 items-center gap-1 rounded border border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] px-2.5 text-[11px] text-[#30d158] cursor-pointer"><CheckCircle2 className="h-3 w-3" /> Approve</button>
+                      <button type="button" onClick={() => void decideApproval(a.id, "changes_requested")} className="h-7 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11px] text-[#ffd60a] cursor-pointer">Changes</button>
                     </div>
                   </div>
                 </div>
               ))}
-              {approvals.length === 0 && <p className="py-6 text-center text-[12px] text-[#737373]">No sign-off requests yet.</p>}
+              {approvals.length === 0 && <p className="py-6 text-center text-[12px] text-[#71717a]">No sign-off requests yet.</p>}
             </div>
           </section>
 
-          <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
-            <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Timestamped Review Notes</h3>
+          <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
+            <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Timestamped Review Notes</h3>
             <form onSubmit={e => void addReviewNote(e)} className="grid gap-2 sm:grid-cols-[105px_1fr_auto]">
               <input value={noteTime} onChange={e => setNoteTime(e.target.value)} placeholder="00:00:15" className={`${fieldCls} font-mono`} />
               <input value={noteText} onChange={e => setNoteText(e.target.value)} maxLength={2000} placeholder="Add a timestamped note…" className={fieldCls} />
-              <button disabled={saving || !selectedProject} className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-[#c91522] px-3 text-[12px] text-white disabled:opacity-50 cursor-pointer"><Plus className="h-3.5 w-3.5" /> Add</button>
+              <button disabled={saving || !selectedProject} className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-[#d11a2a] px-3 text-[12px] text-white disabled:opacity-50 cursor-pointer"><Plus className="h-3.5 w-3.5" /> Add</button>
             </form>
             <div className="max-h-[380px] space-y-2 overflow-y-auto">
               {notes.map(note => (
-                <article key={note.id} className="rounded-md border border-[#222] bg-[#141414] p-3">
+                <article key={note.id} className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="rounded bg-[#222] px-2 py-0.5 font-mono text-[10px] text-white">{formatTime(Number(note.time_seconds))}</span>
-                      <span className="text-[10.5px] text-[#737373]">{formatRelativeDate(note.created_at)}</span>
+                      <span className="text-[10.5px] text-[#71717a]">{formatRelativeDate(note.created_at)}</span>
                     </div>
-                    <span className={`font-mono text-[10px] uppercase ${note.status === "resolved" ? "text-emerald-300" : "text-[#e0c27d]"}`}>{note.status}</span>
+                    <span className={`font-mono text-[10px] uppercase ${note.status === "resolved" ? "text-emerald-300" : "text-[#ffd60a]"}`}>{note.status}</span>
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-[12px] leading-5 text-[#e2e2e2]">{note.body}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-[12px] leading-5 text-[#f5f5f7]">{note.body}</p>
                   <div className="mt-2 flex items-center gap-3">
-                    <button type="button" onClick={() => void setNoteStatus(note)} className="inline-flex items-center gap-1 text-[11px] text-[#b5b5b5] cursor-pointer"><Check className="h-3 w-3" /> {note.status === "resolved" ? "Reopen" : "Resolve"}</button>
-                    <button type="button" onClick={() => void deleteNote(note.id)} className="inline-flex items-center gap-1 text-[11px] text-[#f2a2a4] cursor-pointer"><X className="h-3 w-3" /> Delete</button>
+                    <button type="button" onClick={() => void setNoteStatus(note)} className="inline-flex items-center gap-1 text-[11px] text-[#a1a1aa] cursor-pointer"><Check className="h-3 w-3" /> {note.status === "resolved" ? "Reopen" : "Resolve"}</button>
+                    <button type="button" onClick={() => void deleteNote(note.id)} className="inline-flex items-center gap-1 text-[11px] text-[#ff453a] cursor-pointer"><X className="h-3 w-3" /> Delete</button>
                   </div>
                 </article>
               ))}
-              {notes.length === 0 && <p className="py-6 text-center text-[12px] text-[#737373]">No review notes yet.</p>}
+              {notes.length === 0 && <p className="py-6 text-center text-[12px] text-[#71717a]">No review notes yet.</p>}
             </div>
           </section>
         </div>
@@ -818,19 +818,19 @@ export function TeamWorkspaceClient({
 
       {/* CLIENT ACCESS */}
       {tab === "clients" && (
-        <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-6">
-          <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Restricted Client & External Collaborator Access</h3>
-          <p className="text-[12.5px] text-[#8a8a8a]">Share final video, audio, subtitle and metadata bundles securely without exposing your workspace, billing, team roster or internal projects.</p>
+        <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
+          <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Restricted Client & External Collaborator Access</h3>
+          <p className="text-[12.5px] text-[#a1a1aa]">Share final video, audio, subtitle and metadata bundles securely without exposing your workspace, billing, team roster or internal projects.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-md border border-[#222] bg-[#141414] p-4">
-              <div className="text-[13px] font-medium text-[#f4f4f4]">Project-Scoped Viewers</div>
-              <p className="mt-1 text-[11.5px] text-[#7e7e7e]">Invite external stakeholders as <strong>Viewer</strong> on a single project to read reviews and inspect approved deliverables.</p>
-              <button type="button" onClick={() => setTab("invitations")} className="mt-3 text-[12px] text-[#f4f4f4] hover:underline cursor-pointer">Issue project invitation →</button>
+            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="text-[13px] font-medium text-[#f5f5f7]">Project-Scoped Viewers</div>
+              <p className="mt-1 text-[11.5px] text-[#71717a]">Invite external stakeholders as <strong>Viewer</strong> on a single project to read reviews and inspect approved deliverables.</p>
+              <button type="button" onClick={() => setTab("invitations")} className="mt-3 text-[12px] text-[#f5f5f7] hover:underline cursor-pointer">Issue project invitation →</button>
             </div>
-            <div className="rounded-md border border-[#222] bg-[#141414] p-4">
-              <div className="text-[13px] font-medium text-[#f4f4f4]">Expiring Client Delivery Links</div>
-              <p className="mt-1 text-[11.5px] text-[#7e7e7e]">Create passwordless expiring delivery packages with approval tracking and companion files inside Delivery Centre.</p>
-              <Link href="/delivery" className="mt-3 inline-block text-[12px] text-[#f4f4f4] hover:underline">Open Delivery Centre →</Link>
+            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4">
+              <div className="text-[13px] font-medium text-[#f5f5f7]">Expiring Client Delivery Links</div>
+              <p className="mt-1 text-[11.5px] text-[#71717a]">Create passwordless expiring delivery packages with approval tracking and companion files inside Delivery Centre.</p>
+              <Link href="/delivery" className="mt-3 inline-block text-[12px] text-[#f5f5f7] hover:underline">Open Delivery Centre →</Link>
             </div>
           </div>
         </section>
@@ -838,20 +838,20 @@ export function TeamWorkspaceClient({
 
       {/* AUDIT HISTORY */}
       {tab === "audit" && (
-        <section className="rounded-md border border-[#1d1d1d] bg-[#0e0e0e] p-5">
+        <section className="rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
           <div className="mb-3 flex items-center gap-2">
-            <Activity className="h-4 w-4 text-[#a3a3a3]" />
-            <h3 className="text-[14px] font-semibold text-[#f4f4f4]">Immutable Project Audit Trail</h3>
-            <span className="ml-auto font-mono text-[10px] text-[#6e6e6e]">Append-only · client writes blocked</span>
+            <Activity className="h-4 w-4 text-[#a1a1aa]" />
+            <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Immutable Project Audit Trail</h3>
+            <span className="ml-auto font-mono text-[10px] text-[#71717a]">Append-only · client writes blocked</span>
           </div>
           <div className="divide-y divide-[#1d1d1d]">
             {activity.map(item => (
               <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div className="text-[12.5px] text-[#d4d4d4]">{item.summary}</div>
-                <div className="flex items-center gap-1.5 font-mono text-[10.5px] text-[#737373]"><Clock3 className="h-3 w-3" /> {formatRelativeDate(item.created_at)}</div>
+                <div className="text-[12.5px] text-[#f5f5f7]">{item.summary}</div>
+                <div className="flex items-center gap-1.5 font-mono text-[10.5px] text-[#71717a]"><Clock3 className="h-3 w-3" /> {formatRelativeDate(item.created_at)}</div>
               </div>
             ))}
-            {activity.length === 0 && <p className="py-6 text-[12px] text-[#737373]">No audit events recorded for this project yet.</p>}
+            {activity.length === 0 && <p className="py-6 text-[12px] text-[#71717a]">No audit events recorded for this project yet.</p>}
           </div>
         </section>
       )}

@@ -116,7 +116,7 @@ function LaunchButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#c91522] text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer"
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#d11a2a] text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
     >
       <Plus className="h-3.5 w-3.5" />
       {pending ? "Creating project…" : label}
@@ -348,13 +348,13 @@ export function TemplatesClient() {
   return (
     <div className="mx-auto max-w-[1520px] space-y-6">
       {/* ── CANVA-STYLE DESIGN HERO & SEARCH ─────────────────────────── */}
-      <section className="rounded-xl border border-[#232327] bg-[#0e0e10] px-6 py-7 sm:px-8">
+      <section className="rounded-xl border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-6 py-7 sm:px-8">
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           {destination !== "home" && (
             <button
               type="button"
               onClick={() => openDestination("home")}
-              className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#2c2c32] bg-[#161619] px-3 py-1 text-[11px] font-medium text-[#d4d4d8] hover:border-[#52525b] hover:text-white cursor-pointer"
+              className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-1 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.13] hover:text-white cursor-pointer"
             >
               <ArrowLeft className="h-3 w-3" /> Back to Design Home
             </button>
@@ -364,7 +364,7 @@ export function TemplatesClient() {
           >
             {destination === "home" ? "What will you design today?" : `${destLabel} Templates`}
           </h1>
-          <p className="mt-1.5 text-[13px] text-[#9a9aa2]">
+          <p className="mt-1.5 text-[13px] text-[#a1a1aa]">
             {destination === "home"
               ? "Choose a format to browse templates and launch its dedicated workspace — presentations, 10–20s video intros & outros, posters and broadcast graphics."
               : destination === "library"
@@ -379,7 +379,7 @@ export function TemplatesClient() {
           </p>
 
           <div className="relative mt-5 w-full max-w-xl">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#73737c]" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717a]" />
             <input
               type="text"
               value={globalQuery}
@@ -389,7 +389,7 @@ export function TemplatesClient() {
                   ? "Search presentations, YouTube intros, outros, posters, flyers…"
                   : `Search ${destLabel.toLowerCase()}…`
               }
-              className="h-11 w-full rounded-lg border border-[#2f2f36] bg-[#16161a] pl-10 pr-4 text-[13.5px] text-white placeholder:text-[#73737c] focus:border-[#ed1c2b] focus:outline-none"
+              className="h-11 w-full rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)] pl-10 pr-4 text-[13.5px] text-white placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
             />
           </div>
         </div>
@@ -406,30 +406,30 @@ export function TemplatesClient() {
                 onClick={() => openDestination(tile.id)}
                 className={`group flex flex-col items-center rounded-lg border px-2.5 py-3.5 text-center transition cursor-pointer ${
                   active
-                    ? "border-[#ed1c2b] bg-[#1c1214] text-white"
-                    : "border-[#242429] bg-[#141417] text-[#d4d4d8] hover:border-[#4a4a55] hover:bg-[#1a1a1f] hover:text-white"
+                    ? "border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] text-white"
+                    : "border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.13] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                 }`}
               >
                 <div
                   className={`flex h-10 w-10 items-center justify-center rounded-lg border transition ${
                     active
-                      ? "border-[#ed1c2b]/60 bg-[#c91522] text-white"
-                      : "border-[#2c2c34] bg-[#1c1c21] text-[#e4e4e7] group-hover:border-[#52525b]"
+                      ? "border-[#ff3746]/50 bg-[#d11a2a] text-white"
+                      : "border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] group-hover:border-white/[0.13]"
                   }`}
                 >
                   <Icon className="h-4.5 w-4.5" />
                 </div>
                 <span className="mt-2.5 text-[12px] font-semibold leading-tight">{tile.label}</span>
-                <span className="mt-0.5 font-mono text-[9.5px] text-[#8a8a93]">{tile.meta}</span>
+                <span className="mt-0.5 font-mono text-[9.5px] text-[#a1a1aa]">{tile.meta}</span>
               </button>
             );
           })}
         </div>
 
         {/* Unified Library Strip — Single Entry for ALL 6 Format Groups */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#232329] bg-[#121215] px-4 py-2.5">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#a1a1aa]">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[#d4d4d8]">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#f5f5f7]">
               Unified Library ({libraryStats.total})
             </span>
             <span>·</span>
@@ -451,7 +451,7 @@ export function TemplatesClient() {
               setLibraryGroup("all");
               openDestination("library");
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#c91522] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
           >
             Browse Unified Library <ArrowRight className="h-3.5 w-3.5" />
           </button>
@@ -461,7 +461,7 @@ export function TemplatesClient() {
       {/* ── UNIFIED LIBRARY (ALL 6 FORMAT GROUPS IN ONE SEARCHABLE INDEX) ─ */}
       {destination === "library" && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#25252a] bg-[#111114] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
@@ -480,15 +480,15 @@ export function TemplatesClient() {
                   onClick={() => setLibraryGroup(groupKey)}
                   className={`h-8 rounded-md px-3 text-[11.5px] font-medium cursor-pointer ${
                     libraryGroup === groupKey
-                      ? "bg-[#c91522] text-white"
-                      : "text-[#a1a1aa] hover:bg-[#1e1e24] hover:text-white"
+                      ? "bg-[#d11a2a] text-white"
+                      : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                   }`}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[10.5px] text-[#8a8a93]">
+            <span className="font-mono text-[10.5px] text-[#a1a1aa]">
               Showing {unifiedItems.length} result{unifiedItems.length === 1 ? "" : "s"}
             </span>
           </div>
@@ -496,9 +496,9 @@ export function TemplatesClient() {
           {!globalQuery.trim() && libraryGroup === "all" && (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
               {libraryCollections.map(col => (
-                <div key={col.id} className="rounded-lg border border-[#25252b] bg-[#121216] p-3.5">
+                <div key={col.id} className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3.5">
                   <div className="text-[12.5px] font-semibold text-white">{col.title}</div>
-                  <p className="mt-1 line-clamp-2 text-[11px] text-[#8a8a93]">{col.description}</p>
+                  <p className="mt-1 line-clamp-2 text-[11px] text-[#a1a1aa]">{col.description}</p>
                   <div className="mt-2 font-mono text-[10px] text-[#a1a1aa]">{col.itemIds.length} curated items</div>
                 </div>
               ))}
@@ -510,9 +510,9 @@ export function TemplatesClient() {
               <Link
                 key={item.id}
                 href={item.href}
-                className="group flex flex-col overflow-hidden rounded-lg border border-[#25252a] bg-[#111114] transition hover:border-[#ed1c2b]"
+                className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-[#ff3746]/50"
               >
-                <div className="relative aspect-video w-full overflow-hidden border-b border-[#222228] bg-[#0a0a0c]">
+                <div className="relative aspect-video w-full overflow-hidden border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
                   {item.previewImageSrc ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -529,13 +529,13 @@ export function TemplatesClient() {
                   <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-white">
                     {item.formatGroup}
                   </span>
-                  <span className="absolute right-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#d4d4d8]">
+                  <span className="absolute right-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#f5f5f7]">
                     {item.aspectRatio}
                   </span>
                 </div>
                 <div className="px-3.5 py-2.5">
                   <div className="truncate text-[13px] font-semibold text-white">{item.name}</div>
-                  <div className="mt-0.5 flex items-center justify-between gap-2 text-[10.5px] text-[#8a8a93]">
+                  <div className="mt-0.5 flex items-center justify-between gap-2 text-[10.5px] text-[#a1a1aa]">
                     <span className="truncate">{item.category}</span>
                     <span className="shrink-0 font-mono text-[9.5px] text-[#a1a1aa]">{item.metaLabel}</span>
                   </div>
@@ -544,7 +544,7 @@ export function TemplatesClient() {
             ))}
           </div>
           {unifiedItems.length > 60 && (
-            <p className="text-center font-mono text-[11px] text-[#8a8a93]">
+            <p className="text-center font-mono text-[11px] text-[#a1a1aa]">
               Showing first 60 of {unifiedItems.length} matches — narrow by search or format tab above.
             </p>
           )}
@@ -561,19 +561,19 @@ export function TemplatesClient() {
                 <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
                   Presentations · .PPTX
                 </h2>
-                <p className="text-[12px] text-[#8a8a93]">50 non-repeating decks with real editorial photography &amp; native PowerPoint export</p>
+                <p className="text-[12px] text-[#a1a1aa]">50 non-repeating decks with real editorial photography &amp; native PowerPoint export</p>
               </div>
               <div className="flex items-center gap-2">
                 <Link
                   href="/templates/graphics?mode=slides"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#303038] bg-[#161619] px-3 text-[11.5px] font-medium text-white hover:border-[#52525b]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.13]"
                 >
                   <Plus className="h-3.5 w-3.5" /> Blank Presentation
                 </Link>
                 <button
                   type="button"
                   onClick={() => openDestination("presentations")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[#1d1d22] px-3 text-[11.5px] font-semibold text-white hover:bg-[#2a2a32] cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
                 >
                   See all 50 <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -586,17 +586,17 @@ export function TemplatesClient() {
                   <Link
                     key={d.id}
                     href={`/templates/graphics?mode=slides&deck=${encodeURIComponent(d.id)}`}
-                    className="group flex flex-col overflow-hidden rounded-lg border border-[#25252a] bg-[#111114] transition hover:border-[#555562]"
+                    className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-white/[0.13]"
                   >
-                    <div className="overflow-hidden border-b border-[#222228]">
+                    <div className="overflow-hidden border-b border-white/[0.09]">
                       <SlidePreview deck={d} slide={d.slides[0]} slideIndex={0} totalSlides={d.slides.length} theme={t} compact />
                     </div>
                     <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                       <div className="min-w-0">
-                        <div className="truncate text-[13px] font-semibold text-white group-hover:text-[#f4f4f5]">{d.name}</div>
-                        <div className="text-[10.5px] text-[#8a8a93]">{d.category} · {t.name}</div>
+                        <div className="truncate text-[13px] font-semibold text-white group-hover:text-[#f5f5f7]">{d.name}</div>
+                        <div className="text-[10.5px] text-[#a1a1aa]">{d.category} · {t.name}</div>
                       </div>
-                      <span className="shrink-0 rounded bg-[#1a1a1f] px-2 py-0.5 font-mono text-[9.5px] text-[#c4c4cc]">
+                      <span className="shrink-0 rounded bg-[rgba(18,18,24,0.58)] px-2 py-0.5 font-mono text-[9.5px] text-[#a1a1aa]">
                         {d.slides.length} slides
                       </span>
                     </div>
@@ -613,20 +613,20 @@ export function TemplatesClient() {
                 <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
                   YouTube Intros &amp; Outros (10–20s)
                 </h2>
-                <p className="text-[12px] text-[#8a8a93]">Multi-act video openers &amp; end screens with everyday YouTube stereo soundtracks</p>
+                <p className="text-[12px] text-[#a1a1aa]">Multi-act video openers &amp; end screens with everyday YouTube stereo soundtracks</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openDestination("intros")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-[#303038] bg-[#161619] px-3 text-[11.5px] font-medium text-white hover:border-[#52525b] cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.13] cursor-pointer"
                 >
                   Intros (15)
                 </button>
                 <button
                   type="button"
                   onClick={() => openDestination("outros")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[#1d1d22] px-3 text-[11.5px] font-semibold text-white hover:bg-[#2a2a32] cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
                 >
                   Outros (15) <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -637,23 +637,23 @@ export function TemplatesClient() {
                 <Link
                   key={v.id}
                   href={`/templates/graphics?mode=videos&video=${encodeURIComponent(v.id)}`}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-[#25252a] bg-[#111114] transition hover:border-[#555562]"
+                  className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-white/[0.13]"
                 >
-                  <div className="relative overflow-hidden border-b border-[#222228]">
+                  <div className="relative overflow-hidden border-b border-white/[0.09]">
                     <MiniVideoThumb item={v} />
                     <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-white">
                       {v.kind} · {v.durationSec}s
                     </span>
-                    <span className="absolute right-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#d4d4d8]">
+                    <span className="absolute right-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#f5f5f7]">
                       w/ audio
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                     <div className="min-w-0">
                       <div className="truncate text-[13px] font-semibold text-white">{v.name}</div>
-                      <div className="text-[10.5px] text-[#8a8a93]">{v.topic} · {v.soundtrack}</div>
+                      <div className="text-[10.5px] text-[#a1a1aa]">{v.topic} · {v.soundtrack}</div>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-[#c4c4cc]">{v.durationSec}s</span>
+                    <span className="shrink-0 font-mono text-[10px] text-[#a1a1aa]">{v.durationSec}s</span>
                   </div>
                 </Link>
               ))}
@@ -667,19 +667,19 @@ export function TemplatesClient() {
                 <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
                   Posters, Social &amp; Broadcast Graphics
                 </h2>
-                <p className="text-[12px] text-[#8a8a93]">Drag-to-replace real photography, 1,500+ vector elements &amp; live studio export</p>
+                <p className="text-[12px] text-[#a1a1aa]">Drag-to-replace real photography, 1,500+ vector elements &amp; live studio export</p>
               </div>
               <div className="flex items-center gap-2">
                 <Link
                   href="/templates/graphics"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#303038] bg-[#161619] px-3 text-[11.5px] font-medium text-white hover:border-[#52525b]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.13]"
                 >
                   <Pencil className="h-3.5 w-3.5" /> Open Canvas
                 </Link>
                 <button
                   type="button"
                   onClick={() => openDestination("posters")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[#1d1d22] px-3 text-[11.5px] font-semibold text-white hover:bg-[#2a2a32] cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
                 >
                   Browse all <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -692,17 +692,17 @@ export function TemplatesClient() {
                   <Link
                     key={item.id}
                     href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
-                    className="group flex flex-col overflow-hidden rounded-lg border border-[#25252a] bg-[#111114] transition hover:border-[#555562]"
+                    className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-white/[0.13]"
                   >
-                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden border-b border-[#222228] bg-[#0a0a0c]">
+                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
                       <LiveGraphicCanvas template={item} animated={false} changedAt={0} backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"} scale={0.35} />
-                      <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#e4e4e7]">
+                      <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
                         {item.category} · {item.aspectRatio ?? "16:9"}
                       </span>
                     </div>
                     <div className="px-3.5 py-2.5">
                       <div className="truncate text-[13px] font-semibold text-white">{item.name}</div>
-                      <div className="truncate text-[10.5px] text-[#8a8a93]">{item.title}</div>
+                      <div className="truncate text-[10.5px] text-[#a1a1aa]">{item.title}</div>
                     </div>
                   </Link>
                 ))}
@@ -714,7 +714,7 @@ export function TemplatesClient() {
       {/* ── PRESENTATIONS DEDICATED GALLERY (50 UNIQUE DECKS) ────────── */}
       {destination === "presentations" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#25252a] bg-[#111114] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {deckCategories.map(c => (
                 <button
@@ -722,7 +722,7 @@ export function TemplatesClient() {
                   type="button"
                   onClick={() => setDeckCategory(c)}
                   className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                    deckCategory === c ? "bg-[#c91522] text-white" : "text-[#a1a1aa] hover:bg-[#1e1e24] hover:text-white"
+                    deckCategory === c ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                   }`}
                 >
                   {c}
@@ -731,7 +731,7 @@ export function TemplatesClient() {
             </div>
             <Link
               href="/templates/graphics?mode=slides"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#c91522] px-3.5 text-[12px] font-semibold text-white hover:bg-[#ed1c2b]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white hover:bg-[#d11a2a]"
             >
               <Plus className="h-3.5 w-3.5" /> Start Blank Deck
             </Link>
@@ -743,9 +743,9 @@ export function TemplatesClient() {
                 <Link
                   key={d.id}
                   href={`/templates/graphics?mode=slides&deck=${encodeURIComponent(d.id)}`}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-[#26262c] bg-[#121216] transition hover:border-[#ed1c2b]"
+                  className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-[#ff3746]/50"
                 >
-                  <div className="overflow-hidden border-b border-[#222228]">
+                  <div className="overflow-hidden border-b border-white/[0.09]">
                     <SlidePreview deck={d} slide={d.slides[0]} slideIndex={0} totalSlides={d.slides.length} theme={t} compact />
                   </div>
                   <div className="flex flex-1 flex-col justify-between p-4">
@@ -757,9 +757,9 @@ export function TemplatesClient() {
                           <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white/20" style={{ background: t.accent }} />
                         </div>
                       </div>
-                      <p className="mt-1 line-clamp-1 text-[11.5px] text-[#8d95a3]">{d.slides[0]?.subtitle}</p>
+                      <p className="mt-1 line-clamp-1 text-[11.5px] text-[#a1a1aa]">{d.slides[0]?.subtitle}</p>
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#222228] pt-2.5 text-[10.5px] text-[#9ca3af]">
+                    <div className="mt-3 flex items-center justify-between border-t border-white/[0.09] pt-2.5 text-[10.5px] text-[#a1a1aa]">
                       <span>{d.category} · {t.name}</span>
                       <span className="font-mono">{d.slides.length} slides · .PPTX</span>
                     </div>
@@ -774,26 +774,26 @@ export function TemplatesClient() {
       {/* ── YOUTUBE INTROS & OUTROS DEDICATED GALLERY (10–20s w/ Audio) ─ */}
       {(destination === "intros" || destination === "outros") && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#25252a] bg-[#111114] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => openDestination("intros")}
-                className={`h-8 rounded-md px-3.5 text-[12px] font-semibold cursor-pointer ${destination === "intros" ? "bg-[#c91522] text-white" : "text-[#a1a1aa] hover:bg-[#1e1e24] hover:text-white"}`}
+                className={`h-8 rounded-md px-3.5 text-[12px] font-semibold cursor-pointer ${destination === "intros" ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"}`}
               >
                 YouTube Intros (15 · 10–15s)
               </button>
               <button
                 type="button"
                 onClick={() => openDestination("outros")}
-                className={`h-8 rounded-md px-3.5 text-[12px] font-semibold cursor-pointer ${destination === "outros" ? "bg-[#c91522] text-white" : "text-[#a1a1aa] hover:bg-[#1e1e24] hover:text-white"}`}
+                className={`h-8 rounded-md px-3.5 text-[12px] font-semibold cursor-pointer ${destination === "outros" ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"}`}
               >
                 YouTube Outros (15 · 15–20s)
               </button>
             </div>
             <Link
               href="/templates/graphics?mode=videos"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#32323a] bg-[#19191e] px-3.5 text-[12px] font-medium text-white hover:border-[#ed1c2b]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3.5 text-[12px] font-medium text-white hover:border-[#ff3746]/50"
             >
               Open Video Studio
             </Link>
@@ -804,23 +804,23 @@ export function TemplatesClient() {
               <Link
                 key={v.id}
                 href={`/templates/graphics?mode=videos&video=${encodeURIComponent(v.id)}`}
-                className="group flex flex-col overflow-hidden rounded-lg border border-[#26262c] bg-[#121216] transition hover:border-[#ed1c2b]"
+                className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-[#ff3746]/50"
               >
-                <div className="relative overflow-hidden border-b border-[#222228]">
+                <div className="relative overflow-hidden border-b border-white/[0.09]">
                   <MiniVideoThumb item={v} />
                   <span className="absolute left-2.5 top-2.5 rounded bg-black/80 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-white">
                     {v.kind} · {v.durationSec}s
                   </span>
-                  <span className="absolute right-2.5 top-2.5 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#e4e4e7]">
+                  <span className="absolute right-2.5 top-2.5 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#f5f5f7]">
                     Stereo Audio
                   </span>
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-4">
                   <div>
                     <h3 className="text-[14px] font-semibold text-white">{v.name}</h3>
-                    <p className="mt-1 truncate text-[11.5px] text-[#8d95a3]">{v.subtitle}</p>
+                    <p className="mt-1 truncate text-[11.5px] text-[#a1a1aa]">{v.subtitle}</p>
                   </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-[#222228] pt-2.5 text-[10.5px] text-[#9ca3af]">
+                  <div className="mt-3 flex items-center justify-between border-t border-white/[0.09] pt-2.5 text-[10.5px] text-[#a1a1aa]">
                     <span>{v.topic} · {v.choreography}</span>
                     <span className="font-mono">{v.soundtrack}</span>
                   </div>
@@ -843,7 +843,7 @@ export function TemplatesClient() {
                     type="button"
                     onClick={() => setLiveCategory(cat)}
                     className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                      liveCategory === cat ? "bg-[#c91522] text-white" : "text-[#9ca6b6] hover:bg-[#232936] hover:text-white"
+                      liveCategory === cat ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
                     }`}
                   >
                     {cat}
@@ -857,7 +857,7 @@ export function TemplatesClient() {
                     type="button"
                     onClick={() => setLiveRatioFilter(ratio)}
                     className={`rounded px-2 py-1 font-mono text-[10px] font-medium cursor-pointer ${
-                      liveRatioFilter === ratio ? "bg-[#242c3b] text-white" : "text-[#848f9f] hover:text-white"
+                      liveRatioFilter === ratio ? "bg-[rgba(255,255,255,0.07)] text-white" : "text-[#a1a1aa] hover:text-white"
                     }`}
                   >
                     {ratio}
@@ -865,7 +865,7 @@ export function TemplatesClient() {
                 ))}
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#222833] pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.09] pt-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
@@ -882,15 +882,15 @@ export function TemplatesClient() {
                     onClick={() => setLiveMoodFilter(moodKey)}
                     className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer ${
                       liveMoodFilter === moodKey
-                        ? "border-[#ed1c2b] bg-[#2a171b] text-white"
-                        : "border-[#2a313e] bg-[#13171f] text-[#95a0b1] hover:border-[#414b5e] hover:text-white"
+                        ? "border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] text-white"
+                        : "border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:border-white/[0.13] hover:text-white"
                     }`}
                   >
                     {moodLabel}
                   </button>
                 ))}
               </div>
-              {liveFeedback && <span className="text-[11.5px] text-[#e4e4e7]">{liveFeedback}</span>}
+              {liveFeedback && <span className="text-[11.5px] text-[#f5f5f7]">{liveFeedback}</span>}
             </div>
           </div>
 
@@ -904,9 +904,9 @@ export function TemplatesClient() {
                   key={item.id}
                   onMouseEnter={() => setHoveredLiveId(item.id)}
                   onMouseLeave={() => setHoveredLiveId(curr => (curr === item.id ? null : curr))}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-[rgba(255,255,255,0.10)] bg-[rgba(22,22,28,0.58)] transition hover:border-[#556178]"
+                  className="group flex flex-col overflow-hidden rounded-lg border border-[rgba(255,255,255,0.10)] bg-[rgba(22,22,28,0.58)] transition hover:border-white/[0.20]"
                 >
-                  <div className={`relative flex w-full items-center justify-center overflow-hidden ${isVertical || isSquare ? "h-[270px] bg-[#0c0e13] py-3" : "aspect-video bg-[#0a0c10]"}`}>
+                  <div className={`relative flex w-full items-center justify-center overflow-hidden ${isVertical || isSquare ? "h-[270px] bg-[rgba(8,8,12,0.68)] py-3" : "aspect-video bg-[rgba(8,8,12,0.68)]"}`}>
                     <div
                       className={
                         item.aspectRatio === "9:16"
@@ -935,14 +935,14 @@ export function TemplatesClient() {
                     <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[rgba(255,255,255,0.09)] pt-3">
                       <Link
                         href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
-                        className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-[rgba(255,255,255,0.10)] px-3 text-[11.5px] font-semibold text-white hover:bg-[#313a4b]"
+                        className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-[rgba(255,255,255,0.10)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.11)]"
                       >
                         <Pencil className="h-3.5 w-3.5" /> Open in Canvas
                       </Link>
-                      <button type="button" onClick={() => sendTemplateToLive(item)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer">
+                      <button type="button" onClick={() => sendTemplateToLive(item)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer">
                         <Radio className="h-3.5 w-3.5" /> Live
                       </button>
-                      <button type="button" onClick={() => downloadTemplatePng(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[rgba(255,255,255,0.13)] bg-[rgba(255,255,255,0.06)] text-[#e4e4e7] hover:text-white cursor-pointer" title="Download PNG">
+                      <button type="button" onClick={() => downloadTemplatePng(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[rgba(255,255,255,0.13)] bg-[rgba(255,255,255,0.06)] text-[#f5f5f7] hover:text-white cursor-pointer" title="Download PNG">
                         <Download className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -957,7 +957,7 @@ export function TemplatesClient() {
       {/* ── PROJECT & TIMELINE PRESETS ───────────────────────────────── */}
       {destination === "sequences" && (
         <div className="space-y-4">
-          <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#2c3442] px-4 py-3">
+          <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.09] px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {(["All", "Favorites", "Video & Cinema", "Podcast & Broadcast", "Shorts & Social", "Audio & Music", "Custom"] as const).map(cat => (
                 <button
@@ -965,7 +965,7 @@ export function TemplatesClient() {
                   type="button"
                   onClick={() => setSeqCategory(cat)}
                   className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                    seqCategory === cat ? "bg-[#c91522] text-white" : "text-[#9a9a9a] hover:bg-[#2a3140] hover:text-white"
+                    seqCategory === cat ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
                   }`}
                 >
                   {cat}
@@ -978,27 +978,27 @@ export function TemplatesClient() {
           </div>
 
           {showBuilder && (
-            <section className="studio-panel space-y-4 rounded-md border border-[#374053] p-5">
+            <section className="studio-panel space-y-4 rounded-md border border-white/[0.13] p-5">
               <div className="text-[14px] font-semibold text-white">Save Reusable Production Sequence Preset</div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                <input type="text" placeholder="Template name" value={newName} onChange={e => setNewName(e.target.value)} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white sm:col-span-2" />
-                <select value={newRes} onChange={e => setNewRes(e.target.value as StudioTemplate["resolution"])} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
+                <input type="text" placeholder="Template name" value={newName} onChange={e => setNewName(e.target.value)} className="h-9 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white sm:col-span-2" />
+                <select value={newRes} onChange={e => setNewRes(e.target.value as StudioTemplate["resolution"])} className="h-9 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value="1080p">1080p FHD</option>
                   <option value="1440p">1440p QHD</option>
                   <option value="4k">4K UHD</option>
                 </select>
-                <select value={newFps} onChange={e => setNewFps(Number(e.target.value))} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
+                <select value={newFps} onChange={e => setNewFps(Number(e.target.value))} className="h-9 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value={24}>24 fps</option>
                   <option value={30}>30 fps</option>
                   <option value={60}>60 fps</option>
                 </select>
-                <select value={newAspect} onChange={e => setNewAspect(e.target.value as StudioTemplate["aspectRatio"])} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
+                <select value={newAspect} onChange={e => setNewAspect(e.target.value as StudioTemplate["aspectRatio"])} className="h-9 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value="16:9">16:9</option>
                   <option value="9:16">9:16</option>
                   <option value="4:5">4:5</option>
                   <option value="1:1">1:1</option>
                 </select>
-                <select value={newLaunch} onChange={e => setNewLaunch(e.target.value)} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
+                <select value={newLaunch} onChange={e => setNewLaunch(e.target.value)} className="h-9 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value="editor">Video Editor</option>
                   <option value="audio">Audio DAW</option>
                   <option value="podcast">Podcast Studio</option>
@@ -1006,8 +1006,8 @@ export function TemplatesClient() {
                 </select>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <input type="text" placeholder="Short description…" value={newDesc} onChange={e => setNewDesc(e.target.value)} className="h-9 flex-1 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white" />
-                <button type="button" onClick={handleSaveCustomTemplate} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">
+                <input type="text" placeholder="Short description…" value={newDesc} onChange={e => setNewDesc(e.target.value)} className="h-9 flex-1 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white" />
+                <button type="button" onClick={handleSaveCustomTemplate} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">
                   Save Preset
                 </button>
               </div>
@@ -1018,11 +1018,11 @@ export function TemplatesClient() {
             {filteredSequences.map(tpl => {
               const Icon = iconFor(tpl);
               return (
-                <article key={tpl.id} className="studio-card flex flex-col justify-between overflow-hidden rounded-lg border border-[#2b3240] bg-[rgba(22,22,28,0.58)]">
-                  <div className="border-b border-[#222222] bg-[#0b0b0c] p-4">
+                <article key={tpl.id} className="studio-card flex flex-col justify-between overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(22,22,28,0.58)]">
+                  <div className="border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-8 w-8 items-center justify-center rounded border border-[#333c4d] bg-[#1a202a] text-white">
+                        <span className="flex h-8 w-8 items-center justify-center rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-white">
                           <Icon className="h-4 w-4" />
                         </span>
                         <div>
@@ -1031,11 +1031,11 @@ export function TemplatesClient() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
-                        <button type="button" onClick={() => toggleFavorite(tpl.id)} className={`rounded p-1 cursor-pointer ${favoriteIds.includes(tpl.id) ? "text-[#c5a059]" : "text-[#586070] hover:text-[#e4e4e7]"}`}>
+                        <button type="button" onClick={() => toggleFavorite(tpl.id)} className={`rounded p-1 cursor-pointer ${favoriteIds.includes(tpl.id) ? "text-[#ffd60a]" : "text-[#71717a] hover:text-[#f5f5f7]"}`}>
                           <Star className={`h-3.5 w-3.5 ${favoriteIds.includes(tpl.id) ? "fill-current" : ""}`} />
                         </button>
                         {tpl.isCustom && (
-                          <button type="button" onClick={() => deleteCustomTemplate(tpl.id)} className="rounded p-1 text-[#757575] hover:text-[#ed1c2b] cursor-pointer">
+                          <button type="button" onClick={() => deleteCustomTemplate(tpl.id)} className="rounded p-1 text-[#71717a] hover:text-[#ff453a] cursor-pointer">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}
@@ -1043,9 +1043,9 @@ export function TemplatesClient() {
                     </div>
                   </div>
                   <div className="flex flex-1 flex-col justify-between p-4">
-                    <p className="text-[12px] leading-relaxed text-[#949eaf]">{tpl.description}</p>
+                    <p className="text-[12px] leading-relaxed text-[#a1a1aa]">{tpl.description}</p>
                     <form action={createProject} className="mt-4 space-y-2 border-t border-[rgba(255,255,255,0.09)] pt-3">
-                      <input name="name" defaultValue={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`} required maxLength={120} className="h-8 w-full rounded-md border border-[#323a4b] bg-[rgba(10,10,14,0.60)] px-2.5 text-[12px] text-white" />
+                      <input name="name" defaultValue={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`} required maxLength={120} className="h-8 w-full rounded-md border border-white/[0.13] bg-[rgba(10,10,14,0.60)] px-2.5 text-[12px] text-white" />
                       <input type="hidden" name="description" value={tpl.description} />
                       <input type="hidden" name="project_type" value={tpl.type} />
                       <input type="hidden" name="resolution" value={tpl.resolution} />
