@@ -14,15 +14,13 @@ import {
   Mic2,
   Palette,
   Plus,
-  Presentation,
   Radio,
   Scissors,
   Search,
   Send,
   Settings,
   Upload,
-  Users,
-  Video
+  Users
 } from "lucide-react";
 
 type CommandItem = {
@@ -47,9 +45,7 @@ const COMMANDS: CommandItem[] = [
   { id: "live", label: "Live Broadcast Studio", section: "Studios", href: "/live", keywords: "live camera vdo ninja rtsp ndi stream switch", icon: Radio },
   { id: "shorts", label: "Shorts Factory", section: "Studios", href: "/shorts", keywords: "shorts reels tiktok 9:16 vertical", icon: Scissors },
   { id: "brand", label: "Brand Library", section: "Production", href: "/brand", keywords: "brand logo watermark palette lower third", icon: Palette },
-  { id: "templates", label: "Design Studio", section: "Production", href: "/templates", keywords: "design templates intros outros presentations elements icons presets", icon: LayoutTemplate },
-  { id: "slides", label: "Slides & Presentations (.PPTX)", section: "Production", href: "/slides", keywords: "slides powerpoint pptx deck presentation pitch keynote", icon: Presentation },
-  { id: "videos", label: "Video Intros & Outros", section: "Production", href: "/videos", keywords: "video intro outro sound audio animation export", icon: Video },
+  { id: "templates", label: "Design Studio (Posters, Slides, Intros & Outros)", section: "Production", href: "/templates/graphics", keywords: "design templates slides powerpoint pptx video intro outro presentations elements icons presets", icon: LayoutTemplate },
   { id: "publishing", label: "Publishing & Delivery", section: "Production", href: "/publishing", keywords: "publish youtube tiktok instagram export", icon: Send },
   { id: "team", label: "Team Workspace", section: "Management", href: "/team", keywords: "team members roles invite", icon: Users },
   { id: "settings", label: "Account & Studio Settings", section: "Management", href: "/settings", keywords: "profile password preferences settings", icon: Settings },

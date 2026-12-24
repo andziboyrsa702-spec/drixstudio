@@ -25,6 +25,7 @@ import {
   parseSlideDeckJson,
   SLIDE_LAYOUT_OPTIONS,
   SLIDE_THEMES,
+  type SlideCoverVariant,
   type SlideDeck,
   type SlideItem,
   type SlideLayoutKind,
@@ -85,34 +86,140 @@ function SlidePreview({
         </div>
       )}
 
-      {/* Slide Content Layouts */}
-      {slide.layout === "title" && (
-        <>
-          <div style={{ background: acc }} className="absolute inset-y-0 left-0 w-[2.1%]" />
-          <div className="absolute inset-x-[8%] top-[21%] bottom-[12%] flex flex-col justify-between">
-            <div>
-              <div style={{ color: acc, fontSize: `${1.3 * s}cqw` }} className="font-mono font-bold uppercase tracking-[0.18em]">
+      {/* Slide Content Layouts — 5 genuinely distinct architectural cover styles! */}
+      {slide.layout === "title" && (() => {
+        const cv: SlideCoverVariant = deck.coverVariant ?? theme.defaultCover;
+        if (cv === "centered-editorial") {
+          return (
+            <div style={{ borderColor: theme.border }} className="absolute inset-[5%] flex flex-col items-center justify-center border text-center px-[8%]">
+              <div style={{ color: acc, fontSize: compact ? "4px" : "1.15cqw" }} className="font-mono font-bold uppercase tracking-[0.26em]">
                 {slide.kicker || deck.category}
               </div>
-              <h2
-                style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.8cqw", lineHeight: 1.06 }}
-                className="mt-[2.5%] font-bold tracking-tight"
-              >
+              <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9.5px" : "5.1cqw", lineHeight: 1.05 }} className="mt-[2.5%] font-bold tracking-tight">
                 {slide.title}
               </h2>
+              <div style={{ background: acc }} className="my-[3%] h-[2px] w-[10%]" />
               {slide.subtitle && (
-                <p style={{ color: mut, fontSize: compact ? "5.5px" : "1.9cqw" }} className="mt-[2.5%] max-w-[78%] leading-snug">
+                <p style={{ color: mut, fontSize: compact ? "5px" : "1.75cqw" }} className="max-w-[78%] leading-snug">
                   {slide.subtitle}
                 </p>
               )}
+              <div style={{ color: mut, fontSize: compact ? "3.5px" : "0.95cqw" }} className="mt-[6%] font-mono uppercase tracking-[0.18em]">
+                {deck.author} · {deck.category}
+              </div>
             </div>
-            <div style={{ borderColor: theme.border, color: mut, fontSize: compact ? "4px" : "1.05cqw" }} className="flex justify-between border-t pt-[2%] font-mono">
-              <span>{deck.author} · {deck.category}</span>
-              <span>{deck.name}</span>
+          );
+        }
+        if (cv === "split-block") {
+          return (
+            <>
+              <div style={{ background: acc }} className="absolute inset-y-0 right-0 flex w-[38%] items-center justify-center">
+                <span style={{ fontFamily: theme.headingFont, fontSize: compact ? "16px" : "10cqw", color: "rgba(255,255,255,0.28)" }} className="font-bold tracking-tighter">
+                  2027
+                </span>
+              </div>
+              <div className="absolute inset-y-[16%] left-[6%] right-[43%] flex flex-col justify-between">
+                <div>
+                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.15cqw" }} className="font-mono font-bold uppercase tracking-[0.2em]">
+                    {slide.kicker || deck.category}
+                  </div>
+                  <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.3cqw", lineHeight: 1.05 }} className="mt-[3%] font-bold">
+                    {slide.title}
+                  </h2>
+                  {slide.subtitle && (
+                    <p style={{ color: mut, fontSize: compact ? "4.8px" : "1.6cqw" }} className="mt-[3.5%] leading-snug">
+                      {slide.subtitle}
+                    </p>
+                  )}
+                </div>
+                <div style={{ color: mut, fontSize: compact ? "3.5px" : "1cqw" }} className="font-mono font-semibold">
+                  {deck.author} · {deck.category}
+                </div>
+              </div>
+            </>
+          );
+        }
+        if (cv === "oversized-index") {
+          return (
+            <>
+              <div style={{ fontFamily: theme.headingFont, color: fg, opacity: 0.07, fontSize: compact ? "26px" : "19cqw" }} className="pointer-events-none absolute -top-[4%] right-[4%] font-bold leading-none">
+                01
+              </div>
+              <div className="absolute inset-x-[6%] top-[12%] bottom-[12%] flex flex-col justify-between">
+                <div>
+                  <div style={{ background: acc }} className="h-[0.45cqw] w-[9cqw]" />
+                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.15cqw" }} className="mt-[2.5%] font-mono font-bold uppercase tracking-[0.22em]">
+                    {slide.kicker || deck.category}
+                  </div>
+                </div>
+                <div>
+                  <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "10px" : "5.4cqw", lineHeight: 1.02 }} className="font-bold tracking-tight">
+                    {slide.title}
+                  </h2>
+                  <div style={{ borderColor: theme.border }} className="mt-[3.5%] flex items-end justify-between border-t pt-[2.5%]">
+                    <p style={{ color: mut, fontSize: compact ? "4.8px" : "1.65cqw" }} className="max-w-[66%] leading-snug">
+                      {slide.subtitle}
+                    </p>
+                    <span style={{ color: fg, fontSize: compact ? "3.5px" : "1cqw" }} className="font-mono font-bold uppercase shrink-0">
+                      {deck.author}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </>
+          );
+        }
+        if (cv === "bold-poster") {
+          return (
+            <>
+              <div style={{ background: acc }} className="absolute inset-x-0 top-0 h-[3%]" />
+              <div className="absolute inset-x-[6%] top-[14%] bottom-[11%] flex flex-col justify-between">
+                <div style={{ color: acc, fontSize: compact ? "4px" : "1.2cqw" }} className="font-mono font-bold uppercase tracking-[0.24em]">
+                  {slide.kicker || deck.category}
+                </div>
+                <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "10px" : "5.5cqw", lineHeight: 0.96 }} className="font-extrabold uppercase tracking-tight">
+                  {slide.title}
+                </h2>
+                <div style={{ borderTopColor: acc }} className="flex items-center justify-between border-t-2 pt-[2.5%]">
+                  <p style={{ color: mut, fontSize: compact ? "4.8px" : "1.65cqw" }} className="max-w-[70%] truncate">
+                    {slide.subtitle}
+                  </p>
+                  <span style={{ color: acc, fontSize: compact ? "3.5px" : "1.05cqw" }} className="font-mono font-bold uppercase shrink-0">
+                    {deck.author}
+                  </span>
+                </div>
+              </div>
+            </>
+          );
+        }
+        return (
+          <>
+            <div style={{ background: acc }} className="absolute inset-y-0 left-0 w-[2.1%]" />
+            <div className="absolute inset-x-[8%] top-[21%] bottom-[12%] flex flex-col justify-between">
+              <div>
+                <div style={{ color: acc, fontSize: `${1.3 * s}cqw` }} className="font-mono font-bold uppercase tracking-[0.18em]">
+                  {slide.kicker || deck.category}
+                </div>
+                <h2
+                  style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.8cqw", lineHeight: 1.06 }}
+                  className="mt-[2.5%] font-bold tracking-tight"
+                >
+                  {slide.title}
+                </h2>
+                {slide.subtitle && (
+                  <p style={{ color: mut, fontSize: compact ? "5.5px" : "1.9cqw" }} className="mt-[2.5%] max-w-[78%] leading-snug">
+                    {slide.subtitle}
+                  </p>
+                )}
+              </div>
+              <div style={{ borderColor: theme.border, color: mut, fontSize: compact ? "4px" : "1.05cqw" }} className="flex justify-between border-t pt-[2%] font-mono">
+                <span>{deck.author} · {deck.category}</span>
+                <span>{deck.name}</span>
+              </div>
             </div>
-          </div>
-        </>
-      )}
+          </>
+        );
+      })()}
 
       {isSection && (
         <div className="absolute inset-x-[6%] top-[18%] bottom-[16%] flex flex-col justify-center">
@@ -687,6 +794,22 @@ export function SlidesStudioClient() {
           <label className="block space-y-1 text-[10px] text-[#98a3b3]">
             Speaker Notes (exported to .pptx)
             <textarea value={activeSlide.notes ?? ""} onChange={e => updateSlide({ notes: e.target.value })} rows={2} className="w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] p-2 text-[11px] text-white" />
+          </label>
+
+          {/* Cover Architecture Picker (5 Distinct Styles) */}
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Cover Layout Style (5 Architectures)
+            <select
+              value={deck.coverVariant ?? theme.defaultCover}
+              onChange={e => setDeck(curr => ({ ...curr, coverVariant: e.target.value as SlideCoverVariant }))}
+              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+            >
+              <option value="oversized-index">Oversized Swiss Index (01)</option>
+              <option value="split-block">Color-Block Split (62/38)</option>
+              <option value="centered-editorial">Centered Gallery Frame</option>
+              <option value="bold-poster">Bold Display Poster</option>
+              <option value="left-rail">Executive Left Accent Rail</option>
+            </select>
           </label>
 
           {/* 12 Editorial Themes */}

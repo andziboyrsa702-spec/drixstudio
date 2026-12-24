@@ -73,6 +73,8 @@ import { removeImageBackgroundToPng } from "@/lib/background-removal";
 import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode } from "@/components/live-graphic-canvas";
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
+import { SlidesStudioClient } from "@/components/slides-studio-client";
+import { VideoSequencesStudio } from "@/components/video-sequences-studio";
 
 export type CloudBrandKit = {
   id: string;
@@ -383,6 +385,7 @@ export function GraphicsTemplateDesigner({
   cloudBrandKits?: CloudBrandKit[];
   cloudLogos?: CloudBrandLogo[];
 }) {
+  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos">("graphics");
   const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
   const [saved, setSaved] = useState<LiveGraphicTemplate[]>([]);
   const [localKits, setLocalKits] = useState<CloudBrandKit[]>([]);
@@ -489,6 +492,10 @@ export function GraphicsTemplateDesigner({
         localStorage.removeItem("drix_graphic_template_handoff_v1");
       } else if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
+        const modeParam = params.get("mode");
+        if (modeParam === "slides" || modeParam === "videos") {
+          setDesignMode(modeParam);
+        }
         const tplId = params.get("template");
         if (tplId) {
           const found = LIVE_GRAPHIC_CATALOG.find(item => item.id === tplId);
@@ -1419,6 +1426,41 @@ export function GraphicsTemplateDesigner({
 
   return (
     <div className="w-full space-y-2.5">
+      {/* Unified DRIX Design Workspace Mode Switcher (Everything lives under Design!) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          {(
+            [
+              ["graphics", "Posters & Graphics (316)"],
+              ["slides", "Presentations · .PPTX (50)"],
+              ["videos", "Video Intros & Outros (30)"]
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setDesignMode(mode)}
+              className={`rounded-md px-3.5 py-1.5 text-[12px] font-semibold transition cursor-pointer ${
+                designMode === mode
+                  ? "bg-[#c91522] text-white"
+                  : "text-[#9ca3af] hover:bg-[#1a1a1e] hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="hidden pr-2 font-mono text-[10px] text-[#737373] sm:inline">
+          Unified Design Suite · Posters · Slides · Video Audio
+        </span>
+      </div>
+
+      {designMode === "slides" ? (
+        <SlidesStudioClient />
+      ) : designMode === "videos" ? (
+        <VideoSequencesStudio />
+      ) : (
+      <>
       {/* Studio Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-3">
@@ -1467,18 +1509,6 @@ export function GraphicsTemplateDesigner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/slides"
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#16181f] px-2.5 text-[11.5px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b] hover:text-white"
-          >
-            Slides (.PPTX)
-          </Link>
-          <Link
-            href="/videos"
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#16181f] px-2.5 text-[11.5px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b] hover:text-white"
-          >
-            Intros &amp; Outros (30)
-          </Link>
           <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#232935]">
             <FileUp className="h-3.5 w-3.5" /> Import
             <input
@@ -3425,6 +3455,8 @@ export function GraphicsTemplateDesigner({
         </aside>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -1,4 +1,12 @@
-import type { SlideDeck, SlideItem, SlideThemeId } from "./slides-engine";
+import type { SlideCoverVariant, SlideDeck, SlideItem, SlideThemeId } from "./slides-engine";
+
+const COVER_ROTATION: SlideCoverVariant[] = [
+  "oversized-index",
+  "split-block",
+  "centered-editorial",
+  "bold-poster",
+  "left-rail"
+];
 
 /**
  * 50 Complete, Distinct Multi-Slide Presentation Decks (6 tailored slides per deck = 300 real slides!).
@@ -83,8 +91,9 @@ const SEEDS: readonly DeckSeed[] = [
   ["deck-tourism-camp", "Destination Tourism Campaign", "Travel", "editorial-cobalt", "Tourism Board", "Target markets, film assets, airline links & KPIs.", ["Destination Appeal", "Target Travelers", "Campaign Assets", "Booking Goals"], [["1.4M", "Target Visits"], ["+18%", "Avg Stay"], ["6", "Source Markets"], ["24", "Film Deliverables"]], ["Stock brochure photos", "Single peak season", "Fragmented booking links"], ["Real local documentaries", "Shoulder-season offers", "Direct partner portal"], "Show travelers the honest rhythm of a place, not a cliché.", "press@tourism.org"]
 ];
 
-function buildDeck(seed: DeckSeed): SlideDeck {
+function buildDeck(seed: DeckSeed, deckIdx: number): SlideDeck {
   const [id, name, category, themeId, author, tagline, agenda, kpis, left, right, quote, contact] = seed;
+  const coverVariant = COVER_ROTATION[deckIdx % COVER_ROTATION.length];
   const slides: SlideItem[] = [
     {
       id: `${id}-s1`,
@@ -147,10 +156,11 @@ function buildDeck(seed: DeckSeed): SlideDeck {
     name,
     category,
     themeId,
+    coverVariant,
     author,
     updatedAt: "2026-12-24",
     slides
   };
 }
 
-export const PRESENTATION_DECKS_50: SlideDeck[] = SEEDS.map(buildDeck);
+export const PRESENTATION_DECKS_50: SlideDeck[] = SEEDS.map((s, idx) => buildDeck(s, idx));

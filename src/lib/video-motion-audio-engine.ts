@@ -112,6 +112,16 @@ export function drawVideoSequenceFrame(
   ctx.save();
   ctx.fillStyle = item.background;
   ctx.fillRect(0, 0, W, H);
+  // Subtle editorial architectural tonal depth + precision top micro-grid (zero neon blobs!)
+  ctx.strokeStyle = hexAlpha(item.foreground, 0.032);
+  ctx.lineWidth = 1;
+  const gStep = Math.max(80, Math.round(W / 12));
+  for (let gx = gStep; gx < W; gx += gStep) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, H);
+    ctx.stroke();
+  }
   ctx.textBaseline = "middle";
   ctx.globalAlpha = fadeOut;
 
@@ -404,29 +414,39 @@ export function drawVideoSequenceFrame(
     }
 
     case "credits-roll": {
-      // Smooth cinema vertical end credits roll ending on crisp wordmark
+      // Two-column cinema end credits roll (LEFT = mono role, RIGHT = serif name)
       const lines = item.creditsLines?.length
         ? item.creditsLines
-        : ["DIRECTED BY", "DRIX STUDIO", "EDIT & COLOR", "POST PRODUCTION LAB", "SOUND & MIX", "STUDIO A", "THANK YOU FOR WATCHING"];
-      ctx.textAlign = "center";
-      const totalTravel = H + lines.length * 76;
-      const startY = H * 0.82 - p * totalTravel * 0.82;
-      lines.forEach((line, idx) => {
-        const y = startY + idx * 72;
+        : ["Directed By", "DRIX Studio", "Edit & Color", "Post Production Lab", "Sound & Mix", "Studio A"];
+      const pairs: Array<[string, string]> = [];
+      for (let i = 0; i < lines.length; i += 2) {
+        pairs.push([lines[i] || "", lines[i + 1] || ""]);
+      }
+      const totalTravel = H + pairs.length * 96;
+      const startY = H * 0.84 - p * totalTravel * 0.82;
+      pairs.forEach(([role, name], idx) => {
+        const y = startY + idx * 88;
         if (y < -40 || y > H + 40) return;
-        const isRole = idx % 2 === 0;
-        ctx.fillStyle = isRole ? item.accent : item.foreground;
-        ctx.font = isRole ? `700 18px ${mono}` : `700 36px ${f}`;
-        ctx.fillText(isRole ? line.toUpperCase() : line, W / 2, y);
+        ctx.textAlign = "right";
+        ctx.fillStyle = item.accent;
+        ctx.font = `700 ${Math.round(H * 0.026)}px ${mono}`;
+        ctx.fillText(role.toUpperCase(), W / 2 - 28, y);
+        ctx.textAlign = "left";
+        ctx.fillStyle = item.foreground;
+        ctx.font = `700 ${Math.round(H * 0.052)}px ${f}`;
+        ctx.fillText(name, W / 2 + 28, y);
       });
-      // Final brand hold near end
+      ctx.textAlign = "center";
       if (p > 0.72) {
         const hold = easeOutCubic((p - 0.72) / 0.18);
         ctx.globalAlpha = fadeOut * hold;
         ctx.fillStyle = item.background;
         ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = hexAlpha(item.accent, 0.55);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(W * 0.12, H * 0.16, W * 0.76, H * 0.68);
         ctx.fillStyle = item.foreground;
-        ctx.font = `800 ${Math.round(H * 0.085)}px ${f}`;
+        ctx.font = `800 ${Math.round(H * 0.088)}px ${f}`;
         ctx.fillText(item.title, W / 2, H * 0.46);
         ctx.fillStyle = item.accent;
         ctx.font = `700 18px ${mono}`;
@@ -434,6 +454,20 @@ export function drawVideoSequenceFrame(
       }
       break;
     }
+  }
+
+  // Crisp cinema edition frame stamp bottom-right on all non-outro frames
+  if (item.choreography !== "credits-roll" && item.choreography !== "end-screen-dual") {
+    ctx.globalAlpha = fadeOut * 0.55;
+    ctx.textAlign = "right";
+    ctx.fillStyle = item.muted;
+    ctx.font = `600 ${Math.max(10, Math.round(H * 0.019))}px ${mono}`;
+    const sec = Math.floor(tSec);
+    const frm = Math.floor((tSec % 1) * 24);
+    ctx.fillText(`TC 00:00:0${sec}:${String(frm).padStart(2, "0")}  ·  ${item.brand.toUpperCase()}`, W - W * 0.045, H * 0.94);
+    ctx.textAlign = "left";
+    ctx.fillStyle = item.accent;
+    ctx.fillRect(W * 0.045, H * 0.935, W * 0.12 * p, 2);
   }
 
   ctx.restore();

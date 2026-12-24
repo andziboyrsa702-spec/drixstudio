@@ -11,6 +11,13 @@ test("presentation catalog ships 50 unique multi-slide decks across 12 themes", 
   assert.equal(ids.size, 50, "Every deck must have a unique id");
   const themes = new Set(PRESENTATION_DECKS_50.map(d => d.themeId));
   assert.equal(themes.size, SLIDE_THEMES.length, "All 12 presentation themes must be used");
+  const coverVariants = new Set(PRESENTATION_DECKS_50.map(d => d.coverVariant));
+  assert.equal(coverVariants.size, 5, "All 5 distinct cover architectures must be used across the 50 decks");
+  assert.equal(
+    SLIDE_THEMES.filter(t => t.headingFont === "Arial").length,
+    0,
+    "Every presentation theme must pair a distinct editorial display font"
+  );
 
   let totalSlides = 0;
   for (const deck of PRESENTATION_DECKS_50) {
