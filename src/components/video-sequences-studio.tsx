@@ -14,6 +14,7 @@ import {
 } from "@/lib/video-motion-audio-engine";
 import { VIDEO_CATALOG_30 } from "@/lib/video-catalog-30";
 import { STUDIO_TEMPLATE_PHOTOS } from "@/lib/live-graphic-template";
+import { DeezerMusicPicker, type DeezerTrack } from "@/components/deezer-music-picker";
 
 export function MiniVideoThumb({ item }: { item: VideoTemplateItem }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -42,7 +43,10 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
   const [soundOn, setSoundOn] = useState(true);
   const [audioVol, setAudioVol] = useState(0.88);
   const [customAudioName, setCustomAudioName] = useState<string>("");
+  const [activeDeezerId, setActiveDeezerId] = useState<string | undefined>(undefined);
   const customAudioBufRef = useRef<AudioBuffer | null>(null);
+  const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const playTokenRef = useRef<number>(0);
   const [tSec, setTSec] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [status, setStatus] = useState("Select any 10–20s broadcast sequence — plays real studio SA & creator music MP3s, or upload your own commentary/track.");
@@ -70,35 +74,98 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
     });
   }, [kindFilter, search]);
 
-  const stopAudio = useCallback(() => {
-    try {
-      void audioCtxRef.current?.close();
-    } catch {
-      // ignore
+  const getSharedAudioCtx = useCallback(() => {
+    if (typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+      audioCtxRef.current = new AudioCtx();
     }
-    audioCtxRef.current = null;
+    return audioCtxRef.current;
+  }, []);
+
+  const stopAudio = useCallback(() => {
+    playTokenRef.current += 1;
+    try {
+      activeSourceRef.current?.stop();
+      activeSourceRef.current?.disconnect();
+    } catch {
+      // already stopped
+    }
+    activeSourceRef.current = null;
   }, []);
 
   const triggerSound = useCallback(
     async (item: VideoTemplateItem) => {
       stopAudio();
       if (!soundOn || item.soundtrack === "none" || typeof window === "undefined") return;
+      const myToken = playTokenRef.current;
       try {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        audioCtxRef.current = ctx;
+        const ctx = getSharedAudioCtx();
+        if (!ctx) return;
         if (ctx.state === "suspended") await ctx.resume();
-        const ok = await playVideoSoundtrack(ctx, item.soundtrack, item.durationSec, undefined, customAudioBufRef.current, audioVol);
-        if (!ok && item.soundtrack === "custom-upload") {
-          setStatus("Upload an MP3, WAV or M4A file first to play custom audio or commentary.");
+        const ok = await playVideoSoundtrack(
+          ctx,
+          item.soundtrack,
+          item.durationSec,
+          undefined,
+          customAudioBufRef.current,
+          audioVol,
+          src => {
+            if (playTokenRef.current !== myToken) {
+              try { src.stop(); } catch {}
+              return;
+            }
+            activeSourceRef.current = src;
+          }
+        );
+        if (playTokenRef.current !== myToken) return;
+        if (!ok) {
+          if (item.soundtrack === "custom-upload") {
+            setStatus("Pick a live Deezer track or upload an MP3/WAV/M4A file first.");
+          } else {
+            setStatus(`Could not load audio track "${item.soundtrack}". Click Preview w/ Sound to retry or pick a Deezer track.`);
+          }
+        } else {
+          const trackLabel = item.soundtrack === "custom-upload"
+            ? customAudioName || "Custom Audio"
+            : VIDEO_SOUNDTRACKS.find(s => s.id === item.soundtrack)?.label || item.soundtrack;
+          setStatus(`♪ Playing "${item.name}" · Audio: ${trackLabel}`);
         }
       } catch {
-        // ignore audio policy block
+        setStatus("Audio playback paused by browser — click Preview w/ Sound to unlock audio.");
       }
     },
-    [soundOn, stopAudio, audioVol]
+    [soundOn, stopAudio, audioVol, getSharedAudioCtx, customAudioName]
   );
+
+  async function handleSelectDeezerTrack(track: DeezerTrack) {
+    try {
+      setStatus(`Loading real preview: "${track.title}" by ${track.artist}…`);
+      const res = await fetch(`/api/music/deezer/stream?url=${encodeURIComponent(track.previewUrl)}`);
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setStatus(err.error || "Could not load that Deezer preview.");
+        return;
+      }
+      const bytes = await res.arrayBuffer();
+      const ctx = getSharedAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === "suspended") await ctx.resume();
+      const decoded = await ctx.decodeAudioData(bytes.slice(0));
+      customAudioBufRef.current = decoded;
+      setActiveDeezerId(track.id);
+      setCustomAudioName(`${track.title} — ${track.artist} (Deezer)`);
+      const next: VideoTemplateItem = { ...selected, soundtrack: "custom-upload" };
+      setSelected(next);
+      setTSec(0);
+      startWallRef.current = performance.now();
+      setPlaying(true);
+      await triggerSound(next);
+    } catch {
+      setStatus("Could not decode that Deezer preview. Please try another track.");
+    }
+  }
 
   async function handleCustomAudioUpload(file?: File) {
     if (!file) return;
@@ -122,7 +189,14 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
     }
   }
 
-  useEffect(() => () => stopAudio(), [stopAudio]);
+  useEffect(
+    () => () => {
+      stopAudio();
+      void audioCtxRef.current?.close().catch(() => {});
+      audioCtxRef.current = null;
+    },
+    [stopAudio]
+  );
 
   // Real-time 60fps canvas animation loop
   useEffect(() => {
@@ -404,6 +478,8 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
               }}
             />
           </label>
+
+          <DeezerMusicPicker activeTrackId={activeDeezerId} onSelectTrack={handleSelectDeezerTrack} />
 
           <label className="block space-y-1 text-[10px] text-[#98a3b3]">
             Audio Volume · {Math.round(audioVol * 100)}%

@@ -865,7 +865,8 @@ export async function playVideoSoundtrack(
   durationSec: number,
   target?: AudioNode,
   customBuffer?: AudioBuffer | null,
-  volume = 0.88
+  volume = 0.88,
+  onStart?: (src: AudioBufferSourceNode) => void
 ): Promise<boolean> {
   if (soundtrack === "none") return false;
   const dur = Math.max(2, durationSec);
@@ -890,6 +891,7 @@ export async function playVideoSoundtrack(
   gain.gain.setValueAtTime(vol, t0 + Math.max(0.25, dur - 1.6));
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.05);
   src.connect(comp); comp.connect(gain); gain.connect(target ?? ctx.destination);
+  onStart?.(src);
   src.start(t0); src.stop(t0 + dur + 0.08);
   return true;
 }
