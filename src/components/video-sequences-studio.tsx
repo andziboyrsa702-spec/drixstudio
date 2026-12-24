@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, Pause, Play, RotateCcw, Search, Volume2, VolumeX } from "lucide-react";
+import { Download, Music, Pause, Play, RotateCcw, Search, Upload, Volume2, VolumeX } from "lucide-react";
 import {
   drawVideoSequenceFrame,
-  scheduleVideoSoundtrack,
+  playVideoSoundtrack,
   subscribeVideoImages,
   VIDEO_CHOREOGRAPHIES,
   VIDEO_SOUNDTRACKS,
@@ -23,7 +23,7 @@ export function MiniVideoThumb({ item }: { item: VideoTemplateItem }) {
       if (!c) return;
       const ctx = c.getContext("2d");
       if (!ctx) return;
-      drawVideoSequenceFrame(ctx, item, c.width, c.height, Math.max(3.2, item.durationSec * 0.36));
+      drawVideoSequenceFrame(ctx, item, c.width, c.height, Math.max(4.5, item.durationSec * 0.68));
     };
     paint();
     return subscribeVideoImages(paint);
@@ -40,9 +40,12 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
+  const [audioVol, setAudioVol] = useState(0.88);
+  const [customAudioName, setCustomAudioName] = useState<string>("");
+  const customAudioBufRef = useRef<AudioBuffer | null>(null);
   const [tSec, setTSec] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const [status, setStatus] = useState("Select any 10–20s intro or outro, press Preview with Sound, swap photo plate, or Export Video with stereo audio.");
+  const [status, setStatus] = useState("Select any 10–20s broadcast sequence — plays real studio SA & creator music MP3s, or upload your own commentary/track.");
 
   useEffect(() => {
     if (!initialVideoId) return;
@@ -77,7 +80,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
   }, []);
 
   const triggerSound = useCallback(
-    (item: VideoTemplateItem) => {
+    async (item: VideoTemplateItem) => {
       stopAudio();
       if (!soundOn || item.soundtrack === "none" || typeof window === "undefined") return;
       try {
@@ -85,14 +88,39 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
         audioCtxRef.current = ctx;
-        if (ctx.state === "suspended") void ctx.resume();
-        scheduleVideoSoundtrack(ctx, item.soundtrack, item.durationSec);
+        if (ctx.state === "suspended") await ctx.resume();
+        const ok = await playVideoSoundtrack(ctx, item.soundtrack, item.durationSec, undefined, customAudioBufRef.current, audioVol);
+        if (!ok && item.soundtrack === "custom-upload") {
+          setStatus("Upload an MP3, WAV or M4A file first to play custom audio or commentary.");
+        }
       } catch {
         // ignore audio policy block
       }
     },
-    [soundOn, stopAudio]
+    [soundOn, stopAudio, audioVol]
   );
+
+  async function handleCustomAudioUpload(file?: File) {
+    if (!file) return;
+    if (file.size > 25_000_000) {
+      setStatus("Audio file must be under 25 MB.");
+      return;
+    }
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const tmp = new AudioCtx();
+      const buf = await tmp.decodeAudioData(await file.arrayBuffer());
+      await tmp.close().catch(() => {});
+      customAudioBufRef.current = buf;
+      setCustomAudioName(file.name);
+      const next: VideoTemplateItem = { ...selected, soundtrack: "custom-upload" };
+      setSelected(next);
+      setStatus(`Loaded custom audio: "${file.name}" (${buf.duration.toFixed(1)}s). Press Preview or Export Video!`);
+      void triggerSound(next);
+    } catch {
+      setStatus("Could not decode that audio file. Use MP3, WAV, OGG or M4A.");
+    }
+  }
 
   useEffect(() => () => stopAudio(), [stopAudio]);
 
@@ -153,9 +181,10 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
       try {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
         const dest = audioCtx.createMediaStreamDestination();
         dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
-        scheduleVideoSoundtrack(audioCtx, selected.soundtrack, selected.durationSec, dest);
+        await playVideoSoundtrack(audioCtx, selected.soundtrack, selected.durationSec, dest, customAudioBufRef.current, audioVol);
       } catch {
         audioCtx = null;
       }
@@ -210,7 +239,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
         <div>
           <div className="text-[13.5px] font-semibold text-white">Video Intros &amp; Outros Studio</div>
-          <p className="text-[11px] text-[#8a8a8a]">30 sequences (10–20s each) · Real motion plates · 10 choreographies · 8 everyday YouTube soundtracks</p>
+          <p className="text-[11px] text-[#8a8a8a]">30 multi-scene packages (10–20s) · Real SA &amp; studio MP3 music · Custom commentary/audio upload</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -269,7 +298,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
                   setTSec(0);
                   startWallRef.current = performance.now();
                   setPlaying(true);
-                  triggerSound(v);
+                  void triggerSound(v);
                   setStatus(`Loaded ${v.kind.toUpperCase()}: "${v.name}" (${v.choreography} · ${v.soundtrack}).`);
                 }}
                 className={`w-full overflow-hidden rounded-md border text-left transition cursor-pointer ${selected.id === v.id ? "border-[#ed1c2b] bg-[#1a1113]" : "border-[#26262a] bg-[#141417] hover:border-[#484850]"}`}
@@ -348,15 +377,54 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
           </label>
 
           <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-            Audio Soundtrack (Stereo Web Audio)
+            Real Studio Soundtrack (MP3 · CC BY 4.0)
             <select
               value={selected.soundtrack}
-              onChange={e => setSelected(curr => ({ ...curr, soundtrack: e.target.value as VideoSoundtrackId }))}
+              onChange={e => {
+                const next = { ...selected, soundtrack: e.target.value as VideoSoundtrackId };
+                setSelected(next);
+                void triggerSound(next);
+              }}
               className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
             >
               {VIDEO_SOUNDTRACKS.map(s => <option key={s.id} value={s.id}>{s.label} — {s.desc}</option>)}
             </select>
           </label>
+
+          <label className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3a3a42] bg-[#141418] text-[11px] font-medium text-[#e4e4e7] hover:border-[#ed1c2b]">
+            <Upload className="h-3.5 w-3.5" />
+            {customAudioName ? `Replace: ${customAudioName.slice(0, 18)}` : "Upload SA Music / Commentary (.mp3)"}
+            <input
+              type="file"
+              accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,audio/*"
+              className="hidden"
+              onChange={e => {
+                void handleCustomAudioUpload(e.target.files?.[0]);
+                e.currentTarget.value = "";
+              }}
+            />
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Audio Volume · {Math.round(audioVol * 100)}%
+            <input type="range" min={0.1} max={1} step={0.05} value={audioVol} onChange={e => setAudioVol(Number(e.target.value))} className="w-full accent-[#ed1c2b]" />
+          </label>
+
+          {selected.choreography === "split-curtain" && (
+            <div className="space-y-2 rounded border border-[#26262b] bg-[#131317] p-2.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#d4d4d8]">
+                <Music className="h-3 w-3 text-[#1f6f43]" /> Football Broadcast Overlays
+              </div>
+              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                Scoreboard Bar
+                <input value={selected.scoreboard ?? ""} onChange={e => setSelected(curr => ({ ...curr, scoreboard: e.target.value }))} className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white" />
+              </label>
+              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+                Commentator Lower Third
+                <input value={selected.commentatorLine ?? ""} onChange={e => setSelected(curr => ({ ...curr, commentatorLine: e.target.value }))} className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white" />
+              </label>
+            </div>
+          )}
 
           <label className="block space-y-1 text-[10px] text-[#98a3b3]">
             Background Photo Plate
@@ -415,11 +483,14 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
 
           <button
             type="button"
-            onClick={() => triggerSound(selected)}
+            onClick={() => void triggerSound(selected)}
             className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#343438] bg-[#18181b] text-[11px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
           >
             <Volume2 className="h-3.5 w-3.5" /> Test Soundtrack Audio
           </button>
+          <p className="text-[9.5px] leading-relaxed text-[#73737c]">
+            Bundled studio music: CC BY 4.0 (Kevin MacLeod · incompetech.com). Attribution saved in <code className="font-mono">/audio/tracks/CREDITS.json</code>.
+          </p>
         </aside>
       </div>
     </div>

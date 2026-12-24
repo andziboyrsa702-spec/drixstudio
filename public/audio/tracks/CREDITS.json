@@ -1,0 +1,122 @@
+[
+  {
+    "id": "sa-anglo-zulu",
+    "file": "/audio/tracks/sa-anglo-zulu.mp3",
+    "title": "AngloZulu (SA Heritage & Stadium)",
+    "artist": "Kevin MacLeod",
+    "genre": "South African Percussion, Choir & Brass",
+    "mood": "SA / Football Stadium",
+    "bpm": 118,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "sa-kumasi-groove",
+    "file": "/audio/tracks/sa-kumasi-groove.mp3",
+    "title": "Kumasi Groove (African Drums & Marimba)",
+    "artist": "Kevin MacLeod",
+    "genre": "African Percussion Ensemble & Marimba",
+    "mood": "SA / Afro Groove",
+    "bpm": 108,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "afro-house-paradise",
+    "file": "/audio/tracks/afro-house-paradise.mp3",
+    "title": "Paradise Found (Afro / Tropical House)",
+    "artist": "Kevin MacLeod",
+    "genre": "Tropical / Afro-House Drums & Steel Synth",
+    "mood": "SA House / Creator Vlog",
+    "bpm": 116,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "marimba-whimsy",
+    "file": "/audio/tracks/marimba-whimsy.mp3",
+    "title": "Whimsy Groove (African Marimba & Tumba)",
+    "artist": "Kevin MacLeod",
+    "genre": "Conga, Bells & Marimba Ensemble",
+    "mood": "Travel / Lifestyle / Kids",
+    "bpm": 112,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "news-broadcast-real",
+    "file": "/audio/tracks/news-theme.mp3",
+    "title": "Broadcast Newsroom Orchestra",
+    "artist": "Kevin MacLeod",
+    "genre": "Orchestral Horns & Broadcast Pulse",
+    "mood": "News & Live Desk",
+    "bpm": 124,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "jazz-bossa-real",
+    "file": "/audio/tracks/bossa-antigua.mp3",
+    "title": "Bossa Antigua (Live Jazz Guitar)",
+    "artist": "Kevin MacLeod",
+    "genre": "Recorded Guitar, Upright Bass & Drums",
+    "mood": "Podcast & Lounge",
+    "bpm": 96,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "vlog-inspired-real",
+    "file": "/audio/tracks/inspired.mp3",
+    "title": "Inspired (YouTube Vlog Guitar)",
+    "artist": "Kevin MacLeod",
+    "genre": "Upbeat Acoustic/Electric Guitar & Beat",
+    "mood": "Everyday YouTube Intro",
+    "bpm": 120,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "funk-c-funk-real",
+    "file": "/audio/tracks/c-funk.mp3",
+    "title": "C-Funk (Live Bongos & Brass)",
+    "artist": "Kevin MacLeod",
+    "genre": "70s Funk Guitar, Bongos & Horn Section",
+    "mood": "Sports / Hype / Football",
+    "bpm": 110,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "house-brain-dance-real",
+    "file": "/audio/tracks/brain-dance.mp3",
+    "title": "Brain Dance (124 BPM Deep House)",
+    "artist": "Kevin MacLeod",
+    "genre": "Driving Club & Tech House",
+    "mood": "DJ Mix / Tech / Fashion",
+    "bpm": 124,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  },
+  {
+    "id": "chill-outro-real",
+    "file": "/audio/tracks/groove-grove.mp3",
+    "title": "Groove Grove (Chill End-Screen)",
+    "artist": "Kevin MacLeod",
+    "genre": "Warm Downtempo Groove & Woodblock",
+    "mood": "YouTube 20s Outro",
+    "bpm": 88,
+    "durationSec": 22,
+    "license": "Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "source": "https://incompetech.com/music/royalty-free/"
+  }
+]

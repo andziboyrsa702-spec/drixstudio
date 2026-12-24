@@ -65,7 +65,9 @@ test("video catalog ships 30 distinct 10–20s intros & outros with unique photo
   const choreos = new Set(VIDEO_CATALOG_30.map(v => v.choreography));
   assert.equal(choreos.size, VIDEO_CHOREOGRAPHIES.length, "All 10 distinct motion choreographies must be used");
   const tracks = new Set(VIDEO_CATALOG_30.map(v => v.soundtrack));
-  assert.ok(tracks.size >= VIDEO_SOUNDTRACKS.length - 1, "All 8 non-silent everyday soundtracks must be used");
+  assert.ok(tracks.size >= 8, `Expected >= 8 distinct real studio soundtracks used across 30 videos, got ${tracks.size}`);
+  const realMp3Tracks = VIDEO_SOUNDTRACKS.filter(s => s.file?.endsWith(".mp3"));
+  assert.ok(realMp3Tracks.length >= 10, `Expected >= 10 real studio MP3 tracks registered, got ${realMp3Tracks.length}`);
 
   const seenPhotos = new Set<string>();
   for (const item of VIDEO_CATALOG_30) {

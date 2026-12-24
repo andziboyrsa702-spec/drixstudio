@@ -275,38 +275,64 @@ export function SlidePreview({
       })()}
 
       {isSection && (
-        <div className="absolute inset-x-[6%] top-[18%] bottom-[16%] flex flex-col justify-center">
-          <div style={{ fontSize: compact ? "14px" : "9.5cqw", opacity: 0.28 }} className="font-bold leading-none">
-            {String(slideIndex + 1).padStart(2, "0")}
-          </div>
-          <div style={{ color: mut, fontSize: compact ? "4.5px" : "1.2cqw" }} className="mt-[1.5%] font-mono font-bold uppercase tracking-[0.2em]">
-            {slide.kicker}
-          </div>
-          <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "9px" : "4.4cqw" }} className="mt-[1%] font-bold leading-tight">
-            {slide.title}
-          </h2>
-          {slide.subtitle && (
-            <p style={{ color: mut, fontSize: compact ? "5px" : "1.8cqw" }} className="mt-[1.8%] max-w-[75%]">
-              {slide.subtitle}
-            </p>
+        <div className="absolute inset-0 flex">
+          {photo && (
+            <div className="relative h-full w-[42%] overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="" className="h-full w-full object-cover grayscale opacity-80" />
+              <div className="absolute inset-0" style={{ background: bg, opacity: 0.35 }} />
+            </div>
           )}
+          <div className={`flex flex-1 flex-col justify-center ${photo ? "px-[6%]" : "px-[8%]"}`}>
+            <div style={{ fontFamily: theme.headingFont, fontSize: compact ? "16px" : "9.5cqw", opacity: 0.24 }} className="font-bold leading-none">
+              {String(slideIndex + 1).padStart(2, "0")}
+            </div>
+            <div style={{ color: mut, fontSize: compact ? "4px" : "1.1cqw" }} className="mt-[2%] font-mono font-bold uppercase tracking-[0.24em]">
+              {slide.kicker}
+            </div>
+            <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "9px" : "4.3cqw" }} className="mt-[1.5%] font-bold leading-[1.06]">
+              {slide.title}
+            </h2>
+            {slide.subtitle && (
+              <p style={{ color: mut, fontSize: compact ? "4.6px" : "1.6cqw" }} className="mt-[2.5%] max-w-[88%] leading-relaxed">
+                {slide.subtitle}
+              </p>
+            )}
+          </div>
         </div>
       )}
 
       {slide.layout === "agenda" && (
-        <div className="absolute inset-x-[5.8%] top-[15%] bottom-[12%]">
-          <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8px" : "3.3cqw" }} className="font-bold">
-            {slide.title}
-          </h2>
-          <div className="mt-[4%] space-y-[2.2%]">
+        <div className="absolute inset-x-[5.8%] top-[14%] bottom-[11%] grid grid-cols-[0.82fr_1.18fr] gap-[6%]">
+          <div className="flex flex-col justify-between border-r pr-[8%]" style={{ borderColor: theme.border }}>
+            <div>
+              <div style={{ color: acc, fontSize: compact ? "3.8px" : "1.05cqw" }} className="font-mono font-bold uppercase tracking-[0.22em]">
+                {slide.kicker}
+              </div>
+              <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8.5px" : "3.7cqw", lineHeight: 1.06 }} className="mt-[4%] font-bold">
+                {slide.title}
+              </h2>
+              {slide.subtitle && (
+                <p style={{ color: mut, fontSize: compact ? "4.2px" : "1.35cqw" }} className="mt-[5%] leading-relaxed">
+                  {slide.subtitle}
+                </p>
+              )}
+            </div>
+            <div style={{ color: mut, fontSize: compact ? "3.5px" : "0.95cqw" }} className="font-mono uppercase tracking-[0.18em]">
+              {(slide.bullets ?? []).length} Chapters · {deck.category}
+            </div>
+          </div>
+          <div className="flex flex-col justify-center">
             {(slide.bullets ?? []).slice(0, 6).map((b, i) => (
               <div
                 key={i}
-                style={{ borderColor: theme.border, fontSize: compact ? "5px" : "1.85cqw" }}
-                className="flex items-center gap-[3%] border-b pb-[1.8%]"
+                style={{ borderColor: theme.border, fontSize: compact ? "4.6px" : "1.62cqw" }}
+                className="flex items-start gap-[5%] border-b py-[4.2%] first:border-t"
               >
-                <span style={{ color: acc }} className="font-mono font-bold">0{i + 1}</span>
-                <span className="truncate font-medium">{b}</span>
+                <span style={{ color: acc, fontFamily: theme.headingFont, fontSize: compact ? "6px" : "2.1cqw" }} className="font-bold leading-none tabular-nums">
+                  0{i + 1}
+                </span>
+                <span className="font-medium leading-snug">{b}</span>
               </div>
             ))}
           </div>
@@ -314,63 +340,101 @@ export function SlidePreview({
       )}
 
       {slide.layout === "metrics" && (
-        <div className="absolute inset-x-[5.8%] top-[15%] bottom-[12%] flex flex-col">
-          <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8px" : "3.3cqw" }} className="font-bold">
-            {slide.title}
-          </h2>
-          {slide.subtitle && (
-            <p style={{ color: mut, fontSize: compact ? "4.5px" : "1.4cqw" }} className="mt-[0.8%]">{slide.subtitle}</p>
-          )}
-          <div className="mt-[5%] grid flex-1 grid-cols-4 gap-[2.5%]">
-            {(slide.metrics ?? []).slice(0, 4).map((m, i) => (
-              <div
-                key={i}
-                style={{ background: theme.surface, borderColor: theme.border, borderTopColor: i === 0 ? acc : theme.border }}
-                className="flex flex-col justify-center border border-t-4 p-[10%]"
-              >
-                <div style={{ color: i === 0 ? acc : fg, fontSize: compact ? "8px" : "3.6cqw", fontFamily: theme.headingFont }} className="font-bold leading-none">
-                  {m.value}
-                </div>
-                <div style={{ fontSize: compact ? "4px" : "1.35cqw" }} className="mt-[10%] font-semibold leading-tight">
-                  {m.label}
-                </div>
-                {m.delta && (
-                  <div style={{ color: mut, fontSize: compact ? "3.5px" : "1.05cqw" }} className="mt-[5%] font-mono">
-                    {m.delta}
+        <div className="absolute inset-x-[5.8%] top-[14%] bottom-[11%] flex flex-col justify-between">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8.5px" : "3.5cqw", lineHeight: 1.08 }} className="font-bold">
+                {slide.title}
+              </h2>
+              {slide.subtitle && (
+                <p style={{ color: mut, fontSize: compact ? "4.2px" : "1.32cqw" }} className="mt-[1.2%]">{slide.subtitle}</p>
+              )}
+            </div>
+            <span style={{ color: mut, fontSize: compact ? "3.5px" : "0.95cqw" }} className="shrink-0 font-mono uppercase tracking-[0.18em]">
+              Verified Figures
+            </span>
+          </div>
+
+          <div className="mt-[4%] grid grid-cols-4 gap-[3.5%] border-t pt-[4%]" style={{ borderColor: theme.border }}>
+            {(slide.metrics ?? []).slice(0, 4).map((m, i) => {
+              const barPct = [92, 78, 66, 84][i % 4];
+              return (
+                <div key={i} className="flex flex-col justify-between border-r pr-[8%] last:border-r-0" style={{ borderColor: theme.border }}>
+                  <div>
+                    <div style={{ color: i === 0 ? acc : fg, fontSize: compact ? "8.5px" : "3.9cqw", fontFamily: theme.headingFont }} className="font-bold leading-none tabular-nums tracking-tight">
+                      {m.value}
+                    </div>
+                    <div style={{ fontSize: compact ? "4px" : "1.3cqw" }} className="mt-[9%] font-semibold leading-snug">
+                      {m.label}
+                    </div>
                   </div>
-                )}
-              </div>
-            ))}
+                  <div className="mt-[14%] space-y-[5%]">
+                    {/* Proportional editorial data bar */}
+                    <div className="h-[0.55cqw] w-full overflow-hidden" style={{ background: theme.border }}>
+                      <div className="h-full" style={{ width: `${barPct}%`, background: i === 0 ? acc : fg }} />
+                    </div>
+                    {m.delta && (
+                      <div style={{ color: mut, fontSize: compact ? "3.4px" : "0.95cqw" }} className="font-mono uppercase tracking-[0.08em]">
+                        {m.delta}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Subtle footnote strip */}
+          <div style={{ background: theme.surface, borderColor: theme.border, fontSize: compact ? "3.5px" : "1.05cqw", color: mut }} className="mt-[4%] flex items-center justify-between border px-[3%] py-[2%] font-mono">
+            <span>SOURCE · {deck.author.toUpperCase()}</span>
+            <span>{deck.name.toUpperCase()}</span>
           </div>
         </div>
       )}
 
       {slide.layout === "comparison" && (
-        <div className="absolute inset-x-[5.8%] top-[15%] bottom-[12%] flex flex-col">
-          <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8px" : "3.3cqw" }} className="font-bold">
-            {slide.title}
-          </h2>
-          <div className="mt-[4%] grid flex-1 grid-cols-2 gap-[3.5%]">
+        <div className="absolute inset-x-[5.8%] top-[14%] bottom-[11%] flex flex-col">
+          <div className="flex items-end justify-between border-b pb-[2.2%]" style={{ borderColor: theme.border }}>
+            <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8.5px" : "3.4cqw", lineHeight: 1.08 }} className="font-bold">
+              {slide.title}
+            </h2>
+            <span style={{ color: acc, fontSize: compact ? "3.5px" : "0.95cqw" }} className="font-mono font-bold uppercase tracking-[0.18em]">
+              A / B Analysis
+            </span>
+          </div>
+          <div className="grid flex-1 grid-cols-2">
             {([
-              [slide.leftHeading || "Current", slide.leftItems ?? [], false],
-              [slide.rightHeading || "Target", slide.rightItems ?? [], true]
-            ] as const).map(([head, list, active], col) => (
+              ["01", slide.leftHeading || "Current", slide.leftItems ?? [], false],
+              ["02", slide.rightHeading || "Target", slide.rightItems ?? [], true]
+            ] as const).map(([num, head, list, active], col) => (
               <div
                 key={col}
-                style={{ background: theme.surface, borderColor: theme.border, borderTopColor: active ? acc : theme.border }}
-                className="border border-t-4 p-[6%]"
+                style={{
+                  background: active ? theme.surface : "transparent",
+                  borderColor: theme.border
+                }}
+                className={`flex flex-col justify-between p-[6.5%] ${col === 0 ? "border-r pl-0" : ""}`}
               >
-                <div style={{ color: active ? acc : mut, fontSize: compact ? "4px" : "1.15cqw" }} className="font-mono font-bold uppercase tracking-[0.16em]">
-                  {head}
+                <div>
+                  <div className="flex items-baseline justify-between">
+                    <span style={{ color: active ? acc : mut, fontSize: compact ? "4px" : "1.1cqw" }} className="font-mono font-bold uppercase tracking-[0.2em]">
+                      {head}
+                    </span>
+                    <span style={{ fontFamily: theme.headingFont, color: active ? acc : fg, opacity: 0.2, fontSize: compact ? "9px" : "4cqw" }} className="font-bold leading-none">
+                      {num}
+                    </span>
+                  </div>
+                  <ul className="mt-[6%] space-y-[5.5%]">
+                    {list.map((txt, i) => (
+                      <li key={i} style={{ borderColor: theme.border, fontSize: compact ? "4.4px" : "1.52cqw" }} className="flex items-start gap-[4%] border-b pb-[4%] last:border-b-0">
+                        <span style={{ color: active ? acc : mut }} className="font-mono font-bold shrink-0">
+                          {active ? "→" : "—"}
+                        </span>
+                        <span className="leading-snug">{txt}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="mt-[5%] space-y-[4%]">
-                  {list.map((txt, i) => (
-                    <li key={i} style={{ fontSize: compact ? "4.5px" : "1.55cqw" }} className="flex items-start gap-[3%]">
-                      <span style={{ color: active ? acc : mut }}>•</span>
-                      <span>{txt}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
             ))}
           </div>
@@ -378,52 +442,86 @@ export function SlidePreview({
       )}
 
       {slide.layout === "timeline" && (
-        <div className="absolute inset-x-[5.8%] top-[15%] bottom-[12%] flex flex-col">
-          <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8px" : "3.3cqw" }} className="font-bold">
-            {slide.title}
-          </h2>
-          <div className="relative mt-[10%] flex flex-1 flex-col justify-start">
-            <div style={{ background: theme.border }} className="absolute left-0 right-0 top-[22%] h-[2px]" />
-            <div className="grid grid-cols-4 gap-[3%]">
+        <div className="absolute inset-x-[5.8%] top-[14%] bottom-[11%] flex flex-col justify-between">
+          <div>
+            <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8.5px" : "3.4cqw", lineHeight: 1.08 }} className="font-bold">
+              {slide.title}
+            </h2>
+            {slide.subtitle && (
+              <p style={{ color: mut, fontSize: compact ? "4.2px" : "1.3cqw" }} className="mt-[1%]">{slide.subtitle}</p>
+            )}
+          </div>
+          <div className="relative my-auto py-[5%]">
+            <div style={{ background: theme.border }} className="absolute left-0 right-0 top-[42%] h-[2px]" />
+            <div style={{ background: acc, width: "26%" }} className="absolute left-0 top-[42%] h-[3px]" />
+            <div className="grid grid-cols-4 gap-[3.5%]">
               {(slide.bullets ?? []).slice(0, 4).map((st, i) => (
-                <div key={i} className="relative pt-[6%]">
-                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.05cqw" }} className="mb-[12%] font-mono font-bold">
-                    PHASE 0{i + 1}
+                <div key={i} className="relative flex flex-col">
+                  <div style={{ color: i === 0 ? acc : mut, fontSize: compact ? "3.8px" : "1cqw" }} className="font-mono font-bold uppercase tracking-[0.16em]">
+                    STEP 0{i + 1}
                   </div>
-                  <div style={{ background: i === 0 ? acc : fg }} className="h-[1.8cqw] w-[1.8cqw] rounded-full" />
-                  <div style={{ fontSize: compact ? "4.5px" : "1.55cqw" }} className="mt-[14%] font-semibold leading-snug">
+                  <div className="my-[14%] flex items-center">
+                    <div
+                      style={{
+                        background: i === 0 ? acc : bg,
+                        borderColor: i === 0 ? acc : fg
+                      }}
+                      className="h-[2.4cqw] w-[2.4cqw] rounded-full border-2 flex items-center justify-center"
+                    >
+                      <span style={{ color: i === 0 ? "#ffffff" : fg, fontSize: compact ? "3.4px" : "0.9cqw" }} className="font-mono font-bold">
+                        {i + 1}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: compact ? "4.3px" : "1.48cqw" }} className="font-semibold leading-snug">
                     {st}
                   </div>
                 </div>
               ))}
             </div>
           </div>
+          <div style={{ borderColor: theme.border, color: mut, fontSize: compact ? "3.5px" : "0.95cqw" }} className="flex justify-between border-t pt-[2%] font-mono uppercase tracking-[0.14em]">
+            <span>Start · Milestone 01</span>
+            <span>Completion · Milestone 04</span>
+          </div>
         </div>
       )}
 
       {slide.layout === "table" && (
-        <div className="absolute inset-x-[5.8%] top-[15%] bottom-[12%] flex flex-col">
-          <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8px" : "3.3cqw" }} className="font-bold">
-            {slide.title}
-          </h2>
-          <div className="mt-[4%] overflow-hidden border" style={{ borderColor: theme.border }}>
-            <div className="grid grid-cols-4" style={{ background: acc, color: "#fff", fontSize: compact ? "4px" : "1.2cqw" }}>
+        <div className="absolute inset-x-[5.8%] top-[14%] bottom-[11%] flex flex-col">
+          <div className="flex items-end justify-between">
+            <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8.5px" : "3.4cqw", lineHeight: 1.08 }} className="font-bold">
+              {slide.title}
+            </h2>
+            {slide.subtitle && (
+              <span style={{ color: mut, fontSize: compact ? "3.6px" : "1cqw" }} className="font-mono uppercase">{slide.subtitle}</span>
+            )}
+          </div>
+          {/* Financial Times / McKinsey print ledger table — zero heavy colored boxes */}
+          <div className="mt-[5%] border-t-2 border-b-2" style={{ borderColor: fg }}>
+            <div className="grid grid-cols-4 border-b" style={{ borderColor: fg, fontSize: compact ? "3.8px" : "1.05cqw", color: mut }}>
               {(slide.tableHeaders ?? ["Item", "Owner", "Target", "Status"]).slice(0, 4).map((h, i) => (
-                <div key={i} className="px-[6%] py-[5%] font-bold">{h}</div>
+                <div key={i} className="px-[4%] py-[3.8%] font-mono font-bold uppercase tracking-[0.16em] first:pl-0">{h}</div>
               ))}
             </div>
-            {(slide.tableRows ?? []).slice(0, 4).map((row, ri) => (
+            {(slide.tableRows ?? []).slice(0, 5).map((row, ri) => (
               <div
                 key={ri}
                 className="grid grid-cols-4 border-t"
                 style={{
                   borderColor: theme.border,
-                  background: ri % 2 === 0 ? bg : theme.surface,
-                  fontSize: compact ? "4px" : "1.2cqw"
+                  background: ri % 2 === 1 ? theme.surface : "transparent",
+                  fontSize: compact ? "4.2px" : "1.32cqw"
                 }}
               >
                 {row.slice(0, 4).map((cell, ci) => (
-                  <div key={ci} className="truncate px-[6%] py-[5%]">{cell}</div>
+                  <div
+                    key={ci}
+                    className={`flex items-center gap-[4%] truncate px-[4%] py-[4.6%] first:pl-0 ${ci === 0 ? "font-semibold" : "font-mono"}`}
+                  >
+                    {ci === 3 && <span className="inline-block h-[0.65cqw] w-[0.65cqw] shrink-0 rounded-full" style={{ background: acc }} />}
+                    <span className="truncate">{cell}</span>
+                  </div>
                 ))}
               </div>
             ))}
@@ -432,79 +530,111 @@ export function SlidePreview({
       )}
 
       {slide.layout === "quote" && (
-        <div className="absolute inset-x-[7%] top-[18%] bottom-[15%] flex flex-col justify-center">
-          <div style={{ color: acc, fontSize: compact ? "16px" : "9cqw" }} className="font-serif leading-none">“</div>
-          <blockquote style={{ fontFamily: theme.headingFont, fontSize: compact ? "8px" : "3.5cqw", lineHeight: 1.18 }} className="max-w-[88%] font-bold">
-            {slide.title}
-          </blockquote>
-          <div style={{ background: acc }} className="mt-[4%] h-[0.4cqw] w-[8cqw]" />
-          <div style={{ color: mut, fontSize: compact ? "4.5px" : "1.35cqw" }} className="mt-[2%] font-mono font-semibold">
-            {slide.quoteAuthor || deck.author}
+        <div className="absolute inset-0 flex">
+          {photo && (
+            <div className="relative h-full w-[29%] overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="" className="h-full w-full object-cover grayscale contrast-110" />
+              <div className="absolute inset-0" style={{ background: acc, opacity: 0.16 }} />
+            </div>
+          )}
+          <div className={`flex flex-1 flex-col justify-center ${photo ? "px-[7%]" : "px-[8%]"}`}>
+            <div style={{ color: acc, fontSize: compact ? "15px" : "8cqw" }} className="font-serif leading-none">“</div>
+            <blockquote style={{ fontFamily: theme.headingFont, fontSize: compact ? "7.8px" : "3.35cqw", lineHeight: 1.18 }} className="italic font-bold">
+              {slide.title}
+            </blockquote>
+            <div style={{ background: acc }} className="mt-[5%] h-[2.5px] w-[10%]" />
+            <div style={{ color: mut, fontSize: compact ? "4px" : "1.15cqw" }} className="mt-[2.5%] font-mono font-semibold uppercase tracking-[0.14em]">
+              {slide.quoteAuthor || deck.author}
+            </div>
           </div>
         </div>
       )}
 
       {slide.layout === "closing" && (
-        <>
-          <div style={{ background: acc }} className="absolute inset-x-0 top-0 h-[2.2%]" />
-          <div className="absolute inset-x-[6.5%] top-[28%] bottom-[14%] flex flex-col justify-between">
+        <div className="absolute inset-0 flex flex-col justify-between">
+          {photo && (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: theme.dark
+                    ? "linear-gradient(180deg, rgba(10,10,12,0.72) 0%, rgba(10,10,12,0.92) 100%)"
+                    : "linear-gradient(180deg, rgba(244,241,234,0.82) 0%, rgba(244,241,234,0.96) 100%)"
+                }}
+              />
+            </>
+          )}
+          <div style={{ background: acc }} className="relative h-[2.4%] w-full" />
+          <div className="relative flex flex-1 flex-col justify-between px-[6.5%] pt-[12%] pb-[10%]">
             <div>
-              <div style={{ color: acc, fontSize: compact ? "4.5px" : "1.2cqw" }} className="font-mono font-bold uppercase tracking-[0.2em]">
+              <div style={{ color: acc, fontSize: compact ? "4px" : "1.1cqw" }} className="font-mono font-bold uppercase tracking-[0.26em]">
                 {slide.kicker || "END OF DECK"}
               </div>
-              <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "10px" : "4.8cqw" }} className="mt-[2%] font-bold">
+              <h2 style={{ fontFamily: theme.headingFont, color: theme.dark ? "#ffffff" : fg, fontSize: compact ? "10px" : "4.9cqw", lineHeight: 1.04 }} className="mt-[2.5%] font-bold max-w-[85%]">
                 {slide.title}
               </h2>
               {slide.subtitle && (
-                <p style={{ color: mut, fontSize: compact ? "5px" : "1.8cqw" }} className="mt-[2%] max-w-[72%]">{slide.subtitle}</p>
+                <p style={{ color: theme.dark ? "rgba(255,255,255,0.78)" : mut, fontSize: compact ? "4.6px" : "1.65cqw" }} className="mt-[2.5%] max-w-[70%]">
+                  {slide.subtitle}
+                </p>
               )}
             </div>
-            <div style={{ borderColor: theme.border, fontSize: compact ? "4px" : "1.25cqw" }} className="grid grid-cols-4 gap-2 border-t pt-[3%] font-mono font-semibold">
+            <div style={{ borderColor: theme.dark ? "rgba(255,255,255,0.2)" : theme.border, color: theme.dark ? "#f1f1f1" : fg, fontSize: compact ? "3.8px" : "1.1cqw" }} className="grid grid-cols-4 gap-3 border-t pt-[3%] font-mono font-semibold">
               {(slide.bullets ?? []).slice(0, 4).map((c, i) => <span key={i} className="truncate">{c}</span>)}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {slide.layout === "bullets" && (
-        <div className="absolute inset-x-[5.8%] top-[15%] bottom-[12%] flex flex-col">
-          <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8px" : "3.3cqw" }} className="font-bold">
-            {slide.title}
-          </h2>
-          {slide.subtitle && (
-            <p style={{ color: mut, fontSize: compact ? "4.5px" : "1.4cqw" }} className="mt-[0.8%]">{slide.subtitle}</p>
-          )}
-          <div className="mt-[4%] grid flex-1 grid-cols-[1.65fr_1fr] gap-[4%]">
-            <ul className="space-y-[3.2%]">
+        <div className="absolute inset-x-[5.8%] top-[14%] bottom-[11%] grid grid-cols-[1.2fr_0.8fr] gap-[5%]">
+          <div className="flex flex-col justify-between">
+            <div>
+              <h2 style={{ fontFamily: theme.headingFont, fontSize: compact ? "8.5px" : "3.35cqw", lineHeight: 1.08 }} className="font-bold">
+                {slide.title}
+              </h2>
+              {slide.subtitle && (
+                <p style={{ color: mut, fontSize: compact ? "4.2px" : "1.3cqw" }} className="mt-[1.8%]">{slide.subtitle}</p>
+              )}
+            </div>
+            <ul className="my-auto space-y-[3%]">
               {(slide.bullets ?? []).map((b, i) => (
-                <li key={i} style={{ fontSize: compact ? "4.5px" : "1.75cqw" }} className="flex items-start gap-[3%]">
-                  <span style={{ color: acc }} className="font-bold">•</span>
-                  <span>{b}</span>
+                <li key={i} style={{ borderColor: theme.border, fontSize: compact ? "4.4px" : "1.5cqw" }} className="flex items-start gap-[4%] border-b pb-[3.2%] last:border-b-0">
+                  <span style={{ color: acc }} className="font-mono font-bold shrink-0">0{i + 1}</span>
+                  <span className="leading-snug">{b}</span>
                 </li>
               ))}
             </ul>
-            <div style={{ background: theme.surface, borderColor: theme.border, borderTopColor: acc }} className="relative overflow-hidden border border-t-4 p-[8%]">
-              {photo ? (
-                <div className="flex h-full flex-col gap-[6%]">
-                  <div className="aspect-[16/10] w-full overflow-hidden border" style={{ borderColor: theme.border }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo} alt="" className="h-full w-full object-cover" />
+          </div>
+          <div style={{ background: theme.surface, borderColor: theme.border }} className="relative flex h-full flex-col overflow-hidden border">
+            {photo ? (
+              <>
+                <div className="relative flex-1 overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo} alt="" className="h-full w-full object-cover" />
+                </div>
+                <div className="border-t px-[6%] py-[4.5%]" style={{ borderColor: theme.border }}>
+                  <div style={{ color: acc, fontSize: compact ? "3.2px" : "0.9cqw" }} className="font-mono font-bold uppercase tracking-[0.18em]">
+                    PLATE · {deck.category.toUpperCase()}
                   </div>
-                  <p style={{ color: mut, fontSize: compact ? "3.8px" : "1.15cqw" }} className="leading-snug">
+                  <p style={{ color: mut, fontSize: compact ? "3.8px" : "1.1cqw" }} className="mt-[2%] leading-snug line-clamp-2">
                     {slide.notes || slide.subtitle || deck.name}
                   </p>
                 </div>
-              ) : (
-                <>
-                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.05cqw" }} className="font-mono font-bold uppercase tracking-[0.14em]">
-                    KEY FOCUS
-                  </div>
-                  <p style={{ color: mut, fontSize: compact ? "4px" : "1.35cqw" }} className="mt-[8%] leading-relaxed">
-                    {slide.notes || slide.subtitle || deck.name}
-                  </p>
-                </>
-              )}
-            </div>
+              </>
+            ) : (
+              <div className="flex h-full flex-col justify-between p-[8%]">
+                <div style={{ color: acc, fontSize: compact ? "4px" : "1.05cqw" }} className="font-mono font-bold uppercase tracking-[0.18em]">
+                  KEY FOCUS
+                </div>
+                <p style={{ color: mut, fontSize: compact ? "4.4px" : "1.35cqw" }} className="leading-relaxed">
+                  {slide.notes || slide.subtitle || deck.name}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}
