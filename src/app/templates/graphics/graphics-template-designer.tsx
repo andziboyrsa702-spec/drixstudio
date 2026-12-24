@@ -75,6 +75,7 @@ import { LiveGraphicCanvas, type CanvasBackdropMode } from "@/components/live-gr
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { SlidesStudioClient } from "@/components/slides-studio-client";
 import { VideoSequencesStudio } from "@/components/video-sequences-studio";
+import { EngineCapabilitiesBar } from "@/components/engine-capabilities-bar";
 
 export type CloudBrandKit = {
   id: string;
@@ -1585,6 +1586,12 @@ export function GraphicsTemplateDesigner({
           {importError}
         </div>
       )}
+
+      <EngineCapabilitiesBar
+        design={design}
+        onSelectAspectRatio={ratio => setDesign(prev => ({ ...prev, aspectRatio: ratio }))}
+        onStatus={setStatus}
+      />
 
       {/* Main 3-Zone DRIX STUDIO Graphics Workspace (Collapsible for Maximum Space) */}
       <div
