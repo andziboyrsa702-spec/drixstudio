@@ -424,7 +424,7 @@ export function SlidePreview({
           </div>
           <div className="relative my-auto py-[3cqw]">
             <div style={{ background: theme.border }} className="absolute left-0 right-0 top-[44%] h-[0.22cqw]" />
-            <div style={{ background: acc, width: "26%" }} className="absolute left-0 top-[44%] h-[0.3cqw]" />
+
             <div className="grid grid-cols-4 gap-[3cqw]">
               {(slide.bullets ?? []).slice(0, 4).map((st, i) => (
                 <div key={i} className="relative flex flex-col">
@@ -486,7 +486,6 @@ export function SlidePreview({
                     key={ci}
                     className={`flex items-center gap-[1cqw] truncate px-[1.8cqw] py-[2.2cqw] first:pl-0 ${ci === 0 ? "font-semibold" : "font-medium"}`} style={{ fontFamily: theme.bodyFont }}
                   >
-                    {ci === 3 && <span className="inline-block h-[0.75cqw] w-[0.75cqw] shrink-0 rounded-full" style={{ background: acc }} />}
                     <span className="truncate">{cell}</span>
                   </div>
                 ))}
