@@ -763,7 +763,9 @@ const BLUEPRINTS: DeckBlueprint[] = [
 
 function buildDeck(b: DeckBlueprint, idx: number): SlideDeck {
   const coverVariant = COVER_ROTATION[idx % COVER_ROTATION.length];
-  const arch = idx % 5; // 5 genuinely different slide-sequence structures!
+  const isFlagship21 = idx < 15; // First 15 flagship decks = FULL 21-slide presentations; remaining 35 = 11-slide decks (zero 6-slide decks!)
+  const trCycle = ["fade", "slide-left", "slide-up", "zoom", "wipe", "curtain", "dissolve"] as const;
+  const pickTr = (n: number) => trCycle[(idx + n) % trCycle.length];
 
   const coverSlide: SlideItem = {
     id: `${b.id}-s1`,
@@ -772,6 +774,7 @@ function buildDeck(b: DeckBlueprint, idx: number): SlideDeck {
     title: b.name,
     subtitle: b.tagline,
     photoSrc: b.photo,
+    transition: "zoom",
     notes: `Opening title slide for ${b.name}.`
   };
 
@@ -781,37 +784,41 @@ function buildDeck(b: DeckBlueprint, idx: number): SlideDeck {
     kicker: b.kicker.split("·")[0]?.trim() || b.category.toUpperCase(),
     title: b.s2Title,
     subtitle: b.s2Sub,
+    transition: pickTr(1),
     bullets: [...b.points],
     notes: b.s2Sub
   };
 
   const bulletsSlide: SlideItem = {
-    id: `${b.id}-s2`,
+    id: `${b.id}-s3`,
     layout: "bullets",
-    kicker: b.category.toUpperCase(),
-    title: b.s2Title,
-    subtitle: b.s2Sub,
+    kicker: `${b.category.toUpperCase()} · OVERVIEW`,
+    title: `Context: ${b.name}`,
+    subtitle: b.tagline,
+    transition: pickTr(2),
     bullets: [...b.points],
     photoSrc: b.photo,
     notes: b.s2Sub
   };
 
   const metricsSlide: SlideItem = {
-    id: `${b.id}-s3`,
+    id: `${b.id}-s4`,
     layout: "metrics",
     kicker: "KEY FIGURES",
     title: b.s3Title,
     subtitle: b.s3Sub,
+    transition: pickTr(3),
     metrics: b.kpis.map(([value, label, delta]) => ({ value, label, delta })),
     notes: b.s3Sub
   };
 
   const compareSlide: SlideItem = {
-    id: `${b.id}-s4`,
+    id: `${b.id}-s5`,
     layout: "comparison",
     kicker: "PERSPECTIVE",
     title: b.s4Title,
     subtitle: b.tagline,
+    transition: pickTr(4),
     leftHeading: b.leftHead,
     leftItems: [...b.left],
     rightHeading: b.rightHead,
@@ -819,51 +826,222 @@ function buildDeck(b: DeckBlueprint, idx: number): SlideDeck {
   };
 
   const tableSlide: SlideItem = {
-    id: `${b.id}-s4`,
+    id: `${b.id}-s6`,
     layout: "table",
-    kicker: "BREAKDOWN",
-    title: b.s4Title,
+    kicker: "LEDGER & OWNERS",
+    title: `${b.category} Summary Matrix`,
     subtitle: b.s3Sub,
+    transition: pickTr(5),
     tableHeaders: [...b.tableHead],
     tableRows: b.tableRows.map(r => [...r])
   };
 
   const timelineSlide: SlideItem = {
-    id: `${b.id}-s5`,
+    id: `${b.id}-s7`,
     layout: "timeline",
     kicker: "SEQUENCE",
     title: `${b.category} Execution Path`,
     subtitle: b.s2Sub,
+    transition: pickTr(6),
     bullets: [...b.phases]
   };
 
   const quoteSlide: SlideItem = {
-    id: `${b.id}-s5`,
+    id: `${b.id}-s8`,
     layout: "quote",
     kicker: b.s5Title.toUpperCase(),
     title: b.quote,
     subtitle: "",
+    transition: "dissolve",
+    photoSrc: b.photo,
     quoteAuthor: `${b.author}  ·  ${b.name}`
   };
 
   const closingSlide: SlideItem = {
-    id: `${b.id}-s6`,
+    id: `${b.id}-close`,
     layout: "closing",
     kicker: b.closeMeta[2].toUpperCase(),
     title: b.closeTitle,
     subtitle: b.tagline,
+    transition: "curtain",
+    photoSrc: b.photo,
     bullets: [...b.closeMeta]
   };
 
-  let middle: SlideItem[];
-  if (arch === 0) middle = [agendaSlide, metricsSlide, compareSlide, timelineSlide];
-  else if (arch === 1) middle = [bulletsSlide, metricsSlide, tableSlide, quoteSlide];
-  else if (arch === 2) middle = [agendaSlide, tableSlide, metricsSlide, compareSlide];
-  else if (arch === 3) middle = [bulletsSlide, timelineSlide, metricsSlide, quoteSlide];
-  else middle = [metricsSlide, compareSlide, tableSlide, timelineSlide];
+  const section1: SlideItem = {
+    id: `${b.id}-sec1`,
+    layout: "section",
+    kicker: "PART 01 · DIAGNOSTIC",
+    title: `Where ${b.category} Stands`,
+    subtitle: b.s2Sub,
+    transition: "curtain",
+    photoSrc: b.photo
+  };
 
-  // Ensure every slide id is strictly unique inside each deck
-  const slides: SlideItem[] = [coverSlide, ...middle, closingSlide].map((s, si) => ({
+  const section2: SlideItem = {
+    id: `${b.id}-sec2`,
+    layout: "section",
+    kicker: "PART 02 · OPERATING PLAN",
+    title: `${b.rightHead}`,
+    subtitle: `Core initiatives driving ${b.name}`,
+    transition: "wipe",
+    photoSrc: b.photo
+  };
+
+  let allSlides: SlideItem[];
+  if (isFlagship21) {
+    // 21 Complete, Distinct Editorial Slides!
+    allSlides = [
+      coverSlide,
+      agendaSlide,
+      bulletsSlide,
+      section1,
+      {
+        id: `${b.id}-s5-ctx`,
+        layout: "comparison",
+        kicker: "CURRENT BASELINE",
+        title: `Why ${b.leftHead} Must Change`,
+        subtitle: b.s2Sub,
+        transition: pickTr(2),
+        leftHeading: b.leftHead,
+        leftItems: [...b.left],
+        rightHeading: b.rightHead,
+        rightItems: [...b.right]
+      },
+      metricsSlide,
+      {
+        id: `${b.id}-s7-deep`,
+        layout: "bullets",
+        kicker: "OBSERVED EVIDENCE",
+        title: `Key Findings — ${b.author}`,
+        subtitle: b.s3Sub,
+        transition: pickTr(4),
+        photoSrc: b.photo,
+        bullets: [
+          `${b.kpis[0][0]} ${b.kpis[0][1]} — ${b.kpis[0][2]}`,
+          `${b.kpis[1][0]} ${b.kpis[1][1]} — ${b.kpis[1][2]}`,
+          `${b.kpis[2][0]} ${b.kpis[2][1]} — ${b.kpis[2][2]}`,
+          `${b.kpis[3][0]} ${b.kpis[3][1]} — ${b.kpis[3][2]}`
+        ]
+      },
+      tableSlide,
+      quoteSlide,
+      section2,
+      {
+        id: `${b.id}-s11-p1`,
+        layout: "agenda",
+        kicker: "PRIORITIES",
+        title: `Action Pillars for ${b.category}`,
+        subtitle: `Sequenced execution under ${b.author}`,
+        transition: pickTr(3),
+        bullets: b.phases.map(p => p.replace(/^[^·]+·\s*/, ""))
+      },
+      compareSlide,
+      timelineSlide,
+      {
+        id: `${b.id}-s14-risk`,
+        layout: "table",
+        kicker: "RISK & GOVERNANCE",
+        title: `Mitigating ${b.leftHead}`,
+        subtitle: "Proactive controls before deployment begins",
+        transition: pickTr(5),
+        tableHeaders: ["Exposure", "Control", "Trigger", "Status"],
+        tableRows: [
+          [b.left[0], b.right[0], "Weekly", "Active"],
+          [b.left[1], b.right[1], "Bi-Weekly", "Planned"],
+          [b.left[2], b.right[2], "Monthly", "Tracked"]
+        ]
+      },
+      {
+        id: `${b.id}-s15-sec3`,
+        layout: "section",
+        kicker: "PART 03 · DELIVERY",
+        title: `${b.category} Rollout & Targets`,
+        subtitle: `Owners, checkpoints and accountability`,
+        transition: "curtain",
+        photoSrc: b.photo
+      },
+      {
+        id: `${b.id}-s16-kpi2`,
+        layout: "metrics",
+        kicker: "TARGET SCORECARD",
+        title: `Target Benchmarks — ${b.closeMeta[3]}`,
+        subtitle: `Review cadence led by ${b.author}`,
+        transition: pickTr(1),
+        metrics: [
+          { value: b.kpis[1][0], label: b.kpis[1][1], delta: "Core Gate" },
+          { value: b.kpis[0][0], label: b.kpis[0][1], delta: "Headline Goal" },
+          { value: b.kpis[3][0], label: b.kpis[3][1], delta: "Sustainability" },
+          { value: b.kpis[2][0], label: b.kpis[2][1], delta: "Scope Lock" }
+        ]
+      },
+      {
+        id: `${b.id}-s17-phases`,
+        layout: "bullets",
+        kicker: "STAGE GATES",
+        title: `Milestone Criteria & Sign-Off`,
+        subtitle: "Every phase closes only on verified evidence",
+        transition: pickTr(6),
+        photoSrc: b.photo,
+        bullets: [...b.phases]
+      },
+      {
+        id: `${b.id}-s18-owners`,
+        layout: "table",
+        kicker: "ACCOUNTABILITY",
+        title: `${b.category} Operating Matrix`,
+        subtitle: `Direct owners from ${b.author}`,
+        transition: pickTr(2),
+        tableHeaders: [...b.tableHead],
+        tableRows: b.tableRows.map(r => [...r])
+      },
+      {
+        id: `${b.id}-s19-decisions`,
+        layout: "agenda",
+        kicker: "DECISION REQUEST",
+        title: `Immediate Next Decisions`,
+        subtitle: `Required to unlock Phase 01 immediately`,
+        transition: pickTr(4),
+        bullets: [
+          `Confirm mandate for ${b.right[0].toLowerCase()}`,
+          `Release initial allocation tied to ${b.kpis[0][0]} target`,
+          `Approve cadence across ${b.closeMeta[1]}`,
+          `Schedule formal midpoint review under ${b.author}`
+        ]
+      },
+      {
+        id: `${b.id}-s20-appendix`,
+        layout: "comparison",
+        kicker: "APPENDIX",
+        title: `Reference Summary — ${b.closeMeta[2]}`,
+        subtitle: `Distribution: ${b.closeMeta[0]}`,
+        transition: "dissolve",
+        leftHeading: "Scope Included",
+        leftItems: [b.points[0], b.points[1], b.points[2]],
+        rightHeading: "Key Contacts",
+        rightItems: [b.closeMeta[0], `${b.author} · ${b.closeMeta[1]}`, `${b.closeMeta[2]} · ${b.closeMeta[3]}`]
+      },
+      closingSlide
+    ];
+  } else {
+    // 11 Complete Editorial Slides (NO 6-slide decks anywhere!)
+    allSlides = [
+      coverSlide,
+      agendaSlide,
+      section1,
+      bulletsSlide,
+      metricsSlide,
+      compareSlide,
+      tableSlide,
+      section2,
+      timelineSlide,
+      quoteSlide,
+      closingSlide
+    ];
+  }
+
+  // Strictly unique slide IDs within each deck
+  const slides: SlideItem[] = allSlides.map((s, si) => ({
     ...s,
     id: `${b.id}-s${si + 1}`
   }));
@@ -876,6 +1054,7 @@ function buildDeck(b: DeckBlueprint, idx: number): SlideDeck {
     themeId: b.themeId,
     coverVariant,
     coverPhotoSrc: b.photo,
+    defaultTransition: trCycle[idx % trCycle.length],
     author: b.author,
     updatedAt: "2026-12-24",
     slides

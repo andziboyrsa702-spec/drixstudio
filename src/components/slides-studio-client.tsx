@@ -25,12 +25,14 @@ import {
   parseSlideDeckJson,
   SLIDE_LAYOUT_OPTIONS,
   SLIDE_THEMES,
+  SLIDE_TRANSITIONS,
   type SlideCoverVariant,
   type SlideDeck,
   type SlideItem,
   type SlideLayoutKind,
   type SlideTheme,
-  type SlideThemeId
+  type SlideThemeId,
+  type SlideTransitionId
 } from "@/lib/slides-engine";
 import { PRESENTATION_DECKS_50 } from "@/lib/presentations-catalog-50";
 import { STUDIO_TEMPLATE_PHOTOS } from "@/lib/live-graphic-template";
@@ -924,7 +926,12 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
         <section className="space-y-2.5 min-w-0">
           <div className="overflow-hidden rounded-lg border border-[#26262a] bg-[#08080a] p-5 sm:p-8">
             <div className="mx-auto max-w-[960px] overflow-hidden rounded-[2px] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
-              <SlidePreview deck={deck} slide={activeSlide} slideIndex={activeSlideIdx} totalSlides={deck.slides.length} theme={theme} />
+              <div
+                key={`stage-${activeSlide.id}-${activeSlide.transition ?? deck.defaultTransition ?? "fade"}`}
+                className={`drix-tr-${activeSlide.transition ?? deck.defaultTransition ?? "fade"}`}
+              >
+                <SlidePreview deck={deck} slide={activeSlide} slideIndex={activeSlideIdx} totalSlides={deck.slides.length} theme={theme} />
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2 text-[11px] text-[#8a8a8a]">
@@ -951,6 +958,40 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
               {SLIDE_LAYOUT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
+
+          <div className="space-y-1.5 rounded border border-[#26262b] bg-[#131317] p-2.5">
+            <div className="flex items-center justify-between text-[10px] text-[#98a3b3]">
+              <span className="font-semibold uppercase tracking-wider text-[#d4d4d8]">Slide Transition</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const tr = (activeSlide.transition ?? deck.defaultTransition ?? "fade") as SlideTransitionId;
+                  setDeck(curr => ({
+                    ...curr,
+                    defaultTransition: tr,
+                    slides: curr.slides.map(s => ({ ...s, transition: tr }))
+                  }));
+                  setStatus(`Applied "${tr}" transition to all ${deck.slides.length} slides.`);
+                }}
+                className="font-mono text-[9.5px] text-[#ed1c2b] hover:underline cursor-pointer"
+              >
+                Apply to All
+              </button>
+            </div>
+            <select
+              value={activeSlide.transition ?? deck.defaultTransition ?? "fade"}
+              onChange={e => {
+                const tr = e.target.value as SlideTransitionId;
+                updateSlide({ transition: tr });
+                setStatus(`Transition set to "${tr}" — click Present or switch slides to preview.`);
+              }}
+              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+            >
+              {SLIDE_TRANSITIONS.map(t => (
+                <option key={t.id} value={t.id}>{t.label}</option>
+              ))}
+            </select>
+          </div>
 
           <label className="block space-y-1 text-[10px] text-[#98a3b3]">
             Kicker / Section Tag
@@ -1079,7 +1120,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
             <div className="flex items-center justify-between border-b border-[#222226] px-5 py-3.5">
               <div>
                 <div className="text-[14px] font-semibold text-white">Presentation Deck Library (50 Ready-Made Decks)</div>
-                <div className="text-[11px] text-[#8a8a8a]">Every deck contains 6 editable slides & exports directly to Microsoft PowerPoint (.pptx)</div>
+                <div className="text-[11px] text-[#8a8a8a]">50 unique photo-backed decks · 11–21 editable slides each with transitions &amp; native PowerPoint (.pptx) export</div>
               </div>
               <button type="button" onClick={() => setLibraryOpen(false)} className="rounded p-1.5 text-[#a3a3a3] hover:bg-[#1e1e22] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
@@ -1130,7 +1171,12 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
         <div className="fixed inset-0 z-50 flex flex-col bg-black">
           <div className="flex flex-1 items-center justify-center p-6">
             <div className="w-full max-w-[1360px] overflow-hidden shadow-2xl">
-              <SlidePreview deck={deck} slide={activeSlide} slideIndex={activeSlideIdx} totalSlides={deck.slides.length} theme={theme} />
+              <div
+                key={`present-${activeSlide.id}-${activeSlideIdx}`}
+                className={`drix-tr-${activeSlide.transition ?? deck.defaultTransition ?? "fade"}`}
+              >
+                <SlidePreview deck={deck} slide={activeSlide} slideIndex={activeSlideIdx} totalSlides={deck.slides.length} theme={theme} />
+              </div>
             </div>
           </div>
           <div className="flex items-center justify-between border-t border-[#1e1e22] bg-[#0a0a0c] px-6 py-2.5 text-[11px] text-[#a3a3a3]">

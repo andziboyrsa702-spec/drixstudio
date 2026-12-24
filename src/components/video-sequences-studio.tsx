@@ -410,7 +410,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
             <input type="range" min={0.1} max={1} step={0.05} value={audioVol} onChange={e => setAudioVol(Number(e.target.value))} className="w-full accent-[#ed1c2b]" />
           </label>
 
-          {selected.choreography === "split-curtain" && (
+          {(selected.choreography === "football-pitch-broadcast" || selected.choreography === "football-fulltime-board") && (
             <div className="space-y-2 rounded border border-[#26262b] bg-[#131317] p-2.5">
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#d4d4d8]">
                 <Music className="h-3 w-3 text-[#1f6f43]" /> Football Broadcast Overlays

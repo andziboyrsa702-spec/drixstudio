@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseSlideDeckJson, SLIDE_THEMES, validateSlideDeck } from "../slides-engine.js";
+import { parseSlideDeckJson, SLIDE_THEMES, SLIDE_TRANSITIONS, validateSlideDeck } from "../slides-engine.js";
 import { PRESENTATION_DECKS_50 } from "../presentations-catalog-50.js";
 import { drawVideoSequenceFrame, VIDEO_CHOREOGRAPHIES, VIDEO_SOUNDTRACKS } from "../video-motion-audio-engine.js";
 import { VIDEO_CATALOG_30 } from "../video-catalog-30.js";
 
-test("presentation catalog ships 50 unique, non-repeating decks with 50 unique real photos across 12 themes", () => {
+test("presentation catalog ships 50 unique decks (11–21 slides each, >=15 decks w/ 21 slides, transitions & unique photos)", () => {
   assert.equal(PRESENTATION_DECKS_50.length, 50);
+  assert.ok(SLIDE_TRANSITIONS.length >= 8, "Must support >= 8 real slide transitions");
   const ids = new Set(PRESENTATION_DECKS_50.map(d => d.id));
   assert.equal(ids.size, 50, "Every deck must have a unique id");
   const themes = new Set(PRESENTATION_DECKS_50.map(d => d.themeId));
@@ -19,7 +20,6 @@ test("presentation catalog ships 50 unique, non-repeating decks with 50 unique r
     "Every presentation theme must pair a distinct self-hosted display font"
   );
 
-  // Enforce 50 UNIQUE real-world cover photos (zero duplicate covers!)
   const seenCoverPhotos = new Set<string>();
   const bannedRepeatedTitles = new Set([
     "Presentation Outline",
@@ -29,9 +29,11 @@ test("presentation catalog ships 50 unique, non-repeating decks with 50 unique r
   ]);
   const usedLayouts = new Set<string>();
   let totalSlides = 0;
+  let full21Count = 0;
   for (const deck of PRESENTATION_DECKS_50) {
     assert.equal(validateSlideDeck(deck), true, `Invalid deck: ${deck.id}`);
-    assert.ok(deck.slides.length >= 6, `Deck ${deck.id} must contain >= 6 real slides`);
+    assert.ok(deck.slides.length >= 10, `Deck ${deck.id} must contain >= 10 real slides, got ${deck.slides.length}`);
+    if (deck.slides.length === 21) full21Count += 1;
     assert.ok(deck.coverPhotoSrc && deck.coverPhotoSrc.startsWith("/templates/photos/"), `Missing cover photo: ${deck.id}`);
     assert.equal(seenCoverPhotos.has(deck.coverPhotoSrc), false, `Duplicate cover photo on deck ${deck.id}: ${deck.coverPhotoSrc}`);
     seenCoverPhotos.add(deck.coverPhotoSrc);
@@ -46,8 +48,9 @@ test("presentation catalog ships 50 unique, non-repeating decks with 50 unique r
     }
     totalSlides += deck.slides.length;
   }
-  assert.ok(totalSlides >= 300, `Expected >= 300 slides total, got ${totalSlides}`);
-  assert.ok(usedLayouts.size >= 8, `Expected >= 8 distinct slide layouts used across catalog, got ${usedLayouts.size}`);
+  assert.ok(full21Count >= 15, `Expected >= 15 full 21-slide decks, got ${full21Count}`);
+  assert.ok(totalSlides >= 650, `Expected >= 650 slides total, got ${totalSlides}`);
+  assert.ok(usedLayouts.size >= 9, `Expected >= 9 distinct slide layouts used across catalog, got ${usedLayouts.size}`);
 
   const roundTrip = parseSlideDeckJson(JSON.stringify({ format: "drix-slide-deck", version: 1, deck: PRESENTATION_DECKS_50[0] }));
   assert.equal(roundTrip.id, PRESENTATION_DECKS_50[0].id);
@@ -55,7 +58,7 @@ test("presentation catalog ships 50 unique, non-repeating decks with 50 unique r
   assert.equal(validateSlideDeck({ invalid: true }), false);
 });
 
-test("video catalog ships 30 distinct 10–20s intros & outros with unique photos, 10 choreographies and 8 everyday soundtracks", () => {
+test("video catalog enforces 30/30 UNIQUE designs, 30/30 UNIQUE thematic MP3 tracks, 30 UNIQUE photos and 10–20s runtimes", () => {
   assert.equal(VIDEO_CATALOG_30.length, 30);
   assert.equal(VIDEO_CATALOG_30.filter(v => v.kind === "intro").length, 15);
   assert.equal(VIDEO_CATALOG_30.filter(v => v.kind === "outro").length, 15);
@@ -63,11 +66,13 @@ test("video catalog ships 30 distinct 10–20s intros & outros with unique photo
   const ids = new Set(VIDEO_CATALOG_30.map(v => v.id));
   assert.equal(ids.size, 30, "Every video must have a unique id");
   const choreos = new Set(VIDEO_CATALOG_30.map(v => v.choreography));
-  assert.equal(choreos.size, VIDEO_CHOREOGRAPHIES.length, "All 10 distinct motion choreographies must be used");
+  assert.equal(choreos.size, 30, `Every single video must have a UNIQUE design/choreography (got ${choreos.size}/30)`);
+  assert.equal(VIDEO_CHOREOGRAPHIES.length, 30, "Must expose all 30 unique video choreographies");
+
   const tracks = new Set(VIDEO_CATALOG_30.map(v => v.soundtrack));
-  assert.ok(tracks.size >= 8, `Expected >= 8 distinct real studio soundtracks used across 30 videos, got ${tracks.size}`);
+  assert.equal(tracks.size, 30, `Every single video must have a UNIQUE thematic MP3 track (got ${tracks.size}/30)`);
   const realMp3Tracks = VIDEO_SOUNDTRACKS.filter(s => s.file?.endsWith(".mp3"));
-  assert.ok(realMp3Tracks.length >= 10, `Expected >= 10 real studio MP3 tracks registered, got ${realMp3Tracks.length}`);
+  assert.equal(realMp3Tracks.length, 30, `Expected 30 unique real studio MP3 tracks registered, got ${realMp3Tracks.length}`);
 
   const seenPhotos = new Set<string>();
   for (const item of VIDEO_CATALOG_30) {

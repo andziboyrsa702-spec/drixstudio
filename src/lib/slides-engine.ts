@@ -292,12 +292,34 @@ export type SlideMetricItem = {
   delta?: string;
 };
 
+export type SlideTransitionId =
+  | "none"
+  | "fade"
+  | "slide-left"
+  | "slide-up"
+  | "zoom"
+  | "wipe"
+  | "curtain"
+  | "dissolve";
+
+export const SLIDE_TRANSITIONS: Array<{ id: SlideTransitionId; label: string }> = [
+  { id: "fade", label: "Smooth Fade" },
+  { id: "slide-left", label: "Push Left" },
+  { id: "slide-up", label: "Editorial Rise" },
+  { id: "zoom", label: "Cinema Zoom" },
+  { id: "wipe", label: "Clean Wipe" },
+  { id: "curtain", label: "Split Curtain" },
+  { id: "dissolve", label: "Soft Dissolve" },
+  { id: "none", label: "Cut (No Transition)" }
+];
+
 export type SlideItem = {
   id: string;
   layout: SlideLayoutKind;
   kicker: string;
   title: string;
   subtitle: string;
+  transition?: SlideTransitionId;
   photoSrc?: string;
   photoCaption?: string;
   bullets?: string[];
@@ -320,6 +342,7 @@ export type SlideDeck = {
   themeId: SlideThemeId;
   coverVariant?: SlideCoverVariant;
   coverPhotoSrc?: string;
+  defaultTransition?: SlideTransitionId;
   author: string;
   updatedAt: string;
   slides: SlideItem[];
