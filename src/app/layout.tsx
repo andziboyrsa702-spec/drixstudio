@@ -36,8 +36,11 @@ export default function RootLayout({
         />
         <link rel="stylesheet" href="/fonts/display-fonts.css" />
       </head>
-      <body className="min-h-screen bg-[#000000] text-[#f4f4f4] antialiased selection:bg-[#ed1c2b]/30 selection:text-white">
-        {children}
+      <body className="relative min-h-screen overflow-x-hidden bg-[#060608] text-[#f5f5f7] antialiased selection:bg-[#ff3746]/30 selection:text-white">
+        <div className="drix-ambient-bg" aria-hidden="true" />
+        <div className="drix-ambient-orb-top" aria-hidden="true" />
+        <div className="drix-grain-overlay" aria-hidden="true" />
+        <div className="relative z-10 min-h-screen">{children}</div>
       </body>
     </html>
   );

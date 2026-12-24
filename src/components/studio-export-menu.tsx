@@ -134,7 +134,7 @@ export function StudioExportMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-9 z-50 w-64 overflow-hidden rounded-lg border border-[#2a2a30] bg-[#141417] shadow-[0_18px_48px_rgba(0,0,0,0.65)]">
+        <div className="absolute right-0 top-9 z-50 w-64 overflow-hidden rounded-xl border border-white/[0.14] bg-[rgba(20,20,26,0.78)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_22px_54px_rgba(0,0,0,0.62)] backdrop-blur-2xl backdrop-saturate-[180%]">
           <div className="border-b border-[#222226] px-3 py-2">
             <div className="text-[11px] font-semibold text-[#f2f2f3]">Export Deliverable</div>
             <div className="font-mono text-[9.5px] text-[#7a7a82]">{dimensionsLabel} · {v2Document.layers.length} layers</div>

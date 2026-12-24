@@ -1279,8 +1279,8 @@ export function GraphicsTemplateDesigner({
 
   return (
     <div className="w-full space-y-2">
-      {/* ── A. UNIFIED SINGLE 44px APPLICATION BAR ── */}
-      <header className="flex h-11 items-center justify-between gap-2 rounded-lg border border-[#232327] bg-[#111113] px-2.5">
+      {/* ── A. UNIFIED SINGLE 44px LIQUID GLASS APPLICATION BAR ── */}
+      <header className="glass-panel flex h-11 items-center justify-between gap-2 rounded-xl px-2.5">
         {/* Left: Back · Workflow Switcher · Inline Document Title */}
         <div className="flex min-w-0 items-center gap-2">
           <Link
@@ -1455,9 +1455,9 @@ export function GraphicsTemplateDesigner({
       >
         {/* B. Left Resource Rail + Collapsible Panel */}
         {leftOpen && (
-        <aside className="flex h-[calc(100vh-118px)] min-h-[620px] overflow-hidden rounded-lg border border-[#232327] bg-[#141416]">
+        <aside className="glass-panel flex h-[calc(100vh-118px)] min-h-[620px] overflow-hidden rounded-xl">
           {/* Slim 50px Grouped Icon Rail */}
-          <nav aria-label="Workspace resources" className="flex w-[50px] shrink-0 flex-col items-center border-r border-[#232327] bg-[#101012] py-2">
+          <nav aria-label="Workspace resources" className="flex w-[50px] shrink-0 flex-col items-center border-r border-white/[0.08] bg-white/[0.025] py-2">
             <div className="flex w-full flex-col items-center gap-1">
               {(
                 [
@@ -2192,8 +2192,8 @@ export function GraphicsTemplateDesigner({
         </aside>
         )}
 
-        {/* C. Maximum-Space Neutral Central Creative Canvas */}
-        <section className="relative flex h-[calc(100vh-118px)] min-h-[620px] min-w-0 flex-col overflow-hidden rounded-lg border border-[#232327] bg-[#1a1a1d]">
+        {/* C. Maximum-Space Liquid Glass Framed Creative Canvas */}
+        <section className="glass-panel relative flex h-[calc(100vh-118px)] min-h-[620px] min-w-0 flex-col overflow-hidden rounded-xl">
           {showRulers && (
             <div className="flex h-4 shrink-0 items-end border-b border-[#27272c] bg-[#131316] pl-4 font-mono text-[8px] text-[#71717a] select-none">
               <div className="relative h-full flex-1 overflow-hidden">
@@ -2736,8 +2736,8 @@ export function GraphicsTemplateDesigner({
               </div>
             </div>
           )}
-        {/* Compact Floating Bottom Canvas HUD Pill */}
-        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#2c2c32] bg-[#111113]/92 px-2 py-1 shadow-[0_12px_36px_rgba(0,0,0,0.65)] backdrop-blur-md">
+        {/* Compact Floating Liquid Glass Canvas HUD Pill */}
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.14] bg-[rgba(22,22,28,0.68)] px-2 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_16px_40px_rgba(0,0,0,0.5)] backdrop-blur-2xl backdrop-saturate-[180%]">
           <button
             type="button"
             onClick={() => setLeftOpen(v => !v)}
@@ -2841,7 +2841,7 @@ export function GraphicsTemplateDesigner({
 
         {/* D. Right Contextual Properties Inspector */}
         {rightOpen && (
-        <aside className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col overflow-hidden rounded-lg border border-[#232327] bg-[#141416]">
+        <aside className="glass-panel flex h-[calc(100vh-118px)] min-h-[620px] flex-col overflow-hidden rounded-xl">
           <div className="flex-1 space-y-4 overflow-y-auto p-3.5">
           {selectedTextSlot ? (
             <div className="space-y-3.5">

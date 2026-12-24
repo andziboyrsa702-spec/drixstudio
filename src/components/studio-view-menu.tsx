@@ -67,7 +67,7 @@ export function StudioViewMenu({
       </button>
 
       {open && (
-        <div className="absolute bottom-8 left-0 z-50 w-52 overflow-hidden rounded-lg border border-[#2a2a30] bg-[#141417] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.7)]">
+        <div className="absolute bottom-8 left-0 z-50 w-52 overflow-hidden rounded-xl border border-white/[0.14] bg-[rgba(20,20,26,0.78)] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_22px_54px_rgba(0,0,0,0.68)] backdrop-blur-2xl backdrop-saturate-[180%]">
           <div className="px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#71717a]">Overlays</div>
           {(
             [

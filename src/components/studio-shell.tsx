@@ -177,9 +177,9 @@ export function StudioShell({
   };
 
   const renderSidebar = (isCompact: boolean) => (
-    <div className="flex h-full flex-col border-r border-[#1d1d1d] bg-[#070708]">
+    <div className="flex h-full flex-col border-r border-white/[0.09] bg-[rgba(14,14,18,0.58)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.03)] backdrop-blur-2xl backdrop-saturate-[180%]">
       <div
-        className={`flex h-13 items-center border-b border-[#1d1d1d] ${
+        className={`flex h-13 items-center border-b border-white/[0.08] ${
           isCompact ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
@@ -239,27 +239,27 @@ export function StudioShell({
                     href={item.href}
                     title={item.label}
                     onClick={() => setMobileOpen(false)}
-                    className={`relative flex min-h-9 items-center rounded-[5px] transition-colors ${
+                    className={`relative flex min-h-9 items-center rounded-[10px] transition-all duration-150 ${
                       isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-[7px]"
-                    } text-[14px] font-medium ${
+                    } text-[13.5px] font-medium ${
                       active
-                        ? "bg-[#2b2428] text-white"
-                        : "text-[#98a2b3] hover:bg-[#20252e] hover:text-[#edf1f7]"
+                        ? "bg-white/[0.11] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                        : "text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
                     }`}
                   >
                     {active && !isCompact && (
-                      <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-[#ed1c2b]" />
+                      <span className="absolute inset-y-2 left-0 w-[2.5px] rounded-r bg-[#ff3746]" />
                     )}
                     <Icon
                       className={`h-[15px] w-[15px] shrink-0 ${
-                        active ? "text-[#ff3947]" : "text-[#6e788a]"
+                        active ? "text-[#ff4553]" : "text-[#8e8e96]"
                       }`}
                     />
                     {!isCompact && (
                       <>
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {item.tierLabel && (
-                          <span className="shrink-0 rounded border border-[#2c2c30] bg-[#141416] px-1 py-0.5 text-[8.5px] font-semibold tracking-wider text-[#9a9a9a]">
+                          <span className="shrink-0 rounded-full border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-wider text-[#d4d4d8]">
                             {item.tierLabel}
                           </span>
                         )}
@@ -273,7 +273,7 @@ export function StudioShell({
         ))}
       </div>
 
-      <div className="border-t border-[#1d1d1d] bg-[#0a0a0b] p-2.5">
+      <div className="border-t border-white/[0.08] bg-white/[0.025] p-2.5">
         <div
           className={`flex items-center rounded-[5px] ${
             isCompact ? "justify-center py-1" : "gap-2.5 px-2 py-1.5"
@@ -312,7 +312,7 @@ export function StudioShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#000000] text-[#f4f4f4]">
+    <div className="flex min-h-screen bg-transparent text-[#f5f5f7]">
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <aside
@@ -339,7 +339,7 @@ export function StudioShell({
           collapsed ? "lg:pl-[58px]" : "lg:pl-[228px]"
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-[#1d1d1d] bg-[#09090a]/95 px-5 backdrop-blur-md sm:px-7">
+        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-4 border-b border-white/[0.09] bg-[rgba(14,14,18,0.56)] px-5 shadow-[inset_0_-1px_0_rgba(255,255,255,0.03)] backdrop-blur-2xl backdrop-saturate-[180%] sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -397,8 +397,8 @@ export function StudioShell({
           {children}
         </main>
 
-        {/* Pro-App Persistent Bottom Status Bar */}
-        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-[#1d1d1d] bg-[#09090a] px-5 text-[11px] text-[#7a7a7a] sm:px-7">
+        {/* Pro-App Frosted Glass Bottom Status Bar */}
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[rgba(12,12,16,0.52)] px-5 text-[11px] text-[#9898a2] backdrop-blur-xl sm:px-7">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#9aa5b8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
