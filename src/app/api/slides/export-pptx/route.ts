@@ -171,24 +171,21 @@ async function buildPptxBuffer(deck: SlideDeck): Promise<Buffer> {
         s.addShape(pptx.ShapeType.rect, { x: 5.95, y: y + 0.68, w: 6.6, h: 0.015, fill: { color: brd }, line: { type: "none" } });
       });
     } else if (slide.layout === "metrics") {
-      s.addText(slide.title, { x: padX, y: 0.95, w: 11.4, h: 0.85, fontFace: hFont, fontSize: 34, bold: true, color: fg });
-      if (slide.subtitle) s.addText(slide.subtitle, { x: padX, y: 1.72, w: 10.4, h: 0.45, fontFace: bFont, fontSize: 14, color: mut });
-      s.addShape(pptx.ShapeType.rect, { x: padX, y: 2.35, w: W - padX * 2, h: 0.02, fill: { color: brd }, line: { type: "none" } });
+      s.addText(slide.title, { x: padX, y: 1.05, w: 11.4, h: 0.82, fontFace: hFont, fontSize: 32, bold: true, color: fg });
+      if (slide.subtitle) s.addText(slide.subtitle, { x: padX, y: 1.86, w: 10.8, h: 0.45, fontFace: bFont, fontSize: 13.5, color: mut });
+      s.addShape(pptx.ShapeType.rect, { x: padX, y: 2.5, w: W - padX * 2, h: 0.018, fill: { color: brd }, line: { type: "none" } });
       const metrics = (slide.metrics ?? []).slice(0, 4);
-      const gap = 0.34;
+      const gap = 0.3;
       const cw = (W - padX * 2 - gap * (Math.max(1, metrics.length) - 1)) / Math.max(1, metrics.length);
-      const barPcts = [0.92, 0.78, 0.66, 0.84];
       metrics.forEach((m, i) => {
         const x = padX + i * (cw + gap);
-        s.addText(m.value, { x, y: 2.8, w: cw, h: 1.0, fontFace: hFont, fontSize: 40, bold: true, color: i === 0 ? acc : fg });
-        s.addText(m.label, { x, y: 3.9, w: cw, h: 0.65, fontFace: bFont, fontSize: 14.5, bold: true, color: fg });
-        s.addShape(pptx.ShapeType.rect, { x, y: 4.85, w: cw - 0.15, h: 0.08, fill: { color: brd }, line: { type: "none" } });
-        s.addShape(pptx.ShapeType.rect, { x, y: 4.85, w: (cw - 0.15) * barPcts[i % 4], h: 0.08, fill: { color: i === 0 ? acc : fg }, line: { type: "none" } });
-        if (m.delta) s.addText(m.delta, { x, y: 5.08, w: cw, h: 0.35, fontFace: bFont, fontSize: 11, color: mut });
-        if (i < metrics.length - 1) s.addShape(pptx.ShapeType.rect, { x: x + cw + gap / 2, y: 2.75, w: 0.012, h: 2.8, fill: { color: brd }, line: { type: "none" } });
+        s.addText(m.value, { x, y: 3.05, w: cw, h: 0.95, fontFace: hFont, fontSize: 37, bold: true, color: i === 0 ? acc : fg });
+        s.addText(m.label, { x, y: 4.15, w: cw, h: 0.6, fontFace: bFont, fontSize: 15, bold: true, color: fg });
+        if (m.delta) s.addText(m.delta, { x, y: 4.82, w: cw, h: 0.45, fontFace: bFont, fontSize: 12, color: mut });
+        s.addShape(pptx.ShapeType.rect, { x, y: 5.55, w: 0.52, h: 0.045, fill: { color: i === 0 ? acc : brd }, line: { type: "none" } });
+        if (i < metrics.length - 1) s.addShape(pptx.ShapeType.rect, { x: x + cw + gap / 2, y: 3.0, w: 0.012, h: 2.7, fill: { color: brd }, line: { type: "none" } });
       });
-      s.addShape(pptx.ShapeType.rect, { x: padX, y: 5.95, w: W - padX * 2, h: 0.5, fill: { color: surf }, line: { color: brd, width: 0.75 } });
-      s.addText(`SOURCE · ${deck.author.toUpperCase()}`, { x: padX + 0.25, y: 6.06, w: 7, h: 0.28, fontFace: bFont, fontSize: 10, color: mut });
+      s.addText(`SOURCE · ${deck.author.toUpperCase()}`, { x: padX, y: 6.25, w: 7, h: 0.28, fontFace: bFont, fontSize: 9.5, color: mut });
     } else if (slide.layout === "comparison") {
       s.addText(slide.title, { x: padX, y: 0.95, w: 11.4, h: 0.85, fontFace: hFont, fontSize: 34, bold: true, color: fg });
       s.addShape(pptx.ShapeType.rect, { x: padX, y: 1.92, w: W - padX * 2, h: 0.02, fill: { color: brd }, line: { type: "none" } });
