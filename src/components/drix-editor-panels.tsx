@@ -104,21 +104,21 @@ export function DrixTransitionsBin({
   const previewDef = DRIX_TRANSITIONS.find(t => t.id === previewKind) ?? DRIX_TRANSITIONS[1];
 
   return (
-    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#0a0a0a] p-2.5">
-      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[#999999]">
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[rgba(8,8,12,0.68)] p-2.5">
+      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.05em] text-[#a1a1aa]">
         <span>Transitions ({DRIX_TRANSITIONS.length})</span>
-        <span className="text-[10px] font-medium normal-case tracking-normal text-[#dcdcdc]">
+        <span className="text-[10px] font-medium normal-case tracking-normal text-[#f5f5f7]">
           {selectedName ? (transitionIn ?? "None") : "Previewing"}
         </span>
       </div>
 
       {/* Real-Life Animated A -> B Transition Demonstration Stage */}
-      <div className="space-y-1.5 rounded-[3px] border border-[#242424] bg-[#060606] p-2">
+      <div className="space-y-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
         <div className="flex items-center justify-between gap-1 text-[10px]">
           <span className="truncate font-semibold text-white">
             {previewDef.label}
           </span>
-          <span className="shrink-0 rounded-[2px] bg-[#1a1a1a] px-1.5 py-0.5 text-[9px] font-semibold text-[#ed1c2b]">
+          <span className="shrink-0 rounded-[2px] bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 text-[9px] font-semibold text-[#ff453a]">
             {hoveredKind ? "Hover Preview" : "Active Cut"}
           </span>
         </div>
@@ -132,11 +132,11 @@ export function DrixTransitionsBin({
           animate={manualScrub === null}
           controlledProgress={manualScrub}
         />
-        <div className="text-[9.5px] leading-snug text-[#8a8a8a]">{previewDef.desc}</div>
+        <div className="text-[9.5px] leading-snug text-[#a1a1aa]">{previewDef.desc}</div>
 
         {/* Interactive Frame-by-Frame Transition Scrub Slider */}
         <div className="flex items-center gap-1.5 pt-0.5">
-          <span className="shrink-0 text-[9.5px] text-[#808080]">Scrub</span>
+          <span className="shrink-0 text-[9.5px] text-[#71717a]">Scrub</span>
           <input
             type="range"
             min={0}
@@ -150,7 +150,7 @@ export function DrixTransitionsBin({
             <button
               type="button"
               onClick={() => setManualScrub(null)}
-              className="shrink-0 rounded-[2px] border border-[#2a2a2a] bg-[#141414] px-1.5 py-0.5 text-[9px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+              className="shrink-0 rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9px] font-medium text-white hover:border-[#ff3746]/45 cursor-pointer"
             >
               Auto
             </button>
@@ -161,7 +161,7 @@ export function DrixTransitionsBin({
           <button
             type="button"
             onClick={onPreviewCut}
-            className="flex h-6 w-full items-center justify-center gap-1.5 rounded-[2px] bg-[#c91522] text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+            className="flex h-6 w-full items-center justify-center gap-1.5 rounded-[2px] bg-[#d11a2a] text-[10.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
           >
             <Play className="h-3 w-3 fill-current" />
             Play Cut Live on Monitor
@@ -177,8 +177,8 @@ export function DrixTransitionsBin({
             onClick={() => setCat(c)}
             className={`rounded-[3px] border px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
               cat === c
-                ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                : "border-[#222222] bg-[#121212] text-[#969696] hover:border-[#383838] hover:text-white"
+                ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.11] hover:text-white"
             }`}
           >
             {c}
@@ -187,11 +187,11 @@ export function DrixTransitionsBin({
       </div>
 
       {selectedName && (
-        <div className="space-y-2 rounded-[3px] border border-[#222222] bg-[#111111] p-2">
+        <div className="space-y-2 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
           <label className="block space-y-1">
             <div className="flex justify-between text-[11px]">
-              <span className="text-[#9e9e9e]">Duration</span>
-              <span className="tabular-nums text-[#eaeaea]">{transitionDuration.toFixed(1)}s</span>
+              <span className="text-[#a1a1aa]">Duration</span>
+              <span className="tabular-nums text-[#f5f5f7]">{transitionDuration.toFixed(1)}s</span>
             </div>
             <input
               type="range"
@@ -207,7 +207,7 @@ export function DrixTransitionsBin({
             type="button"
             disabled={!hasClips || !transitionIn}
             onClick={() => onApplyToAll(transitionIn ?? "cross-dissolve", transitionDuration)}
-            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#2c2c2c] bg-[#181818] text-[11px] font-medium text-[#f0f0f0] hover:border-[#ed1c2b] hover:bg-[#222222] disabled:opacity-40 cursor-pointer"
+            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-40 cursor-pointer"
           >
             Apply &quot;{transitionIn ?? "none"}&quot; to all clips
           </button>
@@ -229,8 +229,8 @@ export function DrixTransitionsBin({
               title={`${tr.label}: ${tr.desc} — Hover to watch live A → B preview, click to apply`}
               className={`group flex flex-col justify-between overflow-hidden rounded-[3px] border p-1.5 text-left disabled:opacity-35 cursor-pointer ${
                 active
-                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#222222] bg-[#111111] text-[#e0e0e0] hover:border-[#ed1c2b]/70"
+                  ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-[#ff3746]/45"
               }`}
             >
               <TransitionLivePreview
@@ -244,11 +244,11 @@ export function DrixTransitionsBin({
               />
               <div className="flex items-center justify-between gap-1">
                 <span className="truncate text-[10.5px] font-medium">{tr.label}</span>
-                <span className="shrink-0 text-[8.5px] font-semibold uppercase text-[#8c8c8c]">
+                <span className="shrink-0 text-[8.5px] font-semibold uppercase text-[#a1a1aa]">
                   {tr.short}
                 </span>
               </div>
-              <span className="truncate text-[9px] text-[#7a7a7a]">{tr.desc}</span>
+              <span className="truncate text-[9px] text-[#71717a]">{tr.desc}</span>
             </button>
           );
         })}
@@ -277,8 +277,8 @@ export function DrixEffectsFiltersBin({
       : DRIX_VIDEO_EFFECTS.filter(e => e.tag === fxTag || e.tag === "Reset");
 
   return (
-    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#0a0a0a] p-2.5">
-      <div className="grid grid-cols-2 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[11px]">
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[rgba(8,8,12,0.68)] p-2.5">
+      <div className="grid grid-cols-2 gap-1 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5 text-[11px]">
         {(
           [
             { id: "effects", label: `Optics (${DRIX_VIDEO_EFFECTS.length})` },
@@ -290,7 +290,7 @@ export function DrixEffectsFiltersBin({
             type="button"
             onClick={() => setSubTab(t.id)}
             className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-              subTab === t.id ? "bg-[#c91522] text-white" : "text-[#8e8e8e] hover:text-white"
+              subTab === t.id ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:text-white"
             }`}
           >
             {t.label}
@@ -308,8 +308,8 @@ export function DrixEffectsFiltersBin({
                 onClick={() => setFxTag(t)}
                 className={`rounded-[3px] border px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
                   fxTag === t
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#222222] bg-[#121212] text-[#969696] hover:text-white"
+                    ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                 }`}
               >
                 {t}
@@ -328,11 +328,11 @@ export function DrixEffectsFiltersBin({
                   onClick={() => onUpdateEffects({ ...fx.effects })}
                   className={`flex flex-col justify-between rounded-[3px] border p-2 text-left disabled:opacity-35 cursor-pointer ${
                     active
-                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                      : "border-[#222222] bg-[#121212] text-[#dce0e8] hover:border-[#424957]"
+                      ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                      : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.11]"
                   }`}
                 >
-                  <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#838b99]">
+                  <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#a1a1aa]">
                     {fx.tag}
                   </span>
                   <span className="mt-1 truncate text-[11px] font-medium">{fx.name}</span>
@@ -342,9 +342,9 @@ export function DrixEffectsFiltersBin({
           </div>
 
           {hasSelected && effects && (
-            <div className="space-y-2 border-t border-[#1e1e1e] pt-2.5">
+            <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
               <div className="space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#999999]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#a1a1aa]">
                   Camera Motion Optics
                 </span>
                 <div className="grid grid-cols-3 gap-1">
@@ -365,8 +365,8 @@ export function DrixEffectsFiltersBin({
                       onClick={() => onUpdateEffects({ ...effects, preset: "Custom", motion: id })}
                       className={`rounded-[3px] border py-1 text-[10px] font-medium cursor-pointer ${
                         (effects.motion ?? "none") === id
-                          ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                          : "border-[#222222] bg-[#121212] text-[#9c9c9c] hover:text-white"
+                          ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                          : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                       }`}
                     >
                       {label}
@@ -388,8 +388,8 @@ export function DrixEffectsFiltersBin({
               ).map(ctrl => (
                 <label key={ctrl.key} className="block space-y-1">
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-[#9e9e9e]">{ctrl.label}</span>
-                    <span className="tabular-nums text-[#e8ecf2]">{effects[ctrl.key] ?? 0}</span>
+                    <span className="text-[#a1a1aa]">{ctrl.label}</span>
+                    <span className="tabular-nums text-[#f5f5f7]">{effects[ctrl.key] ?? 0}</span>
                   </div>
                   <input
                     type="range"
@@ -415,14 +415,14 @@ export function DrixEffectsFiltersBin({
 
       {subTab === "beauty" && (
         <div className="space-y-2.5">
-          <div className="rounded-[3px] border border-[#222222] bg-[#111111] p-2.5 text-[11px] leading-relaxed text-[#9e9e9e]">
+          <div className="rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[11px] leading-relaxed text-[#a1a1aa]">
             Portrait diffusion softens skin micro-contrast and balances key-light highlights in real time and export.
           </div>
           {hasSelected && effects ? (
             <div className="space-y-2.5">
               <label className="block space-y-1">
                 <div className="flex justify-between text-[11px]">
-                  <span className="text-[#9e9e9e]">Skin Diffusion</span>
+                  <span className="text-[#a1a1aa]">Skin Diffusion</span>
                   <span className="tabular-nums text-white">{effects.skinSmooth ?? 0}%</span>
                 </div>
                 <input
@@ -442,7 +442,7 @@ export function DrixEffectsFiltersBin({
               </label>
               <label className="block space-y-1">
                 <div className="flex justify-between text-[11px]">
-                  <span className="text-[#9e9e9e]">Soft Key Glow</span>
+                  <span className="text-[#a1a1aa]">Soft Key Glow</span>
                   <span className="tabular-nums text-white">{effects.glow}%</span>
                 </div>
                 <input
@@ -462,7 +462,7 @@ export function DrixEffectsFiltersBin({
                   onClick={() =>
                     onUpdateEffects({ ...effects, preset: "Natural Retouch", skinSmooth: 45, glow: 28 })
                   }
-                  className="h-7 rounded-[3px] border border-[#3a4150] bg-[#161616] text-[11px] font-medium text-white hover:bg-[#2c3240] cursor-pointer"
+                  className="h-7 rounded-[3px] border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:bg-white/[0.06] cursor-pointer"
                 >
                   Natural Retouch
                 </button>
@@ -471,14 +471,14 @@ export function DrixEffectsFiltersBin({
                   onClick={() =>
                     onUpdateEffects({ ...effects, preset: "None", skinSmooth: 0, glow: 0 })
                   }
-                  className="h-7 rounded-[3px] border border-[#2d323d] bg-[#1b1e25] text-[11px] text-[#b0b0b0] hover:text-white cursor-pointer"
+                  className="h-7 rounded-[3px] border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[11px] text-[#a1a1aa] hover:text-white cursor-pointer"
                 >
                   Reset
                 </button>
               </div>
             </div>
           ) : (
-            <p className="py-4 text-center text-[11px] text-[#7e8796]">Select a clip to apply Retouch.</p>
+            <p className="py-4 text-center text-[11px] text-[#a1a1aa]">Select a clip to apply Retouch.</p>
           )}
         </div>
       )}
@@ -509,13 +509,13 @@ export function DrixStickersSfxBin({
     cat === "All" ? DRIX_STICKERS : DRIX_STICKERS.filter(s => s.category === cat);
 
   return (
-    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[#0a0a0a] p-2.5">
-      <div className="grid grid-cols-2 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[11px]">
+    <div className="flex-1 space-y-2.5 overflow-y-auto bg-[rgba(8,8,12,0.68)] p-2.5">
+      <div className="grid grid-cols-2 gap-1 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5 text-[11px]">
         <button
           type="button"
           onClick={() => setTab("stickers")}
           className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-            tab === "stickers" ? "bg-[#c91522] text-white" : "text-[#8e8e8e] hover:text-white"
+            tab === "stickers" ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:text-white"
           }`}
         >
           Overlays ({DRIX_STICKERS.length})
@@ -524,7 +524,7 @@ export function DrixStickersSfxBin({
           type="button"
           onClick={() => setTab("sfx")}
           className={`rounded-[2px] py-1 font-medium cursor-pointer ${
-            tab === "sfx" ? "bg-[#c91522] text-white" : "text-[#8e8e8e] hover:text-white"
+            tab === "sfx" ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:text-white"
           }`}
         >
           Sound FX ({DRIX_SFX_LIBRARY.length})
@@ -541,8 +541,8 @@ export function DrixStickersSfxBin({
                 onClick={() => setCat(c)}
                 className={`rounded-[3px] border px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
                   cat === c
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#222222] bg-[#121212] text-[#969696] hover:text-white"
+                    ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                 }`}
               >
                 {c}
@@ -556,7 +556,7 @@ export function DrixStickersSfxBin({
                 key={stk.id}
                 type="button"
                 onClick={() => onAddSticker(stk)}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[3px] border border-[#222222] bg-[#111111] px-2 py-2.5 text-center hover:border-[#ed1c2b] hover:bg-[#232731] cursor-pointer"
+                className="flex flex-col items-center justify-center gap-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-2.5 text-center hover:border-[#ff3746]/45 hover:bg-white/[0.06] cursor-pointer"
               >
                 {stk.badgeText ? (
                   <span
@@ -574,7 +574,7 @@ export function DrixStickersSfxBin({
                     <span className="truncate">{stk.badgeText}</span>
                   </span>
                 ) : (
-                  <span className="flex h-7 w-7 items-center justify-center rounded-[3px] border border-[#252525] bg-[#070707]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
                     <DrixVectorIcon
                       kind={stk.iconKind}
                       className="h-4 w-4"
@@ -582,7 +582,7 @@ export function DrixStickersSfxBin({
                     />
                   </span>
                 )}
-                <span className="max-w-full truncate text-[10px] font-medium text-[#b5bcc9]">
+                <span className="max-w-full truncate text-[10px] font-medium text-[#a1a1aa]">
                   {stk.label}
                 </span>
               </button>
@@ -593,17 +593,17 @@ export function DrixStickersSfxBin({
 
       {tab === "sfx" && (
         <div className="space-y-1.5">
-          <div className="text-[11px] text-[#8e96a5]">
+          <div className="text-[11px] text-[#a1a1aa]">
             Studio sound effects — preview or drop onto A2/A3 at the playhead.
           </div>
           {DRIX_SFX_LIBRARY.map(sfx => (
             <div
               key={sfx.id}
-              className="flex items-center justify-between gap-1.5 rounded-[3px] border border-[#222222] bg-[#111111] px-2.5 py-2"
+              className="flex items-center justify-between gap-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-2"
             >
               <div className="min-w-0">
-                <div className="truncate text-[11px] font-medium text-[#eceff4]">{sfx.label}</div>
-                <div className="text-[10px] text-[#7e8796]">
+                <div className="truncate text-[11px] font-medium text-[#f5f5f7]">{sfx.label}</div>
+                <div className="text-[10px] text-[#a1a1aa]">
                   {sfx.category} · <span className="tabular-nums">{sfx.durationSec.toFixed(2)}s</span>
                 </div>
               </div>
@@ -612,7 +612,7 @@ export function DrixStickersSfxBin({
                   type="button"
                   onClick={() => onPreviewSfx(sfx.id)}
                   title="Preview sound effect"
-                  className="flex h-6 w-6 items-center justify-center rounded-[3px] border border-[#2a2a2a] bg-[#0a0a0a] text-[#c5ccd8] hover:border-[#555e70] hover:text-white cursor-pointer"
+                  className="flex h-6 w-6 items-center justify-center rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.16] hover:text-white cursor-pointer"
                 >
                   <Play className="h-3 w-3" />
                 </button>
@@ -620,7 +620,7 @@ export function DrixStickersSfxBin({
                   type="button"
                   onClick={() => onAddSfxToTimeline(sfx.id, sfx.label, sfx.durationSec)}
                   title="Add SFX to timeline at playhead"
-                  className="flex h-6 items-center gap-0.5 rounded-[3px] bg-[#c91522] px-2 text-[10px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
+                  className="flex h-6 items-center gap-0.5 rounded-[3px] bg-[#d11a2a] px-2 text-[10px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer"
                 >
                   <Plus className="h-3 w-3" /> Add
                 </button>
@@ -701,7 +701,7 @@ export function DrixClipControls({
   return (
     <div className="space-y-3">
       {/* Compact 4-Section Switcher (eliminates long scrolling wall) */}
-      <div className="grid grid-cols-4 gap-1 rounded-[3px] border border-[#222222] bg-[#060606] p-0.5 text-[10px]">
+      <div className="grid grid-cols-4 gap-1 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5 text-[10px]">
         {(
           [
             ["motion", "Motion"],
@@ -715,7 +715,7 @@ export function DrixClipControls({
             type="button"
             onClick={() => setSectionTab(id)}
             className={`truncate rounded-[2px] py-1 font-medium cursor-pointer ${
-              sectionTab === id ? "bg-[#c91522] text-white" : "text-[#949494] hover:text-white"
+              sectionTab === id ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:text-white"
             }`}
           >
             {label}
@@ -725,22 +725,22 @@ export function DrixClipControls({
 
       {/* TAB 1: KEYFRAMES (Unified Multi-Point Diamonds + 1-Click Camera Motion Presets) */}
       {sectionTab === "keyframes" && (
-      <div className="space-y-2.5 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+      <div className="space-y-2.5 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <Diamond className="h-3.5 w-3.5 text-[#c8d0dc]" /> Keyframes ({kfPoints.length})
+            <Diamond className="h-3.5 w-3.5 text-[#f5f5f7]" /> Keyframes ({kfPoints.length})
           </span>
           {kfPoints.length > 0 && (
             <button
               type="button"
               onClick={onClearKeyframes}
-              className="text-[10px] text-[#8d96a5] hover:text-[#ed1c2b] cursor-pointer"
+              className="text-[10px] text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
             >
               Clear
             </button>
           )}
         </div>
-        <p className="text-[10.5px] leading-snug text-[#8b93a2]">
+        <p className="text-[10.5px] leading-snug text-[#a1a1aa]">
           Position the playhead, adjust Scale, Position, Rotation, or Opacity, then stamp a keyframe.
         </p>
         <div className="flex items-center gap-1.5">
@@ -748,7 +748,7 @@ export function DrixClipControls({
             value={kfEasing}
             onChange={e => setKfEasing(e.target.value as KeyframeEasing)}
             aria-label="Keyframe easing"
-            className="h-7 rounded-[3px] border border-[#262626] bg-[#060606] px-2 text-[11px] text-white cursor-pointer"
+            className="h-7 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white cursor-pointer"
           >
             <option value="ease-in-out">Ease In-Out</option>
             <option value="ease-out">Ease Out</option>
@@ -758,15 +758,15 @@ export function DrixClipControls({
           <button
             type="button"
             onClick={() => onAddKeyframeAtPlayhead(kfEasing)}
-            className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] bg-[#c91522] px-2 text-[11px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
+            className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] bg-[#d11a2a] px-2 text-[11px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer"
           >
             <Diamond className="h-3 w-3" /> Stamp @ <span className="tabular-nums">{clipElapsedSec.toFixed(1)}s</span>
           </button>
         </div>
 
         {onApplyMotionPreset && (
-          <div className="space-y-1.5 border-t border-[#1e1e1e] pt-2">
-            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8a8a8a]">
+          <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#a1a1aa]">
               Quick Camera Moves
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -780,7 +780,7 @@ export function DrixClipControls({
                   key={p.label}
                   type="button"
                   onClick={() => onApplyMotionPreset(p)}
-                  className="rounded-[3px] border border-[#242424] bg-[#121212] px-2 py-1 text-left text-[10px] text-[#d6d6d6] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+                  className="rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1 text-left text-[10px] text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white cursor-pointer"
                 >
                   {p.label}
                 </button>
@@ -798,7 +798,7 @@ export function DrixClipControls({
                   const prev = [...kfPoints].reverse().find(pt => pt.time < clipElapsedSec - 0.05);
                   if (prev) onSeekToClipOffset(prev.time);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] border border-[#252525] bg-[#060606] py-1 text-[10px] font-medium text-[#cccccc] hover:text-white cursor-pointer"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1 text-[10px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
               >
                 <ChevronLeft className="h-3 w-3" /> Prev
               </button>
@@ -808,7 +808,7 @@ export function DrixClipControls({
                   const next = kfPoints.find(pt => pt.time > clipElapsedSec + 0.05);
                   if (next) onSeekToClipOffset(next.time);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] border border-[#252525] bg-[#060606] py-1 text-[10px] font-medium text-[#cccccc] hover:text-white cursor-pointer"
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1 text-[10px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
               >
                 Next <ChevronRight className="h-3 w-3" />
               </button>
@@ -817,23 +817,23 @@ export function DrixClipControls({
               {kfPoints.map(pt => (
                 <div
                   key={pt.id}
-                  className="flex items-center justify-between rounded-[3px] border border-[#222222] bg-[#060606] px-2 py-1 text-[10px]"
+                  className="flex items-center justify-between rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[10px]"
                 >
                   <button
                     type="button"
                     onClick={() => onSeekToClipOffset(pt.time)}
-                    className="flex items-center gap-1.5 text-left tabular-nums text-[#e5ecf6] hover:text-[#ed1c2b] cursor-pointer"
+                    className="flex items-center gap-1.5 text-left tabular-nums text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
                   >
-                    <span className="text-[#ed1c2b]">◆</span>
+                    <span className="text-[#ff453a]">◆</span>
                     <span>{pt.time.toFixed(2)}s</span>
-                    <span className="text-[#8891a0]">
+                    <span className="text-[#a1a1aa]">
                       {Math.round(pt.scale)}% · {Math.round(pt.rotation)}°
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteKeyframe(pt.id)}
-                    className="text-[#7e8796] hover:text-[#ed1c2b] cursor-pointer"
+                    className="text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -851,7 +851,7 @@ export function DrixClipControls({
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[11px] font-semibold text-white">
             <span>Flip &amp; Blend Mode</span>
-            <span className="text-[10px] font-medium text-[#969696]">{blendMode ?? "Normal"}</span>
+            <span className="text-[10px] font-medium text-[#a1a1aa]">{blendMode ?? "Normal"}</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <button
@@ -859,8 +859,8 @@ export function DrixClipControls({
               onClick={() => onUpdateTransform({ flipH: !flipH })}
               className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
                 flipH
-                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
+                  ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.11]"
               }`}
             >
               <FlipHorizontal className="h-3 w-3" /> Mirror H
@@ -870,19 +870,19 @@ export function DrixClipControls({
               onClick={() => onUpdateTransform({ flipV: !flipV })}
               className={`flex h-7 items-center justify-center gap-1 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
                 flipV
-                  ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                  : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
+                  ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.11]"
               }`}
             >
               <FlipVertical className="h-3 w-3" /> Flip V
             </button>
           </div>
           <label className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-[#949494]">Blend Mode</span>
+            <span className="text-[#a1a1aa]">Blend Mode</span>
             <select
               value={blendMode ?? "normal"}
               onChange={e => onUpdateTransform({ blendMode: e.target.value as BlendMode })}
-              className="h-7 rounded-[3px] border border-[#262626] bg-[#060606] px-2 text-[11px] text-white cursor-pointer"
+              className="h-7 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white cursor-pointer"
             >
               {DRIX_BLEND_MODES.map(bm => (
                 <option key={bm.id} value={bm.id}>
@@ -894,7 +894,7 @@ export function DrixClipControls({
         </div>
 
         {/* Motion Animations (In / Out / Combo) */}
-        <div className="space-y-2 border-t border-[#1e1e1e] pt-2.5">
+        <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-white">Clip Animation</span>
             <div className="flex gap-1 text-[10px]">
@@ -904,7 +904,7 @@ export function DrixClipControls({
                   type="button"
                   onClick={() => setAnimTab(t)}
                   className={`rounded-[3px] px-2 py-0.5 font-medium uppercase cursor-pointer ${
-                    animTab === t ? "bg-[#c91522] text-white" : "bg-[#111111] text-[#8e8e8e] hover:text-white"
+                    animTab === t ? "bg-[#d11a2a] text-white" : "bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                   }`}
                 >
                   {t}
@@ -922,8 +922,8 @@ export function DrixClipControls({
                   onClick={() => onUpdateAnimation({ ...anim, in: a.id })}
                   className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
                     anim.in === a.id
-                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                      : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                      ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                      : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.11]"
                   }`}
                 >
                   {a.label}
@@ -937,8 +937,8 @@ export function DrixClipControls({
                   onClick={() => onUpdateAnimation({ ...anim, out: a.id })}
                   className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
                     anim.out === a.id
-                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                      : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                      ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                      : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.11]"
                   }`}
                 >
                   {a.label}
@@ -952,8 +952,8 @@ export function DrixClipControls({
                   onClick={() => onUpdateAnimation({ ...anim, combo: a.id })}
                   className={`truncate rounded-[3px] border px-1.5 py-1 text-[10px] font-medium cursor-pointer ${
                     anim.combo === a.id
-                      ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                      : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                      ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                      : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.11]"
                   }`}
                 >
                   {a.label}
@@ -964,7 +964,7 @@ export function DrixClipControls({
           {(animTab === "in" || animTab === "out") && (
             <label className="block space-y-1">
               <div className="flex justify-between text-[11px]">
-                <span className="text-[#949494]">{animTab === "in" ? "In" : "Out"} Duration</span>
+                <span className="text-[#a1a1aa]">{animTab === "in" ? "In" : "Out"} Duration</span>
                 <span className="tabular-nums text-white">
                   {(animTab === "in" ? anim.inDuration : anim.outDuration).toFixed(1)}s
                 </span>
@@ -998,8 +998,8 @@ export function DrixClipControls({
           onClick={onToggleReverse}
           className={`flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border text-[11px] font-medium cursor-pointer ${
             reversed
-              ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-              : "border-[#252525] bg-[#111111] text-[#c8cdd6] hover:border-[#3a3a3a]"
+              ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+              : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.11]"
           }`}
         >
           <Rewind className="h-3 w-3" /> {reversed ? "Reverse Playback Active" : "Reverse Clip Playback"}
@@ -1008,18 +1008,18 @@ export function DrixClipControls({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-white">Speed Ramp Curve</span>
-            <span className="text-[10px] font-medium text-[#969696]">{speedCurve}</span>
+            <span className="text-[10px] font-medium text-[#a1a1aa]">{speedCurve}</span>
           </div>
-          <div className="relative h-14 w-full overflow-hidden rounded-[3px] border border-[#222222] bg-[#0e1015] p-1">
+          <div className="relative h-14 w-full overflow-hidden rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-1">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
               <line x1="0" y1="76" x2="100" y2="76" stroke="#282d38" strokeWidth="1" strokeDasharray="3 3" />
               <polyline fill="none" stroke="#e5e9f0" strokeWidth="2.2" points={svgPolyline} />
               <line x1={playProgressPct} y1="0" x2={playProgressPct} y2="100" stroke="#ed1c2b" strokeWidth="1.5" />
             </svg>
-            <span className="pointer-events-none absolute right-1.5 top-0.5 tabular-nums text-[9px] text-[#7c7c7c]">
+            <span className="pointer-events-none absolute right-1.5 top-0.5 tabular-nums text-[9px] text-[#71717a]">
               3.2×
             </span>
-            <span className="pointer-events-none absolute bottom-0.5 right-1.5 tabular-nums text-[9px] text-[#7c7c7c]">
+            <span className="pointer-events-none absolute bottom-0.5 right-1.5 tabular-nums text-[9px] text-[#71717a]">
               0.3×
             </span>
           </div>
@@ -1031,12 +1031,12 @@ export function DrixClipControls({
                 onClick={() => onSelectSpeedCurve(sc.id)}
                 className={`rounded-[3px] border px-1.5 py-1 text-left cursor-pointer ${
                   speedCurve === sc.id
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                    ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.11]"
                 }`}
               >
                 <div className="truncate text-[10px] font-medium">{sc.label}</div>
-                <div className="truncate text-[10px] text-[#7d8696]">{sc.badge}</div>
+                <div className="truncate text-[10px] text-[#a1a1aa]">{sc.badge}</div>
               </button>
             ))}
           </div>
@@ -1050,13 +1050,13 @@ export function DrixClipControls({
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[11px]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-              <Crop className="h-3.5 w-3.5 text-[#bdbdbd]" /> Precision Crop
+              <Crop className="h-3.5 w-3.5 text-[#a1a1aa]" /> Precision Crop
             </span>
             {(c.top > 0 || c.right > 0 || c.bottom > 0 || c.left > 0) && (
               <button
                 type="button"
                 onClick={() => onUpdateCrop({ ...DEFAULT_CLIP_CROP })}
-                className="text-[10px] text-[#c8d0dc] hover:text-white hover:underline cursor-pointer"
+                className="text-[10px] text-[#f5f5f7] hover:text-white hover:underline cursor-pointer"
               >
                 Reset
               </button>
@@ -1068,7 +1068,7 @@ export function DrixClipControls({
                 key={p.label}
                 type="button"
                 onClick={() => onUpdateCrop({ ...p.crop })}
-                className="truncate rounded-[3px] border border-[#222222] bg-[#111111] px-1 py-1 text-[10px] font-medium text-[#bcc4d2] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+                className="truncate rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1 py-1 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white cursor-pointer"
               >
                 {p.label}
               </button>
@@ -1085,8 +1085,8 @@ export function DrixClipControls({
             ).map(([edge, label]) => (
               <label key={edge} className="block space-y-0.5">
                 <div className="flex justify-between text-[10px]">
-                  <span className="text-[#949494]">{label}</span>
-                  <span className="tabular-nums text-[#ececec]">{c[edge]}%</span>
+                  <span className="text-[#a1a1aa]">{label}</span>
+                  <span className="tabular-nums text-[#f5f5f7]">{c[edge]}%</span>
                 </div>
                 <input
                   type="range"
@@ -1103,10 +1103,10 @@ export function DrixClipControls({
         </div>
 
         {/* Unified Video Mask (8 Shapes + Freehand Pen Polygon Mask) */}
-        <div className="space-y-2 border-t border-[#1e1e1e] pt-2.5">
+        <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold text-white">Video &amp; Pen Mask</span>
-            <span className="text-[10px] font-medium text-[#969696]">
+            <span className="text-[10px] font-medium text-[#a1a1aa]">
               {m.kind === "pen" ? `Pen (${m.customPoints?.length ?? 0} pts)` : m.kind}
             </span>
           </div>
@@ -1118,8 +1118,8 @@ export function DrixClipControls({
                 onClick={() => onUpdateMask({ ...m, kind: mk.id })}
                 className={`truncate rounded-[3px] border px-1 py-1 text-[10px] font-medium cursor-pointer ${
                   m.kind === mk.id
-                    ? "border-[#ed1c2b] bg-[#220b0e] text-white"
-                    : "border-[#222222] bg-[#111111] text-[#b5b5b5] hover:border-[#3a3a3a]"
+                    ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.11]"
                 }`}
               >
                 {mk.label}
@@ -1133,8 +1133,8 @@ export function DrixClipControls({
                 onClick={onTogglePenMask}
                 className={`flex-1 rounded-[3px] border py-1 text-[10px] font-semibold cursor-pointer ${
                   penMaskDrawing
-                    ? "border-[#ed1c2b] bg-[#ed1c2b] text-white"
-                    : "border-[#2a2a2a] bg-[#141414] text-[#e0e0e0] hover:border-[#ed1c2b]"
+                    ? "border-[#ff3746]/45 bg-[#d11a2a] text-white"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-[#ff3746]/45"
                 }`}
               >
                 {penMaskDrawing ? "Done Drawing Pen Mask" : "Draw Freehand Pen Mask"}
@@ -1143,7 +1143,7 @@ export function DrixClipControls({
                 <button
                   type="button"
                   onClick={onClearPenMask}
-                  className="rounded-[3px] border border-[#2a2a2a] bg-[#141414] px-2.5 py-1 text-[10px] text-[#a3a3a3] hover:text-white cursor-pointer"
+                  className="rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-1 text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer"
                 >
                   Clear
                 </button>
@@ -1151,11 +1151,11 @@ export function DrixClipControls({
             </div>
           )}
           {m.kind !== "none" && m.kind !== "pen" && (
-            <div className="space-y-1.5 rounded-[3px] border border-[#222222] bg-[#0b0b0b] p-2">
+            <div className="space-y-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
               <label className="block space-y-0.5">
                 <div className="flex justify-between text-[10px]">
-                  <span className="text-[#949494]">Mask Size</span>
-                  <span className="tabular-nums text-[#e8ecf2]">{m.scale}%</span>
+                  <span className="text-[#a1a1aa]">Mask Size</span>
+                  <span className="tabular-nums text-[#f5f5f7]">{m.scale}%</span>
                 </div>
                 <input
                   type="range"
@@ -1169,8 +1169,8 @@ export function DrixClipControls({
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-0.5">
                   <div className="flex justify-between text-[10px]">
-                    <span className="text-[#949494]">Pos X</span>
-                    <span className="tabular-nums text-[#e8ecf2]">{m.x}%</span>
+                    <span className="text-[#a1a1aa]">Pos X</span>
+                    <span className="tabular-nums text-[#f5f5f7]">{m.x}%</span>
                   </div>
                   <input
                     type="range"
@@ -1183,8 +1183,8 @@ export function DrixClipControls({
                 </label>
                 <label className="block space-y-0.5">
                   <div className="flex justify-between text-[10px]">
-                    <span className="text-[#949494]">Pos Y</span>
-                    <span className="tabular-nums text-[#e8ecf2]">{m.y}%</span>
+                    <span className="text-[#a1a1aa]">Pos Y</span>
+                    <span className="tabular-nums text-[#f5f5f7]">{m.y}%</span>
                   </div>
                   <input
                     type="range"
@@ -1196,13 +1196,13 @@ export function DrixClipControls({
                   />
                 </label>
               </div>
-              <label className="flex items-center justify-between text-[11px] text-[#c2c9d4]">
+              <label className="flex items-center justify-between text-[11px] text-[#f5f5f7]">
                 <span>Invert Mask</span>
                 <input
                   type="checkbox"
                   checked={m.invert}
                   onChange={e => onUpdateMask({ ...m, invert: e.target.checked })}
-                  className="accent-[#ed1c2b]"
+                  className="accent-[#d11a2a]"
                 />
               </label>
             </div>
@@ -1243,16 +1243,16 @@ export function DrixAudioMixerPanel({
   onToggleMasterMute: () => void;
 }) {
   return (
-    <div className="space-y-2.5 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+    <div className="space-y-2.5 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Sliders className="h-3.5 w-3.5 text-[#bdbdbd]" /> 4-Bus Studio Mixer
+          <Sliders className="h-3.5 w-3.5 text-[#a1a1aa]" /> 4-Bus Studio Mixer
         </span>
         <button
           type="button"
           onClick={onToggleMasterMute}
           className={`inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
-            masterMuted ? "bg-[#c91522] text-white" : "bg-[#1a1a1a] text-[#d2d8e3] hover:text-white"
+            masterMuted ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white"
           }`}
         >
           {masterMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
@@ -1260,14 +1260,14 @@ export function DrixAudioMixerPanel({
         </button>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <div className="space-y-1.5 rounded-[3px] border border-[#272c36] bg-[#101318] p-2">
+        <div className="space-y-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
           <div className="flex items-center justify-between text-[10px]">
-            <span className="font-semibold text-[#dcdcdc]">A1 VID</span>
+            <span className="font-semibold text-[#f5f5f7]">A1 VID</span>
             <button
               type="button"
               onClick={onToggleA1Mute}
               className={`rounded-[2px] px-1.5 text-[10px] font-bold cursor-pointer ${
-                a1Muted ? "bg-[#c91522] text-white" : "bg-[#161616] text-[#9ea8b8]"
+                a1Muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
               }`}
             >
               M
@@ -1281,17 +1281,17 @@ export function DrixAudioMixerPanel({
             onChange={e => onChangeA1Volume(Number(e.target.value) / 100)}
             className="studio-slider w-full"
           />
-          <div className="text-center tabular-nums text-[10px] text-[#d6d6d6]">{Math.round(a1Volume * 100)}%</div>
+          <div className="text-center tabular-nums text-[10px] text-[#f5f5f7]">{Math.round(a1Volume * 100)}%</div>
         </div>
 
-        <div className="space-y-1.5 rounded-[3px] border border-[#272c36] bg-[#101318] p-2">
+        <div className="space-y-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
           <div className="flex items-center justify-between text-[10px]">
-            <span className="font-semibold text-[#dcdcdc]">A2 MUS</span>
+            <span className="font-semibold text-[#f5f5f7]">A2 MUS</span>
             <button
               type="button"
               onClick={onToggleA2Mute}
               className={`rounded-[2px] px-1.5 text-[10px] font-bold cursor-pointer ${
-                a2Muted ? "bg-[#c91522] text-white" : "bg-[#161616] text-[#9ea8b8]"
+                a2Muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
               }`}
             >
               M
@@ -1305,26 +1305,26 @@ export function DrixAudioMixerPanel({
             onChange={e => onChangeA2Volume(Number(e.target.value) / 100)}
             className="studio-slider w-full"
           />
-          <div className="text-center tabular-nums text-[10px] text-[#d6d6d6]">{Math.round(a2Volume * 100)}%</div>
+          <div className="text-center tabular-nums text-[10px] text-[#f5f5f7]">{Math.round(a2Volume * 100)}%</div>
         </div>
 
-        <div className="space-y-1.5 rounded-[3px] border border-[#272c36] bg-[#101318] p-2">
+        <div className="space-y-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
           <div className="flex items-center justify-between text-[10px]">
-            <span className="font-semibold text-[#dcdcdc]">A3 SFX</span>
+            <span className="font-semibold text-[#f5f5f7]">A3 SFX</span>
             <button
               type="button"
               onClick={onToggleA3Mute}
               className={`rounded-[2px] px-1.5 text-[10px] font-bold cursor-pointer ${
-                a3Muted ? "bg-[#c91522] text-white" : "bg-[#161616] text-[#9ea8b8]"
+                a3Muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
               }`}
             >
               M
             </button>
           </div>
-          <div className="flex h-4 items-center justify-center text-[10px] font-medium text-[#8d97a8]">
+          <div className="flex h-4 items-center justify-center text-[10px] font-medium text-[#a1a1aa]">
             {a3Muted ? "Muted" : "Active"}
           </div>
-          <div className="text-center tabular-nums text-[10px] text-[#d6d6d6]">0 dB</div>
+          <div className="text-center tabular-nums text-[10px] text-[#f5f5f7]">0 dB</div>
         </div>
       </div>
     </div>
@@ -1364,15 +1364,15 @@ export function DrixAutoSuitePanel({
   onAutoDynamicZoom: () => void;
 }) {
   return (
-    <div className="space-y-3 border-b border-[#1e1e1e] pb-4">
+    <div className="space-y-3 border-b border-white/[0.08] pb-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-[12px] font-semibold text-white">Studio Automation</div>
-          <p className="mt-0.5 text-[11px] leading-snug text-[#8a8a8a]">
+          <p className="mt-0.5 text-[11px] leading-snug text-[#a1a1aa]">
             One-click pacing, beat sync, scene detection, and social reframe.
           </p>
         </div>
-        <Sliders className="mt-0.5 h-4 w-4 shrink-0 text-[#8a8a8a]" />
+        <Sliders className="mt-0.5 h-4 w-4 shrink-0 text-[#a1a1aa]" />
       </div>
 
       {/* Primary Studio Action */}
@@ -1380,7 +1380,7 @@ export function DrixAutoSuitePanel({
         type="button"
         disabled={!hasClips}
         onClick={onAutoViralEdit}
-        className="flex h-9 w-full items-center justify-center gap-2 rounded-[4px] border border-[#ed1c2b]/40 bg-[#c91522] px-3 text-[12px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+        className="flex h-9 w-full items-center justify-center gap-2 rounded-[4px] border border-[#ff3746]/45 bg-[#d11a2a] px-3 text-[12px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
       >
         <Sliders className="h-3.5 w-3.5" /> Apply Studio Polish
       </button>
@@ -1391,9 +1391,9 @@ export function DrixAutoSuitePanel({
           type="button"
           disabled={!hasClips}
           onClick={onAutoDynamicZoom}
-          className="flex items-center gap-2 rounded-[4px] border border-[#242424] bg-[#0e0e0e] px-2.5 py-2 text-left text-[11px] font-medium text-[#f0f0f0] hover:border-[#3e3e3e] hover:bg-[#181818] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-2 text-left text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.11] hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-40 cursor-pointer"
         >
-          <Film className="h-3.5 w-3.5 shrink-0 text-[#b5b5b5]" />
+          <Film className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
           <span>Dynamic Zoom</span>
         </button>
 
@@ -1401,9 +1401,9 @@ export function DrixAutoSuitePanel({
           type="button"
           disabled={!hasSelected || analyzingScenes}
           onClick={onAutoSceneSplit}
-          className="flex items-center gap-2 rounded-[4px] border border-[#242424] bg-[#0e0e0e] px-2.5 py-2 text-left text-[11px] font-medium text-[#f0f0f0] hover:border-[#3e3e3e] hover:bg-[#181818] disabled:opacity-40 cursor-pointer"
+          className="flex items-center gap-2 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-2 text-left text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.11] hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-40 cursor-pointer"
         >
-          <Scissors className="h-3.5 w-3.5 shrink-0 text-[#b5b5b5]" />
+          <Scissors className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
           <span>{analyzingScenes ? "Scanning…" : "Scene Split"}</span>
         </button>
       </div>
@@ -1412,20 +1412,20 @@ export function DrixAutoSuitePanel({
         <button
           type="button"
           onClick={onSplitViralCaptions}
-          className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-[#282828] bg-[#121212] text-[11px] font-medium text-[#dce2ec] hover:border-[#3e3e3e] hover:text-white cursor-pointer"
+          className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.11] hover:text-white cursor-pointer"
         >
-          <Captions className="h-3.5 w-3.5 text-[#b5b5b5]" /> Split Captions into 3-Word Chunks
+          <Captions className="h-3.5 w-3.5 text-[#a1a1aa]" /> Split Captions into 3-Word Chunks
         </button>
       )}
 
       {/* Beat Sync */}
-      <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+      <div className="space-y-2 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-            <AudioWaveform className="h-3.5 w-3.5 text-[#b5b5b5]" /> Beat Sync &amp; Markers
+            <AudioWaveform className="h-3.5 w-3.5 text-[#a1a1aa]" /> Beat Sync &amp; Markers
           </span>
           {beatCount > 0 && (
-            <span className="tabular-nums text-[10px] text-[#dcdcdc]">
+            <span className="tabular-nums text-[10px] text-[#f5f5f7]">
               {beatCount} beats{estimatedBpm ? ` · ~${estimatedBpm} BPM` : ""}
             </span>
           )}
@@ -1435,7 +1435,7 @@ export function DrixAutoSuitePanel({
             type="button"
             disabled={!hasClips || analyzingBeats}
             onClick={onAutoBeatDetect}
-            className="h-7 rounded-[3px] border border-[#2a2a2a] bg-[#20242d] text-[11px] font-medium text-white hover:bg-[#292f3b] disabled:opacity-40 cursor-pointer"
+            className="h-7 rounded-[3px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
           >
             {analyzingBeats ? "Detecting…" : "Detect Beats"}
           </button>
@@ -1443,7 +1443,7 @@ export function DrixAutoSuitePanel({
             type="button"
             disabled={!hasSelected || beatCount === 0}
             onClick={onAutoCutToBeats}
-            className="h-7 rounded-[3px] bg-[#c91522] text-[11px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+            className="h-7 rounded-[3px] bg-[#d11a2a] text-[11px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
           >
             Cut to Beats
           </button>
@@ -1451,9 +1451,9 @@ export function DrixAutoSuitePanel({
       </div>
 
       {/* Subject Reframe */}
-      <div className="space-y-1.5 rounded-[4px] border border-[#222222] bg-[#0b0b0b] p-2.5">
+      <div className="space-y-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Crop className="h-3.5 w-3.5 text-[#b5b5b5]" /> Auto Reframe &amp; Blur Fill
+          <Crop className="h-3.5 w-3.5 text-[#a1a1aa]" /> Auto Reframe &amp; Blur Fill
         </div>
         <div className="grid grid-cols-4 gap-1">
           {(
@@ -1469,7 +1469,7 @@ export function DrixAutoSuitePanel({
               type="button"
               disabled={!hasSelected}
               onClick={() => onAutoReframe(ar)}
-              className="rounded-[3px] border border-[#262626] bg-[#111111] py-1 text-[10px] font-medium text-[#d8dfe9] hover:border-[#ed1c2b] hover:text-white disabled:opacity-40 cursor-pointer"
+              className="rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-40 cursor-pointer"
             >
               {label}
             </button>

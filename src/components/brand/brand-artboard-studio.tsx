@@ -214,18 +214,18 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
             onClick={() => selectArtboard(s.id)}
             className={`rounded border px-2.5 py-1.5 text-left transition-colors ${
               artboardId === s.id
-                ? "border-[#525252] bg-[#1b1b1d] text-[#f4f4f4]"
-                : "border-[#1d1d1d] bg-[#0e0e0e] text-[#8a8a8a] hover:border-[#2d2d2d] hover:text-[#e5e5e5]"
+                ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.08] hover:text-[#f5f5f7]"
             }`}
           >
             <div className="text-[11px] font-medium leading-tight">{s.label}</div>
-            <div className="font-mono text-[9px] text-[#666]">{s.formatLabel}</div>
+            <div className="font-mono text-[9px] text-[#71717a]">{s.formatLabel}</div>
           </button>
         ))}
       </div>
 
       {/* Adobe-style Top Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2">
         <div className="flex flex-wrap items-center gap-1">
           {[
             { active: showRulers, toggle: () => setShowRulers((v) => !v), icon: Ruler, label: "Rulers" },
@@ -240,7 +240,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                 type="button"
                 onClick={btn.toggle}
                 className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px] ${
-                  btn.active ? "border-[#525252] bg-[#202022] text-[#f4f4f4]" : "border-[#1d1d1d] bg-[#070707] text-[#7a7a7a]"
+                  btn.active ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#71717a]"
                 }`}
               >
                 <Icon className="h-3 w-3" /> {btn.label}
@@ -251,19 +251,19 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
             type="button"
             onClick={() => setShowBaseline((v) => !v)}
             className={`rounded border px-2 py-1 font-mono text-[10px] ${
-              showBaseline ? "border-[#525252] bg-[#202022] text-[#f4f4f4]" : "border-[#1d1d1d] bg-[#070707] text-[#7a7a7a]"
+              showBaseline ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#71717a]"
             }`}
           >
             Baseline
           </button>
-          <div className="ml-1 flex items-center gap-0.5 border-l border-[#1d1d1d] pl-2">
+          <div className="ml-1 flex items-center gap-0.5 border-l border-white/[0.08] pl-2">
             {[75, 90, 100].map((z) => (
               <button
                 key={z}
                 type="button"
                 onClick={() => setZoom(z)}
                 className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                  zoom === z ? "bg-[#202022] text-[#f4f4f4]" : "text-[#6e6e6e] hover:text-[#d4d4d4]"
+                  zoom === z ? "bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]" : "text-[#71717a] hover:text-[#f5f5f7]"
                 }`}
               >
                 {z}%
@@ -276,7 +276,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
           <button
             type="button"
             onClick={openInGraphicsDesigner}
-            className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1.5 text-[10px] text-[#f4f4f4] hover:border-[#525252]"
+            className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5 text-[10px] text-[#f5f5f7] hover:border-white/[0.16]"
           >
             <ExternalLink className="h-3 w-3" /> Edit in Designer
           </button>
@@ -286,7 +286,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
               downloadBlob(`${slugifyBrandName(kit.name)}-${artboardId}.svg`, new Blob([exportSvg], { type: "image/svg+xml;charset=utf-8" }));
               onStatus(`Downloaded vector SVG for ${spec.label}.`);
             }}
-            className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#070707] px-2.5 py-1.5 text-[10px] text-[#d4d4d4] hover:border-[#525252]"
+            className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[10px] text-[#f5f5f7] hover:border-white/[0.16]"
           >
             <ArrowDownToLine className="h-3 w-3" /> SVG
           </button>
@@ -294,7 +294,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
             type="button"
             onClick={() => void handleExportPng()}
             disabled={exporting}
-            className="inline-flex items-center gap-1 rounded bg-[#c91522] px-3 py-1.5 text-[10px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded bg-[#d11a2a] px-3 py-1.5 text-[10px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40"
           >
             <ArrowDownToLine className="h-3 w-3" /> {exporting ? "Rendering…" : `Export PNG`}
           </button>
@@ -304,14 +304,14 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
       {/* Main Pasteboard + Adobe Properties Inspector */}
       <div className="grid gap-3 2xl:grid-cols-[minmax(0,1fr)_272px]">
         {/* Pasteboard with Real Illustrator Rulers */}
-        <div className="relative overflow-hidden rounded-lg border border-[#1d1d1d] bg-[#121214]">
+        <div className="relative overflow-hidden rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
           {showRulers && (
-            <div className="flex h-5 items-end border-b border-[#242426] bg-[#1a1a1c] pl-5 font-mono text-[8px] text-[#6e6e6e] select-none">
+            <div className="flex h-5 items-end border-b border-white/[0.08] bg-[rgba(18,18,24,0.58)] pl-5 font-mono text-[8px] text-[#71717a] select-none">
               <div className="relative flex-1 h-full overflow-hidden">
                 {RULER_TICKS.map((t) => (
                   <div
                     key={`tx-${t}`}
-                    className="absolute bottom-0 flex h-full flex-col justify-between border-l border-[#38383c] pl-1 pt-0.5"
+                    className="absolute bottom-0 flex h-full flex-col justify-between border-l border-white/[0.11] pl-1 pt-0.5"
                     style={{ left: `${(t / 1200) * 100}%` }}
                   >
                     <span>{t}</span>
@@ -323,11 +323,11 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
 
           <div className="flex min-h-[520px]">
             {showRulers && (
-              <div className="relative w-5 shrink-0 border-r border-[#242426] bg-[#1a1a1c] font-mono text-[7px] text-[#6e6e6e] select-none">
+              <div className="relative w-5 shrink-0 border-r border-white/[0.08] bg-[rgba(18,18,24,0.58)] font-mono text-[7px] text-[#71717a] select-none">
                 {[0, 200, 400, 600, 800].map((t) => (
                   <div
                     key={`ty-${t}`}
-                    className="absolute left-0 w-full border-t border-[#38383c] pl-0.5 pt-0.5"
+                    className="absolute left-0 w-full border-t border-white/[0.11] pl-0.5 pt-0.5"
                     style={{ top: `${(t / 900) * 100}%` }}
                   >
                     <span className="[writing-mode:vertical-rl]">{t}</span>
@@ -356,7 +356,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                   {showGrid && (
                     <div className="pointer-events-none absolute inset-0 z-20 grid grid-cols-12 gap-3 px-6">
                       {Array.from({ length: 12 }, (_, idx) => (
-                        <div key={idx} className="h-full border-x border-[#ed1c2b]/22 bg-[#ed1c2b]/[0.03]" />
+                        <div key={idx} className="h-full border-x border-[#ff3746]/45 bg-[#d11a2a]/[0.03]" />
                       ))}
                     </div>
                   )}
@@ -462,8 +462,8 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                       </div>
 
                       {/* Right Page (Warm Paper Spec Sheet) */}
-                      <div className="relative flex flex-col justify-between bg-[#f4f1ea] p-6 text-[#141416] sm:p-9">
-                        <div className="flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.24em] text-[#6b655c]">
+                      <div className="relative flex flex-col justify-between bg-[#ffd60a] p-6 text-[#71717a] sm:p-9">
+                        <div className="flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.24em] text-[#71717a]">
                           <span>03 · Specification</span>
                           <span>v{kit.version}.0</span>
                         </div>
@@ -471,7 +471,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                           <div className="text-3xl font-bold leading-none sm:text-4xl" style={{ fontFamily: headFont }}>
                             Aa Bb Cc
                           </div>
-                          <div className="mt-2 border-t border-black/15 pt-2 font-mono text-[9px] text-[#524e48]">
+                          <div className="mt-2 border-t border-black/15 pt-2 font-mono text-[9px] text-[#71717a]">
                             HEAD: {i.typography.heading.toUpperCase()} · BODY: {i.typography.body.toUpperCase()} · WEIGHTS: {i.typography.weights}
                           </div>
                         </div>
@@ -480,11 +480,11 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                             <div key={`${idx}-${t.hex}`}>
                               <div className="h-20 rounded-[2px] border border-black/10" style={{ backgroundColor: t.hex }} />
                               <div className="mt-1 truncate text-[9px] font-semibold">{t.name}</div>
-                              <div className="font-mono text-[8px] text-[#6b655c]">{t.hex}</div>
+                              <div className="font-mono text-[8px] text-[#71717a]">{t.hex}</div>
                             </div>
                           ))}
                         </div>
-                        <div className="flex items-center justify-between border-t border-black/15 pt-2 font-mono text-[8px] uppercase text-[#6b655c]">
+                        <div className="flex items-center justify-between border-t border-black/15 pt-2 font-mono text-[8px] uppercase text-[#71717a]">
                           <span>DRIX Brand Manual</span>
                           <span>Page 03</span>
                         </div>
@@ -494,25 +494,25 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
 
                   {/* 3. ILLUSTRATOR LOGO BLUEPRINT */}
                   {artboardId === "logo-blueprint" && (
-                    <div className="relative flex aspect-video w-full flex-col justify-between overflow-hidden rounded-sm border border-white/15 bg-[#09090b] p-6 sm:p-8">
+                    <div className="relative flex aspect-video w-full flex-col justify-between overflow-hidden rounded-sm border border-white/15 bg-[rgba(8,8,12,0.68)] p-6 sm:p-8">
                       <div
                         className="pointer-events-none absolute inset-0 opacity-30"
                         style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)", backgroundSize: "20px 20px" }}
                       />
                       <div className="relative z-[2] flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.22em]">
                         <span style={{ color: accent }}>Illustrator Construction Grid · {i.clearSpaceRatio ?? 1}× Clear Space</span>
-                        <span className="text-[#8a8a8a]">Min Digital: {i.minLogoWidthPx ?? 120}px</span>
+                        <span className="text-[#a1a1aa]">Min Digital: {i.minLogoWidthPx ?? 120}px</span>
                       </div>
 
                       <div className="relative z-[2] my-auto grid items-center gap-6 md:grid-cols-[1.28fr_1fr]">
-                        <div className="relative flex h-60 items-center justify-center rounded-sm border border-white/10 bg-[#050506]">
+                        <div className="relative flex h-60 items-center justify-center rounded-sm border border-white/10 bg-[rgba(8,8,12,0.68)]">
                           {/* Golden-Ratio Construction Circles */}
                           <div className="pointer-events-none absolute h-48 w-48 rounded-full border border-white/[0.08]" />
                           <div className="pointer-events-none absolute h-32 w-32 rounded-full border border-dashed border-white/[0.12]" />
                           <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-white/10" />
                           <div className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-white/10" />
                           <div className="relative border border-dashed p-7" style={{ borderColor: accent }}>
-                            <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#050506] px-1.5 font-mono text-[8px]" style={{ color: accent }}>
+                            <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[rgba(8,8,12,0.68)] px-1.5 font-mono text-[8px]" style={{ color: accent }}>
                               X = {i.clearSpaceRatio ?? 1}× CAP HEIGHT
                             </span>
                             <div className="flex items-center gap-3 border border-white/35 px-6 py-4 shadow-lg" style={{ backgroundColor: surface }}>
@@ -531,11 +531,11 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                             { label: "DON'T · Rotate", ok: false, style: { transform: "rotate(-12deg)" } },
                             { label: "DON'T · Fade", ok: false, style: { opacity: 0.22 } }
                           ].map((ex) => (
-                            <div key={ex.label} className={`rounded-sm border p-3 ${ex.ok ? "border-white/25 bg-[#111113]" : "border-[#3c191c] bg-[#10090a]"}`}>
+                            <div key={ex.label} className={`rounded-sm border p-3 ${ex.ok ? "border-white/25 bg-[rgba(8,8,12,0.68)]" : "border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)]"}`}>
                               <div className="flex h-16 items-center justify-center overflow-hidden">
                                 <div style={ex.style}>{brandMark("h-10 w-10", "text-sm")}</div>
                               </div>
-                              <div className="mt-2 border-t border-white/10 pt-1.5 font-mono text-[8px] uppercase text-[#a3a3a3]">
+                              <div className="mt-2 border-t border-white/10 pt-1.5 font-mono text-[8px] uppercase text-[#a1a1aa]">
                                 {ex.ok ? "✓ " : "× "}
                                 {ex.label}
                               </div>
@@ -554,11 +554,11 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                               >
                                 {monogram}
                               </div>
-                              <span className="font-mono text-[8px] text-[#7a7a7a]">{px}px</span>
+                              <span className="font-mono text-[8px] text-[#71717a]">{px}px</span>
                             </div>
                           ))}
                         </div>
-                        <span className="font-mono text-[8px] uppercase text-[#6e6e6e]">Optical Scale Verification</span>
+                        <span className="font-mono text-[8px] uppercase text-[#71717a]">Optical Scale Verification</span>
                       </div>
                     </div>
                   )}
@@ -624,7 +624,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                     <div className="relative flex aspect-video w-full items-center justify-center gap-8 overflow-hidden rounded-sm border border-white/15 bg-[radial-gradient(circle_at_30%_25%,#242428,#101012_72%)] p-6 sm:p-10">
                       {grainLayer}
                       {/* A4 Letterhead */}
-                      <div className="relative z-[2] flex h-[390px] w-[276px] flex-col justify-between overflow-hidden rounded-[2px] bg-[#f7f5f0] p-6 text-[#141416] shadow-[0_28px_60px_rgba(0,0,0,0.72)]">
+                      <div className="relative z-[2] flex h-[390px] w-[276px] flex-col justify-between overflow-hidden rounded-[2px] bg-[#ffd60a] p-6 text-[#71717a] shadow-[0_28px_60px_rgba(0,0,0,0.72)]">
                         <div className="absolute inset-x-0 top-0 h-2" style={{ backgroundColor: accent }} />
                         <div className="flex items-start justify-between">
                           <div>
@@ -719,9 +719,9 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                       </div>
                       {/* Bottle Mockup */}
                       <div className="relative z-[2] hidden flex-col items-center sm:flex">
-                        <div className="h-8 w-12 rounded-t-sm bg-[#0b0b0d] border border-white/15" />
-                        <div className="relative flex h-56 w-28 items-center justify-center overflow-hidden rounded-t-[26px] rounded-b-lg border border-white/20 bg-[#18181b] shadow-2xl">
-                          <div className="flex w-full flex-col items-center bg-[#f4f1ea] py-5 text-[#141416]">
+                        <div className="h-8 w-12 rounded-t-sm bg-[rgba(8,8,12,0.68)] border border-white/15" />
+                        <div className="relative flex h-56 w-28 items-center justify-center overflow-hidden rounded-t-[26px] rounded-b-lg border border-white/20 bg-[rgba(18,18,24,0.58)] shadow-2xl">
+                          <div className="flex w-full flex-col items-center bg-[#ffd60a] py-5 text-[#71717a]">
                             {brandMark("h-9 w-9", "text-xs", true)}
                             <div className="mt-1.5 font-mono text-[7px] uppercase tracking-[0.2em]" style={{ color: accent }}>{kit.name}</div>
                           </div>
@@ -732,8 +732,8 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
 
                   {/* 4e. OUTDOOR BILLBOARD */}
                   {artboardId === "billboard" && (
-                    <div className="relative flex aspect-video w-full flex-col items-center justify-end overflow-hidden rounded-sm border border-white/15 bg-gradient-to-b from-[#070709] via-[#111114] to-[#1a1a1f] p-6 sm:p-10">
-                      <div className="relative z-[2] w-full max-w-4xl overflow-hidden rounded-[2px] border-4 border-[#2b2b30] shadow-[0_32px_90px_rgba(0,0,0,0.9)]" style={{ backgroundColor: surface, color: text }}>
+                    <div className="relative flex aspect-video w-full flex-col items-center justify-end overflow-hidden rounded-sm border border-white/15 bg-gradient-to-b from-[rgba(8,8,12,0.68)] via-[rgba(8,8,12,0.68)] to-[rgba(18,18,24,0.58)] p-6 sm:p-10">
+                      <div className="relative z-[2] w-full max-w-4xl overflow-hidden rounded-[2px] border-4 border-white/[0.08] shadow-[0_32px_90px_rgba(0,0,0,0.9)]" style={{ backgroundColor: surface, color: text }}>
                         <div className="grid aspect-[16/6.5] grid-cols-[1.3fr_0.7fr]">
                           <div className="relative flex flex-col justify-between p-6 sm:p-9">
                             <div className="absolute inset-y-0 left-0 w-2.5" style={{ backgroundColor: accent }} />
@@ -748,15 +748,15 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                           </div>
                         </div>
                       </div>
-                      <div className="h-16 w-12 bg-gradient-to-b from-[#232327] to-[#0a0a0c]" />
+                      <div className="h-16 w-12 bg-gradient-to-b from-[rgba(18,18,24,0.58)] to-[rgba(8,8,12,0.68)]" />
                     </div>
                   )}
 
                   {/* 4f. WEBSITE HERO */}
                   {artboardId === "website-hero" && (
-                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-sm border border-white/15 bg-[#111114] p-5 sm:p-8">
+                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-sm border border-white/15 bg-[rgba(8,8,12,0.68)] p-5 sm:p-8">
                       <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-white/20 shadow-2xl" style={{ backgroundColor: surface, color: text }}>
-                        <div className="flex h-7 shrink-0 items-center gap-1.5 border-b border-white/10 bg-[#1a1a1d] px-3">
+                        <div className="flex h-7 shrink-0 items-center gap-1.5 border-b border-white/10 bg-[rgba(18,18,24,0.58)] px-3">
                           <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
                           <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
                           <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
@@ -793,7 +793,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
 
                   {/* 4g. PITCH DECK 3-SLIDE SPREAD */}
                   {artboardId === "presentation-deck" && (
-                    <div className="relative flex aspect-video w-full flex-col justify-center gap-4 overflow-hidden rounded-sm border border-white/15 bg-[#111113] p-6 sm:p-8">
+                    <div className="relative flex aspect-video w-full flex-col justify-center gap-4 overflow-hidden rounded-sm border border-white/15 bg-[rgba(8,8,12,0.68)] p-6 sm:p-8">
                       <div className="font-mono text-[9px] uppercase tracking-[0.24em] text-white/55">Keynote &amp; Pitch System · 3-Slide Cohesion</div>
                       <div className="grid gap-3 md:grid-cols-3">
                         <div className="relative flex aspect-video flex-col justify-between overflow-hidden rounded-sm border border-white/20 p-4 shadow-xl" style={{ backgroundColor: surface, color: text }}>
@@ -805,11 +805,11 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                           <span className="font-mono text-[7px] opacity-80">02 · STATEMENT</span>
                           <div className="text-base font-extrabold leading-tight" style={{ fontFamily: headFont }}>{displayTitle}</div>
                         </div>
-                        <div className="flex aspect-video flex-col justify-between rounded-sm bg-[#f4f1ea] p-4 text-[#141416] shadow-xl">
+                        <div className="flex aspect-video flex-col justify-between rounded-sm bg-[#ffd60a] p-4 text-[#71717a] shadow-xl">
                           <span className="font-mono text-[7px] text-[#71717a]">03 · IMPACT</span>
                           <div>
                             <div className="text-2xl font-extrabold" style={{ fontFamily: headFont }}>98%</div>
-                            <div className="text-[9px] text-[#52525b]">Brand compliance score</div>
+                            <div className="text-[9px] text-[#71717a]">Brand compliance score</div>
                           </div>
                         </div>
                       </div>
@@ -818,7 +818,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
 
                   {/* 4h. SOCIAL CAMPAIGN TRIPTYCH */}
                   {artboardId === "social-campaign" && (
-                    <div className="relative flex aspect-video w-full flex-col justify-center gap-4 overflow-hidden rounded-sm border border-white/15 bg-[#101012] p-6 sm:p-8">
+                    <div className="relative flex aspect-video w-full flex-col justify-center gap-4 overflow-hidden rounded-sm border border-white/15 bg-[rgba(8,8,12,0.68)] p-6 sm:p-8">
                       <div className="font-mono text-[9px] uppercase tracking-[0.24em] text-white/55">Multi-Format Social Campaign · 4:5 · 1:1 · 9:16</div>
                       <div className="flex flex-wrap items-end justify-center gap-5">
                         <div className="relative flex h-56 w-44 flex-col justify-between overflow-hidden rounded-sm border border-white/20 p-4 shadow-2xl" style={{ backgroundColor: surface, color: text }}>
@@ -910,7 +910,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                         {/* Matte Black Vinyl Disc with Grooves */}
                         <div className="-ml-32 hidden h-64 w-64 items-center justify-center rounded-full border border-white/10 bg-[repeating-radial-gradient(circle,#18181b_0px,#18181b_2px,#09090b_3px,#09090b_6px)] shadow-2xl sm:flex sm:h-72 sm:w-72">
                           <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-black/60 shadow-inner" style={{ backgroundColor: accent }}>
-                            <div className="h-3 w-3 rounded-full bg-[#09090b]" />
+                            <div className="h-3 w-3 rounded-full bg-[rgba(8,8,12,0.68)]" />
                           </div>
                         </div>
                       </div>
@@ -919,7 +919,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
 
                   {/* 7. KINFOLK / VOGUE GALLERY POSTER */}
                   {artboardId === "editorial-poster" && (
-                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-sm border border-white/15 bg-[#19191b] p-6">
+                    <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-sm border border-white/15 bg-[rgba(18,18,24,0.58)] p-6">
                       <div
                         className="relative flex h-full max-h-[460px] aspect-[4/5] flex-col justify-between overflow-hidden rounded-[2px] border border-white/15 p-5 shadow-[0_32px_70px_rgba(0,0,0,0.85)]"
                         style={{ backgroundColor: surface, color: text }}
@@ -957,7 +957,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                     <div className="relative flex aspect-video w-full flex-wrap items-center justify-center gap-10 overflow-hidden rounded-sm border border-white/15 bg-[radial-gradient(circle_at_30%_30%,#232327,#0c0c0e_72%)] p-6">
                       {grainLayer}
                       {/* Titanium Phone Frame */}
-                      <div className="relative z-[2] flex h-[430px] w-[212px] flex-col justify-between overflow-hidden rounded-[34px] border-[6px] border-[#2e2e32] bg-black p-4 shadow-[0_32px_70px_rgba(0,0,0,0.85)]">
+                      <div className="relative z-[2] flex h-[430px] w-[212px] flex-col justify-between overflow-hidden rounded-[34px] border-[6px] border-white/[0.08] bg-black p-4 shadow-[0_32px_70px_rgba(0,0,0,0.85)]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={photoSrc} alt="Mobile splash backdrop" className="absolute inset-0 h-full w-full object-cover opacity-35" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/75 to-black/50" />
@@ -1002,36 +1002,36 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
         </div>
 
         {/* Right Adobe-style Properties Inspector */}
-        <aside className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3.5">
-          <div className="border-b border-[#1d1d1d] pb-2">
-            <div className="text-xs font-semibold text-[#f4f4f4]">Properties</div>
-            <div className="font-mono text-[9px] text-[#6e6e6e]">{spec.label} · {spec.formatLabel}</div>
+        <aside className="space-y-3 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3.5">
+          <div className="border-b border-white/[0.08] pb-2">
+            <div className="text-xs font-semibold text-[#f5f5f7]">Properties</div>
+            <div className="font-mono text-[9px] text-[#71717a]">{spec.label} · {spec.formatLabel}</div>
           </div>
 
           <div className="space-y-2">
-            <label className="block text-[10px] text-[#8a8a8a]">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Artboard headline
               <input
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
                 placeholder={i.lowerThirdTitle || kit.name}
-                className="mt-1 h-7 w-full rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#f4f4f4] outline-none focus:border-[#525252]"
+                className="mt-1 h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-[#f5f5f7] outline-none focus:border-white/[0.16]"
               />
             </label>
-            <label className="block text-[10px] text-[#8a8a8a]">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Subtitle / tagline
               <input
                 value={customSubtitle}
                 onChange={(e) => setCustomSubtitle(e.target.value)}
                 placeholder={i.lowerThirdSubtitle || "Production Identity"}
-                className="mt-1 h-7 w-full rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#f4f4f4] outline-none focus:border-[#525252]"
+                className="mt-1 h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-[#f5f5f7] outline-none focus:border-white/[0.16]"
               />
             </label>
           </div>
 
           {artboardId === "business-card" && (
-            <div className="space-y-2 border-t border-[#1d1d1d] pt-3">
-              <div className="text-[10px] font-medium text-[#d4d4d4]">Print Stock Finish</div>
+            <div className="space-y-2 border-t border-white/[0.08] pt-3">
+              <div className="text-[10px] font-medium text-[#f5f5f7]">Print Stock Finish</div>
               <div className="grid grid-cols-3 gap-1">
                 {(["obsidian", "ivory", "foil"] as CardFinish[]).map((f) => (
                   <button
@@ -1039,7 +1039,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                     type="button"
                     onClick={() => setFinish(f)}
                     className={`rounded border py-1 font-mono text-[9px] uppercase ${
-                      finish === f ? "border-[#525252] bg-[#202022] text-white" : "border-[#1d1d1d] bg-[#070707] text-[#7a7a7a]"
+                      finish === f ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#71717a]"
                     }`}
                   >
                     {f}
@@ -1050,19 +1050,19 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder={displayEmail}
-                className="h-7 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[10px] text-[#f4f4f4] outline-none"
+                className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[10px] text-[#f5f5f7] outline-none"
               />
               <input
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="+1 (000) 000-0000"
-                className="h-7 w-full rounded border border-[#242424] bg-[#070707] px-2 font-mono text-[10px] text-[#f4f4f4] outline-none"
+                className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[10px] text-[#f5f5f7] outline-none"
               />
             </div>
           )}
 
-          <div className="space-y-1.5 border-t border-[#1d1d1d] pt-3">
-            <label className="block text-[10px] text-[#8a8a8a]">
+          <div className="space-y-1.5 border-t border-white/[0.08] pt-3">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Print / Film Grain · {grainOpacity}%
               <input
                 type="range"
@@ -1070,13 +1070,13 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                 max="35"
                 value={grainOpacity}
                 onChange={(e) => setGrainOpacity(Number(e.target.value))}
-                className="mt-1 w-full accent-[#ed1c2b]"
+                className="mt-1 w-full accent-[#d11a2a]"
               />
             </label>
           </div>
 
-          <div className="space-y-2 border-t border-[#1d1d1d] pt-3">
-            <div className="flex items-center gap-1.5 text-[10px] font-medium text-[#d4d4d4]">
+          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+            <div className="flex items-center gap-1.5 text-[10px] font-medium text-[#f5f5f7]">
               <ImageIcon className="h-3 w-3" /> Studio Photography
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -1088,7 +1088,7 @@ export function BrandArtboardStudio({ kit, activeLogo, onStatus }: Props) {
                     type="button"
                     onClick={() => setPhotoSrc(p.src)}
                     className={`overflow-hidden rounded border transition-colors ${
-                      selected ? "border-[#f4f4f4]" : "border-[#1d1d1d] opacity-75 hover:opacity-100"
+                      selected ? "border-white/[0.16]" : "border-white/[0.08] opacity-75 hover:opacity-100"
                     }`}
                     title={p.name}
                   >

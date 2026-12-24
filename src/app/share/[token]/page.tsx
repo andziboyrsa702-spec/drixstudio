@@ -32,7 +32,7 @@ export default async function SharedProjectPage({
   const requiresEmail = link.access_type === "restricted" || (link.allowed_emails?.length ?? 0) > 0;
 
   return (
-    <div className="min-h-screen bg-[#070708] px-4 py-10 text-[#f4f4f4]">
+    <div className="min-h-screen bg-[rgba(8,8,12,0.68)] px-4 py-10 text-[#f5f5f7]">
       <ClientReviewPortal
         token={token}
         projectName={project?.name || "Shared Project"}

@@ -289,7 +289,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
             onClick={() => setChainBypass(b => !b)}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-3 text-[11.5px] font-semibold cursor-pointer ${
               chainBypass
-                ? "border-[#6b4f1b] bg-[#241605] text-[#f0d28c]"
+                ? "border-[#ffd60a]/40 bg-[rgba(255,214,10,0.14)] text-[#ffd60a]"
                 : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-white"
             }`}
           >
@@ -311,7 +311,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[var(--hairline-strong)] bg-[var(--elevated)] px-2.5 text-[11.5px] text-[#e5e5e5] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[var(--hairline-strong)] bg-[var(--elevated)] px-2.5 text-[11.5px] text-[#f5f5f7] cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             {localFileName ? "Swap Audio" : "Load Test Audio"}
@@ -329,9 +329,9 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
           </button>
 
           <div className="flex items-center gap-2 rounded border border-[var(--hairline)] bg-[var(--canvas)] px-2.5 py-1">
-            <div className="h-2 w-20 overflow-hidden rounded bg-[#161616]">
+            <div className="h-2 w-20 overflow-hidden rounded bg-[rgba(18,18,24,0.58)]">
               <div
-                className={`h-full transition-[width] duration-75 ${peakDb > -1 ? "bg-[var(--accent)]" : peakDb > -9 ? "bg-[#f59e0b]" : "bg-[#22c55e]"}`}
+                className={`h-full transition-[width] duration-75 ${peakDb > -1 ? "bg-[var(--accent)]" : peakDb > -9 ? "bg-[#ffd60a]" : "bg-[#30d158]"}`}
                 style={{ width: `${meterPct}%` }}
               />
             </div>
@@ -343,7 +343,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
       </div>
 
       {notice && (
-        <div className="rounded border border-[var(--hairline-strong)] bg-[var(--elevated)] px-3 py-1.5 text-[11px] text-[#d4d4d4]">
+        <div className="rounded border border-[var(--hairline-strong)] bg-[var(--elevated)] px-3 py-1.5 text-[11px] text-[#f5f5f7]">
           {notice}
         </div>
       )}
@@ -379,7 +379,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
               ))}
             </div>
           </div>
-          <div className="flex-1 divide-y divide-[#151515] overflow-y-auto">
+          <div className="flex-1 divide-y divide-white/[0.08] overflow-y-auto">
             {filteredPlugins.map(p => (
               <button
                 key={p.id}
@@ -389,7 +389,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded border border-[var(--hairline-strong)] bg-[var(--surface)] px-1 py-0.5 font-mono text-[9px] font-semibold text-[#d4d4d4]">
+                    <span className="rounded border border-[var(--hairline-strong)] bg-[var(--surface)] px-1 py-0.5 font-mono text-[9px] font-semibold text-[#f5f5f7]">
                       {p.slotCode}
                     </span>
                     <span className="truncate text-[11.5px] font-medium text-white">{p.name}</span>
@@ -425,7 +425,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
                   onClick={() => setSelectedSlotId(slot.slotId)}
                   className={`flex items-center gap-1.5 rounded border p-2 transition-colors cursor-pointer ${
                     isSelected
-                      ? "border-[var(--accent)] bg-[#1f0c0e]"
+                      ? "border-[var(--accent)] bg-[rgba(18,18,24,0.58)]"
                       : "border-[var(--hairline)] bg-[var(--surface)] hover:border-[var(--hairline-strong)]"
                   }`}
                 >
@@ -437,7 +437,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
                       updateSlot(slot.slotId, { enabled: !slot.enabled });
                     }}
                     className={`h-2.5 w-2.5 shrink-0 rounded-full cursor-pointer ${
-                      slot.enabled && !chainBypass ? "bg-[#22c55e]" : "bg-[#404040]"
+                      slot.enabled && !chainBypass ? "bg-[#30d158]" : "bg-white/[0.06]"
                     }`}
                   />
                   <span className="font-mono text-[9.5px] text-[var(--ink-muted)]">
@@ -470,7 +470,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
                       type="button"
                       aria-label={`Remove ${def.name}`}
                       onClick={e => { e.stopPropagation(); removeSlot(slot.slotId); }}
-                      className="rounded p-0.5 text-[var(--ink-muted)] hover:text-[#ff7b82] cursor-pointer"
+                      className="rounded p-0.5 text-[var(--ink-muted)] hover:text-[#ff453a] cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -494,7 +494,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-4">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="rounded border border-[#5a1f25] bg-[#1e0c0e] px-2 py-0.5 font-mono text-[10px] font-bold text-[#ff7b82]">
+                      <span className="rounded border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] px-2 py-0.5 font-mono text-[10px] font-bold text-[#ff453a]">
                         {selectedDef.slotCode}
                       </span>
                       <span className="text-[10.5px] uppercase tracking-wider text-[var(--ink-muted)]">
@@ -545,7 +545,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
                           mix: selectedDef.defaults.mix
                         })
                       }
-                      className="inline-flex h-8 items-center gap-1 rounded border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 text-[11px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                      className="inline-flex h-8 items-center gap-1 rounded border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
                     >
                       <RotateCcw className="h-3 w-3" /> Reset
                     </button>
@@ -561,7 +561,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
                   ]).map(ctrl => (
                     <label key={ctrl.key} className="space-y-2 rounded-md border border-[var(--hairline)] bg-[var(--surface)] p-3.5">
                       <div className="flex items-center justify-between text-[11.5px]">
-                        <span className="font-semibold text-[#e5e5e5]">{ctrl.def.label}</span>
+                        <span className="font-semibold text-[#f5f5f7]">{ctrl.def.label}</span>
                         <span className="font-mono text-[12px] text-white">
                           {formatParamValue(ctrl.value, ctrl.def.unit, ctrl.def.step)}
                         </span>
@@ -584,7 +584,7 @@ export function DrixPluginRack({ activeBuffer }: { activeBuffer?: AudioBuffer | 
 
                   <label className="space-y-2 rounded-md border border-[var(--hairline)] bg-[var(--surface)] p-3.5">
                     <div className="flex items-center justify-between text-[11.5px]">
-                      <span className="font-semibold text-[#e5e5e5]">Dry / Wet Mix</span>
+                      <span className="font-semibold text-[#f5f5f7]">Dry / Wet Mix</span>
                       <span className="font-mono text-[12px] text-white">
                         {Math.round(selectedSlot.mix * 100)}%
                       </span>

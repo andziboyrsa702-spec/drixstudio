@@ -348,10 +348,10 @@ export function MobileRemoteClient() {
 
   if (!session) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--canvas)] px-5 py-8 font-sans text-[var(--ink-primary)]">
-        <div className="w-full max-w-sm space-y-5 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] p-6">
+      <div className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-5 py-8 font-sans text-[var(--ink-primary)]">
+        <div className="glass-panel w-full max-w-sm space-y-5 rounded-xl p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#4a181d] bg-[#1f0a0c] text-[var(--accent)]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-[var(--accent)]">
               <Smartphone className="h-5 w-5" />
             </div>
             <div>
@@ -379,7 +379,7 @@ export function MobileRemoteClient() {
                 value={inputCode}
                 onChange={e => setInputCode(cleanPairingCode(e.target.value))}
                 placeholder="ABCDEFGH"
-                className="h-14 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] text-center font-mono text-2xl font-bold tracking-[0.2em] text-white placeholder:text-[#3d3d3d] focus:border-[var(--accent)] focus:outline-none"
+                className="h-14 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] text-center font-mono text-2xl font-bold tracking-[0.2em] text-white placeholder:text-[#71717a] focus:border-[var(--accent)] focus:outline-none"
               />
             </label>
 
@@ -397,7 +397,7 @@ export function MobileRemoteClient() {
             </label>
 
             {error && (
-              <p className="rounded-lg border border-[#5a1f25] bg-[#1f0b0e] px-3 py-2 text-xs text-[#fca5a5]">
+              <p className="rounded-lg border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] px-3 py-2 text-xs text-[#ff453a]">
                 {error}
               </p>
             )}
@@ -421,9 +421,9 @@ export function MobileRemoteClient() {
 
   if (approvalStatus !== "approved") {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[var(--canvas)] px-5 py-8 font-sans text-[var(--ink-primary)]">
-        <div className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--hairline-strong)] bg-[var(--surface)] p-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#4a181d] bg-[#1c0a0c] text-[var(--accent)]">
+      <div className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-5 py-8 font-sans text-[var(--ink-primary)]">
+        <div className="glass-panel w-full max-w-sm space-y-4 rounded-xl p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-[var(--accent)]">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div className="space-y-1">
@@ -437,14 +437,14 @@ export function MobileRemoteClient() {
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--hairline-strong)] bg-[var(--elevated)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]">
             {hostConnected ? (
-              <Wifi className="h-3.5 w-3.5 text-[#22c55e]" />
+              <Wifi className="h-3.5 w-3.5 text-[#30d158]" />
             ) : (
-              <WifiOff className="h-3.5 w-3.5 text-[#f59e0b]" />
+              <WifiOff className="h-3.5 w-3.5 text-[#ffd60a]" />
             )}
             {hostConnected ? "Connected to Live Studio host" : "Waiting for host signal…"}
           </div>
           {error && (
-            <p className="rounded-lg border border-[#5a1f25] bg-[#1f0b0e] px-3 py-2 text-xs text-[#fca5a5]">
+            <p className="rounded-lg border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] px-3 py-2 text-xs text-[#ff453a]">
               {error}
             </p>
           )}
@@ -470,7 +470,7 @@ export function MobileRemoteClient() {
   const scenesToShow = REMOTE_SCENES.filter(s => s.camIndex === undefined || s.camIndex < visibleCamCount);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[var(--canvas)] font-sans text-[var(--ink-primary)] select-none touch-manipulation pb-8">
+    <div className="relative z-10 flex min-h-[100dvh] flex-col font-sans text-[var(--ink-primary)] select-none touch-manipulation pb-8">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--rail)]/95 px-4 py-3 backdrop-blur-md">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -485,9 +485,9 @@ export function MobileRemoteClient() {
             )}
             <span className="text-xs font-medium text-[var(--ink-secondary)]">Paired</span>
             {hostConnected ? (
-              <Wifi className="h-3.5 w-3.5 text-[#22c55e]" />
+              <Wifi className="h-3.5 w-3.5 text-[#30d158]" />
             ) : (
-              <WifiOff className="h-3.5 w-3.5 text-[#f59e0b]" />
+              <WifiOff className="h-3.5 w-3.5 text-[#ffd60a]" />
             )}
           </div>
           <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">
@@ -506,22 +506,22 @@ export function MobileRemoteClient() {
 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3.5 px-3.5 pt-3">
         {error && (
-          <div className="rounded-lg border border-[#5a1f25] bg-[#1f0b0e] px-3.5 py-2 text-xs text-[#fca5a5]">
+          <div className="rounded-lg border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] px-3.5 py-2 text-xs text-[#ff453a]">
             {error}
           </div>
         )}
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className={`rounded-lg border px-3 py-2 ${ftbActive ? "border-[var(--accent)] bg-[#2a0a0d] animate-pulse" : "border-[#63242a] bg-[#160809]"}`}>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#ff7b82]">
+          <div className={`rounded-lg border px-3 py-2 ${ftbActive ? "border-[var(--accent)] bg-[rgba(209,26,42,0.16)] animate-pulse" : "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)]"}`}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#ff453a]">
               {ftbActive ? "Black (FTB)" : "Program · Live"}
             </div>
             <div className="mt-0.5 font-[family-name:var(--font-drix-display)] text-base font-bold text-white">
               {activeScene.toUpperCase()}
             </div>
           </div>
-          <div className="rounded-lg border border-[#245e42] bg-[#081710] px-3 py-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6ee7b7]">
+          <div className="rounded-lg border border-[#30d158]/35 bg-[rgba(48,209,88,0.14)] px-3 py-2">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#30d158]">
               Preview · Next
             </div>
             <div className="mt-0.5 font-[family-name:var(--font-drix-display)] text-base font-bold text-white">
@@ -544,7 +544,7 @@ export function MobileRemoteClient() {
             type="button"
             onClick={() => setTapMode("preview")}
             className={`h-9 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-              tapMode === "preview" ? "bg-[#1b6b43] text-white" : "text-[var(--ink-secondary)]"
+              tapMode === "preview" ? "bg-[rgba(48,209,88,0.14)] text-white" : "text-[var(--ink-secondary)]"
             }`}
           >
             Tap = Queue Preview
@@ -579,9 +579,9 @@ export function MobileRemoteClient() {
                 }
                 className={`flex min-h-[70px] flex-col justify-between rounded-lg border p-3 text-left transition-transform active:scale-[0.97] cursor-pointer ${
                   isPgm
-                    ? "border-[var(--accent)] bg-[#220a0d]"
+                    ? "border-[var(--accent)] bg-[rgba(209,26,42,0.16)]"
                     : isPvw
-                      ? "border-[#22c55e] bg-[#091c12]"
+                      ? "border-[#30d158]/35 bg-[rgba(48,209,88,0.14)]"
                       : "border-[var(--hairline-strong)] bg-[var(--surface)] active:bg-[var(--elevated)]"
                 }`}
               >
@@ -590,9 +590,9 @@ export function MobileRemoteClient() {
                   {isPgm ? (
                     <span className="rounded bg-[var(--accent)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">LIVE</span>
                   ) : isPvw ? (
-                    <span className="rounded bg-[#22c55e] px-1.5 py-0.5 text-[9px] font-bold uppercase text-black">PVW</span>
+                    <span className="rounded bg-[#30d158] px-1.5 py-0.5 text-[9px] font-bold uppercase text-black">PVW</span>
                   ) : camActive ? (
-                    <span className="h-2 w-2 rounded-full bg-[#22c55e]" />
+                    <span className="h-2 w-2 rounded-full bg-[#30d158]" />
                   ) : null}
                 </div>
                 <div>
@@ -614,7 +614,7 @@ export function MobileRemoteClient() {
                   onClick={() => void sendCommand({ action: "transition", transition: t })}
                   className={`h-9 rounded-md border px-3 text-xs font-semibold uppercase cursor-pointer ${
                     transition === t
-                      ? "border-[#b45309] bg-[#241605] text-[#fcd34d]"
+                      ? "border-[#ffd60a]/40 bg-[rgba(255,214,10,0.14)] text-[#ffd60a]"
                       : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-[var(--ink-secondary)]"
                   }`}
                 >
@@ -659,7 +659,7 @@ export function MobileRemoteClient() {
               disabled={busy}
               onClick={() => void sendCommand({ action: "ftb", ftbActive: !ftbActive })}
               className={`flex h-12 items-center justify-center gap-1 rounded-lg border px-3.5 text-xs font-bold uppercase cursor-pointer ${
-                ftbActive ? "border-[#ff5a65] bg-[var(--accent)] text-white animate-pulse" : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-[var(--ink-primary)]"
+                ftbActive ? "border-[#ff3746]/45 bg-[var(--accent)] text-white animate-pulse" : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-[var(--ink-primary)]"
               }`}
             >
               <EyeOff className="h-4 w-4" />
@@ -688,7 +688,7 @@ export function MobileRemoteClient() {
               onClick={() => void sendCommand({ action: "mute-all", muted: !state?.masterMuted })}
               className={`rounded-md border px-3 py-1 text-[11px] font-semibold cursor-pointer ${
                 state?.masterMuted
-                  ? "border-[#ff5a65] bg-[var(--accent)] text-white"
+                  ? "border-[#ff3746]/45 bg-[var(--accent)] text-white"
                   : "border-[var(--hairline-strong)] bg-[var(--elevated)] text-[var(--ink-primary)]"
               }`}
             >
@@ -698,14 +698,14 @@ export function MobileRemoteClient() {
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {/* Master */}
-            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.masterMuted ? "border-[#63242a] bg-[#1e0b0d]" : state?.masterClip ? "border-[var(--accent)] bg-[#240a0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.masterMuted ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)]" : state?.masterClip ? "border-[var(--accent)] bg-[rgba(209,26,42,0.16)]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-master", muted: !state?.masterMuted })}
-                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.masterMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.masterMuted ? "text-[#ff453a]" : "text-white"}`}
                 >
-                  {state?.masterMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#22c55e]" />}
+                  {state?.masterMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#30d158]" />}
                   Master
                 </button>
                 <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
@@ -721,20 +721,20 @@ export function MobileRemoteClient() {
                 className="w-full accent-[var(--accent)]"
               />
               <div className="flex gap-1">
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakL ?? 0) >= 94 ? "bg-[var(--accent)]" : "bg-[#22c55e]"}`} style={{ width: `${state?.masterPeakL ?? 0}%` }} /></div>
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakR ?? 0) >= 94 ? "bg-[var(--accent)]" : "bg-[#22c55e]"}`} style={{ width: `${state?.masterPeakR ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakL ?? 0) >= 94 ? "bg-[var(--accent)]" : "bg-[#30d158]"}`} style={{ width: `${state?.masterPeakL ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className={`h-full transition-[width] duration-75 ${(state?.masterPeakR ?? 0) >= 94 ? "bg-[var(--accent)]" : "bg-[#30d158]"}`} style={{ width: `${state?.masterPeakR ?? 0}%` }} /></div>
               </div>
             </div>
 
             {/* Mic */}
-            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.micMuted ? "border-[#63242a] bg-[#1e0b0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.micMuted ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-mic", muted: !state?.micMuted })}
-                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.micMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.micMuted ? "text-[#ff453a]" : "text-white"}`}
                 >
-                  {state?.micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#22c55e]" />}
+                  {state?.micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#30d158]" />}
                   Mic
                 </button>
                 <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
@@ -749,16 +749,16 @@ export function MobileRemoteClient() {
                 onChange={e => void sendCommand({ action: "set-gain", channel: "mic", value: Number(e.target.value) / 100 })}
                 className="w-full accent-[var(--accent)]"
               />
-              <div className="h-1.5 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#22c55e] transition-[width] duration-75" style={{ width: `${state?.micMuted ? 0 : state?.micPeak ?? 0}%` }} /></div>
+              <div className="h-1.5 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#30d158] transition-[width] duration-75" style={{ width: `${state?.micMuted ? 0 : state?.micPeak ?? 0}%` }} /></div>
             </div>
 
             {/* X-AIR / DAW */}
-            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.extAudioMuted ? "border-[#63242a] bg-[#1e0b0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.extAudioMuted ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-ext", muted: !state?.extAudioMuted })}
-                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.extAudioMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.extAudioMuted ? "text-[#ff453a]" : "text-white"}`}
                 >
                   <Sliders className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                   X-AIR / DAW
@@ -776,20 +776,20 @@ export function MobileRemoteClient() {
                 className="w-full accent-[var(--accent)]"
               />
               <div className="flex gap-1">
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#22c55e] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakL ?? 0}%` }} /></div>
-                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#22c55e] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakR ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#30d158] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakL ?? 0}%` }} /></div>
+                <div className="h-1.5 flex-1 overflow-hidden rounded bg-[var(--canvas)]"><div className="h-full bg-[#30d158] transition-[width] duration-75" style={{ width: `${state?.extAudioMuted ? 0 : state?.extAudioPeakR ?? 0}%` }} /></div>
               </div>
             </div>
 
             {/* MP4 Media */}
-            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.mediaMuted ? "border-[#63242a] bg-[#1e0b0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
+            <div className={`space-y-1.5 rounded-lg border p-2.5 ${state?.mediaMuted ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}>
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   onClick={() => void sendCommand({ action: "mute-media", muted: !state?.mediaMuted })}
-                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.mediaMuted ? "text-[#ff7b82]" : "text-white"}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold cursor-pointer ${state?.mediaMuted ? "text-[#ff453a]" : "text-white"}`}
                 >
-                  <Film className="h-3.5 w-3.5 text-[#f59e0b]" />
+                  <Film className="h-3.5 w-3.5 text-[#ffd60a]" />
                   MP4 Media
                 </button>
                 <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)]">
@@ -802,7 +802,7 @@ export function MobileRemoteClient() {
                 max={200}
                 value={Math.round((state?.mediaVolume ?? 1) * 100)}
                 onChange={e => void sendCommand({ action: "set-gain", channel: "media", value: Number(e.target.value) / 100 })}
-                className="w-full accent-[#f59e0b]"
+                className="w-full accent-[#ffd60a]"
               />
               <div className="truncate text-[10.5px] font-sans text-[var(--ink-muted)]">
                 {state?.activeMediaName || "No media clip playing"}
@@ -822,7 +822,7 @@ export function MobileRemoteClient() {
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${isLive ? "border-[var(--accent)] bg-[#220a0d]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${isLive ? "border-[var(--accent)] bg-[rgba(209,26,42,0.16)]" : "border-[var(--hairline-strong)] bg-[var(--elevated)]"}`}
                   >
                     <span className="min-w-0 truncate text-xs font-medium text-white">
                       {item.name}

@@ -27,25 +27,25 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
             <h1 className="text-[24px] font-medium tracking-[-0.03em] text-white">
               Set a new password
             </h1>
-            <p className="mt-1.5 text-[13px] text-[#858585]">
+            <p className="mt-1.5 text-[13px] text-[#a1a1aa]">
               Signed in as {user.email}. Choose a strong password for your studio account.
             </p>
           </div>
           <div className="rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-7">
             <form action={updatePassword} className="space-y-4">
               <label className="block space-y-1.5">
-                <span className="block text-[12px] font-medium text-[#b5b5b5]">New password</span>
+                <span className="block text-[12px] font-medium text-[#a1a1aa]">New password</span>
                 <input
                   name="password"
                   type="password"
                   minLength={8}
                   required
                   placeholder="Minimum 8 characters"
-                  className="h-10 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] px-3.5 text-[13.5px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] px-3.5 text-[13.5px] text-white focus:border-white/[0.16] focus:outline-none"
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="block text-[12px] font-medium text-[#b5b5b5]">
+                <span className="block text-[12px] font-medium text-[#a1a1aa]">
                   Confirm password
                 </span>
                 <input
@@ -54,20 +54,20 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
                   minLength={8}
                   required
                   placeholder="Re-enter password"
-                  className="h-10 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] px-3.5 text-[13.5px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[var(--hairline-strong)] bg-[var(--canvas)] px-3.5 text-[13.5px] text-white focus:border-white/[0.16] focus:outline-none"
                 />
               </label>
               {params.error && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#4a2020] bg-[#1f1010] px-3.5 py-2.5 text-[12.5px] text-[#f0a5a5]"
+                  className="rounded-lg border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] px-3.5 py-2.5 text-[12.5px] text-[#ff453a]"
                 >
                   {params.error}
                 </div>
               )}
               <button
                 type="submit"
-                className="h-10 w-full rounded-lg bg-[#c91522] text-[13px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer"
+                className="h-10 w-full rounded-lg bg-[#d11a2a] text-[13px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer"
               >
                 Update password
               </button>

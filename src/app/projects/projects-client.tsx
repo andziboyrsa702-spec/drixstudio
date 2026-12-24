@@ -168,7 +168,7 @@ export function ProjectsClient({
                   required
                   maxLength={120}
                   placeholder="Episode 04 — Studio Cut"
-                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
                 />
               </label>
 
@@ -178,7 +178,7 @@ export function ProjectsClient({
                   name="description"
                   maxLength={320}
                   placeholder="Optional shoot or client notes"
-                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
                 />
               </label>
 
@@ -355,7 +355,7 @@ export function ProjectsClient({
                       <span className="absolute right-3 top-3 h-2.5 w-2.5 border-r border-t border-white/[0.13]" />
                       <span className="absolute bottom-3 left-3 h-2.5 w-2.5 border-b border-l border-white/[0.13]" />
                       <span className="absolute bottom-3 right-3 h-2.5 w-2.5 border-b border-r border-white/[0.13]" />
-                      <Film className="h-6 w-6 text-[#353535] transition-colors group-hover:text-[#a1a1aa]" />
+                      <Film className="h-6 w-6 text-[#71717a] transition-colors group-hover:text-[#a1a1aa]" />
                     </>
                   )}
                   <span className="absolute bottom-2 left-2.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-[#f5f5f7]">
@@ -470,7 +470,7 @@ export function ProjectsClient({
               <span>Updated</span>
               <span className="text-right">Actions</span>
             </div>
-            <div className="divide-y divide-[#262d39]">
+            <div className="divide-y divide-white/[0.08]">
               {filtered.map(project => {
                 const { specs } = parseProjectDescription(project.description);
                 return (

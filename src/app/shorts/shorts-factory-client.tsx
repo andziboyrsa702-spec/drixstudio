@@ -1112,7 +1112,7 @@ export function ShortsFactoryClient({
             type="button"
             onClick={() => setShowSafeZones(v => !v)}
             title="Toggle TikTok/Reels/Shorts safe-zone guides"
-            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${showSafeZones ? "border-[#9aa2b1] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"}`}
+            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${showSafeZones ? "border-white/[0.16] bg-[rgba(255,255,255,0.07)] text-[#f5f5f7]" : "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"}`}
           >
             <Eye className="h-3 w-3" /> Safe Zone
           </button>
@@ -1172,7 +1172,7 @@ export function ShortsFactoryClient({
           <div className="max-h-[580px] flex-1 space-y-2 overflow-y-auto p-2.5">
             {candidates.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 py-14 text-center px-3">
-                <Film className="h-7 w-7 text-[#454545]" />
+                <Film className="h-7 w-7 text-[#71717a]" />
                 <p className="text-[12.5px] font-medium text-[#f5f5f7]">No highlight clips yet</p>
                 <p className="text-[11px] text-[#a1a1aa]">
                   Click <strong>Auto-Detect Highlights</strong> to rank moments with word-level karaoke captions (works on long 4K videos via FFmpeg extraction!).
@@ -1191,7 +1191,7 @@ export function ShortsFactoryClient({
                         setCurrentTime(c.start);
                       }
                     }}
-                    className={`studio-card cursor-pointer space-y-1.5 rounded-md p-2.5 transition-colors ${isSel ? "border-[#d4d8df] bg-[rgba(18,18,24,0.58)]" : "hover:border-white/[0.13]"}`}
+                    className={`studio-card cursor-pointer space-y-1.5 rounded-md p-2.5 transition-colors ${isSel ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)]" : "hover:border-white/[0.13]"}`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[12px] font-semibold text-white">{c.title}</span>
@@ -1278,7 +1278,7 @@ export function ShortsFactoryClient({
                       {[30, 58, 86, 44, 96, 62, 78, 38, 90, 50, 72, 42, 84, 56, 32].map((h, i) => (
                         <span
                           key={i}
-                          className={`w-1.5 rounded-full bg-[#c8cdd6] ${playing ? "animate-pulse" : "opacity-60"}`}
+                          className={`w-1.5 rounded-full bg-white/[0.11] ${playing ? "animate-pulse" : "opacity-60"}`}
                           style={{ height: `${h}%`, animationDelay: `${i * 70}ms` }}
                         />
                       ))}
@@ -1292,10 +1292,10 @@ export function ShortsFactoryClient({
                 {/* TikTok / Reels / YT Shorts Safe-Zone Guide */}
                 {showSafeZones && (
                   <div className="pointer-events-none absolute inset-0 border-2 border-dashed border-white/40">
-                    <div className="absolute right-0 top-[24%] bottom-[22%] w-[16%] border-l border-dashed border-white/45 bg-[#a1a8b5]/10 flex items-center justify-center">
+                    <div className="absolute right-0 top-[24%] bottom-[22%] w-[16%] border-l border-dashed border-white/45 bg-white/[0.11] flex items-center justify-center">
                       <span className="rotate-90 text-[8px] font-bold tracking-wider text-[#f5f5f7]">UI</span>
                     </div>
-                    <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-white/45 bg-[#a1a8b5]/10 flex items-center justify-center">
+                    <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-white/45 bg-white/[0.11] flex items-center justify-center">
                       <span className="text-[8px] font-bold tracking-wider text-[#f5f5f7]">CAPTION SAFE AREA</span>
                     </div>
                   </div>
@@ -1595,7 +1595,7 @@ export function ShortsFactoryClient({
                       <input type="range" min={0} max={60} value={Math.round(activeCandidate.musicVolume * 100)}
                         onChange={e => updateCandidate(activeCandidate.id, { musicVolume: Number(e.target.value) / 100 })} className="studio-slider w-full" />
                       <label className="flex items-center gap-1.5 text-[10px] text-[#f5f5f7] cursor-pointer">
-                        <input type="checkbox" checked={duckMusicEnabled} onChange={e => setDuckMusicEnabled(e.target.checked)} className="accent-[#d4d8df]" />
+                        <input type="checkbox" checked={duckMusicEnabled} onChange={e => setDuckMusicEnabled(e.target.checked)} className="accent-[#a1a1aa]" />
                         Auto-duck music under speech
                       </label>
                     </div>
@@ -1603,10 +1603,10 @@ export function ShortsFactoryClient({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#f5f5f7]">
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionUpper} onChange={e => setCaptionUpper(e.target.checked)} className="accent-[#d4d8df]" />CAPS</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionBg} onChange={e => setCaptionBg(e.target.checked)} className="accent-[#d4d8df]" />Box</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={denoiseEnabled} onChange={e => setDenoiseEnabled(e.target.checked)} className="accent-[#d4d8df]" />Denoise</label>
-                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={saveExportToLibrary} onChange={e => setSaveExportToLibrary(e.target.checked)} className="accent-[#d4d8df]" />Save</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionUpper} onChange={e => setCaptionUpper(e.target.checked)} className="accent-[#a1a1aa]" />CAPS</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={captionBg} onChange={e => setCaptionBg(e.target.checked)} className="accent-[#a1a1aa]" />Box</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={denoiseEnabled} onChange={e => setDenoiseEnabled(e.target.checked)} className="accent-[#a1a1aa]" />Denoise</label>
+                  <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={saveExportToLibrary} onChange={e => setSaveExportToLibrary(e.target.checked)} className="accent-[#a1a1aa]" />Save</label>
                 </div>
 
                 {/* PRIMARY: INSTANT SERVER-SIDE FFMPEG MP4 EXPORT */}

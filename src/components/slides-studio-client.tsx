@@ -789,42 +789,42 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
   return (
     <div className="space-y-2.5">
       {/* Studio Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <Presentation className="h-4 w-4 text-[#ed1c2b] shrink-0" />
+          <Presentation className="h-4 w-4 text-[#ff453a] shrink-0" />
           <input
             value={deck.name}
             onChange={e => setDeck(curr => ({ ...curr, name: e.target.value }))}
-            className="h-8 w-64 rounded border border-[#2a2a2e] bg-[#09090b] px-2.5 text-[12.5px] font-semibold text-white"
+            className="h-8 w-64 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[12.5px] font-semibold text-white"
           />
           <button
             type="button"
             onClick={() => setLibraryOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#343438] bg-[#18181b] px-3 text-[11.5px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-[#ff3746]/45 cursor-pointer"
           >
             <FolderOpen className="h-3.5 w-3.5" /> 50 Decks Library
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded border border-[#2e2e32] bg-[#161618] px-2.5 text-[11px] text-[#d4d4d8] hover:text-white">
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] hover:text-white">
             <FileUp className="h-3.5 w-3.5" /> Import
             <input type="file" accept=".json,.drixdeck.json" className="hidden" onChange={e => { void handleImportJson(e.target.files?.[0]); e.currentTarget.value = ""; }} />
           </label>
-          <button type="button" onClick={saveDeck} className="inline-flex h-8 items-center gap-1.5 rounded border border-[#2e2e32] bg-[#161618] px-3 text-[11.5px] font-medium text-white hover:bg-[#222226] cursor-pointer">
+          <button type="button" onClick={saveDeck} className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:bg-[rgba(18,18,24,0.58)] cursor-pointer">
             <Save className="h-3.5 w-3.5" /> Save Deck
           </button>
-          <button type="button" onClick={handleExportJson} className="inline-flex h-8 items-center gap-1.5 rounded border border-[#2e2e32] bg-[#161618] px-2.5 text-[11px] text-[#d4d4d8] hover:text-white cursor-pointer">
+          <button type="button" onClick={handleExportJson} className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer">
             .drixdeck
           </button>
-          <button type="button" onClick={() => setPresentMode(true)} className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a3a40] bg-[#1c1c20] px-3 text-[11.5px] font-medium text-white hover:border-white cursor-pointer">
+          <button type="button" onClick={() => setPresentMode(true)} className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white cursor-pointer">
             <Play className="h-3.5 w-3.5" /> Present
           </button>
           <button
             type="button"
             disabled={exporting}
             onClick={() => void handleExportPptx()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-60 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> {exporting ? "Exporting…" : "Export .PPTX"}
           </button>
@@ -834,13 +834,13 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
       {/* 3-Zone Slides Workspace */}
       <div className="grid items-start gap-2.5 xl:grid-cols-[248px_minmax(0,1fr)_284px]">
         {/* Left: Slide Thumbnail Strip */}
-        <aside className="flex max-h-[calc(100vh-180px)] flex-col rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-2.5 space-y-2">
+        <aside className="flex max-h-[calc(100vh-180px)] flex-col rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 space-y-2">
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9a9aa0]">Slides ({deck.slides.length})</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Slides ({deck.slides.length})</span>
             <button
               type="button"
               onClick={() => addSlide("bullets")}
-              className="inline-flex items-center gap-1 rounded bg-[#c91522] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded bg-[#d11a2a] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
             >
               <Plus className="h-3 w-3" /> Add
             </button>
@@ -851,25 +851,25 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
                 key={sl.id}
                 onClick={() => setActiveSlideIdx(idx)}
                 className={`group rounded border p-1 cursor-pointer transition ${
-                  idx === activeSlideIdx ? "border-[#ed1c2b] bg-[#1a1113]" : "border-[#252529] bg-[#141417] hover:border-[#484850]"
+                  idx === activeSlideIdx ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]" : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] hover:border-white/[0.11]"
                 }`}
               >
                 <div className="overflow-hidden rounded-[2px]">
                   <SlidePreview deck={deck} slide={sl} slideIndex={idx} totalSlides={deck.slides.length} theme={theme} compact />
                 </div>
-                <div className="mt-1 flex items-center justify-between px-0.5 text-[9.5px] text-[#9a9aa0]">
+                <div className="mt-1 flex items-center justify-between px-0.5 text-[9.5px] text-[#a1a1aa]">
                   <span className="truncate font-mono">{idx + 1}. {sl.layout}</span>
                   <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100">
                     <button type="button" onClick={e => { e.stopPropagation(); moveSlide(idx, -1); }} className="p-0.5 hover:text-white cursor-pointer"><ArrowUp className="h-2.5 w-2.5" /></button>
                     <button type="button" onClick={e => { e.stopPropagation(); moveSlide(idx, 1); }} className="p-0.5 hover:text-white cursor-pointer"><ArrowDown className="h-2.5 w-2.5" /></button>
                     <button type="button" onClick={e => { e.stopPropagation(); duplicateSlide(idx); }} className="p-0.5 hover:text-white cursor-pointer"><Copy className="h-2.5 w-2.5" /></button>
-                    <button type="button" onClick={e => { e.stopPropagation(); deleteSlide(idx); }} className="p-0.5 hover:text-[#ed1c2b] cursor-pointer"><Trash2 className="h-2.5 w-2.5" /></button>
+                    <button type="button" onClick={e => { e.stopPropagation(); deleteSlide(idx); }} className="p-0.5 hover:text-[#ff453a] cursor-pointer"><Trash2 className="h-2.5 w-2.5" /></button>
                   </div>
                 </div>
               </div>
             ))}
           </div>
-          <div className="border-t border-[#222226] pt-2">
+          <div className="border-t border-white/[0.08] pt-2">
             <select
               onChange={e => {
                 if (e.target.value) {
@@ -878,7 +878,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
                 }
               }}
               defaultValue=""
-              className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[10.5px] text-[#d4d4d8]"
+              className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[10.5px] text-[#f5f5f7]"
             >
               <option value="">+ Add specific slide layout…</option>
               {SLIDE_LAYOUT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -888,7 +888,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
 
         {/* Center: Live 16:9 Slide Stage */}
         <section className="space-y-2.5 min-w-0">
-          <div className="overflow-hidden rounded-lg border border-[#26262a] bg-[#08080a] p-5 sm:p-8">
+          <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-5 sm:p-8">
             <div className="mx-auto max-w-[960px] overflow-hidden rounded-[2px] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
               <div
                 key={`stage-${activeSlide.id}-${activeSlide.transition ?? deck.defaultTransition ?? "fade"}`}
@@ -898,34 +898,34 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2 text-[11px] text-[#8a8a8a]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11px] text-[#a1a1aa]">
             <span className="truncate">{status}</span>
             <div className="flex items-center gap-2 font-mono text-[10.5px]">
-              <button type="button" onClick={() => setActiveSlideIdx(i => Math.max(0, i - 1))} disabled={activeSlideIdx === 0} className="rounded border border-[#2e2e32] p-1 text-white disabled:opacity-35 cursor-pointer"><ChevronLeft className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => setActiveSlideIdx(i => Math.max(0, i - 1))} disabled={activeSlideIdx === 0} className="rounded border border-white/[0.08] p-1 text-white disabled:opacity-35 cursor-pointer"><ChevronLeft className="h-3.5 w-3.5" /></button>
               <span>Slide {activeSlideIdx + 1} / {deck.slides.length}</span>
-              <button type="button" onClick={() => setActiveSlideIdx(i => Math.min(deck.slides.length - 1, i + 1))} disabled={activeSlideIdx >= deck.slides.length - 1} className="rounded border border-[#2e2e32] p-1 text-white disabled:opacity-35 cursor-pointer"><ChevronRight className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => setActiveSlideIdx(i => Math.min(deck.slides.length - 1, i + 1))} disabled={activeSlideIdx >= deck.slides.length - 1} className="rounded border border-white/[0.08] p-1 text-white disabled:opacity-35 cursor-pointer"><ChevronRight className="h-3.5 w-3.5" /></button>
             </div>
           </div>
         </section>
 
         {/* Right: Slide Inspector & Theme Picker */}
-        <aside className="max-h-[calc(100vh-180px)] space-y-3 overflow-y-auto rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9a9aa0]">Slide Inspector</div>
+        <aside className="max-h-[calc(100vh-180px)] space-y-3 overflow-y-auto rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Slide Inspector</div>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Layout
             <select
               value={activeSlide.layout}
               onChange={e => updateSlide({ layout: e.target.value as SlideLayoutKind })}
-              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
             >
               {SLIDE_LAYOUT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
 
-          <div className="space-y-1.5 rounded border border-[#26262b] bg-[#131317] p-2.5">
-            <div className="flex items-center justify-between text-[10px] text-[#98a3b3]">
-              <span className="font-semibold uppercase tracking-wider text-[#d4d4d8]">Slide Transition</span>
+          <div className="space-y-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-2.5">
+            <div className="flex items-center justify-between text-[10px] text-[#a1a1aa]">
+              <span className="font-semibold uppercase tracking-wider text-[#f5f5f7]">Slide Transition</span>
               <button
                 type="button"
                 onClick={() => {
@@ -937,7 +937,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
                   }));
                   setStatus(`Applied "${tr}" transition to all ${deck.slides.length} slides.`);
                 }}
-                className="font-mono text-[9.5px] text-[#ed1c2b] hover:underline cursor-pointer"
+                className="font-mono text-[9.5px] text-[#ff453a] hover:underline cursor-pointer"
               >
                 Apply to All
               </button>
@@ -949,7 +949,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
                 updateSlide({ transition: tr });
                 setStatus(`Transition set to "${tr}" — click Present or switch slides to preview.`);
               }}
-              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
             >
               {SLIDE_TRANSITIONS.map(t => (
                 <option key={t.id} value={t.id}>{t.label}</option>
@@ -957,66 +957,66 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
             </select>
           </div>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Kicker / Section Tag
-            <input value={activeSlide.kicker} onChange={e => updateSlide({ kicker: e.target.value })} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white" />
+            <input value={activeSlide.kicker} onChange={e => updateSlide({ kicker: e.target.value })} className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white" />
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Slide Title
-            <input value={activeSlide.title} onChange={e => updateSlide({ title: e.target.value })} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[12px] font-semibold text-white" />
+            <input value={activeSlide.title} onChange={e => updateSlide({ title: e.target.value })} className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white" />
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Subtitle
-            <textarea value={activeSlide.subtitle} onChange={e => updateSlide({ subtitle: e.target.value })} rows={2} className="w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] p-2 text-[11.5px] text-white" />
+            <textarea value={activeSlide.subtitle} onChange={e => updateSlide({ subtitle: e.target.value })} rows={2} className="w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[11.5px] text-white" />
           </label>
 
           {(activeSlide.layout === "bullets" || activeSlide.layout === "agenda" || activeSlide.layout === "timeline" || activeSlide.layout === "closing") && (
-            <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
               Items (one per line)
               <textarea
                 value={(activeSlide.bullets ?? []).join("\n")}
                 onChange={e => updateSlide({ bullets: e.target.value.split("\n") })}
                 rows={4}
-                className="w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] p-2 text-[11px] text-white"
+                className="w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[11px] text-white"
               />
             </label>
           )}
 
           {activeSlide.layout === "comparison" && (
             <div className="space-y-2">
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+              <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
                 Left Column Heading
-                <input value={activeSlide.leftHeading ?? ""} onChange={e => updateSlide({ leftHeading: e.target.value })} className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white" />
+                <input value={activeSlide.leftHeading ?? ""} onChange={e => updateSlide({ leftHeading: e.target.value })} className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white" />
               </label>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+              <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
                 Left Points (one per line)
-                <textarea value={(activeSlide.leftItems ?? []).join("\n")} onChange={e => updateSlide({ leftItems: e.target.value.split("\n") })} rows={3} className="w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] p-2 text-[11px] text-white" />
+                <textarea value={(activeSlide.leftItems ?? []).join("\n")} onChange={e => updateSlide({ leftItems: e.target.value.split("\n") })} rows={3} className="w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[11px] text-white" />
               </label>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+              <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
                 Right Column Heading
-                <input value={activeSlide.rightHeading ?? ""} onChange={e => updateSlide({ rightHeading: e.target.value })} className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white" />
+                <input value={activeSlide.rightHeading ?? ""} onChange={e => updateSlide({ rightHeading: e.target.value })} className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white" />
               </label>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+              <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
                 Right Points (one per line)
-                <textarea value={(activeSlide.rightItems ?? []).join("\n")} onChange={e => updateSlide({ rightItems: e.target.value.split("\n") })} rows={3} className="w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] p-2 text-[11px] text-white" />
+                <textarea value={(activeSlide.rightItems ?? []).join("\n")} onChange={e => updateSlide({ rightItems: e.target.value.split("\n") })} rows={3} className="w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[11px] text-white" />
               </label>
             </div>
           )}
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Speaker Notes (exported to .pptx)
-            <textarea value={activeSlide.notes ?? ""} onChange={e => updateSlide({ notes: e.target.value })} rows={2} className="w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] p-2 text-[11px] text-white" />
+            <textarea value={activeSlide.notes ?? ""} onChange={e => updateSlide({ notes: e.target.value })} rows={2} className="w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[11px] text-white" />
           </label>
 
           {/* Cover Architecture Picker (5 Distinct Styles) */}
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Cover Layout Style (5 Architectures)
             <select
               value={deck.coverVariant ?? theme.defaultCover}
               onChange={e => setDeck(curr => ({ ...curr, coverVariant: e.target.value as SlideCoverVariant }))}
-              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
             >
               <option value="oversized-index">Oversized Swiss Index (01)</option>
               <option value="split-block">Color-Block Split (62/38)</option>
@@ -1027,7 +1027,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
           </label>
 
           {/* Real Editorial Photo Swapper */}
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Cover / Editorial Photo
             <select
               value={activeSlide.photoSrc || deck.coverPhotoSrc || ""}
@@ -1043,7 +1043,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
                   updateSlide({ photoSrc: src });
                 }
               }}
-              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white"
+              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
             >
               <option value="">No photo (pure typography)</option>
               {STUDIO_TEMPLATE_PHOTOS.slice(0, 60).map(ph => (
@@ -1053,15 +1053,15 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
           </label>
 
           {/* 12 Editorial Themes with Live "Aa" Typography Previews */}
-          <div className="space-y-2 border-t border-[#222226] pt-3">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9a9aa0]">Deck Theme &amp; Font Pairing (12)</div>
+          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Deck Theme &amp; Font Pairing (12)</div>
             <div className="grid grid-cols-2 gap-1.5">
               {SLIDE_THEMES.map(t => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setDeck(curr => ({ ...curr, themeId: t.id as SlideThemeId }))}
-                  className={`overflow-hidden rounded border text-left transition cursor-pointer ${deck.themeId === t.id ? "border-[#ed1c2b] ring-1 ring-[#ed1c2b]/40" : "border-[#28282c] hover:border-[#4c4c58]"}`}
+                  className={`overflow-hidden rounded border text-left transition cursor-pointer ${deck.themeId === t.id ? "border-[#ff3746]/45 ring-1 ring-[#ff3746]/45" : "border-white/[0.08] hover:border-white/[0.16]"}`}
                 >
                   <div
                     style={{ background: t.background, color: t.foreground }}
@@ -1072,9 +1072,9 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
                     </span>
                     <span className="h-3.5 w-3.5 rounded-full" style={{ background: t.accent }} />
                   </div>
-                  <div className="bg-[#121216] px-2 py-1">
-                    <div className="truncate text-[9.5px] font-semibold text-[#e4e4e7]">{t.name}</div>
-                    <div className="truncate text-[8px] text-[#7c7c88]">{t.headingFont.split(",")[0].replace(/['"]/g, "")}</div>
+                  <div className="bg-[rgba(8,8,12,0.68)] px-2 py-1">
+                    <div className="truncate text-[9.5px] font-semibold text-[#f5f5f7]">{t.name}</div>
+                    <div className="truncate text-[8px] text-[#71717a]">{t.headingFont.split(",")[0].replace(/['"]/g, "")}</div>
                   </div>
                 </button>
               ))}
@@ -1086,22 +1086,22 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
       {/* 50 Presentation Decks Library Modal */}
       {libraryOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="flex max-h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2c2c32] bg-[#0e0e10] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#222226] px-5 py-3.5">
+          <div className="flex max-h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[rgba(8,8,12,0.68)] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
               <div>
                 <div className="text-[14px] font-semibold text-white">Presentation Deck Library (50 Ready-Made Decks)</div>
-                <div className="text-[11px] text-[#8a8a8a]">50 unique photo-backed decks · 11–21 editable slides each with transitions &amp; native PowerPoint (.pptx) export</div>
+                <div className="text-[11px] text-[#a1a1aa]">50 unique photo-backed decks · 11–21 editable slides each with transitions &amp; native PowerPoint (.pptx) export</div>
               </div>
-              <button type="button" onClick={() => setLibraryOpen(false)} className="rounded p-1.5 text-[#a3a3a3] hover:bg-[#1e1e22] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setLibraryOpen(false)} className="rounded p-1.5 text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
-            <div className="flex flex-wrap items-center gap-2 border-b border-[#1f1f23] px-5 py-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] px-5 py-3">
               <div className="relative w-64">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
-                <input value={libraryQuery} onChange={e => setLibraryQuery(e.target.value)} placeholder="Search decks…" className="h-8 w-full rounded border border-[#2a2a2e] bg-[#09090b] pl-8 pr-2.5 text-[11.5px] text-white" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
+                <input value={libraryQuery} onChange={e => setLibraryQuery(e.target.value)} placeholder="Search decks…" className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-8 pr-2.5 text-[11.5px] text-white" />
               </div>
               <div className="flex flex-wrap gap-1">
                 {categories.map(c => (
-                  <button key={c} type="button" onClick={() => setLibraryCat(c)} className={`rounded px-2 py-1 text-[10px] font-medium cursor-pointer ${libraryCat === c ? "bg-[#c91522] text-white" : "bg-[#1a1a1e] text-[#a3a3a3] hover:text-white"}`}>{c}</button>
+                  <button key={c} type="button" onClick={() => setLibraryCat(c)} className={`rounded px-2 py-1 text-[10px] font-medium cursor-pointer ${libraryCat === c ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"}`}>{c}</button>
                 ))}
               </div>
             </div>
@@ -1118,12 +1118,12 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
                       setLibraryOpen(false);
                       setStatus(`Loaded deck "${d.name}" (${d.slides.length} slides).`);
                     }}
-                    className="overflow-hidden rounded-lg border border-[#28282c] bg-[#141417] text-left transition hover:border-[#ed1c2b] cursor-pointer"
+                    className="overflow-hidden rounded-lg border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-left transition hover:border-[#ff3746]/45 cursor-pointer"
                   >
                     <SlidePreview deck={d} slide={d.slides[0]} slideIndex={0} totalSlides={d.slides.length} theme={t} compact />
                     <div className="p-2.5">
                       <div className="truncate text-[12px] font-semibold text-white">{d.name}</div>
-                      <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#8a8a8a]">
+                      <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#a1a1aa]">
                         <span>{d.category} · {t.name}</span>
                         <span className="font-mono">{d.slides.length} slides</span>
                       </div>
@@ -1149,13 +1149,13 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-between border-t border-[#1e1e22] bg-[#0a0a0c] px-6 py-2.5 text-[11px] text-[#a3a3a3]">
+          <div className="flex items-center justify-between border-t border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-6 py-2.5 text-[11px] text-[#a1a1aa]">
             <span>{deck.name} · Arrow keys to navigate · Esc to exit</span>
             <div className="flex items-center gap-3 font-mono">
-              <button type="button" onClick={() => setActiveSlideIdx(i => Math.max(0, i - 1))} className="rounded border border-[#2e2e32] px-2.5 py-1 text-white cursor-pointer">Prev</button>
+              <button type="button" onClick={() => setActiveSlideIdx(i => Math.max(0, i - 1))} className="rounded border border-white/[0.08] px-2.5 py-1 text-white cursor-pointer">Prev</button>
               <span>{activeSlideIdx + 1} / {deck.slides.length}</span>
-              <button type="button" onClick={() => setActiveSlideIdx(i => Math.min(deck.slides.length - 1, i + 1))} className="rounded border border-[#2e2e32] px-2.5 py-1 text-white cursor-pointer">Next</button>
-              <button type="button" onClick={() => setPresentMode(false)} className="rounded bg-[#c91522] px-3 py-1 font-semibold text-white cursor-pointer">Exit</button>
+              <button type="button" onClick={() => setActiveSlideIdx(i => Math.min(deck.slides.length - 1, i + 1))} className="rounded border border-white/[0.08] px-2.5 py-1 text-white cursor-pointer">Next</button>
+              <button type="button" onClick={() => setPresentMode(false)} className="rounded bg-[#d11a2a] px-3 py-1 font-semibold text-white cursor-pointer">Exit</button>
             </div>
           </div>
         </div>

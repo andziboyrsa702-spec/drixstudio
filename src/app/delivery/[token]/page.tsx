@@ -31,21 +31,21 @@ export default async function PublicDeliveryPortalPage({
   const items = pkg.delivery_package_items ?? [];
 
   return (
-    <div className="min-h-screen bg-[#f4f4f6] px-4 py-12 text-[#111113]">
-      <div className="mx-auto max-w-3xl rounded-xl border border-[#e4e4e7] bg-white p-8 shadow-sm sm:p-12">
+    <div className="min-h-screen bg-white/[0.11] px-4 py-12 text-[#71717a]">
+      <div className="mx-auto max-w-3xl rounded-xl border border-white/[0.16] bg-white p-8 shadow-sm sm:p-12">
         <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#71717a]">
           DRIX Delivery Portal · v{pkg.version}
         </div>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">{pkg.title}</h1>
-        {pkg.client_name && <p className="mt-1 text-sm text-[#52525b]">Prepared for {pkg.client_name}</p>}
-        {pkg.notes && <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-[#27272a]">{pkg.notes}</p>}
+        {pkg.client_name && <p className="mt-1 text-sm text-[#71717a]">Prepared for {pkg.client_name}</p>}
+        {pkg.notes && <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-[#71717a]">{pkg.notes}</p>}
 
         <div className="mt-8 space-y-2">
           <div className="font-mono text-[10px] uppercase tracking-widest text-[#71717a]">
             Deliverables ({items.length})
           </div>
           {items.map((item) => (
-            <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e4e4e7] px-4 py-3">
+            <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.16] px-4 py-3">
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold">{item.label}</div>
                 <div className="font-mono text-[11px] text-[#71717a]">
@@ -54,7 +54,7 @@ export default async function PublicDeliveryPortalPage({
               </div>
               <a
                 href={`/api/delivery/${encodeURIComponent(token)}?itemId=${encodeURIComponent(item.id)}`}
-                className="inline-flex h-8 items-center gap-1.5 rounded bg-[#111113] px-3 text-xs font-medium text-white hover:bg-[#27272a]"
+                className="inline-flex h-8 items-center gap-1.5 rounded bg-[rgba(8,8,12,0.68)] px-3 text-xs font-medium text-white hover:bg-[rgba(18,18,24,0.58)]"
               >
                 <Download className="h-3.5 w-3.5" /> Download
               </a>

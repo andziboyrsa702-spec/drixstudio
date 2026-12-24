@@ -95,9 +95,9 @@ export function PodcastTimeline({
             onClick={onSplitAtPlayhead}
             disabled={cuts.length === 0}
             title="Split cut at playhead (X)"
-            className="inline-flex h-6 items-center gap-1 rounded border border-[#323c4e] bg-[#131822] px-2 font-medium text-[#dce3ef] hover:text-white disabled:opacity-35 cursor-pointer"
+            className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 font-medium text-[#f5f5f7] hover:text-white disabled:opacity-35 cursor-pointer"
           >
-            <Scissors className="h-3 w-3 text-[#ff5c66]" /> Split (X)
+            <Scissors className="h-3 w-3 text-[#ff453a]" /> Split (X)
           </button>
           <button
             type="button"
@@ -105,7 +105,7 @@ export function PodcastTimeline({
             disabled={!canUndo}
             title="Undo (Ctrl+Z)"
             aria-label="Undo cut edit"
-            className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white disabled:opacity-35 cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white disabled:opacity-35 cursor-pointer"
           >
             <Undo2 className="h-3 w-3" />
           </button>
@@ -115,19 +115,19 @@ export function PodcastTimeline({
             disabled={!canRedo}
             title="Redo (Ctrl+Shift+Z)"
             aria-label="Redo cut edit"
-            className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#323c4e] bg-[#131822] text-[#cbd5e1] hover:text-white disabled:opacity-35 cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white disabled:opacity-35 cursor-pointer"
           >
             <Redo2 className="h-3 w-3" />
           </button>
           {loadingWaveform && (
-            <span className="ml-1 text-[#9aa2b1]">Drawing waveform…</span>
+            <span className="ml-1 text-[#a1a1aa]">Drawing waveform…</span>
           )}
         </div>
 
         {/* Talk-Time Balance Meter */}
         {talkTime.length > 0 && (
           <div className="flex items-center gap-2 min-w-0">
-            <div className="hidden sm:flex h-2 w-24 overflow-hidden rounded-full bg-[#1a202c]">
+            <div className="hidden sm:flex h-2 w-24 overflow-hidden rounded-full bg-[rgba(18,18,24,0.58)]">
               {talkTime.map(item => (
                 <div
                   key={item.slot}
@@ -136,7 +136,7 @@ export function PodcastTimeline({
                 />
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#a5b0c2]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#a1a1aa]">
               {talkTime.slice(0, 3).map(item => (
                 <span key={item.slot} className="inline-flex items-center gap-1 tabular-nums">
                   <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: item.color }} />
@@ -152,7 +152,7 @@ export function PodcastTimeline({
       <div
         onClick={handleScrub}
         title="Click anywhere to scrub playhead"
-        className="relative h-12 w-full overflow-hidden rounded border border-[#2d3646] bg-[#0c1016] cursor-pointer"
+        className="relative h-12 w-full overflow-hidden rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] cursor-pointer"
       >
         <canvas
           ref={waveCanvasRef}
@@ -195,7 +195,7 @@ export function PodcastTimeline({
               <div
                 key={skip.id}
                 style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                className="pointer-events-none absolute inset-y-0 bg-[#ef4444]/45 border-x border-[#ff7b82]/40"
+                className="pointer-events-none absolute inset-y-0 bg-[#d11a2a]/45 border-x border-[#ff3746]/45"
                 title={`Auto-skip: ${skip.text || skip.reason}`}
               />
             );
@@ -215,7 +215,7 @@ export function PodcastTimeline({
             .map(cam => (
               <div
                 key={cam.slot}
-                className="relative h-2 w-full overflow-hidden rounded-sm bg-[#10141c]"
+                className="relative h-2 w-full overflow-hidden rounded-sm bg-[rgba(18,18,24,0.58)]"
                 title={`${cam.label} lane`}
               >
                 {segments

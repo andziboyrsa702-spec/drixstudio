@@ -58,7 +58,7 @@ export function StudioViewMenu({
         type="button"
         onClick={() => setOpen(v => !v)}
         className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[10.5px] font-medium transition cursor-pointer ${
-          open ? "bg-[#2a2a31] text-white" : "text-[#a1a1aa] hover:bg-[#222227] hover:text-white"
+          open ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
         }`}
         title="Canvas guides, rulers, backdrop & sync"
       >
@@ -81,14 +81,14 @@ export function StudioViewMenu({
               key={label}
               type="button"
               onClick={toggle}
-              className="flex w-full items-center justify-between rounded px-2 py-1.5 text-[11px] text-[#d4d4d8] hover:bg-[#222228] hover:text-white cursor-pointer"
+              className="flex w-full items-center justify-between rounded px-2 py-1.5 text-[11px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
             >
               <span>{label}</span>
-              {checked && <Check className="h-3.5 w-3.5 text-[#ed1c2b]" />}
+              {checked && <Check className="h-3.5 w-3.5 text-[#ff453a]" />}
             </button>
           ))}
 
-          <div className="my-1 border-t border-[#222226]" />
+          <div className="my-1 border-t border-white/[0.08]" />
           <div className="px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#71717a]">Backdrop</div>
           <div className="grid grid-cols-2 gap-1 px-1 pb-1">
             {(
@@ -104,7 +104,7 @@ export function StudioViewMenu({
                 type="button"
                 onClick={() => onBackdropChange(mode)}
                 className={`rounded px-2 py-1 text-[10.5px] font-medium cursor-pointer ${
-                  backdrop === mode ? "bg-[#2a2a32] text-white" : "text-[#8a8a93] hover:bg-[#1e1e23] hover:text-white"
+                  backdrop === mode ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                 }`}
               >
                 {label}
@@ -112,7 +112,7 @@ export function StudioViewMenu({
             ))}
           </div>
 
-          <div className="my-1 border-t border-[#222226]" />
+          <div className="my-1 border-t border-white/[0.08]" />
           <div className="px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#71717a]">Renderer</div>
           <div className="grid grid-cols-2 gap-1 px-1 pb-0.5">
             {(
@@ -126,7 +126,7 @@ export function StudioViewMenu({
                 type="button"
                 onClick={() => onRenderEngineChange(mode)}
                 className={`rounded px-2 py-1 text-[10.5px] font-medium cursor-pointer ${
-                  renderEngine === mode ? "bg-[#2a2a32] text-white" : "text-[#8a8a93] hover:bg-[#1e1e23] hover:text-white"
+                  renderEngine === mode ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                 }`}
               >
                 {label}

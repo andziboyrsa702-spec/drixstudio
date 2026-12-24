@@ -87,12 +87,12 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
     <div className="space-y-3">
       <div className="grid gap-3 xl:grid-cols-[310px_minmax(0,1fr)]">
         {/* Controls Panel */}
-        <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+        <section className="space-y-3 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
           <div className="flex items-center justify-between">
-            <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f4f4f4]">
+            <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f5f5f7]">
               <Grid3X3 className="h-3.5 w-3.5" /> Pattern Generator
             </h3>
-            <span className="font-mono text-[9px] uppercase text-[#6e6e6e]">Vector SVG</span>
+            <span className="font-mono text-[9px] uppercase text-[#71717a]">Vector SVG</span>
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">
@@ -103,8 +103,8 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
                 onClick={() => setKind(item.id)}
                 className={`rounded border px-2 py-1.5 text-left text-[10px] transition-colors ${
                   kind === item.id
-                    ? "border-[#525252] bg-[#1e1e1e] font-medium text-[#f4f4f4]"
-                    : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a] hover:text-[#f4f4f4]"
+                    ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] font-medium text-[#f5f5f7]"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-[#f5f5f7]"
                 }`}
               >
                 {item.label}
@@ -112,8 +112,8 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
             ))}
           </div>
 
-          <div className="space-y-2 border-t border-[#1d1d1d] pt-3">
-            <div className="text-[10px] text-[#8a8a8a]">Stroke colour (from kit)</div>
+          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+            <div className="text-[10px] text-[#a1a1aa]">Stroke colour (from kit)</div>
             <div className="flex flex-wrap gap-1.5">
               {kit.identity.palette.slice(0, 6).map((t, idx) => (
                 <button
@@ -126,7 +126,7 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
                 />
               ))}
             </div>
-            <div className="text-[10px] text-[#8a8a8a]">Surface colour</div>
+            <div className="text-[10px] text-[#a1a1aa]">Surface colour</div>
             <div className="flex flex-wrap gap-1.5">
               {kit.identity.palette.slice(0, 6).map((t, idx) => (
                 <button
@@ -141,30 +141,30 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
             </div>
           </div>
 
-          <div className="space-y-2.5 border-t border-[#1d1d1d] pt-3">
-            <label className="block text-[10px] text-[#8a8a8a]">
+          <div className="space-y-2.5 border-t border-white/[0.08] pt-3">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Cell scale · {cellSize}px
-              <input type="range" min="18" max="140" value={cellSize} onChange={(e) => setCellSize(Number(e.target.value))} className="mt-1 w-full accent-[#ed1c2b]" />
+              <input type="range" min="18" max="140" value={cellSize} onChange={(e) => setCellSize(Number(e.target.value))} className="mt-1 w-full accent-[#d11a2a]" />
             </label>
-            <label className="block text-[10px] text-[#8a8a8a]">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Stroke weight · {strokeWidth.toFixed(1)}px
-              <input type="range" min="0.5" max="5" step="0.1" value={strokeWidth} onChange={(e) => setStrokeWidth(Number(e.target.value))} className="mt-1 w-full accent-[#ed1c2b]" />
+              <input type="range" min="0.5" max="5" step="0.1" value={strokeWidth} onChange={(e) => setStrokeWidth(Number(e.target.value))} className="mt-1 w-full accent-[#d11a2a]" />
             </label>
-            <label className="block text-[10px] text-[#8a8a8a]">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Rotation · {angleDeg}°
-              <input type="range" min="0" max="180" step="5" value={angleDeg} onChange={(e) => setAngleDeg(Number(e.target.value))} className="mt-1 w-full accent-[#ed1c2b]" />
+              <input type="range" min="0" max="180" step="5" value={angleDeg} onChange={(e) => setAngleDeg(Number(e.target.value))} className="mt-1 w-full accent-[#d11a2a]" />
             </label>
-            <label className="block text-[10px] text-[#8a8a8a]">
+            <label className="block text-[10px] text-[#a1a1aa]">
               Opacity · {Math.round(opacity * 100)}%
-              <input type="range" min="0.08" max="1" step="0.02" value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="mt-1 w-full accent-[#ed1c2b]" />
+              <input type="range" min="0.08" max="1" step="0.02" value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="mt-1 w-full accent-[#d11a2a]" />
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 border-t border-[#1d1d1d] pt-3">
+          <div className="grid grid-cols-2 gap-1.5 border-t border-white/[0.08] pt-3">
             <button
               type="button"
               onClick={() => onCopy(exportSvg, "SVG pattern")}
-              className="inline-flex items-center justify-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] py-1.5 text-[10px] text-[#f4f4f4] hover:border-[#525252]"
+              className="inline-flex items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] py-1.5 text-[10px] text-[#f5f5f7] hover:border-white/[0.16]"
             >
               {copyState === exportSvg ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               Copy SVG
@@ -172,7 +172,7 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
             <button
               type="button"
               onClick={() => onCopy(cssUri, "CSS background URI")}
-              className="inline-flex items-center justify-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] py-1.5 text-[10px] text-[#f4f4f4] hover:border-[#525252]"
+              className="inline-flex items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] py-1.5 text-[10px] text-[#f5f5f7] hover:border-white/[0.16]"
             >
               {copyState === cssUri ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               Copy CSS
@@ -180,7 +180,7 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
             <button
               type="button"
               onClick={() => downloadBlob(`${slugifyBrandName(kit.name)}-${kind}.svg`, new Blob([exportSvg], { type: "image/svg+xml;charset=utf-8" }))}
-              className="inline-flex items-center justify-center gap-1 rounded border border-[#2d2d2d] bg-[#070707] py-1.5 text-[10px] text-[#d4d4d4] hover:border-[#525252]"
+              className="inline-flex items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1.5 text-[10px] text-[#f5f5f7] hover:border-white/[0.16]"
             >
               <ArrowDownToLine className="h-3 w-3" /> .SVG
             </button>
@@ -188,7 +188,7 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
               type="button"
               onClick={() => void downloadPng()}
               disabled={exporting}
-              className="inline-flex items-center justify-center gap-1 rounded bg-[#c91522] py-1.5 text-[10px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1 rounded bg-[#d11a2a] py-1.5 text-[10px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40"
             >
               <ArrowDownToLine className="h-3 w-3" /> {exporting ? "…" : "1080p PNG"}
             </button>
@@ -196,24 +196,24 @@ export function BrandPatternStudio({ kit, onCopy, copyState }: Props) {
         </section>
 
         {/* Live Artboard Preview */}
-        <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+        <section className="space-y-3 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-semibold text-[#f4f4f4]">Live Repeat Artboard</div>
-              <div className="font-mono text-[10px] text-[#6e6e6e]">
+              <div className="text-xs font-semibold text-[#f5f5f7]">Live Repeat Artboard</div>
+              <div className="font-mono text-[10px] text-[#71717a]">
                 {BRAND_PATTERN_CATALOG.find((p) => p.id === kind)?.desc} · tileable 1920×1080 vector output
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="h-10 w-10 overflow-hidden rounded border border-[#2d2d2d]" title="Seamless repeat tile">
+              <div className="h-10 w-10 overflow-hidden rounded border border-white/[0.08]" title="Seamless repeat tile">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={tileUrl} alt="Seamless tile preview" className="h-full w-full object-cover" />
               </div>
-              <span className="font-mono text-[9px] uppercase text-[#6e6e6e]">Tile</span>
+              <span className="font-mono text-[9px] uppercase text-[#71717a]">Tile</span>
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded border border-[#242424] bg-[#050505]">
+          <div className="relative overflow-hidden rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={previewUrl} alt={`${kind} brand pattern`} className="aspect-video w-full object-cover" />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

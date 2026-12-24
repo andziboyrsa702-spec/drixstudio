@@ -517,19 +517,19 @@ export function SettingsClient({
         {/* Persistent hierarchical left nav */}
         <aside className="space-y-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3 h-fit lg:sticky lg:top-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#666]" />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#71717a]" />
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search settings…"
               aria-label="Search settings"
-              className="h-8 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] pl-8 pr-2.5 text-[12px] text-[#f5f5f7] placeholder:text-[#555] focus:border-white/[0.13] focus:outline-none"
+              className="h-8 w-full rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] pl-8 pr-2.5 text-[12px] text-[#f5f5f7] placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
             />
           </div>
 
           {searchQuery.trim() ? (
             <div className="space-y-1">
-              <div className="px-2 text-[10px] font-medium uppercase tracking-wider text-[#666]">
+              <div className="px-2 text-[10px] font-medium uppercase tracking-wider text-[#71717a]">
                 {searchResults.length} match{searchResults.length === 1 ? "" : "es"}
               </div>
               {searchResults.map(hit => (
@@ -548,7 +548,7 @@ export function SettingsClient({
                 </button>
               ))}
               {searchResults.length === 0 && (
-                <p className="px-2 py-3 text-[11.5px] text-[#666]">No matching controls found.</p>
+                <p className="px-2 py-3 text-[11.5px] text-[#71717a]">No matching controls found.</p>
               )}
             </div>
           ) : (
@@ -575,7 +575,7 @@ export function SettingsClient({
                             : "text-[#a1a1aa] hover:bg-[rgba(8,8,12,0.68)] hover:text-[#f5f5f7]"
                         }`}
                       >
-                        <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#ff453a]" : "text-[#666]"}`} />
+                        <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#ff453a]" : "text-[#71717a]"}`} />
                         <span className="truncate">{cat.label}</span>
                       </button>
                     );
@@ -595,7 +595,7 @@ export function SettingsClient({
             </div>
             <div className="flex items-center gap-2">
               <ScopeTag scope="personal" />
-              <span className="text-[10.5px] text-[#666]">Overrides workspace defaults unless enforced</span>
+              <span className="text-[10.5px] text-[#71717a]">Overrides workspace defaults unless enforced</span>
             </div>
           </div>
 
@@ -629,7 +629,7 @@ export function SettingsClient({
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={`space-y-1.5 ${highlightedControl === "display_name" ? "ring-1 ring-[#ed1c2b]/60 rounded p-1" : ""}`}>
+                  <label className={`space-y-1.5 ${highlightedControl === "display_name" ? "ring-1 ring-[#ff3746]/45 rounded p-1" : ""}`}>
                     <span className="text-[12px] text-[#a1a1aa]">Full Name</span>
                     <input name="display_name" defaultValue={initialProfile.displayName} className={fieldCls} />
                   </label>
@@ -649,7 +649,7 @@ export function SettingsClient({
                     <span className="text-[12px] text-[#a1a1aa]">Website / Channel URL</span>
                     <input name="website" defaultValue={initialProfile.website} placeholder="https://" className={fieldCls} />
                   </label>
-                  <label className={`space-y-1.5 ${highlightedControl === "timezone" ? "ring-1 ring-[#ed1c2b]/60 rounded p-1" : ""}`}>
+                  <label className={`space-y-1.5 ${highlightedControl === "timezone" ? "ring-1 ring-[#ff3746]/45 rounded p-1" : ""}`}>
                     <span className="text-[12px] text-[#a1a1aa]">Time Zone</span>
                     <select name="timezone" defaultValue={initialProfile.timezone || "Africa/Johannesburg"} className={fieldCls}>
                       <option value="Africa/Johannesburg">Africa / Johannesburg (SAST)</option>
@@ -709,7 +709,7 @@ export function SettingsClient({
                   <div className="font-medium text-[#f5f5f7]">Enforce workspace production defaults</div>
                   <div className="text-[11px] text-[#71717a]">Precedence order: app-default → workspace → project → personal → device. When enabled, workspace values lock overrides.</div>
                 </div>
-                <input type="checkbox" checked={wsEnforce} onChange={e => setWsEnforce(e.target.checked)} className="accent-[#ed1c2b]" />
+                <input type="checkbox" checked={wsEnforce} onChange={e => setWsEnforce(e.target.checked)} className="accent-[#d11a2a]" />
               </label>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.09] pt-4">
                 <span className="text-[12px] text-[#a1a1aa]">{wsStatus || "Manage members and roles inside Team Workspace."}</span>
@@ -727,7 +727,7 @@ export function SettingsClient({
           {tab === "creative" && (
             <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className={`space-y-1.5 ${highlightedControl === "previewQuality" ? "ring-1 ring-[#ed1c2b]/60 rounded p-1" : ""}`}>
+                <label className={`space-y-1.5 ${highlightedControl === "previewQuality" ? "ring-1 ring-[#ff3746]/45 rounded p-1" : ""}`}>
                   <span className="flex items-center justify-between text-[12px] text-[#a1a1aa]">Preview Quality <ScopeTag scope="personal" /></span>
                   <select value={prefs.previewQuality} onChange={e => patchPrefs({ previewQuality: e.target.value as PlatformPreferences["previewQuality"] })} className={fieldCls}>
                     <option value="quarter">Quarter (Fastest scrubbing)</option>
@@ -751,7 +751,7 @@ export function SettingsClient({
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
-                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
+                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#d11a2a]" />
                 </label>
               ))}
               <div className="flex justify-end border-t border-white/[0.09] pt-4">
@@ -882,16 +882,16 @@ export function SettingsClient({
                 )}
                 <div className="flex gap-2">
                   <input value={newProfileName} onChange={e => setNewProfileName(e.target.value)} placeholder="Profile name (e.g. Broadcast 4K60)" className={fieldCls} />
-                  <button type="button" disabled={profileMigrationPending || !newProfileName.trim()} onClick={() => void createProfile()} className="h-9 shrink-0 rounded-md bg-[rgba(18,18,24,0.58)] border border-[#333] px-4 text-[12px] text-white hover:bg-[rgba(255,255,255,0.07)] disabled:opacity-40 cursor-pointer">
+                  <button type="button" disabled={profileMigrationPending || !newProfileName.trim()} onClick={() => void createProfile()} className="h-9 shrink-0 rounded-md bg-[rgba(18,18,24,0.58)] border border-white/[0.11] px-4 text-[12px] text-white hover:bg-[rgba(255,255,255,0.07)] disabled:opacity-40 cursor-pointer">
                     Save Profile
                   </button>
                 </div>
                 {profiles.length > 0 && (
-                  <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
+                  <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.09]">
                     {profiles.map(p => (
                       <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
                         <div>
-                          <div className="text-[12.5px] font-medium text-[#f5f5f7]">{p.name} <span className="font-mono text-[10px] text-[#666]">v{p.version}</span></div>
+                          <div className="text-[12.5px] font-medium text-[#f5f5f7]">{p.name} <span className="font-mono text-[10px] text-[#71717a]">v{p.version}</span></div>
                           <div className="font-mono text-[10.5px] text-[#71717a]">{p.preferences.defaultResolution} · {p.preferences.defaultFps}fps · {p.preferences.exportCodec}</div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -917,7 +917,7 @@ export function SettingsClient({
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
-                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
+                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#d11a2a]" />
                 </label>
               ))}
               <label className="block max-w-sm space-y-1.5">
@@ -954,14 +954,14 @@ export function SettingsClient({
               </div>
               <label className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                 <span>Prepare proxy preferences for large uploads</span>
-                <input type="checkbox" checked={prefs.autoGenerateProxies} onChange={e => patchPrefs({ autoGenerateProxies: e.target.checked })} className="accent-[#ed1c2b]" />
+                <input type="checkbox" checked={prefs.autoGenerateProxies} onChange={e => patchPrefs({ autoGenerateProxies: e.target.checked })} className="accent-[#d11a2a]" />
               </label>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                 <div>
                   <div className="text-[13px] font-medium text-[#f5f5f7]">Reset Local Studio Cache</div>
                   <div className="text-[11.5px] text-[#71717a]">Clears DAW session cache and local custom presets without affecting cloud projects.</div>
                 </div>
-                <button type="button" onClick={handleClearLocalCache} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#333] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13] cursor-pointer">
+                <button type="button" onClick={handleClearLocalCache} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13] cursor-pointer">
                   <Trash2 className="h-3.5 w-3.5" /> Clear Cache
                 </button>
               </div>
@@ -985,7 +985,7 @@ export function SettingsClient({
                   No external publishing accounts connected yet. Open Publishing & Delivery to connect YouTube or other supported providers.
                 </div>
               ) : (
-                <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
+                <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.09]">
                   {connections.map((conn, idx) => (
                     <div key={`${conn.platform}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div>
@@ -1054,7 +1054,7 @@ export function SettingsClient({
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
-                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
+                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#d11a2a]" />
                 </label>
               ))}
               <div className="flex justify-end border-t border-white/[0.09] pt-4">
@@ -1073,8 +1073,8 @@ export function SettingsClient({
                   {["email", "google", "azure"].map(p => {
                     const active = providers.includes(p);
                     return (
-                      <div key={p} className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12px] ${active ? "border-[#333] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#666]"}`}>
-                        <span className={`h-2 w-2 rounded-full ${active ? "bg-emerald-400" : "bg-[#444]"}`} />
+                      <div key={p} className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-[12px] ${active ? "border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#71717a]"}`}>
+                        <span className={`h-2 w-2 rounded-full ${active ? "bg-emerald-400" : "bg-white/[0.06]"}`} />
                         {p === "azure" ? "Microsoft" : p === "google" ? "Google" : "Email & Password"}
                       </div>
                     );
@@ -1085,7 +1085,7 @@ export function SettingsClient({
               <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
                 <div className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-[#f5f5f7]" /><h3 className="text-[14px] font-semibold text-[#f5f5f7]">Authenticator Multi-Factor Authentication</h3></div>
                 <p className="text-[12px] text-[#71717a]">Require a time-based code from an authenticator app before accessing authenticated studios.</p>
-                <div className="flex items-center gap-2 text-[12px]"><span className={`h-2 w-2 rounded-full ${mfaEnabled ? "bg-emerald-400" : "bg-[#555]"}`} /><span className="text-[#f5f5f7]">{mfaEnabled ? "Authenticator enabled" : "Authenticator not enabled"}</span></div>
+                <div className="flex items-center gap-2 text-[12px]"><span className={`h-2 w-2 rounded-full ${mfaEnabled ? "bg-emerald-400" : "bg-white/[0.11]"}`} /><span className="text-[#f5f5f7]">{mfaEnabled ? "Authenticator enabled" : "Authenticator not enabled"}</span></div>
                 {mfaQr && (
                   <div className="flex flex-wrap items-start gap-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                     <img src={mfaQr} alt="Authenticator enrollment QR code" className="h-40 w-40 bg-white p-2" />
@@ -1161,7 +1161,7 @@ export function SettingsClient({
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex items-center justify-between rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12.5px] text-[#f5f5f7]">
                   <span>{label}</span>
-                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#ed1c2b]" />
+                  <input type="checkbox" checked={prefs[key]} onChange={e => patchPrefs({ [key]: e.target.checked })} className="accent-[#d11a2a]" />
                 </label>
               ))}
               <div className="flex justify-end border-t border-white/[0.09] pt-4">
@@ -1178,7 +1178,7 @@ export function SettingsClient({
                   <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Portable Account Data Export</h3>
                   <p className="mt-1 text-[12px] text-[#71717a]">Download a real JSON snapshot of your profile, settings, saved profiles, project list and usage count.</p>
                 </div>
-                <a href="/api/settings/export" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#333] bg-[rgba(18,18,24,0.58)] px-4 text-[12px] font-medium text-[#f5f5f7] hover:border-white/[0.13]">
+                <a href="/api/settings/export" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-4 text-[12px] font-medium text-[#f5f5f7] hover:border-white/[0.13]">
                   <Download className="h-3.5 w-3.5" /> Download JSON Export
                 </a>
               </section>
@@ -1193,7 +1193,7 @@ export function SettingsClient({
                     { href: "/legal/cookies", title: "Cookie Policy" },
                     { href: "/legal/policies", title: "Platform Policies" },
                   ].map(item => (
-                    <Link key={item.href} href={item.href} className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] px-3.5 py-3 text-[12px] font-medium text-[#f5f5f7] hover:border-[#444]">
+                    <Link key={item.href} href={item.href} className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3.5 py-3 text-[12px] font-medium text-[#f5f5f7] hover:border-white/[0.11]">
                       {item.title} →
                     </Link>
                   ))}
@@ -1218,10 +1218,10 @@ export function SettingsClient({
           {tab === "subscription" && (
             <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-6">
               <div className="grid gap-3 sm:grid-cols-4">
-                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Active Plan</div><div className="mt-1.5 text-[18px] font-semibold text-white">{planSummary.tierName}</div><div className="font-mono text-[11px] text-[#71717a]">${planSummary.monthlyUsd}/mo list</div></div>
-                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Projects</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.projectCount} / {planSummary.maxProjects ?? "∞"}</div></div>
-                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Storage Quota</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{formatBytes(planSummary.storageBytes)}</div><div className="font-mono text-[11px] text-[#71717a]">Max {planSummary.maxExportResolution.toUpperCase()}</div></div>
-                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Team Seats</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.teamSeats}</div></div>
+                <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Active Plan</div><div className="mt-1.5 text-[18px] font-semibold text-white">{planSummary.tierName}</div><div className="font-mono text-[11px] text-[#71717a]">${planSummary.monthlyUsd}/mo list</div></div>
+                <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Projects</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.projectCount} / {planSummary.maxProjects ?? "∞"}</div></div>
+                <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Storage Quota</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{formatBytes(planSummary.storageBytes)}</div><div className="font-mono text-[11px] text-[#71717a]">Max {planSummary.maxExportResolution.toUpperCase()}</div></div>
+                <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4"><div className="text-[10.5px] uppercase text-[#71717a]">Team Seats</div><div className="mt-1.5 font-mono text-[18px] font-semibold text-white">{planSummary.teamSeats}</div></div>
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.09] pt-4">
                 <Link href="/billing" className="inline-flex h-9 items-center rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a]">Open Billing & Usage →</Link>
@@ -1246,7 +1246,7 @@ export function SettingsClient({
                   </button>
                 </div>
               </div>
-              <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
+              <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.09]">
                 {(diagnostics?.checks ?? []).map(check => (
                   <div key={check.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div>

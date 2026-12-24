@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  CalendarClock,
   Check,
   CheckCircle2,
   ExternalLink,
@@ -152,6 +153,15 @@ export function SocialConnectPanel({
   const [thumbnailName, setThumbnailName] = useState("");
   const [visibility, setVisibility] = useState<"public" | "unlisted" | "private">("public");
   const [showMetaDetails, setShowMetaDetails] = useState(true);
+  const [showSchedulePanel, setShowSchedulePanel] = useState(false);
+  const [scheduleStartsAt, setScheduleStartsAt] = useState(() => {
+    const d = new Date(Date.now() + 2 * 3_600_000);
+    d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
+  const [schedulingLive, setSchedulingLive] = useState(false);
+  const [linkedYouTubeBroadcastId, setLinkedYouTubeBroadcastId] = useState<string | null>(null);
   const [preparingLive, setPreparingLive] = useState(false);
   const [activeBroadcasts, setActiveBroadcasts] = useState<ActiveLiveTarget[]>([]);
   const [feedback, setFeedback] = useState<{ tone: "ok" | "info" | "err"; text: string } | null>(null);
@@ -339,10 +349,23 @@ export function SocialConnectPanel({
     window.addEventListener("message", onMessage);
     window.addEventListener("focus", onFocus);
 
-    // Also inspect URL query params when redirected back in the same tab
+    // Also inspect URL query params when redirected back in the same tab OR loaded from Broadcast Calendar
     const params = new URLSearchParams(window.location.search);
     const connectedParam = params.get("connected");
     const errParam = params.get("connectError");
+    const ytBroadcastParam = params.get("ytBroadcastId");
+    const titleParam = params.get("title");
+    if (ytBroadcastParam) {
+      setLinkedYouTubeBroadcastId(ytBroadcastParam);
+      if (titleParam) setStreamTitle(titleParam);
+      setSelectedPlatforms(prev =>
+        prev.includes("youtube") ? prev : (["youtube", ...prev] as SocialPlatformId[]).slice(0, 3)
+      );
+      setFeedback({
+        tone: "ok",
+        text: "Scheduled YouTube broadcast loaded. Press GO LIVE when you're ready to start streaming to it."
+      });
+    }
     if (connectedParam && connectedParam in SOCIAL_PLATFORMS) {
       setFeedback({
         tone: "ok",
@@ -533,7 +556,8 @@ export function SocialConnectPanel({
           title: streamTitle.trim() || "DRIX STUDIO Live",
           description: streamDescription.trim(),
           visibility,
-          thumbnailDataUrl: thumbnailDataUrl || undefined
+          thumbnailDataUrl: thumbnailDataUrl || undefined,
+          youtubeBroadcastId: linkedYouTubeBroadcastId || undefined
         })
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -561,6 +585,75 @@ export function SocialConnectPanel({
       });
     } finally {
       setPreparingLive(false);
+    }
+  }
+
+  async function handleScheduleYouTubeLive() {
+    if (!scheduleStartsAt) {
+      setFeedback({ tone: "err", text: "Choose a start date and time to schedule your live stream." });
+      return;
+    }
+    setSchedulingLive(true);
+    setFeedback(null);
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const res = await fetch("/api/live/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: streamTitle.trim() || "DRIX STUDIO Live",
+          description: streamDescription.trim(),
+          event_type: "community",
+          starts_at: new Date(scheduleStartsAt).toISOString(),
+          ends_at: null,
+          timezone: tz,
+          destinations: selectedPlatforms.map(platform => ({
+            platform,
+            label: SOCIAL_PLATFORMS[platform]?.name ?? platform
+          })),
+          scheduleOnYouTube: selectedPlatforms.includes("youtube"),
+          visibility,
+          thumbnailDataUrl: thumbnailDataUrl || undefined,
+          metadata: {}
+        })
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        youtube?: { synced: boolean; broadcastId?: string; watchUrl?: string; warning?: string };
+      };
+      if (!res.ok) throw new Error(data.error || "Could not schedule live stream.");
+      setShowSchedulePanel(false);
+      if (data.youtube?.synced && data.youtube.broadcastId) {
+        setLinkedYouTubeBroadcastId(data.youtube.broadcastId);
+        setActiveBroadcasts(prev => [
+          ...prev.filter(p => p.platform !== "youtube"),
+          {
+            platform: "youtube",
+            accountName: connections.find(c => c.platform === "youtube")?.accountName || "YouTube",
+            ingestUrl: "",
+            watchUrl: data.youtube?.watchUrl ?? null,
+            broadcastId: data.youtube?.broadcastId
+          }
+        ]);
+        setFeedback({
+          tone: "ok",
+          text:
+            data.youtube.warning ||
+            "Scheduled on your YouTube channel! It is now visible in YouTube Studio & Broadcast Calendar."
+        });
+      } else {
+        setFeedback({
+          tone: "info",
+          text: data.youtube?.warning || "Saved in DRIX Broadcast Calendar."
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        tone: "err",
+        text: err instanceof Error ? err.message : "Could not schedule live stream."
+      });
+    } finally {
+      setSchedulingLive(false);
     }
   }
 
@@ -766,32 +859,85 @@ export function SocialConnectPanel({
                     });
                   }
                 }}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[rgba(209,26,42,0.16)] border border-[#ff3746]/50 px-5 text-[12px] font-bold text-[#ff453a] hover:bg-[rgba(209,26,42,0.16)] cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[rgba(209,26,42,0.16)] border border-[#ff3746]/50 px-5 text-[12px] font-semibold text-[#ff453a] hover:bg-[rgba(209,26,42,0.24)] cursor-pointer"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 End Stream
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={preparingLive || startingStream || selectedPlatforms.length === 0}
-                onClick={() => void handleGoLiveClick()}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#d11a2a] px-6 text-[12.5px] font-semibold text-white shadow-lg shadow-[#d11a2a]/25 transition-colors hover:bg-[#ff3746] disabled:opacity-35 cursor-pointer"
-              >
-                {preparingLive || startingStream ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Going Live…
-                  </>
-                ) : (
-                  <>
-                    <Radio className="h-3.5 w-3.5" />
-                    GO LIVE{selectedPlatforms.length > 0 ? ` (${selectedPlatforms.length})` : ""}
-                  </>
-                )}
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={preparingLive || startingStream}
+                  onClick={() => setShowSchedulePanel(v => !v)}
+                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    showSchedulePanel
+                      ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.14)] text-[#f5f5f7]"
+                      : "border-white/[0.14] bg-white/[0.07] text-[#f5f5f7] hover:bg-white/[0.13]"
+                  }`}
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Schedule
+                </button>
+                <button
+                  type="button"
+                  disabled={preparingLive || startingStream || selectedPlatforms.length === 0}
+                  onClick={() => void handleGoLiveClick()}
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#d11a2a] px-6 text-[12.5px] font-semibold text-white shadow-lg shadow-[#d11a2a]/25 transition-colors hover:bg-[#ff3746] disabled:opacity-35 cursor-pointer"
+                >
+                  {preparingLive || startingStream ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Going Live…
+                    </>
+                  ) : (
+                    <>
+                      <Radio className="h-3.5 w-3.5" />
+                      GO LIVE{selectedPlatforms.length > 0 ? ` (${selectedPlatforms.length})` : ""}
+                    </>
+                  )}
+                </button>
+              </div>
             )}
           </div>
+
+          {linkedYouTubeBroadcastId && !isStreaming && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#30d158]/35 bg-[rgba(48,209,88,0.12)] px-3 py-1.5 text-[11px] text-[#30d158]">
+              <span>
+                Linked to scheduled YouTube broadcast (<span className="font-mono">{linkedYouTubeBroadcastId}</span>) — press <strong>GO LIVE</strong> to stream straight into it.
+              </span>
+              <button
+                type="button"
+                onClick={() => setLinkedYouTubeBroadcastId(null)}
+                className="text-[#f5f5f7] underline hover:text-white cursor-pointer"
+              >
+                Unlink
+              </button>
+            </div>
+          )}
+
+          {showSchedulePanel && !isStreaming && (
+            <div className="flex flex-col gap-2.5 rounded-lg border border-white/[0.11] bg-white/[0.04] p-3 sm:flex-row sm:items-end">
+              <label className="min-w-0 flex-1 space-y-1 text-[10px] text-[#a1a1aa]">
+                <span>Schedule Start Date &amp; Time (publishes immediately to your YouTube channel)</span>
+                <input
+                  type="datetime-local"
+                  value={scheduleStartsAt}
+                  onChange={e => setScheduleStartsAt(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-white/[0.12] bg-white/[0.04] px-3 text-[12px] text-[#f5f5f7] outline-none focus:border-[#ff3746]/50"
+                />
+              </label>
+              <button
+                type="button"
+                disabled={schedulingLive || selectedPlatforms.length === 0}
+                onClick={() => void handleScheduleYouTubeLive()}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#d11a2a] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-40 cursor-pointer"
+              >
+                {schedulingLive ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />}
+                {schedulingLive ? "Scheduling…" : "Publish Scheduled Live"}
+              </button>
+            </div>
+          )}
 
           {showMetaDetails && (
             <div className="grid grid-cols-1 gap-2.5 border-t border-white/[0.09] pt-2.5 md:grid-cols-[minmax(0,1fr)_220px]">

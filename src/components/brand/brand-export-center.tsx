@@ -109,32 +109,32 @@ export function BrandExportCenter({ kit, assets, onCopy, copyState, onSyncBridge
               onClick={() => setFormat(item.id)}
               className={`rounded-lg border p-3 text-left transition-colors ${
                 active
-                  ? "border-[#525252] bg-[#161616]"
-                  : "border-[#1d1d1d] bg-[#0e0e0e] hover:border-[#2d2d2d]"
+                  ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)]"
+                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.08]"
               }`}
             >
               <div className="flex items-center justify-between">
-                <Icon className={`h-4 w-4 ${active ? "text-[#f4f4f4]" : "text-[#7a7a7a]"}`} />
-                <span className="font-mono text-[9px] uppercase text-[#6e6e6e]">{item.ext.split(".").pop()}</span>
+                <Icon className={`h-4 w-4 ${active ? "text-[#f5f5f7]" : "text-[#71717a]"}`} />
+                <span className="font-mono text-[9px] uppercase text-[#71717a]">{item.ext.split(".").pop()}</span>
               </div>
-              <div className="mt-2.5 text-xs font-semibold text-[#f4f4f4]">{item.label}</div>
-              <p className="mt-0.5 text-[10px] leading-snug text-[#7a7a7a]">{item.desc}</p>
+              <div className="mt-2.5 text-xs font-semibold text-[#f5f5f7]">{item.label}</div>
+              <p className="mt-0.5 text-[10px] leading-snug text-[#71717a]">{item.desc}</p>
             </button>
           );
         })}
       </div>
 
-      <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1d] pb-3">
+      <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
           <div>
-            <div className="text-xs font-semibold text-[#f4f4f4]">{activeMeta.label}</div>
-            <div className="font-mono text-[10px] text-[#7a7a7a]">{fileName} · {activeContent.length.toLocaleString()} bytes</div>
+            <div className="text-xs font-semibold text-[#f5f5f7]">{activeMeta.label}</div>
+            <div className="font-mono text-[10px] text-[#71717a]">{fileName} · {activeContent.length.toLocaleString()} bytes</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => onCopy(activeContent, activeMeta.label)}
-              className="inline-flex items-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1.5 text-[11px] text-[#e5e5e5] hover:border-[#404040]"
+              className="inline-flex items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5 text-[11px] text-[#f5f5f7] hover:border-white/[0.11]"
             >
               {copyState === activeContent ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               {copyState === activeContent ? "Copied" : "Copy"}
@@ -142,14 +142,14 @@ export function BrandExportCenter({ kit, assets, onCopy, copyState, onSyncBridge
             <button
               type="button"
               onClick={() => triggerDownload(fileName, activeContent, activeMeta.mime)}
-              className="inline-flex items-center gap-1.5 rounded bg-[#c91522] px-3 py-1.5 text-[11px] font-medium text-white hover:bg-[#ed1c2b]"
+              className="inline-flex items-center gap-1.5 rounded bg-[#d11a2a] px-3 py-1.5 text-[11px] font-medium text-white hover:bg-[#d11a2a]"
             >
               <ArrowDownToLine className="h-3 w-3" /> Download
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded border border-[#2d2d2d] bg-[#0a0a0a] px-2.5 py-1.5 text-[11px] text-[#d4d4d4] hover:border-[#404040]"
+              className="inline-flex items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[11px] text-[#f5f5f7] hover:border-white/[0.11]"
             >
               <Printer className="h-3 w-3" /> Print / PDF
             </button>
@@ -157,7 +157,7 @@ export function BrandExportCenter({ kit, assets, onCopy, copyState, onSyncBridge
         </div>
 
         {format === "html" ? (
-          <div className="mt-3 overflow-hidden rounded border border-[#242424] bg-white">
+          <div className="mt-3 overflow-hidden rounded border border-white/[0.08] bg-white">
             <iframe
               title={`${kit.name} brand book preview`}
               srcDoc={activeContent}
@@ -166,19 +166,19 @@ export function BrandExportCenter({ kit, assets, onCopy, copyState, onSyncBridge
             />
           </div>
         ) : (
-          <pre className="mt-3 max-h-[420px] overflow-auto rounded border border-[#1d1d1d] bg-[#050505] p-3.5 font-mono text-[11px] leading-relaxed text-[#d4d4d4]">
+          <pre className="mt-3 max-h-[420px] overflow-auto rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3.5 font-mono text-[11px] leading-relaxed text-[#f5f5f7]">
             {activeContent}
           </pre>
         )}
       </section>
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
         <div className="flex items-start gap-2.5">
-          <Radio className="mt-0.5 h-4 w-4 text-[#a3a3a3]" />
+          <Radio className="mt-0.5 h-4 w-4 text-[#a1a1aa]" />
           <div>
-            <div className="text-xs font-semibold text-[#f4f4f4]">Cross-Studio Token Bridge</div>
-            <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
-              Mirrors this identity to <code className="font-mono text-[#a3a3a3]">drix_brand_kits_v1</code> for instant pickup in Graphics Designer and Live Studio.
+            <div className="text-xs font-semibold text-[#f5f5f7]">Cross-Studio Token Bridge</div>
+            <p className="mt-0.5 text-[11px] text-[#71717a]">
+              Mirrors this identity to <code className="font-mono text-[#a1a1aa]">drix_brand_kits_v1</code> for instant pickup in Graphics Designer and Live Studio.
             </p>
           </div>
         </div>
@@ -186,14 +186,14 @@ export function BrandExportCenter({ kit, assets, onCopy, copyState, onSyncBridge
           <button
             type="button"
             onClick={onSyncBridge}
-            className="rounded border border-[#2d2d2d] bg-[#161616] px-3 py-1.5 text-[11px] font-medium text-[#f4f4f4] hover:border-[#404040]"
+            className="rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-3 py-1.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.11]"
           >
             Sync to studios
           </button>
-          <Link href="/templates/graphics" className="rounded border border-[#242424] px-2.5 py-1.5 text-[11px] text-[#a3a3a3] hover:border-[#404040] hover:text-white">
+          <Link href="/templates/graphics" className="rounded border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#a1a1aa] hover:border-white/[0.11] hover:text-white">
             Graphics Studio ↗
           </Link>
-          <Link href="/live" className="rounded border border-[#242424] px-2.5 py-1.5 text-[11px] text-[#a3a3a3] hover:border-[#404040] hover:text-white">
+          <Link href="/live" className="rounded border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#a1a1aa] hover:border-white/[0.11] hover:text-white">
             Live Studio ↗
           </Link>
         </div>

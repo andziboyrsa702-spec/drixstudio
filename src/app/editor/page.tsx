@@ -22,15 +22,15 @@ export default async function EditorIndexPage() {
       displayName={displayName}
       sectionTitle="Video Editor"
     >
-      <div className="mx-auto mt-14 max-w-md rounded-md border border-[#2a313f] bg-[#1b2028] p-8 text-center">
-        <Film className="mx-auto h-7 w-7 text-[#666666]" />
+      <div className="mx-auto mt-14 max-w-md rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-8 text-center">
+        <Film className="mx-auto h-7 w-7 text-[#71717a]" />
         <h2 className="mt-4 text-[16px] font-medium text-white">No project open</h2>
-        <p className="mt-1.5 text-[13px] text-[#7a7a7a]">
+        <p className="mt-1.5 text-[13px] text-[#71717a]">
           Create a project to import footage, edit on the timeline and export MP4 masters.
         </p>
         <Link
           href="/projects?new=1"
-          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#c91522] px-4 text-[13px] font-medium text-white hover:bg-[#ed1c2b]"
+          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-md bg-[#d11a2a] px-4 text-[13px] font-medium text-white hover:bg-[#d11a2a]"
         >
           <Plus className="h-4 w-4" />
           New project

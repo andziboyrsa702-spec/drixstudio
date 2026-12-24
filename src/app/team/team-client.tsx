@@ -405,7 +405,7 @@ export function TeamWorkspaceClient({
           <button
             type="button"
             onClick={() => void loadProjectData(selectedProjectId)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] hover:border-[#444] cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.11] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </button>
@@ -491,7 +491,7 @@ export function TeamWorkspaceClient({
               <Link href="/billing" className="inline-flex h-8 items-center rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7] hover:border-white/[0.13]">Open Billing →</Link>
             </div>
             <div className="mt-3 h-2 w-full overflow-hidden rounded-sm bg-[rgba(18,18,24,0.58)]">
-              <div className={`h-full ${seatInfo.status === "exceeded" || seatInfo.status === "full" ? "bg-[#d11a2a]" : "bg-[#e5e5e5]"}`} style={{ width: `${Math.max(3, seatInfo.pct)}%` }} />
+              <div className={`h-full ${seatInfo.status === "exceeded" || seatInfo.status === "full" ? "bg-[#d11a2a]" : "bg-white/[0.11]"}`} style={{ width: `${Math.max(3, seatInfo.pct)}%` }} />
             </div>
           </section>
 
@@ -524,14 +524,14 @@ export function TeamWorkspaceClient({
           <section className="space-y-4 rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="relative flex-1 max-w-sm">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#666]" />
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#71717a]" />
                 <input value={memberSearch} onChange={e => setMemberSearch(e.target.value)} placeholder="Search member or role…" className={`${fieldCls} w-full pl-8`} />
               </div>
               <Link href={selectedProject ? `/editor/${selectedProject.id}` : "/projects"} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-white/[0.09] px-3 text-[12px] text-[#f5f5f7]">
                 Open Project <ExternalLink className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
+            <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.09]">
               {filteredMembers.map(member => {
                 const wl = calculateMemberWorkload(member.user_id, assignments);
                 return (
@@ -576,15 +576,15 @@ export function TeamWorkspaceClient({
               <div className="space-y-3">
                 <h3 className="text-[14px] font-semibold text-[#f5f5f7]">{selectedMember.display_name || "Member Profile"}</h3>
                 <div className="font-mono text-[10px] text-[#71717a] break-all">{selectedMember.user_id}</div>
-                <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[12px] capitalize text-[#f5f5f7]">Project Role: <strong>{selectedMember.role}</strong></div>
+                <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[12px] capitalize text-[#f5f5f7]">Project Role: <strong>{selectedMember.role}</strong></div>
                 {(() => {
                   const wl = calculateMemberWorkload(selectedMember.user_id, assignments);
                   return (
                     <div className="grid grid-cols-2 gap-2 text-center">
-                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.activeTasks}</div><div className="text-[10px] text-[#71717a]">Active</div></div>
-                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.inReviewTasks}</div><div className="text-[10px] text-[#71717a]">In Review</div></div>
-                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.blockedTasks}</div><div className="text-[10px] text-[#71717a]">Blocked</div></div>
-                      <div className="rounded border border-[#222] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.overdueTasks}</div><div className="text-[10px] text-[#71717a]">Overdue</div></div>
+                      <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.activeTasks}</div><div className="text-[10px] text-[#71717a]">Active</div></div>
+                      <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.inReviewTasks}</div><div className="text-[10px] text-[#71717a]">In Review</div></div>
+                      <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.blockedTasks}</div><div className="text-[10px] text-[#71717a]">Blocked</div></div>
+                      <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5"><div className="font-mono text-[16px] text-white">{wl.overdueTasks}</div><div className="text-[10px] text-[#71717a]">Overdue</div></div>
                     </div>
                   );
                 })()}
@@ -615,13 +615,13 @@ export function TeamWorkspaceClient({
           )}
           <p className="text-[11px] text-[#71717a]">Invitations expire in 7 days, enforce seat limits automatically and can be shared via secure link.</p>
           {inviteUrl && (
-            <div className="rounded-md border border-[#333] bg-[rgba(8,8,12,0.68)] p-3">
+            <div className="rounded-md border border-white/[0.11] bg-[rgba(8,8,12,0.68)] p-3">
               <div className="text-[11.5px] font-medium text-white">Secure invitation link</div>
               <div className="mt-1 break-all font-mono text-[11px] text-[#a1a1aa]">{inviteUrl}</div>
               <button type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl)} className="mt-2 inline-flex items-center gap-1.5 text-[11.5px] text-[#ff453a] cursor-pointer"><Copy className="h-3.5 w-3.5" /> Copy link</button>
             </div>
           )}
-          <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
+          <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.09]">
             {invitations.map(invite => {
               const expired = new Date(invite.expires_at).getTime() < Date.now();
               const label = invite.accepted_at ? "Accepted" : invite.revoked_at ? "Revoked" : expired ? "Expired" : `Pending · ${invite.role}`;
@@ -648,7 +648,7 @@ export function TeamWorkspaceClient({
           <section className="overflow-x-auto rounded-md border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5">
             <div className="mb-3 flex items-center gap-2"><Shield className="h-4 w-4 text-[#f5f5f7]" /><h3 className="text-[14px] font-semibold text-[#f5f5f7]">Enterprise Role Permission Matrix</h3></div>
             <table className="w-full min-w-[760px] text-left text-[11.5px]">
-              <thead className="border-b border-[#222] text-[#71717a]">
+              <thead className="border-b border-white/[0.08] text-[#71717a]">
                 <tr>
                   <th className="py-2 pr-3 font-medium">Permission</th>
                   {WORKSPACE_ROLE_LIST.map(r => (
@@ -656,7 +656,7 @@ export function TeamWorkspaceClient({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1a1a1a]">
+              <tbody className="divide-y divide-white/[0.08]">
                 {ALL_PERMISSIONS.map(perm => (
                   <tr key={perm.id}>
                     <td className="py-2 pr-3">
@@ -667,7 +667,7 @@ export function TeamWorkspaceClient({
                       const granted = role.defaultPermissions.includes(perm.id);
                       return (
                         <td key={role.id} className="px-2 py-2 text-center">
-                          {granted ? <Check className="mx-auto h-3.5 w-3.5 text-[#f5f5f7]" /> : <span className="text-[#3a3a3a]">—</span>}
+                          {granted ? <Check className="mx-auto h-3.5 w-3.5 text-[#f5f5f7]" /> : <span className="text-[#71717a]">—</span>}
                         </td>
                       );
                     })}
@@ -688,8 +688,8 @@ export function TeamWorkspaceClient({
                 {ALL_PERMISSIONS.map(perm => {
                   const checked = newRolePerms.includes(perm.id);
                   return (
-                    <label key={perm.id} className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] cursor-pointer ${checked ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-white" : "border-[#222] bg-[rgba(8,8,12,0.68)] text-[#71717a]"}`}>
-                      <input type="checkbox" checked={checked} onChange={e => setNewRolePerms(prev => e.target.checked ? [...prev, perm.id] : prev.filter(p => p !== perm.id))} className="accent-[#ed1c2b]" />
+                    <label key={perm.id} className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] cursor-pointer ${checked ? "border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-white" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#71717a]"}`}>
+                      <input type="checkbox" checked={checked} onChange={e => setNewRolePerms(prev => e.target.checked ? [...prev, perm.id] : prev.filter(p => p !== perm.id))} className="accent-[#d11a2a]" />
                       {perm.label}
                     </label>
                   );
@@ -698,7 +698,7 @@ export function TeamWorkspaceClient({
               <button disabled={saving || !newRoleName.trim()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer">Save Custom Role</button>
             </form>
             {customRoles.length > 0 && (
-              <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
+              <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.09]">
                 {customRoles.map(role => (
                   <div key={role.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                     <div>
@@ -732,7 +732,7 @@ export function TeamWorkspaceClient({
             <button disabled={saving || !assignResp.trim()} className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white disabled:opacity-40 cursor-pointer"><Plus className="h-3.5 w-3.5" /> Assign</button>
           </form>
 
-          <div className="divide-y divide-[#1d1d1d] rounded-md border border-white/[0.09]">
+          <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.09]">
             {assignments.map(item => (
               <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div>
@@ -769,7 +769,7 @@ export function TeamWorkspaceClient({
             </form>
             <div className="space-y-2">
               {approvals.map(a => (
-                <div key={a.id} className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-3">
+                <div key={a.id} className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-[12.5px] font-medium text-[#f5f5f7]">{a.title}</div>
@@ -795,10 +795,10 @@ export function TeamWorkspaceClient({
             </form>
             <div className="max-h-[380px] space-y-2 overflow-y-auto">
               {notes.map(note => (
-                <article key={note.id} className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-3">
+                <article key={note.id} className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="rounded bg-[#222] px-2 py-0.5 font-mono text-[10px] text-white">{formatTime(Number(note.time_seconds))}</span>
+                      <span className="rounded bg-[rgba(18,18,24,0.58)] px-2 py-0.5 font-mono text-[10px] text-white">{formatTime(Number(note.time_seconds))}</span>
                       <span className="text-[10.5px] text-[#71717a]">{formatRelativeDate(note.created_at)}</span>
                     </div>
                     <span className={`font-mono text-[10px] uppercase ${note.status === "resolved" ? "text-emerald-300" : "text-[#ffd60a]"}`}>{note.status}</span>
@@ -822,12 +822,12 @@ export function TeamWorkspaceClient({
           <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Restricted Client & External Collaborator Access</h3>
           <p className="text-[12.5px] text-[#a1a1aa]">Share final video, audio, subtitle and metadata bundles securely without exposing your workspace, billing, team roster or internal projects.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4">
+            <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
               <div className="text-[13px] font-medium text-[#f5f5f7]">Project-Scoped Viewers</div>
               <p className="mt-1 text-[11.5px] text-[#71717a]">Invite external stakeholders as <strong>Viewer</strong> on a single project to read reviews and inspect approved deliverables.</p>
               <button type="button" onClick={() => setTab("invitations")} className="mt-3 text-[12px] text-[#f5f5f7] hover:underline cursor-pointer">Issue project invitation →</button>
             </div>
-            <div className="rounded-md border border-[#222] bg-[rgba(8,8,12,0.68)] p-4">
+            <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
               <div className="text-[13px] font-medium text-[#f5f5f7]">Expiring Client Delivery Links</div>
               <p className="mt-1 text-[11.5px] text-[#71717a]">Create passwordless expiring delivery packages with approval tracking and companion files inside Delivery Centre.</p>
               <Link href="/delivery" className="mt-3 inline-block text-[12px] text-[#f5f5f7] hover:underline">Open Delivery Centre →</Link>
@@ -844,7 +844,7 @@ export function TeamWorkspaceClient({
             <h3 className="text-[14px] font-semibold text-[#f5f5f7]">Immutable Project Audit Trail</h3>
             <span className="ml-auto font-mono text-[10px] text-[#71717a]">Append-only · client writes blocked</span>
           </div>
-          <div className="divide-y divide-[#1d1d1d]">
+          <div className="divide-y divide-white/[0.08]">
             {activity.map(item => (
               <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div className="text-[12.5px] text-[#f5f5f7]">{item.summary}</div>
@@ -856,7 +856,7 @@ export function TeamWorkspaceClient({
         </section>
       )}
 
-      <p className="text-[10.5px] text-[#666]">Signed in as {currentUserEmail}. Removing a member never deletes their projects, timelines or uploaded media.</p>
+      <p className="text-[10.5px] text-[#71717a]">Signed in as {currentUserEmail}. Removing a member never deletes their projects, timelines or uploaded media.</p>
 
       {showShareModal && selectedProject && (
         <ProjectShareModal

@@ -109,12 +109,12 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
   return (
     <div className="space-y-3">
       {/* Toolbar */}
-      <div className="brand-no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-4 py-3">
+      <div className="brand-no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-4 py-3">
         <div>
-          <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f4f4f4]">
+          <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f5f5f7]">
             <BookOpen className="h-4 w-4" /> Living Brand Book
           </h3>
-          <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+          <p className="mt-0.5 text-[11px] text-[#71717a]">
             Always synchronized to {kit.name} v{kit.version}. Print directly to PDF or publish a revocable read-only share link.
           </p>
         </div>
@@ -122,14 +122,14 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
           <button
             type="button"
             onClick={downloadHtml}
-            className="inline-flex h-8 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[11px] text-[#f4f4f4] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] cursor-pointer"
           >
             <ArrowDownToLine className="h-3.5 w-3.5" /> HTML
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex h-8 items-center gap-1 rounded border border-[#2d2d2d] bg-[#070707] px-2.5 text-[11px] text-[#d4d4d4] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11px] text-[#f5f5f7] cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" /> Print / PDF
           </button>
@@ -137,7 +137,7 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
             type="button"
             disabled={publishing}
             onClick={() => void publishShareLink()}
-            className="inline-flex h-8 items-center gap-1 rounded bg-[#c91522] px-3 text-[11px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded bg-[#d11a2a] px-3 text-[11px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
           >
             <Link2 className="h-3.5 w-3.5" /> {publishing ? "Publishing…" : "Publish Share Link"}
           </button>
@@ -145,8 +145,8 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
       </div>
 
       {newShareUrl && (
-        <div className="brand-no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#303034] bg-[#141416] px-3.5 py-2.5 text-[11px]">
-          <span className="truncate font-mono text-[#f4f4f4]">{newShareUrl}</span>
+        <div className="brand-no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-3.5 py-2.5 text-[11px]">
+          <span className="truncate font-mono text-[#f5f5f7]">{newShareUrl}</span>
           <button
             type="button"
             onClick={() => {
@@ -154,7 +154,7 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1500);
             }}
-            className="inline-flex items-center gap-1 rounded border border-[#404040] bg-[#1f1f22] px-2.5 py-1 text-[10px] text-white cursor-pointer"
+            className="inline-flex items-center gap-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2.5 py-1 text-[10px] text-white cursor-pointer"
           >
             {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />} {copied ? "Copied" : "Copy Link"}
           </button>
@@ -162,8 +162,8 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
       )}
 
       {/* Interactive Live Book Preview (White Editorial Paper) */}
-      <article className="mx-auto max-w-4xl rounded-lg border border-[#d4d4d8] bg-white p-8 text-[#111113] shadow-2xl sm:p-12">
-        <header className="border-b border-[#e4e4e7] pb-8">
+      <article className="mx-auto max-w-4xl rounded-lg border border-white/[0.16] bg-white p-8 text-[#71717a] shadow-2xl sm:p-12">
+        <header className="border-b border-white/[0.16] pb-8">
           <div className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#71717a]">
             DRIX Living Brand Book · v{kit.version} · {kit.status.toUpperCase()}
           </div>
@@ -172,7 +172,7 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
               <h1 className="text-4xl font-bold tracking-tight" style={{ fontFamily: `'${i.typography.heading}', Inter, sans-serif` }}>
                 {kit.name}
               </h1>
-              <p className="mt-2 max-w-xl text-sm text-[#52525b]">
+              <p className="mt-2 max-w-xl text-sm text-[#71717a]">
                 {kit.description || "Central creative identity manual synchronized with approved production tokens."}
               </p>
             </div>
@@ -189,31 +189,31 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
         </header>
 
         {i.positioning && (
-          <section className="border-b border-[#e4e4e7] py-8">
+          <section className="border-b border-white/[0.16] py-8">
             <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#71717a]">01 · Brand Positioning &amp; Voice</div>
-            <p className="mt-3 text-lg font-medium text-[#18181b]">{i.positioning.elevatorPitch}</p>
+            <p className="mt-3 text-lg font-medium text-[#71717a]">{i.positioning.elevatorPitch}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded border border-[#e4e4e7] p-3.5">
+              <div className="rounded border border-white/[0.16] p-3.5">
                 <div className="font-mono text-[9px] uppercase text-[#71717a]">Mission</div>
-                <p className="mt-1 text-xs text-[#27272a]">{i.positioning.mission}</p>
+                <p className="mt-1 text-xs text-[#71717a]">{i.positioning.mission}</p>
               </div>
-              <div className="rounded border border-[#e4e4e7] p-3.5">
+              <div className="rounded border border-white/[0.16] p-3.5">
                 <div className="font-mono text-[9px] uppercase text-[#71717a]">Archetype &amp; Tone</div>
-                <p className="mt-1 text-xs text-[#27272a]">{i.positioning.archetype} — {i.voice.tone}</p>
+                <p className="mt-1 text-xs text-[#71717a]">{i.positioning.archetype} — {i.voice.tone}</p>
               </div>
             </div>
           </section>
         )}
 
-        <section className="border-b border-[#e4e4e7] py-8">
+        <section className="border-b border-white/[0.16] py-8">
           <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#71717a]">02 · Colour System &amp; Gradients</div>
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {i.palette.map((c, idx) => (
-              <div key={`${idx}-${c.name}`} className="overflow-hidden rounded border border-[#e4e4e7]">
+              <div key={`${idx}-${c.name}`} className="overflow-hidden rounded border border-white/[0.16]">
                 <div className="h-20" style={{ backgroundColor: normalizeHex(c.hex) }} />
                 <div className="p-2.5">
                   <div className="text-xs font-semibold">{c.name}</div>
-                  <div className="font-mono text-[10px] text-[#52525b]">{normalizeHex(c.hex)}</div>
+                  <div className="font-mono text-[10px] text-[#71717a]">{normalizeHex(c.hex)}</div>
                   <div className="font-mono text-[9px] text-[#71717a]">{formatHsl(c.hex)}</div>
                   <div className="font-mono text-[9px] text-[#71717a]">{formatCmyk(c.hex)}</div>
                 </div>
@@ -224,14 +224,14 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
             {accentScale.map((stop) => (
               <div key={stop.step}>
                 <div className="h-8 rounded-sm border border-black/10" style={{ backgroundColor: stop.hex }} />
-                <div className="mt-1 font-mono text-[8px] text-[#52525b]">{stop.step}</div>
+                <div className="mt-1 font-mono text-[8px] text-[#71717a]">{stop.step}</div>
               </div>
             ))}
           </div>
           {(i.gradients?.length ?? 0) > 0 && (
             <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
               {i.gradients!.map((g) => (
-                <div key={g.id} className="overflow-hidden rounded border border-[#e4e4e7]">
+                <div key={g.id} className="overflow-hidden rounded border border-white/[0.16]">
                   <div className="h-16" style={{ backgroundImage: buildGradientCss(g) }} />
                   <div className="p-2.5">
                     <div className="text-xs font-semibold">{g.name}</div>
@@ -243,9 +243,9 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
           )}
         </section>
 
-        <section className="border-b border-[#e4e4e7] py-8">
+        <section className="border-b border-white/[0.16] py-8">
           <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#71717a]">03 · Typography Hierarchy</div>
-          <div className="mt-4 divide-y divide-[#e4e4e7]">
+          <div className="mt-4 divide-y divide-white/[0.16]">
             {typeScale.map((s) => (
               <div key={s.role} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-5">
                 <span className="w-28 shrink-0 font-mono text-[10px] text-[#71717a]">{s.label} · {s.px}px</span>
@@ -259,20 +259,20 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
 
         <section className="pt-8">
           <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#71717a]">04 · Logo &amp; Usage Rules</div>
-          <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-[#27272a]">{i.guidelines}</p>
+          <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-[#71717a]">{i.guidelines}</p>
         </section>
       </article>
 
       {/* Published Share Links */}
       {publications.length > 0 && (
-        <section className="brand-no-print rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-          <h4 className="text-xs font-semibold text-[#f4f4f4]">Published Share Links</h4>
+        <section className="brand-no-print rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
+          <h4 className="text-xs font-semibold text-[#f5f5f7]">Published Share Links</h4>
           <div className="mt-2 space-y-1.5">
             {publications.map((p) => (
-              <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#1d1d1d] bg-[#070707] px-3 py-2 text-[11px]">
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11px]">
                 <div>
-                  <span className="font-medium text-[#f4f4f4]">{p.title}</span>
-                  <span className="ml-2 font-mono text-[9px] text-[#6e6e6e]">
+                  <span className="font-medium text-[#f5f5f7]">{p.title}</span>
+                  <span className="ml-2 font-mono text-[9px] text-[#71717a]">
                     {p.revoked_at ? "Revoked" : p.expires_at ? `Expires ${new Date(p.expires_at).toLocaleDateString()}` : "Active"}
                   </span>
                 </div>
@@ -280,7 +280,7 @@ export function BrandBookPanel({ kit, assets, onStatus }: Props) {
                   <button
                     type="button"
                     onClick={() => void revokeLink(p.id)}
-                    className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] px-2 py-1 text-[10px] text-[#a3a3a3] hover:text-[#ed1c2b] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded border border-white/[0.08] px-2 py-1 text-[10px] text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" /> Revoke
                   </button>

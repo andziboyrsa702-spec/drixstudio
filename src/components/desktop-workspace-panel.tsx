@@ -75,32 +75,32 @@ export function DesktopWorkspacePanel() {
   };
 
   if (!isDesktop || !api?.isDesktop) return (
-    <div className="rounded-lg border border-[#2b3340] bg-[#191e26] p-5">
+    <div className="rounded-lg border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-5">
       <h4 className="text-sm font-semibold text-white">Native desktop workspace manager</h4>
-      <p className="mt-2 text-sm leading-6 text-[#aab2c0]">Install and open the DRIX STUDIO desktop application to manage local workspace folders, recent locations, media file selection and desktop preferences here.</p>
+      <p className="mt-2 text-sm leading-6 text-[#a1a1aa]">Install and open the DRIX STUDIO desktop application to manage local workspace folders, recent locations, media file selection and desktop preferences here.</p>
     </div>
   );
 
   return (
-    <section className="rounded-lg border border-[#34303a] bg-[#191e26] p-5">
+    <section className="rounded-lg border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h4 className="text-sm font-semibold text-white">Native desktop workspace manager</h4><p className="mt-1 text-xs text-[#8f9aaa]">Version {data?.appVersion ?? "Loading…"} · {data?.platform ?? "Desktop"}</p></div>
-        <button type="button" disabled={busy} onClick={() => void chooseFolder()} className="rounded-md bg-[#b83b44] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Add workspace folder</button>
+        <div><h4 className="text-sm font-semibold text-white">Native desktop workspace manager</h4><p className="mt-1 text-xs text-[#a1a1aa]">Version {data?.appVersion ?? "Loading…"} · {data?.platform ?? "Desktop"}</p></div>
+        <button type="button" disabled={busy} onClick={() => void chooseFolder()} className="rounded-md bg-[#d11a2a] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Add workspace folder</button>
       </div>
       <div className="mt-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#8f9aaa]">Recent local workspaces</p>
-        {data?.state.recentWorkspaces.length ? <ul className="mt-2 space-y-2">{data.state.recentWorkspaces.map(folder => <li key={folder} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#303846] px-3 py-2"><span className="min-w-0 break-all text-xs text-[#cbd2dd]">{folder}</span><button type="button" onClick={() => void api.openLocalFolder(folder)} className="text-xs font-medium text-[#e58b90] hover:text-white">Open folder</button></li>)}</ul> : <p className="mt-2 text-sm text-[#8f9aaa]">No folders added yet. Add a folder to keep it in your recent list.</p>}
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#a1a1aa]">Recent local workspaces</p>
+        {data?.state.recentWorkspaces.length ? <ul className="mt-2 space-y-2">{data.state.recentWorkspaces.map(folder => <li key={folder} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/[0.11] px-3 py-2"><span className="min-w-0 break-all text-xs text-[#f5f5f7]">{folder}</span><button type="button" onClick={() => void api.openLocalFolder(folder)} className="text-xs font-medium text-[#ff453a] hover:text-white">Open folder</button></li>)}</ul> : <p className="mt-2 text-sm text-[#a1a1aa]">No folders added yet. Add a folder to keep it in your recent list.</p>}
       </div>
       <div className="mt-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#8f9aaa]">Recent cloud projects</p>
-        {data?.state.recentProjects.length ? <ul className="mt-2 space-y-2">{data.state.recentProjects.map(project => <li key={project.route} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#303846] px-3 py-2"><span className="text-xs text-[#cbd2dd]">{project.name}</span><button type="button" onClick={() => void api.openRecentProject(project.route)} className="text-xs font-medium text-[#e58b90] hover:text-white">Open project</button></li>)}</ul> : <p className="mt-2 text-sm text-[#8f9aaa]">Projects you open in the desktop editor appear here automatically.</p>}
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#a1a1aa]">Recent cloud projects</p>
+        {data?.state.recentProjects.length ? <ul className="mt-2 space-y-2">{data.state.recentProjects.map(project => <li key={project.route} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/[0.11] px-3 py-2"><span className="text-xs text-[#f5f5f7]">{project.name}</span><button type="button" onClick={() => void api.openRecentProject(project.route)} className="text-xs font-medium text-[#ff453a] hover:text-white">Open project</button></li>)}</ul> : <p className="mt-2 text-sm text-[#a1a1aa]">Projects you open in the desktop editor appear here automatically.</p>}
       </div>
-      <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => void chooseMedia()} className="rounded-md border border-[#414958] px-3 py-2 text-xs text-[#dce2eb] hover:bg-white/5">Choose local media</button><button type="button" onClick={() => void api.checkForUpdates().then(result => setMessage(result.ok ? `Update check started${result.version ? `: ${result.version}` : ""}.` : result.error || "Update check unavailable."))} className="rounded-md border border-[#414958] px-3 py-2 text-xs text-[#dce2eb] hover:bg-white/5">Check for updates</button></div>
-      <div className="mt-4 space-y-3 border-t border-[#303846] pt-4">
-        <label className="flex items-center justify-between gap-4 text-sm text-[#cbd2dd]"><span>Launch DRIX STUDIO when I sign in (Windows/macOS)</span><input type="checkbox" disabled={data?.platform === "linux"} checked={data?.state.preferences.launchAtLogin ?? false} onChange={event => void updatePreference("launchAtLogin", event.target.checked)} /></label>
-        <label className="flex items-center justify-between gap-4 text-sm text-[#cbd2dd]"><span>Check for application updates</span><input type="checkbox" checked={data?.state.preferences.checkForUpdates ?? true} onChange={event => void updatePreference("checkForUpdates", event.target.checked)} /></label>
+      <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => void chooseMedia()} className="rounded-md border border-white/[0.11] px-3 py-2 text-xs text-[#f5f5f7] hover:bg-white/5">Choose local media</button><button type="button" onClick={() => void api.checkForUpdates().then(result => setMessage(result.ok ? `Update check started${result.version ? `: ${result.version}` : ""}.` : result.error || "Update check unavailable."))} className="rounded-md border border-white/[0.11] px-3 py-2 text-xs text-[#f5f5f7] hover:bg-white/5">Check for updates</button></div>
+      <div className="mt-4 space-y-3 border-t border-white/[0.11] pt-4">
+        <label className="flex items-center justify-between gap-4 text-sm text-[#f5f5f7]"><span>Launch DRIX STUDIO when I sign in (Windows/macOS)</span><input type="checkbox" disabled={data?.platform === "linux"} checked={data?.state.preferences.launchAtLogin ?? false} onChange={event => void updatePreference("launchAtLogin", event.target.checked)} /></label>
+        <label className="flex items-center justify-between gap-4 text-sm text-[#f5f5f7]"><span>Check for application updates</span><input type="checkbox" checked={data?.state.preferences.checkForUpdates ?? true} onChange={event => void updatePreference("checkForUpdates", event.target.checked)} /></label>
       </div>
-      {message ? <p role="status" className="mt-4 text-xs text-[#e5a0a4]">{message}</p> : null}
+      {message ? <p role="status" className="mt-4 text-xs text-[#ff453a]">{message}</p> : null}
     </section>
   );
 }

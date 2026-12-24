@@ -12,12 +12,12 @@ export default async function PlatformAdminPage() {
     const payload = await auth.response.json().catch(() => ({})) as { reason?: string; migrationPending?: boolean };
     if (payload.reason === "mfa_required") {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#070708] p-6 text-[#f4f4f4]">
-          <div className="max-w-md space-y-4 rounded-lg border border-[#3d2528] bg-[#0e0e0f] p-7 text-center">
-            <ShieldAlert className="mx-auto h-7 w-7 text-[#ed1c2b]" />
+        <div className="flex min-h-screen items-center justify-center bg-[rgba(8,8,12,0.68)] p-6 text-[#f5f5f7]">
+          <div className="max-w-md space-y-4 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-7 text-center">
+            <ShieldAlert className="mx-auto h-7 w-7 text-[#ff453a]" />
             <h1 className="text-lg font-semibold">Administrator MFA Required</h1>
-            <p className="text-[12.5px] text-[#9a9a9a]">Platform administration requires verified multi-factor authentication (AAL2).</p>
-            <Link href="/auth/mfa" className="inline-flex h-9 items-center rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white">
+            <p className="text-[12.5px] text-[#a1a1aa]">Platform administration requires verified multi-factor authentication (AAL2).</p>
+            <Link href="/auth/mfa" className="inline-flex h-9 items-center rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white">
               Verify Authenticator
             </Link>
           </div>
@@ -26,10 +26,10 @@ export default async function PlatformAdminPage() {
     }
     if (payload.migrationPending) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#070708] p-6 text-[#f4f4f4]">
-          <div className="max-w-lg space-y-3 rounded-lg border border-[#3d3420] bg-[#14110a] p-7">
+        <div className="flex min-h-screen items-center justify-center bg-[rgba(8,8,12,0.68)] p-6 text-[#f5f5f7]">
+          <div className="max-w-lg space-y-3 rounded-lg border border-[#ffd60a]/40 bg-[rgba(8,8,12,0.68)] p-7">
             <h1 className="text-lg font-semibold">Administration Unavailable</h1>
-            <p className="text-[12.5px] text-[#d6be85]">
+            <p className="text-[12.5px] text-[#ffd60a]">
               Platform administration is not currently available. Please try again later or contact your system administrator.
             </p>
           </div>

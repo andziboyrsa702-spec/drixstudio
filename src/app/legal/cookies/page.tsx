@@ -3,18 +3,18 @@ import { ArrowLeft } from "lucide-react";
 
 export default function CookiesPage() {
   return (
-    <main className="min-h-screen bg-[var(--canvas)] px-6 py-12 text-[var(--ink-primary)]">
+    <main className="relative z-10 min-h-screen px-6 py-12 text-[var(--ink-primary)]">
       <div className="mx-auto max-w-3xl space-y-8">
-        <Link href="/settings" className="inline-flex items-center gap-1.5 text-[13px] text-[#909090] hover:text-white">
+        <Link href="/settings" className="inline-flex items-center gap-1.5 text-[13px] text-[#a1a1aa] hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to DRIX STUDIO
         </Link>
 
-        <header className="space-y-2 border-b border-[#2a313f] pb-6">
+        <header className="space-y-2 border-b border-white/[0.11] pb-6">
           <h1 className="text-3xl font-semibold tracking-tight text-white">Cookie &amp; Local Storage Policy</h1>
-          <p className="text-[13px] text-[#888888]">Effective Date: December 8, 2026 · DRIX STUDIO Platform</p>
+          <p className="text-[13px] text-[#a1a1aa]">Effective Date: December 8, 2026 · DRIX STUDIO Platform</p>
         </header>
 
-        <section className="space-y-3 text-[14px] leading-relaxed text-[#c4c4c4]">
+        <section className="space-y-3 text-[14px] leading-relaxed text-[#a1a1aa]">
           <h2 className="text-[16px] font-semibold text-white">1. Essential Authentication Cookies</h2>
           <p>
             DRIX STUDIO uses strictly necessary HTTP-only session cookies via DRIX STUDIO Auth to keep you securely
@@ -30,10 +30,10 @@ export default function CookiesPage() {
           </p>
         </section>
 
-        <footer className="flex gap-4 border-t border-[#2a313f] pt-6 text-[12.5px] text-[#888888]">
+        <footer className="flex gap-4 border-t border-white/[0.11] pt-6 text-[12.5px] text-[#a1a1aa]">
           <Link href="/legal/terms" className="hover:text-white">Terms &amp; Conditions</Link>
           <Link href="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
-          <Link href="/legal/policies" className="text-[#e47b83] hover:text-white">Full Policy Centre</Link>
+          <Link href="/legal/policies" className="text-[#ff453a] hover:text-white">Full Policy Centre</Link>
         </footer>
       </div>
     </main>

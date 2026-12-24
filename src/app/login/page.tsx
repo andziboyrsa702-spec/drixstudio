@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: Props) {
         </Link>
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-[13px] text-[#8a8a8a] transition-colors hover:text-white"
+          className="inline-flex items-center gap-1.5 text-[13px] text-[#a1a1aa] transition-colors hover:text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back
@@ -36,7 +36,7 @@ export default async function LoginPage({ searchParams }: Props) {
             <h1 className="text-[26px] font-medium tracking-[-0.03em] text-white">
               Sign in to DRIX Studio
             </h1>
-            <p className="mt-2 text-[13.5px] text-[#858585]">
+            <p className="mt-2 text-[13.5px] text-[#a1a1aa]">
               Access your projects, media library and active timelines.
             </p>
           </div>
@@ -45,7 +45,7 @@ export default async function LoginPage({ searchParams }: Props) {
             <AuthForm error={params.error} message={params.message} />
           </div>
 
-          <p className="mt-6 text-center text-[12px] text-[#5e5e5e]">
+          <p className="mt-6 text-center text-[12px] text-[#71717a]">
             Private production workspace powered by DRIX STUDIO Cloud.
           </p>
         </div>

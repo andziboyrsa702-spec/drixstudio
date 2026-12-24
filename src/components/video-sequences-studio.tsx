@@ -310,24 +310,24 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
   return (
     <div className="space-y-2.5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5">
         <div>
           <div className="text-[13.5px] font-semibold text-white">Video Intros &amp; Outros Studio</div>
-          <p className="text-[11px] text-[#8a8a8a]">30 multi-scene packages (10–20s) · Real SA &amp; studio MP3 music · Custom commentary/audio upload</p>
+          <p className="text-[11px] text-[#a1a1aa]">30 multi-scene packages (10–20s) · Real SA &amp; studio MP3 music · Custom commentary/audio upload</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setSoundOn(v => !v)}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#2e2e32] bg-[#161618] px-2.5 text-[11px] text-[#d4d4d8] hover:text-white cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
           >
-            {soundOn ? <Volume2 className="h-3.5 w-3.5 text-[#16a34a]" /> : <VolumeX className="h-3.5 w-3.5 text-[#8a8a8a]" />}
+            {soundOn ? <Volume2 className="h-3.5 w-3.5 text-[#30d158]" /> : <VolumeX className="h-3.5 w-3.5 text-[#a1a1aa]" />}
             {soundOn ? "Sound On" : "Muted"}
           </button>
           <button
             type="button"
             onClick={replayWithSound}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a3a40] bg-[#1a1a1e] px-3 text-[11.5px] font-medium text-white hover:border-white cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Preview w/ Sound
           </button>
@@ -335,7 +335,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
             type="button"
             disabled={exporting}
             onClick={() => void exportVideoWithAudio()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-60 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> {exporting ? "Rendering…" : "Export Video (w/ Audio)"}
           </button>
@@ -345,22 +345,22 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
       {/* 3-Zone Studio */}
       <div className="grid items-start gap-2.5 xl:grid-cols-[276px_minmax(0,1fr)_284px]">
         {/* Left: 30 Video Library */}
-        <aside className="flex max-h-[calc(100vh-175px)] flex-col rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3 space-y-2.5">
+        <aside className="flex max-h-[calc(100vh-175px)] flex-col rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 space-y-2.5">
           <div className="flex gap-1">
             {(["all", "intro", "outro"] as const).map(k => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKindFilter(k)}
-                className={`flex-1 rounded py-1 text-[10.5px] font-semibold capitalize cursor-pointer ${kindFilter === k ? "bg-[#c91522] text-white" : "bg-[#19191d] text-[#a0a0a8] hover:text-white"}`}
+                className={`flex-1 rounded py-1 text-[10.5px] font-semibold capitalize cursor-pointer ${kindFilter === k ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"}`}
               >
                 {k === "all" ? `All (${VIDEO_CATALOG_30.length})` : k === "intro" ? "Intros (15)" : "Outros (15)"}
               </button>
             ))}
           </div>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search 30 videos…" className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] pl-8 pr-2 text-[11.5px] text-white" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search 30 videos…" className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-8 pr-2 text-[11.5px] text-white" />
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto pr-1">
             {visible.map(v => (
@@ -375,7 +375,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
                   void triggerSound(v);
                   setStatus(`Loaded ${v.kind.toUpperCase()}: "${v.name}" (${v.choreography} · ${v.soundtrack}).`);
                 }}
-                className={`w-full overflow-hidden rounded-md border text-left transition cursor-pointer ${selected.id === v.id ? "border-[#ed1c2b] bg-[#1a1113]" : "border-[#26262a] bg-[#141417] hover:border-[#484850]"}`}
+                className={`w-full overflow-hidden rounded-md border text-left transition cursor-pointer ${selected.id === v.id ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]" : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] hover:border-white/[0.11]"}`}
               >
                 <div className="relative">
                   <MiniVideoThumb item={v} />
@@ -385,7 +385,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
                 </div>
                 <div className="p-2">
                   <div className="truncate text-[11.5px] font-semibold text-white">{v.name}</div>
-                  <div className="mt-0.5 flex items-center justify-between text-[9.5px] text-[#8a8a8a]">
+                  <div className="mt-0.5 flex items-center justify-between text-[9.5px] text-[#a1a1aa]">
                     <span>{v.topic}</span>
                     <span className="font-mono">{v.soundtrack}</span>
                   </div>
@@ -397,8 +397,8 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
 
         {/* Center: Live 16:9 Broadcast Monitor */}
         <section className="space-y-2.5 min-w-0">
-          <div className="overflow-hidden rounded-lg border border-[#242428] bg-[#08080a] p-4 sm:p-6">
-            <canvas ref={canvasRef} width={1280} height={720} className="block aspect-video w-full rounded-[2px] border border-[#28282c] shadow-2xl" />
+          <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 sm:p-6">
+            <canvas ref={canvasRef} width={1280} height={720} className="block aspect-video w-full rounded-[2px] border border-white/[0.08] shadow-2xl" />
             <div className="mt-3 flex items-center gap-3">
               <button
                 type="button"
@@ -408,7 +408,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
                   if (next) triggerSound(selected);
                   else stopAudio();
                 }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#323238] bg-[#161619] text-white hover:border-white cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-white hover:border-white cursor-pointer"
               >
                 {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               </button>
@@ -423,34 +423,34 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
                   stopAudio();
                   setTSec(Number(e.target.value));
                 }}
-                className="flex-1 accent-[#ed1c2b]"
+                className="flex-1 accent-[#d11a2a]"
               />
-              <span className="w-20 text-right font-mono text-[10.5px] text-[#a3a3a3]">
+              <span className="w-20 text-right font-mono text-[10.5px] text-[#a1a1aa]">
                 {tSec.toFixed(1)}s / {selected.durationSec}.0s
               </span>
             </div>
           </div>
-          <div className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2 text-[11px] text-[#8a8a8a]">
+          <div className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11px] text-[#a1a1aa]">
             {status}
           </div>
         </section>
 
         {/* Right: Video & Sound Inspector */}
-        <aside className="max-h-[calc(100vh-175px)] space-y-3 overflow-y-auto rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9a9aa0]">Sequence Inspector</div>
+        <aside className="max-h-[calc(100vh-175px)] space-y-3 overflow-y-auto rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Sequence Inspector</div>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Motion Choreography (10 Styles)
             <select
               value={selected.choreography}
               onChange={e => setSelected(curr => ({ ...curr, choreography: e.target.value as VideoChoreographyId }))}
-              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
             >
               {VIDEO_CHOREOGRAPHIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Real Studio Soundtrack (MP3 · CC BY 4.0)
             <select
               value={selected.soundtrack}
@@ -459,13 +459,13 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
                 setSelected(next);
                 void triggerSound(next);
               }}
-              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
             >
               {VIDEO_SOUNDTRACKS.map(s => <option key={s.id} value={s.id}>{s.label} — {s.desc}</option>)}
             </select>
           </label>
 
-          <label className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3a3a42] bg-[#141418] text-[11px] font-medium text-[#e4e4e7] hover:border-[#ed1c2b]">
+          <label className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
             <Upload className="h-3.5 w-3.5" />
             {customAudioName ? `Replace: ${customAudioName.slice(0, 18)}` : "Upload SA Music / Commentary (.mp3)"}
             <input
@@ -481,33 +481,33 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
 
           <DeezerMusicPicker activeTrackId={activeDeezerId} onSelectTrack={handleSelectDeezerTrack} />
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Audio Volume · {Math.round(audioVol * 100)}%
-            <input type="range" min={0.1} max={1} step={0.05} value={audioVol} onChange={e => setAudioVol(Number(e.target.value))} className="w-full accent-[#ed1c2b]" />
+            <input type="range" min={0.1} max={1} step={0.05} value={audioVol} onChange={e => setAudioVol(Number(e.target.value))} className="w-full accent-[#d11a2a]" />
           </label>
 
           {(selected.choreography === "football-pitch-broadcast" || selected.choreography === "football-fulltime-board") && (
-            <div className="space-y-2 rounded border border-[#26262b] bg-[#131317] p-2.5">
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#d4d4d8]">
-                <Music className="h-3 w-3 text-[#1f6f43]" /> Football Broadcast Overlays
+            <div className="space-y-2 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-2.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#f5f5f7]">
+                <Music className="h-3 w-3 text-[#30d158]" /> Football Broadcast Overlays
               </div>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+              <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
                 Scoreboard Bar
-                <input value={selected.scoreboard ?? ""} onChange={e => setSelected(curr => ({ ...curr, scoreboard: e.target.value }))} className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white" />
+                <input value={selected.scoreboard ?? ""} onChange={e => setSelected(curr => ({ ...curr, scoreboard: e.target.value }))} className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white" />
               </label>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+              <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
                 Commentator Lower Third
-                <input value={selected.commentatorLine ?? ""} onChange={e => setSelected(curr => ({ ...curr, commentatorLine: e.target.value }))} className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white" />
+                <input value={selected.commentatorLine ?? ""} onChange={e => setSelected(curr => ({ ...curr, commentatorLine: e.target.value }))} className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white" />
               </label>
             </div>
           )}
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Background Photo Plate
             <select
               value={selected.photoSrc ?? ""}
               onChange={e => setSelected(curr => ({ ...curr, photoSrc: e.target.value || undefined }))}
-              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white"
+              className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
             >
               <option value="">Solid matte background (no photo)</option>
               {STUDIO_TEMPLATE_PHOTOS.slice(0, 60).map(ph => (
@@ -516,29 +516,29 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
             </select>
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Duration · {selected.durationSec}s (10–20s standard)
-            <input type="range" min={10} max={20} value={selected.durationSec} onChange={e => setSelected(curr => ({ ...curr, durationSec: Number(e.target.value) }))} className="w-full accent-[#ed1c2b]" />
+            <input type="range" min={10} max={20} value={selected.durationSec} onChange={e => setSelected(curr => ({ ...curr, durationSec: Number(e.target.value) }))} className="w-full accent-[#d11a2a]" />
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Eyebrow / Kicker
-            <input value={selected.eyebrow} onChange={e => setSelected(curr => ({ ...curr, eyebrow: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white" />
+            <input value={selected.eyebrow} onChange={e => setSelected(curr => ({ ...curr, eyebrow: e.target.value }))} className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white" />
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Main Title
-            <input value={selected.title} onChange={e => setSelected(curr => ({ ...curr, title: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[12px] font-semibold text-white" />
+            <input value={selected.title} onChange={e => setSelected(curr => ({ ...curr, title: e.target.value }))} className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white" />
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Subtitle
-            <input value={selected.subtitle} onChange={e => setSelected(curr => ({ ...curr, subtitle: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white" />
+            <input value={selected.subtitle} onChange={e => setSelected(curr => ({ ...curr, subtitle: e.target.value }))} className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white" />
           </label>
 
-          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+          <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
             Brand / Channel Tag
-            <input value={selected.brand} onChange={e => setSelected(curr => ({ ...curr, brand: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white" />
+            <input value={selected.brand} onChange={e => setSelected(curr => ({ ...curr, brand: e.target.value }))} className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white" />
           </label>
 
           <div className="grid grid-cols-2 gap-2">
@@ -550,9 +550,9 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
                 ["muted", "Subtitle"]
               ] as const
             ).map(([k, lbl]) => (
-              <label key={k} className="space-y-1 text-[10px] text-[#98a3b3]">
+              <label key={k} className="space-y-1 text-[10px] text-[#a1a1aa]">
                 {lbl}
-                <input type="color" value={selected[k]} onChange={e => setSelected(curr => ({ ...curr, [k]: e.target.value }))} className="h-8 w-full cursor-pointer rounded border border-[#2a2a2e] bg-[#0b0b0c] p-1" />
+                <input type="color" value={selected[k]} onChange={e => setSelected(curr => ({ ...curr, [k]: e.target.value }))} className="h-8 w-full cursor-pointer rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-1" />
               </label>
             ))}
           </div>
@@ -560,11 +560,11 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
           <button
             type="button"
             onClick={() => void triggerSound(selected)}
-            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#343438] bg-[#18181b] text-[11px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:border-[#ff3746]/45 cursor-pointer"
           >
             <Volume2 className="h-3.5 w-3.5" /> Test Soundtrack Audio
           </button>
-          <p className="text-[9.5px] leading-relaxed text-[#73737c]">
+          <p className="text-[9.5px] leading-relaxed text-[#71717a]">
             Bundled studio music: CC BY 4.0 (Kevin MacLeod · incompetech.com). Attribution saved in <code className="font-mono">/audio/tracks/CREDITS.json</code>.
           </p>
         </aside>

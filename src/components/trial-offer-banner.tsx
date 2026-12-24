@@ -156,13 +156,13 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
       {showEndedTrial && recentlyEndedTrial && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#6e242a] bg-[#1a0d0f] px-4 py-3 text-[12px] text-[#f2a2a4]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12px] text-[#ff453a]"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ed1c2b]" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff453a]" />
             <div>
               <div className="font-semibold text-white">Your {titleCase(recentlyEndedTrial.plan_tier)} trial has ended</div>
-              <div className="text-[11.5px] text-[#d4a6aa]">
+              <div className="text-[11.5px] text-[#ff453a]">
                 Your account has returned to Starter. No automatic charge occurred. Upgrade anytime to restore {titleCase(recentlyEndedTrial.plan_tier)} features.
               </div>
             </div>
@@ -170,7 +170,7 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
           <div className="flex items-center gap-2">
             <Link
               href="/billing"
-              className="inline-flex h-8 items-center rounded-md bg-[#c91522] px-3.5 text-[11.5px] font-medium text-white hover:bg-[#ed1c2b]"
+              className="inline-flex h-8 items-center rounded-md bg-[#d11a2a] px-3.5 text-[11.5px] font-medium text-white hover:bg-[#d11a2a]"
             >
               Choose a Plan
             </Link>
@@ -178,7 +178,7 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
               type="button"
               onClick={() => dismissEnded(recentlyEndedTrial.id)}
               aria-label="Dismiss trial ended notification"
-              className="text-[#a87c80] hover:text-white cursor-pointer"
+              className="text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -191,13 +191,13 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
         <div
           className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-2.5 text-[12px] ${
             activeTrial.isExpiringSoon
-              ? "border-[#6b4f1b] bg-[#1a1408] text-[#f0d28c]"
-              : "border-[#1f4d36] bg-[#0c1a13] text-[#9bd7b5]"
+              ? "border-[#ffd60a]/40 bg-[rgba(255,214,10,0.14)] text-[#ffd60a]"
+              : "border-[#30d158]/35 bg-[rgba(8,8,12,0.68)] text-[#30d158]"
           }`}
         >
           <div className="flex items-center gap-2">
             {activeTrial.isExpiringSoon ? (
-              <Clock className="h-3.5 w-3.5 shrink-0 text-[#f0c05a]" />
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[#ffd60a]" />
             ) : (
               <Check className="h-3.5 w-3.5 shrink-0" />
             )}
@@ -222,7 +222,7 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
             {activeTrial.isExpiringSoon && !isBilling && (
               <Link
                 href="/billing"
-                className="inline-flex h-7 items-center rounded bg-[#c91522] px-2.5 text-[11px] font-medium text-white hover:bg-[#ed1c2b]"
+                className="inline-flex h-7 items-center rounded bg-[#d11a2a] px-2.5 text-[11px] font-medium text-white hover:bg-[#d11a2a]"
               >
                 Upgrade Plan
               </Link>
@@ -232,7 +232,7 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
                 type="button"
                 onClick={() => setDismissedIds(prev => [...prev, trialKey])}
                 aria-label="Dismiss trial notice"
-                className="text-[#7e9e8b] hover:text-white cursor-pointer"
+                className="text-[#a1a1aa] hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -243,21 +243,21 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
 
       {/* 3. Available Offer / Announcement */}
       {topOffer && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#3a2628] bg-[#130d0e] px-4 py-3 text-[12px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-4 py-3 text-[12px]">
           <div className="flex min-w-0 items-start gap-2.5">
-            <Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#ed1c2b]" />
+            <Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#ff453a]" />
             <div className="min-w-0">
               <div className="font-semibold text-white">{topOffer.headline}</div>
-              <div className="text-[11.5px] text-[#c4c4c4]">
+              <div className="text-[11.5px] text-[#a1a1aa]">
                 {topOffer.body ||
                   (topOffer.trial_plan_tier
                     ? `${topOffer.trial_duration_days}-day ${topOffer.trial_plan_tier} trial available.`
                     : "")}
               </div>
               {topOffer.trial_plan_tier && (
-                <div className="mt-0.5 text-[10.5px] text-[#8a8a8a]">{topOffer.renewal_disclosure}</div>
+                <div className="mt-0.5 text-[10.5px] text-[#a1a1aa]">{topOffer.renewal_disclosure}</div>
               )}
-              {message && <div className="mt-1 text-[11px] text-[#f2a2a4]">{message}</div>}
+              {message && <div className="mt-1 text-[11px] text-[#ff453a]">{message}</div>}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -266,14 +266,14 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
                 type="button"
                 disabled={busy}
                 onClick={() => void activate(topOffer.id)}
-                className="h-8 rounded-md bg-[#c91522] px-3.5 text-[11.5px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                className="h-8 rounded-md bg-[#d11a2a] px-3.5 text-[11.5px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
               >
                 {busy ? "Activating…" : topOffer.cta_label || "Activate Trial"}
               </button>
             ) : (
               <Link
                 href={topOffer.cta_href && topOffer.cta_href.startsWith("/") ? topOffer.cta_href : "/billing"}
-                className="inline-flex h-8 items-center rounded-md border border-[#3a3a3a] bg-[#1b1b1d] px-3 text-[11.5px] font-medium text-white hover:border-[#555]"
+                className="inline-flex h-8 items-center rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:border-white/[0.16]"
               >
                 {topOffer.cta_label || "View Details"}
               </Link>
@@ -282,7 +282,7 @@ export function TrialOfferBanner({ variant = "workspace" }: { variant?: "workspa
               type="button"
               onClick={() => setDismissedIds(prev => [...prev, topOffer.id])}
               aria-label="Dismiss announcement"
-              className="text-[#8a8a8a] hover:text-white cursor-pointer"
+              className="text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>

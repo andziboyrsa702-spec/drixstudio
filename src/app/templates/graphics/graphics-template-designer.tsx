@@ -1286,14 +1286,14 @@ export function GraphicsTemplateDesigner({
           <Link
             href="/templates"
             title="Back to Design Home"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#8a8a93] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
           >
             <ArrowLeft className="h-[15px] w-[15px]" />
           </Link>
 
-          <div className="h-4 w-px shrink-0 bg-[#232327]" />
+          <div className="h-4 w-px shrink-0 bg-[rgba(18,18,24,0.58)]" />
 
-          <div className="flex shrink-0 items-center rounded-[5px] bg-[#0b0b0d] p-0.5 ring-1 ring-[#1f1f24]">
+          <div className="flex shrink-0 items-center rounded-[5px] bg-[rgba(8,8,12,0.68)] p-0.5 ring-1 ring-white/[0.08]">
             {(
               [
                 ["graphics", "Graphics"],
@@ -1305,10 +1305,10 @@ export function GraphicsTemplateDesigner({
                 key={mode}
                 type="button"
                 onClick={() => setDesignMode(mode)}
-                className={`h-6 rounded-[4px] px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
+                className={`h-6 rounded-[4px] px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                   designMode === mode
-                    ? "bg-[#26262c] text-white"
-                    : "text-[#8a8a93] hover:text-[#e4e4e7]"
+                    ? "bg-white/[0.06] text-white"
+                    : "text-[#a1a1aa] hover:text-[#f5f5f7]"
                 }`}
               >
                 {label}
@@ -1318,19 +1318,19 @@ export function GraphicsTemplateDesigner({
 
           {designMode === "graphics" && (
             <>
-              <div className="hidden h-4 w-px shrink-0 bg-[#232327] sm:block" />
+              <div className="hidden h-4 w-px shrink-0 bg-[rgba(18,18,24,0.58)] sm:block" />
               <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
                 <input
                   value={design.name}
                   onChange={e => update({ name: e.target.value })}
                   aria-label="Document name"
                   title="Rename document"
-                  className="h-7 w-40 truncate rounded-[4px] border border-transparent bg-transparent px-1.5 text-[12px] font-medium text-[#f2f2f3] transition-colors duration-150 hover:border-[#2a2a30] focus:border-[#46464f] focus:bg-[#0b0b0d] focus:outline-none lg:w-52"
+                  className="h-7 w-40 truncate rounded-[4px] border border-transparent bg-transparent px-1.5 text-[12px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:border-white/[0.08] focus:border-white/[0.11] focus:bg-[rgba(8,8,12,0.68)] focus:outline-none lg:w-52"
                 />
                 <span
                   title={historyPast.length > 0 ? "Unsaved edits" : "Document ready"}
                   className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200 ${
-                    historyPast.length > 0 ? "bg-[#eab308]" : "bg-[#3f3f46]"
+                    historyPast.length > 0 ? "bg-[#ffd60a]" : "bg-white/[0.06]"
                   }`}
                 />
               </div>
@@ -1346,7 +1346,7 @@ export function GraphicsTemplateDesigner({
               onClick={undo}
               disabled={!historyPast.length}
               title="Undo (Ctrl+Z)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
             >
               <Undo2 className="h-[14px] w-[14px]" />
             </button>
@@ -1355,17 +1355,17 @@ export function GraphicsTemplateDesigner({
               onClick={redo}
               disabled={!historyFuture.length}
               title="Redo (Ctrl+Shift+Z)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
             >
               <Redo2 className="h-[14px] w-[14px]" />
             </button>
-            <div className="mx-1.5 h-4 w-px bg-[#232327]" />
+            <div className="mx-1.5 h-4 w-px bg-[rgba(18,18,24,0.58)]" />
             <select
               aria-label="Canvas aspect ratio"
               title="Canvas dimensions & aspect ratio"
               value={design.aspectRatio ?? "16:9"}
               onChange={e => update({ aspectRatio: e.target.value as LiveGraphicAspectRatio })}
-              className="h-7 rounded-[4px] border border-[#26262b] bg-[#16161a] px-2 font-mono text-[10px] font-medium tabular-nums text-[#e4e4e7] transition-colors duration-150 hover:border-[#3a3a42] focus:border-[#52525b] focus:outline-none cursor-pointer"
+              className="h-7 rounded-[4px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2 font-mono text-[10px] font-medium tabular-nums text-[#f5f5f7] transition-colors duration-150 hover:border-white/[0.11] focus:border-white/[0.16] focus:outline-none cursor-pointer"
             >
               <option value="16:9">16:9 · 1920×1080</option>
               <option value="9:16">9:16 · 1080×1920</option>
@@ -1380,7 +1380,7 @@ export function GraphicsTemplateDesigner({
           <div className="flex shrink-0 items-center gap-1">
             <label
               title="Import .drixdoc.json or .drixgraphic.json"
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
             >
               <FileUp className="h-[14px] w-[14px]" />
               <span className="hidden lg:inline">Import</span>
@@ -1398,12 +1398,12 @@ export function GraphicsTemplateDesigner({
               type="button"
               onClick={saveDesign}
               title="Save v2 template to library"
-              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#d4d4d8] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
             >
               <Save className="h-[14px] w-[14px]" />
               <span className="hidden sm:inline">Save</span>
             </button>
-            <div className="mx-1 h-4 w-px bg-[#232327]" />
+            <div className="mx-1 h-4 w-px bg-[rgba(18,18,24,0.58)]" />
             <StudioExportMenu
               v2Document={v2Doc}
               activeBackend={activeBackend}
@@ -1420,7 +1420,7 @@ export function GraphicsTemplateDesigner({
               type="button"
               onClick={() => pushLiveUpdate(design, true)}
               title="Send current graphic to Live Studio preview"
-              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-[#c91522] px-3 text-[11px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-[#ed1c2b] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-[#d11a2a] px-3 text-[11px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-[#d11a2a] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
             >
               <Radio className="h-3 w-3" />
               <span>Push Live</span>
@@ -1436,7 +1436,7 @@ export function GraphicsTemplateDesigner({
       ) : (
       <>
       {importError && (
-        <div role="alert" className="rounded-md border border-[#5c2329] bg-[#211012] px-3 py-1.5 text-[11.5px] text-[#fca5a5]">
+        <div role="alert" className="rounded-md border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] px-3 py-1.5 text-[11.5px] text-[#ff453a]">
           {importError}
         </div>
       )}
@@ -1476,20 +1476,20 @@ export function GraphicsTemplateDesigner({
                     title={label}
                     aria-label={label}
                     aria-pressed={isActive}
-                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                       isActive
-                        ? "bg-[#1f1f24] text-white"
-                        : "text-[#71717a] hover:bg-[#19191d] hover:text-[#d4d4d8]"
+                        ? "bg-[rgba(18,18,24,0.58)] text-white"
+                        : "text-[#71717a] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
                     }`}
                   >
-                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#c91522]" />}
+                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
                     <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
                   </button>
                 );
               })}
             </div>
 
-            <div className="my-2.5 h-px w-5 bg-[#232327]" />
+            <div className="my-2.5 h-px w-5 bg-[rgba(18,18,24,0.58)]" />
 
             <div className="flex w-full flex-col items-center gap-1">
               {(
@@ -1507,13 +1507,13 @@ export function GraphicsTemplateDesigner({
                     title={label}
                     aria-label={label}
                     aria-pressed={isActive}
-                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                       isActive
-                        ? "bg-[#1f1f24] text-white"
-                        : "text-[#71717a] hover:bg-[#19191d] hover:text-[#d4d4d8]"
+                        ? "bg-[rgba(18,18,24,0.58)] text-white"
+                        : "text-[#71717a] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
                     }`}
                   >
-                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#c91522]" />}
+                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
                     <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
                   </button>
                 );
@@ -1526,16 +1526,16 @@ export function GraphicsTemplateDesigner({
             {toolTab === "templates" && (
               <div className="flex min-h-0 flex-1 flex-col space-y-2">
                 <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[11px] font-semibold tracking-[0.02em] text-[#e4e4e7]">Templates</span>
+                  <span className="text-[11px] font-semibold tracking-[0.02em] text-[#f5f5f7]">Templates</span>
                   <span className="font-mono text-[10px] tabular-nums text-[#71717a]">{visibleTemplates.length}</span>
                 </div>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#63636b]" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717a]" />
                   <input
                     value={search}
                     onChange={e => setSearch(e.target.value)}
                     placeholder="Filter templates…"
-                    className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] pl-7 pr-7 text-[11px] text-[#f2f2f3] placeholder:text-[#5c5c64] transition-colors duration-150 focus:border-[#52525b] focus:outline-none"
+                    className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-7 pr-7 text-[11px] text-[#f5f5f7] placeholder:text-[#71717a] transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
                   />
                   {search && (
                     <button
@@ -1558,8 +1558,8 @@ export function GraphicsTemplateDesigner({
                         onClick={() => setCategory(item)}
                         className={`shrink-0 rounded-[4px] px-2 py-1 text-[10px] font-medium transition-colors duration-150 cursor-pointer ${
                           active
-                            ? "bg-[#26262c] text-white"
-                            : "text-[#8a8a93] hover:bg-[#1b1b20] hover:text-[#e4e4e7]"
+                            ? "bg-white/[0.06] text-white"
+                            : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
                         }`}
                       >
                         {item}
@@ -1592,13 +1592,13 @@ export function GraphicsTemplateDesigner({
                           setAnimNonce(Date.now());
                           setStatus(`Loaded ${item.name}`);
                         }}
-                        className={`group w-full overflow-hidden rounded-[5px] border text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
+                        className={`group w-full overflow-hidden rounded-[5px] border text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                           isSelected
-                            ? "border-[#c91522] bg-[#1a1516]"
-                            : "border-[#222226] bg-[#101012] hover:border-[#3a3a42] hover:bg-[#17171b]"
+                            ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
+                            : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11] hover:bg-[rgba(18,18,24,0.58)]"
                         }`}
                       >
-                        <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0a0c]">
+                        <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[rgba(8,8,12,0.68)]">
                           <div className="h-full w-full transition-transform duration-200 group-hover:scale-[1.02]">
                             <LiveGraphicCanvas
                               template={item}
@@ -1607,22 +1607,22 @@ export function GraphicsTemplateDesigner({
                             />
                           </div>
                           {isSelected && (
-                            <span className="absolute right-1.5 top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#c91522] text-white">
+                            <span className="absolute right-1.5 top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#d11a2a] text-white">
                               <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
                             </span>
                           )}
                           {kindLabel && (
-                            <span className="absolute left-1.5 top-1.5 rounded-[3px] bg-black/75 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.06em] text-[#e4e4e7]">
+                            <span className="absolute left-1.5 top-1.5 rounded-[3px] bg-black/75 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.06em] text-[#f5f5f7]">
                               {kindLabel}
                             </span>
                           )}
                         </div>
                         <div className="flex items-center justify-between gap-2 px-2 py-1.5">
                           <div className="min-w-0">
-                            <div className="truncate text-[11px] font-medium text-[#f2f2f3]">{item.name}</div>
+                            <div className="truncate text-[11px] font-medium text-[#f5f5f7]">{item.name}</div>
                             <div className="truncate text-[9.5px] text-[#71717a]">{item.category}</div>
                           </div>
-                          <span className="shrink-0 font-mono text-[9px] tabular-nums text-[#63636b]">
+                          <span className="shrink-0 font-mono text-[9px] tabular-nums text-[#71717a]">
                             {item.id.startsWith("custom-") ? "SAVED" : item.aspectRatio ?? "16:9"}
                           </span>
                         </div>
@@ -1647,10 +1647,10 @@ export function GraphicsTemplateDesigner({
                   </p>
                 </div>
 
-                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-[#46464c] bg-[#161619] py-4 text-center text-[11px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b]">
-                  <Video className="h-5 w-5 text-[#ed1c2b]" />
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-white/[0.11] bg-[rgba(18,18,24,0.58)] py-4 text-center text-[11px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
+                  <Video className="h-5 w-5 text-[#ff453a]" />
                   <span>Upload MP4 / WebM / MOV</span>
-                  <span className="text-[9.5px] font-normal text-[#8a8a8a]">Or drag a video straight onto the poster</span>
+                  <span className="text-[9.5px] font-normal text-[#a1a1aa]">Or drag a video straight onto the poster</span>
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
@@ -1666,14 +1666,14 @@ export function GraphicsTemplateDesigner({
                   <button
                     type="button"
                     onClick={() => update({ backgroundVideoUrl: undefined })}
-                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#6e2a30] bg-[#2a1215] text-[10.5px] font-medium text-[#ff9aa2] hover:bg-[#38171b] cursor-pointer"
+                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Remove Active Video File
                   </button>
                 )}
 
-                <div className="space-y-1.5 border-t border-[#242428] pt-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8c96a7]">
+                <div className="space-y-1.5 border-t border-white/[0.08] pt-3">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
                     60fps Motion Backdrops (1-Click)
                   </div>
                   <div className="grid grid-cols-1 gap-1.5">
@@ -1687,15 +1687,15 @@ export function GraphicsTemplateDesigner({
                         }}
                         className={`flex items-center justify-between rounded-md border px-2.5 py-2 text-left transition cursor-pointer ${
                           (design.motionPreset ?? "none") === mp.value
-                            ? "border-[#ed1c2b] bg-[#221215] text-white"
-                            : "border-[#2a2a2e] bg-[#161619] text-[#d4d4d8] hover:border-[#4c4c52]"
+                            ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                            : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
                         }`}
                       >
                         <div>
                           <div className="text-[11px] font-semibold">{mp.label}</div>
-                          <div className="text-[9.5px] text-[#8a8a8a]">{mp.desc}</div>
+                          <div className="text-[9.5px] text-[#a1a1aa]">{mp.desc}</div>
                         </div>
-                        {mp.value !== "none" && <Play className="h-3 w-3 shrink-0 text-[#ed1c2b]" />}
+                        {mp.value !== "none" && <Play className="h-3 w-3 shrink-0 text-[#ff453a]" />}
                       </button>
                     ))}
                   </div>
@@ -1705,7 +1705,7 @@ export function GraphicsTemplateDesigner({
                   type="button"
                   disabled={recordingVideo}
                   onClick={() => void exportMotionVideo()}
-                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-60 cursor-pointer"
                 >
                   <Video className="h-3.5 w-3.5" />
                   {recordingVideo ? `Recording ${recordSecondsLeft}s…` : "Export 5s Video (30fps)"}
@@ -1723,7 +1723,7 @@ export function GraphicsTemplateDesigner({
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5">
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ed1c2b]">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
                     <ImagePlus className="h-3.5 w-3.5" />
                     <span>Replace Photo</span>
                     <input
@@ -1736,7 +1736,7 @@ export function GraphicsTemplateDesigner({
                       }}
                     />
                   </label>
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ed1c2b]">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45">
                     <ImagePlus className="h-3.5 w-3.5" />
                     <span>Add Layer</span>
                     <input
@@ -1753,7 +1753,7 @@ export function GraphicsTemplateDesigner({
 
                 {/* Live Photo Color Grading & Adjustments */}
                 <div className="space-y-2 rounded-md border border-[var(--hairline-strong)] bg-[var(--rail)] p-2.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8c96a7]">Photo Look</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Photo Look</div>
                   <div className="grid grid-cols-3 gap-1">
                     {PHOTO_FILTERS.map(f => (
                       <button
@@ -1762,7 +1762,7 @@ export function GraphicsTemplateDesigner({
                         onClick={() => update({ photoFilter: f.value })}
                         className={`rounded px-1.5 py-1 text-[9.5px] font-medium cursor-pointer ${
                           (design.photoFilter ?? "none") === f.value
-                            ? "bg-[#c91522] text-white"
+                            ? "bg-[#d11a2a] text-white"
                             : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa] hover:text-white"
                         }`}
                       >
@@ -1778,7 +1778,7 @@ export function GraphicsTemplateDesigner({
                       max={90}
                       value={design.backgroundScrimOpacity ?? 40}
                       onChange={e => update({ backgroundScrimOpacity: Number(e.target.value) })}
-                      className="w-full accent-[#ed1c2b]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
                   <label className="block text-[10px] text-[#a1a1aa]">
@@ -1789,7 +1789,7 @@ export function GraphicsTemplateDesigner({
                       max={140}
                       value={design.photoBrightness ?? 100}
                       onChange={e => update({ photoBrightness: Number(e.target.value) })}
-                      className="w-full accent-[#ed1c2b]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
                   <label className="block text-[10px] text-[#a1a1aa]">
@@ -1800,7 +1800,7 @@ export function GraphicsTemplateDesigner({
                       max={145}
                       value={design.photoContrast ?? 100}
                       onChange={e => update({ photoContrast: Number(e.target.value) })}
-                      className="w-full accent-[#ed1c2b]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
                   <label className="block text-[10px] text-[#a1a1aa]">
@@ -1811,7 +1811,7 @@ export function GraphicsTemplateDesigner({
                       max={16}
                       value={design.photoBlur ?? 0}
                       onChange={e => update({ photoBlur: Number(e.target.value) })}
-                      className="w-full accent-[#ed1c2b]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
                 </div>
@@ -1827,13 +1827,13 @@ export function GraphicsTemplateDesigner({
                         e.dataTransfer.setData("text/plain", photo.src);
                         e.dataTransfer.effectAllowed = "copy";
                       }}
-                      className="group overflow-hidden rounded-md border border-[rgba(255,255,255,0.10)] bg-[#171b22] transition hover:border-[#ed1c2b] cursor-grab active:cursor-grabbing"
+                      className="group overflow-hidden rounded-md border border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] transition hover:border-[#ff3746]/45 cursor-grab active:cursor-grabbing"
                     >
                       <button
                         type="button"
                         onClick={() => replacePosterPhoto(photo.src, photo.name, "auto")}
                         title={`Click or drag to replace poster photo with ${photo.name}`}
-                        className="relative block h-20 w-full overflow-hidden bg-[#0c0e13] cursor-grab active:cursor-grabbing"
+                        className="relative block h-20 w-full overflow-hidden bg-[rgba(8,8,12,0.68)] cursor-grab active:cursor-grabbing"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={photo.src} alt={photo.name} draggable={false} className="h-full w-full object-cover transition group-hover:scale-105" />
@@ -1847,21 +1847,21 @@ export function GraphicsTemplateDesigner({
                           <button
                             type="button"
                             onClick={() => replacePosterPhoto(photo.src, photo.name, "bg")}
-                            className="flex-1 rounded bg-[#232a36] py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#333d4f] cursor-pointer"
+                            className="flex-1 rounded bg-white/[0.06] py-0.5 text-[8.5px] font-semibold text-white hover:bg-white/[0.06] cursor-pointer"
                           >
                             BG
                           </button>
                           <button
                             type="button"
                             onClick={() => replacePosterPhoto(photo.src, photo.name, "feature")}
-                            className="flex-1 rounded bg-[#232a36] py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#333d4f] cursor-pointer"
+                            className="flex-1 rounded bg-white/[0.06] py-0.5 text-[8.5px] font-semibold text-white hover:bg-white/[0.06] cursor-pointer"
                           >
                             Frame
                           </button>
                           <button
                             type="button"
                             onClick={() => addElement("image", { imageSrc: photo.src, imageShape: "rounded", name: photo.name })}
-                            className="rounded bg-[#c91522] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                            className="rounded bg-[#d11a2a] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
                             title="Add as extra draggable photo layer"
                           >
                             +
@@ -1914,7 +1914,7 @@ export function GraphicsTemplateDesigner({
               <div className="flex min-h-0 flex-1 flex-col space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-semibold text-white">Layer Stack</span>
-                  <span className="font-mono text-[10px] text-[#7e8898]">{layers.length} custom</span>
+                  <span className="font-mono text-[10px] text-[#a1a1aa]">{layers.length} custom</span>
                 </div>
                 <div className="space-y-1.5 overflow-y-auto">
                   {[...layers].reverse().map(layer => (
@@ -1923,8 +1923,8 @@ export function GraphicsTemplateDesigner({
                       onClick={() => setSelectedLayerId(layer.id)}
                       className={`flex items-center justify-between gap-1.5 rounded border px-2 py-1.5 text-[11px] cursor-pointer ${
                         selectedLayerId === layer.id
-                          ? "border-[#ed1c2b] bg-[#221a1e] text-white"
-                          : "border-[rgba(255,255,255,0.10)] bg-[#191d24] text-[#c7d0dc] hover:border-[#414a5c]"
+                          ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                          : "border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
                       }`}
                     >
                       <span className="truncate font-medium">{layer.name}</span>
@@ -1933,7 +1933,7 @@ export function GraphicsTemplateDesigner({
                           type="button"
                           onClick={e => { e.stopPropagation(); updateLayer(layer.id, { visible: !layer.visible }); }}
                           title={layer.visible ? "Hide layer" : "Show layer"}
-                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                         >
                           {layer.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
                         </button>
@@ -1941,15 +1941,15 @@ export function GraphicsTemplateDesigner({
                           type="button"
                           onClick={e => { e.stopPropagation(); updateLayer(layer.id, { locked: !layer.locked }); }}
                           title={layer.locked ? "Unlock" : "Lock"}
-                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                         >
-                          {layer.locked ? <Lock className="h-3 w-3 text-[#f59e0b]" /> : <Unlock className="h-3 w-3" />}
+                          {layer.locked ? <Lock className="h-3 w-3 text-[#ffd60a]" /> : <Unlock className="h-3 w-3" />}
                         </button>
                         <button
                           type="button"
                           onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "up"); }}
                           title="Bring forward"
-                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                         >
                           <ArrowUp className="h-3 w-3" />
                         </button>
@@ -1957,7 +1957,7 @@ export function GraphicsTemplateDesigner({
                           type="button"
                           onClick={e => { e.stopPropagation(); reorderLayer(layer.id, "down"); }}
                           title="Send backward"
-                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                         >
                           <ArrowDown className="h-3 w-3" />
                         </button>
@@ -1965,7 +1965,7 @@ export function GraphicsTemplateDesigner({
                           type="button"
                           onClick={e => { e.stopPropagation(); duplicateLayer(layer.id); }}
                           title="Duplicate"
-                          className="p-1 text-[#95a0b0] hover:text-white cursor-pointer"
+                          className="p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                         >
                           <Copy className="h-3 w-3" />
                         </button>
@@ -1973,7 +1973,7 @@ export function GraphicsTemplateDesigner({
                           type="button"
                           onClick={e => { e.stopPropagation(); deleteLayer(layer.id); }}
                           title="Delete"
-                          className="p-1 text-[#95a0b0] hover:text-[#ef4444] cursor-pointer"
+                          className="p-1 text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -1981,17 +1981,17 @@ export function GraphicsTemplateDesigner({
                     </div>
                   ))}
                   {layers.length === 0 && (
-                    <div className="rounded border border-dashed border-[#303746] p-4 text-center text-[11px] text-[#7f8998]">
+                    <div className="rounded border border-dashed border-white/[0.11] p-4 text-center text-[11px] text-[#a1a1aa]">
                       No custom layers yet. Open <strong>Elements</strong> to add draggable text, badges, or cards.
                     </div>
                   )}
                 </div>
 
-                <div className="mt-auto border-t border-[#262d38] pt-3">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">
+                <div className="mt-auto border-t border-white/[0.08] pt-3">
+                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
                     Base Broadcast Layers
                   </div>
-                  <div className="space-y-1.5 text-[11px] text-[#e4e4e7]">
+                  <div className="space-y-1.5 text-[11px] text-[#f5f5f7]">
                     {(
                       [
                         ["showLogo", "Brand Logo / Bug"],
@@ -2006,7 +2006,7 @@ export function GraphicsTemplateDesigner({
                           type="checkbox"
                           checked={design[key]}
                           onChange={e => update({ [key]: e.target.checked })}
-                          className="accent-[#ed1c2b]"
+                          className="accent-[#d11a2a]"
                         />
                       </label>
                     ))}
@@ -2019,7 +2019,7 @@ export function GraphicsTemplateDesigner({
               <div className="space-y-3 overflow-y-auto">
                 <div>
                   <div className="text-[12px] font-semibold text-white">Brand Kits &amp; Logos</div>
-                  <p className="mt-0.5 text-[10.5px] text-[#858f9f]">
+                  <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
                     Apply saved brand palettes or drop your Brand Library logos directly on air.
                   </p>
                 </div>
@@ -2029,7 +2029,7 @@ export function GraphicsTemplateDesigner({
                   <select
                     value={activeKitId}
                     onChange={e => applyBrandKit(e.target.value)}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+                    className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
                   >
                     <option value="">Choose a Brand Kit…</option>
                     {allKits.map(kit => (
@@ -2040,7 +2040,7 @@ export function GraphicsTemplateDesigner({
                   </select>
                 </label>
 
-                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2.5 text-[11px] text-[#d2dae6] hover:border-[#ed1c2b]">
+                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2.5 text-[11px] text-[#f5f5f7] hover:border-[#ff3746]/45">
                   <ImagePlus className="h-4 w-4 shrink-0" />
                   <span>Upload logo (PNG/JPG/WebP)</span>
                   <input
@@ -2050,19 +2050,19 @@ export function GraphicsTemplateDesigner({
                     onChange={e => uploadLogo(e.target.files?.[0])}
                   />
                 </label>
-                {logoError && <p className="text-[10.5px] text-[#ff8e8e]">{logoError}</p>}
+                {logoError && <p className="text-[10.5px] text-[#ff453a]">{logoError}</p>}
                 {design.logoDataUrl && (
                   <button
                     type="button"
                     onClick={() => update({ logoDataUrl: undefined })}
-                    className="text-[10.5px] text-[#f19a9a] hover:underline cursor-pointer"
+                    className="text-[10.5px] text-[#ff453a] hover:underline cursor-pointer"
                   >
                     Remove active logo from template
                   </button>
                 )}
 
-                  <div className="space-y-2 border-t border-[#262c37] pt-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
                       Designer Color Palettes (1-Click)
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -2080,7 +2080,7 @@ export function GraphicsTemplateDesigner({
                             });
                             setStatus(`Applied palette: ${pal.name}`);
                           }}
-                          className="rounded border border-[#2c3340] bg-[#171b22] p-1.5 text-left hover:border-[#ed1c2b] cursor-pointer"
+                          className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-1.5 text-left hover:border-[#ff3746]/45 cursor-pointer"
                         >
                           <div className="flex h-3.5 overflow-hidden rounded-[2px]">
                             <span className="flex-1" style={{ background: pal.background }} />
@@ -2088,17 +2088,17 @@ export function GraphicsTemplateDesigner({
                             <span className="flex-1" style={{ background: pal.accentSecondary }} />
                             <span className="flex-1" style={{ background: pal.foreground }} />
                           </div>
-                          <div className="mt-1 truncate text-[9.5px] font-medium text-[#e4e4e7]">{pal.name}</div>
+                          <div className="mt-1 truncate text-[9.5px] font-medium text-[#f5f5f7]">{pal.name}</div>
                         </button>
                       ))}
                     </div>
                   </div>
 
-                  <div className="space-y-2 border-t border-[#262c37] pt-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
                       Background Photo &amp; Scrim
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2 text-[10.5px] text-[#d2dae6] hover:border-[#ed1c2b]">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2 text-[10.5px] text-[#f5f5f7] hover:border-[#ff3746]/45">
                       <ImagePlus className="h-3.5 w-3.5 shrink-0" />
                       <span>Upload background photo</span>
                       <input
@@ -2118,13 +2118,13 @@ export function GraphicsTemplateDesigner({
                             max={90}
                             value={design.backgroundScrimOpacity ?? 52}
                             onChange={e => update({ backgroundScrimOpacity: Number(e.target.value) })}
-                            className="w-full accent-[#ed1c2b]"
+                            className="w-full accent-[#d11a2a]"
                           />
                         </label>
                         <button
                           type="button"
                           onClick={() => update({ backgroundImageDataUrl: undefined })}
-                          className="text-[10px] text-[#f19a9a] hover:underline cursor-pointer"
+                          className="text-[10px] text-[#ff453a] hover:underline cursor-pointer"
                         >
                           Remove background photo
                         </button>
@@ -2133,8 +2133,8 @@ export function GraphicsTemplateDesigner({
                   </div>
 
                 {cloudLogos.length > 0 && (
-                  <div className="space-y-2 border-t border-[#262c37] pt-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
                       Your Brand Library Vault ({cloudLogos.length})
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -2149,15 +2149,15 @@ export function GraphicsTemplateDesigner({
                           }}
                           className={`overflow-hidden rounded border p-1.5 text-left cursor-grab active:cursor-grabbing ${
                             design.logoDataUrl === logo.url
-                              ? "border-[#ed1c2b] bg-[#22191d]"
-                              : "border-[#2c3340] bg-[#171b22] hover:border-[#ed1c2b]"
+                              ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
+                              : "border-white/[0.11] bg-[rgba(18,18,24,0.58)] hover:border-[#ff3746]/45"
                           }`}
                         >
                           <div className="checkerboard flex h-12 items-center justify-center rounded p-1">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={logo.url} alt={logo.name} draggable={false} className="max-h-full max-w-full object-contain" />
                           </div>
-                          <div className="mt-1 truncate text-[9.5px] text-[#e4e4e7]">{logo.name}</div>
+                          <div className="mt-1 truncate text-[9.5px] text-[#f5f5f7]">{logo.name}</div>
                           <div className="mt-1 flex gap-1">
                             <button
                               type="button"
@@ -2172,7 +2172,7 @@ export function GraphicsTemplateDesigner({
                             <button
                               type="button"
                               onClick={() => replacePosterPhoto(logo.url, logo.name, "auto")}
-                              className="flex-1 rounded bg-white/[0.06] py-0.5 text-[9px] text-[#d4d4d8] hover:bg-white/[0.14] hover:text-white cursor-pointer"
+                              className="flex-1 rounded bg-white/[0.06] py-0.5 text-[9px] text-[#f5f5f7] hover:bg-white/[0.14] hover:text-white cursor-pointer"
                             >
                               Photo
                             </button>
@@ -2183,7 +2183,7 @@ export function GraphicsTemplateDesigner({
                   </div>
                 )}
 
-                <Link href="/brand" className="block pt-1 text-[11px] font-medium text-[#ff6b76] hover:underline">
+                <Link href="/brand" className="block pt-1 text-[11px] font-medium text-[#ff453a] hover:underline">
                   Manage Brand Library &amp; Kits ↗
                 </Link>
               </div>
@@ -2195,12 +2195,12 @@ export function GraphicsTemplateDesigner({
         {/* C. Maximum-Space Liquid Glass Framed Creative Canvas */}
         <section className="glass-panel relative flex h-[calc(100vh-118px)] min-h-[620px] min-w-0 flex-col overflow-hidden rounded-xl">
           {showRulers && (
-            <div className="flex h-4 shrink-0 items-end border-b border-[#27272c] bg-[#131316] pl-4 font-mono text-[8px] text-[#71717a] select-none">
+            <div className="flex h-4 shrink-0 items-end border-b border-white/[0.08] bg-[rgba(18,18,24,0.58)] pl-4 font-mono text-[8px] text-[#71717a] select-none">
               <div className="relative h-full flex-1 overflow-hidden">
                 {[0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800].map(px => (
                   <div
                     key={`rx-${px}`}
-                    className="absolute bottom-0 h-full border-l border-[#303036] pl-0.5 pt-0.5 leading-none"
+                    className="absolute bottom-0 h-full border-l border-white/[0.11] pl-0.5 pt-0.5 leading-none"
                     style={{ left: `${(px / stageDims.width) * 100}%` }}
                   >
                     {px}
@@ -2211,11 +2211,11 @@ export function GraphicsTemplateDesigner({
           )}
           <div className="flex min-h-0 flex-1">
             {showRulers && (
-              <div className="relative w-4 shrink-0 border-r border-[#27272c] bg-[#131316] font-mono text-[7px] text-[#71717a] select-none">
+              <div className="relative w-4 shrink-0 border-r border-white/[0.08] bg-[rgba(18,18,24,0.58)] font-mono text-[7px] text-[#71717a] select-none">
                 {[0, 200, 400, 600, 800, 1000].map(px => (
                   <div
                     key={`ry-${px}`}
-                    className="absolute left-0 w-full border-t border-[#303036] pt-0.5"
+                    className="absolute left-0 w-full border-t border-white/[0.11] pt-0.5"
                     style={{ top: `${Math.min(96, (px / stageDims.height) * 100)}%` }}
                   >
                     <span className="[writing-mode:vertical-rl]">{px}</span>
@@ -2229,7 +2229,7 @@ export function GraphicsTemplateDesigner({
                 e.preventDefault();
                 setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
               }}
-              className="flex flex-1 items-center justify-center overflow-auto bg-[#1a1a1d] p-5 pb-14 sm:p-7 sm:pb-14"
+              className="flex flex-1 items-center justify-center overflow-auto bg-[rgba(18,18,24,0.58)] p-5 pb-14 sm:p-7 sm:pb-14"
             >
                 <div
                   ref={stageRef}
@@ -2276,8 +2276,8 @@ export function GraphicsTemplateDesigner({
                     aspectRatio: `${stageDims.width} / ${stageDims.height}`,
                     width: `${canvasZoom}%`
                   }}
-                  className={`group relative m-auto shrink-0 overflow-visible rounded-[2px] border bg-[#08080a] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none transition ${
-                    photoDropActive ? "border-[#ed1c2b] ring-4 ring-[#ed1c2b]/40" : "border-[#303034]"
+                  className={`group relative m-auto shrink-0 overflow-visible rounded-[2px] border bg-[rgba(8,8,12,0.68)] shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none transition ${
+                    photoDropActive ? "border-[#ff3746]/45 ring-4 ring-[#ff3746]/45" : "border-white/[0.08]"
                   } ${
                     design.aspectRatio === "9:16"
                       ? "max-w-[440px]"
@@ -2289,19 +2289,19 @@ export function GraphicsTemplateDesigner({
                   }`}
                 >
                   {photoDropActive && (
-                    <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[2px] bg-[#0a0a0c]/72 backdrop-blur-[2px]">
-                      <div className="flex flex-col items-center gap-1.5 rounded-lg border-2 border-dashed border-[#ed1c2b] bg-[#140b0d]/95 px-6 py-4 text-center shadow-2xl">
-                        <ImagePlus className="h-6 w-6 text-[#ed1c2b]" />
+                    <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center rounded-[2px] bg-[rgba(8,8,12,0.68)] backdrop-blur-[2px]">
+                      <div className="flex flex-col items-center gap-1.5 rounded-lg border-2 border-dashed border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-6 py-4 text-center shadow-2xl">
+                        <ImagePlus className="h-6 w-6 text-[#ff453a]" />
                         <span className="text-[13px] font-semibold text-white">Drop photo to replace poster image</span>
-                        <span className="text-[10.5px] text-[#a3a3a3]">The previous photo will be removed automatically</span>
+                        <span className="text-[10.5px] text-[#a1a1aa]">The previous photo will be removed automatically</span>
                       </div>
                     </div>
                   )}
                   <div
                     onPointerDown={e => e.stopPropagation()}
-                    className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-white/20 bg-[#09090b]/92 px-2 py-1 shadow-xl opacity-0 transition-opacity group-hover:opacity-100"
+                    className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-white/20 bg-[rgba(8,8,12,0.68)] px-2 py-1 shadow-xl opacity-0 transition-opacity group-hover:opacity-100"
                   >
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium text-white hover:bg-[#c91522]">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium text-white hover:bg-[#d11a2a]">
                       <ImagePlus className="h-3 w-3" />
                       <span>{design.backgroundImageDataUrl || design.featureImageDataUrl ? "Replace Photo" : "Add Photo"}</span>
                       <input
@@ -2318,7 +2318,7 @@ export function GraphicsTemplateDesigner({
                       <button
                         type="button"
                         onClick={() => update({ backgroundImageDataUrl: undefined, featureImageDataUrl: undefined })}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#d4d4d4] hover:bg-[#2a1215] hover:text-[#ff9aa2] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#ff453a] cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
                         <span>Remove Photo</span>
@@ -2376,22 +2376,22 @@ export function GraphicsTemplateDesigner({
                         }}
                         className={`absolute z-20 cursor-move rounded-[2px] transition-colors ${
                           isSelected
-                            ? "border border-[#ed1c2b] bg-[#ed1c2b]/[0.05]"
+                            ? "border border-[#ff3746]/45 bg-[#d11a2a]/[0.05]"
                             : "border border-transparent hover:border-white/55 hover:bg-white/[0.04]"
                         }`}
                       >
                         {(isSelected || isEditing) && (
                           <div
                             onPointerDown={e => e.stopPropagation()}
-                            className="absolute -top-7 left-0 flex items-center gap-1 whitespace-nowrap rounded border border-[#2d2d32] bg-[#0b0b0e]/95 px-2 py-0.5 font-mono text-[9.5px] text-white shadow-lg"
+                            className="absolute -top-7 left-0 flex items-center gap-1 whitespace-nowrap rounded border border-white/[0.08] bg-[#0b0b0e]/95 px-2 py-0.5 font-mono text-[9.5px] text-white shadow-lg"
                           >
-                            <span className="font-semibold text-[#f4f4f5]">{meta.label}</span>
+                            <span className="font-semibold text-[#f5f5f7]">{meta.label}</span>
                             {slot === "title" && (
                               <>
                                 <button
                                   type="button"
                                   onClick={() => update({ titleScale: Math.max(55, (design.titleScale ?? 100) - 8) })}
-                                  className="rounded px-1 text-[#d4d4d8] hover:bg-[#232329] hover:text-white cursor-pointer"
+                                  className="rounded px-1 text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
                                   title="Decrease headline size"
                                 >
                                   A-
@@ -2399,7 +2399,7 @@ export function GraphicsTemplateDesigner({
                                 <button
                                   type="button"
                                   onClick={() => update({ titleScale: Math.min(180, (design.titleScale ?? 100) + 8) })}
-                                  className="rounded px-1 text-[#d4d4d8] hover:bg-[#232329] hover:text-white cursor-pointer"
+                                  className="rounded px-1 text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
                                   title="Increase headline size"
                                 >
                                   A+
@@ -2409,7 +2409,7 @@ export function GraphicsTemplateDesigner({
                             <button
                               type="button"
                               onClick={() => setEditingTextSlot(slot)}
-                              className="rounded px-1 text-[#d4d4d8] hover:bg-[#232329] hover:text-white cursor-pointer"
+                              className="rounded px-1 text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
                             >
                               Edit
                             </button>
@@ -2423,7 +2423,7 @@ export function GraphicsTemplateDesigner({
                                     return { ...curr, textOffsets: nextOff };
                                   })
                                 }
-                                className="rounded px-1 text-[#ff9aa2] hover:bg-[#2a1215] cursor-pointer"
+                                className="rounded px-1 text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                                 title="Reset text back to default position"
                               >
                                 Reset
@@ -2443,7 +2443,7 @@ export function GraphicsTemplateDesigner({
                                 setEditingTextSlot(null);
                               }
                             }}
-                            className="h-full w-full rounded-[2px] border border-[#ed1c2b] bg-[#0b0b0e]/92 px-2 text-[13px] font-semibold text-white outline-none"
+                            className="h-full w-full rounded-[2px] border border-[#ff3746]/45 bg-[#0b0b0e]/92 px-2 text-[13px] font-semibold text-white outline-none"
                           />
                         )}
                       </div>
@@ -2453,17 +2453,17 @@ export function GraphicsTemplateDesigner({
                   {showSwissGrid && (
                     <div className="pointer-events-none absolute inset-0 z-20 grid grid-cols-12 gap-2 px-4">
                       {Array.from({ length: 12 }, (_, idx) => (
-                        <div key={idx} className="h-full border-x border-[#ed1c2b]/20 bg-[#ed1c2b]/[0.025]" />
+                        <div key={idx} className="h-full border-x border-[#ff3746]/45 bg-[#d11a2a]/[0.025]" />
                       ))}
                     </div>
                   )}
 
             {/* Magnetic Center Guides */}
             {snapGuideX && (
-              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-px -translate-x-1/2 bg-[#ed1c2b]" />
+              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-px -translate-x-1/2 bg-[#d11a2a]" />
             )}
             {snapGuideY && (
-              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#ed1c2b]" />
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-px -translate-y-1/2 bg-[#d11a2a]" />
             )}
 
             {/* Direct Manipulation Handles & Double-Click Inline Editing for Custom Canvas Layers */}
@@ -2526,7 +2526,7 @@ export function GraphicsTemplateDesigner({
                   }}
                   className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${
                     dropTargetLayerId === layer.id
-                      ? "ring-4 ring-[#ed1c2b] bg-[#ed1c2b]/15"
+                      ? "ring-4 ring-[#ff3746]/45 bg-[#d11a2a]/15"
                       : isSelected
                         ? "ring-2 ring-white bg-white/[0.04]"
                         : "hover:ring-1 hover:ring-white/50"
@@ -2548,13 +2548,13 @@ export function GraphicsTemplateDesigner({
                         }
                       }}
                       style={{ textAlign: layer.align, fontWeight: layer.fontWeight }}
-                      className="h-full w-full resize-none bg-[#09090b]/92 px-2 py-1 text-[14px] leading-snug text-white outline-none ring-2 ring-[#ed1c2b]"
+                      className="h-full w-full resize-none bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[14px] leading-snug text-white outline-none ring-2 ring-[#ff3746]/45"
                     />
                   )}
                   {isSelected && (
                     <>
-                      <div className="absolute -top-8 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-[#303034] bg-[#0d0d0f]/95 px-1.5 py-0.5 shadow-xl whitespace-nowrap">
-                        <span className="mr-1 max-w-[100px] truncate font-mono text-[8.5px] uppercase text-[#8a8a8a]">
+                      <div className="absolute -top-8 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 shadow-xl whitespace-nowrap">
+                        <span className="mr-1 max-w-[100px] truncate font-mono text-[8.5px] uppercase text-[#a1a1aa]">
                           {layer.name}
                         </span>
                         <button
@@ -2562,7 +2562,7 @@ export function GraphicsTemplateDesigner({
                           onPointerDown={e => e.stopPropagation()}
                           onClick={() => updateLayer(layer.id, { x: Math.round(stageDims.width / 2 - layer.width / 2) })}
                           title="Center horizontally"
-                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
+                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
                         >
                           <AlignCenter className="h-3 w-3" />
                         </button>
@@ -2571,7 +2571,7 @@ export function GraphicsTemplateDesigner({
                           onPointerDown={e => e.stopPropagation()}
                           onClick={() => updateLayer(layer.id, { y: Math.round(stageDims.height / 2 - layer.height / 2) })}
                           title="Center vertically"
-                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
+                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
                         >
                           <AlignVerticalJustifyCenter className="h-3 w-3" />
                         </button>
@@ -2580,7 +2580,7 @@ export function GraphicsTemplateDesigner({
                           onPointerDown={e => e.stopPropagation()}
                           onClick={() => updateLayer(layer.id, { locked: !layer.locked })}
                           title={layer.locked ? "Unlock layer" : "Lock layer"}
-                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
+                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
                         >
                           {layer.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
                         </button>
@@ -2589,7 +2589,7 @@ export function GraphicsTemplateDesigner({
                           onPointerDown={e => e.stopPropagation()}
                           onClick={() => duplicateLayer(layer.id)}
                           title="Duplicate (Ctrl+D)"
-                          className="p-0.5 text-[#d4d4d4] hover:text-white cursor-pointer"
+                          className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
                         >
                           <Copy className="h-3 w-3" />
                         </button>
@@ -2598,7 +2598,7 @@ export function GraphicsTemplateDesigner({
                           onPointerDown={e => e.stopPropagation()}
                           onClick={() => deleteLayer(layer.id)}
                           title="Delete"
-                          className="p-0.5 text-[#d4d4d4] hover:text-[#ed1c2b] cursor-pointer"
+                          className="p-0.5 text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -2619,7 +2619,7 @@ export function GraphicsTemplateDesigner({
                               key={handle}
                               onPointerDown={e => startLayerResize(e, layer, handle)}
                               title="Drag to resize"
-                              className={`absolute h-2.5 w-2.5 rounded-[1px] border border-[#0a0a0c] bg-white shadow ${posClass}`}
+                              className={`absolute h-2.5 w-2.5 rounded-[1px] border border-white/[0.08] bg-white shadow ${posClass}`}
                             />
                           ))}
                         </>
@@ -2635,10 +2635,10 @@ export function GraphicsTemplateDesigner({
 
           {/* Live Operator Dock (Countdown Timer or Sports Scorebug controls when applicable) */}
           {design.variant === "countdown" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#232327] bg-[#131316] px-4 py-2.5 pb-12">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-4 py-2.5 pb-12">
               <div>
                 <div className="text-[12px] font-semibold text-white">Live Countdown Operator</div>
-                <div className="text-[10.5px] text-[#9aa4b4]">
+                <div className="text-[10.5px] text-[#a1a1aa]">
                   Timer ticks live on this canvas and stays synchronized when pushed to Live Studio.
                 </div>
               </div>
@@ -2648,7 +2648,7 @@ export function GraphicsTemplateDesigner({
                     key={mins}
                     type="button"
                     onClick={() => startCountdown(mins)}
-                    className="rounded bg-[#c91522] px-3 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                    className="rounded bg-[#d11a2a] px-3 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
                   >
                     Start {mins}:00
                   </button>
@@ -2656,7 +2656,7 @@ export function GraphicsTemplateDesigner({
                 <button
                   type="button"
                   onClick={() => update({ liveCountdownEndMs: undefined, title: "05:00" })}
-                  className="inline-flex items-center gap-1 rounded border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.07)] px-2.5 py-1.5 text-[11px] text-[#e4e4e7] hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.07)] px-2.5 py-1.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" /> Reset
                 </button>
@@ -2665,20 +2665,20 @@ export function GraphicsTemplateDesigner({
           )}
 
           {(design.variant === "scoreboard" || design.archetype === "sports-versus" || design.archetype === "podcast-dual-frame") && (
-            <div className="grid gap-3 border-t border-[#232327] bg-[#131316] p-3 pb-12 sm:grid-cols-3">
+            <div className="grid gap-3 border-t border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-3 pb-12 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Home Team</div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Home Team</div>
                 <input
                   value={design.homeTeam ?? "HOME"}
                   maxLength={24}
                   onChange={e => update({ homeTeam: e.target.value })}
-                  className="h-8 w-full rounded border border-[#323c4e] bg-[#0e1218] px-2 text-[12px] font-semibold text-white"
+                  className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white"
                 />
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => adjustScore("home", -1)}
-                    className="h-7 flex-1 rounded border border-[#353f52] bg-[#1a202b] text-xs font-bold text-white hover:bg-[#252d3c] cursor-pointer"
+                    className="h-7 flex-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-xs font-bold text-white hover:bg-white/[0.06] cursor-pointer"
                   >
                     −1
                   </button>
@@ -2688,37 +2688,37 @@ export function GraphicsTemplateDesigner({
                   <button
                     type="button"
                     onClick={() => adjustScore("home", 1)}
-                    className="h-7 flex-1 rounded bg-[#c91522] text-xs font-bold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#d11a2a] cursor-pointer"
                   >
                     +1
                   </button>
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Match Clock</div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Match Clock</div>
                 <input
                   value={design.matchClock ?? "45:00"}
                   maxLength={24}
                   onChange={e => update({ matchClock: e.target.value })}
-                  className="h-8 w-full rounded border border-[#323c4e] bg-[#0e1218] px-2 font-mono text-[12px] text-white"
+                  className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 font-mono text-[12px] text-white"
                 />
-                <div className="text-[10px] text-[#7e8a9c]">
+                <div className="text-[10px] text-[#a1a1aa]">
                   Enable <strong>Live Auto-Sync</strong> to update scores live on air instantly.
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Away Team</div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Away Team</div>
                 <input
                   value={design.awayTeam ?? "AWAY"}
                   maxLength={24}
                   onChange={e => update({ awayTeam: e.target.value })}
-                  className="h-8 w-full rounded border border-[#323c4e] bg-[#0e1218] px-2 text-[12px] font-semibold text-white"
+                  className="h-8 w-full rounded border border-white/[0.11] bg-[rgba(8,8,12,0.68)] px-2 text-[12px] font-semibold text-white"
                 />
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => adjustScore("away", -1)}
-                    className="h-7 flex-1 rounded border border-[#353f52] bg-[#1a202b] text-xs font-bold text-white hover:bg-[#252d3c] cursor-pointer"
+                    className="h-7 flex-1 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-xs font-bold text-white hover:bg-white/[0.06] cursor-pointer"
                   >
                     −1
                   </button>
@@ -2728,7 +2728,7 @@ export function GraphicsTemplateDesigner({
                   <button
                     type="button"
                     onClick={() => adjustScore("away", 1)}
-                    className="h-7 flex-1 rounded bg-[#c91522] text-xs font-bold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#d11a2a] cursor-pointer"
                   >
                     +1
                   </button>
@@ -2742,7 +2742,7 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setLeftOpen(v => !v)}
             title={leftOpen ? "Hide left panel" : "Show left panel"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
           >
             {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
           </button>
@@ -2754,7 +2754,7 @@ export function GraphicsTemplateDesigner({
               setRightOpen(!expanding);
             }}
             title={leftOpen || rightOpen ? "Focus canvas" : "Show panels"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
           >
             {leftOpen || rightOpen ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
           </button>
@@ -2762,18 +2762,18 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setRightOpen(v => !v)}
             title={rightOpen ? "Hide inspector" : "Show inspector"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
           >
             {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
           </button>
 
-          <div className="mx-1 h-3.5 w-px bg-[#2c2c32]" />
+          <div className="mx-1 h-3.5 w-px bg-white/[0.06]" />
 
           <button
             type="button"
             onClick={() => setCanvasZoom(z => Math.max(50, z - 15))}
             title="Zoom out"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
           >
             <ZoomOut className="h-3 w-3" />
           </button>
@@ -2781,7 +2781,7 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setCanvasZoom(z => (z === 100 ? 92 : 100))}
             title="Toggle Fit / 100% zoom"
-            className="min-w-[42px] rounded px-1.5 font-mono text-[10px] tabular-nums text-[#e4e4e7] transition-colors duration-150 hover:bg-[#222227] cursor-pointer"
+            className="min-w-[42px] rounded px-1.5 font-mono text-[10px] tabular-nums text-[#f5f5f7] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
           >
             {canvasZoom}%
           </button>
@@ -2789,12 +2789,12 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setCanvasZoom(z => Math.min(180, z + 15))}
             title="Zoom in"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
           >
             <ZoomIn className="h-3 w-3" />
           </button>
 
-          <div className="mx-1 h-3.5 w-px bg-[#2c2c32]" />
+          <div className="mx-1 h-3.5 w-px bg-white/[0.06]" />
 
           <StudioViewMenu
             backdrop={backdrop}
@@ -2825,7 +2825,7 @@ export function GraphicsTemplateDesigner({
               setAnimNonce(Date.now());
             }}
             title={previewActive ? "Preview animate out" : "Preview animate in"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#d4d4d8] hover:bg-[#222227] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
           >
             {previewActive ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
           </button>
@@ -2833,7 +2833,7 @@ export function GraphicsTemplateDesigner({
 
         {/* Whisper Status Indicator */}
         {status && (
-          <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[240px] truncate rounded bg-[#111113]/80 px-2 py-0.5 text-[10px] text-[#8a8a93] backdrop-blur-sm 2xl:block">
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[240px] truncate rounded bg-[rgba(8,8,12,0.68)] px-2 py-0.5 text-[10px] text-[#a1a1aa] backdrop-blur-sm 2xl:block">
             {status}
           </div>
         )}
@@ -2845,7 +2845,7 @@ export function GraphicsTemplateDesigner({
           <div className="flex-1 space-y-4 overflow-y-auto p-3.5">
           {selectedTextSlot ? (
             <div className="space-y-3.5">
-              <div className="flex items-center justify-between border-b border-[#232327] pb-2.5">
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
                 <div>
                   <div className="text-[12px] font-semibold text-white">{TEXT_SLOT_META[selectedTextSlot].label}</div>
                   <div className="text-[10px] text-[#71717a]">Template text · drag to move</div>
@@ -2856,7 +2856,7 @@ export function GraphicsTemplateDesigner({
                     setSelectedTextSlot(null);
                     setEditingTextSlot(null);
                   }}
-                  className="rounded px-2 py-1 text-[10px] text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+                  className="rounded px-2 py-1 text-[10px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
                 >
                   Done
                 </button>
@@ -2867,7 +2867,7 @@ export function GraphicsTemplateDesigner({
                   rows={2}
                   value={design[TEXT_SLOT_META[selectedTextSlot].field] ?? ""}
                   onChange={e => update({ [TEXT_SLOT_META[selectedTextSlot].field]: e.target.value } as Partial<LiveGraphicTemplate>)}
-                  className="w-full resize-none rounded border border-[#26262b] bg-[#0c0c0e] p-2 text-[12px] text-white focus:border-[#52525b] focus:outline-none"
+                  className="w-full resize-none rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[12px] text-white focus:border-white/[0.16] focus:outline-none"
                 />
               </label>
               {selectedTextSlot === "title" && (
@@ -2888,7 +2888,7 @@ export function GraphicsTemplateDesigner({
                       max={160}
                       value={design.titleScale}
                       onChange={e => update({ titleScale: Number(e.target.value) })}
-                      className="w-full accent-[#c91522]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
                   <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
@@ -2896,7 +2896,7 @@ export function GraphicsTemplateDesigner({
                     <select
                       value={design.textEffect ?? "none"}
                       onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
-                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                     >
                       {DRIX_TEXT_EFFECTS.map(ef => (
                         <option key={ef.id} value={ef.id}>{ef.label}</option>
@@ -2919,7 +2919,7 @@ export function GraphicsTemplateDesigner({
                         }
                       })
                     }
-                    className="h-7 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-white"
+                    className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white"
                   />
                 </label>
                 <label className="space-y-1">
@@ -2935,7 +2935,7 @@ export function GraphicsTemplateDesigner({
                         }
                       })
                     }
-                    className="h-7 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-white"
+                    className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white"
                   />
                 </label>
               </div>
@@ -2948,22 +2948,22 @@ export function GraphicsTemplateDesigner({
                     return { ...curr, textOffsets: nextOff };
                   })
                 }
-                className="inline-flex h-8 w-full items-center justify-center rounded border border-[#2a2a30] bg-[#1a1a1f] text-[11px] text-[#d4d4d8] hover:text-white cursor-pointer"
+                className="inline-flex h-8 w-full items-center justify-center rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer"
               >
                 Reset Position
               </button>
             </div>
           ) : selectedLayer ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-[#232327] pb-2">
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                 <div>
-                  <div className="text-[11.5px] font-semibold text-[#f2f2f3]">Layer</div>
+                  <div className="text-[11.5px] font-semibold text-[#f5f5f7]">Layer</div>
                   <div className="font-mono text-[9.5px] uppercase tracking-[0.04em] text-[#71717a]">{selectedLayer.kind}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedLayerId(null)}
-                  className="rounded-[4px] px-2 py-1 text-[10px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[#222227] hover:text-white cursor-pointer"
+                  className="rounded-[4px] px-2 py-1 text-[10px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
                 >
                   Done
                 </button>
@@ -2973,7 +2973,7 @@ export function GraphicsTemplateDesigner({
                 <input
                   value={selectedLayer.name}
                   onChange={e => updateLayer(selectedLayer.id, { name: e.target.value })}
-                  className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white transition-colors duration-150 focus:border-[#52525b] focus:outline-none"
+                  className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
                 />
               </label>
               {(selectedLayer.kind === "text" || selectedLayer.kind === "pill" || selectedLayer.kind === "live-badge") && (
@@ -2984,7 +2984,7 @@ export function GraphicsTemplateDesigner({
                       value={selectedLayer.text}
                       maxLength={240}
                       onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
-                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white transition-colors duration-150 focus:border-[#52525b] focus:outline-none"
+                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white transition-colors duration-150 focus:border-white/[0.16] focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
@@ -3000,7 +3000,7 @@ export function GraphicsTemplateDesigner({
                     <select
                       value={selectedLayer.textEffect ?? "none"}
                       onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as DrixTextEffect })}
-                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white focus:border-[#52525b] focus:outline-none"
+                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white focus:border-white/[0.16] focus:outline-none"
                     >
                       {DRIX_TEXT_EFFECTS.map(ef => (
                         <option key={ef.id} value={ef.id}>{ef.label}</option>
@@ -3010,7 +3010,7 @@ export function GraphicsTemplateDesigner({
                   <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
                     <div className="flex justify-between">
                       <span>Font Size</span>
-                      <span className="font-mono tabular-nums text-[#d4d4d8]">{selectedLayer.fontSize}px</span>
+                      <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.fontSize}px</span>
                     </div>
                     <input
                       type="range"
@@ -3018,16 +3018,16 @@ export function GraphicsTemplateDesigner({
                       max={140}
                       value={selectedLayer.fontSize}
                       onChange={e => updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })}
-                      className="h-1 w-full accent-[#c91522] cursor-pointer"
+                      className="h-1 w-full accent-[#d11a2a] cursor-pointer"
                     />
                   </label>
-                  <div className="flex items-center gap-4 pt-0.5 text-[10.5px] text-[#d4d4d8]">
+                  <div className="flex items-center gap-4 pt-0.5 text-[10.5px] text-[#f5f5f7]">
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(selectedLayer.uppercase)}
                         onChange={e => updateLayer(selectedLayer.id, { uppercase: e.target.checked })}
-                        className="accent-[#c91522]"
+                        className="accent-[#d11a2a]"
                       />
                       Uppercase
                     </label>
@@ -3036,7 +3036,7 @@ export function GraphicsTemplateDesigner({
                         type="checkbox"
                         checked={Boolean(selectedLayer.shadow)}
                         onChange={e => updateLayer(selectedLayer.id, { shadow: e.target.checked })}
-                        className="accent-[#c91522]"
+                        className="accent-[#d11a2a]"
                       />
                       Shadow
                     </label>
@@ -3044,9 +3044,9 @@ export function GraphicsTemplateDesigner({
                 </>
               )}
               {selectedLayer.kind === "image" && (
-                <div className="space-y-2 border-t border-[#232327] pt-2.5">
+                <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
                   <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Image Frame</div>
-                  <div className="grid grid-cols-4 gap-1 rounded-[4px] bg-[#0b0b0d] p-0.5">
+                  <div className="grid grid-cols-4 gap-1 rounded-[4px] bg-[rgba(8,8,12,0.68)] p-0.5">
                     {(["rounded", "circle", "arch", "rect"] as const).map(shape => (
                       <button
                         key={shape}
@@ -3054,15 +3054,15 @@ export function GraphicsTemplateDesigner({
                         onClick={() => updateLayer(selectedLayer.id, { imageShape: shape })}
                         className={`rounded-[3px] py-1 text-[9.5px] font-medium capitalize transition-colors duration-150 cursor-pointer ${
                           (selectedLayer.imageShape ?? "rounded") === shape
-                            ? "bg-[#26262c] text-white"
-                            : "text-[#8a8a93] hover:text-white"
+                            ? "bg-white/[0.06] text-white"
+                            : "text-[#a1a1aa] hover:text-white"
                         }`}
                       >
                         {shape}
                       </button>
                     ))}
                   </div>
-                  <label className="flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-[#34343c] bg-[#101012] text-[10.5px] text-[#d4d4d8] transition-colors duration-150 hover:border-[#52525b] hover:text-white">
+                  <label className="flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-white/[0.11] bg-[rgba(8,8,12,0.68)] text-[10.5px] text-[#f5f5f7] transition-colors duration-150 hover:border-white/[0.16] hover:text-white">
                     <ImagePlus className="h-3.5 w-3.5" />
                     <span>Replace Image</span>
                     <input
@@ -3079,7 +3079,7 @@ export function GraphicsTemplateDesigner({
                     type="button"
                     disabled={removingBg || !selectedLayer.imageSrc}
                     onClick={() => void runPhotoBgRemoval("layer")}
-                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#2a2a30] bg-[#1b1b20] text-[10.5px] font-medium text-[#e4e4e7] transition-colors duration-150 hover:bg-[#25252b] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-40 cursor-pointer"
                   >
                     <Scissors className="h-3 w-3" />
                     {removingBg ? "Removing…" : "Remove Background"}
@@ -3087,7 +3087,7 @@ export function GraphicsTemplateDesigner({
                   <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
                     <div className="flex justify-between">
                       <span>Border</span>
-                      <span className="font-mono tabular-nums text-[#d4d4d8]">{selectedLayer.strokeWidth ?? 0}px</span>
+                      <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.strokeWidth ?? 0}px</span>
                     </div>
                     <input
                       type="range"
@@ -3095,19 +3095,19 @@ export function GraphicsTemplateDesigner({
                       max={16}
                       value={selectedLayer.strokeWidth ?? 0}
                       onChange={e => updateLayer(selectedLayer.id, { strokeWidth: Number(e.target.value) })}
-                      className="h-1 w-full accent-[#c91522] cursor-pointer"
+                      className="h-1 w-full accent-[#d11a2a] cursor-pointer"
                     />
                   </label>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2 border-t border-[#232327] pt-2.5">
+              <div className="grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-2.5">
                 <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
                   {selectedLayer.kind === "text" ? "Text Color" : "Accent"}
                   <input
                     type="color"
                     value={selectedLayer.color}
                     onChange={e => updateLayer(selectedLayer.id, { color: e.target.value })}
-                    className="h-7 w-full cursor-pointer rounded-[4px] border border-[#26262b] bg-[#0c0c0e] p-0.5"
+                    className="h-7 w-full cursor-pointer rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5"
                   />
                 </label>
                 <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
@@ -3116,14 +3116,14 @@ export function GraphicsTemplateDesigner({
                     type="color"
                     value={selectedLayer.background}
                     onChange={e => updateLayer(selectedLayer.id, { background: e.target.value })}
-                    className="h-7 w-full cursor-pointer rounded-[4px] border border-[#26262b] bg-[#0c0c0e] p-0.5"
+                    className="h-7 w-full cursor-pointer rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5"
                   />
                 </label>
               </div>
               <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
                 <div className="flex justify-between">
                   <span>Opacity</span>
-                  <span className="font-mono tabular-nums text-[#d4d4d8]">{selectedLayer.opacity}%</span>
+                  <span className="font-mono tabular-nums text-[#f5f5f7]">{selectedLayer.opacity}%</span>
                 </div>
                 <input
                   type="range"
@@ -3131,14 +3131,14 @@ export function GraphicsTemplateDesigner({
                   max={100}
                   value={selectedLayer.opacity}
                   onChange={e => updateLayer(selectedLayer.id, { opacity: Number(e.target.value) })}
-                  className="h-1 w-full accent-[#c91522] cursor-pointer"
+                  className="h-1 w-full accent-[#d11a2a] cursor-pointer"
                 />
               </label>
               {selectedLayer.kind !== "text" && (
                 <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
                   <div className="flex justify-between">
                     <span>Corner Radius</span>
-                    <span className="font-mono tabular-nums text-[#d4d4d8]">{Math.min(60, selectedLayer.borderRadius)}px</span>
+                    <span className="font-mono tabular-nums text-[#f5f5f7]">{Math.min(60, selectedLayer.borderRadius)}px</span>
                   </div>
                   <input
                     type="range"
@@ -3146,11 +3146,11 @@ export function GraphicsTemplateDesigner({
                     max={60}
                     value={Math.min(60, selectedLayer.borderRadius)}
                     onChange={e => updateLayer(selectedLayer.id, { borderRadius: Number(e.target.value) })}
-                    className="h-1 w-full accent-[#c91522] cursor-pointer"
+                    className="h-1 w-full accent-[#d11a2a] cursor-pointer"
                   />
                 </label>
               )}
-              <div className="space-y-1.5 border-t border-[#232327] pt-2.5">
+              <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
                 <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Transform</div>
                 <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px] tabular-nums text-[#a1a1aa]">
                   <label className="space-y-1">
@@ -3159,7 +3159,7 @@ export function GraphicsTemplateDesigner({
                       type="number"
                       value={selectedLayer.x}
                       onChange={e => updateLayer(selectedLayer.id, { x: Number(e.target.value) })}
-                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3168,7 +3168,7 @@ export function GraphicsTemplateDesigner({
                       type="number"
                       value={selectedLayer.y}
                       onChange={e => updateLayer(selectedLayer.id, { y: Number(e.target.value) })}
-                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3177,7 +3177,7 @@ export function GraphicsTemplateDesigner({
                       type="number"
                       value={selectedLayer.width}
                       onChange={e => updateLayer(selectedLayer.id, { width: Math.max(8, Number(e.target.value)) })}
-                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
                     />
                   </label>
                   <label className="space-y-1">
@@ -3186,7 +3186,7 @@ export function GraphicsTemplateDesigner({
                       type="number"
                       value={selectedLayer.height}
                       onChange={e => updateLayer(selectedLayer.id, { height: Math.max(2, Number(e.target.value)) })}
-                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                      className="h-7 w-full rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-white focus:border-white/[0.16] focus:outline-none"
                     />
                   </label>
                 </div>
@@ -3194,7 +3194,7 @@ export function GraphicsTemplateDesigner({
               <button
                 type="button"
                 onClick={() => deleteLayer(selectedLayer.id)}
-                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#4a2024] bg-[#1e1012] text-[10.5px] font-medium text-[#fca5a5] transition-colors duration-150 hover:bg-[#2c1518] cursor-pointer"
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" /> Delete Layer
               </button>
@@ -3202,7 +3202,7 @@ export function GraphicsTemplateDesigner({
           ) : (
             <div className="space-y-3.5">
               {/* Precision Underline Tab Bar: Design | Type | Motion | FX */}
-              <div className="grid grid-cols-4 border-b border-[#232327]">
+              <div className="grid grid-cols-4 border-b border-white/[0.08]">
                 {(
                   [
                     ["design", "Design"],
@@ -3218,12 +3218,12 @@ export function GraphicsTemplateDesigner({
                       type="button"
                       onClick={() => setInspectorTab(tab)}
                       className={`relative h-8 text-[11px] font-medium tracking-[0.02em] transition-colors duration-150 cursor-pointer focus-visible:outline-none ${
-                        active ? "text-white" : "text-[#71717a] hover:text-[#d4d4d8]"
+                        active ? "text-white" : "text-[#71717a] hover:text-[#f5f5f7]"
                       }`}
                     >
                       {label}
                       {active && (
-                        <span className="absolute bottom-[-1px] left-2 right-2 h-[2px] rounded-t bg-[#c91522]" />
+                        <span className="absolute bottom-[-1px] left-2 right-2 h-[2px] rounded-t bg-[#d11a2a]" />
                       )}
                     </button>
                   );
@@ -3238,7 +3238,7 @@ export function GraphicsTemplateDesigner({
                       <select
                         value={design.variant}
                         onChange={e => update({ variant: e.target.value as LiveGraphicVariant })}
-                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                       >
                         <option value="lower-third">Lower Third</option>
                         <option value="full-screen">Full-Screen</option>
@@ -3253,7 +3253,7 @@ export function GraphicsTemplateDesigner({
                       <select
                         value={design.stylePreset ?? "broadcast"}
                         onChange={e => update({ stylePreset: e.target.value as LiveGraphicStylePreset })}
-                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                       >
                         <option value="broadcast">Broadcast</option>
                         <option value="editorial">Editorial</option>
@@ -3269,7 +3269,7 @@ export function GraphicsTemplateDesigner({
                     <select
                       value={design.archetype ?? "broadcast-desk"}
                       onChange={e => update({ archetype: e.target.value as LiveGraphicArchetype })}
-                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                     >
                       {ARCHETYPE_OPTIONS.map(opt => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -3277,7 +3277,7 @@ export function GraphicsTemplateDesigner({
                     </select>
                   </label>
 
-                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Text Content</div>
                     <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
                       Headline
@@ -3285,7 +3285,7 @@ export function GraphicsTemplateDesigner({
                         value={design.title}
                         maxLength={80}
                         onChange={e => update({ title: e.target.value })}
-                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2.5 text-[12px] font-medium text-white"
+                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[12px] font-medium text-white"
                       />
                     </label>
                     <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
@@ -3294,7 +3294,7 @@ export function GraphicsTemplateDesigner({
                         value={design.subtitle}
                         maxLength={120}
                         onChange={e => update({ subtitle: e.target.value })}
-                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
                       />
                     </label>
                     <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
@@ -3303,7 +3303,7 @@ export function GraphicsTemplateDesigner({
                         value={design.eyebrow}
                         maxLength={64}
                         onChange={e => update({ eyebrow: e.target.value })}
-                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
                       />
                     </label>
                     <div className="grid grid-cols-2 gap-2">
@@ -3314,7 +3314,7 @@ export function GraphicsTemplateDesigner({
                           maxLength={24}
                           placeholder="LIVE"
                           onChange={e => update({ badgeText: e.target.value })}
-                          className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                          className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                         />
                       </label>
                       <label className="space-y-1 text-[10px] text-[#a1a1aa]">
@@ -3323,13 +3323,13 @@ export function GraphicsTemplateDesigner({
                           value={design.brandLabel}
                           maxLength={26}
                           onChange={e => update({ brandLabel: e.target.value })}
-                          className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                          className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                         />
                       </label>
                     </div>
                   </div>
 
-                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
                     <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Colors</div>
                     <div className="space-y-1.5">
                       {(
@@ -3345,14 +3345,14 @@ export function GraphicsTemplateDesigner({
                         return (
                           <label key={key} className="flex items-center justify-between gap-2 text-[10.5px] text-[#a1a1aa]">
                             <span>{label}</span>
-                            <div className="flex items-center gap-1.5 rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-1.5 py-0.5">
+                            <div className="flex items-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5">
                               <input
                                 type="color"
                                 value={val}
                                 onChange={e => update({ [key]: e.target.value })}
                                 className="h-4 w-4 cursor-pointer rounded-[2px] border-0 bg-transparent p-0"
                               />
-                              <span className="w-[56px] font-mono text-[9.5px] uppercase tabular-nums text-[#d4d4d8]">
+                              <span className="w-[56px] font-mono text-[9.5px] uppercase tabular-nums text-[#f5f5f7]">
                                 {val.slice(0, 7)}
                               </span>
                             </div>
@@ -3362,14 +3362,14 @@ export function GraphicsTemplateDesigner({
                     </div>
                   </div>
 
-                  <div className="space-y-2 border-t border-[#232327] pt-3">
-                    <label className="flex items-center justify-between text-[11px] text-[#d4d4d8] cursor-pointer">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                    <label className="flex items-center justify-between text-[11px] text-[#f5f5f7] cursor-pointer">
                       <span>Scrolling Ticker</span>
                       <input
                         type="checkbox"
                         checked={design.showTicker}
                         onChange={e => update({ showTicker: e.target.checked })}
-                        className="accent-[#c91522]"
+                        className="accent-[#d11a2a]"
                       />
                     </label>
                     {design.showTicker && (
@@ -3378,7 +3378,7 @@ export function GraphicsTemplateDesigner({
                         maxLength={240}
                         placeholder="Breaking ticker updates…"
                         onChange={e => update({ tickerText: e.target.value })}
-                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                        className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
                       />
                     )}
                   </div>
@@ -3397,7 +3397,7 @@ export function GraphicsTemplateDesigner({
                     <select
                       value={design.textEffect ?? "none"}
                       onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
-                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                     >
                       {DRIX_TEXT_EFFECTS.map(ef => (
                         <option key={ef.id} value={ef.id}>{ef.label} — {ef.desc}</option>
@@ -3412,7 +3412,7 @@ export function GraphicsTemplateDesigner({
                       max={145}
                       value={design.titleScale}
                       onChange={e => update({ titleScale: Number(e.target.value) })}
-                      className="w-full accent-[#c91522]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
                   <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
@@ -3423,10 +3423,10 @@ export function GraphicsTemplateDesigner({
                       max={820}
                       value={design.titleY}
                       onChange={e => update({ titleY: Number(e.target.value) })}
-                      className="w-full accent-[#c91522]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
-                  <p className="rounded border border-[#232327] bg-[#101012] p-2.5 text-[10.5px] leading-relaxed text-[#8a8a93]">
+                  <p className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[10.5px] leading-relaxed text-[#a1a1aa]">
                     Tip: Drag Headline, Subtitle, Eyebrow, or Brand directly on the canvas — double-click any text to edit inline.
                   </p>
                 </div>
@@ -3444,7 +3444,7 @@ export function GraphicsTemplateDesigner({
                         setPreviewActive(true);
                         setAnimNonce(Date.now());
                       }}
-                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white"
                     >
                       <option value="none">Instant Cut</option>
                       <option value="fade">Dissolve</option>
@@ -3462,7 +3462,7 @@ export function GraphicsTemplateDesigner({
                       step={50}
                       value={design.animationDurationMs}
                       onChange={e => update({ animationDurationMs: Number(e.target.value) })}
-                      className="w-full accent-[#c91522]"
+                      className="w-full accent-[#d11a2a]"
                     />
                   </label>
                   <div className="grid grid-cols-2 gap-1.5 pt-1">
@@ -3472,7 +3472,7 @@ export function GraphicsTemplateDesigner({
                         setPreviewActive(true);
                         setAnimNonce(Date.now());
                       }}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[11px] font-medium text-white hover:bg-[#24242b] cursor-pointer"
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                     >
                       <Play className="h-3 w-3" /> Play In
                     </button>
@@ -3482,7 +3482,7 @@ export function GraphicsTemplateDesigner({
                         setPreviewActive(false);
                         setAnimNonce(Date.now());
                       }}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[11px] font-medium text-[#d4d4d8] hover:bg-[#24242b] cursor-pointer"
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                     >
                       <Pause className="h-3 w-3" /> Play Out
                     </button>
@@ -3508,7 +3508,7 @@ export function GraphicsTemplateDesigner({
                       <label key={key} className="block space-y-1.5 text-[10px] font-medium text-[#a1a1aa]">
                         <div className="flex justify-between">
                           <span>{label}</span>
-                          <span className="font-mono tabular-nums text-[#e4e4e7]">{gpuFx[key].toFixed(2)}</span>
+                          <span className="font-mono tabular-nums text-[#f5f5f7]">{gpuFx[key].toFixed(2)}</span>
                         </div>
                         <input
                           type="range"
@@ -3517,25 +3517,25 @@ export function GraphicsTemplateDesigner({
                           step={step}
                           value={gpuFx[key]}
                           onChange={e => setGpuFx({ ...gpuFx, [key]: Number(e.target.value) })}
-                          className="h-1 w-full accent-[#c91522] cursor-pointer"
+                          className="h-1 w-full accent-[#d11a2a] cursor-pointer"
                         />
                       </label>
                     ))}
                     <button
                       type="button"
                       onClick={() => setGpuFx(DEFAULT_SHADER_FX)}
-                      className="h-7 w-full rounded border border-[#2a2a30] bg-[#1a1a1f] text-[10.5px] text-[#d4d4d8] hover:text-white cursor-pointer"
+                      className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] text-[#f5f5f7] hover:text-white cursor-pointer"
                     >
                       Reset GPU FX
                     </button>
                   </div>
 
-                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Surface Texture</div>
                     <select
                       value={design.surfaceTexture ?? "none"}
                       onChange={e => update({ surfaceTexture: e.target.value as SurfaceTextureKind })}
-                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                      className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
                     >
                       {SURFACE_TEXTURES.map(tex => (
                         <option key={tex.id} value={tex.id}>{tex.label}</option>
@@ -3550,7 +3550,7 @@ export function GraphicsTemplateDesigner({
                           max={85}
                           value={design.surfaceTextureOpacity ?? 32}
                           onChange={e => update({ surfaceTextureOpacity: Number(e.target.value) })}
-                          className="w-full accent-[#c91522]"
+                          className="w-full accent-[#d11a2a]"
                         />
                       </label>
                     )}
@@ -3561,7 +3561,7 @@ export function GraphicsTemplateDesigner({
                             type="button"
                             disabled={removingBg}
                             onClick={() => void runPhotoBgRemoval("feature")}
-                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[10px] text-[#d4d4d8] hover:text-white disabled:opacity-45 cursor-pointer"
+                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10px] text-[#f5f5f7] hover:text-white disabled:opacity-45 cursor-pointer"
                           >
                             <Scissors className="h-3 w-3" /> Cutout BG
                           </button>
@@ -3571,7 +3571,7 @@ export function GraphicsTemplateDesigner({
                             type="button"
                             disabled={removingBg}
                             onClick={() => void runPhotoBgRemoval("logo")}
-                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[10px] text-[#d4d4d8] hover:text-white disabled:opacity-45 cursor-pointer"
+                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10px] text-[#f5f5f7] hover:text-white disabled:opacity-45 cursor-pointer"
                           >
                             <Scissors className="h-3 w-3" /> Logo BG
                           </button>
@@ -3580,9 +3580,9 @@ export function GraphicsTemplateDesigner({
                     )}
                   </div>
 
-                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Render Engine</div>
-                    <div className="grid grid-cols-2 gap-1 rounded bg-[#0b0b0d] p-0.5">
+                    <div className="grid grid-cols-2 gap-1 rounded bg-[rgba(8,8,12,0.68)] p-0.5">
                       {(
                         [
                           ["auto", "Studio"],
@@ -3594,7 +3594,7 @@ export function GraphicsTemplateDesigner({
                           type="button"
                           onClick={() => setRenderEngine(mode)}
                           className={`h-7 rounded text-[10.5px] font-medium cursor-pointer ${
-                            renderEngine === mode ? "bg-[#26262c] text-white" : "text-[#8a8a93] hover:text-white"
+                            renderEngine === mode ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:text-white"
                           }`}
                         >
                           {label}
@@ -3609,7 +3609,7 @@ export function GraphicsTemplateDesigner({
                 <button
                   type="button"
                   onClick={() => deleteSaved(design.id)}
-                  className="inline-flex items-center gap-1.5 border-t border-[#232327] pt-3 text-[11px] text-[#fca5a5] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 border-t border-white/[0.08] pt-3 text-[11px] text-[#ff453a] hover:underline cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete Saved Template
                 </button>

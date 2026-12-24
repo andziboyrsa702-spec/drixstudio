@@ -198,7 +198,7 @@ export function VoiceoverRecorderModal({
               type="checkbox"
               checked={syncWithVideo}
               onChange={e => setSyncWithVideo(e.target.checked)}
-              className="accent-[#ed1c2b]"
+              className="accent-[#d11a2a]"
             />
           </label>
 
@@ -362,7 +362,7 @@ export function CopyPasteAttributesModal({
                   type="checkbox"
                   checked={flags[key]}
                   onChange={e => setFlags(f => ({ ...f, [key]: e.target.checked }))}
-                  className="accent-[#ed1c2b]"
+                  className="accent-[#d11a2a]"
                 />
               </label>
             ))}
@@ -715,7 +715,7 @@ export function ProColorWheelsPanel({
       </div>
       <label className="flex items-center justify-between text-[10.5px] text-[#a1a1aa] cursor-pointer">
         <span>Overexposure Zebra Warning</span>
-        <input type="checkbox" checked={showZebras} onChange={onToggleZebras} className="accent-[#ed1c2b]" />
+        <input type="checkbox" checked={showZebras} onChange={onToggleZebras} className="accent-[#d11a2a]" />
       </label>
     </div>
   );
@@ -1002,7 +1002,7 @@ export function ProNleToolboxPanel({
         </div>
         <label className="flex items-center justify-between text-[10.5px] text-[#f5f5f7] cursor-pointer">
           <span>Burn-In SMPTE Timecode Stamp</span>
-          <input type="checkbox" checked={timecodeBurnIn} onChange={onToggleTimecodeBurnIn} className="accent-[#ed1c2b]" />
+          <input type="checkbox" checked={timecodeBurnIn} onChange={onToggleTimecodeBurnIn} className="accent-[#d11a2a]" />
         </label>
         <div className="border-t border-white/[0.09] pt-2">
           <div className="mb-1 text-[10px] text-[#a1a1aa]">Clip / PIP Frame Shape</div>

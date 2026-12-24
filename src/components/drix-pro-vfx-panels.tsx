@@ -50,16 +50,16 @@ export function ProVfxStudioPanel({
   const bezier = cur.bezierEase ?? [0.25, 0.1, 0.25, 1.0];
 
   return (
-    <div className="space-y-2.5 rounded-[4px] border border-[#222222] bg-[#070707] p-2.5">
-      <div className="flex items-center justify-between border-b border-[#1b1b1b] pb-1.5">
+    <div className="space-y-2.5 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
+      <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Sliders className="h-3.5 w-3.5 text-[#ed1c2b]" />
+          <Sliders className="h-3.5 w-3.5 text-[#ff453a]" />
           <span>DRIX Pro VFX &amp; Motion</span>
         </div>
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex items-center gap-1 rounded border border-[#282828] bg-[#121212] px-1.5 py-0.5 text-[9.5px] text-[#a3a3a3] hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
         >
           <RotateCcw className="h-2.5 w-2.5" /> Reset VFX
         </button>
@@ -84,8 +84,8 @@ export function ProVfxStudioPanel({
             onClick={() => setSubTab(id)}
             className={`rounded-[3px] border px-1.5 py-0.5 text-[9px] font-medium cursor-pointer transition-colors ${
               subTab === id
-                ? "border-[#ed1c2b] bg-[#240a0e] text-white"
-                : "border-[#222222] bg-[#0e0e0e] text-[#9a9a9a] hover:text-white"
+                ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
             }`}
           >
             {label}
@@ -101,10 +101,10 @@ export function ProVfxStudioPanel({
               key={p.id}
               type="button"
               onClick={() => onChange({ ...DEFAULT_PRO_VFX, ...p.patch })}
-              className="flex flex-col rounded-[4px] border border-[#222222] bg-[#0e0e0e] px-2 py-1.5 text-left hover:border-[#ed1c2b] hover:bg-[#190a0c] cursor-pointer"
+              className="flex flex-col rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1.5 text-left hover:border-[#ff3746]/45 hover:bg-[rgba(8,8,12,0.68)] cursor-pointer"
             >
-              <span className="truncate text-[10px] font-semibold text-[#ececec]">{p.label}</span>
-              <span className="text-[8.5px] uppercase tracking-wider text-[#787878]">{p.category}</span>
+              <span className="truncate text-[10px] font-semibold text-[#f5f5f7]">{p.label}</span>
+              <span className="text-[8.5px] uppercase tracking-wider text-[#71717a]">{p.category}</span>
             </button>
           ))}
         </div>
@@ -170,7 +170,7 @@ export function ProVfxStudioPanel({
             unit="%"
             onChange={v => patch({ bulgeAmount: v })}
           />
-          <div className="grid grid-cols-2 gap-2 border-t border-[#1c1c1c] pt-2">
+          <div className="grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-2">
             <SliderRow
               label="3D Tilt X"
               value={cur.tilt3dX ?? 0}
@@ -190,11 +190,11 @@ export function ProVfxStudioPanel({
           </div>
           <div className="grid grid-cols-2 gap-2 pt-1">
             <label className="space-y-1">
-              <span className="text-[9.5px] text-[#8d8d8d]">Kaleidoscope</span>
+              <span className="text-[9.5px] text-[#a1a1aa]">Kaleidoscope</span>
               <select
                 value={cur.kaleidoscope ?? 0}
                 onChange={e => patch({ kaleidoscope: Number(e.target.value) as 0 | 4 | 6 | 8 | 12 })}
-                className="h-7 w-full rounded border border-[#282828] bg-[#0d0d0d] px-1.5 text-[10px] text-white"
+                className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] text-white"
               >
                 <option value={0}>Off</option>
                 <option value={4}>4 Segments</option>
@@ -204,11 +204,11 @@ export function ProVfxStudioPanel({
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-[9.5px] text-[#8d8d8d]">Mirror Tile</span>
+              <span className="text-[9.5px] text-[#a1a1aa]">Mirror Tile</span>
               <select
                 value={cur.mirrorMode ?? "none"}
                 onChange={e => patch({ mirrorMode: e.target.value as MirrorTileMode })}
-                className="h-7 w-full rounded border border-[#282828] bg-[#0d0d0d] px-1.5 text-[10px] text-white"
+                className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] text-white"
               >
                 <option value="none">Off</option>
                 <option value="horizontal">Horizontal Mirror</option>
@@ -242,7 +242,7 @@ export function ProVfxStudioPanel({
             />
           )}
           <div className="flex items-center justify-between gap-2 pt-1">
-            <span className="text-[9.5px] text-[#8d8d8d]">Radial Blur Mode</span>
+            <span className="text-[9.5px] text-[#a1a1aa]">Radial Blur Mode</span>
             <div className="flex gap-1">
               {(["zoom", "spin"] as RadialBlurMode[]).map(m => (
                 <button
@@ -251,8 +251,8 @@ export function ProVfxStudioPanel({
                   onClick={() => patch({ radialBlurMode: m })}
                   className={`rounded border px-2 py-0.5 text-[9px] uppercase cursor-pointer ${
                     (cur.radialBlurMode ?? "zoom") === m
-                      ? "border-[#ed1c2b] bg-[#240a0e] text-white"
-                      : "border-[#262626] bg-[#0e0e0e] text-[#969696]"
+                      ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                      : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
                   }`}
                 >
                   {m}
@@ -311,7 +311,7 @@ export function ProVfxStudioPanel({
             <div className="grid grid-cols-3 gap-1.5">
               <SliderRow label="Ray X" value={cur.lightRaysX ?? 50} min={0} max={100} onChange={v => patch({ lightRaysX: v })} />
               <SliderRow label="Ray Y" value={cur.lightRaysY ?? 22} min={0} max={100} onChange={v => patch({ lightRaysY: v })} />
-              <label className="flex flex-col items-end justify-between text-[9.5px] text-[#8d8d8d]">
+              <label className="flex flex-col items-end justify-between text-[9.5px] text-[#a1a1aa]">
                 <span>Ray Tint</span>
                 <input
                   type="color"
@@ -332,9 +332,9 @@ export function ProVfxStudioPanel({
             onChange={v => patch({ lightSweep: v })}
           />
 
-          <div className="space-y-1.5 border-t border-[#1c1c1c] pt-2">
+          <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
             <div className="flex items-center justify-between">
-              <span className="text-[9.5px] text-[#8d8d8d]">Optical Lens Flare</span>
+              <span className="text-[9.5px] text-[#a1a1aa]">Optical Lens Flare</span>
               <div className="flex gap-1">
                 {(["anamorphic", "sun", "cinema"] as LensFlareStyle[]).map(st => (
                   <button
@@ -343,8 +343,8 @@ export function ProVfxStudioPanel({
                     onClick={() => patch({ lensFlareStyle: st })}
                     className={`rounded border px-1.5 py-0.5 text-[8.5px] uppercase cursor-pointer ${
                       (cur.lensFlareStyle ?? "anamorphic") === st
-                        ? "border-[#ed1c2b] bg-[#240a0e] text-white"
-                        : "border-[#262626] bg-[#0e0e0e] text-[#969696]"
+                        ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                        : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
                     }`}
                   >
                     {st}
@@ -401,11 +401,11 @@ export function ProVfxStudioPanel({
           />
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="text-[9.5px] text-[#8d8d8d]">Posterize Time</span>
+              <span className="text-[9.5px] text-[#a1a1aa]">Posterize Time</span>
               <select
                 value={cur.posterizeFps ?? 0}
                 onChange={e => patch({ posterizeFps: Number(e.target.value) })}
-                className="h-7 w-full rounded border border-[#282828] bg-[#0d0d0d] px-1.5 text-[10px] text-white"
+                className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] text-white"
               >
                 <option value={0}>Off (Full FPS)</option>
                 <option value={15}>15 fps</option>
@@ -416,11 +416,11 @@ export function ProVfxStudioPanel({
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-[9.5px] text-[#8d8d8d]">Weather Particles</span>
+              <span className="text-[9.5px] text-[#a1a1aa]">Weather Particles</span>
               <select
                 value={cur.particlesKind ?? "none"}
                 onChange={e => patch({ particlesKind: e.target.value as ParticlePresetKind })}
-                className="h-7 w-full rounded border border-[#282828] bg-[#0d0d0d] px-1.5 text-[10px] text-white"
+                className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] text-white"
               >
                 <option value="none">Off</option>
                 <option value="rain">Cinematic Rain</option>
@@ -484,7 +484,7 @@ export function ProVfxStudioPanel({
                   }
                 })
               }
-              className="accent-[#ed1c2b]"
+              className="accent-[#d11a2a]"
             />
           </label>
           <input
@@ -501,7 +501,7 @@ export function ProVfxStudioPanel({
               })
             }
             placeholder="Title text (e.g. DRIX STUDIO)"
-            className="h-7 w-full rounded border border-[#282828] bg-[#0e0e0e] px-2 text-[11px] font-bold text-white"
+            className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] font-bold text-white"
           />
           <SliderRow
             label="Matte Text Height"
@@ -521,7 +521,7 @@ export function ProVfxStudioPanel({
             }
           />
           <div className="flex items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-1.5 text-[#bdbdbd] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[#a1a1aa] cursor-pointer">
               <input
                 type="checkbox"
                 checked={Boolean(cur.trackMatte?.invert)}
@@ -534,11 +534,11 @@ export function ProVfxStudioPanel({
                     }
                   })
                 }
-                className="accent-[#ed1c2b]"
+                className="accent-[#d11a2a]"
               />
               <span>Invert Cutout</span>
             </label>
-            <label className="inline-flex items-center gap-1.5 text-[#bdbdbd]">
+            <label className="inline-flex items-center gap-1.5 text-[#a1a1aa]">
               <span>Backdrop</span>
               <input
                 type="color"
@@ -562,13 +562,13 @@ export function ProVfxStudioPanel({
       {/* 7. INTERACTIVE CUBIC-BEZIER VELOCITY / KEYFRAME EASING GRAPH */}
       {subTab === "motion" && (
         <div className="space-y-2 text-[10.5px]">
-          <div className="flex items-center justify-between text-[9.5px] text-[#969696]">
+          <div className="flex items-center justify-between text-[9.5px] text-[#a1a1aa]">
             <span>Keyframe &amp; Velocity Bezier Curve</span>
-            <span className="font-mono text-[#d4d4d4]">
+            <span className="font-mono text-[#f5f5f7]">
               ({bezier.map(n => n.toFixed(2)).join(", ")})
             </span>
           </div>
-          <svg viewBox="0 0 160 96" className="h-[92px] w-full rounded border border-[#242424] bg-[#050505]">
+          <svg viewBox="0 0 160 96" className="h-[92px] w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
             <line x1="16" y1="80" x2="144" y2="16" stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" />
             <line
               x1="16"
@@ -601,7 +601,7 @@ export function ProVfxStudioPanel({
                 key={bp.label}
                 type="button"
                 onClick={() => patch({ bezierEase: bp.value })}
-                className="rounded border border-[#262626] bg-[#101010] px-1.5 py-0.5 text-[9px] text-[#d4d4d4] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+                className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9px] text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white cursor-pointer"
               >
                 {bp.label}
               </button>
@@ -665,10 +665,10 @@ export function LumetriProColorPanel({
     curveChannel === "r" ? "#ef4444" : curveChannel === "g" ? "#22c55e" : curveChannel === "b" ? "#38bdf8" : "#ffffff";
 
   return (
-    <div className="space-y-3 rounded-[4px] border border-[#222222] bg-[#070707] p-2.5 text-[10.5px]">
-      <div className="flex items-center justify-between border-b border-[#1b1b1b] pb-1.5">
+    <div className="space-y-3 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[10.5px]">
+      <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Sliders className="h-3.5 w-3.5 text-[#ed1c2b]" />
+          <Sliders className="h-3.5 w-3.5 text-[#ff453a]" />
           Pro 3D LUT, RGB Curves &amp; HSL
         </span>
       </div>
@@ -676,11 +676,11 @@ export function LumetriProColorPanel({
       {/* 1. TRUE 3D .CUBE LUT ENGINE */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[9.5px] uppercase tracking-wider text-[#8d8d8d]">
+          <span className="text-[9.5px] uppercase tracking-wider text-[#a1a1aa]">
             3D .cube LUT {cur.cubeLut ? `· ${cur.cubeLut.name}` : "· Off"}
           </span>
           <div className="flex items-center gap-1">
-            <label className="inline-flex items-center gap-1 rounded border border-[#2a2a2a] bg-[#141414] px-1.5 py-0.5 text-[9px] text-[#e0e0e0] hover:border-[#ed1c2b] cursor-pointer">
+            <label className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9px] text-[#f5f5f7] hover:border-[#ff3746]/45 cursor-pointer">
               <Upload className="h-2.5 w-2.5" />
               <span>Load .cube</span>
               <input
@@ -698,7 +698,7 @@ export function LumetriProColorPanel({
               <button
                 type="button"
                 onClick={() => onChange({ ...cur, cubeLut: null })}
-                className="rounded border border-[#2a2a2a] bg-[#141414] px-1.5 py-0.5 text-[9px] text-[#a3a3a3] hover:text-white cursor-pointer"
+                className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9px] text-[#a1a1aa] hover:text-white cursor-pointer"
               >
                 Clear
               </button>
@@ -720,8 +720,8 @@ export function LumetriProColorPanel({
               onClick={() => onChange({ ...cur, cubeLut: createBuiltInCubeLut(id) })}
               className={`rounded border px-2 py-1 text-[9.5px] font-medium cursor-pointer ${
                 cur.cubeLut?.name.toLowerCase().includes(id.split("-")[0])
-                  ? "border-[#ed1c2b] bg-[#240a0e] text-white"
-                  : "border-[#222222] bg-[#0e0e0e] text-[#bdbdbd] hover:text-white"
+                  ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
               }`}
             >
               {label}
@@ -731,7 +731,7 @@ export function LumetriProColorPanel({
       </div>
 
       {/* 2. 5-POINT RGB CURVES */}
-      <div className="space-y-1.5 border-t border-[#1b1b1b] pt-2">
+      <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
         <div className="flex items-center justify-between">
           <div className="flex gap-1">
             {(["master", "r", "g", "b"] as Array<keyof RgbCurvesConfig>).map(ch => (
@@ -741,8 +741,8 @@ export function LumetriProColorPanel({
                 onClick={() => setCurveChannel(ch)}
                 className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase cursor-pointer ${
                   curveChannel === ch
-                    ? "border-[#ed1c2b] bg-[#240a0e] text-white"
-                    : "border-[#242424] bg-[#0d0d0d] text-[#8f8f8f]"
+                    ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa]"
                 }`}
               >
                 {ch === "master" ? "RGB" : ch.toUpperCase()}
@@ -755,7 +755,7 @@ export function LumetriProColorPanel({
               onClick={() =>
                 onChange({ ...cur, rgbCurves: { ...curves, master: [0, 44, 128, 212, 255] } })
               }
-              className="rounded border border-[#242424] bg-[#101010] px-1.5 py-0.5 text-[8.5px] text-[#c4c4c4] hover:text-white cursor-pointer"
+              className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[8.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               S-Curve
             </button>
@@ -764,14 +764,14 @@ export function LumetriProColorPanel({
               onClick={() =>
                 onChange({ ...cur, rgbCurves: { ...curves, master: [26, 74, 130, 192, 245] } })
               }
-              className="rounded border border-[#242424] bg-[#101010] px-1.5 py-0.5 text-[8.5px] text-[#c4c4c4] hover:text-white cursor-pointer"
+              className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[8.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               Matte
             </button>
             <button
               type="button"
               onClick={() => onChange({ ...cur, rgbCurves: { ...DEFAULT_RGB_CURVES } })}
-              className="rounded border border-[#242424] bg-[#101010] px-1.5 py-0.5 text-[8.5px] text-[#969696] hover:text-white cursor-pointer"
+              className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[8.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               Reset
             </button>
@@ -779,7 +779,7 @@ export function LumetriProColorPanel({
         </div>
 
         {/* Live Curve Preview SVG */}
-        <svg viewBox="0 0 160 88" className="h-[80px] w-full rounded border border-[#222222] bg-[#040404]">
+        <svg viewBox="0 0 160 88" className="h-[80px] w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
           <line x1="12" y1="76" x2="148" y2="12" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
           <polyline
             fill="none"
@@ -800,7 +800,7 @@ export function LumetriProColorPanel({
           ))}
         </svg>
 
-        <div className="grid grid-cols-5 gap-1 text-center text-[8.5px] text-[#8a8a8a]">
+        <div className="grid grid-cols-5 gap-1 text-center text-[8.5px] text-[#a1a1aa]">
           {["Blk", "Shd", "Mid", "Hi", "Wht"].map((lbl, idx) => (
             <label key={lbl} className="space-y-0.5">
               <span>{lbl}</span>
@@ -818,24 +818,24 @@ export function LumetriProColorPanel({
       </div>
 
       {/* 3. HSL SECONDARY QUALIFIER & SIN-CITY LEAVE COLOR */}
-      <div className="space-y-1.5 border-t border-[#1b1b1b] pt-2">
+      <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
         <div className="flex items-center justify-between">
           <label className="inline-flex items-center gap-1.5 font-medium text-white cursor-pointer">
             <input
               type="checkbox"
               checked={hsl.enabled}
               onChange={e => onChange({ ...cur, hslSecondary: { ...hsl, enabled: e.target.checked } })}
-              className="accent-[#ed1c2b]"
+              className="accent-[#d11a2a]"
             />
             <span>HSL Secondary / Leave Color</span>
           </label>
           {hsl.enabled && (
-            <label className="inline-flex items-center gap-1 text-[9.5px] text-[#facc15] cursor-pointer">
+            <label className="inline-flex items-center gap-1 text-[9.5px] text-[#ffd60a] cursor-pointer">
               <input
                 type="checkbox"
                 checked={hsl.leaveColor}
                 onChange={e => onChange({ ...cur, hslSecondary: { ...hsl, leaveColor: e.target.checked } })}
-                className="accent-[#ed1c2b]"
+                className="accent-[#d11a2a]"
               />
               <span>Leave Color</span>
             </label>
@@ -887,7 +887,7 @@ export function LumetriProColorPanel({
       </div>
 
       {/* 4. TWO-TONE TINT MAP */}
-      <div className="space-y-1.5 border-t border-[#1b1b1b] pt-2">
+      <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
         <SliderRow
           label="Two-Tone Tint Map"
           value={cur.tintAmount ?? 0}
@@ -897,7 +897,7 @@ export function LumetriProColorPanel({
           onChange={v => onChange({ ...cur, tintAmount: v })}
         />
         {(cur.tintAmount ?? 0) > 0 && (
-          <div className="flex items-center justify-between gap-2 text-[9.5px] text-[#969696]">
+          <div className="flex items-center justify-between gap-2 text-[9.5px] text-[#a1a1aa]">
             <label className="inline-flex items-center gap-1.5">
               <span>Map Black</span>
               <input
@@ -941,47 +941,47 @@ export function AdjustmentLayersPanel({
   onDelete: (id: string) => void;
 }) {
   return (
-    <div className="space-y-2 rounded-[4px] border border-[#222222] bg-[#070707] p-2.5 text-[10.5px]">
+    <div className="space-y-2 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[10.5px]">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white">
-          <Layers className="h-3.5 w-3.5 text-[#ed1c2b]" />
+          <Layers className="h-3.5 w-3.5 text-[#ff453a]" />
           Adjustment Layers ({layers.length})
         </span>
         <button
           type="button"
           onClick={onAdd}
-          className="rounded border border-[#ed1c2b] bg-[#220a0d] px-2 py-0.5 text-[9.5px] font-semibold text-white hover:bg-[#3a1016] cursor-pointer"
+          className="rounded border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] px-2 py-0.5 text-[9.5px] font-semibold text-white hover:bg-[rgba(209,26,42,0.16)] cursor-pointer"
         >
           + Add Layer
         </button>
       </div>
       {layers.length === 0 ? (
-        <p className="text-[9.5px] text-[#787878]">
+        <p className="text-[9.5px] text-[#71717a]">
           Apply one global grade, 3D LUT, or Pro VFX across multiple timeline clips at once.
         </p>
       ) : (
         <div className="space-y-2">
           {layers.map(layer => (
-            <div key={layer.id} className="space-y-1.5 rounded border border-[#1f1f1f] bg-[#0d0d0d] p-2">
+            <div key={layer.id} className="space-y-1.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
               <div className="flex items-center justify-between gap-1">
                 <label className="inline-flex items-center gap-1.5 font-medium text-white cursor-pointer">
                   <input
                     type="checkbox"
                     checked={layer.enabled}
                     onChange={e => onUpdate(layer.id, { enabled: e.target.checked })}
-                    className="accent-[#ed1c2b]"
+                    className="accent-[#d11a2a]"
                   />
                   <span>{layer.name}</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => onDelete(layer.id)}
-                  className="text-[9px] text-[#a3a3a3] hover:text-[#ed1c2b] cursor-pointer"
+                  className="text-[9px] text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
                 >
                   Remove
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 text-[9px] text-[#8f8f8f]">
+              <div className="grid grid-cols-2 gap-1.5 text-[9px] text-[#a1a1aa]">
                 <label>
                   In (s)
                   <input
@@ -991,7 +991,7 @@ export function AdjustmentLayersPanel({
                     step={0.5}
                     value={layer.startTime}
                     onChange={e => onUpdate(layer.id, { startTime: Math.max(0, Number(e.target.value)) })}
-                    className="mt-0.5 h-6 w-full rounded border border-[#262626] bg-[#060606] px-1.5 text-[10px] text-white"
+                    className="mt-0.5 h-6 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] text-white"
                   />
                 </label>
                 <label>
@@ -1003,7 +1003,7 @@ export function AdjustmentLayersPanel({
                     step={0.5}
                     value={layer.endTime}
                     onChange={e => onUpdate(layer.id, { endTime: Math.max(layer.startTime + 0.5, Number(e.target.value)) })}
-                    className="mt-0.5 h-6 w-full rounded border border-[#262626] bg-[#060606] px-1.5 text-[10px] text-white"
+                    className="mt-0.5 h-6 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] text-white"
                   />
                 </label>
               </div>
@@ -1014,21 +1014,21 @@ export function AdjustmentLayersPanel({
                 <button
                   type="button"
                   onClick={() => onUpdate(layer.id, { proVfx: { ...(layer.proVfx ?? {}), cubeLut: createBuiltInCubeLut("kodak-2383") } })}
-                  className="rounded border border-[#262626] bg-[#141414] px-1.5 py-0.5 text-[8.5px] text-[#d4d4d4] hover:border-[#ed1c2b] cursor-pointer"
+                  className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[8.5px] text-[#f5f5f7] hover:border-[#ff3746]/45 cursor-pointer"
                 >
                   + Kodak 3D LUT
                 </button>
                 <button
                   type="button"
                   onClick={() => onUpdate(layer.id, { proVfx: { ...(layer.proVfx ?? {}), lightRays: 55 } })}
-                  className="rounded border border-[#262626] bg-[#141414] px-1.5 py-0.5 text-[8.5px] text-[#d4d4d4] hover:border-[#ed1c2b] cursor-pointer"
+                  className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[8.5px] text-[#f5f5f7] hover:border-[#ff3746]/45 cursor-pointer"
                 >
                   + God Rays
                 </button>
                 <button
                   type="button"
                   onClick={() => onUpdate(layer.id, { proVfx: { ...(layer.proVfx ?? {}), particlesKind: "dust", particlesDensity: 50 } })}
-                  className="rounded border border-[#262626] bg-[#141414] px-1.5 py-0.5 text-[8.5px] text-[#d4d4d4] hover:border-[#ed1c2b] cursor-pointer"
+                  className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[8.5px] text-[#f5f5f7] hover:border-[#ff3746]/45 cursor-pointer"
                 >
                   + Film Dust
                 </button>
@@ -1186,8 +1186,8 @@ function SliderRow({
   return (
     <label className="block space-y-0.5">
       <div className="flex justify-between text-[9.5px]">
-        <span className="text-[#949494]">{label}</span>
-        <span className="tabular-nums text-[#e8e8e8]">
+        <span className="text-[#a1a1aa]">{label}</span>
+        <span className="tabular-nums text-[#f5f5f7]">
           {value}
           {unit}
         </span>

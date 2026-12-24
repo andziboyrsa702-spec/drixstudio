@@ -56,17 +56,17 @@ const policies = [
 export default function PoliciesPage() {
   return <main className="min-h-screen bg-[var(--canvas)] px-5 py-10 text-[var(--ink-primary)] sm:px-8">
     <article className="mx-auto max-w-4xl space-y-8">
-      <header className="border-b border-[#54232a] pb-7">
-        <Link href="/login" className="text-xs text-[#ff7a84] hover:underline">← Back to DRIX STUDIO</Link>
-        <p className="mt-7 text-xs font-bold uppercase tracking-[.22em] text-[#f04452]">DRIX STUDIO · POLICY CENTRE</p>
+      <header className="border-b border-[#ff3746]/45 pb-7">
+        <Link href="/login" className="text-xs text-[#ff453a] hover:underline">← Back to DRIX STUDIO</Link>
+        <p className="mt-7 text-xs font-bold uppercase tracking-[.22em] text-[#ff453a]">DRIX STUDIO · POLICY CENTRE</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Platform policies and service notices</h1>
-        <p className="mt-4 text-sm leading-7 text-[#b6bdc8]">A consolidated policy framework covering privacy, content, acceptable use, automated studio tools, security, cookies, payments and service operation.</p>
-        <div className="mt-5 rounded-lg border border-[#805c2a] bg-[#241d12] p-4 text-sm leading-6 text-[#f1d6a8]"><strong>Pre-launch legal review required.</strong> This is a comprehensive product-policy draft, not legal advice or a claim of legal compliance. The operator identity, contact details, actual data flows, retention periods, payment terms and governing law must be verified and completed before publication.</div>
-        <p className="mt-4 text-xs text-[#858b96]">Draft version 1.0 · Prepared 14 December 2026 · Replace this date and version when formally approved.</p>
+        <p className="mt-4 text-sm leading-7 text-[#a1a1aa]">A consolidated policy framework covering privacy, content, acceptable use, automated studio tools, security, cookies, payments and service operation.</p>
+        <div className="mt-5 rounded-lg border border-[#ffd60a]/40 bg-[rgba(18,18,24,0.58)] p-4 text-sm leading-6 text-[#ffd60a]"><strong>Pre-launch legal review required.</strong> This is a comprehensive product-policy draft, not legal advice or a claim of legal compliance. The operator identity, contact details, actual data flows, retention periods, payment terms and governing law must be verified and completed before publication.</div>
+        <p className="mt-4 text-xs text-[#a1a1aa]">Draft version 1.0 · Prepared 14 December 2026 · Replace this date and version when formally approved.</p>
       </header>
-      <nav className="rounded-xl border border-[#2c3039] bg-[#15171d] p-5"><h2 className="text-sm font-semibold text-white">Policy contents</h2><ol className="mt-3 grid gap-2 text-sm text-[#c2c7d0] sm:grid-cols-2">{policies.map((p,i)=><li key={p.title}><a href={`#policy-${i+1}`} className="hover:text-white hover:underline">{p.title}</a></li>)}</ol></nav>
-      {policies.map((p,i)=><section id={`policy-${i+1}`} key={p.title} className="scroll-mt-6 rounded-xl border border-[#2b303a] bg-[#14171d] p-6 sm:p-8"><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#e44b57]">POLICY {String(i+1).padStart(2,"0")}</p><h2 className="mt-2 text-xl font-semibold text-white">{p.title}</h2><div className="mt-4 space-y-4 text-sm leading-7 text-[#b7bec9]">{p.paragraphs.map((paragraph,j)=><p key={j}>{paragraph}</p>)}</div></section>)}
-      <footer className="border-t border-[#303541] pt-6 text-sm text-[#9da5b2]"><p>Related documents: <Link className="text-[#ff7a84] hover:underline" href="/legal/privacy">Privacy</Link> · <Link className="text-[#ff7a84] hover:underline" href="/legal/terms">Terms</Link> · <Link className="text-[#ff7a84] hover:underline" href="/legal/cookies">Cookies</Link> · <Link className="text-[#ff7a84] hover:underline" href="/help/complete-guide">Complete Help Centre</Link></p></footer>
+      <nav className="rounded-xl border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-5"><h2 className="text-sm font-semibold text-white">Policy contents</h2><ol className="mt-3 grid gap-2 text-sm text-[#f5f5f7] sm:grid-cols-2">{policies.map((p,i)=><li key={p.title}><a href={`#policy-${i+1}`} className="hover:text-white hover:underline">{p.title}</a></li>)}</ol></nav>
+      {policies.map((p,i)=><section id={`policy-${i+1}`} key={p.title} className="scroll-mt-6 rounded-xl border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-6 sm:p-8"><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#ff453a]">POLICY {String(i+1).padStart(2,"0")}</p><h2 className="mt-2 text-xl font-semibold text-white">{p.title}</h2><div className="mt-4 space-y-4 text-sm leading-7 text-[#a1a1aa]">{p.paragraphs.map((paragraph,j)=><p key={j}>{paragraph}</p>)}</div></section>)}
+      <footer className="border-t border-white/[0.11] pt-6 text-sm text-[#a1a1aa]"><p>Related documents: <Link className="text-[#ff453a] hover:underline" href="/legal/privacy">Privacy</Link> · <Link className="text-[#ff453a] hover:underline" href="/legal/terms">Terms</Link> · <Link className="text-[#ff453a] hover:underline" href="/legal/cookies">Cookies</Link> · <Link className="text-[#ff453a] hover:underline" href="/help/complete-guide">Complete Help Centre</Link></p></footer>
     </article>
   </main>;
 }

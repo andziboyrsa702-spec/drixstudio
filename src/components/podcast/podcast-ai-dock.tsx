@@ -147,9 +147,9 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
   const totalSkipSec = props.skipRanges.reduce((acc, s) => acc + Math.max(0, s.end - s.start), 0);
 
   return (
-    <aside className="flex flex-col rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] overflow-hidden">
+    <aside className="glass-panel flex flex-col overflow-hidden rounded-xl">
       {/* 5-Tab Engineering Switcher */}
-      <div className="grid grid-cols-5 border-b border-[var(--hairline)] bg-[var(--rail)] p-1 gap-0.5">
+      <div className="grid grid-cols-5 gap-0.5 border-b border-white/[0.08] bg-white/[0.025] p-1">
         {TABS.map(tab => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -159,10 +159,10 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               type="button"
               onClick={() => onTabChange(tab.id)}
               className={`flex flex-col items-center justify-center gap-0.5 rounded py-1.5 text-[10px] font-medium cursor-pointer transition-colors ${
-                active ? "bg-[#283142] text-white" : "text-[#848fa3] hover:text-white"
+                active ? "bg-white/[0.06] text-white" : "text-[#a1a1aa] hover:text-white"
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#ff4d58]" : ""}`} />
+              <Icon className={`h-3.5 w-3.5 ${active ? "text-[#ff453a]" : ""}`} />
               <span>{tab.label}</span>
             </button>
           );
@@ -173,17 +173,17 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
       <div className="flex-1 p-3 space-y-2.5 overflow-y-auto max-h-[600px]">
         {activeTab === "cuts" && (
           <>
-            <div className="flex items-center justify-between gap-2 border-b border-[#272e3b] pb-2">
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
               <div>
                 <div className="text-[12.5px] font-semibold text-white">Cut list ({props.cuts.length})</div>
-                <p className="text-[10.5px] text-[#848fa3]">Click a timestamp to jump &amp; preview</p>
+                <p className="text-[10.5px] text-[#a1a1aa]">Click a timestamp to jump &amp; preview</p>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={props.onLogCut}
                   disabled={!props.activeCamera.assetId}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-[#384357] bg-[#242b38] px-2 text-[11px] font-medium text-white hover:bg-[#2d3647] disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.11] bg-white/[0.06] px-2 text-[11px] font-medium text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="h-3 w-3" /> Log cut
                 </button>
@@ -193,7 +193,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                     onClick={props.onClearCuts}
                     title="Clear all cuts"
                     aria-label="Clear all cuts"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#384357] bg-[#191e28] text-[#98a2b3] hover:text-[#ff7b82] cursor-pointer"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -208,18 +208,18 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                   return (
                     <div
                       key={cut.id}
-                      className="flex items-center justify-between gap-2 rounded border border-[#2c3442] bg-[#1f242f] px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5"
                       style={{ borderLeftWidth: 3, borderLeftColor: camColor }}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="tabular-nums text-[10px] text-[#8a94a6]">
+                          <span className="tabular-nums text-[10px] text-[#a1a1aa]">
                             {String(idx + 1).padStart(2, "0")}
                           </span>
                           <select
                             value={cut.slot}
                             onChange={e => props.onChangeCutSlot(cut.id, Number(e.target.value) as PodcastSlotNumber)}
-                            className="h-6 rounded border border-[#374053] bg-[#11141a] px-1.5 text-[11px] text-white"
+                            className="h-6 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-1.5 text-[11px] text-white"
                           >
                             {props.cameras.map(c => (
                               <option key={c.slot} value={c.slot}>
@@ -228,7 +228,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                             ))}
                           </select>
                           {cut.auto && (
-                            <span className="rounded bg-[#222630] px-1 py-0.5 text-[9px] font-medium text-[#9aa2b1]">
+                            <span className="rounded bg-white/[0.06] px-1 py-0.5 text-[9px] font-medium text-[#a1a1aa]">
                               {cut.reason === "crosstalk" ? "WIDE" : "AUTO"}
                             </span>
                           )}
@@ -236,7 +236,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                         <button
                           type="button"
                           onClick={() => props.onSwitchAndSeek(cut.slot, cut.start)}
-                          className="mt-0.5 tabular-nums text-[10.5px] text-[#9aa6b8] hover:text-white cursor-pointer"
+                          className="mt-0.5 tabular-nums text-[10.5px] text-[#a1a1aa] hover:text-white cursor-pointer"
                         >
                           {formatTimecode(cut.start, 30)} → {formatTimecode(cut.end, 30)}
                         </button>
@@ -245,7 +245,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                         type="button"
                         onClick={() => props.onDeleteCut(cut.id)}
                         aria-label="Delete cut"
-                        className="text-[#707b8e] hover:text-[#ff7b82] cursor-pointer"
+                        className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -253,29 +253,29 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                   );
                 })
               ) : (
-                <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11.5px] text-[#848fa3]">
+                <div className="rounded border border-dashed border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4 text-center text-[11.5px] text-[#a1a1aa]">
                   Click <strong>Auto-Switch</strong> to cut between cameras by speaker voice, or press{" "}
                   <strong>1–4</strong> while playing.
                 </div>
               )}
             </div>
 
-            <div className="space-y-1.5 border-t border-[#272e3b] pt-2.5">
+            <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   disabled={props.cuts.length === 0}
                   onClick={props.onCopyChapters}
-                  className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[#374053] bg-[#202633] text-[11px] font-medium text-[#e2e8f0] hover:text-white disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-7 items-center justify-center gap-1 rounded border border-white/[0.11] bg-white/[0.06] text-[11px] font-medium text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
                 >
-                  {props.copiedChapters ? <Check className="h-3 w-3 text-[#d4d8df]" /> : <Copy className="h-3 w-3" />}
+                  {props.copiedChapters ? <Check className="h-3 w-3 text-[#f5f5f7]" /> : <Copy className="h-3 w-3" />}
                   {props.copiedChapters ? "Copied!" : "Copy Chapters"}
                 </button>
                 <button
                   type="button"
                   disabled={props.cuts.length === 0}
                   onClick={props.onDownloadCutSheet}
-                  className="inline-flex h-7 items-center justify-center gap-1 rounded border border-[#374053] bg-[#202633] text-[11px] font-medium text-[#e2e8f0] hover:text-white disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-7 items-center justify-center gap-1 rounded border border-white/[0.11] bg-white/[0.06] text-[11px] font-medium text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
                 >
                   <Download className="h-3 w-3" /> Cut Sheet
                 </button>
@@ -283,7 +283,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               {props.projectId && (
                 <Link
                   href={`/editor/${props.projectId}`}
-                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#374053] bg-[#232a37] text-[11.5px] font-medium text-[#dce3ef] hover:text-white"
+                  className="flex h-8 w-full items-center justify-center gap-1.5 rounded border border-white/[0.11] bg-white/[0.06] text-[11.5px] font-medium text-[#f5f5f7] hover:text-white"
                 >
                   <Film className="h-3.5 w-3.5" />
                   Open timeline in Editor
@@ -295,16 +295,16 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
 
         {activeTab === "faces" && (
           <div className="space-y-2.5">
-            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-1">
+            <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2.5 space-y-1">
               <div className="flex items-center justify-between text-[12px] font-semibold text-white">
                 <span>Speaker Framing</span>
                 {props.faceProviderLabel && (
-                  <span className="rounded bg-[#1f242e] px-1.5 py-0.5 text-[9px] text-[#9aa2b1]">
+                  <span className="rounded bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 text-[9px] text-[#a1a1aa]">
                     {props.faceProviderLabel}
                   </span>
                 )}
               </div>
-              <p className="text-[10.5px] leading-relaxed text-[#94a3b8]">
+              <p className="text-[10.5px] leading-relaxed text-[#a1a1aa]">
                 Automatically finds every speaker&apos;s face and zooms in to show{" "}
                 <strong className="text-white">only the speaking person&apos;s face</strong> — even from a single wide-angle podcast camera.
               </p>
@@ -315,7 +315,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 type="button"
                 disabled={props.detectingFaces || !props.activeCamera.assetId}
                 onClick={props.onRunAiFaceDetection}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded bg-[#c91522] px-2 text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded bg-[#d11a2a] px-2 text-[11px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
               >
                 <UserCheck className="h-3.5 w-3.5" />
                 {props.detectingFaces ? "Scanning…" : "Detect Faces"}
@@ -326,8 +326,8 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 onClick={props.onTogglePinFaceMode}
                 className={`inline-flex h-8 items-center justify-center gap-1.5 rounded border px-2 text-[11px] font-medium cursor-pointer disabled:opacity-40 ${
                   props.pinFaceMode
-                    ? "border-[#d4d8df] bg-[#1b1f27] text-[#d4d8df]"
-                    : "border-[#384357] bg-[#1f2634] text-[#dce3ef] hover:text-white"
+                    ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                    : "border-white/[0.11] bg-white/[0.06] text-[#f5f5f7] hover:text-white"
                 }`}
               >
                 <UserCheck className="h-3.5 w-3.5" />
@@ -338,7 +338,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               <button
                 type="button"
                 onClick={props.onAutoSplitWideShot}
-                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-2 text-[11px] font-semibold text-[#d4d8df] hover:bg-[#232833] cursor-pointer"
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] font-semibold text-[#f5f5f7] hover:bg-white/[0.06] cursor-pointer"
               >
                 <Scissors className="h-3 w-3" /> Auto-Split Wide Shot by Speaker Faces
               </button>
@@ -347,7 +347,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               type="button"
               disabled={props.matchingColors}
               onClick={props.onMatchCameraColors}
-              className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-2 text-[11px] font-medium text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] font-medium text-[#f5f5f7] hover:text-white disabled:opacity-40 cursor-pointer"
             >
               <Sliders className="h-3 w-3" />
               {props.matchingColors
@@ -359,11 +359,11 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
 
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
-                <span className="text-[10.5px] text-[#98a2b3]">Face-Only Crop</span>
+                <span className="text-[10.5px] text-[#a1a1aa]">Face-Only Crop</span>
                 <select
                   value={props.faceCropMode}
                   onChange={e => props.onFaceCropModeChange(e.target.value as "off" | "auto" | "closeup")}
-                  className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                  className="h-7 w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] text-white"
                 >
                   <option value="off">Full Frame (Off)</option>
                   <option value="auto">Auto Face Focus</option>
@@ -371,11 +371,11 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 </select>
               </label>
               <label className="block space-y-1">
-                <span className="text-[10.5px] text-[#98a2b3]">Output Aspect</span>
+                <span className="text-[10.5px] text-[#a1a1aa]">Output Aspect</span>
                 <select
                   value={props.targetAspect}
                   onChange={e => props.onTargetAspectChange(e.target.value as "16:9" | "9:16")}
-                  className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                  className="h-7 w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] text-white"
                 >
                   <option value="16:9">16:9 YouTube</option>
                   <option value="9:16">9:16 Shorts / Reels</option>
@@ -385,14 +385,14 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium text-[#cbd5e1]">
+                <span className="text-[11px] font-medium text-[#f5f5f7]">
                   Detected speaker faces ({props.detectedFaces.length})
                 </span>
                 {props.detectedFaces.length > 0 && (
                   <button
                     type="button"
                     onClick={props.onClearFaces}
-                    className="text-[10.5px] text-[#94a3b8] hover:text-[#ff7b82] cursor-pointer"
+                    className="text-[10.5px] text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
                   >
                     Clear
                   </button>
@@ -408,8 +408,8 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                         key={face.id}
                         className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 ${
                           selected
-                            ? "border-[#ed1c2b] bg-[#2a1518]"
-                            : "border-[#2c3442] bg-[#1e2430] hover:border-[#425069]"
+                            ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
+                            : "border-white/[0.11] bg-[rgba(18,18,24,0.58)] hover:border-white/[0.16]"
                         }`}
                       >
                         <button
@@ -419,11 +419,11 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                         >
                           <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-white">
                             <span className="truncate">{face.label}</span>
-                            <span className="rounded bg-[#131a24] px-1 py-0.5 tabular-nums text-[9px] text-[#d4d8df]">
+                            <span className="rounded bg-[rgba(18,18,24,0.58)] px-1 py-0.5 tabular-nums text-[9px] text-[#f5f5f7]">
                               {Math.round(face.speakingScore * 100)}% active
                             </span>
                           </div>
-                          <div className="tabular-nums text-[10px] text-[#8a94a6]">
+                          <div className="tabular-nums text-[10px] text-[#a1a1aa]">
                             Face X:{Math.round(face.cx * 100)}% · Y:{Math.round(face.cy * 100)}%
                             {typeof face.timeSec === "number" ? ` · @ ${formatTimecode(face.timeSec, 30)}` : ""}
                           </div>
@@ -432,7 +432,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                           type="button"
                           onClick={() => props.onRemoveFace(face.id)}
                           aria-label={`Remove ${face.label}`}
-                          className="text-[#707b8e] hover:text-[#ff7b82] cursor-pointer"
+                          className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -441,7 +441,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                   })}
                 </div>
               ) : (
-                <div className="rounded border border-dashed border-[#343d4f] bg-[#12161e] p-4 text-center text-[11px] text-[#848fa3]">
+                <div className="rounded border border-dashed border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4 text-center text-[11px] text-[#a1a1aa]">
                   Click <strong>Detect Faces</strong> to scan the active video with Face Detection, or click{" "}
                   <strong>Pin Face Manually</strong> and tap a person&apos;s face directly on the monitor.
                 </div>
@@ -457,7 +457,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 type="button"
                 disabled={props.transcribing || !props.activeCamera.assetId}
                 onClick={props.onRunTranscribe}
-                className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded bg-[#272c37] px-3 text-[11.5px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded bg-white/[0.06] px-3 text-[11.5px] font-semibold text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
               >
                 <AudioLines className="h-3.5 w-3.5" />
                 {props.transcribing ? "Transcribing…" : "Transcribe Episode"}
@@ -466,7 +466,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 value={props.pauseThresholdSec}
                 onChange={e => props.onPauseThresholdChange(Number(e.target.value))}
                 aria-label="Dead air threshold"
-                className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                className="h-8 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] text-white"
               >
                 <option value={0.6}>Pause &gt; 0.6s</option>
                 <option value={0.85}>Pause &gt; 0.85s</option>
@@ -476,18 +476,18 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
             </div>
 
             {props.skipRanges.length > 0 && (
-              <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+              <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2.5 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#dce3ef] font-medium">
+                  <span className="text-[#f5f5f7] font-medium">
                     {fillerCount} fillers · {pauseCount} pauses ({totalSkipSec.toFixed(1)}s cut)
                   </span>
                 </div>
-                <label className="flex items-center gap-2 text-[11px] text-[#cbd5e1] cursor-pointer">
+                <label className="flex items-center gap-2 text-[11px] text-[#f5f5f7] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={props.skipFillersEnabled}
                     onChange={e => props.onToggleSkipFillers(e.target.checked)}
-                    className="accent-[#ed1c2b]"
+                    className="accent-[#d11a2a]"
                   />
                   Auto-skip fillers &amp; dead air on playback &amp; export
                 </label>
@@ -500,7 +500,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                   value={props.captionStyle}
                   onChange={e => props.onCaptionStyleChange(e.target.value as "off" | "clean" | "bold" | "yellow" | "red")}
                   aria-label="Live caption style"
-                  className="h-7 rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                  className="h-7 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] text-white"
                 >
                   <option value="off">Captions: Off</option>
                   <option value="clean">Captions: Clean</option>
@@ -511,14 +511,14 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 <button
                   type="button"
                   onClick={props.onDownloadSrt}
-                  className="h-7 rounded border border-[#374053] bg-[#1f2634] px-2 text-[10.5px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                  className="h-7 rounded border border-white/[0.11] bg-white/[0.06] px-2 text-[10.5px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
                 >
                   .SRT
                 </button>
                 <button
                   type="button"
                   onClick={props.onDownloadVtt}
-                  className="h-7 rounded border border-[#374053] bg-[#1f2634] px-2 text-[10.5px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                  className="h-7 rounded border border-white/[0.11] bg-white/[0.06] px-2 text-[10.5px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
                 >
                   .VTT
                 </button>
@@ -530,32 +530,32 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 props.transcript.map(cue => (
                   <div
                     key={cue.id}
-                    className="flex items-start gap-1.5 rounded border border-[#2b3342] bg-[#1e2430] px-2.5 py-2 hover:border-[#4c5b75]"
+                    className="flex items-start gap-1.5 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2.5 py-2 hover:border-white/[0.16]"
                   >
                     <button
                       type="button"
                       onClick={() => props.onSeek(cue.start)}
                       className="min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <div className="mb-0.5 flex items-center justify-between text-[10px] text-[#8a94a6]">
+                      <div className="mb-0.5 flex items-center justify-between text-[10px] text-[#a1a1aa]">
                         <span className="tabular-nums">{formatTimecode(cue.start, 30)}</span>
-                        {cue.speaker && <span className="font-medium text-[#9aa2b1]">{cue.speaker}</span>}
+                        {cue.speaker && <span className="font-medium text-[#a1a1aa]">{cue.speaker}</span>}
                       </div>
-                      <p className="text-[11.5px] leading-snug text-[#e2e8f0]">{cue.text}</p>
+                      <p className="text-[11.5px] leading-snug text-[#f5f5f7]">{cue.text}</p>
                     </button>
                     <button
                       type="button"
                       onClick={() => props.onDeleteTranscriptCue(cue)}
                       title="Delete sentence & cut from video"
                       aria-label="Delete sentence and cut video"
-                      className="mt-0.5 shrink-0 rounded p-1 text-[#6e7b8f] hover:bg-[#2a1518] hover:text-[#ff7b82] cursor-pointer"
+                      className="mt-0.5 shrink-0 rounded p-1 text-[#71717a] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#ff453a] cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
                   </div>
                 ))
               ) : (
-                <div className="rounded border border-dashed border-[#2b2b2b] bg-[#0e0e0e] p-4 text-center text-[11px] text-[#8a8a8a]">
+                <div className="rounded border border-dashed border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 text-center text-[11px] text-[#a1a1aa]">
                   Transcribe your episode to edit by text, strip{" "}
                   <strong>um/uh/dead air</strong>, and draft structured Show Notes.
                 </div>
@@ -570,7 +570,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               type="button"
               disabled={props.generatingNotes || props.transcript.length === 0}
               onClick={props.onGenerateShowNotes}
-              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
             >
               <Sliders className="h-3.5 w-3.5" />
               {props.generatingNotes ? "Drafting Notes & Clips…" : "Draft Titles, Notes & Highlight Clips"}
@@ -579,21 +579,21 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
             {props.showNotes ? (
               <div className="space-y-3 text-[11.5px]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-[#9aa2b1]">
+                  <span className="text-[10px] text-[#a1a1aa]">
                     {props.showNotes.provider} · {props.showNotes.model}
                   </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={props.onDownloadShowNotesMd}
-                      className="inline-flex h-6 items-center gap-1 rounded border border-[#374053] bg-[#1f2634] px-2 text-[10px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                      className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.11] bg-white/[0.06] px-2 text-[10px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
                     >
                       <Download className="h-2.5 w-2.5" /> .MD
                     </button>
                     <button
                       type="button"
                       onClick={props.onDownloadRssXml}
-                      className="inline-flex h-6 items-center gap-1 rounded border border-[#374053] bg-[#1f2634] px-2 text-[10px] font-medium text-[#dce3ef] hover:text-white cursor-pointer"
+                      className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.11] bg-white/[0.06] px-2 text-[10px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
                     >
                       <Download className="h-2.5 w-2.5" /> RSS
                     </button>
@@ -605,7 +605,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                     <div className="text-[11px] font-semibold text-white">Title Ideas</div>
                     <ul className="space-y-1">
                       {props.showNotes.titles.map((t, i) => (
-                        <li key={i} className="rounded border border-[#2c3442] bg-[#1f242f] px-2 py-1 text-[#e2e8f0]">
+                        <li key={i} className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 py-1 text-[#f5f5f7]">
                           {t}
                         </li>
                       ))}
@@ -616,7 +616,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 {props.showNotes.summary && (
                   <div className="space-y-1">
                     <div className="text-[11px] font-semibold text-white">Episode Summary</div>
-                    <p className="rounded border border-[#2c3442] bg-[#12161e] p-2 text-[#cbd5e1] leading-relaxed">
+                    <p className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[#f5f5f7] leading-relaxed">
                       {props.showNotes.summary}
                     </p>
                   </div>
@@ -632,44 +632,44 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                             type="button"
                             disabled={props.exportingMp4}
                             onClick={props.onExportAllViralClips}
-                            className="inline-flex h-6 items-center gap-1 rounded bg-[#272c37] px-2 text-[10px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
+                            className="inline-flex h-6 items-center gap-1 rounded bg-white/[0.06] px-2 text-[10px] font-semibold text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
                           >
                             <Download className="h-2.5 w-2.5" /> Export All ({props.showNotes.viralClips.length})
                           </button>
                         )}
-                        <Link href="/shorts" className="text-[10.5px] text-[#cbd2dc] hover:underline">
+                        <Link href="/shorts" className="text-[10.5px] text-[#f5f5f7] hover:underline">
                           Shorts →
                         </Link>
                       </div>
                     </div>
                     {props.batchClipStatus && (
-                      <div className="rounded bg-[#181c24] border border-[#323846] px-2 py-1 text-[10.5px] text-[#d4d8df]">
+                      <div className="rounded bg-[rgba(18,18,24,0.58)] border border-white/[0.11] px-2 py-1 text-[10.5px] text-[#f5f5f7]">
                         {props.batchClipStatus}
                       </div>
                     )}
                     {props.showNotes.viralClips.map((clip, i) => (
-                      <div key={i} className="rounded border border-[#2e3440] bg-[#1c2029] p-2 space-y-1.5">
+                      <div key={i} className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-white">{clip.title}</span>
                           <button
                             type="button"
                             onClick={() => props.onSeek(clip.start)}
-                            className="shrink-0 rounded bg-[#272c37] px-1.5 py-0.5 tabular-nums text-[9.5px] font-semibold text-white cursor-pointer"
+                            className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 tabular-nums text-[9.5px] font-semibold text-white cursor-pointer"
                           >
                             {formatTimecode(clip.start, 30)}
                           </button>
                         </div>
-                        {clip.hook && <div className="text-[10.5px] text-[#cbd2dc]">&ldquo;{clip.hook}&rdquo;</div>}
-                        {clip.reason && <div className="text-[10px] text-[#94a3b8]">{clip.reason}</div>}
+                        {clip.hook && <div className="text-[10.5px] text-[#f5f5f7]">&ldquo;{clip.hook}&rdquo;</div>}
+                        {clip.reason && <div className="text-[10px] text-[#a1a1aa]">{clip.reason}</div>}
                         <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <span className="tabular-nums text-[9.5px] text-[#7c8ca3]">
+                          <span className="tabular-nums text-[9.5px] text-[#a1a1aa]">
                             {formatTimecode(clip.start, 30)} → {formatTimecode(clip.end, 30)} ({Math.round(clip.end - clip.start)}s)
                           </span>
                           <button
                             type="button"
                             disabled={props.exportingMp4}
                             onClick={() => props.onExportViralClip(clip)}
-                            className="inline-flex h-6 items-center gap-1 rounded bg-[#272c37] px-2 text-[10px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
+                            className="inline-flex h-6 items-center gap-1 rounded bg-white/[0.06] px-2 text-[10px] font-semibold text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
                           >
                             <Download className="h-2.5 w-2.5" /> Export 9:16 Clip
                           </button>
@@ -682,7 +682,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 {props.showNotes.takeaways.length > 0 && (
                   <div className="space-y-1">
                     <div className="text-[11px] font-semibold text-white">Key Takeaways</div>
-                    <ul className="list-disc space-y-1 pl-4 text-[#cbd5e1]">
+                    <ul className="list-disc space-y-1 pl-4 text-[#f5f5f7]">
                       {props.showNotes.takeaways.map((item, i) => (
                         <li key={i}>{item}</li>
                       ))}
@@ -691,7 +691,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                 )}
               </div>
             ) : (
-              <div className="rounded border border-dashed border-[#2b2b2b] bg-[#0e0e0e] p-4 text-center text-[11px] text-[#8a8a8a]">
+              <div className="rounded border border-dashed border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 text-center text-[11px] text-[#a1a1aa]">
                 {props.transcript.length === 0
                   ? "First transcribe your episode in the Text tab to draft titles, summaries, chapters, and highlight clip picks."
                   : "Transcript ready — click above to draft titles, summary, takeaways, and highlight clip picks."}
@@ -702,13 +702,13 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
 
         {activeTab === "audio" && (
           <div className="space-y-2.5">
-            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+            <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2.5 space-y-2">
               <div className="text-[11.5px] font-semibold text-white">Background Music Bed &amp; Auto-Ducking</div>
               <select
                 value={props.musicAssetId}
                 onChange={e => props.onMusicAssetChange(e.target.value)}
                 aria-label="Background music track"
-                className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                className="h-7 w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] text-white"
               >
                 <option value="">No music bed</option>
                 {props.musicAssets.map(a => (
@@ -719,7 +719,7 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               </select>
               {props.musicAssetId && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[10.5px] text-[#cbd5e1]">
+                  <div className="flex items-center justify-between text-[10.5px] text-[#f5f5f7]">
                     <span>Music level</span>
                     <span className="tabular-nums">{Math.round(props.musicVolume * 100)}%</span>
                   </div>
@@ -730,71 +730,71 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
                     step={0.01}
                     value={props.musicVolume}
                     onChange={e => props.onMusicVolumeChange(Number(e.target.value))}
-                    className="h-1.5 w-full accent-[#d4d8df] cursor-pointer"
+                    className="h-1.5 w-full accent-[#a1a1aa] cursor-pointer"
                   />
-                  <label className="flex items-center gap-2 text-[11px] text-[#dce3ef] cursor-pointer">
+                  <label className="flex items-center gap-2 text-[11px] text-[#f5f5f7] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={props.musicDuckEnabled}
                       onChange={e => props.onToggleMusicDuck(e.target.checked)}
-                      className="accent-[#d4d8df]"
+                      className="accent-[#a1a1aa]"
                     />
                     Auto-duck under voices (sidechaincompress)
                   </label>
                 </div>
               )}
               {props.musicAssets.length === 0 && (
-                <p className="text-[10px] text-[#7c8ca3]">Upload an MP3/WAV track in Media Library to add a music bed.</p>
+                <p className="text-[10px] text-[#a1a1aa]">Upload an MP3/WAV track in Media Library to add a music bed.</p>
               )}
             </div>
 
-            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+            <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2.5 space-y-2">
               <div className="text-[11.5px] font-semibold text-white">Cross-Camera Waveform Auto-Sync</div>
-              <p className="text-[10.5px] text-[#94a3b8]">
+              <p className="text-[10.5px] text-[#a1a1aa]">
                 Aligns 2+ camera angles automatically using normalized audio cross-correlation and fills each camera&apos;s sync offset (ms).
               </p>
               <button
                 type="button"
                 disabled={props.syncingCameras}
                 onClick={props.onAutoSyncCameras}
-                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-[#272c37] px-3 text-[11.5px] font-semibold text-white hover:bg-[#343b49] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded bg-white/[0.06] px-3 text-[11.5px] font-semibold text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
               >
                 <Activity className="h-3.5 w-3.5" />
                 {props.syncingCameras ? "Aligning waveforms…" : "Auto-Sync Cameras"}
               </button>
             </div>
 
-            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+            <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11.5px] font-semibold text-white">Broadcast Voice Chain</span>
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#dce3ef] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-[#f5f5f7] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={props.voiceChainEnabled}
                     onChange={e => props.onToggleVoiceChain(e.target.checked)}
-                    className="accent-[#ed1c2b]"
+                    className="accent-[#d11a2a]"
                   />
                   {props.voiceChainEnabled ? "Active" : "Off"}
                 </label>
               </div>
-              <p className="text-[10.5px] text-[#94a3b8]">
+              <p className="text-[10.5px] text-[#a1a1aa]">
                 80 Hz rumble filter · +2.5 dB presence EQ (3.5 kHz) · 4:1 vocal leveler compressor.
               </p>
-              <label className="flex items-center gap-2 text-[11px] text-[#dce3ef] cursor-pointer">
+              <label className="flex items-center gap-2 text-[11px] text-[#f5f5f7] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={props.denoiseEnabled}
                   onChange={e => props.onToggleDenoise(e.target.checked)}
-                  className="accent-[#d4d8df]"
+                  className="accent-[#a1a1aa]"
                 />
                 FFmpeg Denoiser (afftdn hiss / fan cut on export)
               </label>
               <label className="block space-y-1">
-                <span className="text-[10.5px] text-[#98a2b3]">Loudness target</span>
+                <span className="text-[10.5px] text-[#a1a1aa]">Loudness target</span>
                 <select
                   value={props.loudnessTarget}
                   onChange={e => props.onLoudnessTargetChange(Number(e.target.value) as -16 | -14 | -19)}
-                  className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-white"
+                  className="h-7 w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2 text-[11px] text-white"
                 >
                   <option value={-16}>-16 LUFS · Stereo Podcast (Apple/Spotify)</option>
                   <option value={-14}>-14 LUFS · YouTube Video Podcast</option>
@@ -803,14 +803,14 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               </label>
             </div>
 
-            <div className="rounded border border-[#2d384c] bg-[#121720] p-2.5 space-y-2">
+            <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11.5px] font-semibold text-white">Audio Diagnostics</span>
                 <button
                   type="button"
                   disabled={props.analyzingAudio || !props.activeCamera.assetId}
                   onClick={props.onAnalyzeAudio}
-                  className="rounded border border-[#3a4559] bg-[#1f2634] px-2 py-1 text-[10.5px] font-medium text-white hover:bg-[#2a3447] disabled:opacity-40 cursor-pointer"
+                  className="rounded border border-white/[0.11] bg-white/[0.06] px-2 py-1 text-[10.5px] font-medium text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
                 >
                   {props.analyzingAudio ? "Checking…" : "Run Check"}
                 </button>
@@ -819,33 +819,33 @@ export function PodcastAiDock(props: PodcastAiDockProps) {
               {props.audioFingerprint ? (
                 <div className="space-y-2">
                   <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
-                    <div className="rounded bg-[#1a212e] p-1.5">
-                      <div className="text-[#8a94a6]">Peak</div>
+                    <div className="rounded bg-[rgba(18,18,24,0.58)] p-1.5">
+                      <div className="text-[#a1a1aa]">Peak</div>
                       <div className="tabular-nums font-semibold text-white">{props.audioFingerprint.peakDbfs.toFixed(1)} dBFS</div>
                     </div>
-                    <div className="rounded bg-[#1a212e] p-1.5">
-                      <div className="text-[#8a94a6]">Avg RMS</div>
+                    <div className="rounded bg-[rgba(18,18,24,0.58)] p-1.5">
+                      <div className="text-[#a1a1aa]">Avg RMS</div>
                       <div className="tabular-nums font-semibold text-white">{props.audioFingerprint.rmsDbfs.toFixed(1)} dBFS</div>
                     </div>
-                    <div className="rounded bg-[#1a212e] p-1.5">
-                      <div className="text-[#8a94a6]">Silence</div>
+                    <div className="rounded bg-[rgba(18,18,24,0.58)] p-1.5">
+                      <div className="text-[#a1a1aa]">Silence</div>
                       <div className="tabular-nums font-semibold text-white">{Math.round(props.audioFingerprint.silenceRatio * 100)}%</div>
                     </div>
-                    <div className="rounded bg-[#1a212e] p-1.5">
-                      <div className="text-[#8a94a6]">Crest</div>
+                    <div className="rounded bg-[rgba(18,18,24,0.58)] p-1.5">
+                      <div className="text-[#a1a1aa]">Crest</div>
                       <div className="tabular-nums font-semibold text-white">{props.audioFingerprint.crestFactorDb.toFixed(1)} dB</div>
                     </div>
                   </div>
-                  <ul className="space-y-1 text-[10.5px] text-[#cbd5e1]">
+                  <ul className="space-y-1 text-[10.5px] text-[#f5f5f7]">
                     {props.audioRecommendations.map((note, idx) => (
-                      <li key={idx} className="rounded bg-[#181f2b] px-2 py-1">
+                      <li key={idx} className="rounded bg-[rgba(18,18,24,0.58)] px-2 py-1">
                         {note}
                       </li>
                     ))}
                   </ul>
                 </div>
               ) : (
-                <p className="text-[10.5px] text-[#848fa3]">
+                <p className="text-[10.5px] text-[#a1a1aa]">
                   Inspects peak headroom, clipping, DC offset, silence ratio, and stereo correlation before publishing.
                 </p>
               )}

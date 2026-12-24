@@ -2426,7 +2426,7 @@ export function AudioStudioClient({
               aria-label="BPM"
               className="w-11 bg-transparent text-right font-mono text-[11px] text-white focus:outline-none"
             />
-            <span className="font-mono text-[9.5px] text-[#666]">BPM</span>
+            <span className="font-mono text-[9.5px] text-[#71717a]">BPM</span>
           </div>
           <button
             type="button"
@@ -2453,21 +2453,21 @@ export function AudioStudioClient({
         {/* Precision Digital Timecode & Loudness Readout */}
         <div className="studio-well flex items-center gap-4 rounded border border-white/[0.09] px-3.5 py-1 font-mono text-[11.5px]">
           <span className="text-white">
-            {formatDuration(playhead)} <span className="text-[#666]">/ {formatDuration(totalDuration)}</span>
+            {formatDuration(playhead)} <span className="text-[#71717a]">/ {formatDuration(totalDuration)}</span>
           </span>
-          <span className="text-[#999]">
+          <span className="text-[#a1a1aa]">
             LUFS <strong className="text-[#f5f5f7]">{liveMetrics.lufs.toFixed(1)}</strong>
           </span>
-          <span className="text-[#999]">
+          <span className="text-[#a1a1aa]">
             SP <strong className={liveMetrics.clipping ? "text-[#ff453a]" : "text-[#f5f5f7]"}>{liveMetrics.peakDb.toFixed(1)} dB</strong>
           </span>
-          <span className="text-[#999]">
+          <span className="text-[#a1a1aa]">
             TP <strong className={liveMetrics.truePeakDb >= -1 ? "text-[#ff453a]" : "text-[#f5f5f7]"}>{liveMetrics.truePeakDb.toFixed(1)} dBTP</strong>
           </span>
-          <span className="text-[#999]">
+          <span className="text-[#a1a1aa]">
             GR <strong className="text-[#f5f5f7]">-{liveMetrics.grDb.toFixed(1)} dB</strong>
           </span>
-          <span className="text-[#999]">
+          <span className="text-[#a1a1aa]">
             PITCH <strong className="text-white">{liveMetrics.note}</strong>
           </span>
         </div>
@@ -2565,7 +2565,7 @@ export function AudioStudioClient({
 
         {tracks.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-            <AudioLines className="h-7 w-7 text-[#4a4a4a]" />
+            <AudioLines className="h-7 w-7 text-[#71717a]" />
             <p className="text-[13px] font-medium text-[#f5f5f7]">No audio tracks loaded in workstation</p>
             <p className="max-w-md text-[12px] text-[#71717a]">
               Add any audio or video stem from your project above, import a local WAV/MP3/FLAC file,
@@ -2573,7 +2573,7 @@ export function AudioStudioClient({
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#282f3c]">
+          <div className="divide-y divide-white/[0.08]">
             {tracks.map((track, idx) => {
               const isSelected = track.id === activeTrack?.id;
               return (
@@ -2689,7 +2689,7 @@ export function AudioStudioClient({
                           e.stopPropagation();
                           setTracks(prev => prev.filter(t => t.id !== track.id));
                         }}
-                        className="ml-auto h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[#888] hover:text-[#ff453a] cursor-pointer"
+                        className="ml-auto h-6 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-1.5 text-[#a1a1aa] hover:text-[#ff453a] cursor-pointer"
                         title="Delete track"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -2701,7 +2701,7 @@ export function AudioStudioClient({
                         const levels = trackLevels[track.id] ?? { left: 0, right: 0, leftRms: 0, rightRms: 0, leftHold: 0, rightHold: 0 };
                         const peak = Math.max(levels.left, levels.right);
                         const peakDb = peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : "-∞";
-                        const meterColor = (value: number) => value >= 0.98 ? "bg-[#d11a2a]" : value >= 0.72 ? "bg-[#ffd60a]" : "bg-[#7eaa98]";
+                        const meterColor = (value: number) => value >= 0.98 ? "bg-[#d11a2a]" : value >= 0.72 ? "bg-[#ffd60a]" : "bg-white/[0.11]";
                         return (
                           <>
                             <div className="flex items-center justify-between font-mono text-[9.5px] text-[#a1a1aa]">
@@ -2716,7 +2716,7 @@ export function AudioStudioClient({
                                 <div key={channel} className="flex items-center gap-2">
                                   <span className="w-3 font-mono text-[9px] text-[#a1a1aa]">{channel}</span>
                                   <div className="relative h-2 flex-1 overflow-hidden rounded-sm bg-[rgba(8,8,12,0.68)]">
-                                    <div className="absolute inset-y-0 left-0 bg-[#6f9e85]/45" style={{ width: `${Math.min(100, rms * 100)}%` }} />
+                                    <div className="absolute inset-y-0 left-0 bg-white/[0.11]" style={{ width: `${Math.min(100, rms * 100)}%` }} />
                                     <div className={`absolute inset-y-0 left-0 ${meterColor(value)} opacity-75`} style={{ width: `${Math.min(100, value * 100)}%` }} />
                                     <div className="absolute inset-y-0 w-px bg-[#ffd60a]" style={{ left: `${Math.min(100, hold * 100)}%` }} />
                                   </div>
@@ -2819,7 +2819,7 @@ export function AudioStudioClient({
                           seekToPlayhead(totalDuration);
                         }
                       }}
-                      className="studio-well relative h-16 w-full touch-none cursor-ew-resize overflow-hidden rounded border border-white/[0.09] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c4474f] focus-visible:outline-offset-2"
+                      className="studio-well relative h-16 w-full touch-none cursor-ew-resize overflow-hidden rounded border border-white/[0.09] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ff3746]/45 focus-visible:outline-offset-2"
                     >
                       {/* Center Zero-Crossing Hairline */}
                       <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[rgba(255,255,255,0.07)]" />
@@ -2935,8 +2935,8 @@ export function AudioStudioClient({
             <div className="flex flex-wrap gap-2"><button type="button" disabled={!activeTrack} onClick={()=>{setReferenceTrackId(activeTrack?.id??null);setReferenceCompare(false);}} className="studio-keycap h-8 rounded px-3 text-[11px] text-white">Set Active as Reference</button><button type="button" disabled={!referenceTrackId||!tracks.some(t=>t.id===referenceTrackId)} onClick={()=>{if(!referenceCompare){referenceSoloSnapshotRef.current=Object.fromEntries(tracks.map(t=>[t.id,t.solo]));setTracks(v=>v.map(t=>({...t,solo:t.id===referenceTrackId})));setReferenceCompare(true);}else{const saved=referenceSoloSnapshotRef.current??{};setTracks(v=>v.map(t=>({...t,solo:!!saved[t.id]})));referenceSoloSnapshotRef.current=null;setReferenceCompare(false);}}} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white">{referenceCompare?"Restore Mix":"A/B Reference"}</button></div><p className="text-[10px] text-[#a1a1aa]">Reference: {tracks.find(t=>t.id===referenceTrackId)?.name??"Not assigned"}. A/B solo restores your previous solo states.</p>
           </div>
           <div className="studio-card space-y-2 rounded-md p-3 xl:col-span-2"><div className="flex flex-wrap justify-between"><strong className="text-[12px] text-white">Per-Track Insert Chain & Batch Stem Export</strong><span className="text-[10px] text-[#a1a1aa]">ORDERED FX · WAV STEMS</span></div>
-            {activeTrack&&<div className="space-y-2 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2"><div className="text-[10px] text-[#f5f5f7]">{activeTrack.name} · INSERTS</div><div className="flex flex-wrap gap-1.5">{(channelFxRacks[activeTrack.id]??DEFAULT_FX_RACK.map(x=>({...x}))).map((slot,idx,slots)=><div key={slot.id} className="flex items-center gap-1 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1"><label className="flex items-center gap-1 text-[10px] text-white"><input type="checkbox" checked={slot.enabled} onChange={e=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?{...x,enabled:e.target.checked}:x)}))} className="accent-[#ca4a53]"/>{slot.label}</label><button type="button" disabled={idx===0} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx-1]:i===idx-1?slots[idx]:x)}))} className="text-[#a1a1aa] disabled:opacity-30">↑</button><button type="button" disabled={idx===slots.length-1} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx+1]:i===idx+1?slots[idx]:x)}))} className="text-[#a1a1aa] disabled:opacity-30">↓</button></div>)}</div></div>}
-            <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] text-[#a1a1aa]">Stems:</span>{tracks.map(t=><label key={t.id} className="flex items-center gap-1 rounded border border-white/[0.13] px-2 py-1 text-[10px] text-[#f5f5f7]"><input type="checkbox" checked={batchExportIds.includes(t.id)} onChange={e=>setBatchExportIds(v=>e.target.checked?[...v,t.id]:v.filter(id=>id!==t.id))} className="accent-[#ca4a53]"/>{t.name}</label>)}<button type="button" onClick={()=>setBatchExportIds(tracks.map(t=>t.id))} className="text-[10px] text-[#f5f5f7] underline">Select all</button><button type="button" onClick={()=>setBatchExportIds([])} className="text-[10px] text-[#f5f5f7] underline">Clear</button><button type="button" disabled={!batchExportIds.length||batchExporting} onClick={async()=>{setBatchExporting(true);let count=0;try{for(const id of batchExportIds){const track=tracks.find(t=>t.id===id);if(!track)continue;const result=await renderOfflineWav(track);const url=URL.createObjectURL(result.blob);const a=document.createElement("a");a.href=url;a.download=result.filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),15000);count++;await new Promise(resolve=>window.setTimeout(resolve,350));}setStatus("Batch export complete: "+count+" stem files.");}catch(err){setStatus("Batch export stopped after "+count+" files: "+(err instanceof Error?err.message:"Render error"));}finally{setBatchExporting(false);}}} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white disabled:opacity-40">{batchExporting?"Rendering…":"Export "+batchExportIds.length+" Selected Stems"}</button></div>
+            {activeTrack&&<div className="space-y-2 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2"><div className="text-[10px] text-[#f5f5f7]">{activeTrack.name} · INSERTS</div><div className="flex flex-wrap gap-1.5">{(channelFxRacks[activeTrack.id]??DEFAULT_FX_RACK.map(x=>({...x}))).map((slot,idx,slots)=><div key={slot.id} className="flex items-center gap-1 rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1"><label className="flex items-center gap-1 text-[10px] text-white"><input type="checkbox" checked={slot.enabled} onChange={e=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?{...x,enabled:e.target.checked}:x)}))} className="accent-[#d11a2a]"/>{slot.label}</label><button type="button" disabled={idx===0} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx-1]:i===idx-1?slots[idx]:x)}))} className="text-[#a1a1aa] disabled:opacity-30">↑</button><button type="button" disabled={idx===slots.length-1} onClick={()=>setChannelFxRacks(v=>({...v,[activeTrack.id]:slots.map((x,i)=>i===idx?slots[idx+1]:i===idx+1?slots[idx]:x)}))} className="text-[#a1a1aa] disabled:opacity-30">↓</button></div>)}</div></div>}
+            <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] text-[#a1a1aa]">Stems:</span>{tracks.map(t=><label key={t.id} className="flex items-center gap-1 rounded border border-white/[0.13] px-2 py-1 text-[10px] text-[#f5f5f7]"><input type="checkbox" checked={batchExportIds.includes(t.id)} onChange={e=>setBatchExportIds(v=>e.target.checked?[...v,t.id]:v.filter(id=>id!==t.id))} className="accent-[#d11a2a]"/>{t.name}</label>)}<button type="button" onClick={()=>setBatchExportIds(tracks.map(t=>t.id))} className="text-[10px] text-[#f5f5f7] underline">Select all</button><button type="button" onClick={()=>setBatchExportIds([])} className="text-[10px] text-[#f5f5f7] underline">Clear</button><button type="button" disabled={!batchExportIds.length||batchExporting} onClick={async()=>{setBatchExporting(true);let count=0;try{for(const id of batchExportIds){const track=tracks.find(t=>t.id===id);if(!track)continue;const result=await renderOfflineWav(track);const url=URL.createObjectURL(result.blob);const a=document.createElement("a");a.href=url;a.download=result.filename;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),15000);count++;await new Promise(resolve=>window.setTimeout(resolve,350));}setStatus("Batch export complete: "+count+" stem files.");}catch(err){setStatus("Batch export stopped after "+count+" files: "+(err instanceof Error?err.message:"Render error"));}finally{setBatchExporting(false);}}} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] text-white disabled:opacity-40">{batchExporting?"Rendering…":"Export "+batchExportIds.length+" Selected Stems"}</button></div>
           </div>
         </div>
       </section>
@@ -3000,7 +3000,7 @@ export function AudioStudioClient({
                     <p className="mt-1 text-[9px] text-[#a1a1aa]">Frequency-selective envelope detection · applied during WAV render</p>
                   </div>
                   <label className="flex items-center gap-2 text-[10px] text-[#f5f5f7]">
-                    <input type="checkbox" checked={dynamicEq.enabled} onChange={event => setDynamicEq(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#ca4a53]"/>
+                    <input type="checkbox" checked={dynamicEq.enabled} onChange={event => setDynamicEq(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#d11a2a]"/>
                     Dynamic processing
                   </label>
                 </div>
@@ -3042,7 +3042,7 @@ export function AudioStudioClient({
                       className={`h-7 rounded px-2.5 text-[11.5px] cursor-pointer ${
                         activeEqPreset === key
                           ? "bg-[#d11a2a] font-medium text-white hover:bg-[#d11a2a]"
-                          : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa] hover:border-[#444]"
+                          : "border border-white/[0.13] bg-[rgba(255,255,255,0.07)] text-[#a1a1aa] hover:border-white/[0.11]"
                       }`}
                     >
                       {preset.label}
@@ -3080,8 +3080,8 @@ export function AudioStudioClient({
               <div className="studio-well relative overflow-hidden rounded border border-white/[0.09] p-2">
                 <canvas ref={rtaCanvasRef} width={960} height={250} className="h-[250px] w-full" />
                 <div className="absolute bottom-2 right-3 flex items-center gap-3 rounded bg-[rgba(8,8,12,0.68)] px-2 py-1 text-[9px] uppercase tracking-wider">
-                  <span className="flex items-center gap-1 text-[#a1a1aa]"><i className="h-2 w-2 border border-[#7dbbd7]" /> Input</span>
-                  <span className="flex items-center gap-1 text-[#f5f5f7]"><i className="h-2 w-2 bg-[#d7dbe1]" /> Output</span>
+                  <span className="flex items-center gap-1 text-[#a1a1aa]"><i className="h-2 w-2 border border-white/[0.14]" /> Input</span>
+                  <span className="flex items-center gap-1 text-[#f5f5f7]"><i className="h-2 w-2 bg-white/[0.11]" /> Output</span>
                 </div>
                 <svg
                   viewBox="0 0 960 250"
@@ -3214,13 +3214,13 @@ export function AudioStudioClient({
                   <div
                     key={band.id}
                     className={`group relative overflow-hidden rounded-[5px] border border-white/[0.20] bg-[linear-gradient(112deg,#c6c4b9_0%,#858982_7%,#c4c2b6_14%,#6c7474_15%,#313a40_16%,#1a2228_82%,#080d11_100%)] p-3 shadow-[inset_0_1px_1px_#ffffffaa,inset_0_-2px_5px_#000d,0_10px_22px_#000c] transition-all duration-300 before:pointer-events-none before:absolute before:inset-0 before:bg-[repeating-linear-gradient(0deg,#ffffff08_0px,#ffffff08_1px,transparent_1px,transparent_3px)] before:opacity-40 ${
-                      band.enabled ? "opacity-100 ring-1 ring-[#b68b50]/60" : "opacity-55"
+                      band.enabled ? "opacity-100 ring-1 ring-[#ffd60a]/40" : "opacity-55"
                     }`}
                   >
                     <div className="pointer-events-none absolute left-2 right-2 top-2 flex justify-between opacity-80"><span className="h-2 w-2 rounded-full border border-white/[0.13] bg-[radial-gradient(circle_at_35%_30%,#f3f0df,#656b69_55%,#20272a)] shadow-[0_1px_2px_#000]"/><span className="h-2 w-2 rounded-full border border-white/[0.13] bg-[radial-gradient(circle_at_35%_30%,#f3f0df,#656b69_55%,#20272a)] shadow-[0_1px_2px_#000]"/></div>
                     <div className="mb-2 flex items-center justify-between border-b border-black/50 pb-2 text-[#f5f5f7]">
                       <div><div className="font-mono text-[8px] font-black tracking-[.18em] text-[#ffd60a]">DRIX / EQ-{String(i+1).padStart(2,"0")}</div><span className="text-[11px] font-black uppercase tracking-wide">{band.label}</span></div>
-                      <div className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full border border-black/70 ${band.enabled ? "bg-[#30d158] shadow-[0_0_7px_#65e58a]" : "bg-[rgba(255,255,255,0.11)]"}`} /><button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-[#aaa28f] bg-[rgba(255,255,255,0.07)] px-1.5 py-0.5 text-[8px] font-bold text-[#ffd60a]">{soloEqBandId === band.id ? "SOLO" : "S"}</button><input aria-label={band.label+" power"} type="checkbox" checked={band.enabled} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, enabled: e.target.checked } : b))} className="accent-[#d5ad68]" /></div>
+                      <div className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full border border-black/70 ${band.enabled ? "bg-[#30d158] shadow-[0_0_7px_#65e58a]" : "bg-[rgba(255,255,255,0.11)]"}`} /><button type="button" onClick={() => setSoloEqBandId(current => current === band.id ? null : band.id)} className="rounded border border-white/[0.16] bg-[rgba(255,255,255,0.07)] px-1.5 py-0.5 text-[8px] font-bold text-[#ffd60a]">{soloEqBandId === band.id ? "SOLO" : "S"}</button><input aria-label={band.label+" power"} type="checkbox" checked={band.enabled} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, enabled: e.target.checked } : b))} className="accent-[#ffd60a]" /></div>
                     </div>
                     <div className="mb-2 grid grid-cols-3 gap-2 rounded-[3px] border border-white/[0.09] bg-[linear-gradient(180deg,#080d11,#20282d_45%,#090e12)] px-2 py-3 shadow-[inset_0_2px_7px_#000,inset_0_1px_1px_#ffffff22]">
                       {[{label:"FREQ",value:Math.max(0,Math.min(1,Math.log(band.freq/(band.type==="highpass"?20:band.type==="lowpass"?4000:40))/Math.log((band.type==="highpass"?300:20000)/(band.type==="highpass"?20:band.type==="lowpass"?4000:40)))),min:band.type==="highpass"?20:band.type==="lowpass"?4000:40,max:band.type==="highpass"?300:20000,step:1,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,freq:v}:b))},{label:"GAIN",value:(band.gain+15)/30,min:-15,max:15,step:0.1,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,gain:v}:b))},{label:"Q",value:(band.q-.3)/7.7,min:0.3,max:8,step:0.05,onChange:(v:number)=>setEqBands(prev=>prev.map((b,idx)=>idx===i?{...b,q:v}:b))}].map(dial=><label key={dial.label} className="flex min-w-0 flex-col items-center gap-1.5">
@@ -3234,23 +3234,23 @@ export function AudioStudioClient({
                           onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);event.currentTarget.dataset.startY=String(event.clientY);event.currentTarget.dataset.startValue=String(dial.value);}}
                           onPointerMove={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))return;const start=Number(event.currentTarget.dataset.startValue??dial.value);const next=Math.max(0,Math.min(1,start+(Number(event.currentTarget.dataset.startY??event.clientY)-event.clientY)/180));const value=dial.label==="FREQ"?dial.min*Math.pow(dial.max/dial.min,next):dial.min+(dial.max-dial.min)*next;dial.onChange(dial.label==="FREQ"?Math.round(value):Number(value.toFixed(dial.label==="GAIN"?1:2)));}}
                           onKeyDown={event=>{if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();const current=dial.label==="FREQ"?band.freq:dial.label==="GAIN"?band.gain:band.q;const next=event.key==="Home"?dial.min:event.key==="End"?dial.max:Math.max(dial.min,Math.min(dial.max,current+(event.key==="ArrowUp"||event.key==="ArrowRight"?1:-1)*dial.step*(event.shiftKey?10:1)));dial.onChange(next);}}
-                          className="relative block h-[58px] w-[58px] touch-none cursor-ns-resize select-none rounded-full border border-[#92958f] bg-[radial-gradient(circle_at_34%_25%,#aeb2ae_0%,#656c6e_22%,#252d32_58%,#080c10_74%,#000_100%)] shadow-[inset_0_2px_3px_#ffffff88,inset_0_-5px_8px_#000,0_2px_4px_#000] outline-none focus-visible:ring-2 focus-visible:ring-[#e6c27a]"
+                          className="relative block h-[58px] w-[58px] touch-none cursor-ns-resize select-none rounded-full border border-white/[0.16] bg-[radial-gradient(circle_at_34%_25%,#aeb2ae_0%,#656c6e_22%,#252d32_58%,#080c10_74%,#000_100%)] shadow-[inset_0_2px_3px_#ffffff88,inset_0_-5px_8px_#000,0_2px_4px_#000] outline-none focus-visible:ring-2 focus-visible:ring-[#ffd60a]/40"
                         >
-                          {Array.from({length:11},(_,tick)=><i key={tick} className="pointer-events-none absolute left-1/2 top-1/2 h-[5px] w-px bg-[#c9c5b5]" style={{transform:`translate(-50%,-50%) rotate(${-135+tick*27}deg) translateY(-24px)`,opacity:tick===0||tick===10?0.55:0.9}}/>)}
+                          {Array.from({length:11},(_,tick)=><i key={tick} className="pointer-events-none absolute left-1/2 top-1/2 h-[5px] w-px bg-white/[0.11]" style={{transform:`translate(-50%,-50%) rotate(${-135+tick*27}deg) translateY(-24px)`,opacity:tick===0||tick===10?0.55:0.9}}/>)}
                           <span className="pointer-events-none absolute left-1/2 top-[7px] h-[19px] w-[3px] origin-[50%_22px] rounded-full bg-[linear-gradient(90deg,#6d5a38,#f0d49a,#8e7448)] shadow-[0_0_2px_#000]" style={{transform:`translateX(-50%) rotate(${-135+dial.value*270}deg)`}}/>
-                          <span className="pointer-events-none absolute inset-[13px] rounded-full border border-[#a7aaa4]/40 bg-[radial-gradient(circle_at_35%_25%,#566168,#20272c_70%,#0a0e11)] shadow-[inset_0_1px_3px_#ffffff44,inset_0_-3px_5px_#000]"/>
+                          <span className="pointer-events-none absolute inset-[13px] rounded-full border border-white/[0.16] bg-[radial-gradient(circle_at_35%_25%,#566168,#20272c_70%,#0a0e11)] shadow-[inset_0_1px_3px_#ffffff44,inset_0_-3px_5px_#000]"/>
                         </span><span className="font-mono text-[8px] font-black tracking-[.2em] text-[#a1a1aa]">{dial.label}</span>
                         <span className="font-mono text-[8px] tabular-nums text-[#f5f5f7]">{dial.label==="FREQ"?(band.freq>=1000?(band.freq/1000).toFixed(2)+"kHz":Math.round(band.freq)+"Hz"):dial.label==="GAIN"?(band.gain>0?"+":"")+band.gain.toFixed(1)+"dB":"Q "+band.q.toFixed(2)}</span>
                       </label>)}
                     </div>
-                    <div className="mb-2 flex items-center justify-between border-y border-[#b9b29e]/20 py-1.5 font-mono text-[7px] tracking-[.16em] text-[#a1a1aa]"><span>DRIX PRECISION AUDIO · CLASS-A CONTROL</span><span>CH {String(i+1).padStart(2,"0")}</span></div>
+                    <div className="mb-2 flex items-center justify-between border-y border-white/[0.16] py-1.5 font-mono text-[7px] tracking-[.16em] text-[#a1a1aa]"><span>DRIX PRECISION AUDIO · CLASS-A CONTROL</span><span>CH {String(i+1).padStart(2,"0")}</span></div>
                     <label className="block space-y-1">
-                      <span className="text-[10px] text-[#888]">Filter type</span>
+                      <span className="text-[10px] text-[#a1a1aa]">Filter type</span>
                       <select value={band.type} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, type: e.target.value as BiquadFilterType } : b))} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-white"><option value="peaking">Bell</option><option value="lowshelf">Low shelf</option><option value="highshelf">High shelf</option><option value="highpass">High-pass</option><option value="lowpass">Low-pass</option></select>
                     </label>
-                    {(band.type === "highpass" || band.type === "lowpass") && <label className="block space-y-1"><span className="text-[10px] text-[#888]">Slope</span><select value={band.slope ?? 12} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, slope: Number(e.target.value) as 12 | 24 | 36 } : b))} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-white"><option value={12}>12 dB/oct</option><option value={24}>24 dB/oct</option><option value={36}>36 dB/oct</option></select></label>}
+                    {(band.type === "highpass" || band.type === "lowpass") && <label className="block space-y-1"><span className="text-[10px] text-[#a1a1aa]">Slope</span><select value={band.slope ?? 12} onChange={e => setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, slope: Number(e.target.value) as 12 | 24 | 36 } : b))} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-white"><option value={12}>12 dB/oct</option><option value={24}>24 dB/oct</option><option value={36}>36 dB/oct</option></select></label>}
                     <label className="block space-y-1">
-                      <div className="flex justify-between text-[10px] text-[#888]">
+                      <div className="flex justify-between text-[10px] text-[#a1a1aa]">
                         <span>Freq</span>
                         <input aria-label={band.label+" frequency in Hz"} type="number" min={band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40} max={band.type === "highpass" ? 300 : 20000} step={1} value={Math.round(band.freq)} onChange={e => { const minHz = band.type === "highpass" ? 20 : band.type === "lowpass" ? 4000 : 40; const maxHz = band.type === "highpass" ? 300 : 20000; const hz = Number(e.target.value); if (Number.isFinite(hz)) setEqBands(prev => prev.map((b, idx) => idx === i ? { ...b, freq: Math.max(minHz, Math.min(maxHz, hz)) } : b)); }} className="w-20 rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-1 py-0.5 text-right font-mono text-[10px] text-[#f5f5f7]" />
                       </div>
@@ -3271,7 +3271,7 @@ export function AudioStudioClient({
                     </label>
                     {band.type !== "highpass" && band.type !== "lowpass" && (
                       <label className="block space-y-1">
-                        <div className="flex justify-between text-[10px] text-[#888]">
+                        <div className="flex justify-between text-[10px] text-[#a1a1aa]">
                           <span>Gain</span>
                           <span className="font-mono text-[#f5f5f7]">
                             {band.gain > 0 ? `+${band.gain.toFixed(1)}` : band.gain.toFixed(1)} dB
@@ -3293,7 +3293,7 @@ export function AudioStudioClient({
                       </label>
                     )}
                     <label className="block space-y-1">
-                      <div className="flex justify-between text-[10px] text-[#888]">
+                      <div className="flex justify-between text-[10px] text-[#a1a1aa]">
                         <span>Q</span>
                         <span className="font-mono text-[#f5f5f7]">{band.q.toFixed(2)}</span>
                       </div>
@@ -3336,7 +3336,7 @@ export function AudioStudioClient({
                         type="checkbox"
                         checked={dynamics.multiband}
                         onChange={e => setDynamics(d => ({ ...d, multiband: e.target.checked }))}
-                        className="accent-[#ca4a53]"
+                        className="accent-[#d11a2a]"
                       />
                       3-Band Multiband
                     </label>
@@ -3345,7 +3345,7 @@ export function AudioStudioClient({
                         type="checkbox"
                         checked={dynamics.compEnabled}
                         onChange={e => setDynamics(d => ({ ...d, compEnabled: e.target.checked }))}
-                        className="accent-[#ca4a53]"
+                        className="accent-[#d11a2a]"
                       />
                       Active
                     </label>
@@ -3485,7 +3485,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={dynamics.plosiveFilter}
                       onChange={e => setDynamics(d => ({ ...d, plosiveFilter: e.target.checked }))}
-                      className="accent-[#ca4a53]"
+                      className="accent-[#d11a2a]"
                     />
                   </label>
                   <label className="flex items-center justify-between rounded border border-white/[0.09] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
@@ -3494,7 +3494,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={dynamics.voiceIsolate}
                       onChange={e => setDynamics(d => ({ ...d, voiceIsolate: e.target.checked }))}
-                      className="accent-[#ca4a53]"
+                      className="accent-[#d11a2a]"
                     />
                   </label>
                   <label className="flex items-center justify-between rounded border border-white/[0.09] bg-[rgba(24,24,30,0.58)] px-2.5 py-2">
@@ -3503,7 +3503,7 @@ export function AudioStudioClient({
                       type="checkbox"
                       checked={dynamics.deEsserEnabled}
                       onChange={e => setDynamics(d => ({ ...d, deEsserEnabled: e.target.checked }))}
-                      className="accent-[#ca4a53]"
+                      className="accent-[#d11a2a]"
                     />
                   </label>
                 </div>
@@ -3524,7 +3524,7 @@ export function AudioStudioClient({
                 <div className="mt-1 font-mono text-[12px] text-[#a1a1aa]">
                   {liveMetrics.hz > 0 ? `${liveMetrics.hz} Hz` : "Play vocal track to detect"}
                 </div>
-                <div className="mt-4 w-full space-y-1.5 border-t border-white/[0.09] pt-3 text-[11px] text-[#888]">
+                <div className="mt-4 w-full space-y-1.5 border-t border-white/[0.09] pt-3 text-[11px] text-[#a1a1aa]">
                   <div>Target Scale: <strong className="text-white">{NOTE_NAMES[pitchKey]} {pitchScale}</strong></div>
                   <div>Active Track: <strong className="text-white">{activeTrack?.name ?? "None"}</strong></div>
                 </div>
@@ -3671,7 +3671,7 @@ export function AudioStudioClient({
                       <p className="mt-1 text-[9px] text-[#a1a1aa]">Route an LFO, one-shot envelope or audio-rate signal to a supported FX parameter.</p>
                     </div>
                     <label className="flex items-center gap-2 text-[10px] text-[#f5f5f7]">
-                      <input type="checkbox" checked={fxModulation.enabled} onChange={event => setFxModulation(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#ca4a53]"/>
+                      <input type="checkbox" checked={fxModulation.enabled} onChange={event => setFxModulation(value => ({ ...value, enabled: event.target.checked }))} className="accent-[#d11a2a]"/>
                       Enable modulation route
                     </label>
                   </div>
@@ -3724,7 +3724,7 @@ export function AudioStudioClient({
                               prev.map((s, i) => (i === idx ? { ...s, enabled: e.target.checked } : s))
                             )
                           }
-                          className="accent-[#ca4a53]"
+                          className="accent-[#d11a2a]"
                         />
                         {slot.label}
                       </label>
@@ -3732,7 +3732,7 @@ export function AudioStudioClient({
                         <button
                           type="button"
                           onClick={() => moveFxSlot(idx, -1)}
-                          className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] p-1 text-[#999] hover:text-white cursor-pointer"
+                          className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                           title="Move earlier in FX chain"
                         >
                           <ArrowUp className="h-3 w-3" />
@@ -3740,7 +3740,7 @@ export function AudioStudioClient({
                         <button
                           type="button"
                           onClick={() => moveFxSlot(idx, 1)}
-                          className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] p-1 text-[#999] hover:text-white cursor-pointer"
+                          className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] p-1 text-[#a1a1aa] hover:text-white cursor-pointer"
                           title="Move later in FX chain"
                         >
                           <ArrowDown className="h-3 w-3" />
@@ -3958,7 +3958,7 @@ export function AudioStudioClient({
                 </div>
                 <StereoFieldMonitor samples={stereoFieldSamples} phaseCorrelation={liveMetrics.phase} monoCompatibilityDb={liveMetrics.monoCompatibilityDb}/>
                 <div className="space-y-1">
-                  <div className="flex justify-between font-mono text-[10px] text-[#888]">
+                  <div className="flex justify-between font-mono text-[10px] text-[#a1a1aa]">
                     <span>-1 (OUT)</span>
                     <span className="text-white">PHASE {liveMetrics.phase.toFixed(2)}</span>
                     <span>+1 (MONO)</span>
@@ -3973,24 +3973,24 @@ export function AudioStudioClient({
               </div>
 
               {/* DRIX analog-style mastering hardware: every control is bound to the existing master signal chain. */}
-              <div className="overflow-hidden rounded-sm border-[5px] border-white/[0.13] bg-[#b9b8b1] text-[#171717] shadow-[inset_0_0_0_2px_#e5e3d9,0_12px_28px_#0009]">
-                <div className="flex items-center justify-between border-b border-white/[0.20] bg-gradient-to-r from-[#25282d] via-[#42444a] to-[#202329] px-3 py-2 font-mono text-[9px] tracking-[0.16em] text-[#ffd60a]">
+              <div className="overflow-hidden rounded-sm border-[5px] border-white/[0.13] bg-white/[0.11] text-[#71717a] shadow-[inset_0_0_0_2px_#e5e3d9,0_12px_28px_#0009]">
+                <div className="flex items-center justify-between border-b border-white/[0.20] bg-gradient-to-r from-white/[0.06] via-white/[0.06] to-[rgba(18,18,24,0.58)] px-3 py-2 font-mono text-[9px] tracking-[0.16em] text-[#ffd60a]">
                   <span>DRIX MASTERING · WHITE 2A LEVELING AMPLIFIER</span>
                   <span className="text-[#30d158]">MASTER INSERT</span>
                 </div>
                 <div className="grid gap-3 p-3 md:grid-cols-[1fr_1.2fr_1fr] md:items-center">
                   <div className="flex flex-col items-center gap-2">
-                    <div className="text-[9px] font-bold tracking-[0.16em] text-[#30302d]">INPUT / OUTPUT</div>
-                    <div className="flex h-24 w-full flex-col justify-center gap-2 rounded border border-white/[0.20] bg-[#d2d0c6] p-2 shadow-inner">
+                    <div className="text-[9px] font-bold tracking-[0.16em] text-[#71717a]">INPUT / OUTPUT</div>
+                    <div className="flex h-24 w-full flex-col justify-center gap-2 rounded border border-white/[0.20] bg-white/[0.11] p-2 shadow-inner">
                       {[
                         { label: "LEFT", value: liveMetrics.peakDb },
                         { label: "RIGHT", value: liveMetrics.peakDb }
-                      ].map(meter => <div key={meter.label}><div className="mb-1 flex justify-between font-mono text-[8px] text-[#393a36]"><span>{meter.label}</span><span>{meter.value.toFixed(1)} dBFS</span></div><div className="h-2 overflow-hidden rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)]"><div className="h-full bg-gradient-to-r from-[#6d9b43] via-[#d5b84c] to-[#b84737]" style={{ width: `${Math.max(0, Math.min(100, (meter.value + 60) / 60 * 100))}%` }}/></div></div>)}
+                      ].map(meter => <div key={meter.label}><div className="mb-1 flex justify-between font-mono text-[8px] text-[#71717a]"><span>{meter.label}</span><span>{meter.value.toFixed(1)} dBFS</span></div><div className="h-2 overflow-hidden rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)]"><div className="h-full bg-gradient-to-r from-white/[0.11] via-[#ffd60a] to-[#d11a2a]" style={{ width: `${Math.max(0, Math.min(100, (meter.value + 60) / 60 * 100))}%` }}/></div></div>)}
                     </div>
-                    <span className="font-mono text-[8px] text-[#34342f]">LIVE SAMPLE PEAK · STEREO LINKED</span>
+                    <span className="font-mono text-[8px] text-[#71717a]">LIVE SAMPLE PEAK · STEREO LINKED</span>
                   </div>
                   <div className="flex flex-col items-center">
-                    <div className="mb-2 text-[9px] font-bold tracking-[0.16em] text-[#30302d]">MASTER VU / PEAK METER</div>
+                    <div className="mb-2 text-[9px] font-bold tracking-[0.16em] text-[#71717a]">MASTER VU / PEAK METER</div>
                     <div className="relative w-full max-w-[300px] rounded-md border-[7px] border-white/[0.09] bg-[#ffd60a] p-2 shadow-[inset_0_0_12px_#5e4c2c]">
                       <svg viewBox="0 0 300 112" role="img" aria-label={`Live master peak meter: ${liveMetrics.peakDb.toFixed(1)} dBFS`} className="w-full">
                         <path d="M22 91 A128 78 0 0 1 278 91" fill="none" stroke="#4a4437" strokeWidth="3"/>
@@ -4000,26 +4000,26 @@ export function AudioStudioClient({
                         <circle cx="150" cy="91" r="7" fill="#35332e"/><text x="150" y="49" textAnchor="middle" fill="#4a463a" fontSize="9" fontWeight="bold">DRIX ANALOG METER</text>
                       </svg>
                     </div>
-                    <div className="mt-2 font-mono text-[10px] font-bold text-[#282823]">{liveMetrics.peakDb.toFixed(1)} dBFS <span className="ml-2 text-[8px] font-normal">TRUE PEAK {liveMetrics.truePeakDb.toFixed(1)} dBTP</span></div>
+                    <div className="mt-2 font-mono text-[10px] font-bold text-[#71717a]">{liveMetrics.peakDb.toFixed(1)} dBFS <span className="ml-2 text-[8px] font-normal">TRUE PEAK {liveMetrics.truePeakDb.toFixed(1)} dBTP</span></div>
                   </div>
                   <div className="flex flex-col items-center gap-2">
-                    <div className="text-[9px] font-bold tracking-[0.16em] text-[#30302d]">PROCESSOR STATUS</div>
-                    <label className="flex w-full items-center justify-between rounded border border-white/[0.20] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>GLUE COMPRESSOR</span><input type="checkbox" checked={mastering.masterComp} onChange={e=>setMastering(m=>({...m,masterComp:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
-                    <label className="flex w-full items-center justify-between rounded border border-white/[0.20] bg-[#d2d0c6] px-2 py-2 text-[9px] font-bold"><span>LOOKAHEAD LIMITER</span><input type="checkbox" checked={mastering.masterLimiter} onChange={e=>setMastering(m=>({...m,masterLimiter:e.target.checked}))} className="h-4 w-4 accent-[#a63b31]"/></label>
+                    <div className="text-[9px] font-bold tracking-[0.16em] text-[#71717a]">PROCESSOR STATUS</div>
+                    <label className="flex w-full items-center justify-between rounded border border-white/[0.20] bg-white/[0.11] px-2 py-2 text-[9px] font-bold"><span>GLUE COMPRESSOR</span><input type="checkbox" checked={mastering.masterComp} onChange={e=>setMastering(m=>({...m,masterComp:e.target.checked}))} className="h-4 w-4 accent-[#d11a2a]"/></label>
+                    <label className="flex w-full items-center justify-between rounded border border-white/[0.20] bg-white/[0.11] px-2 py-2 text-[9px] font-bold"><span>LOOKAHEAD LIMITER</span><input type="checkbox" checked={mastering.masterLimiter} onChange={e=>setMastering(m=>({...m,masterLimiter:e.target.checked}))} className="h-4 w-4 accent-[#d11a2a]"/></label>
                     <div className={`h-3 w-3 rounded-full border border-[#ff3746]/50 ${mastering.masterLimiter?"bg-[#d11a2a] shadow-[0_0_10px_#f04438]":"bg-[rgba(255,255,255,0.11)]"}`} aria-label={mastering.masterLimiter?"Limiter active":"Limiter bypassed"}/>
-                    <span className="font-mono text-[8px] text-[#35352f]">{mastering.masterLimiter?"LIMITER ACTIVE":"LIMITER BYPASSED"}</span>
+                    <span className="font-mono text-[8px] text-[#71717a]">{mastering.masterLimiter?"LIMITER ACTIVE":"LIMITER BYPASSED"}</span>
                   </div>
                 </div>
-                <div className="grid gap-3 border-t border-white/[0.20] bg-gradient-to-b from-[#d0cec4] to-[#aaa99f] p-3 sm:grid-cols-2">
-                  <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>OUTPUT GAIN</span><strong>{mastering.masterGainDb>0?"+":""}{mastering.masterGainDb.toFixed(1)} dB</strong></span><input aria-label="Master hardware output gain" type="range" min={-12} max={12} step={0.5} value={mastering.masterGainDb} onChange={e=>setMastering(m=>({...m,masterGainDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
-                  <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#292923]"><span>PEAK CEILING</span><strong>{mastering.limiterCeilingDb.toFixed(1)} dBFS</strong></span><input aria-label="Master hardware limiter ceiling" type="range" min={-6} max={-0.1} step={0.1} value={mastering.limiterCeilingDb} onChange={e=>setMastering(m=>({...m,limiterCeilingDb:Number(e.target.value)}))} className="w-full accent-[#9d352d]"/></label>
+                <div className="grid gap-3 border-t border-white/[0.20] bg-gradient-to-b from-white/[0.11] to-white/[0.11] p-3 sm:grid-cols-2">
+                  <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#71717a]"><span>OUTPUT GAIN</span><strong>{mastering.masterGainDb>0?"+":""}{mastering.masterGainDb.toFixed(1)} dB</strong></span><input aria-label="Master hardware output gain" type="range" min={-12} max={12} step={0.5} value={mastering.masterGainDb} onChange={e=>setMastering(m=>({...m,masterGainDb:Number(e.target.value)}))} className="w-full accent-[#d11a2a]"/></label>
+                  <label className="space-y-1"><span className="flex justify-between text-[9px] font-bold text-[#71717a]"><span>PEAK CEILING</span><strong>{mastering.limiterCeilingDb.toFixed(1)} dBFS</strong></span><input aria-label="Master hardware limiter ceiling" type="range" min={-6} max={-0.1} step={0.1} value={mastering.limiterCeilingDb} onChange={e=>setMastering(m=>({...m,limiterCeilingDb:Number(e.target.value)}))} className="w-full accent-[#d11a2a]"/></label>
                 </div>
-                <div className="border-t border-white/[0.20] bg-[rgba(255,255,255,0.07)] p-3 text-[#f5f5f7]"><div className="mb-3 flex justify-between font-mono text-[9px] tracking-widest"><span>DRIX MASTER RACK · REAL OFFLINE DSP</span><span>EXPORT SIGNAL PATH</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{([{label:"LOW SHELF",key:"lowShelfDb",min:-12,max:12,step:.5,unit:"dB"},{label:"PRESENCE BELL",key:"bellDb",min:-12,max:12,step:.5,unit:"dB"},{label:"AIR SHELF",key:"airDb",min:-12,max:12,step:.5,unit:"dB"},{label:"COMP THRESHOLD",key:"compThresholdDb",min:-48,max:0,step:1,unit:"dB"},{label:"COMP RATIO",key:"compRatio",min:1,max:12,step:.1,unit:":1"},{label:"ATTACK",key:"compAttackMs",min:.1,max:100,step:.1,unit:"ms"},{label:"RELEASE",key:"compReleaseMs",min:5,max:500,step:1,unit:"ms"},{label:"MAKEUP",key:"compMakeupDb",min:0,max:18,step:.5,unit:"dB"},{label:"TAPE DRIVE",key:"saturationDrive",min:0,max:1,step:.01,unit:""},{label:"TAPE MIX",key:"saturationMix",min:0,max:1,step:.01,unit:""},{label:"STEREO WIDTH",key:"stereoWidth",min:0,max:200,step:1,unit:"%"}] as const).map(x=><label key={x.key} className="space-y-1"><span className="flex justify-between font-mono text-[8px] text-[#a1a1aa]"><span>{x.label}</span><b className="text-white">{mastering[x.key].toFixed(x.step<1?1:0)} {x.unit}</b></span><input aria-label={x.label} type="range" min={x.min} max={x.max} step={x.step} value={mastering[x.key]} onChange={e=>setMastering(m=>({...m,[x.key]:Number(e.target.value)}))} className="w-full accent-[#c28a3c]"/></label>)}</div><p className="mt-3 font-mono text-[8px] text-[#a1a1aa]">PROCESS ORDER: TONE → LINKED COMPRESSOR → TAPE SATURATION → MID/SIDE WIDTH → PEAK LIMITER. Applies during master WAV render; original tracks remain untouched.</p></div>
+                <div className="border-t border-white/[0.20] bg-[rgba(255,255,255,0.07)] p-3 text-[#f5f5f7]"><div className="mb-3 flex justify-between font-mono text-[9px] tracking-widest"><span>DRIX MASTER RACK · REAL OFFLINE DSP</span><span>EXPORT SIGNAL PATH</span></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{([{label:"LOW SHELF",key:"lowShelfDb",min:-12,max:12,step:.5,unit:"dB"},{label:"PRESENCE BELL",key:"bellDb",min:-12,max:12,step:.5,unit:"dB"},{label:"AIR SHELF",key:"airDb",min:-12,max:12,step:.5,unit:"dB"},{label:"COMP THRESHOLD",key:"compThresholdDb",min:-48,max:0,step:1,unit:"dB"},{label:"COMP RATIO",key:"compRatio",min:1,max:12,step:.1,unit:":1"},{label:"ATTACK",key:"compAttackMs",min:.1,max:100,step:.1,unit:"ms"},{label:"RELEASE",key:"compReleaseMs",min:5,max:500,step:1,unit:"ms"},{label:"MAKEUP",key:"compMakeupDb",min:0,max:18,step:.5,unit:"dB"},{label:"TAPE DRIVE",key:"saturationDrive",min:0,max:1,step:.01,unit:""},{label:"TAPE MIX",key:"saturationMix",min:0,max:1,step:.01,unit:""},{label:"STEREO WIDTH",key:"stereoWidth",min:0,max:200,step:1,unit:"%"}] as const).map(x=><label key={x.key} className="space-y-1"><span className="flex justify-between font-mono text-[8px] text-[#a1a1aa]"><span>{x.label}</span><b className="text-white">{mastering[x.key].toFixed(x.step<1?1:0)} {x.unit}</b></span><input aria-label={x.label} type="range" min={x.min} max={x.max} step={x.step} value={mastering[x.key]} onChange={e=>setMastering(m=>({...m,[x.key]:Number(e.target.value)}))} className="w-full accent-[#ffd60a]"/></label>)}</div><p className="mt-3 font-mono text-[8px] text-[#a1a1aa]">PROCESS ORDER: TONE → LINKED COMPRESSOR → TAPE SATURATION → MID/SIDE WIDTH → PEAK LIMITER. Applies during master WAV render; original tracks remain untouched.</p></div>
 
                 <section className="border-t-[5px] border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3 text-[#f5f5f7] shadow-[inset_0_1px_0_#555]">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><div className="font-mono text-[11px] font-bold tracking-[.2em] text-[#ffd60a]">DRIX HARDWARE INSERT BAY</div><div className="mt-1 text-[9px] text-[#a1a1aa]">56 original processor models · individual inserts · offline master signal path</div></div><div className="rounded border border-white/[0.13] bg-[rgba(255,255,255,0.07)] px-2 py-1 font-mono text-[9px] text-[#ffd60a]">{mastering.hardwareRack.length} INSERTS LOADED</div></div>
-                  <div className="mb-3 flex flex-wrap gap-2"><select aria-label="Select mastering hardware processor" id="drix-master-hardware-select" className="min-w-[220px] flex-1 rounded border border-white/[0.20] bg-[rgba(255,255,255,0.07)] px-3 py-2 text-[10px] text-white"><option value="">Choose a hardware processor to insert…</option>{MASTER_HARDWARE_LIBRARY.map(p=><option key={p.id} value={p.id}>{p.name} · {p.family.toUpperCase()}</option>)}</select><button type="button" onClick={()=>{const el=document.getElementById("drix-master-hardware-select") as HTMLSelectElement|null;const id=el?.value;if(!id)return;setMastering(m=>({...m,hardwareRack:[...m.hardwareRack,createMasterHardwareSlot(id,m.hardwareRack.length+1)]}));el.value="";}} className="rounded border border-white/[0.20] bg-gradient-to-b from-[#b68c50] to-[#75512b] px-4 py-2 font-mono text-[9px] font-bold text-[#171717] hover:brightness-110">+ INSERT PROCESSOR</button></div>
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{mastering.hardwareRack.map((slot,index)=>{const plugin=MASTER_HARDWARE_LIBRARY.find(p=>p.id===slot.pluginId);if(!plugin)return null;const face=plugin.skin==="ivory"?"from-[#dedbd0] to-[#aaa99f] text-[#24231f]":plugin.skin==="bronze"?"from-[#70513a] to-[#30251f] text-[#ffd60a]":plugin.skin==="blue"?"from-[#354c62] to-[#172535] text-[#f5f5f7]":"from-[#42464d] to-[#171a20] text-[#f5f5f7]";return <article key={slot.id} className={`overflow-hidden rounded border-[3px] border-white/[0.13] bg-gradient-to-b ${face} shadow-[inset_0_1px_3px_#ffffff55,0_5px_12px_#0008]`}><header className="flex items-center justify-between border-b border-black/30 bg-black/20 px-3 py-2"><div><div className="font-mono text-[9px] font-black tracking-widest">{plugin.name}</div><div className="text-[7px] uppercase tracking-[.18em] opacity-70">{plugin.family} · INSERT {index+1}</div></div><button type="button" onClick={()=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.filter(x=>x.id!==slot.id)}))} className="rounded border border-current/30 px-2 py-1 text-[8px]">REMOVE</button></header><div className="grid grid-cols-[1fr_1fr] gap-2 p-3"><div className="flex flex-col items-center"><div className="grid h-16 w-16 place-items-center rounded-full border-[5px] border-[#777] bg-[radial-gradient(circle_at_35%_30%,#777,#252525_65%,#111)] shadow-[0_3px_5px_#0009,inset_0_2px_4px_#ffffff55]"><div className="h-6 w-[2px] -translate-y-3 rotate-[35deg] bg-[#ffd60a]"/></div><div className="mt-2 font-mono text-[8px] font-bold">DRIVE / DEPTH</div><div className="text-[10px] font-black">{slot.amount.toFixed(0)}%</div><input aria-label={plugin.name+" drive or depth"} type="range" min={0} max={100} value={slot.amount} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,amount:Number(e.target.value)}:x)}))} className="mt-2 w-full accent-[#b88643]"/></div><div className="flex flex-col justify-center gap-2"><label className="flex items-center justify-between text-[8px] font-bold"><span>POWER / BYPASS</span><input type="checkbox" checked={slot.enabled} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,enabled:e.target.checked}:x)}))}/></label><label className="space-y-1 text-[8px]"><span className="flex justify-between"><span>OUTPUT</span><b>{slot.outputDb.toFixed(1)} dB</b></span><input aria-label={plugin.name+" output gain"} type="range" min={-12} max={12} step={.5} value={slot.outputDb} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,outputDb:Number(e.target.value)}:x)}))} className="w-full accent-[#b88643]"/></label></div></div><div className="border-t border-black/20 px-3 pb-2 text-[8px] opacity-75">{plugin.description}</div><div className="flex items-center justify-between border-t border-black/30 bg-black/20 px-3 py-2 font-mono text-[7px]"><span>{slot.enabled?"PROCESSOR ACTIVE":"HARDWARE BYPASSED"}</span><span>DRIX · {plugin.id.toUpperCase()}</span></div></article>})}</div>
+                  <div className="mb-3 flex flex-wrap gap-2"><select aria-label="Select mastering hardware processor" id="drix-master-hardware-select" className="min-w-[220px] flex-1 rounded border border-white/[0.20] bg-[rgba(255,255,255,0.07)] px-3 py-2 text-[10px] text-white"><option value="">Choose a hardware processor to insert…</option>{MASTER_HARDWARE_LIBRARY.map(p=><option key={p.id} value={p.id}>{p.name} · {p.family.toUpperCase()}</option>)}</select><button type="button" onClick={()=>{const el=document.getElementById("drix-master-hardware-select") as HTMLSelectElement|null;const id=el?.value;if(!id)return;setMastering(m=>({...m,hardwareRack:[...m.hardwareRack,createMasterHardwareSlot(id,m.hardwareRack.length+1)]}));el.value="";}} className="rounded border border-white/[0.20] bg-gradient-to-b from-[#ffd60a] to-[rgba(255,214,10,0.14)] px-4 py-2 font-mono text-[9px] font-bold text-[#71717a] hover:brightness-110">+ INSERT PROCESSOR</button></div>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{mastering.hardwareRack.map((slot,index)=>{const plugin=MASTER_HARDWARE_LIBRARY.find(p=>p.id===slot.pluginId);if(!plugin)return null;const face=plugin.skin==="ivory"?"from-white/[0.11] to-white/[0.11] text-[#71717a]":plugin.skin==="bronze"?"from-[rgba(255,214,10,0.14)] to-[rgba(18,18,24,0.58)] text-[#ffd60a]":plugin.skin==="blue"?"from-white/[0.11] to-[rgba(18,18,24,0.58)] text-[#f5f5f7]":"from-white/[0.11] to-[rgba(18,18,24,0.58)] text-[#f5f5f7]";return <article key={slot.id} className={`overflow-hidden rounded border-[3px] border-white/[0.13] bg-gradient-to-b ${face} shadow-[inset_0_1px_3px_#ffffff55,0_5px_12px_#0008]`}><header className="flex items-center justify-between border-b border-black/30 bg-black/20 px-3 py-2"><div><div className="font-mono text-[9px] font-black tracking-widest">{plugin.name}</div><div className="text-[7px] uppercase tracking-[.18em] opacity-70">{plugin.family} · INSERT {index+1}</div></div><button type="button" onClick={()=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.filter(x=>x.id!==slot.id)}))} className="rounded border border-current/30 px-2 py-1 text-[8px]">REMOVE</button></header><div className="grid grid-cols-[1fr_1fr] gap-2 p-3"><div className="flex flex-col items-center"><div className="grid h-16 w-16 place-items-center rounded-full border-[5px] border-white/[0.16] bg-[radial-gradient(circle_at_35%_30%,#777,#252525_65%,#111)] shadow-[0_3px_5px_#0009,inset_0_2px_4px_#ffffff55]"><div className="h-6 w-[2px] -translate-y-3 rotate-[35deg] bg-[#ffd60a]"/></div><div className="mt-2 font-mono text-[8px] font-bold">DRIVE / DEPTH</div><div className="text-[10px] font-black">{slot.amount.toFixed(0)}%</div><input aria-label={plugin.name+" drive or depth"} type="range" min={0} max={100} value={slot.amount} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,amount:Number(e.target.value)}:x)}))} className="mt-2 w-full accent-[#ffd60a]"/></div><div className="flex flex-col justify-center gap-2"><label className="flex items-center justify-between text-[8px] font-bold"><span>POWER / BYPASS</span><input type="checkbox" checked={slot.enabled} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,enabled:e.target.checked}:x)}))}/></label><label className="space-y-1 text-[8px]"><span className="flex justify-between"><span>OUTPUT</span><b>{slot.outputDb.toFixed(1)} dB</b></span><input aria-label={plugin.name+" output gain"} type="range" min={-12} max={12} step={.5} value={slot.outputDb} onChange={e=>setMastering(m=>({...m,hardwareRack:m.hardwareRack.map(x=>x.id===slot.id?{...x,outputDb:Number(e.target.value)}:x)}))} className="w-full accent-[#ffd60a]"/></label></div></div><div className="border-t border-black/20 px-3 pb-2 text-[8px] opacity-75">{plugin.description}</div><div className="flex items-center justify-between border-t border-black/30 bg-black/20 px-3 py-2 font-mono text-[7px]"><span>{slot.enabled?"PROCESSOR ACTIVE":"HARDWARE BYPASSED"}</span><span>DRIX · {plugin.id.toUpperCase()}</span></div></article>})}</div>
                   <div className="mt-3 border-t border-white/[0.13] pt-2 font-mono text-[8px] text-[#a1a1aa]">SIGNAL ORDER: MAIN MASTER PROCESSORS → HARDWARE INSERTS IN DISPLAY ORDER → WAV ENCODER. Disabled inserts are skipped. Changes apply to offline master export.</div>
                 </section>
                 <div className="flex items-center justify-between border-t border-white/[0.20] bg-[rgba(255,255,255,0.07)] px-3 py-2 font-mono text-[8px] tracking-wider text-[#a1a1aa]"><span>DRIX STUDIO · ANALOG-INSPIRED MASTER BUS</span><span>LUFS {liveMetrics.lufs.toFixed(1)} · PHASE {liveMetrics.phase.toFixed(2)}</span></div>
@@ -4166,13 +4166,13 @@ export function AudioStudioClient({
               </div>
               <div className="w-full rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2 text-center"><div className="font-mono text-[8px] tracking-widest text-[#a1a1aa]">MASTER OUTPUT</div><div className="mt-1 text-[18px] font-bold text-white">{liveMetrics.peakDb.toFixed(1)} <span className="text-[9px] font-normal text-[#a1a1aa]">dBFS</span></div><div className={`mt-1 font-mono text-[9px] ${liveMetrics.clipping ? "text-[#ff453a]" : "text-[#30d158]"}`}>{liveMetrics.clipping ? "CLIPPING · CHECK LEVELS" : "SIGNAL NOMINAL"}</div><div className="mt-1 font-mono text-[8px] text-[#a1a1aa]">{liveMetrics.lufs.toFixed(1)} LUFS · {liveMetrics.phase.toFixed(2)} PHASE</div></div>
               <div className="w-full rounded-sm border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-2"><div className="mb-1 flex items-center justify-between font-mono text-[8px] tracking-widest text-[#a1a1aa]"><span>CROSSFADER · A / B</span><span>{djCrossfade === 0 ? "CENTER" : djCrossfade < 0 ? `A ${Math.round(-djCrossfade * 100)}%` : `B ${Math.round(djCrossfade * 100)}%`}</span></div><input aria-label="DJ crossfader A to B" type="range" min={-1} max={1} step={0.01} value={djCrossfade} onChange={event => applyDjCrossfade(Number(event.target.value))} className="studio-slider w-full"/><div className="flex justify-between font-mono text-[8px] text-[#a1a1aa]"><span>DECK A</span><span>CENTER</span><span>DECK B</span></div></div>
-              <div className="grid w-full grid-cols-2 gap-2"><button type="button" onClick={() => void handleTogglePlay()} disabled={!tracks.length} className="h-9 rounded-sm border border-[#55c8ce] bg-[rgba(255,255,255,0.12)] font-mono text-[10px] font-bold text-[#071114] disabled:opacity-40">{playing ? "PAUSE MIX" : "PLAY MIX"}</button><button type="button" onClick={() => { stopPlayback(); setPlayhead(0); }} className="h-9 rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)] font-mono text-[10px] font-bold text-[#f5f5f7]">STOP / RESET</button></div>
+              <div className="grid w-full grid-cols-2 gap-2"><button type="button" onClick={() => void handleTogglePlay()} disabled={!tracks.length} className="h-9 rounded-sm border border-white/[0.14] bg-[rgba(255,255,255,0.12)] font-mono text-[10px] font-bold text-[#a1a1aa] disabled:opacity-40">{playing ? "PAUSE MIX" : "PLAY MIX"}</button><button type="button" onClick={() => { stopPlayback(); setPlayhead(0); }} className="h-9 rounded-sm border border-white/[0.13] bg-[rgba(255,255,255,0.07)] font-mono text-[10px] font-bold text-[#f5f5f7]">STOP / RESET</button></div>
               <div className="w-full text-center font-mono text-[8px] leading-relaxed text-[#71717a]">Deck focus, EQ and channel gain control the selected source channels. Transport controls the current multitrack mix.</div>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.09] bg-[rgba(18,18,24,0.58)] px-3 py-2">
             <span className="font-mono text-[9px] tracking-widest text-[#a1a1aa]">TRACK COLLECTION · LOADED SOURCES</span>
-            <div className="flex flex-wrap gap-1.5">{tracks.map(track => <button key={track.id} type="button" onClick={() => setActiveTrackId(track.id)} className={`max-w-[190px] truncate rounded-sm border px-2 py-1 text-[9px] ${track.id === activeTrack?.id ? "border-[#57cbd0] bg-[rgba(255,255,255,0.07)] text-white" : "border-white/[0.13] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"}`}>{track.name}</button>)}{!tracks.length && <span className="text-[9px] text-[#71717a]">Import or record audio to populate the deck library.</span>}</div>
+            <div className="flex flex-wrap gap-1.5">{tracks.map(track => <button key={track.id} type="button" onClick={() => setActiveTrackId(track.id)} className={`max-w-[190px] truncate rounded-sm border px-2 py-1 text-[9px] ${track.id === activeTrack?.id ? "border-white/[0.14] bg-[rgba(255,255,255,0.07)] text-white" : "border-white/[0.13] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"}`}>{track.name}</button>)}{!tracks.length && <span className="text-[9px] text-[#71717a]">Import or record audio to populate the deck library.</span>}</div>
           </div>
         </div>
         <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.13] px-4 py-2.5">
@@ -4303,7 +4303,7 @@ export function AudioStudioClient({
                         </button>
                       </div>
                       <div className="relative flex items-center">
-                        <div className="pointer-events-none absolute left-1/2 top-0 bottom-0 w-px -translate-x-1/2 bg-[#5b6778]" />
+                        <div className="pointer-events-none absolute left-1/2 top-0 bottom-0 w-px -translate-x-1/2 bg-white/[0.11]" />
                         <input
                           aria-label={`${track.name} pan`}
                           type="range"

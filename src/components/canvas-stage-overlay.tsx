@@ -167,10 +167,10 @@ export function CanvasStageOverlay({
     >
       {/* Magnetic Center Alignment Guides */}
       {snapX && (
-        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-40 w-px -translate-x-1/2 bg-[#2d8cff] shadow-[0_0_6px_#2d8cff]" />
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 z-40 w-px -translate-x-1/2 bg-white/[0.11] shadow-[0_0_6px_#2d8cff]" />
       )}
       {snapY && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 z-40 h-px -translate-y-1/2 bg-[#2d8cff] shadow-[0_0_6px_#2d8cff]" />
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 z-40 h-px -translate-y-1/2 bg-white/[0.11] shadow-[0_0_6px_#2d8cff]" />
       )}
 
       {/* Video Template Overlays (100+ DRIX Broadcast & Video Templates live over video!) */}
@@ -184,7 +184,7 @@ export function CanvasStageOverlay({
               onSelectItem({ kind: "template", id: tplItem.id });
             }}
             style={{ opacity: (tplItem.opacity ?? 100) / 100 }}
-            className={`absolute inset-0 z-10 cursor-pointer ${isSelected ? "ring-2 ring-inset ring-[#ed1c2b]" : ""}`}
+            className={`absolute inset-0 z-10 cursor-pointer ${isSelected ? "ring-2 ring-inset ring-[#ff3746]/45" : ""}`}
           >
             <LiveGraphicCanvas
               template={tplItem.template}
@@ -241,13 +241,13 @@ export function CanvasStageOverlay({
             )}
             {isSelected && (
               <>
-                <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-[#3a3a3a] bg-[#181818]/95 px-1 py-0.5 shadow-lg">
+                <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-1 py-0.5 shadow-lg">
                   <button
                     type="button"
                     onPointerDown={e => e.stopPropagation()}
                     onClick={() => onUpdateShape(shape.id, { x: 50, y: 50 })}
                     title="Center on canvas"
-                    className="p-0.5 text-[#c8c8c8] hover:text-[#3b9bff] cursor-pointer"
+                    className="p-0.5 text-[#f5f5f7] hover:text-[#a1a1aa] cursor-pointer"
                   >
                     <AlignCenter className="h-3 w-3" />
                   </button>
@@ -256,7 +256,7 @@ export function CanvasStageOverlay({
                     onPointerDown={e => e.stopPropagation()}
                     onClick={() => onDuplicateShape(shape.id)}
                     title="Duplicate element"
-                    className="p-0.5 text-[#c8c8c8] hover:text-white cursor-pointer"
+                    className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
                   >
                     <Copy className="h-3 w-3" />
                   </button>
@@ -265,7 +265,7 @@ export function CanvasStageOverlay({
                     onPointerDown={e => e.stopPropagation()}
                     onClick={() => onDeleteShape(shape.id)}
                     title="Delete element"
-                    className="p-0.5 text-[#c8c8c8] hover:text-[#ef4444] cursor-pointer"
+                    className="p-0.5 text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -275,7 +275,7 @@ export function CanvasStageOverlay({
                     startResize(e, shape.width, 8, 96, width => onUpdateShape(shape.id, { width }))
                   }
                   title="Drag to resize"
-                  className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#2d8cff] bg-white"
+                  className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-white/[0.14] bg-white"
                 />
               </>
             )}
@@ -297,7 +297,7 @@ export function CanvasStageOverlay({
             opacity: activeOverlay.opacity / 100
           }}
           className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-move select-none ${
-            selectedItem?.kind === "logo" ? "ring-1 ring-[#2d8cff]" : ""
+            selectedItem?.kind === "logo" ? "ring-1 ring-white/[0.14]" : ""
           }`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -309,13 +309,13 @@ export function CanvasStageOverlay({
           />
           {selectedItem?.kind === "logo" && (
             <>
-              <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-[#3a3a3a] bg-[#181818]/95 px-1 py-0.5 shadow-lg">
+              <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-1 py-0.5 shadow-lg">
                 <button
                   type="button"
                   onPointerDown={e => e.stopPropagation()}
                   onClick={() => onUpdateOverlay({ x: 50, y: 50 })}
                   title="Center logo"
-                  className="p-0.5 text-[#c8c8c8] hover:text-[#3b9bff] cursor-pointer"
+                  className="p-0.5 text-[#f5f5f7] hover:text-[#a1a1aa] cursor-pointer"
                 >
                   <AlignCenter className="h-3 w-3" />
                 </button>
@@ -324,7 +324,7 @@ export function CanvasStageOverlay({
                   onPointerDown={e => e.stopPropagation()}
                   onClick={onDeleteOverlay}
                   title="Remove logo"
-                  className="p-0.5 text-[#c8c8c8] hover:text-[#ef4444] cursor-pointer"
+                  className="p-0.5 text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -334,7 +334,7 @@ export function CanvasStageOverlay({
                   startResize(e, activeOverlay.scale, 5, 65, scale => onUpdateOverlay({ scale }))
                 }
                 title="Drag to resize logo"
-                className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#2d8cff] bg-white"
+                className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-white/[0.14] bg-white"
               />
             </>
           )}
@@ -366,7 +366,7 @@ export function CanvasStageOverlay({
               transform: `translate(-50%, calc(-50% + ${yOffset}px)) scale(${(layer.scale / 100) * popScale})`
             }}
             className={`absolute max-w-[88%] cursor-move rounded-[3px] px-2.5 py-1 text-center select-none ${
-              isSelected ? "ring-1.5 ring-[#2d8cff]" : "hover:ring-1 hover:ring-white/35"
+              isSelected ? "ring-1.5 ring-white/[0.14]" : "hover:ring-1 hover:ring-white/35"
             }`}
           >
             <div
@@ -398,13 +398,13 @@ export function CanvasStageOverlay({
 
             {isSelected && (
               <>
-                <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-[#3a3a3a] bg-[#181818]/95 px-1 py-0.5 shadow-lg">
+                <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-1 py-0.5 shadow-lg">
                   <button
                     type="button"
                     onPointerDown={e => e.stopPropagation()}
                     onClick={() => onUpdateText(layer.id, { x: 50, y: 50 })}
                     title="Center text"
-                    className="p-0.5 text-[#c8c8c8] hover:text-[#3b9bff] cursor-pointer"
+                    className="p-0.5 text-[#f5f5f7] hover:text-[#a1a1aa] cursor-pointer"
                   >
                     <AlignCenter className="h-3 w-3" />
                   </button>
@@ -413,7 +413,7 @@ export function CanvasStageOverlay({
                     onPointerDown={e => e.stopPropagation()}
                     onClick={() => onDuplicateText(layer.id)}
                     title="Duplicate text"
-                    className="p-0.5 text-[#c8c8c8] hover:text-white cursor-pointer"
+                    className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
                   >
                     <Copy className="h-3 w-3" />
                   </button>
@@ -422,7 +422,7 @@ export function CanvasStageOverlay({
                     onPointerDown={e => e.stopPropagation()}
                     onClick={() => onDeleteText(layer.id)}
                     title="Delete text"
-                    className="p-0.5 text-[#c8c8c8] hover:text-[#ef4444] cursor-pointer"
+                    className="p-0.5 text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -432,7 +432,7 @@ export function CanvasStageOverlay({
                     startResize(e, layer.scale, 50, 220, scale => onUpdateText(layer.id, { scale }))
                   }
                   title="Drag to scale text"
-                  className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#2d8cff] bg-white"
+                  className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-white/[0.14] bg-white"
                 />
               </>
             )}
@@ -460,7 +460,7 @@ export function CanvasStageOverlay({
               transform: `translate(-50%, calc(-50% + ${anim.dyPx.toFixed(1)}px)) scale(${((stk.scale || 100) / 100) * anim.scale}) rotate(${(stk.rotation || 0) + anim.rotDeg}deg)`
             }}
             className={`absolute cursor-move select-none ${
-              isSelected ? "ring-1.5 ring-[#ed1c2b] rounded-md" : "hover:ring-1 hover:ring-white/35 rounded-md"
+              isSelected ? "ring-1.5 ring-[#ff3746]/45 rounded-md" : "hover:ring-1 hover:ring-white/35 rounded-md"
             }`}
           >
             {stk.badgeText ? (
@@ -485,13 +485,13 @@ export function CanvasStageOverlay({
 
             {isSelected && onUpdateSticker && (
               <>
-                <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-[#3a3a3a] bg-[#181818]/95 px-1 py-0.5 shadow-lg">
+                <div className="absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-[3px] border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-1 py-0.5 shadow-lg">
                   <button
                     type="button"
                     onPointerDown={e => e.stopPropagation()}
                     onClick={() => onUpdateSticker(stk.id, { x: 50, y: 50 })}
                     title="Center sticker"
-                    className="p-0.5 text-[#c8c8c8] hover:text-[#3b9bff] cursor-pointer"
+                    className="p-0.5 text-[#f5f5f7] hover:text-[#a1a1aa] cursor-pointer"
                   >
                     <AlignCenter className="h-3 w-3" />
                   </button>
@@ -501,7 +501,7 @@ export function CanvasStageOverlay({
                       onPointerDown={e => e.stopPropagation()}
                       onClick={() => onDuplicateSticker(stk.id)}
                       title="Duplicate sticker"
-                      className="p-0.5 text-[#c8c8c8] hover:text-white cursor-pointer"
+                      className="p-0.5 text-[#f5f5f7] hover:text-white cursor-pointer"
                     >
                       <Copy className="h-3 w-3" />
                     </button>
@@ -512,7 +512,7 @@ export function CanvasStageOverlay({
                       onPointerDown={e => e.stopPropagation()}
                       onClick={() => onDeleteSticker(stk.id)}
                       title="Delete sticker"
-                      className="p-0.5 text-[#c8c8c8] hover:text-[#ef4444] cursor-pointer"
+                      className="p-0.5 text-[#f5f5f7] hover:text-[#ff453a] cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -523,7 +523,7 @@ export function CanvasStageOverlay({
                     startResize(e, stk.scale, 35, 240, scale => onUpdateSticker(stk.id, { scale }))
                   }
                   title="Drag to scale sticker"
-                  className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-[#2d8cff] bg-white"
+                  className="absolute -bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize rounded-full border border-white/[0.14] bg-white"
                 />
               </>
             )}

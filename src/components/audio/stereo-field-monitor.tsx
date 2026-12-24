@@ -97,20 +97,20 @@ export function StereoFieldMonitor({
 
   const monoWarning = phaseCorrelation < -0.15 || monoCompatibilityDb < -6;
   return (
-    <section className="rounded-md border border-[#28445b] bg-[#08131e] p-3" aria-label="Live stereo field monitor">
+    <section className="rounded-md border border-white/[0.14] bg-white/[0.05] p-3" aria-label="Live stereo field monitor">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-[11px] font-semibold tracking-wider text-[#d9efff]">DRIX 3D STEREO FIELD</h3>
-          <p className="mt-1 text-[9px] text-[#829eb4]">Live Mid/Side image projection · stereo and mono checks</p>
+          <h3 className="text-[11px] font-semibold tracking-wider text-[#f5f5f7]">DRIX 3D STEREO FIELD</h3>
+          <p className="mt-1 text-[9px] text-[#a1a1aa]">Live Mid/Side image projection · stereo and mono checks</p>
         </div>
         <span className={`rounded border px-2 py-1 font-mono text-[8px] ${monoWarning ? "border-amber-700 text-amber-300" : "border-emerald-800 text-emerald-300"}`}>
           {monoWarning ? "CHECK MONO" : "STABLE"}
         </span>
       </div>
-      <canvas ref={canvasRef} width={640} height={230} className="block h-[190px] w-full rounded border border-[#20384b]" aria-label="Live stereo position cloud between left and right speakers"/>
+      <canvas ref={canvasRef} width={640} height={230} className="block h-[190px] w-full rounded border border-white/[0.14]" aria-label="Live stereo position cloud between left and right speakers"/>
       <div className="mt-2 grid grid-cols-2 gap-2 text-[9px] font-mono">
-        <div className="rounded bg-[#101e2a] px-2 py-1.5 text-[#a9c9dc]">CORRELATION <strong className="ml-1 text-white">{phaseCorrelation.toFixed(2)}</strong></div>
-        <div className="rounded bg-[#101e2a] px-2 py-1.5 text-[#a9c9dc]">MONO / STEREO <strong className="ml-1 text-white">{monoCompatibilityDb.toFixed(1)} dB</strong></div>
+        <div className="rounded bg-[rgba(18,18,24,0.58)] px-2 py-1.5 text-[#f5f5f7]">CORRELATION <strong className="ml-1 text-white">{phaseCorrelation.toFixed(2)}</strong></div>
+        <div className="rounded bg-[rgba(18,18,24,0.58)] px-2 py-1.5 text-[#f5f5f7]">MONO / STEREO <strong className="ml-1 text-white">{monoCompatibilityDb.toFixed(1)} dB</strong></div>
       </div>
     </section>
   );

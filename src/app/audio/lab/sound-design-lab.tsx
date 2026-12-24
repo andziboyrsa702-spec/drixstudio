@@ -349,83 +349,83 @@ export function SoundDesignLab() {
   return (
     <div className="space-y-5">
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.8fr)]">
-        <div className="overflow-hidden rounded-xl border border-[#303b4b] bg-[#10151d]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#283342] px-4 py-3">
-            <div className="flex items-center gap-2"><AudioLines className="h-4 w-4 text-[#e87980]"/><div><div className="text-sm font-semibold text-white">DRIX SYNTH ENGINE</div><div className="text-[10px] text-[#8390a3]">Polyphonic dual-oscillator Web Audio instrument</div></div></div>
-            <div className="flex items-center gap-2 text-[10px] text-[#8f9bae]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/>{playingNotes.length} VOICES ACTIVE</div>
+        <div className="overflow-hidden rounded-xl border border-white/[0.11] bg-[rgba(18,18,24,0.58)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.11] px-4 py-3">
+            <div className="flex items-center gap-2"><AudioLines className="h-4 w-4 text-[#ff453a]"/><div><div className="text-sm font-semibold text-white">DRIX SYNTH ENGINE</div><div className="text-[10px] text-[#a1a1aa]">Polyphonic dual-oscillator Web Audio instrument</div></div></div>
+            <div className="flex items-center gap-2 text-[10px] text-[#a1a1aa]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/>{playingNotes.length} VOICES ACTIVE</div>
           </div>
           <div className="grid gap-4 p-4 md:grid-cols-2">
-            <label className="space-y-2 text-xs text-[#aab6c8]">Starter patch
-              <select value={patchName} onChange={event => { const name = event.target.value as keyof typeof SOUND_PATCHES; const patch = SOUND_PATCHES[name]; setPatchName(name); setEngineMode("synth"); setWaveform(patch.waveform); setCutoff(patch.cutoff); setResonance(patch.resonance); setAttack(patch.attack); setRelease(patch.release); setDetune(patch.detune); setDrive(patch.drive); setDelayMix(patch.delayMix); setDelayTime(patch.delayTime); setLfoRate(patch.lfoRate); setLfoDepth(patch.lfoDepth); }} className="w-full rounded border border-[#344154] bg-[#171f2b] px-3 py-2 text-sm text-white">{Object.keys(SOUND_PATCHES).map(name => <option key={name} value={name}>{name}</option>)}</select>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Starter patch
+              <select value={patchName} onChange={event => { const name = event.target.value as keyof typeof SOUND_PATCHES; const patch = SOUND_PATCHES[name]; setPatchName(name); setEngineMode("synth"); setWaveform(patch.waveform); setCutoff(patch.cutoff); setResonance(patch.resonance); setAttack(patch.attack); setRelease(patch.release); setDetune(patch.detune); setDrive(patch.drive); setDelayMix(patch.delayMix); setDelayTime(patch.delayTime); setLfoRate(patch.lfoRate); setLfoDepth(patch.lfoDepth); }} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 py-2 text-sm text-white">{Object.keys(SOUND_PATCHES).map(name => <option key={name} value={name}>{name}</option>)}</select>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Instrument mode
-              <select value={engineMode} onChange={event => setEngineMode(event.target.value as "synth" | "sampler")} className="w-full rounded border border-[#344154] bg-[#171f2b] px-3 py-2 text-sm text-white"><option value="synth">Dual oscillator synthesizer</option><option value="sampler">Single-sample keyboard sampler</option></select>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Instrument mode
+              <select value={engineMode} onChange={event => setEngineMode(event.target.value as "synth" | "sampler")} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 py-2 text-sm text-white"><option value="synth">Dual oscillator synthesizer</option><option value="sampler">Single-sample keyboard sampler</option></select>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Load a sample (C4 root note)
-              <input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.ogg" onChange={async event => { const file = event.target.files?.[0]; if (!file) return; const graph = await ensureGraph(); try { sampleBufferRef.current = await graph.context.decodeAudioData(await file.arrayBuffer()); setSampleName(file.name); setEngineMode("sampler"); } catch { setSampleName("Could not decode this audio file"); sampleBufferRef.current = null; } }} className="block w-full text-[10px] text-[#8f9bad] file:mr-2 file:rounded file:border-0 file:bg-[#303b4b] file:px-2 file:py-1.5 file:text-[10px] file:text-white"/>
-              <span className="block text-[10px] text-[#718096]">{sampleName || "Choose a sample to play it chromatically from C4."}</span>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Load a sample (C4 root note)
+              <input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.ogg" onChange={async event => { const file = event.target.files?.[0]; if (!file) return; const graph = await ensureGraph(); try { sampleBufferRef.current = await graph.context.decodeAudioData(await file.arrayBuffer()); setSampleName(file.name); setEngineMode("sampler"); } catch { setSampleName("Could not decode this audio file"); sampleBufferRef.current = null; } }} className="block w-full text-[10px] text-[#a1a1aa] file:mr-2 file:rounded file:border-0 file:bg-white/[0.06] file:px-2 file:py-1.5 file:text-[10px] file:text-white"/>
+              <span className="block text-[10px] text-[#71717a]">{sampleName || "Choose a sample to play it chromatically from C4."}</span>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Oscillator waveform
-              <select value={waveform} onChange={event => setWaveform(event.target.value as Waveform)} className="w-full rounded border border-[#344154] bg-[#171f2b] px-3 py-2 text-sm text-white">
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Oscillator waveform
+              <select value={waveform} onChange={event => setWaveform(event.target.value as Waveform)} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 py-2 text-sm text-white">
                 <option value="sawtooth">Sawtooth</option><option value="square">Square</option><option value="triangle">Triangle</option><option value="sine">Sine</option>
               </select>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Oscillator spread · {detune} cents
-              <input aria-label="Oscillator spread" type="range" min="0" max="35" value={detune} onChange={event => setDetune(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Oscillator spread · {detune} cents
+              <input aria-label="Oscillator spread" type="range" min="0" max="35" value={detune} onChange={event => setDetune(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Filter cutoff · {Math.round(cutoff)} Hz
-              <input aria-label="Filter cutoff" type="range" min="80" max="18000" step="10" value={cutoff} onChange={event => setCutoff(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Filter cutoff · {Math.round(cutoff)} Hz
+              <input aria-label="Filter cutoff" type="range" min="80" max="18000" step="10" value={cutoff} onChange={event => setCutoff(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Resonance · {resonance.toFixed(1)}
-              <input aria-label="Filter resonance" type="range" min="0.1" max="16" step="0.1" value={resonance} onChange={event => setResonance(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Resonance · {resonance.toFixed(1)}
+              <input aria-label="Filter resonance" type="range" min="0.1" max="16" step="0.1" value={resonance} onChange={event => setResonance(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Attack · {attack} ms
-              <input aria-label="Envelope attack" type="range" min="2" max="1000" step="2" value={attack} onChange={event => setAttack(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Attack · {attack} ms
+              <input aria-label="Envelope attack" type="range" min="2" max="1000" step="2" value={attack} onChange={event => setAttack(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Release · {release} ms
-              <input aria-label="Envelope release" type="range" min="30" max="2000" step="10" value={release} onChange={event => setRelease(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Release · {release} ms
+              <input aria-label="Envelope release" type="range" min="30" max="2000" step="10" value={release} onChange={event => setRelease(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Saturation drive · {Math.round(drive * 100)}%
-              <input aria-label="Saturation drive" type="range" min="0" max="0.8" step="0.01" value={drive} onChange={event => setDrive(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Saturation drive · {Math.round(drive * 100)}%
+              <input aria-label="Saturation drive" type="range" min="0" max="0.8" step="0.01" value={drive} onChange={event => setDrive(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Delay send · {Math.round(delayMix * 100)}%
-              <input aria-label="Delay mix" type="range" min="0" max="0.8" step="0.01" value={delayMix} onChange={event => setDelayMix(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Delay send · {Math.round(delayMix * 100)}%
+              <input aria-label="Delay mix" type="range" min="0" max="0.8" step="0.01" value={delayMix} onChange={event => setDelayMix(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Delay time · {delayTime} ms
-              <input aria-label="Delay time" type="range" min="80" max="900" step="10" value={delayTime} onChange={event => setDelayTime(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Delay time · {delayTime} ms
+              <input aria-label="Delay time" type="range" min="80" max="900" step="10" value={delayTime} onChange={event => setDelayTime(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8]">Filter modulation rate · {lfoRate.toFixed(2)} Hz
-              <input aria-label="LFO rate" type="range" min="0.05" max="12" step="0.05" value={lfoRate} onChange={event => setLfoRate(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa]">Filter modulation rate · {lfoRate.toFixed(2)} Hz
+              <input aria-label="LFO rate" type="range" min="0.05" max="12" step="0.05" value={lfoRate} onChange={event => setLfoRate(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
-            <label className="space-y-2 text-xs text-[#aab6c8] md:col-span-2">LFO depth · {lfoDepth} cents
-              <input aria-label="LFO depth" type="range" min="0" max="900" step="5" value={lfoDepth} onChange={event => setLfoDepth(Number(event.target.value))} className="w-full accent-[#d65b66]"/>
+            <label className="space-y-2 text-xs text-[#a1a1aa] md:col-span-2">LFO depth · {lfoDepth} cents
+              <input aria-label="LFO depth" type="range" min="0" max="900" step="5" value={lfoDepth} onChange={event => setLfoDepth(Number(event.target.value))} className="w-full accent-[#d11a2a]"/>
             </label>
           </div>
-          <div className="border-t border-[#283342] p-4">
-            <div className="mb-3 flex items-center justify-between"><div className="text-xs font-semibold tracking-wide text-[#dbe3ef]">PERFORMANCE KEYBOARD</div><div className="text-[10px] text-[#8290a3]">Computer keys: A W S E D F T G Y H U J K</div></div>
+          <div className="border-t border-white/[0.11] p-4">
+            <div className="mb-3 flex items-center justify-between"><div className="text-xs font-semibold tracking-wide text-[#f5f5f7]">PERFORMANCE KEYBOARD</div><div className="text-[10px] text-[#a1a1aa]">Computer keys: A W S E D F T G Y H U J K</div></div>
             <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-13">
-              {NOTES.map(note => <button key={note.midi} type="button" onPointerDown={event => { event.preventDefault(); void startNote(note.midi); }} onPointerUp={() => stopNote(note.midi)} onPointerLeave={() => stopNote(note.midi)} className={`min-h-20 rounded-md border px-1 py-2 text-center transition-colors ${playingNotes.includes(note.midi) ? "border-[#f28a91] bg-[#5a2630] text-white" : "border-[#344154] bg-[#202a38] text-[#d8e1ee] hover:bg-[#2b3748]"}`}><span className="block text-xs font-semibold">{note.name}</span><span className="mt-1 block font-mono text-[9px] text-[#8997aa]">{note.midi}</span></button>)}
+              {NOTES.map(note => <button key={note.midi} type="button" onPointerDown={event => { event.preventDefault(); void startNote(note.midi); }} onPointerUp={() => stopNote(note.midi)} onPointerLeave={() => stopNote(note.midi)} className={`min-h-20 rounded-md border px-1 py-2 text-center transition-colors ${playingNotes.includes(note.midi) ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white" : "border-white/[0.11] bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.06]"}`}><span className="block text-xs font-semibold">{note.name}</span><span className="mt-1 block font-mono text-[9px] text-[#a1a1aa]">{note.midi}</span></button>)}
             </div>
           </div>
         </div>
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#303b4b] bg-[#10151d] p-4">
-            <div className="mb-3 flex items-center gap-2"><Music2 className="h-4 w-4 text-[#e87980]"/><div className="text-sm font-semibold text-white">INSTRUMENT ENGINE</div></div>
-            <p className="text-xs leading-5 text-[#8f9bad]">Dual-oscillator polyphonic synthesis or a chromatic single-sample instrument, with per-note envelopes, filter shaping, LFO filter modulation, waveshaper saturation and feedback delay. The signal is generated live by the browser audio engine.</p>
-            <div className="mt-4 grid grid-cols-2 gap-2 text-[10px]"><div className="rounded border border-[#293545] bg-[#151d28] p-2"><div className="text-[#7f8da1]">VOICE MODE</div><div className="mt-1 font-semibold text-white">Polyphonic</div></div><div className="rounded border border-[#293545] bg-[#151d28] p-2"><div className="text-[#7f8da1]">OUTPUT</div><div className="mt-1 font-semibold text-white">Live stereo</div></div></div>
+          <div className="rounded-xl border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4">
+            <div className="mb-3 flex items-center gap-2"><Music2 className="h-4 w-4 text-[#ff453a]"/><div className="text-sm font-semibold text-white">INSTRUMENT ENGINE</div></div>
+            <p className="text-xs leading-5 text-[#a1a1aa]">Dual-oscillator polyphonic synthesis or a chromatic single-sample instrument, with per-note envelopes, filter shaping, LFO filter modulation, waveshaper saturation and feedback delay. The signal is generated live by the browser audio engine.</p>
+            <div className="mt-4 grid grid-cols-2 gap-2 text-[10px]"><div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2"><div className="text-[#a1a1aa]">VOICE MODE</div><div className="mt-1 font-semibold text-white">Polyphonic</div></div><div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2"><div className="text-[#a1a1aa]">OUTPUT</div><div className="mt-1 font-semibold text-white">Live stereo</div></div></div>
           </div>
-          <div className="rounded-xl border border-[#303b4b] bg-[#10151d] p-4">
-            <div className="mb-3 flex items-center gap-2"><AudioLines className="h-4 w-4 text-[#ed1c2b]"/><div className="text-sm font-semibold text-white">AUDIO-REACTIVE VISUALIZER</div></div>
+          <div className="rounded-xl border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4">
+            <div className="mb-3 flex items-center gap-2"><AudioLines className="h-4 w-4 text-[#ff453a]"/><div className="text-sm font-semibold text-white">AUDIO-REACTIVE VISUALIZER</div></div>
             <div className="mb-3 flex flex-wrap gap-1.5">
-              {(["spectrum", "waveform", "radial", "particles"] as VisualMode[]).map(mode => <button key={mode} type="button" onClick={() => setVisualMode(mode)} className={`rounded border px-2.5 py-1.5 text-[10px] capitalize ${visualMode === mode ? "border-[#a84b56] bg-[#3a2027] text-white" : "border-[#344154] text-[#9ba8ba] hover:text-white"}`}>{mode}</button>)}
+              {(["spectrum", "waveform", "radial", "particles"] as VisualMode[]).map(mode => <button key={mode} type="button" onClick={() => setVisualMode(mode)} className={`rounded border px-2.5 py-1.5 text-[10px] capitalize ${visualMode === mode ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white" : "border-white/[0.11] text-[#a1a1aa] hover:text-white"}`}>{mode}</button>)}
             </div>
-            <canvas ref={canvasRef} width={960} height={320} className="aspect-[3/1] w-full rounded-lg border border-[#303b4b] bg-[#090d14]" aria-label="Live audio-reactive visualizer"/>
-            <div className="mt-3 flex items-center justify-between gap-2"><div className="text-[10px] text-[#8290a3]">Live spectrum, waveform, radial and particle modes</div><div className="flex gap-1.5">{recording ? <button type="button" onClick={stopRecording} className="inline-flex items-center gap-1.5 rounded bg-[#642b34] px-3 py-2 text-[10px] font-semibold text-white"><Square className="h-3 w-3"/>Stop</button> : <button type="button" onClick={() => void startRecording()} className="inline-flex items-center gap-1.5 rounded bg-[#a83c48] px-3 py-2 text-[10px] font-semibold text-white"><Radio className="h-3 w-3"/>Record WebM</button>}</div></div>
-            <p className="mt-2 text-[9px] leading-4 text-[#69778a]">Recording captures the visualizer canvas and the synthesizer&apos;s audio stream. Output is WebM; MP4 export remains part of the video render pipeline.</p>
+            <canvas ref={canvasRef} width={960} height={320} className="aspect-[3/1] w-full rounded-lg border border-white/[0.11] bg-[rgba(8,8,12,0.68)]" aria-label="Live audio-reactive visualizer"/>
+            <div className="mt-3 flex items-center justify-between gap-2"><div className="text-[10px] text-[#a1a1aa]">Live spectrum, waveform, radial and particle modes</div><div className="flex gap-1.5">{recording ? <button type="button" onClick={stopRecording} className="inline-flex items-center gap-1.5 rounded bg-[rgba(209,26,42,0.16)] px-3 py-2 text-[10px] font-semibold text-white"><Square className="h-3 w-3"/>Stop</button> : <button type="button" onClick={() => void startRecording()} className="inline-flex items-center gap-1.5 rounded bg-[#d11a2a] px-3 py-2 text-[10px] font-semibold text-white"><Radio className="h-3 w-3"/>Record WebM</button>}</div></div>
+            <p className="mt-2 text-[9px] leading-4 text-[#71717a]">Recording captures the visualizer canvas and the synthesizer&apos;s audio stream. Output is WebM; MP4 export remains part of the video render pipeline.</p>
           </div>
         </div>
       </section>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#293545] bg-[#121923] px-4 py-3 text-[10px] text-[#8492a6]"><span>DRIX CREATIVE ENGINE · BROWSER AUDIO DSP</span><span>Use headphones at a comfortable listening level. Start audio from a key press to initialize the audio device.</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-4 py-3 text-[10px] text-[#a1a1aa]"><span>DRIX CREATIVE ENGINE · BROWSER AUDIO DSP</span><span>Use headphones at a comfortable listening level. Start audio from a key press to initialize the audio device.</span></div>
     </div>
   );
 }

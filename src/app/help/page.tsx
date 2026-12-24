@@ -104,30 +104,30 @@ export default async function HelpPage() {
   return (
     <StudioShell userEmail={user.email ?? ""} displayName={displayName} sectionTitle="Help & User Guide" sectionSubtitle="A practical walkthrough of every DRIX STUDIO workspace">
       <div className="mx-auto max-w-5xl space-y-8">
-        <header className="rounded-lg border border-[#2a2f39] bg-[#14171d] p-7 sm:p-9">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#d46a70]">DRIX STUDIO FIELD MANUAL</p>
+        <header className="rounded-lg border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-7 sm:p-9">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ff453a]">DRIX STUDIO FIELD MANUAL</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">From first project to final master.</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-[#aab2c0]">Use this guide as a complete operating reference for projects, editing, audio, podcast production, short-form content, branding, live broadcast, publishing and the desktop client.</p>
+          <p className="mt-3 max-w-3xl text-sm leading-7 text-[#a1a1aa]">Use this guide as a complete operating reference for projects, editing, audio, podcast production, short-form content, branding, live broadcast, publishing and the desktop client.</p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Link href="/projects?new=1" className="rounded-md bg-[#b83b44] px-4 py-2 text-sm font-medium text-white hover:bg-[#ca4a53]">Create a project</Link>
-            <Link href="/media" className="rounded-md border border-[#414958] px-4 py-2 text-sm text-[#e5e7eb] hover:bg-white/5">Open Media Library</Link>
-            <Link href="/help/complete-guide" className="rounded-md border border-[#6a3038] px-4 py-2 text-sm text-[#ff9aa1] hover:bg-[#321b20]">Open Complete Help Centre</Link>
-            <Link href="/docs" className="rounded-md border border-[#414958] px-4 py-2 text-sm text-white hover:bg-white/5">Documentation &amp; Status →</Link>
+            <Link href="/projects?new=1" className="rounded-md bg-[#d11a2a] px-4 py-2 text-sm font-medium text-white hover:bg-[#d11a2a]">Create a project</Link>
+            <Link href="/media" className="rounded-md border border-white/[0.11] px-4 py-2 text-sm text-[#f5f5f7] hover:bg-white/5">Open Media Library</Link>
+            <Link href="/help/complete-guide" className="rounded-md border border-[#ff3746]/45 px-4 py-2 text-sm text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)]">Open Complete Help Centre</Link>
+            <Link href="/docs" className="rounded-md border border-white/[0.11] px-4 py-2 text-sm text-white hover:bg-white/5">Documentation &amp; Status →</Link>
           </div>
         </header>
         <HelpGuideSearch sections={sections} />
         <DesktopWorkspacePanel />
         {sections.map(section => (
-          <section id={section.id} key={section.id} className="scroll-mt-20 border-b border-[#2a313d] pb-7">
+          <section id={section.id} key={section.id} className="scroll-mt-20 border-b border-white/[0.11] pb-7">
             <h3 className="text-xl font-semibold text-white">{section.title}</h3>
             <div className="mt-3 max-w-4xl space-y-3">
-              {section.body.map((paragraph, index) => <p key={index} className="text-sm leading-7 text-[#aab2c0]">{paragraph}</p>)}
+              {section.body.map((paragraph, index) => <p key={index} className="text-sm leading-7 text-[#a1a1aa]">{paragraph}</p>)}
             </div>
           </section>
         ))}
-        <section className="rounded-lg border border-[#34303a] bg-[#1d2028] p-6">
+        <section className="rounded-lg border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-6">
           <h3 className="text-lg font-semibold text-white">A final production checklist</h3>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-[#aab2c0]">
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-[#a1a1aa]">
             <li>Correct project, frame size and frame rate.</li><li>All source media present and correctly labelled.</li><li>Picture, captions, graphics and audio reviewed from start to finish.</li><li>Correct brand identity and approved assets applied.</li><li>Render completed successfully and output file inspected.</li><li>Publishing destination and final release metadata verified.</li>
           </ul>
         </section>

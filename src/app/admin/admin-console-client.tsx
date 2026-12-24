@@ -351,26 +351,26 @@ export function AdminConsoleClient({
     }
   }
 
-  const fieldCls = "h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] px-3 text-[12.5px] text-white";
+  const fieldCls = "h-9 w-full rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 text-[12.5px] text-white";
 
   return (
-    <div className="min-h-screen bg-[#070708] text-[#f4f4f4]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1d1d1d] bg-[#0b0b0c] px-6 py-3.5">
+    <div className="min-h-screen bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-6 py-3.5">
         <div className="flex items-center gap-3">
-          <Shield className="h-5 w-5 text-[#ed1c2b]" />
+          <Shield className="h-5 w-5 text-[#ff453a]" />
           <div>
             <h1 className="text-[15px] font-semibold tracking-tight">DRIX STUDIO · Platform Administration</h1>
-            <p className="font-mono text-[10.5px] text-[#737373]">{adminEmail} · {PLATFORM_ROLE_LABELS[adminRole]} · MFA AAL2 Verified</p>
+            <p className="font-mono text-[10.5px] text-[#71717a]">{adminEmail} · {PLATFORM_ROLE_LABELS[adminRole]} · MFA AAL2 Verified</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void loadOverview()} className="inline-flex h-8 items-center gap-1.5 rounded border border-[#2d2d2d] px-3 text-[12px] text-[#d4d4d4] cursor-pointer"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
-          <Link href="/" className="inline-flex h-8 items-center rounded border border-[#2d2d2d] px-3 text-[12px] text-[#d4d4d4] hover:text-white">Exit to Studio</Link>
+          <button type="button" onClick={() => void loadOverview()} className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.08] px-3 text-[12px] text-[#f5f5f7] cursor-pointer"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
+          <Link href="/" className="inline-flex h-8 items-center rounded border border-white/[0.08] px-3 text-[12px] text-[#f5f5f7] hover:text-white">Exit to Studio</Link>
         </div>
       </header>
 
       <div className="mx-auto grid max-w-[1520px] grid-cols-1 gap-5 p-5 lg:grid-cols-[240px_1fr]">
-        <aside className="space-y-0.5 rounded-md border border-[#1d1d1d] bg-[#0b0b0c] p-2 h-fit">
+        <aside className="space-y-0.5 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 h-fit">
           {NAV.map(item => {
             const Icon = item.icon;
             const active = section === item.id;
@@ -379,9 +379,9 @@ export function AdminConsoleClient({
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-[12.5px] cursor-pointer ${active ? "bg-[#1a1a1a] font-medium text-white" : "text-[#8a8a8a] hover:bg-[#121213] hover:text-white"}`}
+                className={`flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-[12.5px] cursor-pointer ${active ? "bg-[rgba(18,18,24,0.58)] font-medium text-white" : "text-[#a1a1aa] hover:bg-[rgba(8,8,12,0.68)] hover:text-white"}`}
               >
-                <Icon className={`h-3.5 w-3.5 ${active ? "text-[#ed1c2b]" : "text-[#666]"}`} />
+                <Icon className={`h-3.5 w-3.5 ${active ? "text-[#ff453a]" : "text-[#71717a]"}`} />
                 {item.label}
               </button>
             );
@@ -389,8 +389,8 @@ export function AdminConsoleClient({
         </aside>
 
         <main className="min-w-0 space-y-4">
-          {errorMsg && <div role="alert" className="rounded-md border border-[#5a1f24] bg-[#1a0d0f] px-4 py-2.5 text-[12px] text-[#f2a2a4]">{errorMsg}</div>}
-          {statusMsg && <div role="status" className="rounded-md border border-[#1f3d2e] bg-[#0c1a13] px-4 py-2.5 text-[12px] text-[#9bd7b5]">{statusMsg}</div>}
+          {errorMsg && <div role="alert" className="rounded-md border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12px] text-[#ff453a]">{errorMsg}</div>}
+          {statusMsg && <div role="status" className="rounded-md border border-[#30d158]/35 bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[12px] text-[#30d158]">{statusMsg}</div>}
 
           {/* 1. OVERVIEW */}
           {section === "overview" && data && (
@@ -403,8 +403,8 @@ export function AdminConsoleClient({
                 ["Pending Outbox Notifications", data.totals.pendingNotifications],
                 ["Failed Deliveries", data.totals.failedNotifications],
               ].map(([label, val]) => (
-                <div key={String(label)} className="rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-4">
-                  <div className="text-[11.5px] text-[#7e7e7e]">{label}</div>
+                <div key={String(label)} className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
+                  <div className="text-[11.5px] text-[#71717a]">{label}</div>
                   <div className="mt-1.5 font-mono text-[24px] font-semibold text-white">{val}</div>
                 </div>
               ))}
@@ -415,11 +415,11 @@ export function AdminConsoleClient({
           {(section === "campaigns" || section === "announcements") && (
             <div className="space-y-4">
               {/* Ready-to-use Template Library */}
-              <section className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
+              <section className="space-y-3 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-[14px] font-semibold text-white">One-Click Templates</h2>
-                    <p className="text-[11.5px] text-[#7e7e7e]">Pick a ready-made free trial, discount, release or maintenance notice — edit anything or publish right away.</p>
+                    <p className="text-[11.5px] text-[#71717a]">Pick a ready-made free trial, discount, release or maintenance notice — edit anything or publish right away.</p>
                   </div>
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -428,19 +428,19 @@ export function AdminConsoleClient({
                       key={tpl.id}
                       type="button"
                       onClick={() => applyTemplate(tpl)}
-                      className="rounded-md border border-[#242426] bg-[#121213] p-3 text-left transition-colors hover:border-[#c91522] hover:bg-[#171213] cursor-pointer"
+                      className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 text-left transition-colors hover:border-[#ff3746]/45 hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[12px] font-semibold text-white">{tpl.label}</span>
-                        <span className="rounded bg-[#1e1e21] px-1.5 py-0.5 text-[9.5px] uppercase text-[#a3a3a3]">{tpl.category}</span>
+                        <span className="rounded bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 text-[9.5px] uppercase text-[#a1a1aa]">{tpl.category}</span>
                       </div>
-                      <p className="mt-1 text-[11px] text-[#8a8a8a]">{tpl.summary}</p>
+                      <p className="mt-1 text-[11px] text-[#a1a1aa]">{tpl.summary}</p>
                     </button>
                   ))}
                 </div>
               </section>
 
-              <form onSubmit={e => void createCampaign(e, false)} className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
+              <form onSubmit={e => void createCampaign(e, false)} className="space-y-3 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-5">
                 <h2 className="text-[14px] font-semibold text-white">
                   {section === "announcements" ? "Create Announcement" : "Create Campaign / Free Trial"}
                 </h2>
@@ -465,34 +465,34 @@ export function AdminConsoleClient({
                         <option value="studio">Studio Tier</option>
                       </select>
                       <input type="number" min={1} max={30} disabled={cType === "trial_7d"} value={cType === "trial_7d" ? 7 : cDays} onChange={e => setCDays(Number(e.target.value))} className={fieldCls} />
-                      <label className="sm:col-span-2 flex items-center gap-2 text-[12px] text-[#c4c4c4] cursor-pointer">
+                      <label className="sm:col-span-2 flex items-center gap-2 text-[12px] text-[#a1a1aa] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={cAllowRepeat}
                           onChange={e => setCAllowRepeat(e.target.checked)}
-                          className="accent-[#ed1c2b]"
+                          className="accent-[#d11a2a]"
                         />
                         Allow users who previously had a different trial to activate this campaign
                       </label>
                     </>
                   )}
                 </div>
-                <textarea rows={2} value={cBody} onChange={e => setCBody(e.target.value)} placeholder="Campaign body message…" className="w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] p-3 text-[12.5px] text-white" />
+                <textarea rows={2} value={cBody} onChange={e => setCBody(e.target.value)} placeholder="Campaign body message…" className="w-full rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 text-[12.5px] text-white" />
                 <input value={cDisclosure} onChange={e => setCDisclosure(e.target.value)} placeholder="Renewal / payment disclosure" className={fieldCls} />
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" disabled={busy || !cName.trim() || !cHeadline.trim()} onClick={e => void createCampaign(e, true)} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer">Publish Immediately</button>
-                  <button type="submit" disabled={busy} className="h-9 rounded-md border border-[#2f2f32] bg-[#161618] px-4 text-[12px] font-medium text-[#e5e5e5] hover:border-[#4d4d52] disabled:opacity-40 cursor-pointer">Save as Draft</button>
+                  <button type="button" disabled={busy || !cName.trim() || !cHeadline.trim()} onClick={e => void createCampaign(e, true)} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer">Publish Immediately</button>
+                  <button type="submit" disabled={busy} className="h-9 rounded-md border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-4 text-[12px] font-medium text-[#f5f5f7] hover:border-white/[0.11] disabled:opacity-40 cursor-pointer">Save as Draft</button>
                 </div>
               </form>
 
-              <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1d] bg-[#121213] px-4 py-2.5 text-[11.5px]">
-                  <span className="text-[#a3a3a3]">Sync &amp; revoke any trials left active on ended or expired campaigns.</span>
+              <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-4 py-2.5 text-[11.5px]">
+                  <span className="text-[#a1a1aa]">Sync &amp; revoke any trials left active on ended or expired campaigns.</span>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void runTrialExpirySweep()}
-                    className="h-7 rounded border border-[#5a2226] bg-[#1a0d0f] px-3 text-[11px] font-medium text-[#f2a2a4] hover:border-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                    className="h-7 rounded border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-3 text-[11px] font-medium text-[#ff453a] hover:border-[#ff3746]/45 disabled:opacity-40 cursor-pointer"
                   >
                     End Stuck &amp; Expired Trials
                   </button>
@@ -500,55 +500,55 @@ export function AdminConsoleClient({
                 {(data?.campaigns ?? []).map(c => (
                   <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[12px]">
                     <div>
-                      <div className="font-medium text-white">{c.name} <span className="ml-2 font-mono text-[10px] uppercase text-[#a3a3a3]">{c.status}</span></div>
-                      <div className="text-[11px] text-[#737373]">{c.headline} · {c.campaign_type} · {c.activation_count} activation(s)</div>
+                      <div className="font-medium text-white">{c.name} <span className="ml-2 font-mono text-[10px] uppercase text-[#a1a1aa]">{c.status}</span></div>
+                      <div className="text-[11px] text-[#71717a]">{c.headline} · {c.campaign_type} · {c.activation_count} activation(s)</div>
                     </div>
                     <div className="flex items-center gap-2">
-                      {c.status === "draft" && <button type="button" onClick={() => void setCampaignStatus(c.id, "active")} className="rounded bg-[#c91522] px-2.5 py-1 text-[11px] text-white cursor-pointer">Publish</button>}
-                      {c.status === "active" && <button type="button" onClick={() => void setCampaignStatus(c.id, "paused")} className="rounded border border-[#333] px-2.5 py-1 text-[11px] text-white cursor-pointer">Pause</button>}
-                      {c.status === "paused" && <button type="button" onClick={() => void setCampaignStatus(c.id, "active")} className="rounded border border-[#333] px-2.5 py-1 text-[11px] text-white cursor-pointer">Resume</button>}
-                      {["active", "paused"].includes(c.status) && <button type="button" onClick={() => void setCampaignStatus(c.id, "completed")} className="rounded border border-[#333] px-2.5 py-1 text-[11px] text-[#9a9a9a] cursor-pointer">End</button>}
+                      {c.status === "draft" && <button type="button" onClick={() => void setCampaignStatus(c.id, "active")} className="rounded bg-[#d11a2a] px-2.5 py-1 text-[11px] text-white cursor-pointer">Publish</button>}
+                      {c.status === "active" && <button type="button" onClick={() => void setCampaignStatus(c.id, "paused")} className="rounded border border-white/[0.11] px-2.5 py-1 text-[11px] text-white cursor-pointer">Pause</button>}
+                      {c.status === "paused" && <button type="button" onClick={() => void setCampaignStatus(c.id, "active")} className="rounded border border-white/[0.11] px-2.5 py-1 text-[11px] text-white cursor-pointer">Resume</button>}
+                      {["active", "paused"].includes(c.status) && <button type="button" onClick={() => void setCampaignStatus(c.id, "completed")} className="rounded border border-white/[0.11] px-2.5 py-1 text-[11px] text-[#a1a1aa] cursor-pointer">End</button>}
                     </div>
                   </div>
                 ))}
-                {(data?.campaigns ?? []).length === 0 && <p className="p-5 text-[12px] text-[#737373]">No campaigns created yet.</p>}
+                {(data?.campaigns ?? []).length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No campaigns created yet.</p>}
               </div>
             </div>
           )}
 
           {/* 4. NOTIFICATION OUTBOX */}
           {section === "notifications" && data && (
-            <section className="space-y-4 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
+            <section className="space-y-4 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-[14px] font-semibold text-white">Transactional Outbox Delivery</h2>
-                  <p className="text-[12px] text-[#7e7e7e]">{data.totals.pendingNotifications} pending · {data.totals.failedNotifications} failed (idempotency keys prevent duplicate deliveries).</p>
+                  <p className="text-[12px] text-[#71717a]">{data.totals.pendingNotifications} pending · {data.totals.failedNotifications} failed (idempotency keys prevent duplicate deliveries).</p>
                 </div>
-                <button type="button" disabled={busy} onClick={() => void dispatchOutbox()} className="h-9 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white cursor-pointer">Dispatch Pending Outbox</button>
+                <button type="button" disabled={busy} onClick={() => void dispatchOutbox()} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white cursor-pointer">Dispatch Pending Outbox</button>
               </div>
             </section>
           )}
 
           {/* 5. USERS */}
           {section === "users" && (
-            <section className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-5">
+            <section className="space-y-3 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <input value={userQuery} onChange={e => setUserQuery(e.target.value)} placeholder="Search display name, plan or user ID…" className={`${fieldCls} flex-1`} />
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void runTrialExpirySweep()}
-                  className="h-9 shrink-0 rounded border border-[#5a2226] bg-[#1a0d0f] px-3 text-[11.5px] font-medium text-[#f2a2a4] hover:border-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                  className="h-9 shrink-0 rounded border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-3 text-[11.5px] font-medium text-[#ff453a] hover:border-[#ff3746]/45 disabled:opacity-40 cursor-pointer"
                 >
                   End Stuck Trials
                 </button>
               </div>
-              <div className="divide-y divide-[#1d1d1d] rounded border border-[#1d1d1d]">
+              <div className="divide-y divide-white/[0.08] rounded border border-white/[0.08]">
                 {users.map(u => (
                   <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[12px]">
                     <div>
-                      <div className="font-medium text-white">{u.displayName} <span className="ml-2 font-mono text-[10px] uppercase text-[#a3a3a3]">{u.planTier}</span></div>
-                      <div className="font-mono text-[10px] text-[#737373]">{u.id} · {u.accountStatus}{u.activeTrial ? ` · Active trial (${u.activeTrial.plan_tier})` : ""}</div>
+                      <div className="font-medium text-white">{u.displayName} <span className="ml-2 font-mono text-[10px] uppercase text-[#a1a1aa]">{u.planTier}</span></div>
+                      <div className="font-mono text-[10px] text-[#71717a]">{u.id} · {u.accountStatus}{u.activeTrial ? ` · Active trial (${u.activeTrial.plan_tier})` : ""}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       {u.activeTrial && (
@@ -556,20 +556,20 @@ export function AdminConsoleClient({
                           type="button"
                           disabled={busy}
                           onClick={() => void revokeUserTrial(u.id, u.displayName)}
-                          className="rounded border border-[#6e242a] bg-[#1a0d0f] px-2.5 py-1 text-[11px] font-medium text-[#f2a2a4] hover:border-[#ed1c2b] cursor-pointer"
+                          className="rounded border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-2.5 py-1 text-[11px] font-medium text-[#ff453a] hover:border-[#ff3746]/45 cursor-pointer"
                         >
                           End Trial
                         </button>
                       )}
                       {u.accountStatus === "active" ? (
-                        <button type="button" onClick={() => void toggleUserStatus(u.id, "suspend")} className="rounded border border-[#5a2226] px-2.5 py-1 text-[11px] text-[#f2a2a4] cursor-pointer">Suspend</button>
+                        <button type="button" onClick={() => void toggleUserStatus(u.id, "suspend")} className="rounded border border-[#ff3746]/45 px-2.5 py-1 text-[11px] text-[#ff453a] cursor-pointer">Suspend</button>
                       ) : (
-                        <button type="button" onClick={() => void toggleUserStatus(u.id, "restore")} className="rounded border border-[#1f4d36] px-2.5 py-1 text-[11px] text-[#8fd9b2] cursor-pointer">Restore</button>
+                        <button type="button" onClick={() => void toggleUserStatus(u.id, "restore")} className="rounded border border-[#30d158]/35 px-2.5 py-1 text-[11px] text-[#30d158] cursor-pointer">Restore</button>
                       )}
                     </div>
                   </div>
                 ))}
-                {users.length === 0 && <p className="p-5 text-[12px] text-[#737373]">No matching accounts.</p>}
+                {users.length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No matching accounts.</p>}
               </div>
             </section>
           )}
@@ -577,18 +577,18 @@ export function AdminConsoleClient({
           {/* 6. FEATURE CONTROLS */}
           {section === "flags" && (
             <div className="space-y-4">
-              <form onSubmit={e => void saveFlag(e)} className="grid gap-2 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-4 sm:grid-cols-[1fr_1fr_90px_auto_auto]">
+              <form onSubmit={e => void saveFlag(e)} className="grid gap-2 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 sm:grid-cols-[1fr_1fr_90px_auto_auto]">
                 <input required value={fKey} onChange={e => setFKey(e.target.value)} placeholder="flag.key" className={`${fieldCls} font-mono`} />
                 <input required value={fLabel} onChange={e => setFLabel(e.target.value)} placeholder="Flag label" className={fieldCls} />
                 <input type="number" min={0} max={100} value={fRollout} onChange={e => setFRollout(Number(e.target.value))} className={fieldCls} />
-                <label className="flex items-center gap-1.5 text-[12px]"><input type="checkbox" checked={fEnabled} onChange={e => setFEnabled(e.target.checked)} className="accent-[#ed1c2b]" />On</label>
-                <button className="h-9 rounded bg-[#c91522] px-3 text-[12px] font-medium text-white cursor-pointer">Save</button>
+                <label className="flex items-center gap-1.5 text-[12px]"><input type="checkbox" checked={fEnabled} onChange={e => setFEnabled(e.target.checked)} className="accent-[#d11a2a]" />On</label>
+                <button className="h-9 rounded bg-[#d11a2a] px-3 text-[12px] font-medium text-white cursor-pointer">Save</button>
               </form>
-              <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
+              <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
                 {(data?.flags ?? []).map(f => (
                   <div key={f.key} className="flex items-center justify-between px-4 py-3 text-[12px]">
-                    <div><div className="font-mono text-white">{f.key}</div><div className="text-[11px] text-[#737373]">{f.label} · {f.rollout_pct}% rollout</div></div>
-                    <span className={`font-mono text-[10px] uppercase ${f.enabled ? "text-[#8fd9b2]" : "text-[#737373]"}`}>{f.enabled ? "Enabled" : "Disabled"}</span>
+                    <div><div className="font-mono text-white">{f.key}</div><div className="text-[11px] text-[#71717a]">{f.label} · {f.rollout_pct}% rollout</div></div>
+                    <span className={`font-mono text-[10px] uppercase ${f.enabled ? "text-[#30d158]" : "text-[#71717a]"}`}>{f.enabled ? "Enabled" : "Disabled"}</span>
                   </div>
                 ))}
               </div>
@@ -597,22 +597,22 @@ export function AdminConsoleClient({
 
           {/* 7. FEEDBACK & REVIEWS */}
           {section === "feedback" && (
-            <section className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
+            <section className="divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
               {(data?.reviews ?? []).map(r => (
                 <div key={r.id} className="flex items-center justify-between px-4 py-3 text-[12px]">
                   <span>{r.reviewer_name} · v{r.project_version}</span>
-                  <span className="font-mono text-[10px] uppercase text-[#d4d4d4]">{r.decision}</span>
+                  <span className="font-mono text-[10px] uppercase text-[#f5f5f7]">{r.decision}</span>
                 </div>
               ))}
-              {(data?.reviews ?? []).length === 0 && <p className="p-5 text-[12px] text-[#737373]">No client feedback records yet.</p>}
+              {(data?.reviews ?? []).length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No client feedback records yet.</p>}
             </section>
           )}
 
           {/* 8. ANALYTICS */}
           {section === "analytics" && (
-            <section className="overflow-x-auto rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
+            <section className="overflow-x-auto rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
               <table className="w-full min-w-[760px] text-left text-[12px]">
-                <thead className="border-b border-[#222] bg-[#121213] text-[#7e7e7e]">
+                <thead className="border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#71717a]">
                   <tr>
                     <th className="px-4 py-2.5">Campaign</th>
                     <th className="px-3 py-2.5">Eligible</th>
@@ -623,7 +623,7 @@ export function AdminConsoleClient({
                     <th className="px-3 py-2.5">Converted</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1a1a1a] font-mono">
+                <tbody className="divide-y divide-white/[0.08] font-mono">
                   {(data?.analytics ?? []).map(a => (
                     <tr key={a.campaignId}>
                       <td className="px-4 py-2.5 font-sans text-white">{a.name}</td>
@@ -643,54 +643,54 @@ export function AdminConsoleClient({
           {/* 9. SECURITY CENTRE */}
           {section === "security" && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-4">
-                <div className="flex items-center gap-2 text-[13px] font-medium text-white"><Activity className="h-4 w-4 text-[#ed1c2b]" /> Security Event Stream, Diagnostics & Trial Lifecycle</div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
+                <div className="flex items-center gap-2 text-[13px] font-medium text-white"><Activity className="h-4 w-4 text-[#ff453a]" /> Security Event Stream, Diagnostics & Trial Lifecycle</div>
                 <div className="flex items-center gap-2">
-                  <button type="button" disabled={diagLoading} onClick={() => void loadDiagnostics()} className="h-8 rounded border border-[#333] px-3 text-[11.5px] text-white cursor-pointer">{diagLoading ? "Checking…" : "Load Internal Diagnostics"}</button>
-                  <button type="button" disabled={busy} onClick={() => void runTrialExpirySweep()} className="h-8 rounded border border-[#333] px-3 text-[11.5px] text-white cursor-pointer">Run Trial Expiry Sweep</button>
+                  <button type="button" disabled={diagLoading} onClick={() => void loadDiagnostics()} className="h-8 rounded border border-white/[0.11] px-3 text-[11.5px] text-white cursor-pointer">{diagLoading ? "Checking…" : "Load Internal Diagnostics"}</button>
+                  <button type="button" disabled={busy} onClick={() => void runTrialExpirySweep()} className="h-8 rounded border border-white/[0.11] px-3 text-[11.5px] text-white cursor-pointer">Run Trial Expiry Sweep</button>
                 </div>
               </div>
               {diagnostics && (
-                <div className="rounded-md border border-[#1d1d1d] bg-[#0e0e0f] p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8a8a8a]">
+                <div className="rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#a1a1aa]">
                     <span>LAYER B INTERNAL DIAGNOSTICS · {diagnostics.runtime.toUpperCase()} · DB {diagnostics.dbLatencyMs}ms</span>
                     <span>{new Date(diagnostics.checkedAt).toLocaleString()}</span>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {diagnostics.checks.map(c => (
-                      <div key={c.id} className="rounded border border-[#222] bg-[#141414] px-3 py-2 text-[11.5px]">
+                      <div key={c.id} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11.5px]">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-medium text-white">{c.label}</span>
-                          <span className={`font-mono text-[10px] uppercase ${c.status === "healthy" ? "text-[#8fd9b2]" : c.status === "error" ? "text-[#f2a2a4]" : "text-[#e0c27d]"}`}>{c.status}</span>
+                          <span className={`font-mono text-[10px] uppercase ${c.status === "healthy" ? "text-[#30d158]" : c.status === "error" ? "text-[#ff453a]" : "text-[#ffd60a]"}`}>{c.status}</span>
                         </div>
-                        <div className="mt-0.5 font-mono text-[10.5px] text-[#8a8a8a]">{c.detail}</div>
+                        <div className="mt-0.5 font-mono text-[10.5px] text-[#a1a1aa]">{c.detail}</div>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-              <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
+              <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
                 {(data?.securityEvents ?? []).map(ev => (
                   <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[12px]">
-                    <div><div className="font-medium text-white">{ev.summary}</div><div className="font-mono text-[10px] text-[#737373]">{ev.event_type} · {ev.severity}</div></div>
-                    <span className="font-mono text-[10px] text-[#737373]">{new Date(ev.created_at).toLocaleString()}</span>
+                    <div><div className="font-medium text-white">{ev.summary}</div><div className="font-mono text-[10px] text-[#71717a]">{ev.event_type} · {ev.severity}</div></div>
+                    <span className="font-mono text-[10px] text-[#71717a]">{new Date(ev.created_at).toLocaleString()}</span>
                   </div>
                 ))}
-                {(data?.securityEvents ?? []).length === 0 && <p className="p-5 text-[12px] text-[#737373]">No security events recorded.</p>}
+                {(data?.securityEvents ?? []).length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No security events recorded.</p>}
               </div>
             </div>
           )}
 
           {/* 10. AUDIT LOG */}
           {section === "audit" && (
-            <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d] bg-[#0e0e0f]">
+            <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
               {(data?.auditEvents ?? []).map(ev => (
                 <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[12px]">
-                  <div><div className="font-medium text-white">{ev.action} <span className="font-mono text-[10px] text-[#737373]">→ {ev.target_resource}</span></div><div className="font-mono text-[10px] text-[#737373]">{ev.actor_role} · {ev.outcome}</div></div>
-                  <div className="flex items-center gap-1 font-mono text-[10px] text-[#737373]"><Clock3 className="h-3 w-3" /> {new Date(ev.created_at).toLocaleString()}</div>
+                  <div><div className="font-medium text-white">{ev.action} <span className="font-mono text-[10px] text-[#71717a]">→ {ev.target_resource}</span></div><div className="font-mono text-[10px] text-[#71717a]">{ev.actor_role} · {ev.outcome}</div></div>
+                  <div className="flex items-center gap-1 font-mono text-[10px] text-[#71717a]"><Clock3 className="h-3 w-3" /> {new Date(ev.created_at).toLocaleString()}</div>
                 </div>
               ))}
-              {(data?.auditEvents ?? []).length === 0 && <p className="p-5 text-[12px] text-[#737373]">No admin audit records yet.</p>}
+              {(data?.auditEvents ?? []).length === 0 && <p className="p-5 text-[12px] text-[#71717a]">No admin audit records yet.</p>}
             </div>
           )}
         </main>

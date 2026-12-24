@@ -215,97 +215,97 @@ export function NativeAudioEnginePanel() {
 
   if (!isDesktop) {
     return (
-      <section className="mb-4 rounded-md border border-[#39424f] bg-[#151b23] p-4 text-[11px] text-[#9aa6b8]">
-        <strong className="text-[#e6eaf0]">Native Hardware I/O</strong>
+      <section className="mb-4 rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4 text-[11px] text-[#a1a1aa]">
+        <strong className="text-[#f5f5f7]">Native Hardware I/O</strong>
         <p className="mt-1">Physical ASIO/WASAPI device control is available in the DRIX STUDIO desktop build.</p>
       </section>
     );
   }
 
   return (
-    <section className="mb-4 space-y-3 rounded-md border border-[#39424f] bg-[#151b23] p-4" aria-label="Native audio hardware engine">
+    <section className="mb-4 space-y-3 rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-4" aria-label="Native audio hardware engine">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[13px] font-semibold tracking-wide text-[#e6eaf0]">Native Hardware I/O</h2>
-          <p className="mt-1 text-[10px] text-[#8491a3]">Direct physical device discovery, duplex streams and output-channel routing.</p>
+          <h2 className="text-[13px] font-semibold tracking-wide text-[#f5f5f7]">Native Hardware I/O</h2>
+          <p className="mt-1 text-[10px] text-[#a1a1aa]">Direct physical device discovery, duplex streams and output-channel routing.</p>
         </div>
-        <span className={`rounded border px-2 py-1 font-mono text-[9px] ${engineReady ? "border-emerald-700 text-emerald-300" : "border-[#475365] text-[#aab4c2]"}`}>
+        <span className={`rounded border px-2 py-1 font-mono text-[9px] ${engineReady ? "border-emerald-700 text-emerald-300" : "border-white/[0.16] text-[#a1a1aa]"}`}>
           {engineReady ? "ENGINE READY" : "ENGINE STOPPED"}
         </span>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy || engineReady} onClick={() => void startEngine()} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Start Native Engine</button>
-        <button type="button" disabled={busy || !engineReady} onClick={() => void refreshDevices().catch(error => setMessage(error.message))} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Refresh Devices</button>
-        <button type="button" disabled={busy || !engineReady} onClick={() => void stopEngine()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Stop Engine</button>
+        <button type="button" disabled={busy || engineReady} onClick={() => void startEngine()} className="rounded border border-white/[0.16] bg-white/[0.05] px-3 py-2 text-[10px] text-white disabled:opacity-40">Start Native Engine</button>
+        <button type="button" disabled={busy || !engineReady} onClick={() => void refreshDevices().catch(error => setMessage(error.message))} className="rounded border border-white/[0.11] bg-white/[0.06] px-3 py-2 text-[10px] text-[#f5f5f7] disabled:opacity-40">Refresh Devices</button>
+        <button type="button" disabled={busy || !engineReady} onClick={() => void stopEngine()} className="rounded border border-white/[0.11] bg-white/[0.06] px-3 py-2 text-[10px] text-[#f5f5f7] disabled:opacity-40">Stop Engine</button>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <label className="space-y-1 text-[10px] text-[#9aa6b8]">
+        <label className="space-y-1 text-[10px] text-[#a1a1aa]">
           <span>Audio driver API</span>
-          <select value={api} onChange={event => { const nextApi = event.target.value; setApi(nextApi); setInputDeviceId(String(devices.find(device => device.api === nextApi && device.inputChannels > 0)?.id ?? "")); setOutputDeviceId(String(devices.find(device => device.api === nextApi && device.outputChannels > 0)?.id ?? "")); }} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
+          <select value={api} onChange={event => { const nextApi = event.target.value; setApi(nextApi); setInputDeviceId(String(devices.find(device => device.api === nextApi && device.inputChannels > 0)?.id ?? "")); setOutputDeviceId(String(devices.find(device => device.api === nextApi && device.outputChannels > 0)?.id ?? "")); }} disabled={!engineReady} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white">
             {apis.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <div className="flex items-end text-[10px] text-[#8491a3]">
+        <div className="flex items-end text-[10px] text-[#a1a1aa]">
           {apiAvailable ? `${api.toUpperCase()} backend compiled into this build.` : "Selected driver backend is not present in this build."}
         </div>
-        <label className="space-y-1 text-[10px] text-[#9aa6b8]">
+        <label className="space-y-1 text-[10px] text-[#a1a1aa]">
           <span>Physical input device</span>
-          <select value={inputDeviceId} onChange={event => setInputDeviceId(event.target.value)} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
+          <select value={inputDeviceId} onChange={event => setInputDeviceId(event.target.value)} disabled={!engineReady} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white">
             {inputDevices.map(device => <option key={device.id} value={device.id}>{device.name} · {device.inputChannels} inputs</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-[10px] text-[#9aa6b8]">
+        <label className="space-y-1 text-[10px] text-[#a1a1aa]">
           <span>Physical output device</span>
-          <select value={outputDeviceId} onChange={event => setOutputDeviceId(event.target.value)} disabled={!engineReady} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white">
+          <select value={outputDeviceId} onChange={event => setOutputDeviceId(event.target.value)} disabled={!engineReady} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white">
             {outputDevices.map(device => <option key={device.id} value={device.id}>{device.name} · {device.outputChannels} outputs</option>)}
           </select>
         </label>
       </div>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Input channels<input type="number" min={1} max={64} value={inputChannels} onChange={event => setInputChannels(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
-        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Output channels<input type="number" min={1} max={64} value={outputChannels} onChange={event => setOutputChannels(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
-        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Input start channel<input type="number" min={0} max={63} value={inputFirstChannel} onChange={event => setInputFirstChannel(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
-        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Output start channel<input type="number" min={0} max={63} value={outputFirstChannel} onChange={event => setOutputFirstChannel(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
-        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Sample rate<input type="number" min={8000} max={192000} step={1000} value={sampleRate} onChange={event => setSampleRate(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#a1a1aa]">Input channels<input type="number" min={1} max={64} value={inputChannels} onChange={event => setInputChannels(Number(event.target.value))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#a1a1aa]">Output channels<input type="number" min={1} max={64} value={outputChannels} onChange={event => setOutputChannels(Number(event.target.value))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#a1a1aa]">Input start channel<input type="number" min={0} max={63} value={inputFirstChannel} onChange={event => setInputFirstChannel(Number(event.target.value))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#a1a1aa]">Output start channel<input type="number" min={0} max={63} value={outputFirstChannel} onChange={event => setOutputFirstChannel(Number(event.target.value))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+        <label className="space-y-1 text-[9px] text-[#a1a1aa]">Sample rate<input type="number" min={8000} max={192000} step={1000} value={sampleRate} onChange={event => setSampleRate(Number(event.target.value))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="space-y-1 text-[9px] text-[#9aa6b8]">Buffer frames<input type="number" min={16} max={4096} value={bufferFrames} onChange={event => setBufferFrames(Number(event.target.value))} className="w-28 rounded border border-[#39424f] bg-[#10151c] p-2 text-[11px] text-white"/></label>
-        <button type="button" disabled={busy || !engineReady || !selectedInput || !selectedOutput || !apiAvailable} onClick={() => void connectHardware()} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Connect Hardware Stream</button>
-        <button type="button" disabled={busy || !engineReady || !metrics.running} onClick={() => void disconnectHardware()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Disconnect Stream</button>
-        <button type="button" disabled={!engineReady} onClick={() => void refreshMetrics()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Refresh Metrics</button>
+        <label className="space-y-1 text-[9px] text-[#a1a1aa]">Buffer frames<input type="number" min={16} max={4096} value={bufferFrames} onChange={event => setBufferFrames(Number(event.target.value))} className="w-28 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+        <button type="button" disabled={busy || !engineReady || !selectedInput || !selectedOutput || !apiAvailable} onClick={() => void connectHardware()} className="rounded border border-white/[0.16] bg-white/[0.05] px-3 py-2 text-[10px] text-white disabled:opacity-40">Connect Hardware Stream</button>
+        <button type="button" disabled={busy || !engineReady || !metrics.running} onClick={() => void disconnectHardware()} className="rounded border border-white/[0.11] bg-white/[0.06] px-3 py-2 text-[10px] text-[#f5f5f7] disabled:opacity-40">Disconnect Stream</button>
+        <button type="button" disabled={!engineReady} onClick={() => void refreshMetrics()} className="rounded border border-white/[0.11] bg-white/[0.06] px-3 py-2 text-[10px] text-[#f5f5f7] disabled:opacity-40">Refresh Metrics</button>
       </div>
 
-      <div className="rounded border border-[#303b49] bg-[#10151c] p-3">
-        <div className="mb-2 text-[10px] font-semibold text-[#d5dce6]">Physical input → output routing matrix</div>
+      <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-3">
+        <div className="mb-2 text-[10px] font-semibold text-[#f5f5f7]">Physical input → output routing matrix</div>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Input channel<input type="number" min={0} max={63} value={routeInput} onChange={event => setRouteInput(Number(event.target.value))} className="w-20 rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
-          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Output channel<input type="number" min={0} max={63} value={routeOutput} onChange={event => setRouteOutput(Number(event.target.value))} className="w-20 rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
-          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Linear gain<input type="number" min={-4} max={4} step={0.05} value={routeGain} onChange={event => setRouteGain(Number(event.target.value))} className="w-24 rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
-          <button type="button" disabled={!engineReady || !metrics.running} onClick={() => void applyRoute()} className="rounded border border-[#39424f] bg-[#202833] px-3 py-2 text-[10px] text-[#d5dce6] disabled:opacity-40">Apply Route</button>
+          <label className="space-y-1 text-[9px] text-[#a1a1aa]">Input channel<input type="number" min={0} max={63} value={routeInput} onChange={event => setRouteInput(Number(event.target.value))} className="w-20 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#a1a1aa]">Output channel<input type="number" min={0} max={63} value={routeOutput} onChange={event => setRouteOutput(Number(event.target.value))} className="w-20 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#a1a1aa]">Linear gain<input type="number" min={-4} max={4} step={0.05} value={routeGain} onChange={event => setRouteGain(Number(event.target.value))} className="w-24 rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+          <button type="button" disabled={!engineReady || !metrics.running} onClick={() => void applyRoute()} className="rounded border border-white/[0.11] bg-white/[0.06] px-3 py-2 text-[10px] text-[#f5f5f7] disabled:opacity-40">Apply Route</button>
         </div>
       </div>
 
-      <div className="rounded border border-[#31546b] bg-[#101b27] p-3">
+      <div className="rounded border border-white/[0.14] bg-[rgba(18,18,24,0.58)] p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-[10px] font-semibold tracking-wide text-[#d9efff]">DRIX Native Cue Output Pair</div>
-            <p className="mt-1 text-[9px] text-[#8ba9c0]">Independent physical output-pair trim/mute. Per-input send levels are set in the routing matrix above.</p>
+            <div className="text-[10px] font-semibold tracking-wide text-[#f5f5f7]">DRIX Native Cue Output Pair</div>
+            <p className="mt-1 text-[9px] text-[#a1a1aa]">Independent physical output-pair trim/mute. Per-input send levels are set in the routing matrix above.</p>
           </div>
-          <span className="font-mono text-[9px] text-[#8ba9c0]">{metrics.cueOutputControls ?? 0} output controls</span>
+          <span className="font-mono text-[9px] text-[#a1a1aa]">{metrics.cueOutputControls ?? 0} output controls</span>
         </div>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Cue left stream output<input type="number" min={0} max={63} value={cueLeftOutput} onChange={event => setCueLeftOutput(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
-          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Cue right stream output<input type="number" min={0} max={63} value={cueRightOutput} onChange={event => setCueRightOutput(Number(event.target.value))} className="w-full rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
-          <label className="space-y-1 text-[9px] text-[#9aa6b8]">Cue output gain · dB<input type="number" min={-60} max={12} step={0.5} value={cueGainDb} onChange={event => setCueGainDb(Math.max(-60, Math.min(12, Number(event.target.value))))} className="w-full rounded border border-[#39424f] bg-[#151b23] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#a1a1aa]">Cue left stream output<input type="number" min={0} max={63} value={cueLeftOutput} onChange={event => setCueLeftOutput(Number(event.target.value))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#a1a1aa]">Cue right stream output<input type="number" min={0} max={63} value={cueRightOutput} onChange={event => setCueRightOutput(Number(event.target.value))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
+          <label className="space-y-1 text-[9px] text-[#a1a1aa]">Cue output gain · dB<input type="number" min={-60} max={12} step={0.5} value={cueGainDb} onChange={event => setCueGainDb(Math.max(-60, Math.min(12, Number(event.target.value))))} className="w-full rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2 text-[11px] text-white"/></label>
           <div className="flex items-end gap-2">
-            <label className="flex items-center gap-2 pb-2 text-[10px] text-[#cbd5e1]"><input type="checkbox" checked={cueMuted} onChange={event => setCueMuted(event.target.checked)} className="accent-[#ca4a53]"/> Mute cue pair</label>
-            <button type="button" disabled={!engineReady || !metrics.running} onClick={() => void applyCueOutput()} className="rounded border border-[#4d657d] bg-[#24364a] px-3 py-2 text-[10px] text-white disabled:opacity-40">Apply Cue</button>
+            <label className="flex items-center gap-2 pb-2 text-[10px] text-[#f5f5f7]"><input type="checkbox" checked={cueMuted} onChange={event => setCueMuted(event.target.checked)} className="accent-[#d11a2a]"/> Mute cue pair</label>
+            <button type="button" disabled={!engineReady || !metrics.running} onClick={() => void applyCueOutput()} className="rounded border border-white/[0.16] bg-white/[0.05] px-3 py-2 text-[10px] text-white disabled:opacity-40">Apply Cue</button>
           </div>
         </div>
-        <p className="mt-2 text-[9px] text-[#718096]">Output numbers are zero-based within the open stream. Configure source-to-output sends above for each cue mix. This controls physical output channels; it does not yet route DAW file playback or create network audio streams.</p>
+        <p className="mt-2 text-[9px] text-[#71717a]">Output numbers are zero-based within the open stream. Configure source-to-output sends above for each cue mix. This controls physical output channels; it does not yet route DAW file playback or create network audio streams.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
@@ -317,15 +317,15 @@ export function NativeAudioEnginePanel() {
         <Metric label="Clock discontinuities" value={metrics.streamClockDiscontinuities?.toLocaleString() ?? "—"}/>
         <Metric label="Clock drift estimate" value={metrics.streamClockDriftPpmEstimate !== undefined ? `${metrics.streamClockDriftPpmEstimate.toFixed(1)} ppm` : "—"}/>
       </div>
-      <p className={`rounded border px-3 py-2 text-[10px] ${!metrics.running ? "border-[#39424f] bg-[#10151c] text-[#aab4c2]" : hardwareWarning ? "border-[#725b31] bg-[#302718] text-[#e8ca8d]" : "border-[#35694e] bg-[#193527] text-[#a5e5bf]"}`} role="status">
+      <p className={`rounded border px-3 py-2 text-[10px] ${!metrics.running ? "border-white/[0.11] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]" : hardwareWarning ? "border-[#ffd60a]/40 bg-[rgba(18,18,24,0.58)] text-[#ffd60a]" : "border-[#30d158]/35 bg-[rgba(18,18,24,0.58)] text-[#30d158]"}`} role="status">
         {!metrics.running ? "Hardware health monitor is waiting for an active physical stream." : hardwareWarning ? "DRIX detected stream timing or xrun warnings. Inspect the interface, driver, buffer size and system load." : "No xrun or callback-clock warning has been reported in the current stream."}
       </p>
-      <p className="rounded border border-[#303b49] bg-[#10151c] px-3 py-2 text-[10px] text-[#aab4c2]" role="status">{message}</p>
-      <p className="text-[9px] leading-relaxed text-[#718096]">Latency shown is the driver&apos;s reported stream latency, not a guaranteed end-to-end measurement. Clock jitter/drift are estimates from the driver callback stream-time sequence, not an independent hardware clock calibration. Physical loopback and clock-sync testing are still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
+      <p className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-3 py-2 text-[10px] text-[#a1a1aa]" role="status">{message}</p>
+      <p className="text-[9px] leading-relaxed text-[#71717a]">Latency shown is the driver&apos;s reported stream latency, not a guaranteed end-to-end measurement. Clock jitter/drift are estimates from the driver callback stream-time sequence, not an independent hardware clock calibration. Physical loopback and clock-sync testing are still required. ASIO appears only in builds compiled with the ASIO backend and after the required licensing checks.</p>
     </section>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="rounded border border-[#303b49] bg-[#10151c] p-2"><div className="text-[9px] text-[#718096]">{label}</div><div className="mt-1 font-mono text-[12px] text-[#e6eaf0]">{value}</div></div>;
+  return <div className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-2"><div className="text-[9px] text-[#71717a]">{label}</div><div className="mt-1 font-mono text-[12px] text-[#f5f5f7]">{value}</div></div>;
 }

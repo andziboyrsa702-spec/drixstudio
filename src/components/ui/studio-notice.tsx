@@ -6,10 +6,10 @@ import { sanitizeClientMessage } from "@/lib/safe-errors";
 export type NoticeTone = "info" | "success" | "warning" | "error";
 
 const TONE_CLASS: Record<NoticeTone, string> = {
-  info: "border-[#2a2a2a] bg-[#121213] text-[#d4d4d4]",
-  success: "border-[#1f3d2e] bg-[#0c1a13] text-[#9bd7b5]",
-  warning: "border-[#4d3f1f] bg-[#1a150b] text-[#e0c27d]",
-  error: "border-[#5a1f24] bg-[#1a0d0f] text-[#f2a2a4]",
+  info: "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]",
+  success: "border-[#30d158]/35 bg-[rgba(8,8,12,0.68)] text-[#30d158]",
+  warning: "border-[#ffd60a]/40 bg-[rgba(8,8,12,0.68)] text-[#ffd60a]",
+  error: "border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] text-[#ff453a]",
 };
 
 export function StudioNotice({

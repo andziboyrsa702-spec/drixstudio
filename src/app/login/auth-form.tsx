@@ -116,7 +116,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
               autoComplete="name"
               placeholder="Alex Rivera"
               maxLength={80}
-              className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
             />
           </label>
         )}
@@ -129,7 +129,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
             autoComplete="email"
             placeholder="name@studio.com"
             required
-            className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
           />
         </label>
 
@@ -154,7 +154,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
               placeholder="Minimum 8 characters"
               minLength={8}
               required
-              className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-white/[0.13] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#71717a] focus:border-white/[0.13] focus:outline-none"
             />
           </label>
         )}

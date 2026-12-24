@@ -593,7 +593,7 @@ export function MediaLibraryClient({
         )}
 
         {uploadQueue.length > 0 && (
-          <div className="mt-3 divide-y divide-[#1e1e1e] rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)]">
+          <div className="mt-3 divide-y divide-white/[0.08] rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)]">
             {uploadQueue.map(item => (
               <div key={item.id} className="space-y-1.5 px-3.5 py-2.5 text-[12px]">
                 <div className="flex items-center justify-between gap-3">
@@ -744,7 +744,7 @@ export function MediaLibraryClient({
         <div>
           {filtered.length === 0 ? (
             <div className="rounded-lg border border-dashed border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-6 py-14 text-center">
-              <HardDrive className="mx-auto h-6 w-6 text-[#555555]" />
+              <HardDrive className="mx-auto h-6 w-6 text-[#71717a]" />
               <p className="mt-3 text-[14px] font-medium text-white">No media assets</p>
               <p className="mt-1 text-[12.5px] text-[#71717a]">
                 Upload files above or clear your active folder/type filters.
@@ -821,7 +821,7 @@ export function MediaLibraryClient({
                     <th className="px-4 py-3 text-right font-medium">Added</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#252b37] text-[13px]">
+                <tbody className="divide-y divide-white/[0.08] text-[13px]">
                   {filtered.map(asset => (
                     <tr
                       key={asset.id}

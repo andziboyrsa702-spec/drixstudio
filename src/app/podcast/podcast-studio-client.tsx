@@ -2097,7 +2097,7 @@ export function PodcastStudioClient({
       />
 
       {/* Compact Broadcast Toolbar */}
-      <div className="studio-toolbar flex flex-wrap items-center justify-between gap-2 rounded-md border border-white/[0.09] px-3 py-2">
+      <div className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={projectId}
@@ -2206,7 +2206,7 @@ export function PodcastStudioClient({
             onClick={() => setShowExportBar(v => !v)}
             className={`inline-flex h-8 items-center gap-1.5 rounded border px-2.5 text-[11.5px] font-semibold cursor-pointer disabled:opacity-40 ${
               showExportBar
-                ? "border-[#d4d8df] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
                 : "border-white/[0.13] bg-[rgba(48,209,88,0.16)] text-[#f5f5f7] hover:text-white"
             }`}
           >
@@ -2343,7 +2343,7 @@ export function PodcastStudioClient({
                 type="checkbox"
                 checked={voiceChainEnabled}
                 onChange={e => handleToggleVoiceChain(e.target.checked)}
-                className="accent-[#d4d8df]"
+                className="accent-[#a1a1aa]"
               />
               Voice Master ({loudnessTarget} LUFS)
             </label>
@@ -2352,7 +2352,7 @@ export function PodcastStudioClient({
                 type="checkbox"
                 checked={denoiseEnabled}
                 onChange={e => setDenoiseEnabled(e.target.checked)}
-                className="accent-[#d4d8df]"
+                className="accent-[#a1a1aa]"
               />
               Denoise
             </label>
@@ -2362,7 +2362,7 @@ export function PodcastStudioClient({
                   type="checkbox"
                   checked={exportSaveToProject}
                   onChange={e => setExportSaveToProject(e.target.checked)}
-                  className="accent-[#d4d8df]"
+                  className="accent-[#a1a1aa]"
                 />
                 Save to Library
               </label>
@@ -2389,7 +2389,7 @@ export function PodcastStudioClient({
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[rgba(255,255,255,0.07)]">
             <div
-              className="h-full bg-[#e2e5ea] transition-all duration-300"
+              className="h-full bg-white/[0.11] transition-all duration-300"
               style={{ width: `${Math.max(3, Math.min(100, renderProgress.percent))}%` }}
             />
           </div>
@@ -2397,7 +2397,7 @@ export function PodcastStudioClient({
       )}
 
       {/* Episode Readiness Strip — answers "what is needed before publishing?" */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5 text-[10.5px]">
+      <div className="glass-panel flex flex-wrap items-center gap-1.5 rounded-xl px-3.5 py-2 text-[10.5px]">
         <span className="mr-1 font-semibold uppercase tracking-[0.08em] text-[#71717a]">Readiness</span>
         <button
           type="button"
@@ -2449,7 +2449,7 @@ export function PodcastStudioClient({
 
       {/* Collapsible In-Studio Recorder */}
       {showRecorder && (
-        <section className="rounded-md border border-white/[0.13] bg-[rgba(18,18,24,0.58)] p-3">
+        <section className="glass-panel rounded-xl p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
             <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
               <Video className="h-4 w-4 text-[#ff453a]" />
@@ -2493,7 +2493,7 @@ export function PodcastStudioClient({
       <div className="grid gap-2.5 xl:grid-cols-[minmax(0,1fr)_370px]">
         <div className="min-w-0 space-y-2.5">
           {/* Program Monitor + Transport + Visual Timeline */}
-          <section className="rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-2.5">
+          <section className="glass-panel rounded-xl p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a1a1aa]">
               <span className="flex flex-wrap items-center gap-2 font-medium text-white">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: activeCamera.color }} />
@@ -2600,13 +2600,13 @@ export function PodcastStudioClient({
                   )
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[#a1a1aa] px-4">
-                    <Mic2 className="h-7 w-7 text-[#3f4a5c]" />
+                    <Mic2 className="h-7 w-7 text-[#71717a]" />
                     <p className="text-[13px] font-medium text-[#f5f5f7]">No camera footage assigned</p>
                     <div className="flex flex-wrap justify-center items-center gap-2 text-[12px]">
                       <button type="button" onClick={() => uploadInputRef.current?.click()} className="text-white underline cursor-pointer">Upload video</button>
-                      <span className="text-[#4a5568]">·</span>
+                      <span className="text-[#71717a]">·</span>
                       <button type="button" onClick={() => setShowRecorder(true)} className="text-[#ff453a] underline cursor-pointer">Record here</button>
-                      <span className="text-[#4a5568]">·</span>
+                      <span className="text-[#71717a]">·</span>
                       <Link href="/media" className="text-[#f5f5f7] underline">Media Library</Link>
                     </div>
                   </div>
@@ -2614,7 +2614,7 @@ export function PodcastStudioClient({
 
                 {pinFaceMode && (
                   <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
-                    <span className="rounded-full bg-[rgba(18,18,24,0.58)] border border-[#d4d8df] px-3 py-1 text-[11px] font-semibold text-[#f5f5f7]">
+                    <span className="rounded-full bg-[rgba(18,18,24,0.58)] border border-white/[0.16] px-3 py-1 text-[11px] font-semibold text-[#f5f5f7]">
                       Click directly on the speaking person&apos;s face to lock framing
                     </span>
                   </div>
@@ -2737,7 +2737,7 @@ export function PodcastStudioClient({
                   <button type="button" onClick={() => setMuted(v => !v)} aria-label={muted ? "Unmute" : "Mute"} className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white cursor-pointer">
                     {muted || volume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
                   </button>
-                  <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} onChange={e => { const v = Number(e.target.value); setVolume(v); if (v > 0 && muted) setMuted(false); }} aria-label="Volume" className="h-1.5 w-16 accent-[#ed1c2b] cursor-pointer" />
+                  <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} onChange={e => { const v = Number(e.target.value); setVolume(v); if (v > 0 && muted) setMuted(false); }} aria-label="Volume" className="h-1.5 w-16 accent-[#d11a2a] cursor-pointer" />
                 </div>
               </div>
               <p className="truncate text-[11px] text-[#a1a1aa]">{status}</p>
@@ -2788,7 +2788,7 @@ export function PodcastStudioClient({
           </section>
 
           {/* Auto-Switch Tuning & Intro/Outro */}
-          <section className="grid gap-2.5 rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-3 md:grid-cols-2 lg:grid-cols-4">
+          <section className="glass-panel grid gap-3 rounded-xl p-3.5 md:grid-cols-2 lg:grid-cols-4">
             <label className="block space-y-1">
               <span className="text-[11px] font-medium text-[#a1a1aa]">Episode intro clip</span>
               <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
@@ -2821,7 +2821,7 @@ export function PodcastStudioClient({
               </div>
             </label>
             <label className="flex h-7 items-center gap-2 self-end rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] cursor-pointer">
-              <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#d4d8df]" />
+              <input type="checkbox" checked={crosstalkToWide} onChange={e => setCrosstalkToWide(e.target.checked)} className="accent-[#a1a1aa]" />
               <span className="truncate">Wide shot on crosstalk (CAM C)</span>
             </label>
           </section>

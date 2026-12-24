@@ -57,7 +57,7 @@ function EffectGraphic({ slot }: { slot: FxSlot }) {
   const isSpatial = slot.type === "spatial_3d" || slot.type === "spectral_orbit";
   const isPitch = slot.type === "vibrato" || slot.type === "micro_pitch";
   return (
-    <div className="relative overflow-hidden rounded-lg border border-[#263b52] bg-[radial-gradient(ellipse_at_50%_100%,#142e46_0%,#091522_68%)]">
+    <div className="relative overflow-hidden rounded-lg border border-white/[0.14] bg-[radial-gradient(ellipse_at_50%_100%,#142e46_0%,#091522_68%)]">
       <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(rgba(105,165,210,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(105,165,210,.12) 1px,transparent 1px)", backgroundSize: "22px 22px" }} />
       <svg viewBox="0 0 300 100" className="relative block h-[112px] w-full" role="img" aria-label={`${slot.label} effect response visualization`}>
         <defs>
@@ -96,7 +96,7 @@ function EffectGraphic({ slot }: { slot: FxSlot }) {
         <text x="14" y="94" fill="#7e9db9" fontSize="7" letterSpacing="1.2">{isEcho ? "DIRECT" : isPitch ? "PITCH MOVEMENT" : isSpatial ? "SPATIAL FIELD" : "INPUT"}</text>
         <text x="286" y="94" fill="#7e9db9" fontSize="7" textAnchor="end" letterSpacing="1.2">{isEcho ? "REPEATS" : isPitch ? "DETUNE" : isSpatial ? "MOVEMENT" : "RESPONSE"}</text>
       </svg>
-      <div className="absolute right-2 top-2 rounded border border-[#34546d] bg-[#081522]/85 px-1.5 py-0.5 font-mono text-[8px] tracking-widest text-[#9bdfff]">{slot.enabled ? "PROCESSING" : "STANDBY"}</div>
+      <div className="absolute right-2 top-2 rounded border border-white/[0.14] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[8px] tracking-widest text-[#f5f5f7]">{slot.enabled ? "PROCESSING" : "STANDBY"}</div>
     </div>
   );
 }
@@ -108,11 +108,11 @@ export function FxEffectVisual({ slot }: { slot: FxSlot }) {
       <EffectGraphic slot={slot}/>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[9px] font-semibold tracking-[.18em] text-[#83b9d8]">{info.family}</span>
-          <span className="font-mono text-[9px] text-[#7c99b1]">{slot.type.replaceAll("_", " ").toUpperCase()}</span>
+          <span className="text-[9px] font-semibold tracking-[.18em] text-[#f5f5f7]">{info.family}</span>
+          <span className="font-mono text-[9px] text-[#a1a1aa]">{slot.type.replaceAll("_", " ").toUpperCase()}</span>
         </div>
-        <p className="text-[11px] leading-relaxed text-[#c1d2df]">{info.description}</p>
-        <p className="font-mono text-[8px] tracking-[.08em] text-[#64839d]">{info.signal}</p>
+        <p className="text-[11px] leading-relaxed text-[#f5f5f7]">{info.description}</p>
+        <p className="font-mono text-[8px] tracking-[.08em] text-[#71717a]">{info.signal}</p>
       </div>
     </div>
   );

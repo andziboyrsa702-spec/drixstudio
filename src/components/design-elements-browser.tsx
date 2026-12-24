@@ -112,9 +112,9 @@ export function DesignElementsBrowser({
       <div>
         <div className="flex items-center justify-between">
           <span className="text-[12px] font-semibold text-white">Elements &amp; Icons</span>
-          <span className="font-mono text-[10px] text-[#8a8a8a]">{ALL_ICON_NAMES.length.toLocaleString()}</span>
+          <span className="font-mono text-[10px] text-[#a1a1aa]">{ALL_ICON_NAMES.length.toLocaleString()}</span>
         </div>
-        <p className="mt-0.5 text-[10px] text-[#848e9e]">
+        <p className="mt-0.5 text-[10px] text-[#a1a1aa]">
           Frames, typography, shapes and {ALL_ICON_NAMES.length.toLocaleString()} crisp vector icons. Click any item to add to canvas.
         </p>
       </div>
@@ -139,27 +139,27 @@ export function DesignElementsBrowser({
             key={label}
             type="button"
             onClick={() => onAddElement(kind, opts)}
-            className="flex items-center gap-1.5 rounded border border-[#2a2a2e] bg-[#161619] px-2 py-1.5 text-left text-[10px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b] cursor-pointer"
+            className="flex items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2 py-1.5 text-left text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 cursor-pointer"
           >
-            <Icon className="h-3.5 w-3.5 shrink-0 text-[#c8c8cc]" />
+            <Icon className="h-3.5 w-3.5 shrink-0 text-[#f5f5f7]" />
             <span className="truncate">{label}</span>
           </button>
         ))}
       </div>
 
       {/* Searchable 1,500+ Vector Icon Library */}
-      <div className="space-y-2 border-t border-[#242428] pt-2.5">
+      <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8c96a7]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
             Vector Icons ({filtered.length.toLocaleString()})
           </span>
-          <label className="inline-flex items-center gap-1 text-[9.5px] text-[#9aa5b5]">
+          <label className="inline-flex items-center gap-1 text-[9.5px] text-[#a1a1aa]">
             <span>Color</span>
             <input
               type="color"
               value={iconColor}
               onChange={e => setIconColor(e.target.value)}
-              className="h-5 w-6 cursor-pointer rounded border border-[#323236] bg-transparent p-0"
+              className="h-5 w-6 cursor-pointer rounded border border-white/[0.11] bg-transparent p-0"
             />
           </label>
         </div>
@@ -171,14 +171,14 @@ export function DesignElementsBrowser({
               type="button"
               onClick={() => setIconColor(hex)}
               title={`Set icon color to ${hex}`}
-              className={`h-4 flex-1 rounded-[2px] border cursor-pointer ${iconColor.toLowerCase() === hex.toLowerCase() ? "border-white" : "border-[#2e2e32]"}`}
+              className={`h-4 flex-1 rounded-[2px] border cursor-pointer ${iconColor.toLowerCase() === hex.toLowerCase() ? "border-white" : "border-white/[0.08]"}`}
               style={{ background: hex }}
             />
           ))}
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6e7786]" />
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#71717a]" />
           <input
             value={query}
             onChange={e => {
@@ -186,7 +186,7 @@ export function DesignElementsBrowser({
               setLimit(84);
             }}
             placeholder={`Search ${ALL_ICON_NAMES.length.toLocaleString()} icons…`}
-            className="h-7 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] pl-7 pr-2 text-[11px] text-white"
+            className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-7 pr-2 text-[11px] text-white"
           />
         </div>
 
@@ -200,7 +200,7 @@ export function DesignElementsBrowser({
                 setLimit(84);
               }}
               className={`rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer ${
-                cat === c ? "bg-[#c91522] text-white" : "bg-[#1a1a1e] text-[#9a9aa0] hover:text-white"
+                cat === c ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"
               }`}
             >
               {c}
@@ -219,7 +219,7 @@ export function DesignElementsBrowser({
                 disabled={busyName === name}
                 onClick={e => void handlePickIcon(name, e.currentTarget)}
                 title={FORMAT_LABEL(name)}
-                className="flex h-10 items-center justify-center rounded border border-[#252529] bg-[#141417] text-[#e5e5e5] transition hover:border-[#ed1c2b] hover:bg-[#1e1e22] disabled:opacity-50 cursor-pointer"
+                className="flex h-10 items-center justify-center rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] transition hover:border-[#ff3746]/45 hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-50 cursor-pointer"
               >
                 <IconComp className="h-4 w-4" style={{ color: iconColor === "#111111" ? "#e5e5e5" : iconColor }} />
               </button>
@@ -231,7 +231,7 @@ export function DesignElementsBrowser({
           <button
             type="button"
             onClick={() => setLimit(prev => prev + 120)}
-            className="h-7 w-full rounded border border-[#2e2e34] bg-[#18181c] text-[10.5px] font-medium text-[#d4d4d8] hover:border-[#52525a] hover:text-white cursor-pointer"
+            className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#f5f5f7] hover:border-white/[0.16] hover:text-white cursor-pointer"
           >
             Load more ({(filtered.length - visibleIcons.length).toLocaleString()} remaining)
           </button>

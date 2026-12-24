@@ -67,12 +67,12 @@ export function DeezerMusicPicker({
   }, []);
 
   return (
-    <div className="space-y-2 rounded-md border border-[#282830] bg-[#111115] p-2.5">
+    <div className="space-y-2 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-white">
-          <Music className="h-3 w-3 text-[#ed1c2b]" /> Deezer Music API (Live)
+          <Music className="h-3 w-3 text-[#ff453a]" /> Deezer Music API (Live)
         </span>
-        <span className="font-mono text-[9px] text-[#7c7c88]">30s MP3 Previews</span>
+        <span className="font-mono text-[9px] text-[#71717a]">30s MP3 Previews</span>
       </div>
 
       <form
@@ -83,18 +83,18 @@ export function DeezerMusicPicker({
         className="flex gap-1.5"
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6e7786]" />
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#71717a]" />
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search Kabza, Gospel, Business…"
-            className="h-7 w-full rounded border border-[#2a2a32] bg-[#0a0a0d] pl-6.5 pr-2 text-[11px] text-white"
+            className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-6.5 pr-2 text-[11px] text-white"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="h-7 rounded bg-[#c91522] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer"
+          className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
         >
           {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : "Find"}
         </button>
@@ -111,8 +111,8 @@ export function DeezerMusicPicker({
             }}
             className={`rounded-full border px-2 py-0.5 text-[9.5px] font-medium cursor-pointer ${
               query.toLowerCase() === tag.toLowerCase()
-                ? "border-[#ed1c2b] bg-[#2a1417] text-white"
-                : "border-[#2a2a32] bg-[#16161b] text-[#a1a1aa] hover:border-[#4b4b55] hover:text-white"
+                ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:border-white/[0.11] hover:text-white"
             }`}
           >
             {tag}
@@ -120,7 +120,7 @@ export function DeezerMusicPicker({
         ))}
       </div>
 
-      {error && <p className="text-[10px] text-[#e09398]">{error}</p>}
+      {error && <p className="text-[10px] text-[#ff453a]">{error}</p>}
 
       <div className="max-h-52 space-y-1 overflow-y-auto pr-0.5">
         {tracks.map(t => {
@@ -138,22 +138,22 @@ export function DeezerMusicPicker({
                 }
               }}
               className={`flex w-full items-center gap-2 rounded border p-1.5 text-left transition cursor-pointer ${
-                isActive ? "border-[#ed1c2b] bg-[#1d1214]" : "border-[#23232a] bg-[#0e0e12] hover:border-[#454550]"
+                isActive ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]" : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11]"
               }`}
             >
               {t.coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={t.coverUrl} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
               ) : (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#1d1d24] text-[#9ca3af]">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]">
                   <Music className="h-3.5 w-3.5" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[10.5px] font-semibold text-white">{t.title}</div>
-                <div className="truncate text-[9.5px] text-[#8d8d98]">{t.artist}</div>
+                <div className="truncate text-[9.5px] text-[#a1a1aa]">{t.artist}</div>
               </div>
-              <span className="shrink-0 text-[#d4d4d8]">
+              <span className="shrink-0 text-[#f5f5f7]">
                 {busyId === t.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
               </span>
             </button>
@@ -161,7 +161,7 @@ export function DeezerMusicPicker({
         })}
       </div>
 
-      <p className="text-[9px] leading-snug text-[#73737c]">
+      <p className="text-[9px] leading-snug text-[#71717a]">
         Live previews via Deezer API (30s audition). Use licensed audio or built-in CC BY 4.0 tracks for public distribution.
       </p>
     </div>

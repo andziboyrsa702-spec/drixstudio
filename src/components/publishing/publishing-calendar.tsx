@@ -80,23 +80,23 @@ export function PublishingCalendarPanel() {
           ["Published", String(counts.published)],
           ["Needs Attention", String(counts.attention)]
         ].map(([label, val]) => (
-          <div key={label} className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-            <div className="font-mono text-[10px] uppercase text-[#6e6e6e]">{label}</div>
-            <div className="mt-1 text-2xl font-semibold text-[#f4f4f4]">{val}</div>
+          <div key={label} className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
+            <div className="font-mono text-[10px] uppercase text-[#71717a]">{label}</div>
+            <div className="mt-1 text-2xl font-semibold text-[#f5f5f7]">{val}</div>
           </div>
         ))}
       </div>
 
-      <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1d] px-4 py-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#f4f4f4]">
+      <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#f5f5f7]">
             <Calendar className="h-4 w-4" /> Publishing Queue &amp; Job History
           </div>
           <div className="flex items-center gap-2">
             <select
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="h-7 rounded border border-[#242424] bg-[#070707] px-2 text-[10px] text-[#d4d4d4] outline-none [color-scheme:dark]"
+              className="h-7 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[10px] text-[#f5f5f7] outline-none [color-scheme:dark]"
             >
               {Array.from(new Set([timezone, "UTC", "Africa/Johannesburg", "Europe/London", "America/New_York", "America/Los_Angeles"])).map((tz) => (
                 <option key={tz} value={tz}>{tz}</option>
@@ -105,7 +105,7 @@ export function PublishingCalendarPanel() {
             <button
               type="button"
               onClick={() => void loadJobs()}
-              className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2 text-[10px] text-[#d4d4d4] cursor-pointer"
+              className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2 text-[10px] text-[#f5f5f7] cursor-pointer"
             >
               <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} /> Refresh
             </button>
@@ -113,38 +113,38 @@ export function PublishingCalendarPanel() {
         </div>
 
         {!tableReady && (
-          <div className="m-4 rounded border border-[#2d2d2d] bg-[#141416] p-3 text-[11px] text-[#a3a3a3]">
+          <div className="m-4 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] p-3 text-[11px] text-[#a1a1aa]">
             Scheduled publishing and job history are temporarily unavailable. Please try again later.
           </div>
         )}
 
         {jobs.length === 0 ? (
-          <div className="py-12 text-center text-xs text-[#6e6e6e]">
+          <div className="py-12 text-center text-xs text-[#71717a]">
             {loading ? "Loading publication queue…" : "No scheduled or completed jobs yet."}
           </div>
         ) : (
-          <div className="divide-y divide-[#1a1a1a]">
+          <div className="divide-y divide-white/[0.08]">
             {jobs.map((job) => (
               <div key={job.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-xs font-medium text-[#f4f4f4]">
+                    <span className="truncate text-xs font-medium text-[#f5f5f7]">
                       {job.metadata?.title || "Untitled Release"}
                     </span>
-                    <span className="rounded border border-[#242424] bg-[#070707] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#a3a3a3]">
+                    <span className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#a1a1aa]">
                       {job.platform}
                     </span>
-                    <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase ${job.status === "published" ? "border-white/25 text-[#f4f4f4]" : job.status === "dead_letter" || job.status === "failed" ? "border-[#4a1c20] bg-[#1a0b0c] text-[#ed1c2b]" : "border-[#242424] text-[#8a8a8a]"}`}>
+                    <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase ${job.status === "published" ? "border-white/25 text-[#f5f5f7]" : job.status === "dead_letter" || job.status === "failed" ? "border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] text-[#ff453a]" : "border-white/[0.08] text-[#a1a1aa]"}`}>
                       {publishingStatusLabel(job.status)}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-3 font-mono text-[10px] text-[#6e6e6e]">
+                  <div className="mt-1 flex flex-wrap gap-3 font-mono text-[10px] text-[#71717a]">
                     <span>{formatScheduledInTimezone(job.scheduled_for, timezone)}</span>
                     <span>Attempt {job.attempt_count}/{job.max_attempts}</span>
                     <span>ID {job.id.slice(0, 8)}</span>
                   </div>
                   {job.error_message && (
-                    <div className="mt-1 text-[10.5px] text-[#ff9aa2]">{job.error_message}</div>
+                    <div className="mt-1 text-[10.5px] text-[#ff453a]">{job.error_message}</div>
                   )}
                 </div>
 
@@ -154,7 +154,7 @@ export function PublishingCalendarPanel() {
                       href={job.published_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[10px] text-[#f4f4f4]"
+                      className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[10px] text-[#f5f5f7]"
                     >
                       View <ExternalLink className="h-3 w-3" />
                     </a>
@@ -163,7 +163,7 @@ export function PublishingCalendarPanel() {
                     <button
                       type="button"
                       onClick={() => void updateJob(job.id, "retry")}
-                      className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2 text-[10px] text-[#f4f4f4] cursor-pointer"
+                      className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2 text-[10px] text-[#f5f5f7] cursor-pointer"
                     >
                       <RotateCcw className="h-3 w-3" /> Retry
                     </button>
@@ -172,7 +172,7 @@ export function PublishingCalendarPanel() {
                     <button
                       type="button"
                       onClick={() => void updateJob(job.id, "cancel")}
-                      className="inline-flex h-7 items-center gap-1 rounded border border-[#242424] px-2 text-[10px] text-[#a3a3a3] hover:text-white cursor-pointer"
+                      className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] px-2 text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer"
                     >
                       <XCircle className="h-3 w-3" /> Cancel
                     </button>
@@ -181,7 +181,7 @@ export function PublishingCalendarPanel() {
                     <button
                       type="button"
                       onClick={() => void deleteDraft(job.id)}
-                      className="rounded border border-[#242424] p-1.5 text-[#7a7a7a] hover:text-[#ed1c2b] cursor-pointer"
+                      className="rounded border border-white/[0.08] p-1.5 text-[#71717a] hover:text-[#ff453a] cursor-pointer"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -191,7 +191,7 @@ export function PublishingCalendarPanel() {
             ))}
           </div>
         )}
-        {statusMsg && <div className="border-t border-[#1d1d1d] px-4 py-2 text-[10.5px] text-[#a3a3a3]">{statusMsg}</div>}
+        {statusMsg && <div className="border-t border-white/[0.08] px-4 py-2 text-[10.5px] text-[#a1a1aa]">{statusMsg}</div>}
       </section>
     </div>
   );

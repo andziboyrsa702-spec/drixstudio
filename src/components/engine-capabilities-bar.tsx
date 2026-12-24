@@ -115,11 +115,11 @@ export function EngineCapabilitiesBar({
     : "16:9") as LiveGraphicAspectRatio;
 
   return (
-    <div className="space-y-1.5 rounded-lg border border-[#1d1d1d] bg-[#0b0b0c] px-3 py-1.5">
+    <div className="space-y-1.5 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#737373]">
-            <Cpu className="h-3 w-3 text-[#a3a3a3]" />
+          <span className="mr-0.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#71717a]">
+            <Cpu className="h-3 w-3 text-[#a1a1aa]" />
             v2 · {v2Document.layers.length}L
           </span>
           {badges.map(b => (
@@ -128,13 +128,13 @@ export function EngineCapabilitiesBar({
               title={b.hint}
               className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] ${
                 b.active
-                  ? "border-[#52525b] bg-[#1c1c21] text-white"
-                  : "border-[#232326] bg-[#131316] text-[#a1a1aa]"
+                  ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-white"
+                  : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  b.ok === true ? "bg-[#22c55e]" : b.ok === false ? "bg-[#52525b]" : "bg-[#eab308]"
+                  b.ok === true ? "bg-[#30d158]" : b.ok === false ? "bg-white/[0.11]" : "bg-[#ffd60a]"
                 }`}
               />
               {b.label}
@@ -144,7 +144,7 @@ export function EngineCapabilitiesBar({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Renderer Switch: Auto (Broadcast Templates + GPU) vs Live v2 Document Renderer */}
-          <div className="flex items-center gap-0.5 rounded border border-[#232326] bg-[#121215] p-0.5">
+          <div className="flex items-center gap-0.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5">
             {(
               [
                 ["auto", "Studio"],
@@ -164,8 +164,8 @@ export function EngineCapabilitiesBar({
                 }}
                 className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium transition cursor-pointer ${
                   renderEngine === mode
-                    ? "bg-[#27272a] text-white"
-                    : "text-[#9ca3af] hover:bg-[#1d1d22] hover:text-white"
+                    ? "bg-[rgba(18,18,24,0.58)] text-white"
+                    : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                 }`}
               >
                 {label}
@@ -178,15 +178,15 @@ export function EngineCapabilitiesBar({
             onClick={() => setShowFx(v => !v)}
             className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${
               showFx
-                ? "border-[#ed1c2b] bg-[#241316] text-white"
-                : "border-[#2d2d32] bg-[#16161a] text-[#d4d4d8] hover:border-[#52525b]"
+                ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.16]"
             }`}
           >
             <SlidersHorizontal className="h-3 w-3" />
             GPU FX
           </button>
 
-          <div className="flex items-center gap-0.5 rounded border border-[#232326] bg-[#121215] p-0.5">
+          <div className="flex items-center gap-0.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5">
             {RATIOS.map(r => (
               <button
                 key={r.id}
@@ -197,8 +197,8 @@ export function EngineCapabilitiesBar({
                 }}
                 className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium transition cursor-pointer ${
                   activeRatio === r.id
-                    ? "bg-[#c91522] text-white"
-                    : "text-[#9ca3af] hover:bg-[#1d1d22] hover:text-white"
+                    ? "bg-[#d11a2a] text-white"
+                    : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
                 }`}
               >
                 {r.label}
@@ -209,7 +209,7 @@ export function EngineCapabilitiesBar({
           <button
             type="button"
             onClick={handleExportSvg}
-            className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d32] bg-[#16161a] px-2.5 text-[11px] font-medium text-[#e4e4e7] hover:border-[#52525b] hover:text-white cursor-pointer"
+            className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.16] hover:text-white cursor-pointer"
           >
             <FileCode2 className="h-3 w-3" />
             SVG
@@ -218,7 +218,7 @@ export function EngineCapabilitiesBar({
           <button
             type="button"
             onClick={handleExportDrixDoc}
-            className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d32] bg-[#16161a] px-2.5 text-[11px] font-medium text-[#e4e4e7] hover:border-[#52525b] hover:text-white cursor-pointer"
+            className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.16] hover:text-white cursor-pointer"
           >
             <FileJson2 className="h-3 w-3" />
             .drixdoc
@@ -228,7 +228,7 @@ export function EngineCapabilitiesBar({
       </div>
 
       {showFx && (
-        <div className="flex flex-wrap items-center gap-4 border-t border-[#1d1d22] pt-2 pb-0.5">
+        <div className="flex flex-wrap items-center gap-4 border-t border-white/[0.08] pt-2 pb-0.5">
           {(
             [
               ["exposure", "Exposure", 0.5, 1.8, 0.02],
@@ -246,15 +246,15 @@ export function EngineCapabilitiesBar({
                 step={step}
                 value={fx[key]}
                 onChange={e => onFxChange({ ...fx, [key]: Number(e.target.value) })}
-                className="h-1 w-24 accent-[#c91522] cursor-pointer"
+                className="h-1 w-24 accent-[#d11a2a] cursor-pointer"
               />
-              <span className="w-9 text-right text-[#e4e4e7]">{fx[key].toFixed(2)}</span>
+              <span className="w-9 text-right text-[#f5f5f7]">{fx[key].toFixed(2)}</span>
             </label>
           ))}
           <button
             type="button"
             onClick={() => onFxChange(DEFAULT_SHADER_FX)}
-            className="ml-auto rounded border border-[#2d2d32] bg-[#16161a] px-2.5 py-0.5 font-mono text-[10px] text-[#d4d4d8] hover:text-white cursor-pointer"
+            className="ml-auto rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 py-0.5 font-mono text-[10px] text-[#f5f5f7] hover:text-white cursor-pointer"
           >
             Reset FX
           </button>

@@ -57,28 +57,28 @@ export function DrixFontPicker({ value, onChange, compact = false }: DrixFontPic
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
-        className={`flex w-full items-center justify-between gap-2 rounded-[3px] border border-[#1c1c1c] bg-[#080808] px-2.5 text-left text-white hover:border-[#404040] cursor-pointer ${
+        className={`flex w-full items-center justify-between gap-2 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-left text-white hover:border-white/[0.11] cursor-pointer ${
           compact ? "h-7 text-[11px]" : "h-8 text-[11.5px]"
         }`}
       >
         <span className="truncate font-medium" style={{ fontFamily: value }}>
           {activeName}
         </span>
-        <span className="flex shrink-0 items-center gap-1 tabular-nums text-[10px] text-[#888888]">
+        <span className="flex shrink-0 items-center gap-1 tabular-nums text-[10px] text-[#a1a1aa]">
           <span>{DRIX_FONTS.length}</span>
           <ChevronDown className="h-3 w-3" />
         </span>
       </button>
 
       {open && (
-        <div className="mt-1.5 space-y-2 rounded-[3px] border border-[#1f1f1f] bg-[#0a0a0a] p-2 shadow-2xl">
+        <div className="mt-1.5 space-y-2 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 shadow-2xl">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#6e6e6e]" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#71717a]" />
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search DRIX Studio fonts…"
-              className="h-7 w-full rounded-[3px] border border-[#242424] bg-[#050505] pl-7 pr-2 text-[11px] text-white"
+              className="h-7 w-full rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-7 pr-2 text-[11px] text-white"
             />
           </div>
           <div className="flex flex-wrap gap-1">
@@ -88,7 +88,7 @@ export function DrixFontPicker({ value, onChange, compact = false }: DrixFontPic
                 type="button"
                 onClick={() => setCat(c)}
                 className={`rounded-[3px] px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
-                  cat === c ? "bg-[#c91522] text-white" : "bg-[#101010] text-[#969696] hover:text-white"
+                  cat === c ? "bg-[#d11a2a] text-white" : "bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                 }`}
               >
                 {c === "All" ? "All" : c.split(" ")[0]}
@@ -111,21 +111,21 @@ export function DrixFontPicker({ value, onChange, compact = false }: DrixFontPic
                   }}
                   className={`flex w-full items-center justify-between rounded-[3px] px-2 py-1.5 text-left transition cursor-pointer ${
                     isSelected
-                      ? "bg-[#220b0e] text-white ring-1 ring-[#ed1c2b]"
-                      : "text-[#dedede] hover:bg-[#121212] hover:text-white"
+                      ? "bg-[rgba(209,26,42,0.16)] text-white ring-1 ring-[#ff3746]/45"
+                      : "text-[#f5f5f7] hover:bg-[rgba(8,8,12,0.68)] hover:text-white"
                   }`}
                 >
                   <span className="truncate text-[13px]" style={{ fontFamily: stack }}>
                     {font.name}
                   </span>
-                  <span className="ml-2 shrink-0 text-[10px] text-[#7c7c7c]">
+                  <span className="ml-2 shrink-0 text-[10px] text-[#71717a]">
                     {font.offline ? "Studio" : font.category.split(" ")[0]}
                   </span>
                 </button>
               );
             })}
             {filtered.length === 0 && (
-              <p className="py-4 text-center text-[11px] text-[#7c7c7c]">No matching font.</p>
+              <p className="py-4 text-center text-[11px] text-[#71717a]">No matching font.</p>
             )}
           </div>
         </div>

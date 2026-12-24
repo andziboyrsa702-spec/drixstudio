@@ -80,9 +80,9 @@ export default async function ProjectsPage({ searchParams }: Props) {
       actions={
         <Link
           href="/media"
-          className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium text-[#d4d4d4] hover:text-white"
+          className="studio-keycap inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium text-[#f5f5f7] hover:text-white"
         >
-          <Upload className="h-3.5 w-3.5 text-[#8a8a8a]" />
+          <Upload className="h-3.5 w-3.5 text-[#a1a1aa]" />
           Import media
         </Link>
       }

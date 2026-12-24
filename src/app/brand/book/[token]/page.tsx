@@ -50,14 +50,14 @@ export default async function PublicBrandBookPage({
   const accentScale = generateTonalScale(identity.accentColor);
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] text-[#111113]">
+    <div className="min-h-screen bg-[#f5f5f7] text-[#71717a]">
       <div className="mx-auto max-w-5xl bg-white px-8 py-12 shadow-sm sm:px-14">
-        <header className="border-b border-[#e4e4e7] pb-8">
+        <header className="border-b border-white/[0.16] pb-8">
           <div className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#71717a]">
             Living Brand Book · Published Snapshot v{pub.version}
           </div>
           <h1 className="mt-2 text-4xl font-bold tracking-tight">{name}</h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#52525b]">
+          <p className="mt-2 max-w-2xl text-sm text-[#71717a]">
             {snap.description || "Approved visual identity and communication specification."}
           </p>
           <div className="mt-4 flex flex-wrap gap-3 font-mono text-[11px] text-[#71717a]">
@@ -67,31 +67,31 @@ export default async function PublicBrandBookPage({
         </header>
 
         {identity.positioning && (
-          <section className="border-b border-[#e4e4e7] py-10">
+          <section className="border-b border-white/[0.16] py-10">
             <h2 className="text-lg font-semibold">Positioning &amp; Voice</h2>
-            <p className="mt-3 text-base font-medium text-[#18181b]">{identity.positioning.elevatorPitch}</p>
+            <p className="mt-3 text-base font-medium text-[#71717a]">{identity.positioning.elevatorPitch}</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div className="rounded border border-[#e4e4e7] p-4">
+              <div className="rounded border border-white/[0.16] p-4">
                 <div className="font-mono text-[10px] uppercase text-[#71717a]">Mission</div>
-                <p className="mt-1 text-sm text-[#27272a]">{identity.positioning.mission}</p>
+                <p className="mt-1 text-sm text-[#71717a]">{identity.positioning.mission}</p>
               </div>
-              <div className="rounded border border-[#e4e4e7] p-4">
+              <div className="rounded border border-white/[0.16] p-4">
                 <div className="font-mono text-[10px] uppercase text-[#71717a]">Archetype &amp; Tone</div>
-                <p className="mt-1 text-sm text-[#27272a]">{identity.positioning.archetype} — {identity.voice.tone}</p>
+                <p className="mt-1 text-sm text-[#71717a]">{identity.positioning.archetype} — {identity.voice.tone}</p>
               </div>
             </div>
           </section>
         )}
 
-        <section className="border-b border-[#e4e4e7] py-10">
+        <section className="border-b border-white/[0.16] py-10">
           <h2 className="text-lg font-semibold">Colour System &amp; Tonal Scale</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {identity.palette.map((c, idx) => (
-              <div key={`${idx}-${c.name}`} className="overflow-hidden rounded border border-[#e4e4e7]">
+              <div key={`${idx}-${c.name}`} className="overflow-hidden rounded border border-white/[0.16]">
                 <div className="h-24" style={{ backgroundColor: normalizeHex(c.hex) }} />
                 <div className="p-3">
                   <div className="text-xs font-semibold">{c.name}</div>
-                  <div className="font-mono text-[11px] text-[#52525b]">{normalizeHex(c.hex)}</div>
+                  <div className="font-mono text-[11px] text-[#71717a]">{normalizeHex(c.hex)}</div>
                   <div className="font-mono text-[10px] text-[#71717a]">{formatHsl(c.hex)}</div>
                   <div className="font-mono text-[10px] text-[#71717a]">{formatCmyk(c.hex)}</div>
                 </div>
@@ -102,14 +102,14 @@ export default async function PublicBrandBookPage({
             {accentScale.map((stop) => (
               <div key={stop.step}>
                 <div className="h-10 rounded-sm border border-black/10" style={{ backgroundColor: stop.hex }} />
-                <div className="mt-1 font-mono text-[9px] text-[#52525b]">{stop.step}</div>
+                <div className="mt-1 font-mono text-[9px] text-[#71717a]">{stop.step}</div>
               </div>
             ))}
           </div>
           {(identity.gradients?.length ?? 0) > 0 && (
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {identity.gradients!.map((g) => (
-                <div key={g.id} className="overflow-hidden rounded border border-[#e4e4e7]">
+                <div key={g.id} className="overflow-hidden rounded border border-white/[0.16]">
                   <div className="h-20" style={{ backgroundImage: buildGradientCss(g) }} />
                   <div className="p-3 text-xs">
                     <div className="font-semibold">{g.name}</div>
@@ -121,12 +121,12 @@ export default async function PublicBrandBookPage({
           )}
         </section>
 
-        <section className="border-b border-[#e4e4e7] py-10">
+        <section className="border-b border-white/[0.16] py-10">
           <h2 className="text-lg font-semibold">Typography Scale</h2>
           <p className="mt-1 font-mono text-xs text-[#71717a]">
             Heading: {identity.typography.heading} · Body: {identity.typography.body} · Caption: {identity.typography.caption}
           </p>
-          <div className="mt-5 divide-y divide-[#e4e4e7]">
+          <div className="mt-5 divide-y divide-white/[0.16]">
             {typeScale.map((s) => (
               <div key={s.role} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-6">
                 <span className="w-32 shrink-0 font-mono text-[11px] text-[#71717a]">{s.label} · {s.px}px</span>
@@ -140,7 +140,7 @@ export default async function PublicBrandBookPage({
 
         <section className="py-10">
           <h2 className="text-lg font-semibold">Usage Guidelines</h2>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#27272a]">{identity.guidelines}</p>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#71717a]">{identity.guidelines}</p>
         </section>
       </div>
     </div>

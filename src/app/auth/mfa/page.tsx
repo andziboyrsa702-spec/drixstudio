@@ -48,7 +48,7 @@ export default function MfaChallengePage() {
         <p className="text-xs font-semibold uppercase tracking-[.18em] text-[var(--accent)]">DRIX STUDIO SECURITY</p>
         <h1 className="mt-3 text-2xl font-semibold">Verify it’s you</h1>
         <p className="mt-2 text-sm leading-6 text-[var(--ink-secondary)]">Enter the current six-digit code from your authenticator app to continue to your studio.</p>
-        {error && <p role="alert" className="mt-4 rounded border border-[#5a1f25] bg-[#1f0b0e] p-3 text-xs text-[#fca5a5]">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] p-3 text-xs text-[#ff453a]">{error}</p>}
         <form onSubmit={e => void verify(e)} className="mt-5 space-y-3">
           <input autoFocus inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" className="h-12 w-full rounded-md border border-[var(--hairline-strong)] bg-[var(--canvas)] px-4 text-center font-mono text-xl tracking-[.4em] text-white"/>
           <button disabled={!ready || busy || code.length !== 6} className="h-11 w-full rounded-md bg-[var(--accent-solid)] text-sm font-semibold text-white hover:bg-[var(--accent)] disabled:opacity-50">{busy ? "Verifying…" : "Verify and continue"}</button>

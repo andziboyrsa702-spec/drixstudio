@@ -103,22 +103,22 @@ export function BrandColorLab({
   return (
     <div className="space-y-4">
       {/* Editable token cards */}
-      <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+      <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-semibold text-[#f4f4f4]">Colour Tokens</h3>
-            <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+            <h3 className="text-xs font-semibold text-[#f5f5f7]">Colour Tokens</h3>
+            <p className="mt-0.5 text-[11px] text-[#71717a]">
               Select any token to drive the tonal scale, harmony generator and contrast inspection.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded border border-[#242424] bg-[#070707] px-2 py-1 font-mono text-[10px] text-[#a3a3a3]">
+            <span className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1 font-mono text-[10px] text-[#a1a1aa]">
               Text / Surface {primaryContrast.toFixed(2)}:1 · {primaryContrast >= 7 ? "AAA" : primaryContrast >= 4.5 ? "AA" : primaryContrast >= 3 ? "AA Large" : "Fail"}
             </span>
             <button
               type="button"
               onClick={() => addToken()}
-              className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1.5 text-[11px] font-medium text-[#f4f4f4] hover:border-[#404040] hover:bg-[#202020]"
+              className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.11] hover:bg-[rgba(18,18,24,0.58)]"
             >
               <Plus className="h-3 w-3" /> Add token
             </button>
@@ -136,8 +136,8 @@ export function BrandColorLab({
                 onClick={() => setSelectedIdx(idx)}
                 className={`cursor-pointer rounded-lg border p-3 transition-colors ${
                   active
-                    ? "border-[#525252] bg-[#161616]"
-                    : "border-[#1d1d1d] bg-[#0a0a0a] hover:border-[#2d2d2d]"
+                    ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)]"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.08]"
                 }`}
               >
                 <div className="flex items-start gap-3">
@@ -160,7 +160,7 @@ export function BrandColorLab({
                       value={token.name}
                       onChange={(e) => updateToken(idx, { name: e.target.value })}
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full bg-transparent text-xs font-semibold text-[#f4f4f4] outline-none"
+                      className="w-full bg-transparent text-xs font-semibold text-[#f5f5f7] outline-none"
                       aria-label="Token name"
                     />
                     <div className="flex items-center gap-1.5">
@@ -168,7 +168,7 @@ export function BrandColorLab({
                         value={ROLE_OPTIONS.includes(token.role) ? token.role : "support"}
                         onChange={(e) => updateToken(idx, { role: e.target.value })}
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded border border-[#242424] bg-[#070707] px-1.5 py-0.5 text-[10px] text-[#a3a3a3] outline-none"
+                        className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[10px] text-[#a1a1aa] outline-none"
                       >
                         {ROLE_OPTIONS.map((r) => (
                           <option key={r} value={r}>
@@ -191,7 +191,7 @@ export function BrandColorLab({
                           delete copy[idx];
                           return copy;
                         })}
-                        className="w-[74px] rounded border border-[#242424] bg-[#070707] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#e5e5e5] outline-none focus:border-[#525252]"
+                        className="w-[74px] rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#f5f5f7] outline-none focus:border-white/[0.16]"
                         aria-label={`${token.name} hex code`}
                       />
                     </div>
@@ -204,7 +204,7 @@ export function BrandColorLab({
                         moveToken(idx, -1);
                       }}
                       disabled={idx === 0}
-                      className="rounded border border-[#242424] p-1 text-[#7a7a7a] hover:text-[#f4f4f4] disabled:opacity-25"
+                      className="rounded border border-white/[0.08] p-1 text-[#71717a] hover:text-[#f5f5f7] disabled:opacity-25"
                       title="Move up"
                     >
                       <ArrowUp className="h-2.5 w-2.5" />
@@ -216,7 +216,7 @@ export function BrandColorLab({
                         moveToken(idx, 1);
                       }}
                       disabled={idx === palette.length - 1}
-                      className="rounded border border-[#242424] p-1 text-[#7a7a7a] hover:text-[#f4f4f4] disabled:opacity-25"
+                      className="rounded border border-white/[0.08] p-1 text-[#71717a] hover:text-[#f5f5f7] disabled:opacity-25"
                       title="Move down"
                     >
                       <ArrowDown className="h-2.5 w-2.5" />
@@ -224,7 +224,7 @@ export function BrandColorLab({
                   </div>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#1d1d1d] pt-2 font-mono text-[10px] text-[#8a8a8a]">
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-2 font-mono text-[10px] text-[#a1a1aa]">
                   <span className="truncate">{formatHsl(hex)}</span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
@@ -233,7 +233,7 @@ export function BrandColorLab({
                         e.stopPropagation();
                         onCopy(hex, `${token.name} HEX`);
                       }}
-                      className="inline-flex items-center gap-1 rounded border border-[#242424] px-1.5 py-0.5 text-[9px] text-[#b3b3b3] hover:border-[#404040] hover:text-white"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] px-1.5 py-0.5 text-[9px] text-[#a1a1aa] hover:border-white/[0.11] hover:text-white"
                       title="Copy HEX"
                     >
                       {copyState === hex ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
@@ -245,7 +245,7 @@ export function BrandColorLab({
                         e.stopPropagation();
                         onCopy(formatCmyk(hex), `${token.name} CMYK`);
                       }}
-                      className="rounded border border-[#242424] px-1.5 py-0.5 text-[9px] text-[#b3b3b3] hover:border-[#404040] hover:text-white"
+                      className="rounded border border-white/[0.08] px-1.5 py-0.5 text-[9px] text-[#a1a1aa] hover:border-white/[0.11] hover:text-white"
                       title="Copy CMYK"
                     >
                       CMYK
@@ -257,7 +257,7 @@ export function BrandColorLab({
                         e.stopPropagation();
                         removeToken(idx);
                       }}
-                      className="rounded border border-[#242424] p-1 text-[#7a7a7a] hover:border-[#404040] hover:text-[#ed1c2b] disabled:opacity-25"
+                      className="rounded border border-white/[0.08] p-1 text-[#71717a] hover:border-white/[0.11] hover:text-[#ff453a] disabled:opacity-25"
                       title="Remove token"
                     >
                       <Trash2 className="h-2.5 w-2.5" />
@@ -271,20 +271,20 @@ export function BrandColorLab({
       </section>
 
       {/* Tonal scale 50-950 */}
-      <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+      <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-semibold text-[#f4f4f4]">
-              Tonal Scale (50–950) · <span className="font-mono text-[#a3a3a3]">{selectedToken.name}</span>
+            <h3 className="text-xs font-semibold text-[#f5f5f7]">
+              Tonal Scale (50–950) · <span className="font-mono text-[#a1a1aa]">{selectedToken.name}</span>
             </h3>
-            <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+            <p className="mt-0.5 text-[11px] text-[#71717a]">
               Click any stop to copy its HEX code or export the complete CSS ramp.
             </p>
           </div>
           <button
             type="button"
             onClick={copyScaleCss}
-            className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1.5 text-[11px] text-[#e5e5e5] hover:border-[#404040]"
+            className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 py-1.5 text-[11px] text-[#f5f5f7] hover:border-white/[0.11]"
           >
             <Copy className="h-3 w-3" /> Copy CSS ramp
           </button>
@@ -295,18 +295,18 @@ export function BrandColorLab({
               key={stop.step}
               type="button"
               onClick={() => onCopy(stop.hex, `${selectedToken.name} ${stop.step}`)}
-              className="group rounded border border-[#1d1d1d] bg-[#070707] p-1 text-left hover:border-[#525252]"
+              className="group rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-1 text-left hover:border-white/[0.16]"
               title={`Copy ${stop.hex} (vs White ${stop.contrastVsWhite.toFixed(1)}:1 / vs Black ${stop.contrastVsBlack.toFixed(1)}:1)`}
             >
               <div
                 className="h-11 w-full rounded-sm border border-white/10"
                 style={{ backgroundColor: stop.hex }}
               />
-              <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-[#e5e5e5]">
+              <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-[#f5f5f7]">
                 <span>{stop.step}</span>
-                {copyState === stop.hex && <Check className="h-2.5 w-2.5 text-[#f4f4f4]" />}
+                {copyState === stop.hex && <Check className="h-2.5 w-2.5 text-[#f5f5f7]" />}
               </div>
-              <div className="font-mono text-[9px] text-[#6e6e6e] group-hover:text-[#a3a3a3]">{stop.hex}</div>
+              <div className="font-mono text-[9px] text-[#71717a] group-hover:text-[#a1a1aa]">{stop.hex}</div>
             </button>
           ))}
         </div>
@@ -314,9 +314,9 @@ export function BrandColorLab({
 
       {/* Harmonies + Color-Blindness simulation */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+        <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold text-[#f4f4f4]">Colour Harmonies</h3>
+            <h3 className="text-xs font-semibold text-[#f5f5f7]">Colour Harmonies</h3>
             <div className="flex flex-wrap gap-1">
               {HARMONY_MODES.map((m) => (
                 <button
@@ -325,8 +325,8 @@ export function BrandColorLab({
                   onClick={() => setHarmonyMode(m.id)}
                   className={`rounded border px-2 py-1 text-[10px] ${
                     harmonyMode === m.id
-                      ? "border-[#525252] bg-[#202020] text-[#f4f4f4]"
-                      : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a] hover:text-[#f4f4f4]"
+                      ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                      : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-[#f5f5f7]"
                   }`}
                 >
                   {m.label}
@@ -336,14 +336,14 @@ export function BrandColorLab({
           </div>
           <div className="mt-3 flex gap-2">
             {harmonies.map((h) => (
-              <div key={`${harmonyMode}-${h.label}`} className="min-w-0 flex-1 rounded border border-[#1d1d1d] bg-[#070707] p-1.5">
+              <div key={`${harmonyMode}-${h.label}`} className="min-w-0 flex-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-1.5">
                 <div className="h-14 rounded-sm border border-white/10" style={{ backgroundColor: h.hex }} />
-                <div className="mt-1.5 truncate text-[10px] text-[#e5e5e5]">{h.label}</div>
-                <div className="font-mono text-[9px] text-[#7a7a7a]">{h.hex}</div>
+                <div className="mt-1.5 truncate text-[10px] text-[#f5f5f7]">{h.label}</div>
+                <div className="font-mono text-[9px] text-[#71717a]">{h.hex}</div>
                 <button
                   type="button"
                   onClick={() => addToken(`${selectedToken.name} ${h.label}`, h.hex, "support")}
-                  className="mt-1.5 w-full rounded border border-[#242424] py-1 text-[9px] text-[#b3b3b3] hover:border-[#404040] hover:text-white"
+                  className="mt-1.5 w-full rounded border border-white/[0.08] py-1 text-[9px] text-[#a1a1aa] hover:border-white/[0.11] hover:text-white"
                 >
                   + Add
                 </button>
@@ -352,9 +352,9 @@ export function BrandColorLab({
           </div>
         </section>
 
-        <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+        <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold text-[#f4f4f4]">Vision Simulation</h3>
+            <h3 className="text-xs font-semibold text-[#f5f5f7]">Vision Simulation</h3>
             <div className="flex flex-wrap gap-1">
               {CVD_MODES.map((m) => (
                 <button
@@ -363,8 +363,8 @@ export function BrandColorLab({
                   onClick={() => setCvdMode(m.id)}
                   className={`rounded border px-2 py-1 text-[10px] ${
                     cvdMode === m.id
-                      ? "border-[#525252] bg-[#202020] text-[#f4f4f4]"
-                      : "border-[#1d1d1d] bg-[#070707] text-[#8a8a8a] hover:text-[#f4f4f4]"
+                      ? "border-white/[0.16] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7]"
+                      : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-[#f5f5f7]"
                   }`}
                 >
                   {m.label}
@@ -372,20 +372,20 @@ export function BrandColorLab({
               ))}
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-[#7a7a7a]">
+          <p className="mt-2 text-[11px] text-[#71717a]">
             Linearized sRGB CVD check across your active palette tokens.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {palette.slice(0, 8).map((token, idx) => {
               const simulated = simulateColorBlindness(token.hex, cvdMode);
               return (
-                <div key={`${idx}-${token.name}`} className="rounded border border-[#1d1d1d] bg-[#070707] p-1.5">
+                <div key={`${idx}-${token.name}`} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-1.5">
                   <div className="flex h-10 overflow-hidden rounded-sm border border-white/10">
                     <div className="flex-1" style={{ backgroundColor: normalizeHex(token.hex) }} title="Original" />
                     <div className="flex-1" style={{ backgroundColor: simulated }} title={cvdMode} />
                   </div>
-                  <div className="mt-1 truncate text-[10px] text-[#d4d4d4]">{token.name}</div>
-                  <div className="font-mono text-[9px] text-[#7a7a7a]">{simulated}</div>
+                  <div className="mt-1 truncate text-[10px] text-[#f5f5f7]">{token.name}</div>
+                  <div className="font-mono text-[9px] text-[#71717a]">{simulated}</div>
                 </div>
               );
             })}
@@ -394,19 +394,19 @@ export function BrandColorLab({
       </div>
 
       {/* Full WCAG 2.1 contrast matrix */}
-      <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+      <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs font-semibold text-[#f4f4f4]">WCAG 2.1 Contrast Matrix</h3>
-            <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+            <h3 className="text-xs font-semibold text-[#f5f5f7]">WCAG 2.1 Contrast Matrix</h3>
+            <p className="mt-0.5 text-[11px] text-[#71717a]">
               Rows are backgrounds; columns are foreground text. AA ≥ 4.5:1 · AAA ≥ 7.0:1 · Large ≥ 3.0:1.
             </p>
           </div>
-          <div className="flex items-center gap-2 font-mono text-[10px] text-[#a3a3a3]">
-            <span className="rounded border border-[#242424] bg-[#070707] px-2 py-1">
+          <div className="flex items-center gap-2 font-mono text-[10px] text-[#a1a1aa]">
+            <span className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1">
               AA {matrix.passingAaPairs}/{matrix.totalDistinctPairs}
             </span>
-            <span className="rounded border border-[#242424] bg-[#070707] px-2 py-1">
+            <span className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1">
               AAA {matrix.passingAaaPairs}/{matrix.totalDistinctPairs}
             </span>
           </div>
@@ -416,9 +416,9 @@ export function BrandColorLab({
           <table className="w-full min-w-[520px] border-separate border-spacing-1 text-[10px]">
             <thead>
               <tr>
-                <th className="w-28 px-2 py-1 text-left font-mono text-[9px] uppercase text-[#6e6e6e]">BG \ FG</th>
+                <th className="w-28 px-2 py-1 text-left font-mono text-[9px] uppercase text-[#71717a]">BG \ FG</th>
                 {palette.map((col, idx) => (
-                  <th key={`h-${idx}`} className="px-2 py-1 text-center font-medium text-[#d4d4d4]">
+                  <th key={`h-${idx}`} className="px-2 py-1 text-center font-medium text-[#f5f5f7]">
                     <div className="inline-flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-sm border border-white/20" style={{ backgroundColor: normalizeHex(col.hex) }} />
                       <span className="max-w-[80px] truncate">{col.name}</span>
@@ -430,7 +430,7 @@ export function BrandColorLab({
             <tbody>
               {matrix.rows.map((row, rIdx) => (
                 <tr key={`r-${rIdx}`}>
-                  <th className="px-2 py-1 text-left font-medium text-[#d4d4d4]">
+                  <th className="px-2 py-1 text-left font-medium text-[#f5f5f7]">
                     <div className="inline-flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-sm border border-white/20" style={{ backgroundColor: row[0]?.bgHex }} />
                       <span className="max-w-[88px] truncate">{row[0]?.bgName}</span>
@@ -441,7 +441,7 @@ export function BrandColorLab({
                       return (
                         <td
                           key={`c-${rIdx}-${cIdx}`}
-                          className="rounded border border-[#1a1a1a] bg-[#070707] px-2 py-2 text-center font-mono text-[9px] text-[#404040]"
+                          className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-2 text-center font-mono text-[9px] text-[#71717a]"
                         >
                           —
                         </td>
@@ -450,7 +450,7 @@ export function BrandColorLab({
                     return (
                       <td
                         key={`c-${rIdx}-${cIdx}`}
-                        className="rounded border border-[#242424] px-2 py-1.5 text-center"
+                        className="rounded border border-white/[0.08] px-2 py-1.5 text-center"
                         style={{ backgroundColor: cell.bgHex, color: cell.fgHex }}
                         title={`${cell.fgName} on ${cell.bgName}: ${cell.ratio.toFixed(2)}:1 (${cell.grade})`}
                       >

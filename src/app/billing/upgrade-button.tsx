@@ -49,10 +49,10 @@ export function UpgradeButton({
         onClick={() => void startCheckout()}
         className={`h-8 w-full rounded-md text-[12px] font-medium transition-colors ${
           isCurrent
-            ? "border border-[#2e2e2e] bg-[#161616] text-[#8a8a8a]"
+            ? "border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#a1a1aa]"
             : !disabled
-              ? "bg-[#c91522] text-white hover:bg-[#ed1c2b] cursor-pointer"
-              : "border border-[#2a2a2a] bg-[#141414] text-[#6e6e6e] disabled:opacity-65"
+              ? "bg-[#d11a2a] text-white hover:bg-[#d11a2a] cursor-pointer"
+              : "border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#71717a] disabled:opacity-65"
         }`}
       >
         {isCurrent
@@ -67,7 +67,7 @@ export function UpgradeButton({
                   ? `Upgrade to ${planName}`
                   : "Billing setup incomplete"}
       </button>
-      {error && <p className="text-[11px] text-[#f2a2a4]">{error}</p>}
+      {error && <p className="text-[11px] text-[#ff453a]">{error}</p>}
     </div>
   );
 }

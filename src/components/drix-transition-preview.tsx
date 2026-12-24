@@ -54,7 +54,7 @@ function SceneFallback({
         {/* Studio subject silhouette */}
         <div className="absolute bottom-0 left-[26%] h-[54%] w-[26%] rounded-t-full bg-black/55 blur-[0.5px]" />
         <div className="absolute bottom-[50%] left-[32%] h-[24%] w-[14%] rounded-full bg-black/60" />
-        <span className="absolute left-1.5 top-1.5 rounded-[2px] bg-black/75 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#fbbf24]">
+        <span className="absolute left-1.5 top-1.5 rounded-[2px] bg-black/75 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[#ffd60a]">
           {label ? `A · ${label}` : "CLIP A"}
         </span>
       </div>
@@ -81,7 +81,7 @@ function SceneFallback({
       <div className="absolute bottom-0 left-[32%] h-[58%] w-[18%] bg-black/70" />
       <div className="absolute bottom-0 left-[54%] h-[44%] w-[20%] bg-black/60" />
       <div className="absolute bottom-0 left-[78%] h-[30%] w-[14%] bg-black/65" />
-      <span className="absolute right-1.5 top-1.5 rounded-[2px] bg-[#c91522]/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white">
+      <span className="absolute right-1.5 top-1.5 rounded-[2px] bg-[#d11a2a]/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white">
         {label ? `B · ${label}` : "CLIP B"}
       </span>
     </div>
@@ -108,8 +108,8 @@ function LayerMedia({
           <span
             className={`absolute top-1.5 rounded-[2px] px-1.5 py-0.5 text-[9px] font-bold tracking-wider ${
               scene === "A"
-                ? "left-1.5 bg-black/80 text-[#fbbf24]"
-                : "right-1.5 bg-[#c91522]/90 text-white"
+                ? "left-1.5 bg-black/80 text-[#ffd60a]"
+                : "right-1.5 bg-[#d11a2a]/90 text-white"
             }`}
           >
             {scene === "A" ? `A · ${label || "Outgoing"}` : `B · ${label || "Incoming"}`}
@@ -184,7 +184,7 @@ export function TransitionLivePreview({
   return (
     <div
       className={`relative overflow-hidden bg-black select-none ${
-        compact ? "aspect-video w-full rounded-[2px]" : "aspect-video w-full rounded-[3px] border border-[#262626]"
+        compact ? "aspect-video w-full rounded-[2px]" : "aspect-video w-full rounded-[3px] border border-white/[0.08]"
       } ${className}`}
     >
       {/* For split doors (Curtain Split / Split Open), Incoming Clip B sits behind while Clip A parts open as twin doors! */}
@@ -309,7 +309,7 @@ export function TransitionLivePreview({
       {/* Bottom Progress Bar & Optional Interactive Play/Pause */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-black/70">
         <div
-          className="h-full bg-[#ed1c2b]"
+          className="h-full bg-[#d11a2a]"
           style={{ width: `${Math.round(phase * 100)}%` }}
         />
       </div>
@@ -322,12 +322,12 @@ export function TransitionLivePreview({
               e.stopPropagation();
               setPaused(p => !p);
             }}
-            className="inline-flex h-5 items-center gap-1 rounded-[2px] border border-white/15 bg-black/80 px-1.5 text-[9.5px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+            className="inline-flex h-5 items-center gap-1 rounded-[2px] border border-white/15 bg-black/80 px-1.5 text-[9.5px] font-medium text-white hover:border-[#ff3746]/45 cursor-pointer"
           >
             {paused ? <Play className="h-2.5 w-2.5 fill-current" /> : <Pause className="h-2.5 w-2.5" />}
             <span>{paused ? "Play" : "Live"}</span>
           </button>
-          <span className="rounded-[2px] bg-black/80 px-1.5 py-0.5 tabular-nums text-[9.5px] font-semibold text-[#e5e5e5]">
+          <span className="rounded-[2px] bg-black/80 px-1.5 py-0.5 tabular-nums text-[9.5px] font-semibold text-[#f5f5f7]">
             A → B · {Math.round(phase * 100)}%
           </span>
         </div>

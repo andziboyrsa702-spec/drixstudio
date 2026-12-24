@@ -209,13 +209,13 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
   return (
     <div className="space-y-3">
       {/* Upload & Parameters */}
-      <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+      <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f4f4f4]">
+            <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f5f5f7]">
               <ShieldCheck className="h-4 w-4" /> Consistency Review
             </h3>
-            <p className="mt-0.5 text-[11px] text-[#7a7a7a]">
+            <p className="mt-0.5 text-[11px] text-[#71717a]">
               Upload any poster, ad, social graphic, slide or thumbnail to verify colour accuracy, contrast, resolution, framing and voice alignment.
             </p>
           </div>
@@ -223,7 +223,7 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
             <select
               value={creativeType}
               onChange={(e) => setCreativeType(e.target.value as CreativeType)}
-              className="h-8 rounded border border-[#242424] bg-[#070707] px-2 text-[11px] text-[#f4f4f4] outline-none [color-scheme:dark]"
+              className="h-8 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-[#f5f5f7] outline-none [color-scheme:dark]"
             >
               <option value="poster">Type: Poster</option>
               <option value="thumbnail">Type: Video Thumbnail</option>
@@ -236,7 +236,7 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
               type="button"
               disabled={analyzing}
               onClick={() => fileRef.current?.click()}
-              className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-3 text-[11px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3 text-[11px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" /> {analyzing ? "Reviewing brand consistency…" : "Upload & Review"}
             </button>
@@ -254,18 +254,18 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
           </div>
         </div>
 
-        <label className="mt-3 block text-[10px] text-[#8a8a8a]">
+        <label className="mt-3 block text-[10px] text-[#a1a1aa]">
           Optional headline / caption copy from the creative (checked against tone, keywords &amp; avoid list)
           <textarea
             value={copyText}
             onChange={(e) => setCopyText(e.target.value)}
             placeholder="Paste headline or ad copy to evaluate voice compliance…"
-            className="mt-1 min-h-14 w-full rounded border border-[#242424] bg-[#070707] p-2 text-[11px] text-[#f4f4f4] outline-none focus:border-[#525252]"
+            className="mt-1 min-h-14 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[11px] text-[#f5f5f7] outline-none focus:border-white/[0.16]"
           />
         </label>
 
         {error && (
-          <div role="alert" className="mt-2 rounded border border-[#4a1c20] bg-[#1a0b0c] px-3 py-2 text-[11px] text-[#ff9aa2]">
+          <div role="alert" className="mt-2 rounded border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11px] text-[#ff453a]">
             {error}
           </div>
         )}
@@ -274,11 +274,11 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
       {/* Active Audit Workspace */}
       {activeAudit && (
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <section className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
+          <section className="space-y-3 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-semibold text-[#f4f4f4]">{activeAudit.creative_name || fileName}</div>
-                <div className="font-mono text-[10px] text-[#7a7a7a]">
+                <div className="text-xs font-semibold text-[#f5f5f7]">{activeAudit.creative_name || fileName}</div>
+                <div className="font-mono text-[10px] text-[#71717a]">
                   {imageDims.w > 0 ? `${imageDims.w}×${imageDims.h} px · ` : ""}
                   {activeAudit.provider_meta?.usedVision ? "Visual & Metric Review" : "Measured Colour & Rule Review"}
                 </div>
@@ -288,7 +288,7 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
                   <button
                     type="button"
                     onClick={() => setShowBoxes((v) => !v)}
-                    className="rounded border border-[#2d2d2d] bg-[#070707] px-2 py-1 font-mono text-[10px] text-[#d4d4d4] cursor-pointer"
+                    className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1 font-mono text-[10px] text-[#f5f5f7] cursor-pointer"
                   >
                     {showBoxes ? "Hide Overlays" : "Show Overlays"}
                   </button>
@@ -296,14 +296,14 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
                 <button
                   type="button"
                   onClick={downloadReport}
-                  className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 py-1 text-[10px] text-[#f4f4f4] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 py-1 text-[10px] text-[#f5f5f7] cursor-pointer"
                 >
                   <Download className="h-3 w-3" /> Report JSON
                 </button>
                 <button
                   type="button"
                   onClick={openFixInDesigner}
-                  className="inline-flex items-center gap-1 rounded border border-[#2d2d2d] bg-[#070707] px-2.5 py-1 text-[10px] text-[#d4d4d4] hover:border-[#525252] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-1 text-[10px] text-[#f5f5f7] hover:border-white/[0.16] cursor-pointer"
                 >
                   <ExternalLink className="h-3 w-3" /> Open Fix in Designer
                 </button>
@@ -311,7 +311,7 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
             </div>
 
             {previewUrl && (
-              <div className="relative flex justify-center overflow-hidden rounded border border-[#1d1d1d] bg-[#050506] p-3">
+              <div className="relative flex justify-center overflow-hidden rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
                 <div className="relative inline-block max-h-[420px]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={previewUrl} alt={activeAudit.creative_name} className="max-h-[400px] w-auto object-contain" />
@@ -327,10 +327,10 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
                           height: `${(f.bbox?.h ?? 0.1) * 100}%`
                         }}
                         className={`pointer-events-none absolute border-2 ${
-                          f.severity === "critical" ? "border-[#ed1c2b] bg-[#ed1c2b]/10" : f.severity === "warning" ? "border-white/75 bg-white/10" : "border-white/40"
+                          f.severity === "critical" ? "border-[#ff3746]/45 bg-[#d11a2a]/10" : f.severity === "warning" ? "border-white/75 bg-white/10" : "border-white/40"
                         }`}
                       >
-                        <span className="absolute -top-4 left-0 whitespace-nowrap bg-[#09090b] px-1 font-mono text-[8px] uppercase text-white">
+                        <span className="absolute -top-4 left-0 whitespace-nowrap bg-[rgba(8,8,12,0.68)] px-1 font-mono text-[8px] uppercase text-white">
                           {f.pillar}
                         </span>
                       </div>
@@ -342,19 +342,19 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
             {/* Color ΔE Snap Comparison */}
             {(activeAudit.measured_metrics?.colorMatches?.length ?? 0) > 0 && (
               <div>
-                <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-[#7a7a7a]">
+                <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-[#71717a]">
                   Sampled Colour Accuracy (CIE76 ΔE vs Approved Tokens)
                 </div>
                 <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
                   {activeAudit.measured_metrics!.colorMatches!.map((m, idx) => (
-                    <div key={`${m.inputHex}-${idx}`} className="flex items-center gap-2 rounded border border-[#1d1d1d] bg-[#070707] p-2">
+                    <div key={`${m.inputHex}-${idx}`} className="flex items-center gap-2 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
                       <div className="flex h-8 w-12 shrink-0 overflow-hidden rounded-sm border border-white/15">
                         <div className="flex-1" style={{ backgroundColor: m.inputHex }} title="Sampled" />
                         <div className="flex-1" style={{ backgroundColor: m.nearestHex }} title={`Nearest: ${m.nearestName}`} />
                       </div>
                       <div className="min-w-0 flex-1 font-mono text-[9px]">
-                        <div className="truncate text-[#f4f4f4]">{m.inputHex} → {m.nearestHex}</div>
-                        <div className="text-[#7a7a7a]">ΔE {m.deltaE} · {m.severity}</div>
+                        <div className="truncate text-[#f5f5f7]">{m.inputHex} → {m.nearestHex}</div>
+                        <div className="text-[#71717a]">ΔE {m.deltaE} · {m.severity}</div>
                       </div>
                     </div>
                   ))}
@@ -364,30 +364,30 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
           </section>
 
           {/* Score & Findings Inspector */}
-          <aside className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-            <div className="flex items-center justify-between border-b border-[#1d1d1d] pb-3">
+          <aside className="space-y-3 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <div>
-                <div className="font-mono text-[9px] uppercase tracking-widest text-[#6e6e6e]">Compliance Score</div>
-                <div className="mt-0.5 text-3xl font-bold text-[#f4f4f4]">
-                  {activeAudit.overall_score}<span className="text-sm font-normal text-[#6e6e6e]">/100</span>
+                <div className="font-mono text-[9px] uppercase tracking-widest text-[#71717a]">Compliance Score</div>
+                <div className="mt-0.5 text-3xl font-bold text-[#f5f5f7]">
+                  {activeAudit.overall_score}<span className="text-sm font-normal text-[#71717a]">/100</span>
                 </div>
               </div>
-              <span className={`rounded border px-2 py-1 font-mono text-[10px] uppercase ${activeAudit.overall_score >= 80 ? "border-white/25 text-[#f4f4f4]" : "border-[#4a1c20] bg-[#1a0b0c] text-[#ed1c2b]"}`}>
+              <span className={`rounded border px-2 py-1 font-mono text-[10px] uppercase ${activeAudit.overall_score >= 80 ? "border-white/25 text-[#f5f5f7]" : "border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] text-[#ff453a]"}`}>
                 {activeAudit.overall_score >= 85 ? "On Brand" : activeAudit.overall_score >= 65 ? "Needs Review" : "Off Brand"}
               </span>
             </div>
 
             <div className="grid grid-cols-5 gap-1 font-mono text-[9px]">
               {Object.entries(activeAudit.pillar_scores).map(([k, v]) => (
-                <div key={k} className="rounded border border-[#1d1d1d] bg-[#070707] p-1.5 text-center">
-                  <div className="uppercase text-[#6e6e6e]">{k}</div>
-                  <div className="mt-0.5 text-xs font-semibold text-[#f4f4f4]">{v}</div>
+                <div key={k} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-1.5 text-center">
+                  <div className="uppercase text-[#71717a]">{k}</div>
+                  <div className="mt-0.5 text-xs font-semibold text-[#f5f5f7]">{v}</div>
                 </div>
               ))}
             </div>
 
             {activeAudit.provider_meta?.note && (
-              <p className="rounded border border-[#1d1d1d] bg-[#070707] p-2 text-[10px] leading-snug text-[#8a8a8a]">
+              <p className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2 text-[10px] leading-snug text-[#a1a1aa]">
                 {activeAudit.provider_meta.note}
               </p>
             )}
@@ -396,16 +396,16 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
               {activeAudit.findings.map((f) => {
                 const Icon = f.severity === "pass" ? CheckCircle2 : f.severity === "critical" ? ShieldAlert : AlertTriangle;
                 return (
-                  <div key={f.id} className="rounded border border-[#1d1d1d] bg-[#070707] p-2.5 text-[10.5px]">
+                  <div key={f.id} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[10.5px]">
                     <div className="flex items-start gap-2">
-                      <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${f.severity === "critical" ? "text-[#ed1c2b]" : f.severity === "pass" ? "text-[#f4f4f4]" : "text-[#a3a3a3]"}`} />
+                      <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${f.severity === "critical" ? "text-[#ff453a]" : f.severity === "pass" ? "text-[#f5f5f7]" : "text-[#a1a1aa]"}`} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[#f4f4f4]">{f.title}</span>
-                          <span className="font-mono text-[8.5px] uppercase text-[#6e6e6e]">{f.source}</span>
+                          <span className="font-semibold text-[#f5f5f7]">{f.title}</span>
+                          <span className="font-mono text-[8.5px] uppercase text-[#71717a]">{f.source}</span>
                         </div>
-                        <p className="mt-0.5 text-[10px] text-[#8a8a8a]">{f.detail}</p>
-                        <p className="mt-1 text-[10px] text-[#d4d4d4]">Fix: {f.suggestion}</p>
+                        <p className="mt-0.5 text-[10px] text-[#a1a1aa]">{f.detail}</p>
+                        <p className="mt-1 text-[10px] text-[#f5f5f7]">Fix: {f.suggestion}</p>
                       </div>
                     </div>
                   </div>
@@ -418,8 +418,8 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
 
       {/* Audit History */}
       {history.length > 0 && (
-        <section className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3.5">
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#f4f4f4]">
+        <section className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3.5">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#f5f5f7]">
             <History className="h-3.5 w-3.5" /> Recent Audits
           </div>
           <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -428,13 +428,13 @@ export function BrandGuardianPanel({ kit, onStatus }: Props) {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveAudit(item)}
-                className="flex items-center justify-between rounded border border-[#1d1d1d] bg-[#070707] px-2.5 py-2 text-left hover:border-[#404040] cursor-pointer"
+                className="flex items-center justify-between rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-2 text-left hover:border-white/[0.11] cursor-pointer"
               >
                 <div className="min-w-0 pr-2">
-                  <div className="truncate text-[11px] font-medium text-[#f4f4f4]">{item.creative_name}</div>
-                  <div className="font-mono text-[9px] uppercase text-[#6e6e6e]">{item.creative_type}</div>
+                  <div className="truncate text-[11px] font-medium text-[#f5f5f7]">{item.creative_name}</div>
+                  <div className="font-mono text-[9px] uppercase text-[#71717a]">{item.creative_type}</div>
                 </div>
-                <span className="font-mono text-xs font-bold text-[#f4f4f4]">{item.overall_score}</span>
+                <span className="font-mono text-xs font-bold text-[#f5f5f7]">{item.overall_score}</span>
               </button>
             ))}
           </div>

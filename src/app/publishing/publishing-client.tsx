@@ -221,7 +221,7 @@ export function PublishingClient({
               Master Exports ({exportsList.length})
             </div>
             {exportsList.length > 0 ? (
-              <div className="divide-y divide-[#1a1a1a]">
+              <div className="divide-y divide-white/[0.08]">
                 {exportsList.map((exp) => {
                   const active = selectedExport?.id === exp.id;
                   return (

@@ -179,18 +179,18 @@ export function SonicField3D({ tracks, analyser, isPlaying }: Props) {
   }, [sourceSpectrum, analyser, isPlaying]);
 
   return (
-    <section className="mt-4 overflow-hidden rounded-xl border border-[#28435d] bg-[#08111d] shadow-[0_16px_60px_rgba(0,0,0,.35)]">
-      <div className="flex items-center justify-between gap-3 border-b border-[#28435d] px-4 py-3">
+    <section className="mt-4 overflow-hidden rounded-xl border border-white/[0.14] bg-white/[0.05] shadow-[0_16px_60px_rgba(0,0,0,.35)]">
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.14] px-4 py-3">
         <div>
-          <h3 className="text-[12px] font-semibold tracking-[.18em] text-[#d9efff]">DRIX SONIC FIELD · 3D</h3>
-          <p className="mt-1 text-[9px] text-[#8daac5]">Measured source spectrum at rest · live master spectrum during playback</p>
+          <h3 className="text-[12px] font-semibold tracking-[.18em] text-[#f5f5f7]">DRIX SONIC FIELD · 3D</h3>
+          <p className="mt-1 text-[9px] text-[#f5f5f7]">Measured source spectrum at rest · live master spectrum during playback</p>
         </div>
-        <span className="rounded-full border border-[#39708f] px-2 py-1 text-[8px] tracking-wider text-[#9edcff]">
+        <span className="rounded-full border border-white/[0.14] px-2 py-1 text-[8px] tracking-wider text-[#f5f5f7]">
           {isPlaying && analyser ? "LIVE ANALYSER" : "SOURCE ANALYSIS"}
         </span>
       </div>
       <canvas ref={canvasRef} className="block h-[230px] w-full sm:h-[300px]" aria-label="Three-dimensional frequency spectrum from the selected source or live master output" />
-      <div className="flex flex-wrap justify-between gap-2 border-t border-[#28435d] px-4 py-2 text-[8px] text-[#6f8ca9]">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-white/[0.14] px-4 py-2 text-[8px] text-[#a1a1aa]">
         <span>{selected?.name || "No track selected"}</span>
         <span>Logarithmic frequency · measured amplitude · perspective projection</span>
       </div>

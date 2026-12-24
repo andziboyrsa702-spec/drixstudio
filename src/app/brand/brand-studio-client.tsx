@@ -848,7 +848,7 @@ export function BrandStudioClient({
           </div>
 
           <div className="mt-3 border-t border-white/[0.09] pt-3">
-            <div className="font-mono text-[9px] uppercase tracking-wider text-[#525252]">Connected Studios</div>
+            <div className="font-mono text-[9px] uppercase tracking-wider text-[#71717a]">Connected Studios</div>
             <div className="mt-2 space-y-1">
               <Link href="/templates/graphics" className="block text-[11px] text-[#a1a1aa] hover:text-[#f5f5f7]">
                 Graphics Studio ↗
@@ -872,7 +872,7 @@ export function BrandStudioClient({
         <main className="min-w-0 space-y-3">
           {!active ? (
             <div className="rounded-lg border border-dashed border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-14 text-center">
-              <Layers3 className="mx-auto h-8 w-8 text-[#525252]" />
+              <Layers3 className="mx-auto h-8 w-8 text-[#71717a]" />
               <h2 className="mt-3 text-base font-semibold text-[#f5f5f7]">Build your first brand identity</h2>
               <p className="mx-auto mt-1.5 max-w-md text-xs text-[#71717a]">
                 Cloud-saved brand kits with WCAG contrast matrices, tonal scales, logo readiness audits, typography scales, version diffs and multi-format token exports.
@@ -1401,7 +1401,7 @@ export function BrandStudioClient({
                           onChange={(e) =>
                             patchIdentity({ typography: { ...i.typography, baseSizePx: Number(e.target.value) } })
                           }
-                          className="mt-2 w-full accent-[#ed1c2b]"
+                          className="mt-2 w-full accent-[#d11a2a]"
                         />
                       </label>
                       <button
@@ -1423,7 +1423,7 @@ export function BrandStudioClient({
                       <div className="font-mono text-[10px] uppercase tracking-wider text-[#71717a]">
                         Live Responsive Type Ladder
                       </div>
-                      <div className="mt-3 divide-y divide-[#1d1d1d]">
+                      <div className="mt-3 divide-y divide-white/[0.08]">
                         {typeScale.map((step) => {
                           const fontStack =
                             step.role === "caption" || step.role === "micro"
@@ -1632,7 +1632,7 @@ export function BrandStudioClient({
                         max="100"
                         value={i.watermarkOpacity}
                         onChange={(e) => patchIdentity({ watermarkOpacity: Number(e.target.value) })}
-                        className="mt-2.5 w-full accent-[#ed1c2b]"
+                        className="mt-2.5 w-full accent-[#d11a2a]"
                       />
                     </label>
                     <label className="text-[10px] text-[#a1a1aa]">
@@ -1643,7 +1643,7 @@ export function BrandStudioClient({
                         max="160"
                         value={i.watermarkScale ?? 100}
                         onChange={(e) => patchIdentity({ watermarkScale: Number(e.target.value) })}
-                        className="mt-2.5 w-full accent-[#ed1c2b]"
+                        className="mt-2.5 w-full accent-[#d11a2a]"
                       />
                     </label>
                   </div>
@@ -1920,7 +1920,7 @@ export function BrandStudioClient({
                                           )}
                                           {d.before || "—"}
                                         </span>
-                                        <span className="text-[#525252]">→</span>
+                                        <span className="text-[#71717a]">→</span>
                                         <span className="inline-flex items-center gap-1 font-mono text-[#f5f5f7]">
                                           {d.isColor && /^#[0-9a-f]{6}$/i.test(d.after) && (
                                             <span className="h-2.5 w-2.5 rounded-sm border border-white/20" style={{ backgroundColor: d.after }} />
@@ -1963,7 +1963,7 @@ export function BrandStudioClient({
           {/* Footer Status Line */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3.5 py-2">
             <span className="text-[11px] text-[#a1a1aa]">{statusMessage}</span>
-            <span className="font-mono text-[9px] text-[#525252]">
+            <span className="font-mono text-[9px] text-[#71717a]">
               Ctrl+S to save · Cloud persistence · Private storage
             </span>
           </div>

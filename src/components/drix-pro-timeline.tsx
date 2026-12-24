@@ -1174,22 +1174,22 @@ export function DrixProTimeline({
           openContextMenu(e, { kind: "empty", timeSec: Number(t.toFixed(2)), x: e.clientX, y: e.clientY });
         }}
         style={{ height: `${rowHeight}px`, opacity: visible ? 1 : 0.32 }}
-        className={`relative border-b border-[#171717] transition-colors ${
+        className={`relative border-b border-white/[0.08] transition-colors ${
           hoverTrackDrop === trackId || isExternalTarget
-            ? "bg-[#ed1c2b]/12 ring-1 ring-inset ring-[#ed1c2b]/60"
+            ? "bg-[#d11a2a]/12 ring-1 ring-inset ring-[#ff3746]/45"
             : isV1
-              ? "bg-[#060606]"
-              : "bg-[#040404]"
+              ? "bg-[rgba(8,8,12,0.68)]"
+              : "bg-[rgba(8,8,12,0.68)]"
         }`}
         aria-label={`Video track ${trackId}`}
       >
         {/* Live External Drop Insertion Line */}
         {isExternalTarget && externalDropHover && (
           <div
-            className="pointer-events-none absolute inset-y-0 z-40 w-[2px] bg-[#ed1c2b]"
+            className="pointer-events-none absolute inset-y-0 z-40 w-[2px] bg-[#d11a2a]"
             style={{ left: `${(externalDropHover.timeSec / displaySpan) * 100}%` }}
           >
-            <span className="absolute left-1 top-1 rounded-[2px] bg-[#ed1c2b] px-1.5 py-0.5 text-[9px] font-semibold text-white whitespace-nowrap">
+            <span className="absolute left-1 top-1 rounded-[2px] bg-[#d11a2a] px-1.5 py-0.5 text-[9px] font-semibold text-white whitespace-nowrap">
               Drop on {trackId} @ {formatTimecode(externalDropHover.timeSec, fps)}
             </span>
           </div>
@@ -1340,9 +1340,9 @@ export function DrixProTimeline({
                   clip.disabled ? "opacity-40 saturate-0" : ""
                 } ${
                   isSwapTarget
-                    ? "border-2 border-dashed ring-2 ring-[#ed1c2b]/60"
+                    ? "border-2 border-dashed ring-2 ring-[#ff3746]/45"
                     : isPrimarySel
-                      ? "ring-1 ring-[#ed1c2b]/70 shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
+                      ? "ring-1 ring-[#ff3746]/45 shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
                       : isSel
                         ? "ring-1 ring-white/45"
                         : "hover:brightness-110"
@@ -1350,8 +1350,8 @@ export function DrixProTimeline({
               >
                 {/* Swap Drop Indicator Overlay */}
                 {isSwapTarget && (
-                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#ed1c2b]/35">
-                    <span className="inline-flex items-center gap-1 rounded-[2px] bg-[#ed1c2b] px-2 py-0.5 text-[9.5px] font-semibold text-white shadow">
+                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#d11a2a]/35">
+                    <span className="inline-flex items-center gap-1 rounded-[2px] bg-[#d11a2a] px-2 py-0.5 text-[9.5px] font-semibold text-white shadow">
                       <ArrowLeftRight className="h-3 w-3" /> Release to Swap
                     </span>
                   </div>
@@ -1374,7 +1374,7 @@ export function DrixProTimeline({
                   }}
                   className={`relative z-10 flex shrink-0 items-center justify-between gap-1 px-1.5 ${
                     isV1 ? "h-[19px]" : "h-full"
-                  } text-[#efefef]`}
+                  } text-[#f5f5f7]`}
                 >
                   <div className="flex min-w-0 items-center gap-1">
                     <span
@@ -1383,7 +1383,7 @@ export function DrixProTimeline({
                     />
                     <span className="truncate text-[10px] font-medium">{clip.name}</span>
                     {clip.disabled && (
-                      <span className="shrink-0 rounded-[2px] bg-[#2a2a2a] px-1 text-[8px] font-semibold text-[#aaaaaa]">
+                      <span className="shrink-0 rounded-[2px] bg-white/[0.06] px-1 text-[8px] font-semibold text-[#a1a1aa]">
                         OFF
                       </span>
                     )}
@@ -1398,19 +1398,19 @@ export function DrixProTimeline({
                       title="Click to change clip playback speed"
                       className={`shrink-0 rounded-[2px] px-1 tabular-nums text-[8.5px] font-semibold cursor-pointer ${
                         clip.speed !== 1
-                          ? "bg-[#ed1c2b]/25 text-[#ff858d] hover:bg-[#ed1c2b] hover:text-white"
-                          : "hidden bg-white/10 text-[#bdbdbd] hover:bg-white/20 hover:text-white group-hover:inline-block"
+                          ? "bg-[#d11a2a]/25 text-[#ff453a] hover:bg-[#d11a2a] hover:text-white"
+                          : "hidden bg-white/10 text-[#a1a1aa] hover:bg-white/20 hover:text-white group-hover:inline-block"
                       }`}
                     >
                       {clip.speed}×
                     </button>
                     {clip.reversed && (
-                      <span className="shrink-0 rounded-[2px] bg-[#ed1c2b] px-1 text-[8px] font-bold text-white">
+                      <span className="shrink-0 rounded-[2px] bg-[#d11a2a] px-1 text-[8px] font-bold text-white">
                         REV
                       </span>
                     )}
                     {clip.audio.muted && (
-                      <VolumeX className="h-2.5 w-2.5 shrink-0 text-[#888888]" />
+                      <VolumeX className="h-2.5 w-2.5 shrink-0 text-[#a1a1aa]" />
                     )}
                   </div>
 
@@ -1425,7 +1425,7 @@ export function DrixProTimeline({
                           setTransitionPopover({ clipId: clip.id, category: "All" });
                         }}
                         title={`Transition: ${trDef.label} (${clip.transitionDuration.toFixed(1)}s)`}
-                        className="rounded-[2px] bg-[#d97706] px-1 text-[8.5px] font-bold text-black hover:bg-[#f59e0b] cursor-pointer"
+                        className="rounded-[2px] bg-[#ffd60a] px-1 text-[8.5px] font-bold text-black hover:bg-[#ffd60a] cursor-pointer"
                       >
                         {trDef.short}
                       </button>
@@ -1438,7 +1438,7 @@ export function DrixProTimeline({
                         onDeleteClip(clip.id);
                       }}
                       title="Delete clip"
-                      className="flex h-4 w-4 items-center justify-center rounded-[2px] text-[#999999] opacity-0 transition-opacity hover:bg-[#ed1c2b] hover:text-white group-hover:opacity-100 cursor-pointer"
+                      className="flex h-4 w-4 items-center justify-center rounded-[2px] text-[#a1a1aa] opacity-0 transition-opacity hover:bg-[#d11a2a] hover:text-white group-hover:opacity-100 cursor-pointer"
                     >
                       <X className="h-2.5 w-2.5" />
                     </button>
@@ -1463,7 +1463,7 @@ export function DrixProTimeline({
                         />
                       ))
                     ) : (
-                      <div className="flex h-full w-full items-center justify-between bg-[#0c0c0c] px-2 tabular-nums text-[9.5px] text-[#666666]">
+                      <div className="flex h-full w-full items-center justify-between bg-[rgba(8,8,12,0.68)] px-2 tabular-nums text-[9.5px] text-[#71717a]">
                         <span>{formatDuration(len)}</span>
                         <span className="hidden sm:inline">Right-click for tools</span>
                       </div>
@@ -1487,7 +1487,7 @@ export function DrixProTimeline({
                           }}
                           title={`Keyframe @ ${kfPt.time.toFixed(2)}s (${Math.round(kfPt.scale)}%) — Click to seek, right-click to delete`}
                           style={{ left: `${kfLeft}%` }}
-                          className="absolute bottom-1 z-25 -translate-x-1/2 text-[10px] leading-none text-[#facc15] hover:scale-125 cursor-pointer"
+                          className="absolute bottom-1 z-25 -translate-x-1/2 text-[10px] leading-none text-[#ffd60a] hover:scale-125 cursor-pointer"
                         >
                           ◆
                         </button>
@@ -1513,7 +1513,7 @@ export function DrixProTimeline({
                     }}
                     title={`Video Opacity: ${clip.transform?.opacity ?? 100}% — Drag vertically to adjust`}
                     style={{ top: `${Math.max(12, Math.min(88, 100 - (clip.transform?.opacity ?? 100)))}%` }}
-                    className="absolute inset-x-2 z-20 h-[3px] -translate-y-1/2 cursor-ns-resize bg-white/45 opacity-0 transition-opacity hover:bg-[#ed1c2b] group-hover:opacity-100"
+                    className="absolute inset-x-2 z-20 h-[3px] -translate-y-1/2 cursor-ns-resize bg-white/45 opacity-0 transition-opacity hover:bg-[#d11a2a] group-hover:opacity-100"
                   />
                 )}
 
@@ -1555,7 +1555,7 @@ export function DrixProTimeline({
                             ? "Roll Edit shared cut"
                             : "Drag to trim clip In point"
                       }
-                      className="absolute inset-y-0 left-0 z-25 flex w-2 cursor-ew-resize items-center justify-center bg-transparent hover:bg-[#ed1c2b]/85"
+                      className="absolute inset-y-0 left-0 z-25 flex w-2 cursor-ew-resize items-center justify-center bg-transparent hover:bg-[#d11a2a]/85"
                     >
                       <div className="h-5 w-[2px] rounded-full bg-white/25 group-hover:bg-white/80" />
                     </div>
@@ -1598,7 +1598,7 @@ export function DrixProTimeline({
                               ? "Roll Edit shared cut"
                               : "Drag to trim clip Out point"
                       }
-                      className="absolute inset-y-0 right-0 z-25 flex w-2 cursor-ew-resize items-center justify-center bg-transparent hover:bg-[#ed1c2b]/85"
+                      className="absolute inset-y-0 right-0 z-25 flex w-2 cursor-ew-resize items-center justify-center bg-transparent hover:bg-[#d11a2a]/85"
                     >
                       <div className="h-5 w-[2px] rounded-full bg-white/25 group-hover:bg-white/80" />
                     </div>
@@ -1628,8 +1628,8 @@ export function DrixProTimeline({
                   style={{ left: `${leftPct}%` }}
                   className={`absolute top-1/2 z-30 flex h-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[2px] border text-[8.5px] font-bold shadow transition-all cursor-pointer ${
                     trDef
-                      ? "border-[#f59e0b] bg-[#d97706] px-1 text-black hover:bg-[#f59e0b]"
-                      : "w-5 border-[#2c2c2c] bg-[#0e0e0e]/95 text-[#a3a3a3] hover:border-[#ed1c2b] hover:bg-[#c91522] hover:text-white"
+                      ? "border-[#ffd60a]/40 bg-[#ffd60a] px-1 text-black hover:bg-[#ffd60a]"
+                      : "w-5 border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-[#ff3746]/45 hover:bg-[#d11a2a] hover:text-white"
                   }`}
                 >
                   {trDef ? trDef.short : <Plus className="h-3 w-3" />}
@@ -1659,10 +1659,10 @@ export function DrixProTimeline({
               width: `${Math.max(4, ((activeOverlay.endTime - activeOverlay.startTime) / displaySpan) * 100)}%`,
               height: `${Math.max(20, rowHeight - 6)}px`
             }}
-            className="group absolute top-[3px] z-15 flex cursor-grab items-center justify-between gap-1 overflow-hidden rounded-[3px] border border-[#c91522]/75 bg-[#250b0e] px-2 text-[10px] font-medium text-[#f5d0d4] active:cursor-grabbing"
+            className="group absolute top-[3px] z-15 flex cursor-grab items-center justify-between gap-1 overflow-hidden rounded-[3px] border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] px-2 text-[10px] font-medium text-[#ff453a] active:cursor-grabbing"
           >
             <span className="flex min-w-0 items-center gap-1">
-              <ImageIcon className="h-3 w-3 shrink-0 text-[#ed1c2b]" />
+              <ImageIcon className="h-3 w-3 shrink-0 text-[#ff453a]" />
               <span className="truncate">{activeOverlay.name}</span>
             </span>
             <button
@@ -1673,7 +1673,7 @@ export function DrixProTimeline({
                 onDeleteOverlay();
               }}
               title="Delete logo overlay"
-              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] text-[#d4a3a8] opacity-0 hover:bg-[#ed1c2b] hover:text-white group-hover:opacity-100 cursor-pointer"
+              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] text-[#ff453a] opacity-0 hover:bg-[#d11a2a] hover:text-white group-hover:opacity-100 cursor-pointer"
             >
               <X className="h-2.5 w-2.5" />
             </button>
@@ -1681,7 +1681,7 @@ export function DrixProTimeline({
         )}
 
         {isV1 && trackClips.length === 0 && (
-          <div className="flex h-full items-center px-3 text-[10.5px] text-[#5c5c5c]">
+          <div className="flex h-full items-center px-3 text-[10.5px] text-[#71717a]">
             Drop video files directly here or double-click from Media Bin · Drag any clip onto another to swap · Right-click anywhere for tools
           </div>
         )}
@@ -1709,10 +1709,10 @@ export function DrixProTimeline({
           openContextMenu(e, { kind: "empty", timeSec: Number(t.toFixed(2)), x: e.clientX, y: e.clientY });
         }}
         style={{ height: `${rowHeight}px` }}
-        className={`relative border-b border-[#171717] transition-colors ${
+        className={`relative border-b border-white/[0.08] transition-colors ${
           hoverTrackDrop === lane || isExternalTarget
-            ? "bg-[#22c55e]/15 ring-1 ring-inset ring-[#22c55e]/60"
-            : "bg-[#050806]"
+            ? "bg-[#30d158]/15 ring-1 ring-inset ring-[#30d158]/35"
+            : "bg-[rgba(8,8,12,0.68)]"
         }`}
       >
         {laneTracks.map(track => {
@@ -1746,8 +1746,8 @@ export function DrixProTimeline({
               }}
               className={`group absolute top-[3px] flex cursor-grab items-center justify-between gap-1.5 overflow-hidden rounded-[3px] border px-2 text-[10px] select-none active:cursor-grabbing ${
                 isSel
-                  ? "border-white bg-[#135c3e] text-white ring-1 ring-[#34d399]"
-                  : "border-[#1d6e4c] bg-[#0b3323] text-[#c3f5df] hover:border-[#34d399]"
+                  ? "border-white bg-[rgba(48,209,88,0.14)] text-white ring-1 ring-[#30d158]/35"
+                  : "border-[#30d158]/35 bg-[rgba(48,209,88,0.14)] text-[#30d158] hover:border-[#30d158]/35"
               } ${track.muted || laneMuted || silencedByOtherSolo ? "opacity-35" : ""}`}
             >
               {/* Fade-In / Fade-Out Curve Overlays */}
@@ -1780,7 +1780,7 @@ export function DrixProTimeline({
                 }}
                 title={`Audio Gain ${Math.round(track.volume * 100)}% — Drag vertically to adjust`}
                 style={{ top: `${gainTopPct}%` }}
-                className="absolute inset-x-2 z-20 h-[2px] -translate-y-1/2 cursor-ns-resize bg-[#86efac]/75 hover:h-[3px] hover:bg-white"
+                className="absolute inset-x-2 z-20 h-[2px] -translate-y-1/2 cursor-ns-resize bg-[#30d158]/75 hover:h-[3px] hover:bg-white"
               />
 
               {/* Fade-In Corner Handle */}
@@ -1800,7 +1800,7 @@ export function DrixProTimeline({
                 }}
                 title={`Audio Fade In (${(track.fadeIn ?? 0).toFixed(1)}s) — Drag horizontally`}
                 style={{ left: `${fadeInPct}%` }}
-                className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-br-[3px] bg-white/70 opacity-0 hover:bg-[#34d399] group-hover:opacity-100"
+                className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-br-[3px] bg-white/70 opacity-0 hover:bg-[#30d158] group-hover:opacity-100"
               />
               {/* Fade-Out Corner Handle */}
               <div
@@ -1819,15 +1819,15 @@ export function DrixProTimeline({
                 }}
                 title={`Audio Fade Out (${(track.fadeOut ?? 0).toFixed(1)}s) — Drag horizontally`}
                 style={{ right: `${fadeOutPct}%` }}
-                className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-bl-[3px] bg-white/70 opacity-0 hover:bg-[#34d399] group-hover:opacity-100"
+                className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-bl-[3px] bg-white/70 opacity-0 hover:bg-[#30d158] group-hover:opacity-100"
               />
 
               <span className="relative z-10 truncate font-medium">{track.name}</span>
               <div className="relative z-10 flex shrink-0 items-center gap-1">
                 {track.duckOnSpeech && (
-                  <span className="rounded bg-black/45 px-1 text-[8px] font-semibold text-[#86efac]">DUCK</span>
+                  <span className="rounded bg-black/45 px-1 text-[8px] font-semibold text-[#30d158]">DUCK</span>
                 )}
-                <span className="tabular-nums text-[9px] text-[#9ee8c8]">{Math.round(track.volume * 100)}%</span>
+                <span className="tabular-nums text-[9px] text-[#30d158]">{Math.round(track.volume * 100)}%</span>
                 <button
                   type="button"
                   data-clip-action="true"
@@ -1836,7 +1836,7 @@ export function DrixProTimeline({
                     onDeleteAudioTrack(track.id);
                   }}
                   title="Delete audio clip"
-                  className="flex h-4 w-4 items-center justify-center rounded-[2px] text-[#9ee8c8] opacity-0 hover:bg-[#ed1c2b] hover:text-white group-hover:opacity-100 cursor-pointer"
+                  className="flex h-4 w-4 items-center justify-center rounded-[2px] text-[#30d158] opacity-0 hover:bg-[#d11a2a] hover:text-white group-hover:opacity-100 cursor-pointer"
                 >
                   <X className="h-2.5 w-2.5" />
                 </button>
@@ -1856,7 +1856,7 @@ export function DrixProTimeline({
                   };
                 }}
                 title="Drag to trim audio duration"
-                className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-[#34d399]/75"
+                className="absolute inset-y-0 right-0 z-20 w-2 cursor-ew-resize hover:bg-[#30d158]/75"
               />
             </div>
           );
@@ -1881,7 +1881,7 @@ export function DrixProTimeline({
       {/* Far-Left Vertical DRIX Pro NLE Tool Palette (9 Real Tools) */}
       <div
         aria-label="Timeline editing tools"
-        className="flex w-[34px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border border-[#1a1a1a] bg-[#070707] py-1 select-none"
+        className="flex w-[34px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1 select-none"
       >
         {TOOL_BUTTONS.map(tool => {
           const Icon = tool.icon;
@@ -1894,8 +1894,8 @@ export function DrixProTimeline({
               title={tool.desc}
               className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] cursor-pointer ${
                 isActive
-                  ? "bg-[#c91522] text-white"
-                  : "text-[#8a8a8a] hover:bg-[#191919] hover:text-white"
+                  ? "bg-[#d11a2a] text-white"
+                  : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -1908,9 +1908,9 @@ export function DrixProTimeline({
       </div>
 
       {/* Center Pure-Black Multi-Track Workstation Container */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden border border-[#1a1a1a] bg-[#070707]">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden border border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
         {/* Top Precision Timeline Toolbar */}
-        <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-[#1a1a1a] bg-[#0b0b0b] px-2">
+        <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2">
           {/* Left Action Cluster */}
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
             <button
@@ -1918,7 +1918,7 @@ export function DrixProTimeline({
               onClick={onUndo}
               disabled={!canUndo}
               title="Undo (Ctrl+Z)"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a3a3a3] hover:bg-[#1c1c1c] hover:text-white disabled:opacity-25 cursor-pointer"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-25 cursor-pointer"
             >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
@@ -1927,19 +1927,19 @@ export function DrixProTimeline({
               onClick={onRedo}
               disabled={!canRedo}
               title="Redo (Ctrl+Shift+Z)"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a3a3a3] hover:bg-[#1c1c1c] hover:text-white disabled:opacity-25 cursor-pointer"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-25 cursor-pointer"
             >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
 
-            <div className="h-4 w-px shrink-0 bg-[#222222]" />
+            <div className="h-4 w-px shrink-0 bg-[rgba(18,18,24,0.58)]" />
 
             <button
               type="button"
               onClick={onSplitAtPlayhead}
               disabled={!selected}
               title="Split Selected Clip at Playhead"
-              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-[#242424] bg-[#121212] px-2 text-[10.5px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b] hover:text-white disabled:opacity-30 cursor-pointer"
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[10.5px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <Scissors className="h-3 w-3" />
               <span>Cut</span>
@@ -1950,7 +1950,7 @@ export function DrixProTimeline({
               onClick={onSplitAllTracks}
               disabled={!clips.length}
               title="Split All Tracks at Playhead (Ctrl+K)"
-              className="hidden h-6 shrink-0 items-center gap-1 rounded-[2px] border border-[#242424] bg-[#121212] px-1.5 text-[10px] font-medium text-[#c4c4c4] hover:border-[#ed1c2b] hover:text-white disabled:opacity-30 xl:inline-flex cursor-pointer"
+              className="hidden h-6 shrink-0 items-center gap-1 rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] font-medium text-[#a1a1aa] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-30 xl:inline-flex cursor-pointer"
             >
               <span>Cut All</span>
             </button>
@@ -1960,7 +1960,7 @@ export function DrixProTimeline({
               onClick={onRippleTrimStart}
               disabled={!selected}
               title="Ripple Trim Clip Start to Playhead (Q)"
-              className="hidden h-6 shrink-0 items-center rounded-[2px] border border-[#242424] bg-[#121212] px-1.5 text-[10px] font-medium text-[#c4c4c4] hover:border-[#ed1c2b] hover:text-white disabled:opacity-30 md:inline-flex cursor-pointer"
+              className="hidden h-6 shrink-0 items-center rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] font-medium text-[#a1a1aa] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-30 md:inline-flex cursor-pointer"
             >
               Trim In
             </button>
@@ -1969,7 +1969,7 @@ export function DrixProTimeline({
               onClick={onRippleTrimEnd}
               disabled={!selected}
               title="Ripple Trim Clip End to Playhead (W)"
-              className="hidden h-6 shrink-0 items-center rounded-[2px] border border-[#242424] bg-[#121212] px-1.5 text-[10px] font-medium text-[#c4c4c4] hover:border-[#ed1c2b] hover:text-white disabled:opacity-30 md:inline-flex cursor-pointer"
+              className="hidden h-6 shrink-0 items-center rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10px] font-medium text-[#a1a1aa] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-30 md:inline-flex cursor-pointer"
             >
               Trim Out
             </button>
@@ -1986,8 +1986,8 @@ export function DrixProTimeline({
               title="Add or Edit Transition on Selected Clip (31 DRIX Transitions)"
               className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border px-2 text-[10.5px] font-medium disabled:opacity-30 cursor-pointer ${
                 selected && selected.transitionIn !== "none"
-                  ? "border-[#d97706] bg-[#2a1d0a] text-[#fbbf24]"
-                  : "border-[#242424] bg-[#121212] text-[#e5e5e5] hover:border-[#ed1c2b] hover:text-white"
+                  ? "border-[#ffd60a]/40 bg-[rgba(255,214,10,0.14)] text-[#ffd60a]"
+                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white"
               }`}
             >
               <Layers className="h-3 w-3" />
@@ -1999,7 +1999,7 @@ export function DrixProTimeline({
               disabled={!selected}
               onClick={() => selected && onReorderClipDirection(selected.id, -1)}
               title="Swap Selected Clip Left"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[#242424] bg-[#121212] text-[#c4c4c4] hover:border-[#ed1c2b] hover:text-white disabled:opacity-30 cursor-pointer"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
@@ -2008,7 +2008,7 @@ export function DrixProTimeline({
               disabled={!selected}
               onClick={() => selected && onReorderClipDirection(selected.id, 1)}
               title="Swap Selected Clip Right"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[#242424] bg-[#121212] text-[#c4c4c4] hover:border-[#ed1c2b] hover:text-white disabled:opacity-30 cursor-pointer"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -2018,7 +2018,7 @@ export function DrixProTimeline({
               disabled={!selected}
               onClick={() => selected && onDuplicateClip(selected.id)}
               title="Duplicate Selected Clip"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a3a3a3] hover:bg-[#1c1c1c] hover:text-white disabled:opacity-30 cursor-pointer"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5" />
             </button>
@@ -2028,7 +2028,7 @@ export function DrixProTimeline({
               disabled={!selected}
               onClick={onStampKeyframe}
               title="Stamp / Remove Keyframe at Playhead"
-              className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a3a3a3] hover:bg-[#1c1c1c] hover:text-[#facc15] disabled:opacity-30 sm:flex cursor-pointer"
+              className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#ffd60a] disabled:opacity-30 sm:flex cursor-pointer"
             >
               <Diamond className="h-3.5 w-3.5" />
             </button>
@@ -2038,7 +2038,7 @@ export function DrixProTimeline({
               disabled={!selected}
               onClick={onInsertFreezeFrame}
               title="Insert 2s Freeze Frame at Playhead"
-              className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a3a3a3] hover:bg-[#1c1c1c] hover:text-white disabled:opacity-30 lg:flex cursor-pointer"
+              className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-30 lg:flex cursor-pointer"
             >
               <Camera className="h-3.5 w-3.5" />
             </button>
@@ -2053,7 +2053,7 @@ export function DrixProTimeline({
                 else if (selectedCaptionId) onDeleteCaption(selectedCaptionId);
               }}
               title="Delete Selected Item(s) & Close Gap (Shift+Del)"
-              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-[#45171d] bg-[#220a0d] px-2 text-[10.5px] font-medium text-[#f5b4ba] hover:border-[#ed1c2b] hover:bg-[#c91522] hover:text-white disabled:opacity-30 cursor-pointer"
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] px-2 text-[10.5px] font-medium text-[#ff453a] hover:border-[#ff3746]/45 hover:bg-[#d11a2a] hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <Trash2 className="h-3 w-3" />
               <span className="hidden sm:inline">
@@ -2070,7 +2070,7 @@ export function DrixProTimeline({
                   setBatchMenuOpen(v => !v);
                 }}
                 title="Sequence batch operations & quick inserts"
-                className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-[#242424] bg-[#121212] px-2 text-[10px] font-medium text-[#cfcfcf] hover:border-[#3d3d3d] hover:text-white cursor-pointer"
+                className="inline-flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[10px] font-medium text-[#f5f5f7] hover:border-white/[0.11] hover:text-white cursor-pointer"
               >
                 <span>Sequence</span>
                 <ChevronDown className="h-3 w-3" />
@@ -2078,33 +2078,33 @@ export function DrixProTimeline({
               {batchMenuOpen && (
                 <div
                   onPointerDown={e => e.stopPropagation()}
-                  className="absolute left-0 top-7 z-50 w-52 rounded-[3px] border border-[#2a2a2a] bg-[#0b0b0b] py-1 text-[11px] text-[#e2e2e2] shadow-2xl"
+                  className="absolute left-0 top-7 z-50 w-52 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1 text-[11px] text-[#f5f5f7] shadow-2xl"
                 >
                   <button
                     type="button"
                     onClick={() => { onCloseAllGaps(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Close All V1 Gaps</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { onEqualizeDurations(1.5); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Fast Montage Cuts (1.5s)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { onEqualizeDurations(2.5); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Balanced Cuts (2.5s)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { onReverseClipOrder(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Reverse Clip Order</span>
                   </button>
@@ -2112,44 +2112,44 @@ export function DrixProTimeline({
                     type="button"
                     disabled={detectedBeats.length === 0}
                     onClick={() => { onAlignToBeats(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] disabled:opacity-35 cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-35 cursor-pointer"
                   >
                     <span>Align Cuts to Beats</span>
-                    <span className="tabular-nums text-[9.5px] text-[#f59e0b]">{detectedBeats.length}</span>
+                    <span className="tabular-nums text-[9.5px] text-[#ffd60a]">{detectedBeats.length}</span>
                   </button>
-                  <div className="my-1 h-px bg-[#1e1e1e]" />
+                  <div className="my-1 h-px bg-[rgba(18,18,24,0.58)]" />
                   <button
                     type="button"
                     onClick={() => { onInsertMatteAt(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Insert Black Title Slate</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { onAddTextAt(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Add Title Graphic (G1)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { onAddCaptionAt(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Add Caption Cue (C1)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { onOpenVoiceoverModal(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Record Voiceover (A2)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { onOpenAudioGenModal(); setBatchMenuOpen(false); }}
-                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1b1b1b] cursor-pointer"
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
                     <span>Generate Studio Audio Bed</span>
                   </button>
@@ -2165,7 +2165,7 @@ export function DrixProTimeline({
               onClick={onToggleSnap}
               title={snapEnabled ? "Magnetic Snap: ON (S)" : "Magnetic Snap: OFF (S)"}
               className={`flex h-6 w-6 items-center justify-center rounded-[2px] cursor-pointer ${
-                snapEnabled ? "bg-[#240b0e] text-[#ed1c2b]" : "text-[#7a7a7a] hover:text-white"
+                snapEnabled ? "bg-[rgba(209,26,42,0.16)] text-[#ff453a]" : "text-[#71717a] hover:text-white"
               }`}
             >
               <Magnet className="h-3.5 w-3.5" />
@@ -2176,8 +2176,8 @@ export function DrixProTimeline({
               title={magneticMode ? "Magnetic Auto-Ripple ON (V1 stays tightly packed)" : "Free Placement Mode (clips stay anywhere)"}
               className={`hidden h-6 items-center gap-1 rounded-[2px] border px-1.5 text-[10px] font-medium sm:inline-flex cursor-pointer ${
                 magneticMode
-                  ? "border-[#ed1c2b]/65 bg-[#240b0e] text-white"
-                  : "border-[#242424] bg-[#101010] text-[#8a8a8a] hover:text-white"
+                  ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
               }`}
             >
               <span>{magneticMode ? "Magnetic" : "Free"}</span>
@@ -2187,7 +2187,7 @@ export function DrixProTimeline({
               onClick={onToggleLinkedSelection}
               title={linkedSelection ? "Linked Video+Audio Selection: ON" : "Linked Selection: OFF"}
               className={`hidden h-6 w-6 items-center justify-center rounded-[2px] md:flex cursor-pointer ${
-                linkedSelection ? "bg-[#1a1a1a] text-white" : "text-[#6e6e6e] hover:text-white"
+                linkedSelection ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#71717a] hover:text-white"
               }`}
             >
               <Link2 className="h-3.5 w-3.5" />
@@ -2197,7 +2197,7 @@ export function DrixProTimeline({
               onClick={onToggleLoop}
               title={loopEnabled ? "Loop Playback / Work Area: ON" : "Loop Playback: OFF"}
               className={`hidden h-6 w-6 items-center justify-center rounded-[2px] md:flex cursor-pointer ${
-                loopEnabled ? "bg-[#240b0e] text-[#ed1c2b]" : "text-[#7a7a7a] hover:text-white"
+                loopEnabled ? "bg-[rgba(209,26,42,0.16)] text-[#ff453a]" : "text-[#71717a] hover:text-white"
               }`}
             >
               <Repeat className="h-3.5 w-3.5" />
@@ -2207,15 +2207,15 @@ export function DrixProTimeline({
               onClick={() => onAddMarkerAt()}
               disabled={!clips.length}
               title="Add Timeline Marker (M)"
-              className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#a3a3a3] hover:bg-[#1c1c1c] hover:text-[#22c55e] disabled:opacity-30 cursor-pointer"
+              className="flex h-6 w-6 items-center justify-center rounded-[2px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#30d158] disabled:opacity-30 cursor-pointer"
             >
               <Bookmark className="h-3.5 w-3.5" />
             </button>
 
-            <div className="mx-0.5 h-4 w-px bg-[#222222]" />
+            <div className="mx-0.5 h-4 w-px bg-[rgba(18,18,24,0.58)]" />
 
             {/* Track Height Density Switcher (S / M / L) */}
-            <div className="hidden items-center rounded-[2px] border border-[#222222] bg-[#080808] p-0.5 lg:flex">
+            <div className="hidden items-center rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5 lg:flex">
               {(
                 [
                   ["compact", "S"],
@@ -2229,7 +2229,7 @@ export function DrixProTimeline({
                   onClick={() => setTrackDensity(d)}
                   title={`Track height: ${d}`}
                   className={`h-4 w-5 rounded-[1px] text-[9px] font-semibold cursor-pointer ${
-                    trackDensity === d ? "bg-[#222222] text-white" : "text-[#6e6e6e] hover:text-white"
+                    trackDensity === d ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#71717a] hover:text-white"
                   }`}
                 >
                   {lbl}
@@ -2237,14 +2237,14 @@ export function DrixProTimeline({
               ))}
             </div>
 
-            <div className="mx-0.5 hidden h-4 w-px bg-[#222222] lg:block" />
+            <div className="mx-0.5 hidden h-4 w-px bg-[rgba(18,18,24,0.58)] lg:block" />
 
             {/* Zoom 0.25x .. 16x */}
             <button
               type="button"
               onClick={() => onSetZoom(Math.max(0.25, Number((timelineZoom * 0.75).toFixed(2))))}
               aria-label="Zoom out timeline"
-              className="flex h-6 w-5 items-center justify-center text-[#999999] hover:text-white cursor-pointer"
+              className="flex h-6 w-5 items-center justify-center text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
@@ -2256,13 +2256,13 @@ export function DrixProTimeline({
               step={0.25}
               value={timelineZoom}
               onChange={e => onSetZoom(Number(e.target.value))}
-              className="hidden w-16 accent-[#ed1c2b] md:block"
+              className="hidden w-16 accent-[#d11a2a] md:block"
             />
             <button
               type="button"
               onClick={() => onSetZoom(Math.min(16, Number((timelineZoom * 1.35).toFixed(2))))}
               aria-label="Zoom in timeline"
-              className="flex h-6 w-5 items-center justify-center text-[#999999] hover:text-white cursor-pointer"
+              className="flex h-6 w-5 items-center justify-center text-[#a1a1aa] hover:text-white cursor-pointer"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
@@ -2270,7 +2270,7 @@ export function DrixProTimeline({
               type="button"
               onClick={() => onSetZoom(1)}
               title="Zoom to Fit (\\)"
-              className="rounded-[2px] border border-[#242424] bg-[#101010] px-1.5 py-0.5 tabular-nums text-[9.5px] font-medium text-[#d0d0d0] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+              className="rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 tabular-nums text-[9.5px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white cursor-pointer"
             >
               {timelineZoom === 1 ? "Fit" : `${timelineZoom.toFixed(1)}×`}
             </button>
@@ -2282,7 +2282,7 @@ export function DrixProTimeline({
               step={10}
               value={timelineHeight}
               onChange={e => onSetHeight(Number(e.target.value))}
-              className="hidden w-12 accent-[#ed1c2b] 2xl:block"
+              className="hidden w-12 accent-[#d11a2a] 2xl:block"
               title="Adjust timeline height (or drag top splitter)"
             />
           </div>
@@ -2299,12 +2299,12 @@ export function DrixProTimeline({
               onSetZoom(Math.max(0.25, Math.min(16, Number((timelineZoom * factor).toFixed(2)))));
             }
           }}
-          className="flex min-h-0 flex-1 overflow-x-auto overflow-y-auto bg-[#050505]"
+          className="flex min-h-0 flex-1 overflow-x-auto overflow-y-auto bg-[rgba(8,8,12,0.68)]"
         >
           {/* Sticky Left Track Headers Column (h-max + self-start + shrink-0 rows keep headers 1:1 pixel-locked to lanes!) */}
-          <div className="sticky left-0 z-30 flex h-max w-[156px] shrink-0 self-start flex-col border-r border-[#1a1a1a] bg-[#080808]">
+          <div className="sticky left-0 z-30 flex h-max w-[156px] shrink-0 self-start flex-col border-r border-white/[0.08] bg-[rgba(8,8,12,0.68)]">
             {/* SMPTE Timecode + Work Range Quick Controls */}
-            <div className="sticky top-0 z-35 flex h-9 shrink-0 items-center justify-between border-b border-[#1a1a1a] bg-[#0d0d0d] px-2">
+            <div className="sticky top-0 z-35 flex h-9 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2">
               <span className="font-mono text-[11px] font-semibold tracking-wide text-white">
                 {formatTimecode(sequenceTime, fps)}
               </span>
@@ -2318,7 +2318,7 @@ export function DrixProTimeline({
                     })
                   }
                   title="Mark Work Area In (I)"
-                  className="rounded-[2px] px-1 text-[9.5px] font-semibold text-[#8a8a8a] hover:bg-[#1f1f1f] hover:text-white cursor-pointer"
+                  className="rounded-[2px] px-1 text-[9.5px] font-semibold text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
                 >
                   I
                 </button>
@@ -2331,7 +2331,7 @@ export function DrixProTimeline({
                     })
                   }
                   title="Mark Work Area Out (O)"
-                  className="rounded-[2px] px-1 text-[9.5px] font-semibold text-[#8a8a8a] hover:bg-[#1f1f1f] hover:text-white cursor-pointer"
+                  className="rounded-[2px] px-1 text-[9.5px] font-semibold text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
                 >
                   O
                 </button>
@@ -2340,7 +2340,7 @@ export function DrixProTimeline({
                     type="button"
                     onClick={() => onSetWorkRange(null)}
                     title="Clear Work Area Range"
-                    className="rounded-[2px] px-0.5 text-[#ed1c2b] hover:bg-[#240b0e] cursor-pointer"
+                    className="rounded-[2px] px-0.5 text-[#ff453a] hover:bg-[rgba(209,26,42,0.16)] cursor-pointer"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -2351,18 +2351,18 @@ export function DrixProTimeline({
             {/* G1 Titles & Graphics Header */}
             <div
               style={{ height: `${laneH.g1}px` }}
-              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="rounded-[2px] bg-[#2a121b] px-1 text-[9px] font-bold text-[#fb7185]">G1</span>
-                <span className="text-[#999999]">Titles</span>
+                <span className="rounded-[2px] bg-[rgba(18,18,24,0.58)] px-1 text-[9px] font-bold text-[#ff453a]">G1</span>
+                <span className="text-[#a1a1aa]">Titles</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => onAddTextAt()}
                   title="Add Title Graphic at Playhead"
-                  className="text-[#787878] hover:text-[#fb7185] cursor-pointer"
+                  className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -2370,17 +2370,17 @@ export function DrixProTimeline({
                   type="button"
                   onClick={() => onToggleTrackState("g1Locked")}
                   title="Lock G1"
-                  className="text-[#787878] hover:text-white cursor-pointer"
+                  className="text-[#71717a] hover:text-white cursor-pointer"
                 >
-                  {trackState.g1Locked ? <Lock className="h-3 w-3 text-[#ed1c2b]" /> : <Unlock className="h-3 w-3" />}
+                  {trackState.g1Locked ? <Lock className="h-3 w-3 text-[#ff453a]" /> : <Unlock className="h-3 w-3" />}
                 </button>
                 <button
                   type="button"
                   onClick={() => onToggleTrackState("g1Visible")}
                   title="Toggle G1 Visibility"
-                  className="text-[#787878] hover:text-white cursor-pointer"
+                  className="text-[#71717a] hover:text-white cursor-pointer"
                 >
-                  {trackState.g1Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ed1c2b]" />}
+                  {trackState.g1Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ff453a]" />}
                 </button>
               </div>
             </div>
@@ -2388,18 +2388,18 @@ export function DrixProTimeline({
             {/* C1 Captions Header */}
             <div
               style={{ height: `${laneH.c1}px` }}
-              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="rounded-[2px] bg-[#2a1d08] px-1 text-[9px] font-bold text-[#fbbf24]">C1</span>
-                <span className="text-[#999999]">Captions</span>
+                <span className="rounded-[2px] bg-[rgba(255,214,10,0.14)] px-1 text-[9px] font-bold text-[#ffd60a]">C1</span>
+                <span className="text-[#a1a1aa]">Captions</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => onAddCaptionAt()}
                   title="Add Caption at Playhead"
-                  className="text-[#787878] hover:text-[#fbbf24] cursor-pointer"
+                  className="text-[#71717a] hover:text-[#ffd60a] cursor-pointer"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -2407,9 +2407,9 @@ export function DrixProTimeline({
                   type="button"
                   onClick={() => onToggleTrackState("ccVisible")}
                   title="Toggle Captions Visibility"
-                  className="text-[#787878] hover:text-white cursor-pointer"
+                  className="text-[#71717a] hover:text-white cursor-pointer"
                 >
-                  {trackState.ccVisible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ed1c2b]" />}
+                  {trackState.ccVisible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ff453a]" />}
                 </button>
               </div>
             </div>
@@ -2417,28 +2417,28 @@ export function DrixProTimeline({
             {/* V3 Header */}
             <div
               style={{ height: `${laneH.v3}px` }}
-              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-[#888888]">V3</span>
-                <span className="text-[9px] text-[#5c5c5c]">Overlay</span>
+                <span className="font-semibold text-[#a1a1aa]">V3</span>
+                <span className="text-[9px] text-[#71717a]">Overlay</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => onToggleTrackState("v3Locked")}
                   title="Lock V3"
-                  className="text-[#6e6e6e] hover:text-white cursor-pointer"
+                  className="text-[#71717a] hover:text-white cursor-pointer"
                 >
-                  {trackState.v3Locked ? <Lock className="h-3 w-3 text-[#ed1c2b]" /> : <Unlock className="h-3 w-3" />}
+                  {trackState.v3Locked ? <Lock className="h-3 w-3 text-[#ff453a]" /> : <Unlock className="h-3 w-3" />}
                 </button>
                 <button
                   type="button"
                   onClick={() => onToggleTrackState("v3Visible")}
                   title="Toggle V3 Visibility"
-                  className="text-[#6e6e6e] hover:text-white cursor-pointer"
+                  className="text-[#71717a] hover:text-white cursor-pointer"
                 >
-                  {trackState.v3Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ed1c2b]" />}
+                  {trackState.v3Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ff453a]" />}
                 </button>
               </div>
             </div>
@@ -2446,28 +2446,28 @@ export function DrixProTimeline({
             {/* V2 Header */}
             <div
               style={{ height: `${laneH.v2}px` }}
-              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-[#a3a3a3]">V2</span>
-                <span className="text-[9px] text-[#666666]">PIP / Logo</span>
+                <span className="font-semibold text-[#a1a1aa]">V2</span>
+                <span className="text-[9px] text-[#71717a]">PIP / Logo</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => onToggleTrackState("v2Locked")}
                   title="Lock V2"
-                  className="text-[#6e6e6e] hover:text-white cursor-pointer"
+                  className="text-[#71717a] hover:text-white cursor-pointer"
                 >
-                  {trackState.v2Locked ? <Lock className="h-3 w-3 text-[#ed1c2b]" /> : <Unlock className="h-3 w-3" />}
+                  {trackState.v2Locked ? <Lock className="h-3 w-3 text-[#ff453a]" /> : <Unlock className="h-3 w-3" />}
                 </button>
                 <button
                   type="button"
                   onClick={() => onToggleTrackState("v2Visible")}
                   title="Toggle V2 Visibility"
-                  className="text-[#6e6e6e] hover:text-white cursor-pointer"
+                  className="text-[#71717a] hover:text-white cursor-pointer"
                 >
-                  {trackState.v2Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ed1c2b]" />}
+                  {trackState.v2Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ff453a]" />}
                 </button>
               </div>
             </div>
@@ -2475,31 +2475,31 @@ export function DrixProTimeline({
             {/* V1 Main Video Header + Utility Strip */}
             <div
               style={{ height: `${laneH.v1}px` }}
-              className="flex shrink-0 flex-col justify-between border-b border-[#171717] bg-[#0e0e0e] px-2 py-1.5 text-[10px]"
+              className="flex shrink-0 flex-col justify-between border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1.5 text-[10px]"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded-[2px] bg-[#c91522] px-1.5 py-0.5 text-[9.5px] font-bold text-white">
+                  <span className="rounded-[2px] bg-[#d11a2a] px-1.5 py-0.5 text-[9.5px] font-bold text-white">
                     V1
                   </span>
-                  <span className="text-[10px] font-medium text-[#d4d4d4]">Program</span>
+                  <span className="text-[10px] font-medium text-[#f5f5f7]">Program</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => onToggleTrackState("v1Locked")}
                     title="Lock V1"
-                    className="text-[#808080] hover:text-white cursor-pointer"
+                    className="text-[#71717a] hover:text-white cursor-pointer"
                   >
-                    {trackState.v1Locked ? <Lock className="h-3 w-3 text-[#ed1c2b]" /> : <Unlock className="h-3 w-3" />}
+                    {trackState.v1Locked ? <Lock className="h-3 w-3 text-[#ff453a]" /> : <Unlock className="h-3 w-3" />}
                   </button>
                   <button
                     type="button"
                     onClick={() => onToggleTrackState("v1Visible")}
                     title="Toggle V1 Visibility"
-                    className="text-[#808080] hover:text-white cursor-pointer"
+                    className="text-[#71717a] hover:text-white cursor-pointer"
                   >
-                    {trackState.v1Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ed1c2b]" />}
+                    {trackState.v1Visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3 text-[#ff453a]" />}
                   </button>
                 </div>
               </div>
@@ -2511,8 +2511,8 @@ export function DrixProTimeline({
                     title={trackState.a1Muted ? "Unmute Clip Audio" : "Mute Clip Audio"}
                     className={`flex h-5 items-center justify-center rounded-[2px] border cursor-pointer ${
                       trackState.a1Muted
-                        ? "border-[#ed1c2b] bg-[#240b0e] text-[#ed1c2b]"
-                        : "border-[#222222] bg-[#090909] text-[#999999] hover:text-white"
+                        ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-[#ff453a]"
+                        : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                     }`}
                   >
                     {trackState.a1Muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
@@ -2522,7 +2522,7 @@ export function DrixProTimeline({
                     disabled={analyzingAudio || !selected}
                     onClick={onOpenSmartClipper}
                     title="Smart Clipper — Remove Silent Pauses"
-                    className="flex h-5 items-center justify-center rounded-[2px] border border-[#222222] bg-[#090909] text-[#999999] hover:border-[#ed1c2b] hover:text-white disabled:opacity-35 cursor-pointer"
+                    className="flex h-5 items-center justify-center rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-[#ff3746]/45 hover:text-white disabled:opacity-35 cursor-pointer"
                   >
                     <Scissors className="h-3 w-3" />
                   </button>
@@ -2532,8 +2532,8 @@ export function DrixProTimeline({
                     title="Project Cover Thumbnail"
                     className={`flex h-5 items-center justify-center rounded-[2px] border cursor-pointer ${
                       hasCover
-                        ? "border-[#22c55e]/60 bg-[#0b2418] text-[#4ade80]"
-                        : "border-[#222222] bg-[#090909] text-[#999999] hover:border-[#ed1c2b] hover:text-white"
+                        ? "border-[#30d158]/35 bg-[rgba(48,209,88,0.14)] text-[#30d158]"
+                        : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-[#ff3746]/45 hover:text-white"
                     }`}
                   >
                     <ImageIcon className="h-3 w-3" />
@@ -2545,13 +2545,13 @@ export function DrixProTimeline({
             {/* A1 Embedded Audio Header (with Solo S & Mute M) */}
             <div
               style={{ height: `${laneH.a1}px` }}
-              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="rounded-[2px] bg-[#125439] px-1.5 py-0.5 text-[9.5px] font-bold text-[#a7f3d0]">
+                <span className="rounded-[2px] bg-[rgba(48,209,88,0.14)] px-1.5 py-0.5 text-[9.5px] font-bold text-[#30d158]">
                   A1
                 </span>
-                <span className="text-[#999999]">Audio</span>
+                <span className="text-[#a1a1aa]">Audio</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
@@ -2559,7 +2559,7 @@ export function DrixProTimeline({
                   onClick={() => onToggleTrackState("a1Solo")}
                   title="Solo A1"
                   className={`flex h-4 w-4 items-center justify-center rounded-[2px] text-[9px] font-bold cursor-pointer ${
-                    trackState.a1Solo ? "bg-[#eab308] text-black" : "bg-[#141414] text-[#7a7a7a] hover:text-white"
+                    trackState.a1Solo ? "bg-[#ffd60a] text-black" : "bg-[rgba(8,8,12,0.68)] text-[#71717a] hover:text-white"
                   }`}
                 >
                   S
@@ -2569,7 +2569,7 @@ export function DrixProTimeline({
                   onClick={() => onToggleTrackState("a1Muted")}
                   title="Mute A1"
                   className={`flex h-4 w-4 items-center justify-center rounded-[2px] text-[9px] font-bold cursor-pointer ${
-                    trackState.a1Muted ? "bg-[#c91522] text-white" : "bg-[#141414] text-[#7a7a7a] hover:text-white"
+                    trackState.a1Muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(8,8,12,0.68)] text-[#71717a] hover:text-white"
                   }`}
                 >
                   M
@@ -2580,18 +2580,18 @@ export function DrixProTimeline({
             {/* A2 Music / Voiceover Header */}
             <div
               style={{ height: `${laneH.a2}px` }}
-              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-[#34d399]">A2</span>
-                <span className="text-[#808080]">VO / Music</span>
+                <span className="font-semibold text-[#30d158]">A2</span>
+                <span className="text-[#71717a]">VO / Music</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={onOpenVoiceoverModal}
                   title="Record Live Voiceover onto A2"
-                  className="text-[#7a7a7a] hover:text-[#ed1c2b] cursor-pointer"
+                  className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"
                 >
                   <Mic className="h-3 w-3" />
                 </button>
@@ -2600,7 +2600,7 @@ export function DrixProTimeline({
                   onClick={() => onToggleTrackState("a2Solo")}
                   title="Solo A2"
                   className={`flex h-4 w-4 items-center justify-center rounded-[2px] text-[9px] font-bold cursor-pointer ${
-                    trackState.a2Solo ? "bg-[#eab308] text-black" : "bg-[#141414] text-[#7a7a7a] hover:text-white"
+                    trackState.a2Solo ? "bg-[#ffd60a] text-black" : "bg-[rgba(8,8,12,0.68)] text-[#71717a] hover:text-white"
                   }`}
                 >
                   S
@@ -2610,7 +2610,7 @@ export function DrixProTimeline({
                   onClick={() => onToggleTrackState("a2Muted")}
                   title="Mute A2"
                   className={`flex h-4 w-4 items-center justify-center rounded-[2px] text-[9px] font-bold cursor-pointer ${
-                    trackState.a2Muted ? "bg-[#c91522] text-white" : "bg-[#141414] text-[#7a7a7a] hover:text-white"
+                    trackState.a2Muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(8,8,12,0.68)] text-[#71717a] hover:text-white"
                   }`}
                 >
                   M
@@ -2621,18 +2621,18 @@ export function DrixProTimeline({
             {/* A3 SFX / Bed Header */}
             <div
               style={{ height: `${laneH.a3}px` }}
-              className="flex shrink-0 items-center justify-between border-b border-[#171717] px-2 text-[10px]"
+              className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-2 text-[10px]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-[#34d399]">A3</span>
-                <span className="text-[#808080]">SFX / Bed</span>
+                <span className="font-semibold text-[#30d158]">A3</span>
+                <span className="text-[#71717a]">SFX / Bed</span>
               </div>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={onOpenAudioGenModal}
                   title="Generate Studio Audio Bed / SFX"
-                  className="text-[#7a7a7a] hover:text-[#34d399] cursor-pointer"
+                  className="text-[#71717a] hover:text-[#30d158] cursor-pointer"
                 >
                   <AudioWaveform className="h-3 w-3" />
                 </button>
@@ -2641,7 +2641,7 @@ export function DrixProTimeline({
                   onClick={() => onToggleTrackState("a3Solo")}
                   title="Solo A3"
                   className={`flex h-4 w-4 items-center justify-center rounded-[2px] text-[9px] font-bold cursor-pointer ${
-                    trackState.a3Solo ? "bg-[#eab308] text-black" : "bg-[#141414] text-[#7a7a7a] hover:text-white"
+                    trackState.a3Solo ? "bg-[#ffd60a] text-black" : "bg-[rgba(8,8,12,0.68)] text-[#71717a] hover:text-white"
                   }`}
                 >
                   S
@@ -2651,7 +2651,7 @@ export function DrixProTimeline({
                   onClick={() => onToggleTrackState("a3Muted")}
                   title="Mute A3"
                   className={`flex h-4 w-4 items-center justify-center rounded-[2px] text-[9px] font-bold cursor-pointer ${
-                    trackState.a3Muted ? "bg-[#c91522] text-white" : "bg-[#141414] text-[#7a7a7a] hover:text-white"
+                    trackState.a3Muted ? "bg-[#d11a2a] text-white" : "bg-[rgba(8,8,12,0.68)] text-[#71717a] hover:text-white"
                   }`}
                 >
                   M
@@ -2671,16 +2671,16 @@ export function DrixProTimeline({
               }
             }}
             onPointerLeave={() => setRazorHoverSec(null)}
-            className="relative h-max flex-1 self-start bg-[#050505]"
+            className="relative h-max flex-1 self-start bg-[rgba(8,8,12,0.68)]"
             style={{ minWidth: `${Math.max(100, Math.round(timelineZoom * 100))}%` }}
           >
             {/* Full-Height Broadcast Crimson Playhead Needle */}
             <div
-              className="pointer-events-none absolute top-0 bottom-0 z-40 w-[1.5px] bg-[#ed1c2b]"
+              className="pointer-events-none absolute top-0 bottom-0 z-40 w-[1.5px] bg-[#d11a2a]"
               style={{ left: `${playheadPercent}%` }}
             >
               <div
-                className="absolute -left-[5px] top-0 h-3 w-[11px] bg-[#ed1c2b]"
+                className="absolute -left-[5px] top-0 h-3 w-[11px] bg-[#d11a2a]"
                 style={{ clipPath: "polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%)" }}
               />
             </div>
@@ -2688,10 +2688,10 @@ export function DrixProTimeline({
             {/* Live Razor Blade Hover Guide Line */}
             {activeTool === "razor" && razorHoverSec !== null && (
               <div
-                className="pointer-events-none absolute top-0 bottom-0 z-45 w-[1px] border-l border-dashed border-[#ed1c2b]"
+                className="pointer-events-none absolute top-0 bottom-0 z-45 w-[1px] border-l border-dashed border-[#ff3746]/45"
                 style={{ left: `${(razorHoverSec / displaySpan) * 100}%` }}
               >
-                <span className="absolute left-1 top-1 rounded-[2px] bg-[#ed1c2b] px-1 font-mono text-[8.5px] font-semibold text-white">
+                <span className="absolute left-1 top-1 rounded-[2px] bg-[#d11a2a] px-1 font-mono text-[8.5px] font-semibold text-white">
                   Cut {formatTimecode(razorHoverSec, fps)}
                 </span>
               </div>
@@ -2700,10 +2700,10 @@ export function DrixProTimeline({
             {/* Live Magnetic Snap Guide Line */}
             {snapGuideSec !== null && (
               <div
-                className="pointer-events-none absolute top-0 bottom-0 z-45 w-[1px] border-l border-dashed border-[#facc15]"
+                className="pointer-events-none absolute top-0 bottom-0 z-45 w-[1px] border-l border-dashed border-[#ffd60a]/40"
                 style={{ left: `${(snapGuideSec / displaySpan) * 100}%` }}
               >
-                <span className="absolute left-1 top-1 rounded-[2px] bg-[#facc15] px-1 font-mono text-[8.5px] font-bold text-black">
+                <span className="absolute left-1 top-1 rounded-[2px] bg-[#ffd60a] px-1 font-mono text-[8.5px] font-bold text-black">
                   {formatTimecode(snapGuideSec, fps)}
                 </span>
               </div>
@@ -2718,7 +2718,7 @@ export function DrixProTimeline({
                   width: `${marqueeBox.width}px`,
                   height: `${marqueeBox.height}px`
                 }}
-                className="pointer-events-none absolute z-45 border border-[#ed1c2b] bg-[#ed1c2b]/15"
+                className="pointer-events-none absolute z-45 border border-[#ff3746]/45 bg-[#d11a2a]/15"
               />
             )}
 
@@ -2750,7 +2750,7 @@ export function DrixProTimeline({
                 scrubbingRulerRef.current = false;
                 if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
               }}
-              className="nle-ruler-ticks sticky top-0 z-30 flex h-9 touch-none cursor-ew-resize items-center justify-between border-b border-[#1a1a1a] bg-[#0b0b0b] px-2 pb-2 font-mono text-[9.5px] text-[#787878] select-none"
+              className="nle-ruler-ticks sticky top-0 z-30 flex h-9 touch-none cursor-ew-resize items-center justify-between border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 pb-2 font-mono text-[9.5px] text-[#71717a] select-none"
             >
               {Array.from({ length: rulerTickCount + 1 }, (_, i) => (
                 <span key={i}>{formatTimecode((displaySpan / rulerTickCount) * i, fps)}</span>
@@ -2759,7 +2759,7 @@ export function DrixProTimeline({
               {/* Active Sequence Coverage Bar */}
               {clips.length > 0 && (
                 <div
-                  className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[#22c55e]/75"
+                  className="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[#30d158]/75"
                   style={{ width: `${Math.min(100, (sequenceDuration / displaySpan) * 100)}%` }}
                 />
               )}
@@ -2770,7 +2770,7 @@ export function DrixProTimeline({
                   key={`beat-${bi}`}
                   title={`Beat @ ${beatSec.toFixed(2)}s`}
                   style={{ left: `${(beatSec / displaySpan) * 100}%` }}
-                  className="pointer-events-none absolute bottom-0 h-2 w-[1.5px] bg-[#f59e0b]/70"
+                  className="pointer-events-none absolute bottom-0 h-2 w-[1.5px] bg-[#ffd60a]/70"
                 />
               ))}
 
@@ -2782,7 +2782,7 @@ export function DrixProTimeline({
                     left: `${(workRange.start / displaySpan) * 100}%`,
                     width: `${Math.max(1.5, ((workRange.end - workRange.start) / displaySpan) * 100)}%`
                   }}
-                  className="absolute bottom-0 top-[22px] z-30 flex items-center justify-between border-x-2 border-[#ed1c2b] bg-[#ed1c2b]/25"
+                  className="absolute bottom-0 top-[22px] z-30 flex items-center justify-between border-x-2 border-[#ff3746]/45 bg-[#d11a2a]/25"
                 >
                   <div
                     data-ruler-action="true"
@@ -2797,7 +2797,7 @@ export function DrixProTimeline({
                       };
                     }}
                     title="Drag Work Area In"
-                    className="h-full w-2 -translate-x-1 cursor-ew-resize bg-[#ed1c2b]"
+                    className="h-full w-2 -translate-x-1 cursor-ew-resize bg-[#d11a2a]"
                   />
                   <div className="flex items-center gap-1 px-1">
                     <button
@@ -2808,7 +2808,7 @@ export function DrixProTimeline({
                         onExtractWorkRange(false);
                       }}
                       title="Lift Work Area (remove range leaving gap)"
-                      className="rounded-[1px] bg-black/80 px-1 font-sans text-[8px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                      className="rounded-[1px] bg-black/80 px-1 font-sans text-[8px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
                     >
                       Lift
                     </button>
@@ -2820,7 +2820,7 @@ export function DrixProTimeline({
                         onExtractWorkRange(true);
                       }}
                       title="Ripple Extract Work Area (remove range & close gap)"
-                      className="rounded-[1px] bg-black/80 px-1 font-sans text-[8px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                      className="rounded-[1px] bg-black/80 px-1 font-sans text-[8px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
                     >
                       Extract
                     </button>
@@ -2838,7 +2838,7 @@ export function DrixProTimeline({
                       };
                     }}
                     title="Drag Work Area Out"
-                    className="h-full w-2 translate-x-1 cursor-ew-resize bg-[#ed1c2b]"
+                    className="h-full w-2 translate-x-1 cursor-ew-resize bg-[#d11a2a]"
                   />
                 </div>
               )}
@@ -2847,12 +2847,12 @@ export function DrixProTimeline({
               {markers.map(m => {
                 const mColor =
                   m.color === "red"
-                    ? "text-[#ed1c2b]"
+                    ? "text-[#ff453a]"
                     : m.color === "amber"
-                      ? "text-[#f59e0b]"
+                      ? "text-[#ffd60a]"
                       : m.color === "blue"
-                        ? "text-[#e5e5e5]"
-                        : "text-[#22c55e]";
+                        ? "text-[#f5f5f7]"
+                        : "text-[#30d158]";
                 return (
                   <button
                     key={m.id}
@@ -2899,7 +2899,7 @@ export function DrixProTimeline({
                 const t = clientXToTime(e.clientX);
                 openContextMenu(e, { kind: "empty", timeSec: Number(t.toFixed(2)), x: e.clientX, y: e.clientY });
               }}
-              className="relative flex items-center border-b border-[#171717] bg-[#060506]"
+              className="relative flex items-center border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)]"
             >
               {textLayers.length > 0 ? (
                 textLayers.map(layer => {
@@ -2930,7 +2930,7 @@ export function DrixProTimeline({
                         width: `${widthPct}%`,
                         height: `${Math.max(18, laneH.g1 - 6)}px`
                       }}
-                      className="group absolute flex cursor-grab items-center justify-between gap-1 overflow-hidden rounded-[2px] border border-[#852d4e] bg-[#2a121b] px-1.5 text-[10px] font-medium text-[#ffd4e1] hover:border-[#fb7185] select-none active:cursor-grabbing"
+                      className="group absolute flex cursor-grab items-center justify-between gap-1 overflow-hidden rounded-[2px] border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] px-1.5 text-[10px] font-medium text-[#ff453a] hover:border-[#ff3746]/45 select-none active:cursor-grabbing"
                     >
                       <span className="truncate">{layer.text || "Title Graphic"}</span>
                       <button
@@ -2941,7 +2941,7 @@ export function DrixProTimeline({
                           onDeleteTextLayer(layer.id);
                         }}
                         title="Delete title graphic"
-                        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] text-[#f5b4c4] opacity-0 hover:bg-[#c91522] hover:text-white group-hover:opacity-100 cursor-pointer"
+                        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] text-[#ff453a] opacity-0 hover:bg-[#d11a2a] hover:text-white group-hover:opacity-100 cursor-pointer"
                       >
                         <X className="h-2.5 w-2.5" />
                       </button>
@@ -2985,7 +2985,7 @@ export function DrixProTimeline({
                   );
                 })
               ) : (
-                <span className="px-2.5 text-[9.5px] text-[#3d3d3d]">G1 Titles &amp; Graphics · Use Text tool (T) or + to drop titles here</span>
+                <span className="px-2.5 text-[9.5px] text-[#71717a]">G1 Titles &amp; Graphics · Use Text tool (T) or + to drop titles here</span>
               )}
             </div>
 
@@ -3003,7 +3003,7 @@ export function DrixProTimeline({
                 const t = clientXToTime(e.clientX);
                 openContextMenu(e, { kind: "empty", timeSec: Number(t.toFixed(2)), x: e.clientX, y: e.clientY });
               }}
-              className="relative flex items-center border-b border-[#171717] bg-[#060604]"
+              className="relative flex items-center border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)]"
             >
               {captions.length > 0 ? (
                 captions.map(cue => {
@@ -3041,8 +3041,8 @@ export function DrixProTimeline({
                       }}
                       className={`group absolute flex cursor-grab items-center justify-between gap-1 overflow-hidden rounded-[2px] border px-1.5 text-[10px] font-semibold select-none active:cursor-grabbing ${
                         isSel
-                          ? "border-white bg-[#f59e0b] text-black"
-                          : "border-[#b47412] bg-[#d99726] text-[#111111] hover:bg-[#e8a835]"
+                          ? "border-white bg-[#ffd60a] text-black"
+                          : "border-[#ffd60a]/40 bg-[#ffd60a] text-[#71717a] hover:bg-[#ffd60a]"
                       }`}
                     >
                       <span className="truncate">{cue.text}</span>
@@ -3054,7 +3054,7 @@ export function DrixProTimeline({
                           onDeleteCaption(cue.id);
                         }}
                         title="Delete caption"
-                        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] text-[#141414] opacity-0 hover:bg-[#c91522] hover:text-white group-hover:opacity-100 cursor-pointer"
+                        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[2px] text-[#71717a] opacity-0 hover:bg-[#d11a2a] hover:text-white group-hover:opacity-100 cursor-pointer"
                       >
                         <X className="h-2.5 w-2.5" />
                       </button>
@@ -3094,7 +3094,7 @@ export function DrixProTimeline({
                   );
                 })
               ) : (
-                <span className="px-2.5 text-[9.5px] text-[#3d3d3d]">C1 Captions · Click with Text tool (T) or right-click to add</span>
+                <span className="px-2.5 text-[9.5px] text-[#71717a]">C1 Captions · Click with Text tool (T) or right-click to add</span>
               )}
             </div>
 
@@ -3106,7 +3106,7 @@ export function DrixProTimeline({
             {/* A1 Clip Audio Waveforms + Direct Gain Rubberband + Fade-In / Fade-Out Handles */}
             <div
               style={{ height: `${laneH.a1}px` }}
-              className="relative border-b border-[#171717] bg-[#050806]"
+              className="relative border-b border-white/[0.08] bg-[rgba(8,8,12,0.68)]"
             >
               {clips.length > 0 ? (
                 clips.map(clip => {
@@ -3146,11 +3146,11 @@ export function DrixProTimeline({
                       }}
                       className={`group absolute top-[3px] flex cursor-pointer flex-col overflow-hidden rounded-[3px] border ${
                         activeSelectedSet.has(clip.id)
-                          ? "border-[#34d399] bg-[#0b3826]"
-                          : "border-[#17573d] bg-[#08291c]"
+                          ? "border-[#30d158]/35 bg-[rgba(48,209,88,0.14)]"
+                          : "border-[#30d158]/35 bg-[rgba(48,209,88,0.14)]"
                       }`}
                     >
-                      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#47f0a8]/25" />
+                      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#30d158]/25" />
 
                       {/* Fade-In / Fade-Out Curve Wedges */}
                       {fadeInPct > 0.5 && (
@@ -3179,7 +3179,7 @@ export function DrixProTimeline({
                           />
                         </svg>
                       ) : (
-                        <div className="flex h-full items-center px-2 text-[9.5px] text-[#52b88d]">
+                        <div className="flex h-full items-center px-2 text-[9.5px] text-[#30d158]">
                           {clip.matteColor ? "Silent Matte" : "Audio Stream"}
                         </div>
                       )}
@@ -3200,7 +3200,7 @@ export function DrixProTimeline({
                         }}
                         title={`Clip Volume ${Math.round(clip.audio.volume * 100)}% — Drag vertically`}
                         style={{ top: `${gainTopPct}%` }}
-                        className="absolute inset-x-1.5 z-20 h-[2px] -translate-y-1/2 cursor-ns-resize bg-[#a7f3d0]/75 hover:h-[3px] hover:bg-white"
+                        className="absolute inset-x-1.5 z-20 h-[2px] -translate-y-1/2 cursor-ns-resize bg-[#30d158]/75 hover:h-[3px] hover:bg-white"
                       />
 
                       {/* Direct A1 Fade-In / Fade-Out Corner Handles */}
@@ -3220,7 +3220,7 @@ export function DrixProTimeline({
                         }}
                         title={`Fade In ${(clip.audio.fadeIn ?? 0).toFixed(1)}s — Drag right`}
                         style={{ left: `${fadeInPct}%` }}
-                        className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-br-[3px] bg-white/75 opacity-0 hover:bg-[#34d399] group-hover:opacity-100"
+                        className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-br-[3px] bg-white/75 opacity-0 hover:bg-[#30d158] group-hover:opacity-100"
                       />
                       <div
                         data-clip-action="true"
@@ -3238,13 +3238,13 @@ export function DrixProTimeline({
                         }}
                         title={`Fade Out ${(clip.audio.fadeOut ?? 0).toFixed(1)}s — Drag left`}
                         style={{ right: `${fadeOutPct}%` }}
-                        className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-bl-[3px] bg-white/75 opacity-0 hover:bg-[#34d399] group-hover:opacity-100"
+                        className="absolute top-0 z-25 h-2.5 w-2.5 cursor-ew-resize rounded-bl-[3px] bg-white/75 opacity-0 hover:bg-[#30d158] group-hover:opacity-100"
                       />
                     </div>
                   );
                 })
               ) : (
-                <span className="px-2.5 text-[9.5px] leading-[44px] text-[#3d3d3d]">A1 Embedded Clip Audio Waveform · Drag white line for gain · Drag top corners for fade</span>
+                <span className="px-2.5 text-[9.5px] leading-[44px] text-[#71717a]">A1 Embedded Clip Audio Waveform · Drag white line for gain · Drag top corners for fade</span>
               )}
             </div>
 
@@ -3255,19 +3255,19 @@ export function DrixProTimeline({
         </div>
 
         {/* Bottom Horizontal Timeline Overview Minimap & Live Workstation Footer Strip */}
-        <div className="flex h-6 shrink-0 items-center justify-between gap-3 border-t border-[#181818] bg-[#080808] px-2 text-[10px] text-[#888888]">
+        <div className="flex h-6 shrink-0 items-center justify-between gap-3 border-t border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[10px] text-[#a1a1aa]">
           {/* Selection & Active Tool Status */}
           <div className="flex min-w-0 items-center gap-2 truncate">
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-[#161616] px-1.5 py-0.5 text-[9.5px] font-medium text-[#d4d4d4]">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 text-[9.5px] font-medium text-[#f5f5f7]">
               <span>{activeToolMeta.label}</span>
-              <span className="font-mono text-[8.5px] text-[#ed1c2b]">{activeToolMeta.keyCap}</span>
+              <span className="font-mono text-[8.5px] text-[#ff453a]">{activeToolMeta.keyCap}</span>
             </span>
             {activeSelectedSet.size > 1 ? (
               <span className="truncate font-medium text-white">
                 {activeSelectedSet.size} clips selected
               </span>
             ) : selected ? (
-              <span className="truncate text-[#bdbdbd]">
+              <span className="truncate text-[#a1a1aa]">
                 <strong className="font-medium text-white">{selected.name}</strong> · {selected.trackId} ·{" "}
                 <span className="tabular-nums">{formatDuration(getClipSequenceLength(selected))}</span> ·{" "}
                 <span className="tabular-nums">{selected.speed}×</span>
@@ -3276,7 +3276,7 @@ export function DrixProTimeline({
               <span className="truncate">{projectName} · {status}</span>
             )}
             {workRange && (
-              <span className="hidden shrink-0 rounded-[2px] bg-[#240b0e] px-1.5 py-0.5 tabular-nums text-[9px] text-[#ff858d] lg:inline">
+              <span className="hidden shrink-0 rounded-[2px] bg-[rgba(209,26,42,0.16)] px-1.5 py-0.5 tabular-nums text-[9px] text-[#ff453a] lg:inline">
                 In→Out {formatDuration(workRange.end - workRange.start)}
               </span>
             )}
@@ -3293,7 +3293,7 @@ export function DrixProTimeline({
               syncScrollMinimap();
             }}
             title="Timeline overview minimap — click to jump viewport"
-            className="relative hidden h-3 w-44 shrink-0 cursor-pointer overflow-hidden rounded-[2px] border border-[#222222] bg-[#030303] md:block"
+            className="relative hidden h-3 w-44 shrink-0 cursor-pointer overflow-hidden rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] md:block"
           >
             {clips.map(c => (
               <div
@@ -3302,12 +3302,12 @@ export function DrixProTimeline({
                   left: `${(c.startTime / displaySpan) * 100}%`,
                   width: `${Math.max(1.5, (getClipSequenceLength(c) / displaySpan) * 100)}%`
                 }}
-                className="absolute bottom-[3px] top-[3px] rounded-[1px] bg-[#444444]"
+                className="absolute bottom-[3px] top-[3px] rounded-[1px] bg-white/[0.06]"
               />
             ))}
             <div
               style={{ left: `${playheadPercent}%` }}
-              className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#ed1c2b]"
+              className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#d11a2a]"
             />
             <div
               style={{ left: `${scrollState.leftPct}%`, width: `${scrollState.widthPct}%` }}
@@ -3320,7 +3320,7 @@ export function DrixProTimeline({
       {/* Right Docked Pure-Black Calibrated Stereo Peak Meter with Live Peak Hold */}
       <div
         aria-label="Master stereo audio meter"
-        className="hidden w-11 shrink-0 flex-col border border-[#1a1a1a] bg-[#070707] px-1 py-1.5 sm:flex"
+        className="hidden w-11 shrink-0 flex-col border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1 py-1.5 sm:flex"
       >
         <div className="flex min-h-0 flex-1 items-stretch gap-1">
           <div className="flex flex-1 gap-[2px]">
@@ -3336,7 +3336,7 @@ export function DrixProTimeline({
                   : 0;
               const hold = peakHold[ch];
               return (
-                <div key={ch} className="relative h-full flex-1 overflow-hidden border border-[#1c1c1c] bg-[#000000]">
+                <div key={ch} className="relative h-full flex-1 overflow-hidden border border-white/[0.08] bg-[#000000]">
                   <div
                     className="absolute inset-x-0 bottom-0 transition-all duration-75"
                     style={{
@@ -3354,7 +3354,7 @@ export function DrixProTimeline({
               );
             })}
           </div>
-          <div className="flex flex-col justify-between py-0.5 text-right tabular-nums text-[7.5px] leading-none text-[#6e6e6e]">
+          <div className="flex flex-col justify-between py-0.5 text-right tabular-nums text-[7.5px] leading-none text-[#71717a]">
             <span>0</span>
             <span>-6</span>
             <span>-12</span>
@@ -3365,7 +3365,7 @@ export function DrixProTimeline({
             <span>dB</span>
           </div>
         </div>
-        <div className="mt-1 flex items-center justify-around border-t border-[#1a1a1a] pt-1 text-[8px] font-medium text-[#787878]">
+        <div className="mt-1 flex items-center justify-around border-t border-white/[0.08] pt-1 text-[8px] font-medium text-[#71717a]">
           <span>L</span>
           <span>R</span>
         </div>
@@ -3375,7 +3375,7 @@ export function DrixProTimeline({
       {dragHud && (
         <div
           style={{ left: `${Math.min(window.innerWidth - 190, dragHud.x + 14)}px`, top: `${Math.max(8, dragHud.y - 32)}px` }}
-          className="pointer-events-none fixed z-50 rounded-[3px] border border-[#ed1c2b]/70 bg-black/95 px-2 py-1 tabular-nums text-[10.5px] font-semibold text-white shadow-2xl"
+          className="pointer-events-none fixed z-50 rounded-[3px] border border-[#ff3746]/45 bg-black/95 px-2 py-1 tabular-nums text-[10.5px] font-semibold text-white shadow-2xl"
         >
           {dragHud.text}
         </div>
@@ -3388,14 +3388,14 @@ export function DrixProTimeline({
         return (
           <div
             onPointerDown={e => e.stopPropagation()}
-            className="fixed bottom-[230px] left-1/2 z-50 w-72 -translate-x-1/2 space-y-2 rounded-[4px] border border-[#2c2c2c] bg-[#0a0a0a] p-3 shadow-2xl"
+            className="fixed bottom-[230px] left-1/2 z-50 w-72 -translate-x-1/2 space-y-2 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 shadow-2xl"
           >
             <div className="flex items-center justify-between text-[11px] font-semibold text-white">
               <span>Edit Marker @ {formatTimecode(m.time, fps)}</span>
               <button
                 type="button"
                 onClick={() => setEditingMarkerId(null)}
-                className="text-[#808080] hover:text-white cursor-pointer"
+                className="text-[#71717a] hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -3410,7 +3410,7 @@ export function DrixProTimeline({
                   setEditingMarkerId(null);
                 }
               }}
-              className="h-7 w-full rounded-[2px] border border-[#2a2a2a] bg-[#050505] px-2 text-[11px] text-white"
+              className="h-7 w-full rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white"
               autoFocus
             />
             <div className="flex items-center justify-between">
@@ -3436,7 +3436,7 @@ export function DrixProTimeline({
                   onUpdateMarker(m.id, { label: editingMarkerDraft.trim() || m.label });
                   setEditingMarkerId(null);
                 }}
-                className="rounded-[2px] bg-[#c91522] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                className="rounded-[2px] bg-[#d11a2a] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
               >
                 Save
               </button>
@@ -3449,14 +3449,14 @@ export function DrixProTimeline({
       {speedTargetClip && (
         <div
           onPointerDown={e => e.stopPropagation()}
-          className="fixed bottom-[225px] left-1/2 z-50 w-72 -translate-x-1/2 space-y-2 rounded-[4px] border border-[#2c2c2c] bg-[#0a0a0a] p-3 shadow-2xl"
+          className="fixed bottom-[225px] left-1/2 z-50 w-72 -translate-x-1/2 space-y-2 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 shadow-2xl"
         >
-          <div className="flex items-center justify-between border-b border-[#1c1c1c] pb-1.5 text-[11px] font-semibold text-white">
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-1.5 text-[11px] font-semibold text-white">
             <span className="truncate">Speed — {speedTargetClip.name}</span>
             <button
               type="button"
               onClick={() => setSpeedPopoverClipId(null)}
-              className="text-[#808080] hover:text-white cursor-pointer"
+              className="text-[#71717a] hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -3472,8 +3472,8 @@ export function DrixProTimeline({
                 }}
                 className={`rounded-[2px] border py-1 tabular-nums text-[10.5px] font-medium cursor-pointer ${
                   Math.abs(speedTargetClip.speed - sp) < 0.02
-                    ? "border-[#ed1c2b] bg-[#240b0e] text-white"
-                    : "border-[#242424] bg-[#121212] text-[#cfcfcf] hover:border-[#404040] hover:text-white"
+                    ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                    : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-white/[0.11] hover:text-white"
                 }`}
               >
                 {sp}×
@@ -3486,7 +3486,7 @@ export function DrixProTimeline({
               onToggleClipReverse(speedTargetClip.id);
               setSpeedPopoverClipId(null);
             }}
-            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[2px] border border-[#262626] bg-[#141414] text-[10.5px] font-medium text-[#e0e0e0] hover:border-[#ed1c2b] hover:text-white cursor-pointer"
+            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[10.5px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
             {speedTargetClip.reversed ? "Restore Forward Playback" : "Reverse Clip Direction"}
@@ -3512,14 +3512,14 @@ export function DrixProTimeline({
         return (
         <div
           onPointerDown={e => e.stopPropagation()}
-          className="fixed bottom-[196px] left-1/2 z-50 w-[640px] max-w-[96vw] -translate-x-1/2 rounded-[4px] border border-[#2c2c2c] bg-[#0a0a0a] p-3 shadow-2xl"
+          className="fixed bottom-[196px] left-1/2 z-50 w-[640px] max-w-[96vw] -translate-x-1/2 rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 shadow-2xl"
         >
-          <div className="mb-2 flex items-center justify-between border-b border-[#1c1c1c] pb-2">
+          <div className="mb-2 flex items-center justify-between border-b border-white/[0.08] pb-2">
             <div className="min-w-0">
               <div className="truncate text-[12px] font-semibold text-white">
-                DRIX Transitions — <span className="text-[#ed1c2b]">{transitionTargetClip.name}</span>
+                DRIX Transitions — <span className="text-[#ff453a]">{transitionTargetClip.name}</span>
               </div>
-              <div className="text-[10px] text-[#848484]">
+              <div className="text-[10px] text-[#71717a]">
                 Hover any transition to watch how it occurs live ({DRIX_TRANSITIONS.length} real-time transitions)
               </div>
             </div>
@@ -3530,7 +3530,7 @@ export function DrixProTimeline({
                 setHoveredPopoverTransition(null);
                 setPopoverScrub(null);
               }}
-              className="rounded p-1 text-[#848484] hover:bg-[#1a1a1a] hover:text-white cursor-pointer"
+              className="rounded p-1 text-[#71717a] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -3538,11 +3538,11 @@ export function DrixProTimeline({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[235px_1fr]">
             {/* Left: Real-Life Live Animated A -> B Preview Stage */}
-            <div className="flex flex-col justify-between gap-2 rounded-[3px] border border-[#222222] bg-[#050505] p-2">
+            <div className="flex flex-col justify-between gap-2 rounded-[3px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-1 text-[10.5px]">
                   <span className="truncate font-semibold text-white">{previewMeta.label}</span>
-                  <span className="shrink-0 rounded-[2px] bg-[#1a1a1a] px-1.5 py-0.5 text-[9px] font-semibold text-[#ed1c2b]">
+                  <span className="shrink-0 rounded-[2px] bg-[rgba(18,18,24,0.58)] px-1.5 py-0.5 text-[9px] font-semibold text-[#ff453a]">
                     {previewMeta.short}
                   </span>
                 </div>
@@ -3556,9 +3556,9 @@ export function DrixProTimeline({
                   animate={popoverScrub === null}
                   controlledProgress={popoverScrub}
                 />
-                <div className="text-[9.5px] leading-snug text-[#8a8a8a]">{previewMeta.desc}</div>
+                <div className="text-[9.5px] leading-snug text-[#a1a1aa]">{previewMeta.desc}</div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[9.5px] text-[#7a7a7a]">Scrub</span>
+                  <span className="text-[9.5px] text-[#71717a]">Scrub</span>
                   <input
                     type="range"
                     min={0}
@@ -3572,7 +3572,7 @@ export function DrixProTimeline({
                     <button
                       type="button"
                       onClick={() => setPopoverScrub(null)}
-                      className="rounded-[2px] border border-[#2a2a2a] bg-[#141414] px-1.5 py-0.5 text-[9px] text-white cursor-pointer"
+                      className="rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-1.5 py-0.5 text-[9px] text-white cursor-pointer"
                     >
                       Auto
                     </button>
@@ -3586,7 +3586,7 @@ export function DrixProTimeline({
                     onPreviewTransitionCut(transitionTargetClip.id);
                     setTransitionPopover(null);
                   }}
-                  className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[2px] bg-[#c91522] text-[10.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                  className="flex h-7 w-full items-center justify-center gap-1.5 rounded-[2px] bg-[#d11a2a] text-[10.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
                 >
                   <Play className="h-3 w-3 fill-current" />
                   Play Cut on Big Monitor
@@ -3604,8 +3604,8 @@ export function DrixProTimeline({
                     onClick={() => setTransitionPopover({ ...transitionPopover, category: cat })}
                     className={`rounded-[2px] px-2 py-0.5 text-[10px] font-medium cursor-pointer ${
                       transitionPopover.category === cat
-                        ? "bg-[#c91522] text-white"
-                        : "bg-[#141414] text-[#999999] hover:text-white"
+                        ? "bg-[#d11a2a] text-white"
+                        : "bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                     }`}
                   >
                     {cat}
@@ -3632,12 +3632,12 @@ export function DrixProTimeline({
                       }
                       className={`flex items-center justify-between rounded-[2px] border px-2 py-1.5 text-left text-[10px] font-medium cursor-pointer ${
                         active
-                          ? "border-[#ed1c2b] bg-[#240b0e] text-white"
-                          : "border-[#222222] bg-[#111111] text-[#d0d0d0] hover:border-[#ed1c2b]/70 hover:text-white"
+                          ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white"
+                          : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:border-[#ff3746]/45 hover:text-white"
                       }`}
                     >
                       <span className="truncate">{tr.label}</span>
-                      <span className="ml-1 shrink-0 tabular-nums text-[8.5px] text-[#7a7a7a]">{tr.short}</span>
+                      <span className="ml-1 shrink-0 tabular-nums text-[8.5px] text-[#71717a]">{tr.short}</span>
                     </button>
                   );
                 })}
@@ -3645,8 +3645,8 @@ export function DrixProTimeline({
             </div>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#1c1c1c] pt-2">
-            <label className="flex items-center gap-2 text-[10.5px] text-[#a3a3a3]">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-2">
+            <label className="flex items-center gap-2 text-[10.5px] text-[#a1a1aa]">
               <span>Duration</span>
               <input
                 type="range"
@@ -3661,7 +3661,7 @@ export function DrixProTimeline({
                     Number(e.target.value)
                   )
                 }
-                className="w-24 accent-[#ed1c2b]"
+                className="w-24 accent-[#d11a2a]"
               />
               <span className="w-7 tabular-nums text-white">{(transitionTargetClip.transitionDuration || 0.6).toFixed(1)}s</span>
             </label>
@@ -3669,7 +3669,7 @@ export function DrixProTimeline({
               <button
                 type="button"
                 onClick={() => onSetClipTransition(transitionTargetClip.id, "none", 0.6)}
-                className="h-7 rounded-[2px] border border-[#2a2a2a] bg-[#141414] px-2.5 text-[10px] font-medium text-[#d0d0d0] hover:text-white cursor-pointer"
+                className="h-7 rounded-[2px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[10px] font-medium text-[#f5f5f7] hover:text-white cursor-pointer"
               >
                 Remove
               </button>
@@ -3681,7 +3681,7 @@ export function DrixProTimeline({
                   onApplyTransitionToAll(chosen, transitionTargetClip.transitionDuration || 0.6);
                   setTransitionPopover(null);
                 }}
-                className="h-7 rounded-[2px] bg-[#c91522] px-2.5 text-[10px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+                className="h-7 rounded-[2px] bg-[#d11a2a] px-2.5 text-[10px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
               >
                 Apply to All Cuts
               </button>
@@ -3696,37 +3696,37 @@ export function DrixProTimeline({
         <div
           onPointerDown={e => e.stopPropagation()}
           style={{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }}
-          className="fixed z-50 w-[240px] overflow-hidden rounded-[4px] border border-[#2c2c2c] bg-[#0a0a0a] py-1 text-[11px] text-[#e0e0e0] shadow-2xl"
+          className="fixed z-50 w-[240px] overflow-hidden rounded-[4px] border border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1 text-[11px] text-[#f5f5f7] shadow-2xl"
         >
           {contextMenu.kind === "multi-video" && (
             <>
-              <div className="border-b border-[#1c1c1c] px-3 py-1.5 text-[10px] font-semibold text-[#8c8c8c]">
+              <div className="border-b border-white/[0.08] px-3 py-1.5 text-[10px] font-semibold text-[#a1a1aa]">
                 {contextMenu.clipIds.length} Selected Clips
               </div>
               <button
                 type="button"
                 onClick={() => { onDeleteSelectedGroup(contextMenu.clipIds, false); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff6b74] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff453a] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete All Selected
               </button>
               <button
                 type="button"
                 onClick={() => { onDeleteSelectedGroup(contextMenu.clipIds, true); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[#f5b4ba] hover:bg-[#240b0e] hover:text-white cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[#ff453a] hover:bg-[rgba(209,26,42,0.16)] hover:text-white cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Ripple Delete &amp; Close Gaps
               </button>
               <button
                 type="button"
                 onClick={() => { onToggleClipDisabled(contextMenu.clipIds); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <EyeOff className="h-3.5 w-3.5 text-[#999999]" /> Enable / Disable Group (Shift+E)
+                <EyeOff className="h-3.5 w-3.5 text-[#a1a1aa]" /> Enable / Disable Group (Shift+E)
               </button>
-              <div className="my-1 h-px bg-[#1c1c1c]" />
+              <div className="my-1 h-px bg-[rgba(18,18,24,0.58)]" />
               <div className="px-3 py-1.5">
-                <div className="mb-1 text-[9.5px] text-[#808080]">Label Color</div>
+                <div className="mb-1 text-[9.5px] text-[#71717a]">Label Color</div>
                 <div className="flex items-center gap-1.5">
                   {LABEL_SWATCHES.map(sw => (
                     <button
@@ -3748,63 +3748,63 @@ export function DrixProTimeline({
             if (!clip) return null;
             return (
               <>
-                <div className="truncate border-b border-[#1c1c1c] px-3 py-1.5 text-[10px] font-medium text-[#8a8a8a]">
+                <div className="truncate border-b border-white/[0.08] px-3 py-1.5 text-[10px] font-medium text-[#a1a1aa]">
                   {clip.name} · {clip.trackId}
                 </div>
                 <button
                   type="button"
                   onClick={() => { onDeleteClip(clip.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff6b74] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff453a] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete Clip
                 </button>
                 <button
                   type="button"
                   onClick={() => { onRippleDeleteClip(clip.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[#f5b4ba] hover:bg-[#240b0e] hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[#ff453a] hover:bg-[rgba(209,26,42,0.16)] hover:text-white cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Ripple Delete &amp; Close Gap
                 </button>
-                <div className="my-1 h-px bg-[#1c1c1c]" />
+                <div className="my-1 h-px bg-[rgba(18,18,24,0.58)]" />
                 <button
                   type="button"
                   onClick={() => { onSplitClipAt(clip.id, contextMenu.timeSec); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <Scissors className="h-3.5 w-3.5 text-[#999999]" /> Blade Cut Here
+                  <Scissors className="h-3.5 w-3.5 text-[#a1a1aa]" /> Blade Cut Here
                 </button>
                 <button
                   type="button"
                   onClick={() => { onDuplicateClip(clip.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <CopyPlus className="h-3.5 w-3.5 text-[#999999]" /> Duplicate Clip
+                  <CopyPlus className="h-3.5 w-3.5 text-[#a1a1aa]" /> Duplicate Clip
                 </button>
                 <button
                   type="button"
                   onClick={() => { onToggleClipDisabled([clip.id]); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  {clip.disabled ? <Eye className="h-3.5 w-3.5 text-[#22c55e]" /> : <EyeOff className="h-3.5 w-3.5 text-[#999999]" />}
+                  {clip.disabled ? <Eye className="h-3.5 w-3.5 text-[#30d158]" /> : <EyeOff className="h-3.5 w-3.5 text-[#a1a1aa]" />}
                   {clip.disabled ? "Enable Clip (Shift+E)" : "Disable Clip (Shift+E)"}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setTransitionPopover({ clipId: clip.id, category: "All" }); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <Layers className="h-3.5 w-3.5 text-[#f59e0b]" /> Add / Change Transition…
+                  <Layers className="h-3.5 w-3.5 text-[#ffd60a]" /> Add / Change Transition…
                 </button>
                 <button
                   type="button"
                   onClick={() => { setSpeedPopoverClipId(clip.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <Gauge className="h-3.5 w-3.5 text-[#999999]" /> Speed / Duration ({clip.speed}×)…
+                  <Gauge className="h-3.5 w-3.5 text-[#a1a1aa]" /> Speed / Duration ({clip.speed}×)…
                 </button>
-                <div className="my-1 h-px bg-[#1c1c1c]" />
+                <div className="my-1 h-px bg-[rgba(18,18,24,0.58)]" />
                 <div className="px-3 py-1">
-                  <div className="mb-1 text-[9.5px] text-[#7a7a7a]">Clip Label Color</div>
+                  <div className="mb-1 text-[9.5px] text-[#71717a]">Clip Label Color</div>
                   <div className="flex items-center gap-1.5">
                     {LABEL_SWATCHES.map(sw => (
                       <button
@@ -3820,52 +3820,52 @@ export function DrixProTimeline({
                     ))}
                   </div>
                 </div>
-                <div className="my-1 h-px bg-[#1c1c1c]" />
+                <div className="my-1 h-px bg-[rgba(18,18,24,0.58)]" />
                 <button
                   type="button"
                   onClick={() => { onReorderClipDirection(clip.id, -1); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-[#999999]" /> Swap with Previous Clip
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-[#a1a1aa]" /> Swap with Previous Clip
                 </button>
                 <button
                   type="button"
                   onClick={() => { onReorderClipDirection(clip.id, 1); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-[#999999]" /> Swap with Next Clip
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-[#a1a1aa]" /> Swap with Next Clip
                 </button>
                 <button
                   type="button"
                   onClick={() => setSwapMediaSubmenuOpen(v => !v)}
-                  className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <RefreshCw className="h-3.5 w-3.5 text-[#ed1c2b]" /> Swap Media Source…
+                    <RefreshCw className="h-3.5 w-3.5 text-[#ff453a]" /> Swap Media Source…
                   </span>
-                  <ChevronRight className="h-3 w-3 text-[#7a7a7a]" />
+                  <ChevronRight className="h-3 w-3 text-[#71717a]" />
                 </button>
                 {swapMediaSubmenuOpen && (
-                  <div className="max-h-32 overflow-y-auto border-y border-[#1c1c1c] bg-[#050505] py-1">
+                  <div className="max-h-32 overflow-y-auto border-y border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1">
                     {videoAssets.length > 0 ? (
                       videoAssets.map(a => (
                         <button
                           key={a.id}
                           type="button"
                           onClick={() => { onReplaceClipMedia(clip.id, a); setContextMenu(null); }}
-                          className="flex w-full items-center gap-2 truncate px-4 py-1 text-left text-[10.5px] text-[#d0d0d0] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                          className="flex w-full items-center gap-2 truncate px-4 py-1 text-left text-[10.5px] text-[#f5f5f7] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
                         >
                           <Film className="h-3 w-3 shrink-0" />
                           <span className="truncate">{a.name}</span>
                         </button>
                       ))
                     ) : (
-                      <div className="px-4 py-1 text-[10px] text-[#787878]">Import more videos to swap</div>
+                      <div className="px-4 py-1 text-[10px] text-[#71717a]">Import more videos to swap</div>
                     )}
                   </div>
                 )}
-                <div className="my-1 h-px bg-[#1c1c1c]" />
-                <div className="flex items-center justify-between px-3 py-1 text-[10px] text-[#8a8a8a]">
+                <div className="my-1 h-px bg-[rgba(18,18,24,0.58)]" />
+                <div className="flex items-center justify-between px-3 py-1 text-[10px] text-[#a1a1aa]">
                   <span>Move Track</span>
                   <div className="flex gap-1">
                     {(["V1", "V2", "V3"] as const).map(t => (
@@ -3875,7 +3875,7 @@ export function DrixProTimeline({
                         disabled={isVideoTrackLocked(t)}
                         onClick={() => { onMoveClip(clip.id, clip.startTime, t, true); setContextMenu(null); }}
                         className={`rounded-[2px] px-1.5 py-0.5 text-[9.5px] font-semibold cursor-pointer ${
-                          clip.trackId === t ? "bg-[#c91522] text-white" : "bg-[#1a1a1a] text-[#cccccc] hover:text-white"
+                          clip.trackId === t ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:text-white"
                         }`}
                       >
                         {t}
@@ -3886,32 +3886,32 @@ export function DrixProTimeline({
                 <button
                   type="button"
                   onClick={() => { onToggleClipMute(clip.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  {clip.audio.muted ? <Volume2 className="h-3.5 w-3.5 text-[#34d399]" /> : <VolumeX className="h-3.5 w-3.5 text-[#999999]" />}
+                  {clip.audio.muted ? <Volume2 className="h-3.5 w-3.5 text-[#30d158]" /> : <VolumeX className="h-3.5 w-3.5 text-[#a1a1aa]" />}
                   {clip.audio.muted ? "Unmute Clip Audio" : "Mute Clip Audio"}
                 </button>
                 <button
                   type="button"
                   onClick={() => { onExtractAudioToA2(clip.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <AudioWaveform className="h-3.5 w-3.5 text-[#34d399]" /> Detach Audio → A2
+                  <AudioWaveform className="h-3.5 w-3.5 text-[#30d158]" /> Detach Audio → A2
                 </button>
                 <button
                   type="button"
                   onClick={() => { onCopyClipAttributes(clip.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <ClipboardCopy className="h-3.5 w-3.5 text-[#999999]" /> Copy Clip FX &amp; Grade
+                  <ClipboardCopy className="h-3.5 w-3.5 text-[#a1a1aa]" /> Copy Clip FX &amp; Grade
                 </button>
                 <button
                   type="button"
                   disabled={!hasCopiedClip}
                   onClick={() => { onOpenCopyPasteModal(); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] disabled:opacity-35 cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-35 cursor-pointer"
                 >
-                  <ClipboardPaste className="h-3.5 w-3.5 text-[#999999]" /> Paste FX Attributes…
+                  <ClipboardPaste className="h-3.5 w-3.5 text-[#a1a1aa]" /> Paste FX Attributes…
                 </button>
               </>
             );
@@ -3923,66 +3923,66 @@ export function DrixProTimeline({
             const currentLane = tr.trackId ?? "A2";
             return (
               <>
-                <div className="truncate border-b border-[#1c1c1c] px-3 py-1.5 text-[10px] font-medium text-[#8a8a8a]">
+                <div className="truncate border-b border-white/[0.08] px-3 py-1.5 text-[10px] font-medium text-[#a1a1aa]">
                   {tr.name} · {currentLane}
                 </div>
                 <button
                   type="button"
                   onClick={() => { onDeleteAudioTrack(tr.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff6b74] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff453a] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete Audio Clip
                 </button>
                 <button
                   type="button"
                   onClick={() => { onDuplicateAudioTrack(tr.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <CopyPlus className="h-3.5 w-3.5 text-[#999999]" /> Duplicate Audio
+                  <CopyPlus className="h-3.5 w-3.5 text-[#a1a1aa]" /> Duplicate Audio
                 </button>
                 <button
                   type="button"
                   onClick={() => { onUpdateAudioTrack(tr.id, { muted: !tr.muted }); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  {tr.muted ? <Volume2 className="h-3.5 w-3.5 text-[#34d399]" /> : <VolumeX className="h-3.5 w-3.5 text-[#999999]" />}
+                  {tr.muted ? <Volume2 className="h-3.5 w-3.5 text-[#30d158]" /> : <VolumeX className="h-3.5 w-3.5 text-[#a1a1aa]" />}
                   {tr.muted ? "Unmute Audio" : "Mute Audio"}
                 </button>
                 <button
                   type="button"
                   onClick={() => { onUpdateAudioTrack(tr.id, { duckOnSpeech: !tr.duckOnSpeech }); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#999999]" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#a1a1aa]" />
                   {tr.duckOnSpeech ? "Disable Auto-Duck" : "Enable Auto-Duck under Speech"}
                 </button>
                 <button
                   type="button"
                   onClick={() => { onUpdateAudioTrack(tr.id, { trackId: currentLane === "A2" ? "A3" : "A2" }); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5 text-[#999999]" /> Move to {currentLane === "A2" ? "A3" : "A2"}
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-[#a1a1aa]" /> Move to {currentLane === "A2" ? "A3" : "A2"}
                 </button>
                 {audioAssets.length > 0 && (
                   <>
                     <button
                       type="button"
                       onClick={() => setSwapMediaSubmenuOpen(v => !v)}
-                      className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                      className="flex w-full items-center justify-between px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                     >
                       <span className="flex items-center gap-2">
-                        <RefreshCw className="h-3.5 w-3.5 text-[#34d399]" /> Swap Audio Source…
+                        <RefreshCw className="h-3.5 w-3.5 text-[#30d158]" /> Swap Audio Source…
                       </span>
-                      <ChevronRight className="h-3 w-3 text-[#7a7a7a]" />
+                      <ChevronRight className="h-3 w-3 text-[#71717a]" />
                     </button>
                     {swapMediaSubmenuOpen && (
-                      <div className="max-h-32 overflow-y-auto border-t border-[#1c1c1c] bg-[#050505] py-1">
+                      <div className="max-h-32 overflow-y-auto border-t border-white/[0.08] bg-[rgba(8,8,12,0.68)] py-1">
                         {audioAssets.map(a => (
                           <button
                             key={a.id}
                             type="button"
                             onClick={() => { onReplaceAudioMedia(tr.id, a); setContextMenu(null); }}
-                            className="flex w-full items-center gap-2 truncate px-4 py-1 text-left text-[10.5px] hover:bg-[#125439] hover:text-white cursor-pointer"
+                            className="flex w-full items-center gap-2 truncate px-4 py-1 text-left text-[10.5px] hover:bg-[rgba(48,209,88,0.14)] hover:text-white cursor-pointer"
                           >
                             <AudioWaveform className="h-3 w-3 shrink-0" />
                             <span className="truncate">{a.name}</span>
@@ -4001,29 +4001,29 @@ export function DrixProTimeline({
             if (!layer) return null;
             return (
               <>
-                <div className="truncate border-b border-[#1c1c1c] px-3 py-1.5 text-[10px] font-medium text-[#8a8a8a]">
+                <div className="truncate border-b border-white/[0.08] px-3 py-1.5 text-[10px] font-medium text-[#a1a1aa]">
                   Title: {layer.text}
                 </div>
                 <button
                   type="button"
                   onClick={() => { onDeleteTextLayer(layer.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff6b74] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff453a] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete Title Graphic
                 </button>
                 <button
                   type="button"
                   onClick={() => { onDuplicateTextLayer(layer.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <CopyPlus className="h-3.5 w-3.5 text-[#999999]" /> Duplicate Title
+                  <CopyPlus className="h-3.5 w-3.5 text-[#a1a1aa]" /> Duplicate Title
                 </button>
                 <button
                   type="button"
                   onClick={() => { onFocusInspectorTab("overlay"); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <Type className="h-3.5 w-3.5 text-[#fb7185]" /> Edit Style in Inspector
+                  <Type className="h-3.5 w-3.5 text-[#ff453a]" /> Edit Style in Inspector
                 </button>
               </>
             );
@@ -4034,29 +4034,29 @@ export function DrixProTimeline({
             if (!cue) return null;
             return (
               <>
-                <div className="truncate border-b border-[#1c1c1c] px-3 py-1.5 text-[10px] font-medium text-[#8a8a8a]">
+                <div className="truncate border-b border-white/[0.08] px-3 py-1.5 text-[10px] font-medium text-[#a1a1aa]">
                   Caption · {formatDuration(cue.start)}
                 </div>
                 <button
                   type="button"
                   onClick={() => { onDeleteCaption(cue.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff6b74] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff453a] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete Caption
                 </button>
                 <button
                   type="button"
                   onClick={() => { onDuplicateCaption(cue.id); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <CopyPlus className="h-3.5 w-3.5 text-[#999999]" /> Duplicate Caption
+                  <CopyPlus className="h-3.5 w-3.5 text-[#a1a1aa]" /> Duplicate Caption
                 </button>
                 <button
                   type="button"
                   onClick={() => { onFocusInspectorTab("captions"); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
-                  <Type className="h-3.5 w-3.5 text-[#f59e0b]" /> Edit Text in Inspector
+                  <Type className="h-3.5 w-3.5 text-[#ffd60a]" /> Edit Text in Inspector
                 </button>
               </>
             );
@@ -4066,7 +4066,7 @@ export function DrixProTimeline({
             const m = markers.find(mk => mk.id === contextMenu.markerId);
             return (
               <>
-                <div className="border-b border-[#1c1c1c] px-3 py-1.5 text-[10px] font-medium text-[#8a8a8a]">
+                <div className="border-b border-white/[0.08] px-3 py-1.5 text-[10px] font-medium text-[#a1a1aa]">
                   {m?.label ?? "Timeline Marker"}
                 </div>
                 {m && (
@@ -4077,15 +4077,15 @@ export function DrixProTimeline({
                       setEditingMarkerDraft(m.label);
                       setContextMenu(null);
                     }}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                   >
-                    <Flag className="h-3.5 w-3.5 text-[#22c55e]" /> Rename / Recolor Marker…
+                    <Flag className="h-3.5 w-3.5 text-[#30d158]" /> Rename / Recolor Marker…
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => { onDeleteMarker(contextMenu.markerId); setContextMenu(null); }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff6b74] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff453a] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete Marker
                 </button>
@@ -4095,87 +4095,87 @@ export function DrixProTimeline({
 
           {contextMenu.kind === "overlay" && (
             <>
-              <div className="border-b border-[#1c1c1c] px-3 py-1.5 text-[10px] font-medium text-[#8a8a8a]">
+              <div className="border-b border-white/[0.08] px-3 py-1.5 text-[10px] font-medium text-[#a1a1aa]">
                 Brand Logo Overlay
               </div>
               <button
                 type="button"
                 onClick={() => { onDeleteOverlay(); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff6b74] hover:bg-[#c91522] hover:text-white cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-[#ff453a] hover:bg-[#d11a2a] hover:text-white cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete Logo Overlay
               </button>
               <button
                 type="button"
                 onClick={() => { onFocusInspectorTab("overlay"); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <ImageIcon className="h-3.5 w-3.5 text-[#999999]" /> Edit Overlay in Inspector
+                <ImageIcon className="h-3.5 w-3.5 text-[#a1a1aa]" /> Edit Overlay in Inspector
               </button>
             </>
           )}
 
           {contextMenu.kind === "empty" && (
             <>
-              <div className="border-b border-[#1c1c1c] px-3 py-1.5 font-mono text-[9.5px] text-[#8a8a8a]">
+              <div className="border-b border-white/[0.08] px-3 py-1.5 font-mono text-[9.5px] text-[#a1a1aa]">
                 Timeline @ {formatTimecode(contextMenu.timeSec, fps)}
               </div>
               <button
                 type="button"
                 onClick={() => { onAddTextAt(contextMenu.timeSec); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <Type className="h-3.5 w-3.5 text-[#fb7185]" /> Add Title Graphic Here (G1)
+                <Type className="h-3.5 w-3.5 text-[#ff453a]" /> Add Title Graphic Here (G1)
               </button>
               <button
                 type="button"
                 onClick={() => { onAddCaptionAt(contextMenu.timeSec); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <Type className="h-3.5 w-3.5 text-[#f59e0b]" /> Add Caption Here (C1)
+                <Type className="h-3.5 w-3.5 text-[#ffd60a]" /> Add Caption Here (C1)
               </button>
               <button
                 type="button"
                 onClick={() => { onAddMarkerAt(contextMenu.timeSec); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <Bookmark className="h-3.5 w-3.5 text-[#22c55e]" /> Add Marker Here (M)
+                <Bookmark className="h-3.5 w-3.5 text-[#30d158]" /> Add Marker Here (M)
               </button>
               <button
                 type="button"
                 onClick={() => { onSplitAllAt(contextMenu.timeSec); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <Scissors className="h-3.5 w-3.5 text-[#999999]" /> Blade Cut All Tracks Here
+                <Scissors className="h-3.5 w-3.5 text-[#a1a1aa]" /> Blade Cut All Tracks Here
               </button>
               <button
                 type="button"
                 onClick={() => { onInsertMatteAt(); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5 text-[#999999]" /> Insert Black Title Slate
+                <Plus className="h-3.5 w-3.5 text-[#a1a1aa]" /> Insert Black Title Slate
               </button>
-              <div className="my-1 h-px bg-[#1c1c1c]" />
+              <div className="my-1 h-px bg-[rgba(18,18,24,0.58)]" />
               <button
                 type="button"
                 onClick={() => { onCloseAllGaps(); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <Layers className="h-3.5 w-3.5 text-[#999999]" /> Close All V1 Gaps
+                <Layers className="h-3.5 w-3.5 text-[#a1a1aa]" /> Close All V1 Gaps
               </button>
               <button
                 type="button"
                 onClick={() => { onOpenVoiceoverModal(); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <Mic className="h-3.5 w-3.5 text-[#ed1c2b]" /> Record Live Voiceover
+                <Mic className="h-3.5 w-3.5 text-[#ff453a]" /> Record Live Voiceover
               </button>
               <button
                 type="button"
                 onClick={() => { onOpenAudioGenModal(); setContextMenu(null); }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[#1a1a1a] cursor-pointer"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
               >
-                <AudioWaveform className="h-3.5 w-3.5 text-[#34d399]" /> Generate Studio Audio Bed
+                <AudioWaveform className="h-3.5 w-3.5 text-[#30d158]" /> Generate Studio Audio Bed
               </button>
             </>
           )}

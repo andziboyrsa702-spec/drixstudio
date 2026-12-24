@@ -122,110 +122,110 @@ export function ProjectShareModal({
     }
   }
 
-  const fieldCls = "h-9 w-full rounded-md border border-[#2a2a2a] bg-[#0a0a0b] px-3 text-[12px] text-white";
+  const fieldCls = "h-9 w-full rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 text-[12px] text-white";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#2a2a2a] bg-[#0e0e0f] p-6 space-y-5">
-        <div className="flex items-start justify-between gap-2 border-b border-[#1d1d1d] pb-3">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-6 space-y-5">
+        <div className="flex items-start justify-between gap-2 border-b border-white/[0.08] pb-3">
           <div>
-            <h2 className="flex items-center gap-2 text-[16px] font-semibold text-white"><Link2 className="h-4 w-4 text-[#ed1c2b]" /> Share &ldquo;{projectName}&rdquo;</h2>
-            <p className="mt-0.5 text-[12px] text-[#7e7e7e]">Cryptographic SHA-256 hashed tokens with expiry, revocation, optional password and audit history.</p>
+            <h2 className="flex items-center gap-2 text-[16px] font-semibold text-white"><Link2 className="h-4 w-4 text-[#ff453a]" /> Share &ldquo;{projectName}&rdquo;</h2>
+            <p className="mt-0.5 text-[12px] text-[#71717a]">Cryptographic SHA-256 hashed tokens with expiry, revocation, optional password and audit history.</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-[#808080] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} className="rounded p-1 text-[#71717a] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
         </div>
 
         {migrationPending && (
-          <div className="rounded border border-[#3d3420] bg-[#17140b] px-3 py-2 text-[11.5px] text-[#d6be85]">
+          <div className="rounded border border-[#ffd60a]/40 bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11.5px] text-[#ffd60a]">
             Persistent share links are temporarily unavailable. Please try again later.
           </div>
         )}
 
         {freshUrl && (
-          <div className="rounded-md border border-[#3a3a3a] bg-[#151516] p-3 space-y-1.5">
+          <div className="rounded-md border border-white/[0.11] bg-[rgba(18,18,24,0.58)] p-3 space-y-1.5">
             <div className="text-[11px] font-medium text-white">Copy your one-time link (only the hash is persisted)</div>
             <div className="flex gap-2">
-              <input readOnly value={freshUrl} className="h-8 flex-1 rounded border border-[#2e2e2e] bg-[#0a0a0b] px-2.5 font-mono text-[11px] text-[#d4d4d4]" />
-              <button type="button" onClick={() => void navigator.clipboard.writeText(freshUrl)} className="inline-flex h-8 items-center gap-1 rounded bg-[#c91522] px-3 text-[11.5px] font-medium text-white cursor-pointer"><Copy className="h-3.5 w-3.5" /> Copy</button>
+              <input readOnly value={freshUrl} className="h-8 flex-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 font-mono text-[11px] text-[#f5f5f7]" />
+              <button type="button" onClick={() => void navigator.clipboard.writeText(freshUrl)} className="inline-flex h-8 items-center gap-1 rounded bg-[#d11a2a] px-3 text-[11.5px] font-medium text-white cursor-pointer"><Copy className="h-3.5 w-3.5" /> Copy</button>
             </div>
           </div>
         )}
 
-        {status && <p role="status" className="text-[12px] text-[#9bd7b5]">{status}</p>}
+        {status && <p role="status" className="text-[12px] text-[#30d158]">{status}</p>}
 
-        <form onSubmit={e => void createLink(e)} className="space-y-3 rounded-md border border-[#1d1d1d] bg-[#121213] p-4">
+        <form onSubmit={e => void createLink(e)} className="space-y-3 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1"><span className="text-[11px] text-[#a3a3a3]">Link Label</span><input value={label} onChange={e => setLabel(e.target.value)} className={fieldCls} /></label>
+            <label className="space-y-1"><span className="text-[11px] text-[#a1a1aa]">Link Label</span><input value={label} onChange={e => setLabel(e.target.value)} className={fieldCls} /></label>
             <label className="space-y-1">
-              <span className="text-[11px] text-[#a3a3a3]">General Access</span>
+              <span className="text-[11px] text-[#a1a1aa]">General Access</span>
               <select value={accessType} onChange={e => setAccessType(e.target.value as ShareAccessType)} className={fieldCls}>
                 {SHARE_ACCESS_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-[11px] text-[#a3a3a3]">Permission</span>
+              <span className="text-[11px] text-[#a1a1aa]">Permission</span>
               <select value={permission} disabled={accessType === "public_preview"} onChange={e => setPermission(e.target.value as SharePermission)} className={fieldCls}>
                 {SHARE_PERMISSIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-[11px] text-[#a3a3a3]">Expires In (days)</span>
+              <span className="text-[11px] text-[#a1a1aa]">Expires In (days)</span>
               <input type="number" min={1} max={365} value={expiresDays} onChange={e => setExpiresDays(Number(e.target.value))} className={fieldCls} />
             </label>
             <label className="space-y-1">
-              <span className="flex items-center gap-1 text-[11px] text-[#a3a3a3]"><Lock className="h-3 w-3" /> Optional Password</span>
+              <span className="flex items-center gap-1 text-[11px] text-[#a1a1aa]"><Lock className="h-3 w-3" /> Optional Password</span>
               <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Min 4 chars (scrypt hashed)" className={fieldCls} />
             </label>
             <label className="space-y-1">
-              <span className="text-[11px] text-[#a3a3a3]">Restrict Emails (optional, comma-separated)</span>
+              <span className="text-[11px] text-[#a1a1aa]">Restrict Emails (optional, comma-separated)</span>
               <input value={allowedEmails} onChange={e => setAllowedEmails(e.target.value)} placeholder="client@company.com" className={fieldCls} />
             </label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-4 text-[11.5px] text-[#d4d4d4]">
-              <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={allowComments} onChange={e => setAllowComments(e.target.checked)} className="accent-[#ed1c2b]" />Allow comments</label>
-              <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={allowDownloads} onChange={e => setAllowDownloads(e.target.checked)} className="accent-[#ed1c2b]" />Allow downloads</label>
+            <div className="flex items-center gap-4 text-[11.5px] text-[#f5f5f7]">
+              <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={allowComments} onChange={e => setAllowComments(e.target.checked)} className="accent-[#d11a2a]" />Allow comments</label>
+              <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={allowDownloads} onChange={e => setAllowDownloads(e.target.checked)} className="accent-[#d11a2a]" />Allow downloads</label>
             </div>
-            <button disabled={busy} className="h-8 rounded-md bg-[#c91522] px-4 text-[12px] font-medium text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer">
+            <button disabled={busy} className="h-8 rounded-md bg-[#d11a2a] px-4 text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer">
               {busy ? "Creating…" : "Create Secure Link"}
             </button>
           </div>
         </form>
 
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#d4d4d4]"><Shield className="h-3.5 w-3.5" /> Active & Past Links ({links.length})</div>
-          <div className="divide-y divide-[#1d1d1d] rounded-md border border-[#1d1d1d]">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#f5f5f7]"><Shield className="h-3.5 w-3.5" /> Active & Past Links ({links.length})</div>
+          <div className="divide-y divide-white/[0.08] rounded-md border border-white/[0.08]">
             {links.map(l => (
               <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-[11.5px]">
                 <div>
-                  <div className="font-medium text-white">{l.label} {l.hasPassword && <span className="ml-1 font-mono text-[9.5px] text-[#d6be85]">PW</span>}</div>
-                  <div className="font-mono text-[10px] text-[#737373]">
+                  <div className="font-medium text-white">{l.label} {l.hasPassword && <span className="ml-1 font-mono text-[9.5px] text-[#ffd60a]">PW</span>}</div>
+                  <div className="font-mono text-[10px] text-[#71717a]">
                     {l.accessType} · {l.permission} · {l.accessCount} views{l.revokedAt ? " · REVOKED" : l.expiresAt ? ` · Exp ${new Date(l.expiresAt).toLocaleDateString()}` : ""}
                   </div>
                 </div>
                 {!l.revokedAt && (
                   <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => void patchLink(l.id, { regenerate: true })} className="inline-flex items-center gap-1 text-[#a3a3a3] hover:text-white cursor-pointer"><RefreshCw className="h-3 w-3" /> Regenerate</button>
-                    <button type="button" onClick={() => void patchLink(l.id, { revoke: true })} className="text-[#f2a2a4] hover:underline cursor-pointer">Revoke</button>
+                    <button type="button" onClick={() => void patchLink(l.id, { regenerate: true })} className="inline-flex items-center gap-1 text-[#a1a1aa] hover:text-white cursor-pointer"><RefreshCw className="h-3 w-3" /> Regenerate</button>
+                    <button type="button" onClick={() => void patchLink(l.id, { revoke: true })} className="text-[#ff453a] hover:underline cursor-pointer">Revoke</button>
                   </div>
                 )}
               </div>
             ))}
-            {links.length === 0 && <p className="p-4 text-[11.5px] text-[#6e6e6e]">No share links created yet.</p>}
+            {links.length === 0 && <p className="p-4 text-[11.5px] text-[#71717a]">No share links created yet.</p>}
           </div>
         </div>
 
         {comments.length > 0 && (
-          <div className="space-y-2 border-t border-[#1d1d1d] pt-3">
-            <div className="text-[12px] font-medium text-[#d4d4d4]">Recent Client Feedback ({comments.length})</div>
+          <div className="space-y-2 border-t border-white/[0.08] pt-3">
+            <div className="text-[12px] font-medium text-[#f5f5f7]">Recent Client Feedback ({comments.length})</div>
             <div className="max-h-36 space-y-1.5 overflow-y-auto">
               {comments.map(c => (
-                <div key={c.id} className="rounded border border-[#222] bg-[#141414] px-3 py-2 text-[11.5px]">
-                  <div className="flex justify-between font-mono text-[10px] text-[#737373]">
+                <div key={c.id} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11.5px]">
+                  <div className="flex justify-between font-mono text-[10px] text-[#71717a]">
                     <span>{c.reviewer_name} · v{c.project_version} · {c.time_seconds}s</span>
-                    <span className="uppercase text-[#d4d4d4]">{c.decision}</span>
+                    <span className="uppercase text-[#f5f5f7]">{c.decision}</span>
                   </div>
-                  <p className="mt-1 text-[#e5e5e5]">{c.body}</p>
+                  <p className="mt-1 text-[#f5f5f7]">{c.body}</p>
                 </div>
               ))}
             </div>

@@ -206,13 +206,13 @@ export function ShortsProWorkbench({
   const safeZone = PLATFORM_SAFE_ZONES[safePlatform];
 
   return (
-    <section className="mt-4 rounded-md border border-[#1d1d1d] bg-[#0c0c0d] p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1d] pb-2.5">
+    <section className="mt-4 rounded-md border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
         <div>
-          <h3 className="text-[13px] font-semibold text-[#f4f4f4]">Production Workbench</h3>
-          <p className="text-[11px] text-[#737373]">Editorial analysis, caption checks, keyframed framing, series identities and durable batch queue.</p>
+          <h3 className="text-[13px] font-semibold text-[#f5f5f7]">Production Workbench</h3>
+          <p className="text-[11px] text-[#71717a]">Editorial analysis, caption checks, keyframed framing, series identities and durable batch queue.</p>
         </div>
-        <div className="flex flex-wrap gap-1 rounded border border-[#222] bg-[#080809] p-0.5 text-[11px]">
+        <div className="flex flex-wrap gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-0.5 text-[11px]">
           {([
             ["editorial", "Editorial Score"],
             ["captions", "Caption Studio"],
@@ -223,7 +223,7 @@ export function ShortsProWorkbench({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`rounded px-2.5 py-1 font-medium cursor-pointer ${tab === id ? "bg-[#1c1c1c] text-white" : "text-[#808080] hover:text-white"}`}
+              className={`rounded px-2.5 py-1 font-medium cursor-pointer ${tab === id ? "bg-[rgba(18,18,24,0.58)] text-white" : "text-[#71717a] hover:text-white"}`}
             >
               {label}
             </button>
@@ -232,86 +232,86 @@ export function ShortsProWorkbench({
       </div>
 
       {statusMsg && (
-        <div role="status" className="rounded border border-[#2a2a2a] bg-[#141414] px-3 py-1.5 text-[11.5px] text-[#d4d4d4]">{statusMsg}</div>
+        <div role="status" className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-1.5 text-[11.5px] text-[#f5f5f7]">{statusMsg}</div>
       )}
 
       {/* EDITORIAL */}
       {tab === "editorial" && (
         activeCandidate ? (
           <div className="grid gap-3 md:grid-cols-[260px_1fr]">
-            <div className="space-y-2 rounded border border-[#1f1f1f] bg-[#111112] p-3">
+            <div className="space-y-2 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
               <div className="flex items-baseline justify-between">
-                <span className="text-[11px] uppercase tracking-wider text-[#737373]">Editorial Value</span>
-                <span className="font-mono text-[22px] font-semibold text-white">{editorial.score}<span className="text-[11px] text-[#666]">/100</span></span>
+                <span className="text-[11px] uppercase tracking-wider text-[#71717a]">Editorial Value</span>
+                <span className="font-mono text-[22px] font-semibold text-white">{editorial.score}<span className="text-[11px] text-[#71717a]">/100</span></span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                <div className="rounded border border-[#222] bg-[#0b0b0c] px-2 py-1.5"><span className="block text-[9.5px] text-[#6e6e6e]">Opening</span><span className="font-mono text-white">{editorial.openingStrength}%</span></div>
-                <div className="rounded border border-[#222] bg-[#0b0b0c] px-2 py-1.5"><span className="block text-[9.5px] text-[#6e6e6e]">Closing</span><span className="font-mono text-white">{editorial.closingCompleteness}%</span></div>
-                <div className="rounded border border-[#222] bg-[#0b0b0c] px-2 py-1.5"><span className="block text-[9.5px] text-[#6e6e6e]">Q&amp;A Pair</span><span className="font-mono text-white">{editorial.qaExchangeDetected ? "Yes" : "No"}</span></div>
-                <div className="rounded border border-[#222] bg-[#0b0b0c] px-2 py-1.5"><span className="block text-[9.5px] text-[#6e6e6e]">Speaker Turns</span><span className="font-mono text-white">{editorial.speakerTurns}</span></div>
+                <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1.5"><span className="block text-[9.5px] text-[#71717a]">Opening</span><span className="font-mono text-white">{editorial.openingStrength}%</span></div>
+                <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1.5"><span className="block text-[9.5px] text-[#71717a]">Closing</span><span className="font-mono text-white">{editorial.closingCompleteness}%</span></div>
+                <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1.5"><span className="block text-[9.5px] text-[#71717a]">Q&amp;A Pair</span><span className="font-mono text-white">{editorial.qaExchangeDetected ? "Yes" : "No"}</span></div>
+                <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-1.5"><span className="block text-[9.5px] text-[#71717a]">Speaker Turns</span><span className="font-mono text-white">{editorial.speakerTurns}</span></div>
               </div>
-              <p className="text-[10px] text-[#666]">Editorial heuristics support selection and pacing — they do not guarantee reach or performance.</p>
+              <p className="text-[10px] text-[#71717a]">Editorial heuristics support selection and pacing — they do not guarantee reach or performance.</p>
             </div>
-            <div className="space-y-1.5 rounded border border-[#1f1f1f] bg-[#111112] p-3">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-[#7e7e7e]">Why this moment was evaluated</div>
+            <div className="space-y-1.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
+              <div className="text-[11px] font-medium uppercase tracking-wider text-[#71717a]">Why this moment was evaluated</div>
               {editorial.reasons.map((r, i) => (
-                <div key={i} className="flex items-start gap-2 text-[12px] text-[#d4d4d4]">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8a8a8a]" />
+                <div key={i} className="flex items-start gap-2 text-[12px] text-[#f5f5f7]">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
                   <span>{r}</span>
                 </div>
               ))}
             </div>
           </div>
         ) : (
-          <p className="text-[12px] text-[#737373]">Select a clip candidate above to inspect its editorial breakdown.</p>
+          <p className="text-[12px] text-[#71717a]">Select a clip candidate above to inspect its editorial breakdown.</p>
         )
       )}
 
       {/* CAPTIONS */}
       {tab === "captions" && (
         <div className="grid gap-3 md:grid-cols-[260px_1fr]">
-          <div className="space-y-3 rounded border border-[#1f1f1f] bg-[#111112] p-3">
+          <div className="space-y-3 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
             <label className="block space-y-1">
-              <span className="text-[11px] text-[#a3a3a3]">Platform Safe Zone</span>
-              <select value={safePlatform} onChange={e => setSafePlatform(e.target.value as SocialPlatformTarget)} className="h-8 w-full rounded border border-[#2d2d2d] bg-[#0a0a0b] px-2 text-[11.5px] text-white">
+              <span className="text-[11px] text-[#a1a1aa]">Platform Safe Zone</span>
+              <select value={safePlatform} onChange={e => setSafePlatform(e.target.value as SocialPlatformTarget)} className="h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-[11.5px] text-white">
                 <option value="tiktok">TikTok UI</option>
                 <option value="reels">Instagram Reels UI</option>
                 <option value="youtube_shorts">YouTube Shorts UI</option>
               </select>
             </label>
             <label className="block space-y-1">
-              <div className="flex justify-between text-[11px] text-[#a3a3a3]"><span>Max chars / line</span><span className="font-mono">{maxChars}</span></div>
-              <input type="range" min={14} max={40} value={maxChars} onChange={e => setMaxChars(Number(e.target.value))} className="w-full accent-[#ed1c2b]" />
+              <div className="flex justify-between text-[11px] text-[#a1a1aa]"><span>Max chars / line</span><span className="font-mono">{maxChars}</span></div>
+              <input type="range" min={14} max={40} value={maxChars} onChange={e => setMaxChars(Number(e.target.value))} className="w-full accent-[#d11a2a]" />
             </label>
-            <div className="rounded border border-[#222] bg-[#0b0b0c] p-2.5 text-[10.5px] text-[#8a8a8a]">
+            <div className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[10.5px] text-[#a1a1aa]">
               <strong>{safeZone.label}:</strong> Keep captions clear of top {safeZone.topPct}%, bottom {safeZone.bottomPct}%, and right {safeZone.rightPct}%.
             </div>
           </div>
-          <div className="space-y-2 rounded border border-[#1f1f1f] bg-[#111112] p-3">
+          <div className="space-y-2 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
             {collisions.length > 0 ? (
-              <div className="space-y-1 rounded border border-[#5a1f24] bg-[#1a0d0f] p-2.5">
+              <div className="space-y-1 rounded border border-[#ff3746]/45 bg-[rgba(8,8,12,0.68)] p-2.5">
                 {collisions.map((c, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5 text-[11px] text-[#f2a2a4]">
+                  <div key={idx} className="flex items-center gap-1.5 text-[11px] text-[#ff453a]">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     <span>{c.message}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-[11.5px] text-[#9bd7b5]">No overlapping subtitle cues detected.</div>
+              <div className="text-[11.5px] text-[#30d158]">No overlapping subtitle cues detected.</div>
             )}
             <div className="max-h-40 space-y-1.5 overflow-y-auto">
               {(activeCandidate?.captions ?? []).slice(0, 10).map(cue => {
                 const lines = breakCaptionLines(cue.text, maxChars, 2);
                 return (
-                  <div key={cue.id} className="rounded border border-[#222] bg-[#0a0a0b] px-2.5 py-1.5 text-[11.5px]">
-                    <span className="font-mono text-[10px] text-[#6e6e6e]">{cue.start.toFixed(1)}s–{cue.end.toFixed(1)}s {cue.speaker ? `· ${cue.speaker}` : ""}</span>
-                    <div className="mt-0.5 text-[#f4f4f4]">{lines.map((l, i) => <div key={i}>{l}</div>)}</div>
+                  <div key={cue.id} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[11.5px]">
+                    <span className="font-mono text-[10px] text-[#71717a]">{cue.start.toFixed(1)}s–{cue.end.toFixed(1)}s {cue.speaker ? `· ${cue.speaker}` : ""}</span>
+                    <div className="mt-0.5 text-[#f5f5f7]">{lines.map((l, i) => <div key={i}>{l}</div>)}</div>
                   </div>
                 );
               })}
               {(!activeCandidate || activeCandidate.captions.length === 0) && (
-                <p className="text-[11.5px] text-[#737373]">No captions loaded on the active clip.</p>
+                <p className="text-[11.5px] text-[#71717a]">No captions loaded on the active clip.</p>
               )}
             </div>
           </div>
@@ -321,9 +321,9 @@ export function ShortsProWorkbench({
       {/* FRAMING & KEYFRAMES */}
       {tab === "framing" && (
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-2.5 rounded border border-[#1f1f1f] bg-[#111112] p-3">
+          <div className="space-y-2.5 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11.5px] font-medium text-[#f4f4f4]">Interpolated Subject Track</span>
+              <span className="text-[11.5px] font-medium text-[#f5f5f7]">Interpolated Subject Track</span>
               <button
                 type="button"
                 onClick={() => {
@@ -336,40 +336,40 @@ export function ShortsProWorkbench({
                   };
                   setKeyframes(prev => [...prev.filter(k => Math.abs(k.timeSec - next.timeSec) > 0.15), next].sort((a, b) => a.timeSec - b.timeSec));
                 }}
-                className="rounded border border-[#333] bg-[#1a1a1a] px-2.5 py-1 text-[10.5px] text-white cursor-pointer"
+                className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-2.5 py-1 text-[10.5px] text-white cursor-pointer"
               >
                 + Keyframe at {scrubTime.toFixed(1)}s
               </button>
             </div>
             <label className="block space-y-1">
-              <div className="flex justify-between text-[10.5px] text-[#8a8a8a]"><span>Scrub Preview</span><span className="font-mono">{scrubTime.toFixed(1)}s / {duration.toFixed(1)}s</span></div>
-              <input type="range" min={0} max={duration} step={0.1} value={scrubTime} onChange={e => setScrubTime(Number(e.target.value))} className="w-full accent-[#ed1c2b]" />
+              <div className="flex justify-between text-[10.5px] text-[#a1a1aa]"><span>Scrub Preview</span><span className="font-mono">{scrubTime.toFixed(1)}s / {duration.toFixed(1)}s</span></div>
+              <input type="range" min={0} max={duration} step={0.1} value={scrubTime} onChange={e => setScrubTime(Number(e.target.value))} className="w-full accent-[#d11a2a]" />
             </label>
-            <div className="flex items-center justify-between rounded border border-[#222] bg-[#0a0a0b] px-3 py-2 font-mono text-[11px] text-[#d4d4d4]">
+            <div className="flex items-center justify-between rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 font-mono text-[11px] text-[#f5f5f7]">
               <span>PanX: {interpolated.panX}% · Zoom: {interpolated.zoom}%</span>
               {onUpdateActiveFraming && activeCandidate && (
-                <button type="button" onClick={() => onUpdateActiveFraming({ panX: interpolated.panX, zoom: Math.round(interpolated.zoom) })} className="text-[#f2a2a4] hover:underline cursor-pointer">Apply</button>
+                <button type="button" onClick={() => onUpdateActiveFraming({ panX: interpolated.panX, zoom: Math.round(interpolated.zoom) })} className="text-[#ff453a] hover:underline cursor-pointer">Apply</button>
               )}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {keyframes.map((kf, idx) => (
-                <span key={idx} className="inline-flex items-center gap-1 rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 py-0.5 font-mono text-[10px] text-[#b5b5b5]">
+                <span key={idx} className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
                   {kf.timeSec.toFixed(1)}s ({Math.round(kf.cx * 100)}%)
                   {keyframes.length > 1 && (
-                    <button type="button" onClick={() => setKeyframes(prev => prev.filter((_, i) => i !== idx))} className="text-[#808080] hover:text-white cursor-pointer">×</button>
+                    <button type="button" onClick={() => setKeyframes(prev => prev.filter((_, i) => i !== idx))} className="text-[#71717a] hover:text-white cursor-pointer">×</button>
                   )}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="space-y-2 rounded border border-[#1f1f1f] bg-[#111112] p-3">
-            <div className="text-[11.5px] font-medium text-[#f4f4f4]">Per-Aspect Framing Profiles</div>
+          <div className="space-y-2 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
+            <div className="text-[11.5px] font-medium text-[#f5f5f7]">Per-Aspect Framing Profiles</div>
             <div className="grid grid-cols-2 gap-2">
               {(Object.keys(profiles) as AspectRatioId[]).map(ratio => {
                 const p = profiles[ratio];
                 return (
-                  <div key={ratio} className="rounded border border-[#222] bg-[#0a0a0b] p-2.5 text-[11px]">
+                  <div key={ratio} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 text-[11px]">
                     <div className="flex justify-between font-mono text-white"><span>{ratio}</span><span>{p.zoom}%</span></div>
                     <input
                       type="range"
@@ -377,7 +377,7 @@ export function ShortsProWorkbench({
                       max={200}
                       value={p.zoom}
                       onChange={e => setProfiles(prev => ({ ...prev, [ratio]: { ...p, zoom: Number(e.target.value) } }))}
-                      className="mt-1.5 w-full accent-[#ed1c2b]"
+                      className="mt-1.5 w-full accent-[#d11a2a]"
                     />
                   </div>
                 );
@@ -390,64 +390,64 @@ export function ShortsProWorkbench({
       {/* SERIES & BATCH */}
       {tab === "batch" && (
         <div className="grid gap-3 lg:grid-cols-2">
-          <div className="space-y-3 rounded border border-[#1f1f1f] bg-[#111112] p-3">
+          <div className="space-y-3 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#f4f4f4]"><Bookmark className="h-3.5 w-3.5" /> Persistent Series Identities</div>
-              <button type="button" onClick={() => void loadSeriesAndBatches()} className="text-[10.5px] text-[#8a8a8a] hover:text-white cursor-pointer"><RefreshCw className="h-3 w-3" /></button>
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#f5f5f7]"><Bookmark className="h-3.5 w-3.5" /> Persistent Series Identities</div>
+              <button type="button" onClick={() => void loadSeriesAndBatches()} className="text-[10.5px] text-[#a1a1aa] hover:text-white cursor-pointer"><RefreshCw className="h-3 w-3" /></button>
             </div>
-            {seriesMigrationPending && <p className="text-[11px] text-[#d6be85]">Saved series identities are temporarily unavailable. Please try again later.</p>}
+            {seriesMigrationPending && <p className="text-[11px] text-[#ffd60a]">Saved series identities are temporarily unavailable. Please try again later.</p>}
             <div className="flex gap-2">
-              <input value={seriesName} onChange={e => setSeriesName(e.target.value)} placeholder="Series name (e.g. Daily Studio Tips)" className="h-8 flex-1 rounded border border-[#2a2a2a] bg-[#0a0a0b] px-2.5 text-[11.5px] text-white" />
-              <label className="flex items-center gap-1 text-[10.5px] text-[#a3a3a3]"><input type="checkbox" checked={seriesShared} onChange={e => setSeriesShared(e.target.checked)} className="accent-[#ed1c2b]" />Share</label>
-              <button type="button" disabled={busy || !seriesName.trim()} onClick={() => void saveSeriesPreset()} className="h-8 rounded bg-[#c91522] px-3 text-[11px] font-medium text-white disabled:opacity-40 cursor-pointer">Save</button>
+              <input value={seriesName} onChange={e => setSeriesName(e.target.value)} placeholder="Series name (e.g. Daily Studio Tips)" className="h-8 flex-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11.5px] text-white" />
+              <label className="flex items-center gap-1 text-[10.5px] text-[#a1a1aa]"><input type="checkbox" checked={seriesShared} onChange={e => setSeriesShared(e.target.checked)} className="accent-[#d11a2a]" />Share</label>
+              <button type="button" disabled={busy || !seriesName.trim()} onClick={() => void saveSeriesPreset()} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] font-medium text-white disabled:opacity-40 cursor-pointer">Save</button>
             </div>
             <div className="space-y-1.5">
               {seriesPresets.map(p => (
-                <div key={p.id} className="flex items-center justify-between rounded border border-[#222] bg-[#0a0a0b] px-2.5 py-1.5 text-[11.5px]">
+                <div key={p.id} className="flex items-center justify-between rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[11.5px]">
                   <div>
-                    <span className="font-medium text-[#f4f4f4]">{p.name}</span>
-                    <span className="ml-2 font-mono text-[10px] text-[#737373]">{p.aspect_ratio}{p.is_shared ? " · Shared" : ""}</span>
+                    <span className="font-medium text-[#f5f5f7]">{p.name}</span>
+                    <span className="ml-2 font-mono text-[10px] text-[#71717a]">{p.aspect_ratio}{p.is_shared ? " · Shared" : ""}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     {onApplySeriesPreset && (
-                      <button type="button" onClick={() => onApplySeriesPreset({ aspect: p.aspect_ratio, colorPreset: typeof p.config?.colorPreset === "string" ? p.config.colorPreset : undefined })} className="text-[10.5px] text-[#e5e5e5] hover:underline cursor-pointer">Apply</button>
+                      <button type="button" onClick={() => onApplySeriesPreset({ aspect: p.aspect_ratio, colorPreset: typeof p.config?.colorPreset === "string" ? p.config.colorPreset : undefined })} className="text-[10.5px] text-[#f5f5f7] hover:underline cursor-pointer">Apply</button>
                     )}
-                    <button type="button" onClick={() => void deleteSeriesPreset(p.id)} className="text-[#808080] hover:text-[#f2a2a4] cursor-pointer"><Trash2 className="h-3 w-3" /></button>
+                    <button type="button" onClick={() => void deleteSeriesPreset(p.id)} className="text-[#71717a] hover:text-[#ff453a] cursor-pointer"><Trash2 className="h-3 w-3" /></button>
                   </div>
                 </div>
               ))}
-              {seriesPresets.length === 0 && <p className="text-[11px] text-[#6e6e6e]">No saved series identities yet.</p>}
+              {seriesPresets.length === 0 && <p className="text-[11px] text-[#71717a]">No saved series identities yet.</p>}
             </div>
           </div>
 
-          <div className="space-y-3 rounded border border-[#1f1f1f] bg-[#111112] p-3">
-            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#f4f4f4]"><Layers className="h-3.5 w-3.5" /> Durable Batch Render Queue</div>
-            {batchMigrationPending && <p className="text-[11px] text-[#d6be85]">Persistent batch history is temporarily unavailable. Please try again later.</p>}
+          <div className="space-y-3 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#f5f5f7]"><Layers className="h-3.5 w-3.5" /> Durable Batch Render Queue</div>
+            {batchMigrationPending && <p className="text-[11px] text-[#ffd60a]">Persistent batch history is temporarily unavailable. Please try again later.</p>}
             <div className="space-y-1 max-h-24 overflow-y-auto">
               {approvedCandidates.map(c => {
                 const checked = selectedBatchClipIds.includes(c.id);
                 return (
-                  <label key={c.id} className="flex items-center gap-2 text-[11.5px] text-[#d4d4d4] cursor-pointer">
-                    <input type="checkbox" checked={checked} onChange={e => setSelectedBatchClipIds(prev => e.target.checked ? [...prev, c.id] : prev.filter(id => id !== c.id))} className="accent-[#ed1c2b]" />
+                  <label key={c.id} className="flex items-center gap-2 text-[11.5px] text-[#f5f5f7] cursor-pointer">
+                    <input type="checkbox" checked={checked} onChange={e => setSelectedBatchClipIds(prev => e.target.checked ? [...prev, c.id] : prev.filter(id => id !== c.id))} className="accent-[#d11a2a]" />
                     <span className="truncate">{c.title}</span>
                   </label>
                 );
               })}
-              {approvedCandidates.length === 0 && <p className="text-[11px] text-[#6e6e6e]">Approve at least one clip candidate to queue a batch.</p>}
+              {approvedCandidates.length === 0 && <p className="text-[11px] text-[#71717a]">Approve at least one clip candidate to queue a batch.</p>}
             </div>
             <div className="flex gap-2">
-              <input value={batchName} onChange={e => setBatchName(e.target.value)} placeholder="Batch label" className="h-8 flex-1 rounded border border-[#2a2a2a] bg-[#0a0a0b] px-2.5 text-[11.5px] text-white" />
-              <button type="button" disabled={busy || selectedBatchClipIds.length === 0} onClick={() => void queueBatch()} className="h-8 rounded bg-[#c91522] px-3 text-[11px] font-medium text-white disabled:opacity-40 cursor-pointer">Queue ({selectedBatchClipIds.length})</button>
+              <input value={batchName} onChange={e => setBatchName(e.target.value)} placeholder="Batch label" className="h-8 flex-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11.5px] text-white" />
+              <button type="button" disabled={busy || selectedBatchClipIds.length === 0} onClick={() => void queueBatch()} className="h-8 rounded bg-[#d11a2a] px-3 text-[11px] font-medium text-white disabled:opacity-40 cursor-pointer">Queue ({selectedBatchClipIds.length})</button>
             </div>
             {batches.length > 0 && (
-              <div className="space-y-1.5 border-t border-[#222] pt-2">
+              <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
                 {batches.map(b => (
-                  <div key={b.id} className="rounded border border-[#222] bg-[#0a0a0b] px-2.5 py-1.5 text-[11px]">
+                  <div key={b.id} className="rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[11px]">
                     <div className="flex justify-between">
-                      <span className="text-[#f4f4f4]">{b.name}</span>
-                      <span className="font-mono uppercase text-[#a3a3a3]">{b.status}</span>
+                      <span className="text-[#f5f5f7]">{b.name}</span>
+                      <span className="font-mono uppercase text-[#a1a1aa]">{b.status}</span>
                     </div>
-                    <div className="text-[10px] text-[#6e6e6e]">{b.jobs.length} worker job{b.jobs.length === 1 ? "" : "s"}</div>
+                    <div className="text-[10px] text-[#71717a]">{b.jobs.length} worker job{b.jobs.length === 1 ? "" : "s"}</div>
                   </div>
                 ))}
               </div>

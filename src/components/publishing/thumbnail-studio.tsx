@@ -165,24 +165,24 @@ export function ThumbnailStudio({
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-3">
-        <div className="overflow-hidden rounded-lg border border-[#1d1d1d] bg-[#0a0a0c] p-3">
-          <div className="mb-2 flex items-center justify-between text-[11px] text-[#8a8a8a]">
+        <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
+          <div className="mb-2 flex items-center justify-between text-[11px] text-[#a1a1aa]">
             <span>16:9 Release Thumbnail Canvas (1280×720)</span>
             <span className="font-mono text-[10px]">
               {ytCheck?.valid ? `${Math.round(ytCheck.estimatedBytes / 1024)} KB · Validated` : "Not attached yet"}
             </span>
           </div>
-          <canvas ref={canvasRef} width={1280} height={720} className="aspect-video w-full rounded border border-[#242426] bg-black" />
+          <canvas ref={canvasRef} width={1280} height={720} className="aspect-video w-full rounded border border-white/[0.08] bg-black" />
         </div>
 
         {videoUrl && (
-          <div className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3">
+          <div className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#d4d4d4]">Frame Source</span>
+              <span className="text-[11px] font-medium text-[#f5f5f7]">Frame Source</span>
               <button
                 type="button"
                 onClick={captureFromVideo}
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[10.5px] text-[#f4f4f4] cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[10.5px] text-[#f5f5f7] cursor-pointer"
               >
                 <Camera className="h-3 w-3" /> Capture Current Frame
               </button>
@@ -192,8 +192,8 @@ export function ThumbnailStudio({
         )}
 
         {variations.length > 0 && (
-          <div className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3">
-            <div className="mb-2 text-[11px] font-medium text-[#d4d4d4]">Saved Variations</div>
+          <div className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3">
+            <div className="mb-2 text-[11px] font-medium text-[#f5f5f7]">Saved Variations</div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {variations.map((v) => {
                 const selected = activeThumbnail === v.url;
@@ -203,12 +203,12 @@ export function ThumbnailStudio({
                     type="button"
                     onClick={() => onSelectThumbnail(v.url)}
                     className={`overflow-hidden rounded border text-left cursor-pointer ${
-                      selected ? "border-[#f4f4f4]" : "border-[#1d1d1d]"
+                      selected ? "border-white/[0.16]" : "border-white/[0.08]"
                     }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={v.url} alt={v.label} className="aspect-video w-full object-cover" />
-                    <div className="flex items-center justify-between px-2 py-1 text-[10px] text-[#d4d4d4]">
+                    <div className="flex items-center justify-between px-2 py-1 text-[10px] text-[#f5f5f7]">
                       <span>{v.label}</span>
                       {selected && <Check className="h-3 w-3" />}
                     </div>
@@ -220,55 +220,55 @@ export function ThumbnailStudio({
         )}
       </div>
 
-      <aside className="space-y-3 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-        <div className="text-xs font-semibold text-[#f4f4f4]">Composition Controls</div>
+      <aside className="space-y-3 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4">
+        <div className="text-xs font-semibold text-[#f5f5f7]">Composition Controls</div>
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] text-[11px] text-[#f4f4f4] cursor-pointer"
+          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] text-[#f5f5f7] cursor-pointer"
         >
           <Upload className="h-3.5 w-3.5" /> Upload Base Image
         </button>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleUpload(e.target.files?.[0])} />
 
-        <label className="block text-[10px] text-[#8a8a8a]">
+        <label className="block text-[10px] text-[#a1a1aa]">
           Headline text
-          <input value={headline} onChange={(e) => setHeadline(e.target.value)} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-white outline-none" />
+          <input value={headline} onChange={(e) => setHeadline(e.target.value)} className="mt-1 h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-white outline-none" />
         </label>
-        <label className="block text-[10px] text-[#8a8a8a]">
+        <label className="block text-[10px] text-[#a1a1aa]">
           Eyebrow badge
-          <input value={badge} onChange={(e) => setBadge(e.target.value)} className="mt-1 h-8 w-full rounded border border-[#242424] bg-[#070707] px-2 text-xs text-white outline-none" />
+          <input value={badge} onChange={(e) => setBadge(e.target.value)} className="mt-1 h-8 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-2 text-xs text-white outline-none" />
         </label>
-        <label className="flex items-center justify-between text-[10px] text-[#8a8a8a]">
+        <label className="flex items-center justify-between text-[10px] text-[#a1a1aa]">
           <span>Accent colour</span>
           <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-7 w-12 cursor-pointer border-0 bg-transparent" />
         </label>
-        <label className="block text-[10px] text-[#8a8a8a]">
+        <label className="block text-[10px] text-[#a1a1aa]">
           Backdrop shade · {darken}%
-          <input type="range" min="0" max="80" value={darken} onChange={(e) => setDarken(Number(e.target.value))} className="mt-1 w-full accent-[#ed1c2b]" />
+          <input type="range" min="0" max="80" value={darken} onChange={(e) => setDarken(Number(e.target.value))} className="mt-1 w-full accent-[#d11a2a]" />
         </label>
-        <label className="inline-flex items-center gap-2 text-[11px] text-[#d4d4d4] cursor-pointer">
-          <input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-[#ed1c2b]" />
+        <label className="inline-flex items-center gap-2 text-[11px] text-[#f5f5f7] cursor-pointer">
+          <input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} className="accent-[#d11a2a]" />
           <span>Show text &amp; accent overlay</span>
         </label>
 
-        <div className="space-y-1.5 border-t border-[#1d1d1d] pt-3">
+        <div className="space-y-1.5 border-t border-white/[0.08] pt-3">
           <button
             type="button"
             onClick={saveVariation}
-            className="h-8 w-full rounded bg-[#c91522] text-[11px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+            className="h-8 w-full rounded bg-[#d11a2a] text-[11px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
           >
             Use Thumbnail &amp; Save Option
           </button>
           <button
             type="button"
             onClick={downloadCurrent}
-            className="inline-flex h-8 w-full items-center justify-center gap-1 rounded border border-[#2d2d2d] bg-[#070707] text-[11px] text-[#d4d4d4] cursor-pointer"
+            className="inline-flex h-8 w-full items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] text-[11px] text-[#f5f5f7] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> Download 1280×720 JPG
           </button>
         </div>
-        <p className="text-[10px] text-[#7a7a7a]">{status}</p>
+        <p className="text-[10px] text-[#71717a]">{status}</p>
       </aside>
     </div>
   );

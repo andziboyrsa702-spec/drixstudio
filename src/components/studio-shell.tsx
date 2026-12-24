@@ -97,8 +97,8 @@ export function DrixWordmark({ compact = false }: { compact?: boolean }) {
         className="h-[30px] w-[30px] shrink-0 object-contain"
       />
       {!compact && (
-        <span className="text-[13px] font-semibold tracking-[0.14em] text-[#f4f4f4]">
-          DRIX <span className="font-normal text-[#858585]">STUDIO</span>
+        <span className="text-[13px] font-semibold tracking-[0.14em] text-[#f5f5f7]">
+          DRIX <span className="font-normal text-[#a1a1aa]">STUDIO</span>
         </span>
       )}
     </span>
@@ -192,7 +192,7 @@ export function StudioShell({
             onClick={toggleCollapsed}
             title="Collapse sidebar ([)"
             aria-label="Collapse sidebar"
-            className="hidden rounded p-1 text-[#7d889b] hover:bg-[#232934] hover:text-white lg:inline-flex cursor-pointer"
+            className="hidden rounded p-1 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white lg:inline-flex cursor-pointer"
           >
             <PanelLeftClose className="h-4 w-4" />
           </button>
@@ -200,7 +200,7 @@ export function StudioShell({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="rounded p-1.5 text-[#8c96a8] hover:bg-[#232934] hover:text-white lg:hidden"
+          className="rounded p-1.5 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-4 w-4" />
@@ -208,13 +208,13 @@ export function StudioShell({
       </div>
 
       {isCompact && (
-        <div className="flex justify-center border-b border-[#20242b] py-2">
+        <div className="flex justify-center border-b border-white/[0.08] py-2">
           <button
             type="button"
             onClick={toggleCollapsed}
             title="Expand sidebar ([)"
             aria-label="Expand sidebar"
-            className="rounded p-1.5 text-[#7d889b] hover:bg-[#232934] hover:text-white cursor-pointer"
+            className="rounded p-1.5 text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white cursor-pointer"
           >
             <PanelLeftOpen className="h-4 w-4" />
           </button>
@@ -225,7 +225,7 @@ export function StudioShell({
         {NAV_GROUPS.map(group => (
           <div key={group.title} className="mb-4 last:mb-0">
             {!isCompact && (
-              <div className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.09em] text-[#667085]">
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.09em] text-[#71717a]">
                 {group.title}
               </div>
             )}
@@ -252,14 +252,14 @@ export function StudioShell({
                     )}
                     <Icon
                       className={`h-[15px] w-[15px] shrink-0 ${
-                        active ? "text-[#ff4553]" : "text-[#8e8e96]"
+                        active ? "text-[#ff453a]" : "text-[#a1a1aa]"
                       }`}
                     />
                     {!isCompact && (
                       <>
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
                         {item.tierLabel && (
-                          <span className="shrink-0 rounded-full border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-wider text-[#d4d4d8]">
+                          <span className="shrink-0 rounded-full border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-wider text-[#f5f5f7]">
                             {item.tierLabel}
                           </span>
                         )}
@@ -282,17 +282,17 @@ export function StudioShell({
           <Link
             href="/settings"
             title={`${displayName || "Producer"} · Account Settings`}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-[#2d2d2d] bg-[#161618] text-[11px] font-semibold text-[#f4f4f4] hover:border-[#ed1c2b]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-semibold text-[#f5f5f7] hover:border-[#ff3746]/45"
           >
             {initials || "D"}
           </Link>
           {!isCompact && (
             <>
               <Link href="/settings" className="min-w-0 flex-1">
-                <div className="truncate text-[12.5px] font-medium text-[#f1f5f9]">
+                <div className="truncate text-[12.5px] font-medium text-[#f5f5f7]">
                   {displayName || "Producer"}
                 </div>
-                <div className="truncate text-[11px] text-[#778296]">{userEmail}</div>
+                <div className="truncate text-[11px] text-[#a1a1aa]">{userEmail}</div>
               </Link>
               <form action={signOut}>
                 <button
@@ -344,17 +344,17 @@ export function StudioShell({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="studio-keycap rounded p-1.5 text-[#98a2b3] hover:text-white lg:hidden"
+              className="studio-keycap rounded p-1.5 text-[#a1a1aa] hover:text-white lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.015em] text-[#f8fafc]">
+              <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.015em] text-[#f5f5f7]">
                 {sectionTitle}
               </h1>
               {sectionSubtitle && (
-                <p className="hidden truncate text-[11.5px] text-[#848fa3] sm:block">
+                <p className="hidden truncate text-[11.5px] text-[#a1a1aa] sm:block">
                   {sectionSubtitle}
                 </p>
               )}
@@ -365,7 +365,7 @@ export function StudioShell({
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="studio-keycap hidden h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] text-[#98a2b3] hover:text-white md:inline-flex cursor-pointer"
+              className="studio-keycap hidden h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] text-[#a1a1aa] hover:text-white md:inline-flex cursor-pointer"
               title="Open Quick Walkthrough Guide"
             >
               <HelpCircle className="h-3.5 w-3.5" />
@@ -374,12 +374,12 @@ export function StudioShell({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="studio-keycap hidden h-8 items-center gap-2 rounded-[5px] px-2.5 text-[12px] text-[#98a2b3] hover:text-white sm:inline-flex cursor-pointer"
+              className="studio-keycap hidden h-8 items-center gap-2 rounded-[5px] px-2.5 text-[12px] text-[#a1a1aa] hover:text-white sm:inline-flex cursor-pointer"
               title="Open Command Palette (Ctrl+K)"
             >
-              <Search className="h-3.5 w-3.5 text-[#ff3947]" />
+              <Search className="h-3.5 w-3.5 text-[#ff453a]" />
               <span>Command</span>
-              <kbd className="rounded border border-[#384152] bg-[#111318] px-1 font-mono text-[10px] text-[#8d98ac]">
+              <kbd className="rounded border border-white/[0.11] bg-[rgba(18,18,24,0.58)] px-1 font-mono text-[10px] text-[#a1a1aa]">
                 ⌘K
               </kbd>
             </button>
@@ -398,14 +398,14 @@ export function StudioShell({
         </main>
 
         {/* Pro-App Frosted Glass Bottom Status Bar */}
-        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[rgba(12,12,16,0.52)] px-5 text-[11px] text-[#9898a2] backdrop-blur-xl sm:px-7">
+        <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[rgba(12,12,16,0.52)] px-5 text-[11px] text-[#a1a1aa] backdrop-blur-xl sm:px-7">
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#9aa5b8]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#a1a1aa]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" />
               DRIX Studio · Ready
             </span>
-            <span className="hidden text-[#6f7b8f] sm:inline">48 kHz</span>
-            <span className="hidden text-[#6f7b8f] md:inline">Rec.709</span>
+            <span className="hidden text-[#71717a] sm:inline">48 kHz</span>
+            <span className="hidden text-[#71717a] md:inline">Rec.709</span>
           </div>
           <div className="flex items-center gap-4">
             <span className="hidden sm:inline">Ctrl+K Command · [ Sidebar</span>

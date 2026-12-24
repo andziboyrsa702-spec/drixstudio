@@ -522,7 +522,7 @@ export function TemplatesClient() {
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center font-mono text-[10px] uppercase tracking-wider text-[#52525b]">
+                    <div className="flex h-full w-full items-center justify-center font-mono text-[10px] uppercase tracking-wider text-[#71717a]">
                       {item.formatGroup}
                     </div>
                   )}
