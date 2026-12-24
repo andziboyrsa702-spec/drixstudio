@@ -16,7 +16,7 @@ import {
 } from "@/lib/types";
 
 const siteUrl = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://drix-studio-web-production.up.railway.app"
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.drixstudio.drixelsa.co.za"
 ).replace(/\/$/, "");
 
 export async function signIn(formData: FormData) {

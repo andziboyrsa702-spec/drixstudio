@@ -83,13 +83,13 @@ function renderPopupResultPage(opts: {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(platformName)} · DRIX STUDIO</title>
   <style>
-    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000000; color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; padding: 24px; }
-    .card { width: 100%; max-width: 420px; border: 1px solid #242424; background: #0a0a0a; border-radius: 10px; padding: 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.85); }
-    .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; background: ${opts.ok ? "#062c1c" : "#2a0c10"}; color: ${opts.ok ? "#4ade80" : "#f87171"}; border: 1px solid ${opts.ok ? "#166534" : "#7f1d1d"}; }
-    h1 { margin: 0 0 8px; font-size: 19px; font-weight: 600; color: #ffffff; }
-    p { margin: 0 0 20px; font-size: 13px; line-height: 1.55; color: #a3a3a3; }
-    .btn { display: inline-block; text-decoration: none; background: #c91522; color: #ffffff; font-size: 13px; font-weight: 600; padding: 10px 18px; border-radius: 6px; border: none; cursor: pointer; }
-    .btn:hover { background: #ed1c2b; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 20% 10%, rgba(209,26,42,0.22), transparent 55%), radial-gradient(circle at 85% 90%, rgba(214,102,52,0.14), transparent 55%), #060608; color: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", 'Inter', sans-serif; padding: 24px; }
+    .card { width: 100%; max-width: 420px; border: 1px solid rgba(255,255,255,0.1); background: linear-gradient(180deg, rgba(28,28,34,0.68), rgba(16,16,20,0.62)); backdrop-filter: blur(28px) saturate(175%); border-radius: 14px; padding: 28px; text-align: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 24px 60px rgba(0,0,0,0.65); }
+    .badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; background: ${opts.ok ? "rgba(48,209,88,0.14)" : "rgba(209,26,42,0.16)"}; color: ${opts.ok ? "#30d158" : "#ff453a"}; border: 1px solid ${opts.ok ? "rgba(48,209,88,0.35)" : "rgba(255,55,70,0.45)"}; }
+    h1 { margin: 0 0 8px; font-size: 19px; font-weight: 600; color: #f5f5f7; letter-spacing: -0.02em; }
+    p { margin: 0 0 20px; font-size: 13px; line-height: 1.55; color: #a1a1aa; }
+    .btn { display: inline-block; text-decoration: none; background: #d11a2a; color: #ffffff; font-size: 13px; font-weight: 600; padding: 10px 18px; border-radius: 9px; border: none; cursor: pointer; }
+    .btn:hover { background: #ff3746; }
   </style>
 </head>
 <body>

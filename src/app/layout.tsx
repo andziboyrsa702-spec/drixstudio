@@ -1,10 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import { getSiteUrl } from "@/lib/site-config";
 import "./globals.css";
 
+const siteUrl = getSiteUrl();
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: { default: "DRIX STUDIO", template: "%s · DRIX STUDIO" },
   applicationName: "DRIX STUDIO",
   category: "video",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "DRIX STUDIO",
+    url: siteUrl,
+    title: "DRIX STUDIO",
+    description:
+      "DRIX STUDIO is a creative production workspace for video editing, audio engineering, podcast production, live production, branding and delivery."
+  },
   icons: {
     icon: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }, { url: "/favicon.ico", type: "image/x-icon" }],
     shortcut: ["/favicon.ico"],

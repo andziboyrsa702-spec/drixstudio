@@ -4,7 +4,7 @@ import { safeErrorResponse } from "@/lib/server/api-error";
 
 export const runtime = "nodejs";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:4000").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.drixstudio.drixelsa.co.za").replace(/\/$/, "");
 
 export async function POST() {
   const supabase = await createClient();

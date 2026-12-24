@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ENTITLEMENTS, type PlanTier } from "@/lib/entitlements";
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:4000").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.drixstudio.drixelsa.co.za").replace(/\/$/, "");
 
 export async function POST(request: Request) {
   const supabase = await createClient();

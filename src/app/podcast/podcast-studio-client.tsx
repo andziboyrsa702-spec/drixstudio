@@ -1176,12 +1176,12 @@ export function PodcastStudioClient({
       title,
       description: showNotes?.summary || "Published from DRIX Studio Podcast Studio",
       author: activeCamera.speakerName || "DRIX Creator",
-      siteUrl: typeof window !== "undefined" ? window.location.origin : "https://drix.studio",
+      siteUrl: typeof window !== "undefined" ? window.location.origin : "https://www.drixstudio.drixelsa.co.za",
       episodes: [
         {
           title: showNotes?.titles[0] || title,
           description: showNotes?.summary || "Episode export from DRIX Studio",
-          audioUrl: `${typeof window !== "undefined" ? window.location.origin : "https://drix.studio"}/podcast-master.mp3`,
+          audioUrl: `${typeof window !== "undefined" ? window.location.origin : "https://www.drixstudio.drixelsa.co.za"}/podcast-master.mp3`,
           durationSec: totalEpisodeDuration
         }
       ]
