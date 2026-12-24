@@ -206,7 +206,6 @@ async function buildPptxBuffer(deck: SlideDeck): Promise<Buffer> {
       s.addText(slide.title, { x: padX, y: 0.95, w: 11.4, h: 0.85, fontFace: hFont, fontSize: 34, bold: true, color: fg });
       const stages = (slide.bullets ?? []).slice(0, 4);
       s.addShape(pptx.ShapeType.rect, { x: padX, y: 3.6, w: W - padX * 2, h: 0.035, fill: { color: brd }, line: { type: "none" } });
-      s.addShape(pptx.ShapeType.rect, { x: padX, y: 3.6, w: (W - padX * 2) * 0.25, h: 0.05, fill: { color: acc }, line: { type: "none" } });
       const sw = (W - padX * 2) / Math.max(1, stages.length);
       stages.forEach((st, i) => {
         const x = padX + i * sw;
