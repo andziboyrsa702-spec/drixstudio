@@ -202,9 +202,9 @@ export const SLIDE_THEMES: SlideTheme[] = [
     accentSecondary: "#d0d5dd",
     border: "#2a313c",
     headingFont: "'Space Grotesk', Inter, sans-serif",
-    bodyFont: "'IBM Plex Mono', monospace",
+    bodyFont: "Inter, system-ui, sans-serif",
     pptxHeadingFont: "Segoe UI",
-    pptxBodyFont: "Consolas",
+    pptxBodyFont: "Calibri",
     defaultCover: "left-rail",
     dark: true
   },
@@ -238,9 +238,9 @@ export const SLIDE_THEMES: SlideTheme[] = [
     accentSecondary: "#d2b48c",
     border: "#263241",
     headingFont: "Syne, Inter, sans-serif",
-    bodyFont: "'IBM Plex Mono', monospace",
+    bodyFont: "Inter, system-ui, sans-serif",
     pptxHeadingFont: "Segoe UI",
-    pptxBodyFont: "Consolas",
+    pptxBodyFont: "Calibri",
     defaultCover: "oversized-index",
     dark: true
   },
@@ -274,9 +274,9 @@ export const SLIDE_THEMES: SlideTheme[] = [
     accentSecondary: "#d4d4d8",
     border: "#2d2d33",
     headingFont: "Oswald, 'Arial Narrow', sans-serif",
-    bodyFont: "'IBM Plex Mono', monospace",
+    bodyFont: "Inter, system-ui, sans-serif",
     pptxHeadingFont: "Arial Narrow",
-    pptxBodyFont: "Consolas",
+    pptxBodyFont: "Calibri",
     defaultCover: "split-block",
     dark: true
   }
