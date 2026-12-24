@@ -29,25 +29,21 @@ const FORMAT_LABEL = (name: string) =>
     .trim();
 
 /**
- * Renders any Lucide vector icon straight into a crisp 512×512 transparent PNG data URL
- * so it works seamlessly with DRIX's canvas drag/resize, PNG export, Video export & Live Studio sync.
+ * Serializes the already-rendered SVG element directly from the DOM button into a crisp
+ * 512×512 transparent PNG data URL — ZERO react-dom/server import (100% Turbopack-safe).
  */
-async function rasterizeLucideIconToPng(iconName: string, color: string): Promise<string> {
-  const IconComp = (icons as Record<string, React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>>)[iconName];
-  if (!IconComp) return "";
-  const { renderToStaticMarkup } = await import("react-dom/server");
-  const React = await import("react");
-  const svgMarkup = renderToStaticMarkup(
-    React.createElement(IconComp, {
-      size: 512,
-      color,
-      strokeWidth: 1.75
-    })
-  );
-  const fullSvg = svgMarkup.includes("xmlns=")
-    ? svgMarkup
-    : svgMarkup.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
-  const svgBlob = new Blob([fullSvg], { type: "image/svg+xml;charset=utf-8" });
+async function rasterizeSvgElementToPng(svgEl: SVGSVGElement, color: string): Promise<string> {
+  const clone = svgEl.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", "512");
+  clone.setAttribute("height", "512");
+  clone.setAttribute("stroke", color);
+  clone.setAttribute("stroke-width", "1.75");
+  clone.removeAttribute("class");
+  clone.removeAttribute("style");
+
+  const svgMarkup = new XMLSerializer().serializeToString(clone);
+  const svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
   const blobUrl = URL.createObjectURL(svgBlob);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -99,10 +95,12 @@ export function DesignElementsBrowser({
 
   const visibleIcons = filtered.slice(0, limit);
 
-  async function handlePickIcon(name: string) {
+  async function handlePickIcon(name: string, buttonEl: HTMLButtonElement) {
+    const svgEl = buttonEl.querySelector("svg");
+    if (!svgEl) return;
     setBusyName(name);
     try {
-      const png = await rasterizeLucideIconToPng(name, iconColor);
+      const png = await rasterizeSvgElementToPng(svgEl, iconColor);
       if (png) onAddIconLayer(png, FORMAT_LABEL(name), iconColor);
     } finally {
       setBusyName(null);
@@ -219,7 +217,7 @@ export function DesignElementsBrowser({
                 key={name}
                 type="button"
                 disabled={busyName === name}
-                onClick={() => void handlePickIcon(name)}
+                onClick={e => void handlePickIcon(name, e.currentTarget)}
                 title={FORMAT_LABEL(name)}
                 className="flex h-10 items-center justify-center rounded border border-[#252529] bg-[#141417] text-[#e5e5e5] transition hover:border-[#ed1c2b] hover:bg-[#1e1e22] disabled:opacity-50 cursor-pointer"
               >

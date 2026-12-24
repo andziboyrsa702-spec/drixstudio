@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   reactStrictMode: true,
   devIndicators: false,
+  serverExternalPackages: ["pptxgenjs"],
   experimental: {
     optimizePackageImports: ["lucide-react"],
     middlewareClientMaxBodySize: "30mb"
