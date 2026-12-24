@@ -954,7 +954,7 @@ export function ProNleToolboxPanel({
             <button type="button" disabled={!hasBeats} onClick={onAlignToBeats} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] disabled:opacity-35 cursor-pointer">
               Align Clips to Beats
             </button>
-            <button type="button" onClick={() => onInsertColorMatte("#090a0d", "Black Title Slate")} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] cursor-pointer">
+            <button type="button" onClick={() => onInsertColorMatte("rgba(10,10,14,0.58)", "Black Title Slate")} className="rounded-[3px] border border-[#252525] bg-[#111111] py-1 text-[#d6d6d6] hover:border-[#ed1c2b] cursor-pointer">
               + Title Matte Card
             </button>
           </div>

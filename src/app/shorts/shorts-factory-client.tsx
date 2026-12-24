@@ -1032,7 +1032,7 @@ export function ShortsFactoryClient({
               setCandidatesHydrated(false);
             }}
             aria-label="Project"
-            className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 text-[12px] text-[#f2f2f2]"
+            className="h-8 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-[#f2f2f2]"
           >
             {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -1045,7 +1045,7 @@ export function ShortsFactoryClient({
               setCandidatesHydrated(false);
             }}
             aria-label="Source video"
-            className="h-8 max-w-[210px] rounded border border-[#374053] bg-[#11141a] px-2 text-[12px] text-[#f2f2f2]"
+            className="h-8 max-w-[210px] rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[12px] text-[#f2f2f2]"
           >
             {projectVideos.length === 0 && <option value="">No videos in project</option>}
             {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
@@ -1061,13 +1061,13 @@ export function ShortsFactoryClient({
             {uploading ? "Uploading…" : "Add Video"}
           </button>
 
-          <label className="flex h-8 items-center gap-1 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+          <label className="flex h-8 items-center gap-1 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[10px] text-[#aab3c2]">
             LEN
             <input type="number" min={10} max={180} step={5} value={targetLengthSec}
               onChange={e => setTargetLengthSec(Math.max(10, Math.min(180, Number(e.target.value) || 30)))}
               className="w-10 bg-transparent text-right tabular-nums text-[11.5px] text-white outline-none" />s
           </label>
-          <label className="flex h-8 items-center gap-1 rounded border border-[#374053] bg-[#11141a] px-2 text-[10px] text-[#aab3c2]">
+          <label className="flex h-8 items-center gap-1 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[10px] text-[#aab3c2]">
             MAX
             <select value={candidateLimit} onChange={e => setCandidateLimit(Number(e.target.value))}
               className="bg-transparent tabular-nums text-[11.5px] text-white outline-none">
@@ -1366,7 +1366,7 @@ export function ShortsFactoryClient({
                     type="button"
                     disabled={reframing || !activeVideo?.url}
                     onClick={() => void handleAutoReframeFace()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-3 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[rgba(24,24,30,0.58)] px-3 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     {reframing ? "Detecting…" : "Face Reframe"}
@@ -1477,34 +1477,34 @@ export function ShortsFactoryClient({
                 <label className="block space-y-1">
                   <span className="text-[11px] text-[#8f9ab0]">Clip Title</span>
                   <input type="text" value={activeCandidate.title} onChange={e => updateCandidate(activeCandidate.id, { title: e.target.value })}
-                    className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white" />
+                    className="h-8 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white" />
                 </label>
 
                 <label className="block space-y-1">
                   <span className="text-[11px] text-[#8f9ab0]">Opening Hook</span>
                   <input type="text" value={activeCandidate.hook} onChange={e => updateCandidate(activeCandidate.id, { hook: e.target.value })}
-                    className="h-8 w-full rounded border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white" />
+                    className="h-8 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white" />
                 </label>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
                     <span className="text-[10.5px] text-[#8f9ab0]">In (sec)</span>
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.max(0, Number((activeCandidate.start - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">-</button>
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.max(0, Number((activeCandidate.start - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">-</button>
                       <input type="number" min={0} step={0.5} value={activeCandidate.start}
                         onChange={e => updateCandidate(activeCandidate.id, { start: Math.max(0, Number(e.target.value)) })}
-                        className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-center tabular-nums text-[11px] text-white" />
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.min(activeCandidate.end - 1, Number((activeCandidate.start + 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">+</button>
+                        className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1.5 text-center tabular-nums text-[11px] text-white" />
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { start: Math.min(activeCandidate.end - 1, Number((activeCandidate.start + 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">+</button>
                     </div>
                   </div>
                   <div className="space-y-1">
                     <span className="text-[10.5px] text-[#8f9ab0]">Out (sec)</span>
                     <div className="flex gap-1">
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number((activeCandidate.end - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">-</button>
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number((activeCandidate.end - 0.5).toFixed(1))) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">-</button>
                       <input type="number" min={activeCandidate.start + 1} step={0.5} value={activeCandidate.end}
                         onChange={e => updateCandidate(activeCandidate.id, { end: Math.max(activeCandidate.start + 1, Number(e.target.value)) })}
-                        className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1.5 text-center tabular-nums text-[11px] text-white" />
-                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Number((activeCandidate.end + 0.5).toFixed(1)) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[#11141a] text-xs text-white cursor-pointer">+</button>
+                        className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1.5 text-center tabular-nums text-[11px] text-white" />
+                      <button type="button" onClick={() => updateCandidate(activeCandidate.id, { end: Number((activeCandidate.end + 0.5).toFixed(1)) })} className="h-7 w-7 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-xs text-white cursor-pointer">+</button>
                     </div>
                   </div>
                 </div>
@@ -1527,21 +1527,21 @@ export function ShortsFactoryClient({
                       const spd = Number(e.target.value);
                       updateCandidate(activeCandidate.id, { speed: spd });
                       if (videoRef.current) videoRef.current.playbackRate = spd;
-                    }} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1 text-[11px] text-white">
+                    }} className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1 text-[11px] text-white">
                       <option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option>
                     </select>
                   </label>
                   <label className="space-y-1">
                     <span className="text-[10px] text-[#8f9ab0]">Color</span>
                     <select value={activeCandidate.colorPreset} onChange={e => updateCandidate(activeCandidate.id, { colorPreset: e.target.value })}
-                      className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1 text-[11px] text-white">
+                      className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1 text-[11px] text-white">
                       {Object.keys(COLOR_PRESETS).map(k => <option key={k} value={k}>{k}</option>)}
                     </select>
                   </label>
                   <label className="space-y-1">
                     <span className="text-[10px] text-[#8f9ab0]">Karaoke</span>
                     <select value={karaokeStyle} onChange={e => setKaraokeStyle(e.target.value as PodcastCaptionStyle)}
-                      className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-1 text-[11px] text-white">
+                      className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1 text-[11px] text-white">
                       <option value="off">Off</option>
                       <option value="clean">Clean</option>
                       <option value="bold">Bold Green</option>
@@ -1577,14 +1577,14 @@ export function ShortsFactoryClient({
                     <ImageIcon className="h-3 w-3" /> Brand &amp; Music
                   </div>
                   <select value={activeCandidate.logoAssetId} onChange={e => updateCandidate(activeCandidate.id, { logoAssetId: e.target.value })}
-                    className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                    className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white">
                     <option value="">No logo overlay</option>
                     {projectLogoAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
                   </select>
                   <label className="block space-y-1">
                     <span className="flex items-center gap-1 text-[10px] text-[#8f9ab0]"><Music2 className="h-3 w-3" /> Background music</span>
                     <select value={activeCandidate.musicAssetId} onChange={e => updateCandidate(activeCandidate.id, { musicAssetId: e.target.value })}
-                      className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11px] text-white">
+                      className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-white">
                       <option value="">Original audio only</option>
                       {projectMusicAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
                     </select>
@@ -1630,7 +1630,7 @@ export function ShortsFactoryClient({
                     {rendering ? `Worker ${renderProgress}%…` : "Queue Worker Render (Approved)"}
                   </button>
                   {renderJob && (
-                    <div className="space-y-1.5 rounded border border-[#374053] bg-[#181c24] p-2">
+                    <div className="space-y-1.5 rounded border border-[#374053] bg-[rgba(24,24,30,0.58)] p-2">
                       <div className="flex justify-between text-[10px] text-[#cbd2dc]">
                         <span>{renderLabel || renderJob.status}</span>
                         <span className="tabular-nums">{renderJob.progress}%</span>

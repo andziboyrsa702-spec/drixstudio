@@ -2103,7 +2103,7 @@ export function PodcastStudioClient({
             value={projectId}
             onChange={e => setProjectId(e.target.value)}
             aria-label="Project"
-            className="h-8 rounded border border-[#374053] bg-[#11141a] px-2.5 text-[12px] text-[#f2f2f2]"
+            className="h-8 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-[#f2f2f2]"
           >
             {projects.length ? projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>) : <option value="">No projects</option>}
           </select>
@@ -2186,7 +2186,7 @@ export function PodcastStudioClient({
             type="button"
             disabled={detectingFaces || !activeVideoAsset}
             onClick={() => void handleRunAiFaceDetection()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[#181c24] px-2.5 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323846] bg-[rgba(24,24,30,0.58)] px-2.5 text-[11.5px] font-semibold text-[#cbd2dc] hover:text-white disabled:opacity-40 cursor-pointer"
           >
             <UserCheck className="h-3.5 w-3.5" />
             {detectingFaces ? "Scanning…" : "Face Focus"}
@@ -2397,7 +2397,7 @@ export function PodcastStudioClient({
       )}
 
       {/* Episode Readiness Strip — answers "what is needed before publishing?" */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[#242b38] bg-[#11151c] px-2.5 py-1.5 text-[10.5px]">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[#11151c] px-2.5 py-1.5 text-[10.5px]">
         <span className="mr-1 font-semibold uppercase tracking-[0.08em] text-[#6d798f]">Readiness</span>
         <button
           type="button"
@@ -2504,7 +2504,7 @@ export function PodcastStudioClient({
                   </span>
                 )}
                 {voiceChainEnabled && (
-                  <span className="rounded border border-[#323846] bg-[#181c24] px-1.5 py-0.5 text-[10px] text-[#cbd2dc]">
+                  <span className="rounded border border-[#323846] bg-[rgba(24,24,30,0.58)] px-1.5 py-0.5 text-[10px] text-[#cbd2dc]">
                     Voice Chain ON
                   </span>
                 )}
@@ -2529,7 +2529,7 @@ export function PodcastStudioClient({
                     value={lowerThirdStyle}
                     onChange={e => setLowerThirdStyle(e.target.value as LowerThirdStyle)}
                     aria-label="Lower third style"
-                    className="h-5 rounded border border-[#374053] bg-[#11141a] px-1.5 text-[10px] text-[#d5dce8]"
+                    className="h-5 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10px] text-[#d5dce8]"
                   >
                     <option value="bar">Bar</option>
                     <option value="pill">Pill</option>
@@ -2601,7 +2601,7 @@ export function PodcastStudioClient({
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[#7f899b] px-4">
                     <Mic2 className="h-7 w-7 text-[#3f4a5c]" />
-                    <p className="text-[13px] font-medium text-[#c5cedb]">No camera footage assigned</p>
+                    <p className="text-[13px] font-medium text-[#e4e4e7]">No camera footage assigned</p>
                     <div className="flex flex-wrap justify-center items-center gap-2 text-[12px]">
                       <button type="button" onClick={() => uploadInputRef.current?.click()} className="text-white underline cursor-pointer">Upload video</button>
                       <span className="text-[#4a5568]">·</span>
@@ -2727,7 +2727,7 @@ export function PodcastStudioClient({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select value={playbackRate} onChange={e => setPlaybackRate(Number(e.target.value))} aria-label="Playback speed" className="h-7 rounded border border-[#323c4e] bg-[#11141a] px-1.5 text-[11px] text-[#dce3ef]">
+                  <select value={playbackRate} onChange={e => setPlaybackRate(Number(e.target.value))} aria-label="Playback speed" className="h-7 rounded border border-[#323c4e] bg-[rgba(12,12,16,0.62)] px-1.5 text-[11px] text-[#dce3ef]">
                     <option value={0.75}>0.75×</option>
                     <option value={1}>1×</option>
                     <option value={1.25}>1.25×</option>
@@ -2765,20 +2765,20 @@ export function PodcastStudioClient({
                     </button>
                   </div>
                   <div className="mt-2 space-y-1.5">
-                    <select value={cam.assetId} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c)))} aria-label={`${cam.label} video`} className="h-7 w-full rounded border border-[#374053] bg-[#11141a] px-2 text-[11px] text-[#e5ebf5]">
+                    <select value={cam.assetId} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, assetId: e.target.value } : c)))} aria-label={`${cam.label} video`} className="h-7 w-full rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[11px] text-[#e5ebf5]">
                       <option value="">Unassigned</option>
                       {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                     </select>
                     <div className="grid grid-cols-2 gap-1">
-                      <input value={cam.speakerName} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c)))} placeholder="Speaker" className="h-6 w-full rounded border border-[#2e3645] bg-[#11141a] px-1.5 text-[11px] text-white" />
-                      <input value={cam.speakerRole} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c)))} placeholder="Role" className="h-6 w-full rounded border border-[#2e3645] bg-[#11141a] px-1.5 text-[10.5px] text-[#a6b0c0]" />
+                      <input value={cam.speakerName} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerName: e.target.value } : c)))} placeholder="Speaker" className="h-6 w-full rounded border border-[#2e3645] bg-[rgba(12,12,16,0.62)] px-1.5 text-[11px] text-white" />
+                      <input value={cam.speakerRole} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, speakerRole: e.target.value } : c)))} placeholder="Role" className="h-6 w-full rounded border border-[#2e3645] bg-[rgba(12,12,16,0.62)] px-1.5 text-[10.5px] text-[#a6b0c0]" />
                     </div>
                     <div className="flex items-center justify-between gap-1 text-[10.5px] text-[#8a94a6]">
                       <span>Sync (ms)</span>
                       <div className="flex items-center gap-0.5">
-                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs - 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[#11141a] text-[10px] text-[#cbd5e1] cursor-pointer">-</button>
-                        <input type="number" step={25} value={cam.syncOffsetMs} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: Number(e.target.value) || 0 } : c)))} className="h-5 w-14 rounded border border-[#343d4f] bg-[#11141a] px-1 text-center tabular-nums text-[10.5px] text-white" />
-                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs + 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[#11141a] text-[10px] text-[#cbd5e1] cursor-pointer">+</button>
+                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs - 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#cbd5e1] cursor-pointer">-</button>
+                        <input type="number" step={25} value={cam.syncOffsetMs} onChange={e => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: Number(e.target.value) || 0 } : c)))} className="h-5 w-14 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-1 text-center tabular-nums text-[10.5px] text-white" />
+                        <button type="button" onClick={() => setCameras(prev => prev.map(c => (c.slot === cam.slot ? { ...c, syncOffsetMs: c.syncOffsetMs + 50 } : c)))} className="h-5 w-5 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] text-[10px] text-[#cbd5e1] cursor-pointer">+</button>
                       </div>
                     </div>
                   </div>
@@ -2791,14 +2791,14 @@ export function PodcastStudioClient({
           <section className="grid gap-2.5 rounded-md border border-[var(--hairline-strong)] bg-[var(--surface)] p-3 md:grid-cols-2 lg:grid-cols-4">
             <label className="block space-y-1">
               <span className="text-[11px] font-medium text-[#b5becd]">Episode intro clip</span>
-              <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
+              <select value={introAssetId} onChange={e => setIntroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                 <option value="">None</option>
                 {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
             <label className="block space-y-1">
               <span className="text-[11px] font-medium text-[#b5becd]">Episode outro clip</span>
-              <select value={outroAssetId} onChange={e => setOutroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
+              <select value={outroAssetId} onChange={e => setOutroAssetId(e.target.value)} className="h-7 w-full rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                 <option value="">None</option>
                 {projectVideos.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
@@ -2806,14 +2806,14 @@ export function PodcastStudioClient({
             <label className="block space-y-1">
               <span className="text-[11px] font-medium text-[#b5becd]">Min shot / Silence gate</span>
               <div className="flex gap-1.5">
-                <select value={minShotSec} onChange={e => setMinShotSec(Number(e.target.value))} className="h-7 flex-1 rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
+                <select value={minShotSec} onChange={e => setMinShotSec(Number(e.target.value))} className="h-7 flex-1 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                   <option value={1.5}>1.5s</option>
                   <option value={2}>2s</option>
                   <option value={3}>3s</option>
                   <option value={5}>5s</option>
                   <option value={8}>8s</option>
                 </select>
-                <select value={silenceThreshold} onChange={e => setSilenceThreshold(Number(e.target.value))} aria-label="Noise gate threshold" className="h-7 flex-1 rounded border border-[#343d4f] bg-[#11141a] px-2 text-[11.5px] text-white">
+                <select value={silenceThreshold} onChange={e => setSilenceThreshold(Number(e.target.value))} aria-label="Noise gate threshold" className="h-7 flex-1 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white">
                   <option value={0.015}>Sensitive</option>
                   <option value={0.03}>Normal</option>
                   <option value={0.06}>Strict</option>

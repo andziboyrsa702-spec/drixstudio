@@ -88,7 +88,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
         <div className="h-px flex-1 bg-[#2c3444]" />
       </div>
 
-      <div className="mb-5 grid grid-cols-2 rounded-lg border border-[#272e3b] bg-[#11141a] p-1">
+      <div className="mb-5 grid grid-cols-2 rounded-lg border border-[#272e3b] bg-[rgba(12,12,16,0.62)] p-1">
         {(["signin", "signup"] as const).map(m => (
           <button
             key={m}
@@ -116,7 +116,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
               autoComplete="name"
               placeholder="Alex Rivera"
               maxLength={80}
-              className="h-10 w-full rounded-lg border border-[#323a4b] bg-[#11141a] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-[#323a4b] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
             />
           </label>
         )}
@@ -129,7 +129,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
             autoComplete="email"
             placeholder="name@studio.com"
             required
-            className="h-10 w-full rounded-lg border border-[#323a4b] bg-[#11141a] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+            className="h-10 w-full rounded-lg border border-[#323a4b] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
           />
         </label>
 
@@ -154,7 +154,7 @@ export default function AuthForm({ error, message }: { error?: string; message?:
               placeholder="Minimum 8 characters"
               minLength={8}
               required
-              className="h-10 w-full rounded-lg border border-[#323a4b] bg-[#11141a] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-[#323a4b] bg-[rgba(12,12,16,0.62)] px-3.5 text-[13.5px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
             />
           </label>
         )}

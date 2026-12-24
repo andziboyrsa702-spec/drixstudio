@@ -360,8 +360,7 @@ export function TemplatesClient() {
             </button>
           )}
           <h1
-            style={{ fontFamily: "'Space Grotesk', Inter, sans-serif" }}
-            className="text-[26px] font-bold tracking-tight text-white sm:text-[32px]"
+            className="text-[28px] font-semibold tracking-[-0.025em] text-[#f5f5f7] sm:text-[34px]"
           >
             {destination === "home" ? "What will you design today?" : `${destLabel} Templates`}
           </h1>
@@ -559,7 +558,7 @@ export function TemplatesClient() {
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <h2 style={{ fontFamily: "'Space Grotesk', Inter, sans-serif" }} className="text-[18px] font-bold text-white">
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
                   Presentations · .PPTX
                 </h2>
                 <p className="text-[12px] text-[#8a8a93]">50 non-repeating decks with real editorial photography &amp; native PowerPoint export</p>
@@ -611,7 +610,7 @@ export function TemplatesClient() {
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <h2 style={{ fontFamily: "'Space Grotesk', Inter, sans-serif" }} className="text-[18px] font-bold text-white">
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
                   YouTube Intros &amp; Outros (10–20s)
                 </h2>
                 <p className="text-[12px] text-[#8a8a93]">Multi-act video openers &amp; end screens with everyday YouTube stereo soundtracks</p>
@@ -665,7 +664,7 @@ export function TemplatesClient() {
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <h2 style={{ fontFamily: "'Space Grotesk', Inter, sans-serif" }} className="text-[18px] font-bold text-white">
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
                   Posters, Social &amp; Broadcast Graphics
                 </h2>
                 <p className="text-[12px] text-[#8a8a93]">Drag-to-replace real photography, 1,500+ vector elements &amp; live studio export</p>
@@ -835,7 +834,7 @@ export function TemplatesClient() {
       {/* ── POSTERS / SOCIAL / NEWS / EVENTS GRAPHICS GALLERY ────────── */}
       {isGraphicsView && (
         <div className="space-y-4">
-          <div className="studio-toolbar space-y-2.5 rounded-md border border-[#282e39] px-4 py-3">
+          <div className="studio-toolbar space-y-2.5 rounded-md border border-[rgba(255,255,255,0.095)] px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(["All", "Video", "Social", "Podcast", "Church", "Sports", "Football", "News", "School", "Corporate", "Events", "Saved"] as const).map(cat => (
@@ -851,7 +850,7 @@ export function TemplatesClient() {
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1 rounded-md border border-[#2d3544] bg-[#0f1218] p-0.5">
+              <div className="flex items-center gap-1 rounded-md border border-[rgba(255,255,255,0.11)] bg-[rgba(10,10,14,0.60)] p-0.5">
                 {(["All", "16:9", "9:16", "4:5", "1:1"] as const).map(ratio => (
                   <button
                     key={ratio}
@@ -905,7 +904,7 @@ export function TemplatesClient() {
                   key={item.id}
                   onMouseEnter={() => setHoveredLiveId(item.id)}
                   onMouseLeave={() => setHoveredLiveId(curr => (curr === item.id ? null : curr))}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-[#2a303c] bg-[#141820] transition hover:border-[#556178]"
+                  className="group flex flex-col overflow-hidden rounded-lg border border-[rgba(255,255,255,0.10)] bg-[rgba(22,22,28,0.58)] transition hover:border-[#556178]"
                 >
                   <div className={`relative flex w-full items-center justify-center overflow-hidden ${isVertical || isSquare ? "h-[270px] bg-[#0c0e13] py-3" : "aspect-video bg-[#0a0c10]"}`}>
                     <div
@@ -931,19 +930,19 @@ export function TemplatesClient() {
                   <div className="flex flex-1 flex-col justify-between p-4">
                     <div>
                       <h3 className="text-[14px] font-semibold text-white">{item.name}</h3>
-                      <p className="mt-1 truncate text-[11.5px] text-[#8d97a7]">{item.title} — {item.subtitle}</p>
+                      <p className="mt-1 truncate text-[11.5px] text-[#a1a1aa]">{item.title} — {item.subtitle}</p>
                     </div>
-                    <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#252b36] pt-3">
+                    <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[rgba(255,255,255,0.09)] pt-3">
                       <Link
                         href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
-                        className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-[#242b38] px-3 text-[11.5px] font-semibold text-white hover:bg-[#313a4b]"
+                        className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-[rgba(255,255,255,0.10)] px-3 text-[11.5px] font-semibold text-white hover:bg-[#313a4b]"
                       >
                         <Pencil className="h-3.5 w-3.5" /> Open in Canvas
                       </Link>
                       <button type="button" onClick={() => sendTemplateToLive(item)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#c91522] px-3 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer">
                         <Radio className="h-3.5 w-3.5" /> Live
                       </button>
-                      <button type="button" onClick={() => downloadTemplatePng(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#343d4d] bg-[#1a1f28] text-[#cfd7e3] hover:text-white cursor-pointer" title="Download PNG">
+                      <button type="button" onClick={() => downloadTemplatePng(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[rgba(255,255,255,0.13)] bg-[rgba(255,255,255,0.06)] text-[#e4e4e7] hover:text-white cursor-pointer" title="Download PNG">
                         <Download className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -982,24 +981,24 @@ export function TemplatesClient() {
             <section className="studio-panel space-y-4 rounded-md border border-[#374053] p-5">
               <div className="text-[14px] font-semibold text-white">Save Reusable Production Sequence Preset</div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                <input type="text" placeholder="Template name" value={newName} onChange={e => setNewName(e.target.value)} className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white sm:col-span-2" />
-                <select value={newRes} onChange={e => setNewRes(e.target.value as StudioTemplate["resolution"])} className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white">
+                <input type="text" placeholder="Template name" value={newName} onChange={e => setNewName(e.target.value)} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white sm:col-span-2" />
+                <select value={newRes} onChange={e => setNewRes(e.target.value as StudioTemplate["resolution"])} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value="1080p">1080p FHD</option>
                   <option value="1440p">1440p QHD</option>
                   <option value="4k">4K UHD</option>
                 </select>
-                <select value={newFps} onChange={e => setNewFps(Number(e.target.value))} className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white">
+                <select value={newFps} onChange={e => setNewFps(Number(e.target.value))} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value={24}>24 fps</option>
                   <option value={30}>30 fps</option>
                   <option value={60}>60 fps</option>
                 </select>
-                <select value={newAspect} onChange={e => setNewAspect(e.target.value as StudioTemplate["aspectRatio"])} className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white">
+                <select value={newAspect} onChange={e => setNewAspect(e.target.value as StudioTemplate["aspectRatio"])} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value="16:9">16:9</option>
                   <option value="9:16">9:16</option>
                   <option value="4:5">4:5</option>
                   <option value="1:1">1:1</option>
                 </select>
-                <select value={newLaunch} onChange={e => setNewLaunch(e.target.value)} className="h-9 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white">
+                <select value={newLaunch} onChange={e => setNewLaunch(e.target.value)} className="h-9 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white">
                   <option value="editor">Video Editor</option>
                   <option value="audio">Audio DAW</option>
                   <option value="podcast">Podcast Studio</option>
@@ -1007,7 +1006,7 @@ export function TemplatesClient() {
                 </select>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <input type="text" placeholder="Short description…" value={newDesc} onChange={e => setNewDesc(e.target.value)} className="h-9 flex-1 rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[12.5px] text-white" />
+                <input type="text" placeholder="Short description…" value={newDesc} onChange={e => setNewDesc(e.target.value)} className="h-9 flex-1 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white" />
                 <button type="button" onClick={handleSaveCustomTemplate} className="h-9 rounded-md bg-[#c91522] px-4 text-[12.5px] font-medium text-white hover:bg-[#ed1c2b] cursor-pointer">
                   Save Preset
                 </button>
@@ -1019,7 +1018,7 @@ export function TemplatesClient() {
             {filteredSequences.map(tpl => {
               const Icon = iconFor(tpl);
               return (
-                <article key={tpl.id} className="studio-card flex flex-col justify-between overflow-hidden rounded-lg border border-[#2b3240] bg-[#151920]">
+                <article key={tpl.id} className="studio-card flex flex-col justify-between overflow-hidden rounded-lg border border-[#2b3240] bg-[rgba(22,22,28,0.58)]">
                   <div className="border-b border-[#222222] bg-[#0b0b0c] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -1027,12 +1026,12 @@ export function TemplatesClient() {
                           <Icon className="h-4 w-4" />
                         </span>
                         <div>
-                          <div className="text-[10px] font-medium text-[#8690a0]">{tpl.category}</div>
+                          <div className="text-[10px] font-medium text-[#a1a1aa]">{tpl.category}</div>
                           <h2 className="text-[14px] font-semibold text-white">{tpl.name}</h2>
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
-                        <button type="button" onClick={() => toggleFavorite(tpl.id)} className={`rounded p-1 cursor-pointer ${favoriteIds.includes(tpl.id) ? "text-[#c5a059]" : "text-[#586070] hover:text-[#cfd7e3]"}`}>
+                        <button type="button" onClick={() => toggleFavorite(tpl.id)} className={`rounded p-1 cursor-pointer ${favoriteIds.includes(tpl.id) ? "text-[#c5a059]" : "text-[#586070] hover:text-[#e4e4e7]"}`}>
                           <Star className={`h-3.5 w-3.5 ${favoriteIds.includes(tpl.id) ? "fill-current" : ""}`} />
                         </button>
                         {tpl.isCustom && (
@@ -1045,8 +1044,8 @@ export function TemplatesClient() {
                   </div>
                   <div className="flex flex-1 flex-col justify-between p-4">
                     <p className="text-[12px] leading-relaxed text-[#949eaf]">{tpl.description}</p>
-                    <form action={createProject} className="mt-4 space-y-2 border-t border-[#252b36] pt-3">
-                      <input name="name" defaultValue={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`} required maxLength={120} className="h-8 w-full rounded-md border border-[#323a4b] bg-[#0f1218] px-2.5 text-[12px] text-white" />
+                    <form action={createProject} className="mt-4 space-y-2 border-t border-[rgba(255,255,255,0.09)] pt-3">
+                      <input name="name" defaultValue={`${tpl.name} — ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`} required maxLength={120} className="h-8 w-full rounded-md border border-[#323a4b] bg-[rgba(10,10,14,0.60)] px-2.5 text-[12px] text-white" />
                       <input type="hidden" name="description" value={tpl.description} />
                       <input type="hidden" name="project_type" value={tpl.type} />
                       <input type="hidden" name="resolution" value={tpl.resolution} />

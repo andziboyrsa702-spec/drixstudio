@@ -168,7 +168,7 @@ export function ProjectsClient({
                   required
                   maxLength={120}
                   placeholder="Episode 04 — Studio Cut"
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
                 />
               </label>
 
@@ -178,7 +178,7 @@ export function ProjectsClient({
                   name="description"
                   maxLength={320}
                   placeholder="Optional shoot or client notes"
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-3 text-[13px] text-white placeholder:text-[#555555] focus:border-[#555555] focus:outline-none"
                 />
               </label>
 
@@ -187,7 +187,7 @@ export function ProjectsClient({
                 <select
                   name="resolution"
                   defaultValue={initialPreferences.defaultResolution}
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
                   <option value="720p">720p HD</option>
                   <option value="1080p">1080p FHD</option>
@@ -201,7 +201,7 @@ export function ProjectsClient({
                 <select
                   name="fps"
                   defaultValue={String(initialPreferences.defaultFps)}
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
                   <option value="24">24 fps</option>
                   <option value="25">25 fps</option>
@@ -217,7 +217,7 @@ export function ProjectsClient({
                   name="aspect_ratio"
                   value={aspectRatio}
                   onChange={e => setAspectRatio(e.target.value)}
-                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
+                  className="h-9 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 font-mono text-[12px] text-white focus:border-[#555555] focus:outline-none"
                 >
                   <option value="16:9">16:9</option>
                   <option value="9:16">9:16</option>

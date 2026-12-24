@@ -120,7 +120,7 @@ export function CommandPalette({
       }}
     >
       <div className="studio-panel w-full max-w-[560px] overflow-hidden rounded-lg border border-[#353d4d] shadow-[0_24px_80px_rgba(0,0,0,0.85)]">
-        <div className="flex items-center gap-2.5 border-b border-[#2a303c] px-4 py-3">
+        <div className="flex items-center gap-2.5 border-b border-[rgba(255,255,255,0.10)] px-4 py-3">
           <Search className="h-4 w-4 text-[#60a5fa]" />
           <input
             ref={inputRef}

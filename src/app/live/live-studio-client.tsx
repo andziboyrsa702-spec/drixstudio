@@ -3568,7 +3568,7 @@ export function LiveStudioClient({
             onChange={e => setEncoderPreset(e.target.value as BroadcastEncoderPreset)}
             disabled={rtmpOutputLive || rtmpOutputStarting || recording || ndiOutputLive || ndiOutputStarting}
             aria-label="Live Broadcast Quality"
-            className="h-8 rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-[#e0e0e0]"
+            className="h-8 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[11px] text-[#e0e0e0]"
           >
             {Object.values(BROADCAST_ENCODER_PROFILES).map(p => (
               <option key={p.id} value={p.id}>
@@ -3610,7 +3610,7 @@ export function LiveStudioClient({
             onChange={e => setRecFps(Number(e.target.value) as 30 | 60)}
             disabled={recording}
             aria-label="Recording FPS"
-            className="h-8 rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-[#e0e0e0]"
+            className="h-8 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[11px] text-[#e0e0e0]"
           >
             <option value={30}>30 FPS</option>
             <option value={60}>60 FPS</option>
@@ -3620,7 +3620,7 @@ export function LiveStudioClient({
             onChange={e => setRecBitrateMbps(Number(e.target.value) as 4 | 8 | 14)}
             disabled={recording}
             aria-label="Recording Bitrate"
-            className="h-8 rounded border border-[#343d4f] bg-[#11141a] px-2 font-mono text-[11px] text-[#e0e0e0]"
+            className="h-8 rounded border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2 font-mono text-[11px] text-[#e0e0e0]"
           >
             <option value={4}>4 Mbps</option>
             <option value={8}>8 Mbps HD</option>
@@ -4163,7 +4163,7 @@ export function LiveStudioClient({
                       </div>
                       <div className="flex items-center justify-between border-t border-[#262f3d] pt-2">
                         <span className="text-[9.5px] text-[#c4ccd8]">Headphone Monitor (local speakers/cans)</span>
-                        <button type="button" onClick={() => setMonitorEnabled(v => !v)} className={`h-6 rounded border px-2 text-[9.5px] font-semibold cursor-pointer ${monitorEnabled ? "border-[#22c55e] bg-[#0e2418] text-[#86efac]" : "border-[#394457] text-[#c5cedb]"}`}>{monitorEnabled ? "ON" : "OFF"}</button>
+                        <button type="button" onClick={() => setMonitorEnabled(v => !v)} className={`h-6 rounded border px-2 text-[9.5px] font-semibold cursor-pointer ${monitorEnabled ? "border-[#22c55e] bg-[#0e2418] text-[#86efac]" : "border-[#394457] text-[#e4e4e7]"}`}>{monitorEnabled ? "ON" : "OFF"}</button>
                       </div>
                       <BroadcastAudioProcessingPanel threshold={compressorThreshold} ratio={compressorRatio} highPassEnabled={highPassEnabled} onThresholdChange={setCompressorThreshold} onRatioChange={setCompressorRatio} onHighPassChange={setHighPassEnabled} />
                     </div>
@@ -4530,7 +4530,7 @@ export function LiveStudioClient({
                     <select
                       value={targetProjectId}
                       onChange={e => setTargetProjectId(e.target.value)}
-                      className="h-8 rounded border border-[#374053] bg-[#11141a] px-2 text-[11.5px] text-white"
+                      className="h-8 rounded border border-[#374053] bg-[rgba(12,12,16,0.62)] px-2 text-[11.5px] text-white"
                     >
                       {projects.map(p => (
                         <option key={p.id} value={p.id}>{p.name}</option>

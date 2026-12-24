@@ -1642,7 +1642,7 @@ export function GraphicsTemplateDesigner({
               <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
                 <div>
                   <div className="text-[12px] font-semibold text-white">Motion &amp; Video Studio</div>
-                  <p className="mt-0.5 text-[10.5px] text-[#8690a0]">
+                  <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
                     Add a looping MP4/WebM video file or apply a real-time 60fps motion backdrop to any template, then click <strong>Export Video</strong>.
                   </p>
                 </div>
@@ -1717,13 +1717,13 @@ export function GraphicsTemplateDesigner({
               <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto pr-1">
                 <div>
                   <div className="text-[12px] font-semibold text-white">Studio Photos &amp; Grading</div>
-                  <p className="mt-0.5 text-[10.5px] text-[#8690a0]">
+                  <p className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
                     Drag any photo straight onto the poster—or click a photo—to replace the existing image instantly.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-1.5">
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-2 text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b]">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ed1c2b]">
                     <ImagePlus className="h-3.5 w-3.5" />
                     <span>Replace Photo</span>
                     <input
@@ -1736,7 +1736,7 @@ export function GraphicsTemplateDesigner({
                       }}
                     />
                   </label>
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-2 text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b]">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] py-2 text-[10px] font-medium text-[#f5f5f7] hover:border-[#ed1c2b]">
                     <ImagePlus className="h-3.5 w-3.5" />
                     <span>Add Layer</span>
                     <input
@@ -1763,14 +1763,14 @@ export function GraphicsTemplateDesigner({
                         className={`rounded px-1.5 py-1 text-[9.5px] font-medium cursor-pointer ${
                           (design.photoFilter ?? "none") === f.value
                             ? "bg-[#c91522] text-white"
-                            : "bg-[#1a1f28] text-[#9aa5b5] hover:text-white"
+                            : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa] hover:text-white"
                         }`}
                       >
                         {f.label}
                       </button>
                     ))}
                   </div>
-                  <label className="block text-[10px] text-[#98a3b3]">
+                  <label className="block text-[10px] text-[#a1a1aa]">
                     Scrim / Tint · {design.backgroundScrimOpacity ?? 40}%
                     <input
                       type="range"
@@ -1781,7 +1781,7 @@ export function GraphicsTemplateDesigner({
                       className="w-full accent-[#ed1c2b]"
                     />
                   </label>
-                  <label className="block text-[10px] text-[#98a3b3]">
+                  <label className="block text-[10px] text-[#a1a1aa]">
                     Brightness · {design.photoBrightness ?? 100}%
                     <input
                       type="range"
@@ -1792,7 +1792,7 @@ export function GraphicsTemplateDesigner({
                       className="w-full accent-[#ed1c2b]"
                     />
                   </label>
-                  <label className="block text-[10px] text-[#98a3b3]">
+                  <label className="block text-[10px] text-[#a1a1aa]">
                     Contrast · {design.photoContrast ?? 100}%
                     <input
                       type="range"
@@ -1803,7 +1803,7 @@ export function GraphicsTemplateDesigner({
                       className="w-full accent-[#ed1c2b]"
                     />
                   </label>
-                  <label className="block text-[10px] text-[#98a3b3]">
+                  <label className="block text-[10px] text-[#a1a1aa]">
                     Soft Focus Blur · {design.photoBlur ?? 0}px
                     <input
                       type="range"
@@ -1827,7 +1827,7 @@ export function GraphicsTemplateDesigner({
                         e.dataTransfer.setData("text/plain", photo.src);
                         e.dataTransfer.effectAllowed = "copy";
                       }}
-                      className="group overflow-hidden rounded-md border border-[#2a303c] bg-[#171b22] transition hover:border-[#ed1c2b] cursor-grab active:cursor-grabbing"
+                      className="group overflow-hidden rounded-md border border-[rgba(255,255,255,0.10)] bg-[#171b22] transition hover:border-[#ed1c2b] cursor-grab active:cursor-grabbing"
                     >
                       <button
                         type="button"
@@ -1842,7 +1842,7 @@ export function GraphicsTemplateDesigner({
                         </span>
                       </button>
                       <div className="p-1.5">
-                        <div className="truncate text-[9.5px] font-medium text-[#dce3ee]">{photo.name}</div>
+                        <div className="truncate text-[9.5px] font-medium text-[#f5f5f7]">{photo.name}</div>
                         <div className="mt-1 flex gap-1">
                           <button
                             type="button"
@@ -1924,7 +1924,7 @@ export function GraphicsTemplateDesigner({
                       className={`flex items-center justify-between gap-1.5 rounded border px-2 py-1.5 text-[11px] cursor-pointer ${
                         selectedLayerId === layer.id
                           ? "border-[#ed1c2b] bg-[#221a1e] text-white"
-                          : "border-[#2a303c] bg-[#191d24] text-[#c7d0dc] hover:border-[#414a5c]"
+                          : "border-[rgba(255,255,255,0.10)] bg-[#191d24] text-[#c7d0dc] hover:border-[#414a5c]"
                       }`}
                     >
                       <span className="truncate font-medium">{layer.name}</span>
@@ -1991,7 +1991,7 @@ export function GraphicsTemplateDesigner({
                   <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">
                     Base Broadcast Layers
                   </div>
-                  <div className="space-y-1.5 text-[11px] text-[#c5cedb]">
+                  <div className="space-y-1.5 text-[11px] text-[#e4e4e7]">
                     {(
                       [
                         ["showLogo", "Brand Logo / Bug"],
@@ -2024,7 +2024,7 @@ export function GraphicsTemplateDesigner({
                   </p>
                 </div>
 
-                <label className="block space-y-1 text-[10.5px] text-[#9aa5b5]">
+                <label className="block space-y-1 text-[10.5px] text-[#a1a1aa]">
                   <span>Saved Brand Kit</span>
                   <select
                     value={activeKitId}
@@ -2040,7 +2040,7 @@ export function GraphicsTemplateDesigner({
                   </select>
                 </label>
 
-                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#3f4a5d] bg-[#181c24] p-2.5 text-[11px] text-[#d2dae6] hover:border-[#ed1c2b]">
+                <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2.5 text-[11px] text-[#d2dae6] hover:border-[#ed1c2b]">
                   <ImagePlus className="h-4 w-4 shrink-0" />
                   <span>Upload logo (PNG/JPG/WebP)</span>
                   <input
@@ -2088,7 +2088,7 @@ export function GraphicsTemplateDesigner({
                             <span className="flex-1" style={{ background: pal.accentSecondary }} />
                             <span className="flex-1" style={{ background: pal.foreground }} />
                           </div>
-                          <div className="mt-1 truncate text-[9.5px] font-medium text-[#cfd7e3]">{pal.name}</div>
+                          <div className="mt-1 truncate text-[9.5px] font-medium text-[#e4e4e7]">{pal.name}</div>
                         </button>
                       ))}
                     </div>
@@ -2098,7 +2098,7 @@ export function GraphicsTemplateDesigner({
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[#848e9e]">
                       Background Photo &amp; Scrim
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#3f4a5d] bg-[#181c24] p-2 text-[10.5px] text-[#d2dae6] hover:border-[#ed1c2b]">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-[rgba(255,255,255,0.16)] bg-[rgba(24,24,30,0.58)] p-2 text-[10.5px] text-[#d2dae6] hover:border-[#ed1c2b]">
                       <ImagePlus className="h-3.5 w-3.5 shrink-0" />
                       <span>Upload background photo</span>
                       <input
@@ -2110,7 +2110,7 @@ export function GraphicsTemplateDesigner({
                     </label>
                     {design.backgroundImageDataUrl && (
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] text-[#98a3b3]">
+                        <label className="block text-[10px] text-[#a1a1aa]">
                           Dark scrim · {design.backgroundScrimOpacity ?? 52}%
                           <input
                             type="range"
@@ -2157,7 +2157,7 @@ export function GraphicsTemplateDesigner({
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={logo.url} alt={logo.name} draggable={false} className="max-h-full max-w-full object-contain" />
                           </div>
-                          <div className="mt-1 truncate text-[9.5px] text-[#c5cedb]">{logo.name}</div>
+                          <div className="mt-1 truncate text-[9.5px] text-[#e4e4e7]">{logo.name}</div>
                           <div className="mt-1 flex gap-1">
                             <button
                               type="button"
@@ -2165,14 +2165,14 @@ export function GraphicsTemplateDesigner({
                                 update({ logoDataUrl: logo.url, showLogo: true });
                                 setStatus(`Applied logo: ${logo.name}`);
                               }}
-                              className="flex-1 rounded bg-[#242b38] py-0.5 text-[9px] text-white hover:bg-[#323c4e] cursor-pointer"
+                              className="flex-1 rounded bg-white/[0.10] py-0.5 text-[9px] text-white hover:bg-white/[0.18] cursor-pointer"
                             >
                               Logo
                             </button>
                             <button
                               type="button"
                               onClick={() => replacePosterPhoto(logo.url, logo.name, "auto")}
-                              className="flex-1 rounded bg-[#1d232e] py-0.5 text-[9px] text-[#cfd7e3] hover:text-white cursor-pointer"
+                              className="flex-1 rounded bg-white/[0.06] py-0.5 text-[9px] text-[#d4d4d8] hover:bg-white/[0.14] hover:text-white cursor-pointer"
                             >
                               Photo
                             </button>
@@ -2183,7 +2183,7 @@ export function GraphicsTemplateDesigner({
                   </div>
                 )}
 
-                <Link href="/brand" className="block pt-1 text-[11px] text-[#9fc0ff] hover:underline">
+                <Link href="/brand" className="block pt-1 text-[11px] font-medium text-[#ff6b76] hover:underline">
                   Manage Brand Library &amp; Kits ↗
                 </Link>
               </div>
@@ -2656,7 +2656,7 @@ export function GraphicsTemplateDesigner({
                 <button
                   type="button"
                   onClick={() => update({ liveCountdownEndMs: undefined, title: "05:00" })}
-                  className="inline-flex items-center gap-1 rounded border border-[#3c4556] bg-[#1b2029] px-2.5 py-1.5 text-[11px] text-[#cfd7e3] hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.07)] px-2.5 py-1.5 text-[11px] text-[#e4e4e7] hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" /> Reset
                 </button>

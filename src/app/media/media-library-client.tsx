@@ -493,7 +493,7 @@ export function MediaLibraryClient({
                 value={targetProjectId}
                 onChange={e => setTargetProjectId(e.target.value)}
                 disabled={!projects.length || uploading}
-                className="h-8 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12.5px] text-white"
+                className="h-8 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12.5px] text-white"
               >
                 {projects.length ? (
                   projects.map(p => (
@@ -512,7 +512,7 @@ export function MediaLibraryClient({
                 value={targetFolder}
                 onChange={e => setTargetFolder(e.target.value)}
                 disabled={uploading}
-                className="h-8 rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12.5px] text-white"
+                className="h-8 rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12.5px] text-white"
               >
                 {allFolders.map(f => (
                   <option key={f} value={f}>
@@ -951,7 +951,7 @@ export function MediaLibraryClient({
                 <select
                   value={selectedAsset.folder}
                   onChange={e => void handleFolderChange(selectedAsset, e.target.value)}
-                  className="h-8 w-full rounded-md border border-[#343d4f] bg-[#11141a] px-2.5 text-[12px] text-white"
+                  className="h-8 w-full rounded-md border border-[#343d4f] bg-[rgba(12,12,16,0.62)] px-2.5 text-[12px] text-white"
                 >
                   {allFolders.map(f => (
                     <option key={f} value={f}>
