@@ -1040,6 +1040,25 @@ function buildDeck(b: DeckBlueprint, idx: number): SlideDeck {
     ];
   }
 
+  // Five deliberately different narrative architectures keep the library from feeling batch-generated.
+  // The cover and closing slide stay fixed; the middle sequence changes by deck.
+  const flagshipSequences = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    [0, 1, 5, 2, 6, 3, 4, 7, 8, 9, 12, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20],
+    [0, 1, 4, 2, 3, 5, 7, 6, 8, 9, 10, 12, 11, 13, 14, 16, 15, 17, 19, 18, 20],
+    [0, 1, 2, 5, 6, 3, 7, 4, 8, 9, 10, 13, 12, 11, 14, 15, 17, 16, 18, 19, 20],
+    [0, 1, 3, 2, 6, 5, 4, 8, 7, 9, 12, 10, 13, 11, 14, 16, 15, 18, 17, 19, 20]
+  ] as const;
+  const conciseSequences = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    [0, 1, 4, 3, 2, 5, 6, 7, 8, 9, 10],
+    [0, 1, 2, 5, 3, 4, 6, 7, 9, 8, 10],
+    [0, 1, 3, 4, 5, 2, 7, 6, 8, 9, 10],
+    [0, 1, 4, 5, 3, 2, 6, 7, 8, 9, 10]
+  ] as const;
+  const sequence = (isFlagship21 ? flagshipSequences : conciseSequences)[idx % 5];
+  allSlides = sequence.map(slideIndex => allSlides[slideIndex]);
+
   // Strictly unique slide IDs within each deck
   const slides: SlideItem[] = allSlides.map((s, si) => ({
     ...s,
