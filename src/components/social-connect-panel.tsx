@@ -61,18 +61,18 @@ function PlatformIcon({ platform }: { platform: SocialPlatformId }) {
       return (
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
           <path
-            fill="#ed1c2b"
+            fill="currentColor"
             d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.4-1.9.5-3.9.5-5.8 0-1.9-.1-3.9-.5-5.8Z"
           />
-          <path fill="#ffffff" d="M9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+          <path fill="#0b0b0e" d="M9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
         </svg>
       );
     case "facebook":
       return (
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
-          <circle cx="12" cy="12" r="11" fill="#1877f2" />
+          <circle cx="12" cy="12" r="11" fill="currentColor" />
           <path
-            fill="#ffffff"
+            fill="#0b0b0e"
             d="M15.4 12.8l.5-3.2h-3.1V7.5c0-.9.4-1.7 1.8-1.7H16V3.1s-1.3-.2-2.5-.2c-2.5 0-4.2 1.5-4.2 4.3v2.4H6.5v3.2h2.8v7.8a11.2 11.2 0 0 0 3.5 0v-7.8h2.6Z"
           />
         </svg>
@@ -80,27 +80,27 @@ function PlatformIcon({ platform }: { platform: SocialPlatformId }) {
     case "instagram":
       return (
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
-          <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="#f59e0b" strokeWidth="2.1" />
-          <circle cx="12" cy="12" r="4.3" fill="none" stroke="#f59e0b" strokeWidth="2.1" />
-          <circle cx="17.5" cy="6.6" r="1.2" fill="#f59e0b" />
+          <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="currentColor" strokeWidth="2.1" />
+          <circle cx="12" cy="12" r="4.3" fill="none" stroke="currentColor" strokeWidth="2.1" />
+          <circle cx="17.5" cy="6.6" r="1.2" fill="currentColor" />
         </svg>
       );
     case "twitch":
       return (
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
           <path
-            fill="#38bdf8"
+            fill="currentColor"
             d="M4.3 2L2 5.9v13.7h4.9V22l3.1-2.4h3.9l6.1-6.1V2H4.3Zm13.8 10.6-2.9 2.9h-4.6l-2.6 2v-2H4.5V3.9h13.6v8.7Z"
           />
-          <rect x="13.8" y="6.8" width="1.7" height="4.8" fill="#ffffff" />
-          <rect x="9.5" y="6.8" width="1.7" height="4.8" fill="#ffffff" />
+          <rect x="13.8" y="6.8" width="1.7" height="4.8" fill="currentColor" />
+          <rect x="9.5" y="6.8" width="1.7" height="4.8" fill="currentColor" />
         </svg>
       );
     case "tiktok":
       return (
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
           <path
-            fill="#22d3ee"
+            fill="currentColor"
             d="M16.6 5.8A4.8 4.8 0 0 1 15 2.4h-3v12.9a2.5 2.5 0 1 1-1.8-2.4V9.8a5.6 5.6 0 1 0 4.8 5.5V9a7.6 7.6 0 0 0 4.6 1.5V7.5a4.8 4.8 0 0 1-3-1.7Z"
           />
         </svg>
@@ -578,18 +578,18 @@ export function SocialConnectPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 text-[13px] font-semibold text-white">
-            <Link2 className="h-3.5 w-3.5 text-[#ed1c2b]" />
+            <Link2 className="h-3.5 w-3.5 text-[#ff453a]" />
             {mode === "live" ? "Connect & Go Live" : "Connected Accounts"}
           </h2>
-          <p className="mt-0.5 text-[11px] text-[#8a8a8a]">
+          <p className="mt-0.5 text-[11px] text-[#a1a1aa]">
             {mode === "live"
               ? "Sign in with your YouTube, Facebook, Instagram, Twitch, or TikTok account — then press Go Live."
               : "Connect your accounts in your browser to upload videos and go live directly from DRIX STUDIO."}
           </p>
         </div>
         {mode === "live" && isStreaming && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ed1c2b]/40 bg-[#2a0a0e] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ff6b74]">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-[#ed1c2b]" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#ff453a]">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#d11a2a]" />
             ON AIR
           </span>
         )}
@@ -606,12 +606,12 @@ export function SocialConnectPanel({
           return (
             <div
               key={platform.id}
-              className={`flex flex-col justify-between rounded-[6px] border p-3 transition-colors ${
+              className={`flex flex-col justify-between rounded-xl border p-3 transition-all ${
                 conn && isSelected && mode === "live"
-                  ? "border-[#ed1c2b] bg-[#17090b]"
+                  ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.12)]"
                   : conn
-                    ? "border-[#25362c] bg-[#0a0e0c]"
-                    : "border-[#202020] bg-[#090909]"
+                    ? "border-white/[0.14] bg-white/[0.045]"
+                    : "border-white/[0.08] bg-white/[0.025] hover:border-white/[0.14] hover:bg-white/[0.04]"
               }`}
             >
               <div>
@@ -621,18 +621,18 @@ export function SocialConnectPanel({
                     {platform.name}
                   </span>
                   {conn ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#092919] px-1.5 py-0.5 text-[9px] font-semibold text-[#4ade80]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(48,209,88,0.16)] px-1.5 py-0.5 text-[9px] font-semibold text-[#30d158]">
                       <CheckCircle2 className="h-2.5 w-2.5" />
                       Connected
                     </span>
                   ) : (
-                    <span className="text-[9px] text-[#666666]">Not linked</span>
+                    <span className="text-[9px] text-[#71717a]">Not linked</span>
                   )}
                 </div>
 
                 {conn ? (
                   <div className="mt-2 space-y-1">
-                    <div className="truncate text-[11px] font-medium text-[#e5e5e5]">
+                    <div className="truncate text-[11px] font-medium text-[#f5f5f7]">
                       {conn.accountName}
                     </div>
                     {mode === "live" && (
@@ -642,8 +642,8 @@ export function SocialConnectPanel({
                         onClick={() => togglePlatformSelection(platform.id)}
                         className={`mt-1 inline-flex h-6 w-full items-center justify-center gap-1 rounded-[4px] border text-[10px] font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
                           isSelected
-                            ? "border-[#ed1c2b] bg-[#c91522] text-white"
-                            : "border-[#2a2a2a] bg-[#141414] text-[#b0b0b0] hover:text-white"
+                            ? "border-[#ff3746]/50 bg-[#d11a2a] text-white"
+                            : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:text-white"
                         }`}
                       >
                         {isSelected ? <Check className="h-3 w-3" /> : null}
@@ -652,7 +652,7 @@ export function SocialConnectPanel({
                     )}
                   </div>
                 ) : (
-                  <p className="mt-2 text-[10.5px] leading-snug text-[#848484]">
+                  <p className="mt-2 text-[10.5px] leading-snug text-[#71717a]">
                     {mode === "publishing" ? platform.formatNotes : platform.tagline}
                   </p>
                 )}
@@ -664,7 +664,7 @@ export function SocialConnectPanel({
                     <button
                       type="button"
                       onClick={() => openUrlInBrowser(conn.channelUrl || platform.liveDashboardUrl)}
-                      className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-[4px] border border-[#262626] bg-[#131313] text-[10.5px] font-medium text-[#dcdcdc] hover:border-[#404040] hover:text-white cursor-pointer"
+                      className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[10.5px] font-medium text-[#f5f5f7] hover:border-white/[0.13] hover:text-white cursor-pointer"
                     >
                       Open <ExternalLink className="h-2.5 w-2.5" />
                     </button>
@@ -673,7 +673,7 @@ export function SocialConnectPanel({
                       disabled={isStreaming}
                       onClick={() => void handleDisconnect(platform.id)}
                       title={`Disconnect ${platform.name}`}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#262626] bg-[#131313] text-[#8a8a8a] hover:border-[#ed1c2b]/50 hover:text-[#ff6b74] disabled:opacity-40 cursor-pointer"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-[#ff3746]/50 hover:text-[#ff453a] disabled:opacity-40 cursor-pointer"
                     >
                       <LogOut className="h-3 w-3" />
                     </button>
@@ -684,7 +684,7 @@ export function SocialConnectPanel({
                       type="button"
                       disabled={loading || isConnecting}
                       onClick={() => void handleConnectClick(platform.id)}
-                      className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[4px] bg-[#c91522] text-[11px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-45 cursor-pointer"
+                      className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.08] text-[11px] font-medium text-[#f5f5f7] transition-colors hover:bg-white/[0.14] disabled:opacity-45 cursor-pointer"
                     >
                       {isConnecting ? (
                         <>
@@ -704,7 +704,7 @@ export function SocialConnectPanel({
                           setGuidedKey("");
                         }}
                         title="Or connect YouTube with your Stream Key"
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#262626] bg-[#121212] text-[#9a9a9a] hover:border-[#404040] hover:text-white cursor-pointer"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#a1a1aa] hover:border-white/[0.13] hover:text-white cursor-pointer"
                       >
                         <KeyRound className="h-3 w-3" />
                       </button>
@@ -719,7 +719,7 @@ export function SocialConnectPanel({
 
       {/* Live Broadcast Control Strip (Only in Live Studio) */}
       {mode === "live" && (
-        <div className="space-y-2.5 rounded-[6px] border border-[#222222] bg-[#070707] p-3">
+        <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
           <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
               <input
@@ -730,14 +730,14 @@ export function SocialConnectPanel({
                 maxLength={100}
                 placeholder="Live stream title (e.g. Sunday Service Live)"
                 aria-label="Live stream title"
-                className="h-9 min-w-0 flex-1 rounded-[4px] border border-[#262626] bg-[#000000] px-3 text-[12px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none disabled:opacity-55"
+                className="h-9 min-w-0 flex-1 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3 text-[12px] text-white placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none disabled:opacity-55"
               />
               <select
                 value={visibility}
                 onChange={e => setVisibility(e.target.value as "public" | "unlisted" | "private")}
                 disabled={isStreaming}
                 aria-label="Stream visibility"
-                className="h-9 rounded-[4px] border border-[#262626] bg-[#000000] px-2.5 text-[11.5px] text-[#e5e5e5] cursor-pointer disabled:opacity-55"
+                className="h-9 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11.5px] text-[#f5f5f7] cursor-pointer disabled:opacity-55"
               >
                 <option value="public">Public</option>
                 <option value="unlisted">Unlisted</option>
@@ -746,7 +746,7 @@ export function SocialConnectPanel({
               <button
                 type="button"
                 onClick={() => setShowMetaDetails(v => !v)}
-                className="h-9 shrink-0 rounded-[4px] border border-[#262626] bg-[#121212] px-2.5 text-[11px] font-medium text-[#b5b5b5] hover:border-[#404040] hover:text-white cursor-pointer"
+                className="h-9 shrink-0 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:border-white/[0.13] hover:text-white cursor-pointer"
               >
                 {showMetaDetails ? "Hide Details" : "Desc & Thumbnail"}
               </button>
@@ -766,7 +766,7 @@ export function SocialConnectPanel({
                     });
                   }
                 }}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#2a0c10] border border-[#ed1c2b] px-5 text-[12px] font-bold text-[#ff7b82] hover:bg-[#3d1016] cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[rgba(209,26,42,0.16)] border border-[#ff3746]/50 px-5 text-[12px] font-bold text-[#ff453a] hover:bg-[rgba(209,26,42,0.16)] cursor-pointer"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 End Stream
@@ -776,7 +776,7 @@ export function SocialConnectPanel({
                 type="button"
                 disabled={preparingLive || startingStream || selectedPlatforms.length === 0}
                 onClick={() => void handleGoLiveClick()}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#ed1c2b] px-6 text-[12.5px] font-bold text-white shadow-lg shadow-[#ed1c2b]/20 hover:bg-[#ff2b3a] disabled:opacity-35 cursor-pointer"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#d11a2a] px-6 text-[12.5px] font-semibold text-white shadow-lg shadow-[#d11a2a]/25 transition-colors hover:bg-[#ff3746] disabled:opacity-35 cursor-pointer"
               >
                 {preparingLive || startingStream ? (
                   <>
@@ -794,9 +794,9 @@ export function SocialConnectPanel({
           </div>
 
           {showMetaDetails && (
-            <div className="grid grid-cols-1 gap-2.5 border-t border-[#1b1b1b] pt-2.5 md:grid-cols-[minmax(0,1fr)_220px]">
+            <div className="grid grid-cols-1 gap-2.5 border-t border-white/[0.09] pt-2.5 md:grid-cols-[minmax(0,1fr)_220px]">
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] text-[#8a8a8a]">
+                <div className="flex items-center justify-between text-[10px] text-[#a1a1aa]">
                   <span>Stream Description (sent to YouTube &amp; Facebook)</span>
                   <span className="font-mono">{streamDescription.length}/4000</span>
                 </div>
@@ -808,12 +808,12 @@ export function SocialConnectPanel({
                   rows={2}
                   placeholder="Describe your live stream, schedule, guests, links, or hashtags…"
                   aria-label="Live stream description"
-                  className="w-full resize-y rounded-[4px] border border-[#262626] bg-[#000000] px-2.5 py-1.5 text-[11.5px] leading-relaxed text-white placeholder:text-[#606060] focus:border-[#ed1c2b] focus:outline-none disabled:opacity-55"
+                  className="w-full resize-y rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 py-1.5 text-[11.5px] leading-relaxed text-white placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none disabled:opacity-55"
                 />
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] text-[#8a8a8a]">
+                <div className="flex items-center justify-between text-[10px] text-[#a1a1aa]">
                   <span>Thumbnail (16:9 · 1280×720)</span>
                   {thumbnailDataUrl && !isStreaming && (
                     <button
@@ -822,7 +822,7 @@ export function SocialConnectPanel({
                         setThumbnailDataUrl(null);
                         setThumbnailName("");
                       }}
-                      className="inline-flex items-center gap-0.5 text-[#ff7b82] hover:text-[#ff9da2] cursor-pointer"
+                      className="inline-flex items-center gap-0.5 text-[#ff453a] hover:text-[#ff453a] cursor-pointer"
                     >
                       <Trash2 className="h-2.5 w-2.5" /> Clear
                     </button>
@@ -843,12 +843,12 @@ export function SocialConnectPanel({
                     type="button"
                     disabled={isStreaming}
                     onClick={() => thumbInputRef.current?.click()}
-                    className="group relative aspect-video w-full overflow-hidden rounded-[4px] border border-[#2b2b2b] bg-black cursor-pointer disabled:opacity-70"
+                    className="group relative aspect-video w-full overflow-hidden rounded-[4px] border border-white/[0.09] bg-black cursor-pointer disabled:opacity-70"
                     title={`Click to change thumbnail (${thumbnailName})`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={thumbnailDataUrl} alt="Stream thumbnail preview" className="h-full w-full object-cover" />
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-1.5 py-0.5 text-[9.5px] text-[#e5e5e5] opacity-90 group-hover:opacity-100">
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-1.5 py-0.5 text-[9.5px] text-[#f5f5f7] opacity-90 group-hover:opacity-100">
                       {thumbnailName || "Custom thumbnail"} · Click to replace
                     </span>
                   </button>
@@ -857,7 +857,7 @@ export function SocialConnectPanel({
                     type="button"
                     disabled={isStreaming}
                     onClick={() => thumbInputRef.current?.click()}
-                    className="flex h-[58px] w-full items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-[#303030] bg-[#0b0b0b] px-2 text-[11px] font-medium text-[#a3a3a3] hover:border-[#ed1c2b]/60 hover:text-white cursor-pointer disabled:opacity-50"
+                    className="flex h-[58px] w-full items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] font-medium text-[#a1a1aa] hover:border-[#ff3746]/50 hover:text-white cursor-pointer disabled:opacity-50"
                   >
                     <ImagePlus className="h-3.5 w-3.5" />
                     Upload Thumbnail
@@ -871,14 +871,14 @@ export function SocialConnectPanel({
 
       {/* Active Live Watch Links */}
       {mode === "live" && activeBroadcasts.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[5px] border border-[#1d3b2b] bg-[#07150e] px-3 py-2 text-[11px] text-[#86efac]">
+        <div className="flex flex-wrap items-center gap-2 rounded-[5px] border border-white/[0.09] bg-[rgba(48,209,88,0.16)] px-3 py-2 text-[11px] text-[#30d158]">
           <span className="font-semibold">Live stream ready:</span>
           {activeBroadcasts.map(target => (
             <button
               key={target.platform}
               type="button"
               onClick={() => target.watchUrl && openUrlInBrowser(target.watchUrl)}
-              className="inline-flex items-center gap-1 rounded border border-[#22c55e]/35 bg-[#0a2417] px-2 py-0.5 text-[10.5px] font-medium text-white hover:border-[#4ade80] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded border border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] px-2 py-0.5 text-[10.5px] font-medium text-white hover:border-[#30d158]/40 cursor-pointer"
             >
               Watch on {SOCIAL_PLATFORMS[target.platform].name}
               <ExternalLink className="h-2.5 w-2.5" />
@@ -892,10 +892,10 @@ export function SocialConnectPanel({
         <div
           className={`flex items-center justify-between gap-2 rounded-[5px] border px-3 py-2 text-[11.5px] ${
             feedback.tone === "ok"
-              ? "border-[#1d4d35] bg-[#071a11] text-[#86efac]"
+              ? "border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] text-[#30d158]"
               : feedback.tone === "err"
-                ? "border-[#5a1f25] bg-[#1f0b0e] text-[#fca5a5]"
-                : "border-[#2a2a2a] bg-[#101010] text-[#d4d4d4]"
+                ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-[#ff453a]"
+                : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7]"
           }`}
         >
           <span>{feedback.text}</span>
@@ -916,10 +916,10 @@ export function SocialConnectPanel({
           onClick={() => setGuidedPlatform(null)}
         >
           <div
-            className="w-full max-w-[440px] rounded-[8px] border border-[#262626] bg-[#0a0a0a] p-5 shadow-2xl"
+            className="w-full max-w-[440px] rounded-[8px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5 shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#1c1c1c] pb-3">
+            <div className="flex items-center justify-between border-b border-white/[0.09] pb-3">
               <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
                 <PlatformIcon platform={guidedPlatform} />
                 Connect {SOCIAL_PLATFORMS[guidedPlatform].name}
@@ -927,7 +927,7 @@ export function SocialConnectPanel({
               <button
                 type="button"
                 onClick={() => setGuidedPlatform(null)}
-                className="rounded p-1 text-[#8a8a8a] hover:bg-[#191919] hover:text-white cursor-pointer"
+                className="rounded p-1 text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -935,17 +935,17 @@ export function SocialConnectPanel({
 
             <div className="mt-4 space-y-4">
               {/* Step 1 */}
-              <div className="space-y-2 rounded-[6px] border border-[#1e1e1e] bg-[#060606] p-3">
+              <div className="space-y-2 rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3">
                 <div className="text-[11px] font-semibold text-white">
                   Step 1 — Sign in on {SOCIAL_PLATFORMS[guidedPlatform].name}
                 </div>
-                <p className="text-[11px] leading-relaxed text-[#949494]">
+                <p className="text-[11px] leading-relaxed text-[#a1a1aa]">
                   {SOCIAL_PLATFORMS[guidedPlatform].quickConnectHint}
                 </p>
                 <button
                   type="button"
                   onClick={() => openUrlInBrowser(SOCIAL_PLATFORMS[guidedPlatform].liveDashboardUrl)}
-                  className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#303030] bg-[#141414] text-[11.5px] font-medium text-white hover:border-[#525252] hover:bg-[#1d1d1d] cursor-pointer"
+                  className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[11.5px] font-medium text-white hover:border-white/[0.13] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
                 >
                   Open {SOCIAL_PLATFORMS[guidedPlatform].name} in Browser
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -953,7 +953,7 @@ export function SocialConnectPanel({
               </div>
 
               {/* Step 2 */}
-              <div className="space-y-2.5 rounded-[6px] border border-[#1e1e1e] bg-[#060606] p-3">
+              <div className="space-y-2.5 rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3">
                 <div className="text-[11px] font-semibold text-white">
                   Step 2 — Paste your Stream Key once
                 </div>
@@ -962,7 +962,7 @@ export function SocialConnectPanel({
                   value={guidedName}
                   onChange={e => setGuidedName(e.target.value)}
                   placeholder={`Channel or Page name (e.g. My ${SOCIAL_PLATFORMS[guidedPlatform].name})`}
-                  className="h-8 w-full rounded-[4px] border border-[#282828] bg-[#000000] px-2.5 text-[11.5px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none"
+                  className="h-8 w-full rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11.5px] text-white placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
                 />
                 <input
                   type="password"
@@ -971,9 +971,9 @@ export function SocialConnectPanel({
                   value={guidedKey}
                   onChange={e => setGuidedKey(e.target.value)}
                   placeholder="Paste your Stream Key (NOT the rtmp:// Server URL)"
-                  className="h-8 w-full rounded-[4px] border border-[#282828] bg-[#000000] px-2.5 text-[11.5px] text-white placeholder:text-[#666666] focus:border-[#ed1c2b] focus:outline-none"
+                  className="h-8 w-full rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 text-[11.5px] text-white placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
                 />
-                <p className="text-[10px] text-[#787878]">
+                <p className="text-[10px] text-[#71717a]">
                   Copy only the Stream Key (e.g. xxxx-xxxx-xxxx-xxxx), not the rtmp:// server address. Saved securely for next time.
                 </p>
               </div>
@@ -983,7 +983,7 @@ export function SocialConnectPanel({
               <button
                 type="button"
                 onClick={() => setGuidedPlatform(null)}
-                className="h-8 rounded-[4px] border border-[#282828] bg-[#141414] px-3.5 text-[11.5px] text-[#d4d4d4] hover:text-white cursor-pointer"
+                className="h-8 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-3.5 text-[11.5px] text-[#f5f5f7] hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -991,7 +991,7 @@ export function SocialConnectPanel({
                 type="button"
                 disabled={savingGuided || guidedKey.trim().length < 6}
                 onClick={() => void handleSaveGuidedConnection()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#c91522] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#d11a2a] px-4 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
               >
                 {savingGuided ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Save &amp; Connect

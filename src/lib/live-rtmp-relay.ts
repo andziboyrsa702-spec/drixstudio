@@ -583,9 +583,9 @@ export function buildRtmpFfmpegArgs(
     "-stats_period", "1",
     "-fflags", "+nobuffer+genpts+discardcorrupt",
     "-flags", "low_delay",
-    "-analyzeduration", "500000",
-    "-probesize", "524288",
-    "-thread_queue_size", "512",
+    "-analyzeduration", "2000000",
+    "-probesize", "2097152",
+    "-thread_queue_size", "1024",
     "-f", "matroska",
     "-i", "pipe:0"
   ];
@@ -643,9 +643,9 @@ export function buildRtmpFfmpegTeeArgs(
     "-stats_period", "1",
     "-fflags", "+nobuffer+genpts+discardcorrupt",
     "-flags", "low_delay",
-    "-analyzeduration", "500000",
-    "-probesize", "524288",
-    "-thread_queue_size", "512",
+    "-analyzeduration", "2000000",
+    "-probesize", "2097152",
+    "-thread_queue_size", "1024",
     "-f", "matroska",
     "-i", "pipe:0"
   ];

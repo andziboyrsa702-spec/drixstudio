@@ -1008,20 +1008,30 @@ async function spawnRtmpDestination(id, record, replayInput = false) {
   }
   return new Promise(resolve => {
     const { profile } = record;
+    const hasAudio = record.hasAudioTrack !== false;
     const args = [
       "-hide_banner", "-loglevel", "warning", "-progress", "pipe:2", "-stats_period", "1",
       "-fflags", "+nobuffer+genpts+discardcorrupt", "-flags", "low_delay",
-      "-analyzeduration", "500000", "-probesize", "524288",
-      "-f", "matroska", "-i", "pipe:0",
+      "-analyzeduration", "2000000", "-probesize", "2097152",
+      "-thread_queue_size", "1024",
+      "-f", "matroska", "-i", "pipe:0"
+    ];
+    if (!hasAudio) {
+      args.push("-re", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000");
+      args.push("-map", "0:v:0", "-map", "1:a:0", "-shortest");
+    } else {
+      args.push("-map", "0:v:0", "-map", "0:a:0?");
+    }
+    args.push(
       "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
       "-c:v", "libx264", "-preset", "superfast", "-tune", "zerolatency",
       "-x264-params", "repeat-headers=1:scenecut=0:rc-lookahead=0:sync-lookahead=0:bframes=0",
       "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps), "-keyint_min", String(profile.fps), "-sc_threshold", "0",
       "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
-      "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000",
+      "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000", "-ac", "2",
       "-max_muxing_queue_size", "1024", "-flush_packets", "1", "-rtmp_buffer", "0",
       "-flvflags", "no_duration_filesize"
-    ];
+    );
     if (rtmpApp) args.push("-rtmp_app", rtmpApp);
     if (rtmpTcUrl) args.push("-rtmp_tcurl", rtmpTcUrl);
     args.push("-f", "flv", targetUrl);
@@ -1168,8 +1178,9 @@ handleTrustedIpc("drix:start-rtmp-destinations", async (_evt, destinations, opti
     : RTMP_ENCODER_PROFILES["hd-720p30"];
   rtmpDestinationFirstChunk = null;
   rtmpDestinationRecentChunks.length = 0;
+  const hasAudioTrack = options?.hasAudioTrack !== false;
   const results = await Promise.all(destinations.map(async item => {
-    const record = { child: null, writeBlocked: false, url: item.url, profile, retryCount: 0, retryTimer: null, intentionalStop: false };
+    const record = { child: null, writeBlocked: false, url: item.url, profile, hasAudioTrack, retryCount: 0, retryTimer: null, intentionalStop: false };
     rtmpDestinationProcesses.set(item.id, record);
     const result = await spawnRtmpDestination(item.id, record, false);
     return { id: item.id, ...result };
@@ -1250,19 +1261,34 @@ handleTrustedIpc("drix:start-rtmp-output", async (_evt, ingestUrl, options = {})
     ? RTMP_ENCODER_PROFILES[requestedPreset]
     : RTMP_ENCODER_PROFILES["hd-720p30"];
   rtmpStats.targetFps = profile.fps;
+  const hasAudio = options?.hasAudioTrack !== false;
+  const singleArgs = [
+    "-hide_banner", "-loglevel", "warning",
+    "-progress", "pipe:2", "-stats_period", "1",
+    "-fflags", "+nobuffer+genpts+discardcorrupt", "-flags", "low_delay",
+    "-analyzeduration", "2000000", "-probesize", "2097152",
+    "-thread_queue_size", "1024",
+    "-f", "matroska", "-i", "pipe:0"
+  ];
+  if (!hasAudio) {
+    singleArgs.push("-re", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000");
+    singleArgs.push("-map", "0:v:0", "-map", "1:a:0", "-shortest");
+  } else {
+    singleArgs.push("-map", "0:v:0", "-map", "0:a:0?");
+  }
+  singleArgs.push(
+    "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
+    "-c:v", "libx264", "-preset", "superfast", "-tune", "zerolatency",
+    "-x264-params", "repeat-headers=1:scenecut=0:rc-lookahead=0:sync-lookahead=0:bframes=0",
+    "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps), "-keyint_min", String(profile.fps), "-sc_threshold", "0",
+    "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
+    "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000", "-ac", "2",
+    "-max_muxing_queue_size", "1024", "-flush_packets", "1", "-rtmp_buffer", "0",
+    "-flvflags", "no_duration_filesize",
+    "-f", "flv", ingestUrl
+  );
   return await new Promise(resolve => {
-    const child = spawn(resolveDesktopFfmpegPath(), [
-      "-hide_banner", "-loglevel", "warning",
-      "-progress", "pipe:2", "-stats_period", "2",
-      "-fflags", "+genpts",
-      "-f", "webm", "-i", "pipe:0",
-      "-vf", "scale=" + profile.width + ":" + profile.height + ":flags=lanczos",
-      "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-      "-pix_fmt", "yuv420p", "-r", String(profile.fps), "-g", String(profile.fps * 2),
-      "-b:v", profile.bitrate, "-maxrate", profile.maxrate, "-bufsize", profile.bufsize,
-      "-c:a", "aac", "-b:a", profile.audio, "-ar", "48000",
-      "-f", "flv", ingestUrl
-    ], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+    const child = spawn(resolveDesktopFfmpegPath(), singleArgs, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
 
     rtmpProcess = child;
     let startupSettled = false;

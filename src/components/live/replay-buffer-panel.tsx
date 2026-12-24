@@ -133,26 +133,38 @@ export function ReplayBufferPanel({ getProgramStream }: { getProgramStream: () =
   }
 
   return (
-    <section className="studio-panel space-y-3 rounded-lg border border-[#2e3645] p-3.5">
-      <div className="flex items-center justify-between border-b border-[#2a313f] pb-2">
-        <div><h3 className="text-[12px] font-semibold text-white">Instant Replay Buffer</h3><p className="mt-0.5 text-[9px] text-[#8490a3]">Rolling, self-contained Program clips · 12-second segments</p></div>
-        <span className={`rounded px-2 py-1 text-[9px] font-bold ${active ? "bg-[#173b2c] text-[#8fd9b2]" : "bg-[#252b35] text-[#8b96a8]"}`}>{active ? "BUFFERING" : "STANDBY"}</span>
+    <section className="glass-panel space-y-3 rounded-xl p-3.5">
+      <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+        <div>
+          <h3 className="text-[12px] font-semibold text-[#f5f5f7]">Instant Replay Buffer</h3>
+          <p className="mt-0.5 text-[10px] text-[#a1a1aa]">Rolling Program clips · 12-second segments</p>
+        </div>
+        <span className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold ${active ? "border border-[#30d158]/30 bg-[rgba(48,209,88,0.14)] text-[#30d158]" : "border border-white/[0.1] bg-white/[0.05] text-[#a1a1aa]"}`}>{active ? "BUFFERING" : "STANDBY"}</span>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 text-[9px] leading-relaxed text-[#9aa6b8]">{message}</div>
-        {active ? <button type="button" onClick={stop} className="flex h-8 shrink-0 items-center gap-1.5 rounded border border-[#75404a] px-2.5 text-[10px] text-[#f0b8bd]"><CircleStop className="h-3.5 w-3.5" /> Stop</button> :
-          <button type="button" onClick={start} className="flex h-8 shrink-0 items-center gap-1.5 rounded bg-[#285f4c] px-2.5 text-[10px] font-semibold text-white"><Radio className="h-3.5 w-3.5" /> Start Buffer</button>}
+        <div className="min-w-0 text-[10px] leading-relaxed text-[#a1a1aa]">{message}</div>
+        {active ? (
+          <button type="button" onClick={stop} className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-[#ff3746]/40 bg-[rgba(209,26,42,0.14)] px-2.5 text-[10.5px] font-medium text-[#ff453a] hover:bg-[rgba(209,26,42,0.22)] cursor-pointer"><CircleStop className="h-3.5 w-3.5" /> Stop</button>
+        ) : (
+          <button type="button" onClick={start} className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.08] px-2.5 text-[10.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.14] cursor-pointer"><Radio className="h-3.5 w-3.5" /> Start Buffer</button>
+        )}
       </div>
-      <div className="flex items-center justify-between border-t border-[#293343] pt-2 text-[9px] text-[#78869a]">
-        <span>{segments.length}/{MAX_SEGMENTS} clips retained</span><span>{(bufferBytes / (1024 * 1024)).toFixed(1)} MB / 100 MB</span>
+      <div className="flex items-center justify-between border-t border-white/[0.08] pt-2 text-[10px] text-[#71717a]">
+        <span>{segments.length}/{MAX_SEGMENTS} clips retained</span><span className="font-mono">{(bufferBytes / (1024 * 1024)).toFixed(1)} MB / 100 MB</span>
       </div>
-      {segments.length > 0 ? <div className="space-y-1.5">
-        {[...segments].reverse().map((segment, index) => <div key={segment.id} className="flex items-center justify-between gap-2 rounded border border-[#303949] bg-[#11161e] px-2.5 py-2">
-          <div className="min-w-0 font-sans"><div className="text-[11px] font-medium text-[#dbe2ed]">{index === 0 ? "Latest replay" : `Replay ${index + 1}`} · {segment.durationSeconds}s</div><div className="text-[9.5px] text-[#7d8a9d]">{(segment.blob.size / (1024 * 1024)).toFixed(1)} MB · {new Date(segment.createdAt).toLocaleTimeString()}</div></div>
-          <button type="button" onClick={() => save(segment)} className="flex h-7 shrink-0 items-center gap-1 rounded border border-[#3b4b61] px-2 text-[9px] text-[#c8d4e5]"><Download className="h-3 w-3" /> Save</button>
-        </div>)}
-      </div> : <div className="rounded border border-dashed border-[#344054] py-5 text-center text-[9px] text-[#758398]"><RotateCcw className="mx-auto mb-1.5 h-4 w-4" />No replay clips yet</div>}
-      <p className="text-[8px] leading-relaxed text-[#69778b]">Replay clips are stored in memory and are cleared when Live Studio closes. The buffer is capped at five clips and 100 MB. This browser-based replay capture is separate from the main recording.</p>
+      {segments.length > 0 ? (
+        <div className="space-y-1.5">
+          {[...segments].reverse().map((segment, index) => (
+            <div key={segment.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-2">
+              <div className="min-w-0"><div className="text-[11px] font-medium text-[#f5f5f7]">{index === 0 ? "Latest replay" : `Replay ${index + 1}`} · {segment.durationSeconds}s</div><div className="font-mono text-[9.5px] text-[#a1a1aa]">{(segment.blob.size / (1024 * 1024)).toFixed(1)} MB · {new Date(segment.createdAt).toLocaleTimeString()}</div></div>
+              <button type="button" onClick={() => save(segment)} className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 text-[10px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"><Download className="h-3 w-3" /> Save</button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-lg border border-dashed border-white/[0.1] py-4 text-center text-[10px] text-[#71717a]"><RotateCcw className="mx-auto mb-1.5 h-3.5 w-3.5" />No replay clips yet</div>
+      )}
+      <p className="text-[9.5px] leading-relaxed text-[#71717a]">Clips stay in memory until Live Studio closes (max 5 clips / 100 MB).</p>
     </section>
   );
 }
