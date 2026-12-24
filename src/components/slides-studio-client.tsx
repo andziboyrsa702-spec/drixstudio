@@ -60,10 +60,6 @@ export function SlidePreview({
   const mut = isSection ? "rgba(255,255,255,0.82)" : theme.muted;
   const acc = isSection ? "#FFFFFF" : theme.accent;
   const photo = slide.photoSrc || deck.coverPhotoSrc;
-  const tonalSheen = theme.dark
-    ? "radial-gradient(circle at 88% 12%, rgba(255,255,255,0.055), transparent 52%)"
-    : "radial-gradient(circle at 88% 12%, rgba(0,0,0,0.03), transparent 52%)";
-
   return (
     <div
       data-compact={compact ? "1" : "0"}
