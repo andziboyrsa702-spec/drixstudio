@@ -1,15 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Cpu, Download, FileCode2, FileJson2 } from "lucide-react";
-import { convertLiveTemplateToDocument, serializeDrixDocument } from "@/lib/engine/template-document";
+import { Cpu, Download, FileCode2, FileJson2, SlidersHorizontal } from "lucide-react";
+import { serializeDrixDocument, type DrixTemplateDocument } from "@/lib/engine/template-document";
 import { exportDocumentToSvg } from "@/lib/engine/graphics-renderer";
-import { detectRenderCapabilities, type EngineCapabilities } from "@/lib/engine/gpu-wasm-backends";
+import {
+  DEFAULT_SHADER_FX,
+  detectRenderCapabilities,
+  type EngineCapabilities,
+  type RenderBackendId,
+  type ShaderFxUniforms
+} from "@/lib/engine/gpu-wasm-backends";
 import { getDrixWasmKernel } from "@/lib/engine/wasm-pixel-ops";
-import type { LiveGraphicAspectRatio, LiveGraphicTemplate } from "@/lib/live-graphic-template";
+import type { CanvasRenderEngineMode } from "@/components/live-graphic-canvas";
+import type { LiveGraphicAspectRatio } from "@/lib/live-graphic-template";
 
 type Props = {
-  design: LiveGraphicTemplate;
+  v2Document: DrixTemplateDocument;
+  renderEngine: CanvasRenderEngineMode;
+  onRenderEngineChange: (mode: CanvasRenderEngineMode) => void;
+  activeBackend: RenderBackendId;
+  fx: ShaderFxUniforms;
+  onFxChange: (next: ShaderFxUniforms) => void;
   onSelectAspectRatio: (ratio: LiveGraphicAspectRatio) => void;
   onStatus: (message: string) => void;
 };
@@ -33,10 +45,20 @@ function triggerDownload(content: string, filename: string, mime: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function EngineCapabilitiesBar({ design, onSelectAspectRatio, onStatus }: Props) {
+export function EngineCapabilitiesBar({
+  v2Document,
+  renderEngine,
+  onRenderEngineChange,
+  activeBackend,
+  fx,
+  onFxChange,
+  onSelectAspectRatio,
+  onStatus
+}: Props) {
   const [caps, setCaps] = useState<EngineCapabilities | null>(null);
   const [wasmReady, setWasmReady] = useState<boolean | null>(null);
   const [ffmpegReady, setFfmpegReady] = useState<boolean | null>(null);
+  const [showFx, setShowFx] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -63,95 +85,181 @@ export function EngineCapabilitiesBar({ design, onSelectAspectRatio, onStatus }:
   }, []);
 
   const handleExportSvg = () => {
-    const doc = convertLiveTemplateToDocument(design);
-    const svg = exportDocumentToSvg(doc, 0.7);
-    const safeName = design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "drix-graphic";
+    const svg = exportDocumentToSvg(v2Document, 0.7);
+    const safeName = v2Document.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "drix-graphic";
     triggerDownload(svg, `${safeName}.svg`, "image/svg+xml;charset=utf-8");
-    onStatus(`Exported vector SVG (${doc.dimensions.width}×${doc.dimensions.height}).`);
+    onStatus(`Exported vector SVG from live v2 document (${v2Document.dimensions.width}×${v2Document.dimensions.height}).`);
   };
 
   const handleExportDrixDoc = () => {
-    const doc = convertLiveTemplateToDocument(design);
-    const json = serializeDrixDocument(doc);
-    const safeName = design.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "drix-graphic";
+    const json = serializeDrixDocument({
+      ...v2Document,
+      sourceMeta: { ...v2Document.sourceMeta, gpuFx: fx }
+    });
+    const safeName = v2Document.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "drix-graphic";
     triggerDownload(json, `${safeName}.drixdoc.json`, "application/json;charset=utf-8");
-    onStatus(`Exported .drixdoc.json v2 template (${doc.layers.length} layers, constraints & keyframes).`);
+    onStatus(`Exported editable .drixdoc.json v2 (${v2Document.layers.length} layers, constraints & GPU FX).`);
   };
 
-  const badges: Array<{ label: string; ok: boolean | null; hint: string }> = [
-    { label: "WebGPU", ok: caps ? caps.webgpu : null, hint: caps?.webgpu ? "Hardware GPU compositor available" : "Fallback to WebGL2 / Canvas 2D" },
-    { label: "WebGL2", ok: caps ? caps.webgl2 : null, hint: caps?.webgl2 ? "GLSL shader FX & 3D tilt ready" : "Not reported by current browser" },
-    { label: "Canvas 2D", ok: caps ? caps.canvas2d : null, hint: "2D layered rendering active" },
+  const badges: Array<{ label: string; ok: boolean | null; active?: boolean; hint: string }> = [
+    { label: "WebGPU", ok: caps ? caps.webgpu : null, active: activeBackend === "webgpu", hint: caps?.webgpu ? "Hardware WebGPU compositor available" : "Fallback to WebGL2 / Canvas 2D" },
+    { label: "WebGL2", ok: caps ? caps.webgl2 : null, active: activeBackend === "webgl2" || activeBackend === "webgl", hint: caps?.webgl2 ? "GLSL shader FX & 3D tilt ready" : "Not reported by current browser" },
+    { label: "Canvas 2D", ok: caps ? caps.canvas2d : null, active: activeBackend === "canvas2d", hint: "2D layered rendering active" },
     { label: "SVG", ok: caps ? caps.svg : null, hint: "Vector SVG 1.1 export ready" },
     { label: "WASM", ok: wasmReady, hint: wasmReady ? "Native WebAssembly pixel kernel active" : "JavaScript fallback active" },
     { label: "FFmpeg", ok: ffmpegReady, hint: ffmpegReady ? "Server H.264 MP4 & -14 LUFS encoder ready" : "Browser recording available" }
   ];
 
-  const activeRatio: LiveGraphicAspectRatio = design.aspectRatio ?? "16:9";
+  const activeRatio = (["16:9", "9:16", "4:5", "1:1"].includes(v2Document.dimensions.aspectRatio)
+    ? v2Document.dimensions.aspectRatio
+    : "16:9") as LiveGraphicAspectRatio;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0b0b0c] px-3 py-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#737373]">
-          <Cpu className="h-3 w-3 text-[#a3a3a3]" />
-          Engine
-        </span>
-        {badges.map(b => (
-          <span
-            key={b.label}
-            title={b.hint}
-            className="inline-flex items-center gap-1.5 rounded border border-[#232326] bg-[#131316] px-2 py-0.5 font-mono text-[10px] text-[#d4d4d8]"
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                b.ok === true ? "bg-[#22c55e]" : b.ok === false ? "bg-[#52525b]" : "bg-[#eab308]"
-              }`}
-            />
-            {b.label}
+    <div className="space-y-1.5 rounded-lg border border-[#1d1d1d] bg-[#0b0b0c] px-3 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-0.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#737373]">
+            <Cpu className="h-3 w-3 text-[#a3a3a3]" />
+            v2 · {v2Document.layers.length}L
           </span>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <div className="flex items-center gap-0.5 rounded border border-[#232326] bg-[#121215] p-0.5">
-          {RATIOS.map(r => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => {
-                onSelectAspectRatio(r.id);
-                onStatus(`Switched layout ratio to ${r.label} variant.`);
-              }}
-              className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium transition cursor-pointer ${
-                activeRatio === r.id
-                  ? "bg-[#c91522] text-white"
-                  : "text-[#9ca3af] hover:bg-[#1d1d22] hover:text-white"
+          {badges.map(b => (
+            <span
+              key={b.label}
+              title={b.hint}
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] ${
+                b.active
+                  ? "border-[#52525b] bg-[#1c1c21] text-white"
+                  : "border-[#232326] bg-[#131316] text-[#a1a1aa]"
               }`}
             >
-              {r.label}
-            </button>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  b.ok === true ? "bg-[#22c55e]" : b.ok === false ? "bg-[#52525b]" : "bg-[#eab308]"
+                }`}
+              />
+              {b.label}
+            </span>
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportSvg}
-          className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d32] bg-[#16161a] px-2.5 text-[11px] font-medium text-[#e4e4e7] hover:border-[#52525b] hover:text-white cursor-pointer"
-        >
-          <FileCode2 className="h-3 w-3" />
-          SVG
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* Renderer Switch: Auto (Broadcast Templates + GPU) vs Live v2 Document Renderer */}
+          <div className="flex items-center gap-0.5 rounded border border-[#232326] bg-[#121215] p-0.5">
+            {(
+              [
+                ["auto", "Studio"],
+                ["v2", "V2 Render"]
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => {
+                  onRenderEngineChange(mode);
+                  onStatus(
+                    mode === "v2"
+                      ? "Rendering directly from editable v2 DrixTemplateDocument."
+                      : "Switched to Studio renderer with broadcast archetype support."
+                  );
+                }}
+                className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium transition cursor-pointer ${
+                  renderEngine === mode
+                    ? "bg-[#27272a] text-white"
+                    : "text-[#9ca3af] hover:bg-[#1d1d22] hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
 
-        <button
-          type="button"
-          onClick={handleExportDrixDoc}
-          className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d32] bg-[#16161a] px-2.5 text-[11px] font-medium text-[#e4e4e7] hover:border-[#52525b] hover:text-white cursor-pointer"
-        >
-          <FileJson2 className="h-3 w-3" />
-          .drixdoc
-          <Download className="h-2.5 w-2.5 text-[#71717a]" />
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowFx(v => !v)}
+            className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-medium cursor-pointer ${
+              showFx
+                ? "border-[#ed1c2b] bg-[#241316] text-white"
+                : "border-[#2d2d32] bg-[#16161a] text-[#d4d4d8] hover:border-[#52525b]"
+            }`}
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            GPU FX
+          </button>
+
+          <div className="flex items-center gap-0.5 rounded border border-[#232326] bg-[#121215] p-0.5">
+            {RATIOS.map(r => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => {
+                  onSelectAspectRatio(r.id);
+                  onStatus(`Resized v2 document to ${r.label} using layer constraints.`);
+                }}
+                className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium transition cursor-pointer ${
+                  activeRatio === r.id
+                    ? "bg-[#c91522] text-white"
+                    : "text-[#9ca3af] hover:bg-[#1d1d22] hover:text-white"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportSvg}
+            className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d32] bg-[#16161a] px-2.5 text-[11px] font-medium text-[#e4e4e7] hover:border-[#52525b] hover:text-white cursor-pointer"
+          >
+            <FileCode2 className="h-3 w-3" />
+            SVG
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportDrixDoc}
+            className="inline-flex h-7 items-center gap-1 rounded border border-[#2d2d32] bg-[#16161a] px-2.5 text-[11px] font-medium text-[#e4e4e7] hover:border-[#52525b] hover:text-white cursor-pointer"
+          >
+            <FileJson2 className="h-3 w-3" />
+            .drixdoc
+            <Download className="h-2.5 w-2.5 text-[#71717a]" />
+          </button>
+        </div>
       </div>
+
+      {showFx && (
+        <div className="flex flex-wrap items-center gap-4 border-t border-[#1d1d22] pt-2 pb-0.5">
+          {(
+            [
+              ["exposure", "Exposure", 0.5, 1.8, 0.02],
+              ["contrast", "Contrast", 0.6, 1.8, 0.02],
+              ["saturation", "Saturation", 0, 2.0, 0.02],
+              ["vignette", "Vignette", 0, 0.85, 0.02]
+            ] as const
+          ).map(([key, label, min, max, step]) => (
+            <label key={key} className="flex items-center gap-2 font-mono text-[10px] text-[#a1a1aa]">
+              <span className="w-16">{label}</span>
+              <input
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={fx[key]}
+                onChange={e => onFxChange({ ...fx, [key]: Number(e.target.value) })}
+                className="h-1 w-24 accent-[#c91522] cursor-pointer"
+              />
+              <span className="w-9 text-right text-[#e4e4e7]">{fx[key].toFixed(2)}</span>
+            </label>
+          ))}
+          <button
+            type="button"
+            onClick={() => onFxChange(DEFAULT_SHADER_FX)}
+            className="ml-auto rounded border border-[#2d2d32] bg-[#16161a] px-2.5 py-0.5 font-mono text-[10px] text-[#d4d4d8] hover:text-white cursor-pointer"
+          >
+            Reset FX
+          </button>
+        </div>
+      )}
     </div>
   );
 }

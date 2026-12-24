@@ -8,11 +8,28 @@ import {
   type LiveGraphicTemplate
 } from "@/lib/live-graphic-template";
 import { subscribeDRIXFonts } from "@/lib/drix-fonts-textures";
+import { renderDocumentToCanvas2D, type RenderAssetMap } from "@/lib/engine/graphics-renderer";
+import {
+  createWebGlFxPipeline,
+  createWebGpuCompositor,
+  DEFAULT_SHADER_FX,
+  type GpuCompositorHandle,
+  type RenderBackendId,
+  type ShaderFxUniforms,
+  type WebGlFxPipelineHandle
+} from "@/lib/engine/gpu-wasm-backends";
+import { isSafeMediaSrc, type DrixTemplateDocument } from "@/lib/engine/template-document";
 
 export type CanvasBackdropMode = "studio" | "alpha" | "stage" | "dark";
+export type CanvasRenderEngineMode = "auto" | "v2";
 
 type LiveGraphicCanvasProps = {
   template: LiveGraphicTemplate;
+  v2Document?: DrixTemplateDocument;
+  renderEngine?: CanvasRenderEngineMode;
+  fx?: ShaderFxUniforms;
+  enableGpuPipeline?: boolean;
+  onBackendChange?: (backend: RenderBackendId) => void;
   animated?: boolean;
   active?: boolean;
   changedAt?: number;
@@ -23,6 +40,40 @@ type LiveGraphicCanvasProps = {
   scale?: number;
   className?: string;
 };
+
+const v2ImageCache = new Map<string, HTMLImageElement>();
+
+function loadV2Assets(doc: DrixTemplateDocument, onReady: () => void): RenderAssetMap {
+  const assets: RenderAssetMap = {};
+  for (const ref of doc.mediaRefs) {
+    if (ref.kind !== "image" || !isSafeMediaSrc(ref.src)) continue;
+    const cached = v2ImageCache.get(ref.src);
+    if (cached && cached.complete && cached.naturalWidth > 0) {
+      assets[ref.id] = cached;
+      continue;
+    }
+    if (!cached && typeof Image !== "undefined") {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = onReady;
+      img.src = ref.src;
+      v2ImageCache.set(ref.src, img);
+    }
+  }
+  return assets;
+}
+
+function isNeutralFx(fx: ShaderFxUniforms | undefined): boolean {
+  if (!fx) return true;
+  return (
+    Math.abs((fx.exposure ?? 1) - 1) < 0.005 &&
+    Math.abs((fx.contrast ?? 1) - 1) < 0.005 &&
+    Math.abs((fx.saturation ?? 1) - 1) < 0.005 &&
+    Math.abs(fx.vignette ?? 0) < 0.005 &&
+    Math.abs(fx.tiltXDeg ?? 0) < 0.1 &&
+    Math.abs(fx.tiltYDeg ?? 0) < 0.1
+  );
+}
 
 function drawBackdrop(
   ctx: CanvasRenderingContext2D,
@@ -41,7 +92,6 @@ function drawBackdrop(
   }
 
   if (mode === "stage") {
-    // Neutral cinema tungsten/obsidian stage backdrop (Adobe/DaVinci grade — zero neon tint)
     const bg = ctx.createLinearGradient(0, 0, width, height);
     bg.addColorStop(0, "#19191b");
     bg.addColorStop(0.54, "#101012");
@@ -82,6 +132,11 @@ function drawBackdrop(
 
 export function LiveGraphicCanvas({
   template,
+  v2Document,
+  renderEngine = "auto",
+  fx,
+  enableGpuPipeline = false,
+  onBackendChange,
   animated = false,
   active = true,
   changedAt = 0,
@@ -92,15 +147,22 @@ export function LiveGraphicCanvas({
   scale = 1,
   className = ""
 }: LiveGraphicCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const displayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const gpuRef = useRef<GpuCompositorHandle | WebGlFxPipelineHandle | null>(null);
+  const activeBackendRef = useRef<RenderBackendId>("canvas2d");
+  const gpuFailedRef = useRef(false);
+
   const [inView, setInView] = useState(animated);
   const dims = getAspectDimensions(template.aspectRatio);
   const targetW = width ?? Math.round(dims.width * scale);
   const targetH = height ?? Math.round(dims.height * scale);
+  const useGpu = enableGpuPipeline && animated && backdrop !== "alpha" && !isNeutralFx(fx);
 
+  // Lazy IntersectionObserver for gallery thumbnails
   useEffect(() => {
     if (animated || inView) return;
-    const el = canvasRef.current;
+    const el = displayCanvasRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       setInView(true);
       return;
@@ -118,28 +180,125 @@ export function LiveGraphicCanvas({
     return () => observer.disconnect();
   }, [animated, inView]);
 
+  // Real GPU post-process lifecycle: WebGPU -> WebGL2/WebGL -> Canvas 2D fallback
+  useEffect(() => {
+    if (!useGpu) {
+      gpuRef.current?.dispose();
+      gpuRef.current = null;
+      gpuFailedRef.current = false;
+      activeBackendRef.current = "canvas2d";
+      onBackendChange?.("canvas2d");
+      return;
+    }
+
+    const canvas = displayCanvasRef.current;
+    if (!canvas) return;
+    let disposed = false;
+
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      gpuRef.current?.dispose();
+      gpuRef.current = null;
+      gpuFailedRef.current = true;
+      activeBackendRef.current = "canvas2d";
+      onBackendChange?.("canvas2d");
+    };
+    canvas.addEventListener("webglcontextlost", handleContextLost);
+
+    void (async () => {
+      const wgpu = await createWebGpuCompositor(canvas);
+      if (disposed) {
+        wgpu?.dispose();
+        return;
+      }
+      if (wgpu) {
+        gpuRef.current = wgpu;
+        activeBackendRef.current = "webgpu";
+        onBackendChange?.("webgpu");
+        return;
+      }
+      const wgl = createWebGlFxPipeline(canvas);
+      if (disposed) {
+        wgl?.dispose();
+        return;
+      }
+      if (wgl) {
+        gpuRef.current = wgl;
+        activeBackendRef.current = wgl.backend;
+        onBackendChange?.(wgl.backend);
+        return;
+      }
+      gpuFailedRef.current = true;
+      activeBackendRef.current = "canvas2d";
+      onBackendChange?.("canvas2d");
+    })();
+
+    return () => {
+      disposed = true;
+      canvas.removeEventListener("webglcontextlost", handleContextLost);
+      gpuRef.current?.dispose();
+      gpuRef.current = null;
+    };
+  }, [useGpu, onBackendChange]);
+
+  // Main render loop (drives BOTH legacy visual templates and native v2 DrixTemplateDocument)
   useEffect(() => {
     if (!animated && !inView) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const displayCanvas = displayCanvasRef.current;
+    if (!displayCanvas) return;
+
+    const effectiveGpu = useGpu && !gpuFailedRef.current ? gpuRef.current : null;
+    let drawCanvas: HTMLCanvasElement = displayCanvas;
+    if (useGpu && effectiveGpu) {
+      if (!offscreenCanvasRef.current) {
+        offscreenCanvasRef.current = document.createElement("canvas");
+      }
+      if (offscreenCanvasRef.current.width !== targetW || offscreenCanvasRef.current.height !== targetH) {
+        offscreenCanvasRef.current.width = targetW;
+        offscreenCanvasRef.current.height = targetH;
+      }
+      drawCanvas = offscreenCanvasRef.current;
+    }
+
+    const ctx = drawCanvas.getContext("2d");
     if (!ctx) return;
 
     let raf = 0;
+    let cancelled = false;
+
     const paint = () => {
+      if (cancelled) return;
       const now = Date.now();
+      const elapsedSec = Math.max(0, (now - (animated ? changedAt : now - 10_000)) / 1000);
       drawBackdrop(ctx, backdrop, targetW, targetH, template.accent);
-      drawLiveGraphicTemplate(
-        ctx,
-        {
-          active,
-          template: animated ? template : { ...template, animation: "none" },
-          changedAt: animated ? changedAt : now - 10_000
-        },
-        targetW,
-        targetH,
-        now
-      );
+
+      if (renderEngine === "v2" && v2Document) {
+        const assets = loadV2Assets(v2Document, () => {
+          if (!cancelled && !animated) paint();
+        });
+        const scaleX = v2Document.dimensions.width > 0 ? targetW / v2Document.dimensions.width : 1;
+        const scaleY = v2Document.dimensions.height > 0 ? targetH / v2Document.dimensions.height : 1;
+        ctx.save();
+        ctx.scale(scaleX, scaleY);
+        renderDocumentToCanvas2D(ctx, v2Document, {
+          timeSec: animated ? elapsedSec : v2Document.durationSec * 0.25,
+          assets,
+          clear: false
+        });
+        ctx.restore();
+      } else {
+        drawLiveGraphicTemplate(
+          ctx,
+          {
+            active,
+            template: animated ? template : { ...template, animation: "none" },
+            changedAt: animated ? changedAt : now - 10_000
+          },
+          targetW,
+          targetH,
+          now
+        );
+      }
 
       if (safeGuides) {
         ctx.save();
@@ -152,12 +311,24 @@ export function LiveGraphicCanvas({
         ctx.restore();
       }
 
+      // Route through live GPU compositor (WebGPU or WebGL2/WebGL) when active
+      if (effectiveGpu && drawCanvas !== displayCanvas) {
+        try {
+          effectiveGpu.render(drawCanvas, fx ?? DEFAULT_SHADER_FX);
+        } catch {
+          gpuFailedRef.current = true;
+          activeBackendRef.current = "canvas2d";
+          onBackendChange?.("canvas2d");
+          const fallbackCtx = displayCanvas.getContext("2d");
+          fallbackCtx?.drawImage(drawCanvas, 0, 0);
+        }
+      }
+
       if (animated) {
         raf = window.requestAnimationFrame(paint);
       }
     };
 
-    let cancelled = false;
     const repaintStatic = () => {
       if (!cancelled && !animated) paint();
     };
@@ -191,11 +362,12 @@ export function LiveGraphicCanvas({
       if (raf) window.cancelAnimationFrame(raf);
       if (assetRefresh) window.clearTimeout(assetRefresh);
     };
-  }, [template, animated, inView, active, changedAt, backdrop, safeGuides, targetW, targetH]);
+  }, [template, v2Document, renderEngine, fx, useGpu, animated, inView, active, changedAt, backdrop, safeGuides, targetW, targetH, onBackendChange]);
 
   return (
     <canvas
-      ref={canvasRef}
+      key={useGpu ? "gpu-canvas" : "2d-canvas"}
+      ref={displayCanvasRef}
       width={targetW}
       height={targetH}
       className={`block h-full w-full object-contain ${backdrop === "alpha" ? "checkerboard" : ""} ${className}`}

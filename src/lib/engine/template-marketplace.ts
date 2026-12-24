@@ -1,16 +1,16 @@
 /**
  * DRIX Unified Template Marketplace / Library Registry.
  *
- * Unites all 3 existing creative catalogs (zero duplication!):
- *   • LIVE_GRAPHIC_CATALOG (316 posters, news, football, church, events, social)
- *   • PRESENTATION_DECKS_50 (50 multi-slide .PPTX presentation decks)
- *   • VIDEO_CATALOG_30 (30 unique 10–20s video intros & outros with unique MP3 audio)
- *
- * Provides curated collections, category breakdowns, full-text search, editable
- * `DrixTemplateDocument` conversion, and responsive aspect-ratio variations (16:9, 9:16, 4:5, 1:1).
+ * Single source of truth uniting ALL 6 creative formats (zero duplicated catalogs!):
+ *   1. Posters & Print (editorial, events, church, school, football, corporate)
+ *   2. Social Graphics (1:1, 4:5, 9:16 social feed & story designs)
+ *   3. Presentations (50 multi-slide .PPTX decks)
+ *   4. Intros (15 unique 10–15s video intros w/ thematic stereo MP3)
+ *   5. Outros (15 unique 15–20s video outros w/ thematic stereo MP3)
+ *   6. Motion Templates (animated graphics, broadcast lower-thirds, overlays & loops)
  */
 
-import { LIVE_GRAPHIC_CATALOG, type LiveGraphicTemplate } from "../live-graphic-template";
+import { isVideoTemplate, LIVE_GRAPHIC_CATALOG, type LiveGraphicTemplate } from "../live-graphic-template";
 import { PRESENTATION_DECKS_50 } from "../presentations-catalog-50";
 import { VIDEO_CATALOG_30 } from "../video-catalog-30";
 import {
@@ -19,11 +19,15 @@ import {
   type DrixTemplateDocument
 } from "./template-document";
 
-export type MarketplaceItemKind = "graphic" | "presentation" | "video";
+export type MarketplaceItemKind = "graphic" | "presentation" | "video" | "motion";
+
+export type UnifiedFormatGroup = "posters" | "social" | "presentations" | "intros" | "outros" | "motion";
 
 export type MarketplaceItem = {
   id: string;
+  rawId: string;
   kind: MarketplaceItemKind;
+  formatGroup: UnifiedFormatGroup;
   name: string;
   category: string;
   aspectRatio: string;
@@ -42,21 +46,34 @@ export type MarketplaceCollection = {
 
 let cachedCatalog: MarketplaceItem[] | null = null;
 
-/** Returns the complete unified catalog (graphics + presentations + video intros/outros). */
+function classifyGraphicGroup(tpl: LiveGraphicTemplate): { kind: "graphic" | "motion"; formatGroup: UnifiedFormatGroup } {
+  if (isVideoTemplate(tpl) || tpl.category === "Video" || tpl.category === "News" || tpl.category === "Podcast") {
+    return { kind: "motion", formatGroup: "motion" };
+  }
+  if (tpl.category === "Social" || tpl.aspectRatio === "1:1" || tpl.aspectRatio === "9:16") {
+    return { kind: "graphic", formatGroup: "social" };
+  }
+  return { kind: "graphic", formatGroup: "posters" };
+}
+
+/** Returns the complete unified library across all 6 format groups. */
 export function getMarketplaceCatalog(): MarketplaceItem[] {
   if (cachedCatalog) return cachedCatalog;
   const items: MarketplaceItem[] = [];
 
   for (const tpl of LIVE_GRAPHIC_CATALOG) {
+    const { kind, formatGroup } = classifyGraphicGroup(tpl);
     items.push({
-      id: `gfx:${tpl.id}`,
-      kind: "graphic",
+      id: `${kind === "motion" ? "mot" : "gfx"}:${tpl.id}`,
+      rawId: tpl.id,
+      kind,
+      formatGroup,
       name: tpl.name,
       category: tpl.category,
       aspectRatio: tpl.aspectRatio ?? "16:9",
       previewImageSrc: tpl.backgroundImageDataUrl || tpl.featureImageDataUrl,
-      tags: [tpl.category.toLowerCase(), tpl.variant, tpl.archetype ?? "poster"].filter(Boolean),
-      metaLabel: `${tpl.aspectRatio ?? "16:9"} · Graphic`,
+      tags: [tpl.category.toLowerCase(), tpl.variant, tpl.archetype ?? "poster", formatGroup].filter(Boolean),
+      metaLabel: `${tpl.aspectRatio ?? "16:9"} · ${kind === "motion" ? "Motion" : formatGroup === "social" ? "Social" : "Poster"}`,
       href: `/templates/graphics?template=${encodeURIComponent(tpl.id)}`
     });
   }
@@ -64,26 +81,31 @@ export function getMarketplaceCatalog(): MarketplaceItem[] {
   for (const deck of PRESENTATION_DECKS_50) {
     items.push({
       id: `deck:${deck.id}`,
+      rawId: deck.id,
       kind: "presentation",
+      formatGroup: "presentations",
       name: deck.name,
       category: deck.category,
       aspectRatio: "16:9",
       previewImageSrc: deck.coverPhotoSrc,
-      tags: [deck.category.toLowerCase(), "slides", "pptx", deck.themeId],
+      tags: [deck.category.toLowerCase(), "slides", "pptx", deck.themeId, "presentations"],
       metaLabel: `${deck.slides.length} Slides · .PPTX`,
       href: `/templates/graphics?mode=slides&deck=${encodeURIComponent(deck.id)}`
     });
   }
 
   for (const vid of VIDEO_CATALOG_30) {
+    const group: UnifiedFormatGroup = vid.kind === "intro" ? "intros" : "outros";
     items.push({
       id: `vid:${vid.id}`,
+      rawId: vid.id,
       kind: "video",
+      formatGroup: group,
       name: vid.name,
       category: vid.topic,
       aspectRatio: "16:9",
       previewImageSrc: vid.photoSrc,
-      tags: [vid.topic.toLowerCase(), vid.kind, "video", "audio", vid.choreography],
+      tags: [vid.topic.toLowerCase(), vid.kind, "video", "audio", vid.choreography, group],
       metaLabel: `${vid.durationSec}s · ${vid.kind === "intro" ? "Intro" : "Outro"}`,
       href: `/templates/graphics?mode=videos&video=${encodeURIComponent(vid.id)}`
     });
@@ -93,13 +115,35 @@ export function getMarketplaceCatalog(): MarketplaceItem[] {
   return items;
 }
 
-export function searchMarketplace(query: string, opts?: { kind?: MarketplaceItemKind | "all"; category?: string }): MarketplaceItem[] {
+export function getUnifiedLibraryStats(): Record<UnifiedFormatGroup | "total", number> {
+  const all = getMarketplaceCatalog();
+  const stats: Record<UnifiedFormatGroup | "total", number> = {
+    total: all.length,
+    posters: 0,
+    social: 0,
+    presentations: 0,
+    intros: 0,
+    outros: 0,
+    motion: 0
+  };
+  for (const item of all) {
+    stats[item.formatGroup] += 1;
+  }
+  return stats;
+}
+
+export function searchMarketplace(
+  query: string,
+  opts?: { kind?: MarketplaceItemKind | "all"; group?: UnifiedFormatGroup | "all"; category?: string }
+): MarketplaceItem[] {
   const q = query.trim().toLowerCase();
   const kind = opts?.kind ?? "all";
+  const group = opts?.group ?? "all";
   const category = opts?.category?.trim().toLowerCase();
 
   return getMarketplaceCatalog().filter(item => {
     if (kind !== "all" && item.kind !== kind) return false;
+    if (group !== "all" && item.formatGroup !== group) return false;
     if (category && category !== "all" && item.category.toLowerCase() !== category) return false;
     if (!q) return true;
     return (
@@ -125,9 +169,9 @@ export function getMarketplaceCollections(): MarketplaceCollection[] {
   return [
     {
       id: "col-broadcast-news",
-      title: "Broadcast & Newsroom",
-      description: "Live lower-thirds, breaking headlines, evening desks, and briefing decks.",
-      itemIds: all.filter(i => /news|broadcast|briefing/i.test(`${i.category} ${i.name}`)).slice(0, 12).map(i => i.id)
+      title: "Broadcast & Motion",
+      description: "Live lower-thirds, breaking headlines, evening desks, and animated overlays.",
+      itemIds: all.filter(i => i.formatGroup === "motion" || /news|broadcast|briefing/i.test(`${i.category} ${i.name}`)).slice(0, 12).map(i => i.id)
     },
     {
       id: "col-football-matchday",
@@ -145,13 +189,13 @@ export function getMarketplaceCollections(): MarketplaceCollection[] {
       id: "col-executive-decks",
       title: "Executive Presentations",
       description: "21-slide flagship decks & 11-slide briefings ready for PowerPoint (.pptx).",
-      itemIds: all.filter(i => i.kind === "presentation").slice(0, 12).map(i => i.id)
+      itemIds: all.filter(i => i.formatGroup === "presentations").slice(0, 12).map(i => i.id)
     },
     {
       id: "col-video-openers",
       title: "10–20s Video Intros & Outros",
       description: "30 non-repeating animated video sequences paired with thematic studio audio.",
-      itemIds: all.filter(i => i.kind === "video").slice(0, 12).map(i => i.id)
+      itemIds: all.filter(i => i.formatGroup === "intros" || i.formatGroup === "outros").slice(0, 12).map(i => i.id)
     }
   ];
 }

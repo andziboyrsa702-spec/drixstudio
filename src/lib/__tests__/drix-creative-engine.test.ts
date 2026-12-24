@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  addDocumentLayer,
+  convertDocumentToLiveTemplate,
   convertLiveTemplateToDocument,
+  createV2FromUnknown,
   isSafeColorValue,
   isSafeMediaSrc,
   parseDrixDocument,
+  patchDocumentFromLiveTemplate,
+  removeDocumentLayer,
+  reorderDocumentLayer,
   resizeDocumentWithConstraints,
   resolveConstrainedFrame,
   serializeDrixDocument,
+  updateDocumentLayer,
   validateDrixDocument,
   type DrixTemplateDocument
 } from "../engine/template-document.ts";
@@ -25,12 +32,15 @@ import { exportDocumentToSvg, renderDocumentToCanvas2D } from "../engine/graphic
 import { build3dTiltMatrix, DRIX_WGSL_POST_PROCESS } from "../engine/gpu-wasm-backends.ts";
 import {
   buildFfmpegExportArgs,
+  compositionToWorkerTimeline,
   formatSmpteTimecode,
   frameToTime,
   getCompositionDuration,
   resolveCompositionFrame,
   snapToFrame,
+  timelineItemsToComposition,
   timeToFrame,
+  validateWorkerTimelineCompatibility,
   type DrixComposition
 } from "../engine/video-composition-engine.ts";
 import {
@@ -38,6 +48,7 @@ import {
   getMarketplaceCatalog,
   getMarketplaceCategoryCounts,
   getMarketplaceCollections,
+  getUnifiedLibraryStats,
   searchMarketplace
 } from "../engine/template-marketplace.ts";
 import { LIVE_GRAPHIC_CATALOG } from "../live-graphic-template.ts";
@@ -388,4 +399,109 @@ test("template-marketplace unifies all catalogs with collections, search and asp
   const variants = generateAspectVariants(LIVE_GRAPHIC_CATALOG[0]);
   assert.deepEqual(variants.map(v => v.id), ["16:9", "9:16", "4:5", "1:1"]);
   assert.equal(variants[1].document.dimensions.height, 1920);
+
+  const stats = getUnifiedLibraryStats();
+  assert.equal(stats.total, all.length);
+  assert.equal(
+    stats.posters + stats.social + stats.presentations + stats.intros + stats.outros + stats.motion,
+    stats.total
+  );
+  assert.equal(stats.presentations, 50);
+  assert.equal(stats.intros, 15);
+  assert.equal(stats.outros, 15);
+  assert.ok(stats.posters > 0 && stats.social > 0 && stats.motion > 0);
+});
+
+/* ── 7. End-to-End v2 Round-Trip, Layer CRUD & Worker Timeline Bridge ─────── */
+
+test("v2 template supports lossless round-trip, v1/v2 import, patching and immutable layer CRUD", () => {
+  const original = LIVE_GRAPHIC_CATALOG[0];
+  let doc = convertLiveTemplateToDocument(original);
+  doc = addDocumentLayer(doc, {
+    id: "v2-custom-badge",
+    kind: "shape",
+    name: "Corner Bug",
+    x: 40,
+    y: 40,
+    width: 120,
+    height: 44,
+    rotation: 0,
+    opacity: 0.9,
+    visible: true,
+    blendMode: "source-over",
+    constraints: { horizontal: "start", vertical: "start" },
+    shapeKind: "rounded",
+    fill: { type: "solid", color: "#c91522" }
+  });
+  doc = updateDocumentLayer(doc, "v2-custom-badge", { opacity: 0.75 });
+  doc = reorderDocumentLayer(doc, "v2-custom-badge", "back");
+  assert.equal(doc.layers[0].id, "v2-custom-badge");
+  assert.equal(doc.layers[0].opacity, 0.75);
+
+  const patched = patchDocumentFromLiveTemplate(doc, { ...original, title: "Updated Headline" });
+  assert.ok(patched.layers.some(l => l.id === "v2-custom-badge"));
+  assert.equal(patched.layers.find(l => l.id === "layer-title")?.text, "Updated Headline");
+
+  const backToLive = convertDocumentToLiveTemplate(patched);
+  assert.equal(backToLive.title, "Updated Headline");
+  assert.equal(backToLive.id, original.id);
+
+  // Import native v2
+  const importedV2 = createV2FromUnknown(serializeDrixDocument(patched));
+  assert.equal(importedV2.sourceVersion, 2);
+  assert.equal(importedV2.document.id, original.id);
+
+  // Import legacy v1
+  const importedV1 = createV2FromUnknown(JSON.stringify({ format: "drix-studio-graphic-template", version: 1, template: original }));
+  assert.equal(importedV1.sourceVersion, 1);
+  assert.equal(importedV1.document.schemaVersion, 2);
+
+  const removed = removeDocumentLayer(patched, "v2-custom-badge");
+  assert.equal(removed.layers.some(l => l.id === "v2-custom-badge"), false);
+});
+
+test("video composition engine bridges cleanly to worker timeline schema and validator", () => {
+  const sampleTimeline = [
+    {
+      assetId: "asset-video-1",
+      trackId: "V1",
+      startTime: 0,
+      trimStart: 1,
+      trimEnd: 11,
+      speed: 1,
+      transitionIn: "cross-dissolve",
+      transform: { opacity: 100 },
+      chromaKey: {},
+      color: { exposure: 10, contrast: 15, saturation: 5 },
+      audio: { volume: 1, muted: false },
+      sequenceMeta: {
+        resolution: "1080p",
+        aspectRatio: "16:9",
+        fps: 30,
+        normalizeLufs: true,
+        musicTracks: [{ assetId: "asset-music-1", trackId: "A2", startTime: 0, duration: 10, volume: 0.5 }],
+        trackStates: { v1Visible: true, a2Muted: false }
+      }
+    }
+  ];
+
+  const check = validateWorkerTimelineCompatibility(sampleTimeline);
+  assert.equal(check.valid, true);
+  assert.equal(check.durationSec, 10);
+
+  const comp = timelineItemsToComposition(sampleTimeline, { id: "proj-1", name: "Bridge Test" });
+  assert.equal(comp.width, 1920);
+  assert.equal(comp.height, 1080);
+  assert.equal(comp.fps, 30);
+  assert.equal(comp.videoTracks[0].clips.length, 1);
+  assert.equal(comp.audioTracks[1].clips.length, 1);
+
+  const workerBack = compositionToWorkerTimeline(comp, { normalizeLufs: true });
+  assert.equal(workerBack.length, 1);
+  assert.equal(workerBack[0].assetId, "asset-video-1");
+  assert.equal(workerBack[0].sequenceMeta?.normalizeLufs, true);
+  assert.equal(workerBack[0].sequenceMeta?.musicTracks?.[0].assetId, "asset-music-1");
+
+  const invalid = validateWorkerTimelineCompatibility([{ assetId: "a", trimStart: 5, trimEnd: 2 }]);
+  assert.equal(invalid.valid, false);
 });

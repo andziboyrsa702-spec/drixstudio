@@ -42,9 +42,16 @@ import { getSlideTheme } from "@/lib/slides-engine";
 import { SlidePreview } from "@/components/slides-studio-client";
 import { VIDEO_CATALOG_30 } from "@/lib/video-catalog-30";
 import { MiniVideoThumb } from "@/components/video-sequences-studio";
+import {
+  getMarketplaceCollections,
+  getUnifiedLibraryStats,
+  searchMarketplace,
+  type UnifiedFormatGroup
+} from "@/lib/engine/template-marketplace";
 
 type DesignDestination =
   | "home"
+  | "library"
   | "presentations"
   | "intros"
   | "outros"
@@ -120,6 +127,13 @@ function LaunchButton({ label }: { label: string }) {
 export function TemplatesClient() {
   const [destination, setDestination] = useState<DesignDestination>("home");
   const [globalQuery, setGlobalQuery] = useState("");
+  const [libraryGroup, setLibraryGroup] = useState<"all" | UnifiedFormatGroup>("all");
+  const libraryStats = useMemo(() => getUnifiedLibraryStats(), []);
+  const libraryCollections = useMemo(() => getMarketplaceCollections(), []);
+  const unifiedItems = useMemo(
+    () => searchMarketplace(globalQuery, { group: libraryGroup }),
+    [globalQuery, libraryGroup]
+  );
 
   // Graphics filters
   const [liveCategory, setLiveCategory] = useState<"All" | "Saved" | LiveGraphicCategory>("All");
@@ -354,7 +368,9 @@ export function TemplatesClient() {
           <p className="mt-1.5 text-[13px] text-[#9a9aa2]">
             {destination === "home"
               ? "Choose a format to browse templates and launch its dedicated workspace — presentations, 10–20s video intros & outros, posters and broadcast graphics."
-              : destination === "presentations"
+              : destination === "library"
+                ? `One unified library (${libraryStats.total} templates) spanning posters, social graphics, presentations, intros, outros, and motion templates.`
+                : destination === "presentations"
                 ? "50 unique editable slide decks with real photography and matte editorial themes — export directly to PowerPoint (.pptx)."
                 : destination === "intros"
                   ? "15 multi-act YouTube & broadcast intros (10–15s) with real photography and everyday stereo soundtracks."
@@ -410,7 +426,131 @@ export function TemplatesClient() {
             );
           })}
         </div>
+
+        {/* Unified Library Strip — Single Entry for ALL 6 Format Groups */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#232329] bg-[#121215] px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#a1a1aa]">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#d4d4d8]">
+              Unified Library ({libraryStats.total})
+            </span>
+            <span>·</span>
+            <span>{libraryStats.posters} Posters</span>
+            <span>·</span>
+            <span>{libraryStats.social} Social</span>
+            <span>·</span>
+            <span>{libraryStats.presentations} Decks</span>
+            <span>·</span>
+            <span>{libraryStats.intros} Intros</span>
+            <span>·</span>
+            <span>{libraryStats.outros} Outros</span>
+            <span>·</span>
+            <span>{libraryStats.motion} Motion</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLibraryGroup("all");
+              openDestination("library");
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#c91522] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
+          >
+            Browse Unified Library <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </section>
+
+      {/* ── UNIFIED LIBRARY (ALL 6 FORMAT GROUPS IN ONE SEARCHABLE INDEX) ─ */}
+      {destination === "library" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#25252a] bg-[#111114] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ["all", `All (${libraryStats.total})`],
+                  ["posters", `Posters (${libraryStats.posters})`],
+                  ["social", `Social (${libraryStats.social})`],
+                  ["presentations", `Presentations (${libraryStats.presentations})`],
+                  ["intros", `Intros (${libraryStats.intros})`],
+                  ["outros", `Outros (${libraryStats.outros})`],
+                  ["motion", `Motion (${libraryStats.motion})`]
+                ] as const
+              ).map(([groupKey, label]) => (
+                <button
+                  key={groupKey}
+                  type="button"
+                  onClick={() => setLibraryGroup(groupKey)}
+                  className={`h-8 rounded-md px-3 text-[11.5px] font-medium cursor-pointer ${
+                    libraryGroup === groupKey
+                      ? "bg-[#c91522] text-white"
+                      : "text-[#a1a1aa] hover:bg-[#1e1e24] hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="font-mono text-[10.5px] text-[#8a8a93]">
+              Showing {unifiedItems.length} result{unifiedItems.length === 1 ? "" : "s"}
+            </span>
+          </div>
+
+          {!globalQuery.trim() && libraryGroup === "all" && (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+              {libraryCollections.map(col => (
+                <div key={col.id} className="rounded-lg border border-[#25252b] bg-[#121216] p-3.5">
+                  <div className="text-[12.5px] font-semibold text-white">{col.title}</div>
+                  <p className="mt-1 line-clamp-2 text-[11px] text-[#8a8a93]">{col.description}</p>
+                  <div className="mt-2 font-mono text-[10px] text-[#a1a1aa]">{col.itemIds.length} curated items</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {unifiedItems.slice(0, 60).map(item => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="group flex flex-col overflow-hidden rounded-lg border border-[#25252a] bg-[#111114] transition hover:border-[#ed1c2b]"
+              >
+                <div className="relative aspect-video w-full overflow-hidden border-b border-[#222228] bg-[#0a0a0c]">
+                  {item.previewImageSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.previewImageSrc}
+                      alt={item.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center font-mono text-[10px] uppercase tracking-wider text-[#52525b]">
+                      {item.formatGroup}
+                    </div>
+                  )}
+                  <span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-white">
+                    {item.formatGroup}
+                  </span>
+                  <span className="absolute right-2 top-2 rounded bg-black/80 px-2 py-0.5 font-mono text-[9px] text-[#d4d4d8]">
+                    {item.aspectRatio}
+                  </span>
+                </div>
+                <div className="px-3.5 py-2.5">
+                  <div className="truncate text-[13px] font-semibold text-white">{item.name}</div>
+                  <div className="mt-0.5 flex items-center justify-between gap-2 text-[10.5px] text-[#8a8a93]">
+                    <span className="truncate">{item.category}</span>
+                    <span className="shrink-0 font-mono text-[9.5px] text-[#a1a1aa]">{item.metaLabel}</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+          {unifiedItems.length > 60 && (
+            <p className="text-center font-mono text-[11px] text-[#8a8a93]">
+              Showing first 60 of {unifiedItems.length} matches — narrow by search or format tab above.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* ── HOME SHOWCASE: REAL VISUAL ROWS FOR EVERY FORMAT ─────────── */}
       {destination === "home" && (

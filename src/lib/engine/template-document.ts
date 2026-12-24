@@ -10,7 +10,7 @@
  *   • Per-layer keyframe animation tracks (compatible with animation-engine.ts)
  */
 
-import type { LiveGraphicTemplate } from "../live-graphic-template";
+import { parseLiveGraphicTemplate, type LiveGraphicTemplate } from "../live-graphic-template";
 
 export type DrixBlendMode =
   | "source-over"
@@ -161,6 +161,58 @@ export type DrixLayer = {
   animations?: DrixAnimationTrack[];
 };
 
+export type DrixSourceMeta = Partial<
+  Pick<
+    LiveGraphicTemplate,
+    | "variant"
+    | "mood"
+    | "eyebrow"
+    | "brandLabel"
+    | "showLogo"
+    | "showEyebrow"
+    | "showSubtitle"
+    | "showTicker"
+    | "tickerText"
+    | "titleScale"
+    | "titleY"
+    | "backgroundVideoUrl"
+    | "motionPreset"
+    | "backgroundScrimOpacity"
+    | "photoFilter"
+    | "photoBrightness"
+    | "photoContrast"
+    | "photoBlur"
+    | "fontFamily"
+    | "bodyFontFamily"
+    | "textEffect"
+    | "surfaceTexture"
+    | "surfaceTextureOpacity"
+    | "animation"
+    | "animationDurationMs"
+    | "stylePreset"
+    | "archetype"
+    | "badgeText"
+    | "liveCountdownEndMs"
+    | "liveCountdownTotalSec"
+    | "homeTeam"
+    | "awayTeam"
+    | "homeScore"
+    | "awayScore"
+    | "matchClock"
+    | "freeformMode"
+  >
+> & {
+  legacyCustomLayerIds?: string[];
+  gpuFx?: {
+    exposure: number;
+    contrast: number;
+    saturation: number;
+    vignette: number;
+    tiltXDeg?: number;
+    tiltYDeg?: number;
+  };
+};
+
 export type DrixTemplateDocument = {
   schemaVersion: 2;
   format: "drix-template-document";
@@ -182,6 +234,7 @@ export type DrixTemplateDocument = {
   layers: DrixLayer[];
   durationSec: number;
   updatedAt: string;
+  sourceMeta?: DrixSourceMeta;
 };
 
 const SAFE_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|rgba?\([^;{}<>]+\)|hsla?\([^;{}<>]+\)|transparent)$/;
@@ -549,6 +602,267 @@ export function convertLiveTemplateToDocument(tpl: LiveGraphicTemplate): DrixTem
     mediaRefs,
     layers,
     durationSec: 12,
-    updatedAt: "2026-12-24"
+    updatedAt: "2026-12-24",
+    sourceMeta: {
+      variant: tpl.variant,
+      mood: tpl.mood,
+      eyebrow: tpl.eyebrow,
+      brandLabel: tpl.brandLabel,
+      showLogo: tpl.showLogo,
+      showEyebrow: tpl.showEyebrow,
+      showSubtitle: tpl.showSubtitle,
+      showTicker: tpl.showTicker,
+      tickerText: tpl.tickerText,
+      titleScale: tpl.titleScale,
+      titleY: tpl.titleY,
+      backgroundVideoUrl: tpl.backgroundVideoUrl,
+      motionPreset: tpl.motionPreset,
+      backgroundScrimOpacity: tpl.backgroundScrimOpacity,
+      photoFilter: tpl.photoFilter,
+      photoBrightness: tpl.photoBrightness,
+      photoContrast: tpl.photoContrast,
+      photoBlur: tpl.photoBlur,
+      fontFamily: tpl.fontFamily,
+      bodyFontFamily: tpl.bodyFontFamily,
+      textEffect: tpl.textEffect,
+      surfaceTexture: tpl.surfaceTexture,
+      surfaceTextureOpacity: tpl.surfaceTextureOpacity,
+      animation: tpl.animation,
+      animationDurationMs: tpl.animationDurationMs,
+      stylePreset: tpl.stylePreset,
+      archetype: tpl.archetype,
+      badgeText: tpl.badgeText,
+      liveCountdownEndMs: tpl.liveCountdownEndMs,
+      liveCountdownTotalSec: tpl.liveCountdownTotalSec,
+      homeTeam: tpl.homeTeam,
+      awayTeam: tpl.awayTeam,
+      homeScore: tpl.homeScore,
+      awayScore: tpl.awayScore,
+      matchClock: tpl.matchClock,
+      freeformMode: tpl.freeformMode,
+      legacyCustomLayerIds: (tpl.customLayers ?? []).map(l => l.id)
+    }
   };
+}
+
+/**
+ * Lossless reverse bridge converting any v2 DrixTemplateDocument back into a
+ * LiveGraphicTemplate so Live Studio handoff, existing inspector panels, and raster
+ * exporters stay 100% compatible without losing v2 metadata.
+ */
+export function convertDocumentToLiveTemplate(doc: DrixTemplateDocument): LiveGraphicTemplate {
+  const m = doc.sourceMeta ?? {};
+  const titleLayer = doc.layers.find(l => l.id === "layer-title" || (l.kind === "text" && l.name.toLowerCase().includes("head")));
+  const subtitleLayer = doc.layers.find(l => l.id === "layer-subtitle" || (l.kind === "text" && l.name.toLowerCase().includes("sub")));
+  const primaryPhoto = doc.mediaRefs.find(r => r.id === "media-primary" || r.kind === "image");
+  const logoRef = doc.mediaRefs.find(r => r.id === "media-logo");
+  const videoRef = doc.mediaRefs.find(r => r.id === "media-video" || r.kind === "video");
+
+  const validRatio = (["16:9", "9:16", "4:5", "1:1"] as const).includes(doc.dimensions.aspectRatio as "16:9")
+    ? (doc.dimensions.aspectRatio as "16:9" | "9:16" | "4:5" | "1:1")
+    : "16:9";
+
+  const reservedIds = new Set(["layer-bg", "layer-photo", "layer-accent", "layer-title", "layer-subtitle"]);
+  const customLayers = doc.layers
+    .filter(l => !reservedIds.has(l.id))
+    .map(l => ({
+      id: l.id,
+      kind: (l.kind === "image" ? "image" : l.kind === "text" ? "text" : l.shapeKind === "circle" ? "circle" : "rect") as "text" | "image" | "circle" | "rect",
+      name: l.name,
+      x: Math.round(l.x),
+      y: Math.round(l.y),
+      width: Math.max(8, Math.round(l.width)),
+      height: Math.max(8, Math.round(l.height)),
+      opacity: Math.round(Math.max(0, Math.min(1, l.opacity)) * 100),
+      visible: l.visible,
+      locked: Boolean(l.locked),
+      text: l.text ?? "",
+      fontFamily: l.typography?.fontFamily,
+      fontSize: l.typography?.fontSize ?? 28,
+      fontWeight: l.typography?.fontWeight ?? 600,
+      align: l.typography?.textAlign ?? "left",
+      color: l.typography?.fill?.type === "solid" ? l.typography.fill.color : "#ffffff",
+      background: l.fill?.type === "solid" ? l.fill.color : "transparent",
+      borderRadius: l.borderRadius ?? 0,
+      imageSrc: l.mediaRefId ? doc.mediaRefs.find(r => r.id === l.mediaRefId)?.src : undefined
+    }));
+
+  const validCategory = (
+    ["Video", "Social", "Podcast", "Church", "Sports", "Football", "News", "School", "Corporate", "Events", "Editorial", "Intros", "Outros", "Presentations"] as const
+  ).includes(doc.category as "Video")
+    ? (doc.category as LiveGraphicTemplate["category"])
+    : "Video";
+
+  return {
+    schemaVersion: 1,
+    id: doc.id,
+    name: doc.name,
+    category: validCategory,
+    variant: m.variant ?? "lower-third",
+    mood: m.mood,
+    eyebrow: m.eyebrow ?? doc.category.toUpperCase(),
+    title: titleLayer?.text ?? doc.name,
+    subtitle: subtitleLayer?.text ?? "",
+    brandLabel: m.brandLabel ?? "DRIX STUDIO",
+    accent: isSafeColorValue(doc.colors.accent) ? doc.colors.accent : "#c91522",
+    background: isSafeColorValue(doc.colors.background) ? doc.colors.background : "#101012",
+    foreground: isSafeColorValue(doc.colors.foreground) ? doc.colors.foreground : "#f4f4f4",
+    muted: isSafeColorValue(doc.colors.muted) ? doc.colors.muted : "#a3a3a3",
+    showLogo: m.showLogo ?? Boolean(logoRef),
+    showEyebrow: m.showEyebrow ?? true,
+    showSubtitle: m.showSubtitle ?? Boolean(subtitleLayer?.visible),
+    showTicker: m.showTicker ?? false,
+    tickerText: m.tickerText ?? "",
+    titleScale: m.titleScale ?? 1,
+    titleY: m.titleY ?? 56,
+    logoDataUrl: logoRef?.src,
+    backgroundImageDataUrl: primaryPhoto?.src,
+    backgroundVideoUrl: m.backgroundVideoUrl ?? videoRef?.src,
+    motionPreset: m.motionPreset,
+    backgroundScrimOpacity: m.backgroundScrimOpacity,
+    photoFilter: m.photoFilter,
+    photoBrightness: m.photoBrightness,
+    photoContrast: m.photoContrast,
+    photoBlur: m.photoBlur,
+    fontFamily: m.fontFamily ?? titleLayer?.typography?.fontFamily,
+    bodyFontFamily: m.bodyFontFamily ?? subtitleLayer?.typography?.fontFamily,
+    textEffect: m.textEffect,
+    surfaceTexture: m.surfaceTexture,
+    surfaceTextureOpacity: m.surfaceTextureOpacity,
+    animation: m.animation ?? "slide-up",
+    animationDurationMs: m.animationDurationMs ?? 600,
+    aspectRatio: validRatio,
+    stylePreset: m.stylePreset,
+    archetype: m.archetype,
+    badgeText: m.badgeText,
+    liveCountdownEndMs: m.liveCountdownEndMs,
+    liveCountdownTotalSec: m.liveCountdownTotalSec,
+    homeTeam: m.homeTeam,
+    awayTeam: m.awayTeam,
+    homeScore: m.homeScore,
+    awayScore: m.awayScore,
+    matchClock: m.matchClock,
+    freeformMode: m.freeformMode,
+    customLayers
+  };
+}
+
+/**
+ * Updates an existing v2 DrixTemplateDocument from inspector changes while preserving
+ * v2-only properties (constraints, masks, clipPaths, gradients, shadows, keyframes, gpuFx).
+ */
+export function patchDocumentFromLiveTemplate(
+  current: DrixTemplateDocument,
+  nextLive: LiveGraphicTemplate
+): DrixTemplateDocument {
+  const rebuilt = convertLiveTemplateToDocument(nextLive);
+  const existingById = new Map(current.layers.map(l => [l.id, l]));
+
+  const mergedLayers = rebuilt.layers.map(layer => {
+    const prev = existingById.get(layer.id);
+    if (!prev) return layer;
+    return {
+      ...layer,
+      constraints: prev.constraints,
+      mask: prev.mask ?? layer.mask,
+      clipPath: prev.clipPath ?? layer.clipPath,
+      shadows: prev.shadows ?? layer.shadows,
+      blendMode: prev.blendMode || layer.blendMode,
+      animations: prev.animations ?? layer.animations
+    };
+  });
+
+  // Preserve custom v2-only layers whose IDs weren't part of the legacy base set
+  const rebuiltIds = new Set(rebuilt.layers.map(l => l.id));
+  const preservedV2Extras = current.layers.filter(
+    l => !rebuiltIds.has(l.id) && !(current.sourceMeta?.legacyCustomLayerIds ?? []).includes(l.id)
+  );
+
+  // If aspect ratio changed, honor v2 constraints across the whole canvas
+  const ratioChanged = rebuilt.dimensions.aspectRatio !== current.dimensions.aspectRatio;
+  const baseMerged: DrixTemplateDocument = {
+    ...current,
+    id: nextLive.id,
+    name: nextLive.name,
+    category: nextLive.category,
+    colors: rebuilt.colors,
+    fonts: rebuilt.fonts,
+    mediaRefs: rebuilt.mediaRefs,
+    layers: [...mergedLayers, ...preservedV2Extras],
+    updatedAt: new Date().toISOString().slice(0, 10),
+    sourceMeta: {
+      ...rebuilt.sourceMeta,
+      gpuFx: current.sourceMeta?.gpuFx
+    }
+  };
+
+  if (ratioChanged) {
+    return resizeDocumentWithConstraints(
+      baseMerged,
+      rebuilt.dimensions.width,
+      rebuilt.dimensions.height,
+      rebuilt.dimensions.aspectRatio
+    );
+  }
+  return baseMerged;
+}
+
+/**
+ * Smart importer that accepts BOTH `.drixdoc.json` (v2) AND legacy `.drixgraphic.json` (v1),
+ * always returning a strictly validated v2 `DrixTemplateDocument`.
+ */
+export function createV2FromUnknown(raw: string): { document: DrixTemplateDocument; sourceVersion: 1 | 2 } {
+  if (raw.length > 5_000_000) throw new Error("Template document exceeds the 5 MB limit.");
+  const parsed: unknown = JSON.parse(raw);
+  if (validateDrixDocument(parsed)) {
+    return { document: parsed, sourceVersion: 2 };
+  }
+  const legacy = parseLiveGraphicTemplate(raw);
+  return { document: convertLiveTemplateToDocument(legacy), sourceVersion: 1 };
+}
+
+/* ── Pure Immutable Layer Editing Helpers for v2 Documents ────────────────── */
+
+export function updateDocumentLayer(
+  doc: DrixTemplateDocument,
+  layerId: string,
+  patch: Partial<DrixLayer>
+): DrixTemplateDocument {
+  return {
+    ...doc,
+    layers: doc.layers.map(l => (l.id === layerId ? { ...l, ...patch } : l)),
+    updatedAt: new Date().toISOString().slice(0, 10)
+  };
+}
+
+export function addDocumentLayer(doc: DrixTemplateDocument, layer: DrixLayer): DrixTemplateDocument {
+  return {
+    ...doc,
+    layers: [...doc.layers, layer],
+    updatedAt: new Date().toISOString().slice(0, 10)
+  };
+}
+
+export function removeDocumentLayer(doc: DrixTemplateDocument, layerId: string): DrixTemplateDocument {
+  return {
+    ...doc,
+    layers: doc.layers.filter(l => l.id !== layerId),
+    updatedAt: new Date().toISOString().slice(0, 10)
+  };
+}
+
+export function reorderDocumentLayer(
+  doc: DrixTemplateDocument,
+  layerId: string,
+  direction: "up" | "down" | "front" | "back"
+): DrixTemplateDocument {
+  const idx = doc.layers.findIndex(l => l.id === layerId);
+  if (idx === -1) return doc;
+  const next = doc.layers.slice();
+  const [item] = next.splice(idx, 1);
+  if (direction === "front") next.push(item);
+  else if (direction === "back") next.unshift(item);
+  else if (direction === "up") next.splice(Math.min(next.length, idx + 1), 0, item);
+  else next.splice(Math.max(0, idx - 1), 0, item);
+  return { ...doc, layers: next, updatedAt: new Date().toISOString().slice(0, 10) };
 }

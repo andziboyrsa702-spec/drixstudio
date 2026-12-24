@@ -74,6 +74,7 @@ type SequenceMeta = {
   aspectRatio?: "16:9" | "9:16" | "4:5" | "1:1";
   fps?: number;
   resolution?: "720p" | "1080p" | "1440p" | "4k";
+  normalizeLufs?: boolean;
   captions?: CaptionCue[];
   captionStyle?: {
     fontSize?: number;
@@ -688,7 +689,8 @@ async function renderJob(job: RenderJob) {
       audioLabels.push(`[${label}]`);
     }
 
-    filterParts.push(`${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=first:dropout_transition=0:normalize=0[aout]`);
+    const loudnormSuffix = meta?.normalizeLufs ? ",loudnorm=I=-14:TP=-1.5:LRA=11" : "";
+    filterParts.push(`${audioLabels.join("")}amix=inputs=${audioLabels.length}:duration=first:dropout_transition=0:normalize=0${loudnormSuffix}[aout]`);
     const baseMaster = join(workDir, "base-master.mp4");
     compositionArgs.push(
       "-filter_complex", filterParts.join(";"),

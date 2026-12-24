@@ -47,7 +47,6 @@ import {
   isVideoTemplate,
   LIVE_GRAPHIC_CATALOG,
   MOTION_VIDEO_PRESETS,
-  parseLiveGraphicTemplate,
   renderLiveGraphicToPng,
   STUDIO_TEMPLATE_PHOTOS,
   TEMPLATE_FONT_FAMILIES,
@@ -71,11 +70,20 @@ import {
 } from "@/lib/drix-fonts-textures";
 import { removeImageBackgroundToPng } from "@/lib/background-removal";
 import { DrixFontPicker } from "@/components/drix-font-picker";
-import { LiveGraphicCanvas, type CanvasBackdropMode } from "@/components/live-graphic-canvas";
+import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode } from "@/components/live-graphic-canvas";
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { SlidesStudioClient } from "@/components/slides-studio-client";
 import { VideoSequencesStudio } from "@/components/video-sequences-studio";
 import { EngineCapabilitiesBar } from "@/components/engine-capabilities-bar";
+import {
+  convertDocumentToLiveTemplate,
+  convertLiveTemplateToDocument,
+  createV2FromUnknown,
+  patchDocumentFromLiveTemplate,
+  validateDrixDocument,
+  type DrixTemplateDocument
+} from "@/lib/engine/template-document";
+import { DEFAULT_SHADER_FX, type RenderBackendId, type ShaderFxUniforms } from "@/lib/engine/gpu-wasm-backends";
 
 export type CloudBrandKit = {
   id: string;
@@ -98,6 +106,7 @@ export type CloudBrandLogo = {
 type LeftToolTab = "templates" | "videos" | "photos" | "elements" | "layers" | "brand";
 
 const SAVED_KEY = "drix_graphic_templates_v1";
+const SAVED_V2_KEY = "drix_v2_documents_v1";
 const BRAND_KEY = "drix_brand_kits_v1";
 const LIVE_HANDOFF_KEY = "drix_live_graphic_handoff_v1";
 const LIVE_BROADCAST_CHANNEL = "drix-live-graphics";
@@ -390,6 +399,10 @@ export function GraphicsTemplateDesigner({
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
   const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
   const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
+  const [v2Doc, setV2Doc] = useState<DrixTemplateDocument>(() => convertLiveTemplateToDocument(LIVE_GRAPHIC_CATALOG[0]));
+  const [renderEngine, setRenderEngine] = useState<CanvasRenderEngineMode>("auto");
+  const [activeBackend, setActiveBackend] = useState<RenderBackendId>("canvas2d");
+  const [gpuFx, setGpuFx] = useState<ShaderFxUniforms>(DEFAULT_SHADER_FX);
   const [saved, setSaved] = useState<LiveGraphicTemplate[]>([]);
   const [localKits, setLocalKits] = useState<CloudBrandKit[]>([]);
   const [activeKitId, setActiveKitId] = useState("");
@@ -474,8 +487,14 @@ export function GraphicsTemplateDesigner({
 
   useEffect(() => {
     try {
+      const storedV2 = localStorage.getItem(SAVED_V2_KEY);
+      const parsedV2List: DrixTemplateDocument[] = storedV2
+        ? (JSON.parse(storedV2) as unknown[]).filter(validateDrixDocument)
+        : [];
       const stored = localStorage.getItem(SAVED_KEY);
-      if (stored) {
+      if (parsedV2List.length > 0) {
+        setSaved(parsedV2List.map(convertDocumentToLiveTemplate));
+      } else if (stored) {
         const parsed = JSON.parse(stored) as Array<Partial<LiveGraphicTemplate>>;
         setSaved(parsed.map(normalizeTemplate));
       }
@@ -776,6 +795,10 @@ export function GraphicsTemplateDesigner({
       setStatus("Could not sync template to Live Studio. Check browser storage space.");
     }
   }, []);
+
+  useEffect(() => {
+    setV2Doc(prev => patchDocumentFromLiveTemplate(prev, design));
+  }, [design]);
 
   useEffect(() => {
     if (!autoSyncLive) return;
@@ -1275,16 +1298,27 @@ export function GraphicsTemplateDesigner({
   }
 
   function saveDesign() {
-    const item: LiveGraphicTemplate = {
-      ...design,
-      id: design.id.startsWith("custom-") ? design.id : `custom-${Date.now()}`
+    const id = design.id.startsWith("custom-") ? design.id : `custom-${Date.now()}`;
+    const item: LiveGraphicTemplate = { ...design, id };
+    const docToSave: DrixTemplateDocument = {
+      ...patchDocumentFromLiveTemplate(v2Doc, item),
+      id,
+      updatedAt: new Date().toISOString().slice(0, 10),
+      sourceMeta: { ...v2Doc.sourceMeta, gpuFx }
     };
     const next = [item, ...saved.filter(entry => entry.id !== item.id)];
     setSaved(next);
+    setV2Doc(docToSave);
     try {
       localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+      const existingV2Raw = localStorage.getItem(SAVED_V2_KEY);
+      const existingV2: DrixTemplateDocument[] = existingV2Raw
+        ? (JSON.parse(existingV2Raw) as unknown[]).filter(validateDrixDocument)
+        : [];
+      const nextV2 = [docToSave, ...existingV2.filter(entry => entry.id !== docToSave.id)];
+      localStorage.setItem(SAVED_V2_KEY, JSON.stringify(nextV2));
       setDesign(item);
-      setStatus(`Saved “${item.name}” to your live templates library.`);
+      setStatus(`Saved “${item.name}” as editable v2 template (.drixdoc) in your library.`);
     } catch {
       setStatus("Browser storage is full. Remove an older saved design or use a smaller logo.");
     }
@@ -1295,6 +1329,13 @@ export function GraphicsTemplateDesigner({
     setSaved(next);
     try {
       localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+      const existingV2Raw = localStorage.getItem(SAVED_V2_KEY);
+      if (existingV2Raw) {
+        const filtered = (JSON.parse(existingV2Raw) as unknown[])
+          .filter(validateDrixDocument)
+          .filter(entry => entry.id !== id);
+        localStorage.setItem(SAVED_V2_KEY, JSON.stringify(filtered));
+      }
       setStatus("Saved template removed.");
     } catch {
       setStatus("Could not update browser storage.");
@@ -1362,12 +1403,24 @@ export function GraphicsTemplateDesigner({
   async function importTemplatePackage(file?: File) {
     if (!file) return;
     try {
-      const template = parseLiveGraphicTemplate(await file.text());
-      setDesign(normalizeTemplate(template));
+      const { document: importedDoc, sourceVersion } = createV2FromUnknown(await file.text());
+      const liveCompat = normalizeTemplate(convertDocumentToLiveTemplate(importedDoc));
+      setV2Doc(importedDoc);
+      setDesign(liveCompat);
+      if (importedDoc.sourceMeta?.gpuFx) {
+        setGpuFx(importedDoc.sourceMeta.gpuFx);
+      }
+      if (sourceVersion === 2) {
+        setRenderEngine("v2");
+      }
       setSelectedLayerId(null);
       setImportError("");
       setAnimNonce(Date.now());
-      setStatus(`Imported editable template: ${template.name}`);
+      setStatus(
+        sourceVersion === 2
+          ? `Imported native v2 document: ${importedDoc.name} (${importedDoc.layers.length} layers, V2 Render active).`
+          : `Upgraded legacy template to v2: ${importedDoc.name}.`
+      );
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Could not import this template package.");
     }
@@ -1526,7 +1579,7 @@ export function GraphicsTemplateDesigner({
             <FileUp className="h-3.5 w-3.5" /> Import
             <input
               type="file"
-              accept=".json,.drixgraphic.json,application/json"
+              accept=".drixdoc.json,.drixgraphic.json,.json,application/json"
               className="hidden"
               onChange={event => {
                 void importTemplatePackage(event.target.files?.[0]);
@@ -1588,7 +1641,12 @@ export function GraphicsTemplateDesigner({
       )}
 
       <EngineCapabilitiesBar
-        design={design}
+        v2Document={v2Doc}
+        renderEngine={renderEngine}
+        onRenderEngineChange={setRenderEngine}
+        activeBackend={activeBackend}
+        fx={gpuFx}
+        onFxChange={setGpuFx}
         onSelectAspectRatio={ratio => setDesign(prev => ({ ...prev, aspectRatio: ratio }))}
         onStatus={setStatus}
       />
@@ -2619,6 +2677,11 @@ export function GraphicsTemplateDesigner({
                   </div>
                   <LiveGraphicCanvas
                     template={design}
+                    v2Document={v2Doc}
+                    renderEngine={renderEngine}
+                    fx={gpuFx}
+                    enableGpuPipeline
+                    onBackendChange={setActiveBackend}
                     animated
                     active={previewActive}
                     changedAt={animNonce}

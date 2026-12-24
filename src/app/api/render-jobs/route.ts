@@ -6,6 +6,7 @@ import { getEffectiveEntitlementsForUser } from "@/lib/server/effective-entitlem
 import { canUseResolution } from "@/lib/entitlement-access";
 import { estimateTimelineRenderSeconds, resolveTimelineResolution } from "@/lib/render-usage";
 import { canUserEditProject } from "@/lib/server-project-access";
+import { timelineItemsToComposition, validateWorkerTimelineCompatibility } from "@/lib/engine/video-composition-engine";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -53,6 +54,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Save a timeline with at least one clip before exporting." }, { status: 409 });
   }
 
+  const timelineCheck = validateWorkerTimelineCompatibility(session.timeline);
+  if (!timelineCheck.valid) {
+    return NextResponse.json({ error: timelineCheck.errors[0] || "The saved timeline cannot be rendered." }, { status: 400 });
+  }
+  const composition = timelineItemsToComposition(session.timeline, { id: projectId });
+
   const { entitlements, error: subscriptionError } = await getEffectiveEntitlementsForUser(supabase, project.owner_id);
   if (subscriptionError) return NextResponse.json({ error: "Could not verify the project owner render entitlement." }, { status: 500 });
   const resolution = resolveTimelineResolution(session.timeline);
@@ -94,6 +101,14 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     job,
+    composition: {
+      width: composition.width,
+      height: composition.height,
+      fps: composition.fps,
+      videoTracks: composition.videoTracks.filter(t => t.clips.length > 0).length,
+      audioTracks: composition.audioTracks.filter(t => t.clips.length > 0).length,
+      durationSec: Math.round(timelineCheck.durationSec * 100) / 100
+    },
     message: "Export queued. A separately deployed render worker is required to process this job."
   }, { status: 202 });
 }
