@@ -9,7 +9,7 @@ const COVER_ROTATION: SlideCoverVariant[] = [
 ];
 
 /**
- * 50 Unique, Editorial-Grade Multi-Slide Presentation Decks (6 tailored slides per deck = 300 real slides).
+ * 50 purpose-built, editable presentation decks (11–21 slides each; 700 real slides across five narrative architectures).
  *
  * Guarantees enforced by unit tests:
  *  - ZERO repeated cover photographs across all 50 decks (every deck uses a distinct verified local photo).
