@@ -142,6 +142,11 @@ export type LiveGraphicCustomLayer = {
   locked?: boolean;
 };
 
+export type LiveTextSlot = "title" | "subtitle" | "eyebrow" | "brand";
+export type LiveTextOffset = { x: number; y: number };
+export type LiveTextBounds = { x: number; y: number; width: number; height: number };
+export type LiveTextSlotBoundsMap = Partial<Record<LiveTextSlot, LiveTextBounds>>;
+
 export type LiveGraphicTemplate = {
   schemaVersion: 1;
   id: string;
@@ -194,6 +199,7 @@ export type LiveGraphicTemplate = {
   awayScore?: number;
   matchClock?: string;
   freeformMode?: boolean;
+  textOffsets?: Partial<Record<LiveTextSlot, LiveTextOffset>>;
   customLayers?: LiveGraphicCustomLayer[];
 };
 
@@ -2684,7 +2690,8 @@ export function drawLiveGraphicTemplate(
   command: LiveGraphicCommand,
   width: number,
   height: number,
-  now = Date.now()
+  now = Date.now(),
+  options?: { onTextBounds?: (bounds: LiveTextSlotBoundsMap) => void }
 ): boolean {
   const { template } = command;
   const duration = template.animation === "none" ? 0 : template.animationDurationMs;
@@ -2722,6 +2729,89 @@ export function drawLiveGraphicTemplate(
   ctx.scale(sx, sy);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
+
+  // ── Direct Manipulation Text Offset & Bounds Interceptor (ALL 316 Templates!) ──
+  // Preserves 100% pixel-identical preview while making Headline, Subtitle, Eyebrow & Brand
+  // ALWAYS unlocked, draggable, and inline-editable directly on the authentic template canvas.
+  const origFillText = typeof ctx.fillText === "function" ? ctx.fillText.bind(ctx) : undefined;
+  const origStrokeText = typeof ctx.strokeText === "function" ? ctx.strokeText.bind(ctx) : undefined;
+  const textOffsets = template.textOffsets;
+  const recordBounds = Boolean(options?.onTextBounds);
+  const collectedBounds: LiveTextSlotBoundsMap = {};
+  const matchCandidates: Array<{ slot: LiveTextSlot; norm: string }> = (
+    [
+      { slot: "title" as const, raw: template.title },
+      { slot: "subtitle" as const, raw: template.subtitle },
+      { slot: "eyebrow" as const, raw: template.eyebrow },
+      { slot: "brand" as const, raw: template.brandLabel }
+    ]
+  )
+    .map(c => ({ slot: c.slot, norm: (c.raw || "").trim().toUpperCase().replace(/\s+/g, " ") }))
+    .filter(c => c.norm.length >= 2)
+    .sort((a, b) => b.norm.length - a.norm.length);
+
+  const matchSlot = (drawnRaw: string): LiveTextSlot | null => {
+    const clean = String(drawnRaw || "").trim().toUpperCase().replace(/\s+/g, " ").replace(/…$/, "");
+    if (clean.length < 2) return null;
+    for (const cand of matchCandidates) {
+      if (cand.norm === clean) return cand.slot;
+      if (clean.length >= 4 && (cand.norm.startsWith(clean) || cand.norm.includes(clean))) return cand.slot;
+      if (cand.norm.length >= 6 && clean.startsWith(cand.norm)) return cand.slot;
+    }
+    return null;
+  };
+
+  const trackAndOffset = (text: string, x: number, y: number): { dx: number; dy: number } => {
+    const slot = matchSlot(text);
+    if (!slot) return { dx: 0, dy: 0 };
+    const off = textOffsets?.[slot];
+    const dx = off && Number.isFinite(off.x) ? off.x : 0;
+    const dy = off && Number.isFinite(off.y) ? off.y : 0;
+
+    if (recordBounds) {
+      const m = ctx.measureText(text);
+      const fontMatch = String(ctx.font || "").match(/(\d+(?:\.\d+)?)px/);
+      const fontPx = fontMatch ? Number(fontMatch[1]) : 36;
+      const boxH = Math.max(24, fontPx * 1.18);
+      const boxW = Math.max(40, m.width);
+      const align = ctx.textAlign;
+      let left = x + dx;
+      if (align === "center") left -= boxW / 2;
+      else if (align === "right" || align === "end") left -= boxW;
+      const top = y + dy - boxH / 2;
+      const prev = collectedBounds[slot];
+      if (!prev) {
+        collectedBounds[slot] = { x: left, y: top, width: boxW, height: boxH };
+      } else {
+        const minX = Math.min(prev.x, left);
+        const minY = Math.min(prev.y, top);
+        const maxX = Math.max(prev.x + prev.width, left + boxW);
+        const maxY = Math.max(prev.y + prev.height, top + boxH);
+        collectedBounds[slot] = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+      }
+    }
+    return { dx, dy };
+  };
+
+  if (origFillText) {
+    ctx.fillText = (text: string, x: number, y: number, maxWidth?: number) => {
+      const { dx, dy } = trackAndOffset(text, x, y);
+      if (maxWidth !== undefined) origFillText(text, x + dx, y + dy, maxWidth);
+      else origFillText(text, x + dx, y + dy);
+    };
+  }
+  if (origStrokeText) {
+    ctx.strokeText = (text: string, x: number, y: number, maxWidth?: number) => {
+      const slot = matchSlot(text);
+      const off = slot ? textOffsets?.[slot] : undefined;
+      const dx = off && Number.isFinite(off.x) ? off.x : 0;
+      const dy = off && Number.isFinite(off.y) ? off.y : 0;
+      if (maxWidth !== undefined) origStrokeText(text, x + dx, y + dy, maxWidth);
+      else origStrokeText(text, x + dx, y + dy);
+    };
+  }
+
+  try {
 
   // ── 0. FREEFORM UNLOCKED LAYER MODE (100% draggable / editable Adobe canvas) ──
   if (template.freeformMode) {
@@ -5907,7 +5997,14 @@ export function drawLiveGraphicTemplate(
     }
   }
 
-  ctx.restore();
+  } finally {
+    if (origFillText) ctx.fillText = origFillText;
+    if (origStrokeText) ctx.strokeText = origStrokeText;
+    if (options?.onTextBounds) {
+      options.onTextBounds(collectedBounds);
+    }
+    ctx.restore();
+  }
   return true;
 }
 

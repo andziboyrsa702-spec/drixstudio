@@ -60,7 +60,9 @@ import {
   type LiveGraphicPhotoFilter,
   type LiveGraphicStylePreset,
   type LiveGraphicTemplate,
-  type LiveGraphicVariant
+  type LiveGraphicVariant,
+  type LiveTextSlot,
+  type LiveTextSlotBoundsMap
 } from "@/lib/live-graphic-template";
 import {
   DRIX_TEXT_EFFECTS,
@@ -421,6 +423,10 @@ export function GraphicsTemplateDesigner({
   const [autoSyncLive, setAutoSyncLive] = useState(false);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
+  const [selectedTextSlot, setSelectedTextSlot] = useState<LiveTextSlot | null>(null);
+  const [editingTextSlot, setEditingTextSlot] = useState<LiveTextSlot | null>(null);
+  const [textBounds, setTextBounds] = useState<LiveTextSlotBoundsMap>({});
+  const lastBoundsKeyRef = useRef("");
   const [snapGuideX, setSnapGuideX] = useState(false);
   const [snapGuideY, setSnapGuideY] = useState(false);
   const [photoDropActive, setPhotoDropActive] = useState(false);
@@ -775,6 +781,8 @@ export function GraphicsTemplateDesigner({
       if (e.key === "Escape" && !isInput) {
         setEditingLayerId(null);
         setSelectedLayerId(null);
+        setEditingTextSlot(null);
+        setSelectedTextSlot(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -872,279 +880,60 @@ export function GraphicsTemplateDesigner({
 
   const stageDims = getAspectDimensions(design.aspectRatio);
 
-  function unlockTemplateToLayers() {
-    const W = stageDims.width;
-    const H = stageDims.height;
-    const isLowerThird = design.variant === "lower-third";
-    const stamp = Date.now();
-    const uid = (tag: string) => `unlock-${tag}-${stamp}-${Math.random().toString(36).slice(2, 5)}`;
-    const nextLayers: LiveGraphicCustomLayer[] = [];
+  const handleTextBounds = useCallback((next: LiveTextSlotBoundsMap) => {
+    const key = (["title", "subtitle", "eyebrow", "brand"] as const)
+      .map(slot => {
+        const b = next[slot];
+        return b ? `${slot}:${Math.round(b.x / 2)},${Math.round(b.y / 2)},${Math.round(b.width / 2)},${Math.round(b.height / 2)}` : "";
+      })
+      .join("|");
+    if (key === lastBoundsKeyRef.current) return;
+    lastBoundsKeyRef.current = key;
+    setTextBounds(next);
+  }, []);
 
-    if (isLowerThird) {
-      const cardY = Math.max(260, Math.min(H - 280, design.titleY));
-      const cardW = Math.min(W - 176, 1280);
-      nextLayers.push({
-        id: uid("card"),
-        kind: "rect",
-        name: "Lower-Third Card",
-        x: 88,
-        y: cardY,
-        width: cardW,
-        height: 210,
-        text: "",
-        fontSize: 18,
-        fontWeight: 600,
-        color: design.foreground,
-        background: design.background,
-        opacity: 94,
-        borderRadius: 6,
-        align: "left",
-        visible: true
-      });
-      nextLayers.push({
-        id: uid("bar"),
-        kind: "accent-bar",
-        name: "Accent Bar",
-        x: 88,
-        y: cardY,
-        width: 10,
-        height: 210,
-        text: "",
-        fontSize: 14,
-        fontWeight: 600,
-        color: design.accent,
-        background: design.accent,
-        opacity: 100,
-        borderRadius: 2,
-        align: "left",
-        visible: true
-      });
-      if (design.showEyebrow && design.eyebrow.trim()) {
-        nextLayers.push({
-          id: uid("eyebrow"),
-          kind: "pill",
-          name: "Eyebrow Tag",
-          x: 126,
-          y: cardY + 24,
-          width: Math.min(480, Math.max(180, design.eyebrow.length * 16 + 48)),
-          height: 44,
-          text: design.eyebrow,
-          fontSize: 20,
-          fontWeight: 700,
-          fontFamily: design.bodyFontFamily,
-          color: "#FFFFFF",
-          background: design.accent,
-          uppercase: true,
-          opacity: 100,
-          borderRadius: 4,
-          align: "center",
-          visible: true
-        });
-      }
-      nextLayers.push({
-        id: uid("title"),
-        kind: "text",
-        name: "Headline Title",
-        x: 126,
-        y: cardY + 78,
-        width: cardW - 76,
-        height: 76,
-        text: design.title || "Headline Title",
-        fontSize: Math.round(62 * (design.titleScale / 100)),
-        fontWeight: 800,
-        fontFamily: design.fontFamily,
-        color: design.foreground,
-        background: "transparent",
-        textEffect: design.textEffect,
-        opacity: 100,
-        borderRadius: 0,
-        align: "left",
-        visible: true
-      });
-      if (design.showSubtitle && design.subtitle.trim()) {
-        nextLayers.push({
-          id: uid("subtitle"),
-          kind: "text",
-          name: "Subtitle",
-          x: 126,
-          y: cardY + 150,
-          width: cardW - 76,
-          height: 44,
-          text: design.subtitle,
-          fontSize: 30,
-          fontWeight: 500,
-          fontFamily: design.bodyFontFamily,
-          color: design.muted,
-          background: "transparent",
-          opacity: 100,
-          borderRadius: 0,
-          align: "left",
-          visible: true
-        });
-      }
-    } else {
-      const padX = Math.round(W * 0.08);
-      const innerW = W - padX * 2;
-      if (design.featureImageDataUrl) {
-        nextLayers.push({
-          id: uid("feature"),
-          kind: "image",
-          name: "Feature Photo",
-          x: Math.round(W * 0.56),
-          y: Math.round(H * 0.14),
-          width: Math.round(W * 0.36),
-          height: Math.round(H * 0.72),
-          text: "",
-          fontSize: 16,
-          fontWeight: 500,
-          color: "#FFFFFF",
-          background: "transparent",
-          imageSrc: design.featureImageDataUrl,
-          imageShape: "rounded",
-          opacity: 100,
-          borderRadius: 12,
-          align: "center",
-          visible: true
-        });
-      }
-      nextLayers.push({
-        id: uid("bar"),
-        kind: "accent-bar",
-        name: "Accent Bar",
-        x: padX,
-        y: Math.round(H * 0.28),
-        width: 120,
-        height: 8,
-        text: "",
-        fontSize: 14,
-        fontWeight: 600,
-        color: design.accent,
-        background: design.accent,
-        opacity: 100,
-        borderRadius: 2,
-        align: "left",
-        visible: true
-      });
-      if (design.showEyebrow && design.eyebrow.trim()) {
-        nextLayers.push({
-          id: uid("eyebrow"),
-          kind: "pill",
-          name: "Eyebrow Tag",
-          x: padX,
-          y: Math.round(H * 0.19),
-          width: Math.min(480, Math.max(180, design.eyebrow.length * 16 + 48)),
-          height: 46,
-          text: design.eyebrow,
-          fontSize: 22,
-          fontWeight: 700,
-          fontFamily: design.bodyFontFamily,
-          color: "#FFFFFF",
-          background: design.accent,
-          uppercase: true,
-          opacity: 100,
-          borderRadius: 4,
-          align: "center",
-          visible: true
-        });
-      }
-      nextLayers.push({
-        id: uid("title"),
-        kind: "text",
-        name: "Headline Title",
-        x: padX,
-        y: Math.round(H * 0.32),
-        width: Math.round(design.featureImageDataUrl ? W * 0.44 : innerW * 0.85),
-        height: Math.round(H * 0.24),
-        text: design.title || "Your Headline",
-        fontSize: Math.round((W <= 1080 ? 84 : 96) * (design.titleScale / 100)),
-        fontWeight: 800,
-        fontFamily: design.fontFamily,
-        color: design.foreground,
-        background: "transparent",
-        textEffect: design.textEffect,
-        opacity: 100,
-        borderRadius: 0,
-        align: "left",
-        visible: true
-      });
-      if (design.showSubtitle && design.subtitle.trim()) {
-        nextLayers.push({
-          id: uid("subtitle"),
-          kind: "text",
-          name: "Subtitle",
-          x: padX,
-          y: Math.round(H * 0.58),
-          width: Math.round(design.featureImageDataUrl ? W * 0.44 : innerW * 0.7),
-          height: Math.round(H * 0.12),
-          text: design.subtitle,
-          fontSize: 36,
-          fontWeight: 500,
-          fontFamily: design.bodyFontFamily,
-          color: design.muted,
-          background: "transparent",
-          opacity: 100,
-          borderRadius: 0,
-          align: "left",
-          visible: true
-        });
-      }
-    }
+  const TEXT_SLOT_META: Record<LiveTextSlot, { label: string; field: "title" | "subtitle" | "eyebrow" | "brandLabel" }> = {
+    title: { label: "Headline", field: "title" },
+    subtitle: { label: "Subtitle", field: "subtitle" },
+    eyebrow: { label: "Eyebrow", field: "eyebrow" },
+    brand: { label: "Brand", field: "brandLabel" }
+  };
 
-    if (design.brandLabel.trim()) {
-      nextLayers.push({
-        id: uid("brand"),
-        kind: "text",
-        name: "Brand Label",
-        x: 88,
-        y: 60,
-        width: 420,
-        height: 44,
-        text: design.brandLabel.toUpperCase(),
-        fontSize: 22,
-        fontWeight: 700,
-        fontFamily: design.bodyFontFamily,
-        color: design.foreground,
-        background: "transparent",
-        uppercase: true,
-        opacity: 85,
-        borderRadius: 0,
-        align: "left",
-        visible: true
-      });
-    }
+  function startTextSlotDrag(e: React.PointerEvent, slot: LiveTextSlot) {
+    e.stopPropagation();
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origOff = design.textOffsets?.[slot] ?? { x: 0, y: 0 };
+    const beforeSnap = design;
+    let moved = false;
 
-    if (design.showLogo && design.logoDataUrl) {
-      nextLayers.push({
-        id: uid("logo"),
-        kind: "image",
-        name: "Brand Logo",
-        x: W - 240,
-        y: 52,
-        width: 160,
-        height: 110,
-        text: "",
-        fontSize: 16,
-        fontWeight: 500,
-        color: "#FFFFFF",
-        background: "transparent",
-        imageSrc: design.logoDataUrl,
-        imageShape: "rect",
-        opacity: 100,
-        borderRadius: 4,
-        align: "center",
-        visible: true
-      });
-    }
+    const onMove = (ev: PointerEvent) => {
+      const dx = Math.round(((ev.clientX - startClientX) / rect.width) * stageDims.width);
+      const dy = Math.round(((ev.clientY - startClientY) / rect.height) * stageDims.height);
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+      const nx = Math.max(-stageDims.width, Math.min(stageDims.width, origOff.x + dx));
+      const ny = Math.max(-stageDims.height, Math.min(stageDims.height, origOff.y + dy));
+      setDesign(curr => ({
+        ...curr,
+        textOffsets: { ...(curr.textOffsets ?? {}), [slot]: { x: nx, y: ny } }
+      }));
+    };
 
-    commitChange(curr => ({
-      ...curr,
-      freeformMode: true,
-      customLayers: [...nextLayers, ...(curr.customLayers ?? [])].slice(0, 32)
-    }));
-    const titleLayer = nextLayers.find(l => l.name === "Headline Title") ?? nextLayers[0];
-    if (titleLayer) setSelectedLayerId(titleLayer.id);
-    setToolTab("layers");
-    setStatus("Unlocked all template elements — drag, resize from any edge, double-click to edit, or Ctrl+Z to revert.");
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      if (moved) {
+        setHistoryPast(past => [...past.slice(-24), beforeSnap]);
+        setHistoryFuture([]);
+        setStatus(`Moved ${TEXT_SLOT_META[slot].label} — double-click to edit text or press Ctrl+Z to undo.`);
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
   }
 
   function startLayerDrag(e: React.PointerEvent, layer: LiveGraphicCustomLayer) {
@@ -2475,25 +2264,6 @@ export function GraphicsTemplateDesigner({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {design.freeformMode ? (
-                <button
-                  type="button"
-                  onClick={() => commitChange(curr => ({ ...curr, freeformMode: false }))}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-[#4a1c20] bg-[#1a0b0c] px-2.5 text-[10.5px] font-medium text-[#ff9aa2] hover:bg-[#2a1215] cursor-pointer"
-                  title="Switch back to locked preset template layout"
-                >
-                  <Lock className="h-3 w-3" /> Freeform Active · Revert
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={unlockTemplateToLayers}
-                  className="inline-flex h-7 items-center gap-1 rounded border border-[#525252] bg-[#1f1f22] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#2b2b30] cursor-pointer"
-                  title="Convert every element on this template into draggable, editable layers"
-                >
-                  <Unlock className="h-3 w-3" /> Unlock All Elements
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => {
@@ -2609,9 +2379,6 @@ export function GraphicsTemplateDesigner({
                       replacePosterPhoto(plain, undefined, "auto");
                     }
                   }}
-                  onDoubleClick={() => {
-                    if (!design.freeformMode) unlockTemplateToLayers();
-                  }}
                   style={{
                     aspectRatio: `${stageDims.width} / ${stageDims.height}`,
                     width: `${canvasZoom}%`
@@ -2664,16 +2431,6 @@ export function GraphicsTemplateDesigner({
                         <span>Remove Photo</span>
                       </button>
                     )}
-                    {!design.freeformMode && (
-                      <button
-                        type="button"
-                        onClick={unlockTemplateToLayers}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#f4f4f4] hover:bg-[#26262a] cursor-pointer"
-                      >
-                        <Unlock className="h-3 w-3" />
-                        <span>Unlock &amp; Edit All</span>
-                      </button>
-                    )}
                   </div>
                   <LiveGraphicCanvas
                     template={design}
@@ -2682,6 +2439,7 @@ export function GraphicsTemplateDesigner({
                     fx={gpuFx}
                     enableGpuPipeline
                     onBackendChange={setActiveBackend}
+                    onTextBounds={handleTextBounds}
                     animated
                     active={previewActive}
                     changedAt={animNonce}
@@ -2690,6 +2448,114 @@ export function GraphicsTemplateDesigner({
                     width={stageDims.width}
                     height={stageDims.height}
                   />
+
+                  {/* Always-Unlocked Direct-Manipulation Handles for Authentic Template Text */}
+                  {(["title", "subtitle", "eyebrow", "brand"] as const).map(slot => {
+                    const box = textBounds[slot];
+                    if (!box) return null;
+                    const meta = TEXT_SLOT_META[slot];
+                    const value = design[meta.field] ?? "";
+                    if (!value.trim()) return null;
+                    const isSelected = selectedTextSlot === slot;
+                    const isEditing = editingTextSlot === slot;
+                    const hasOffset = Boolean(design.textOffsets?.[slot]?.x || design.textOffsets?.[slot]?.y);
+
+                    return (
+                      <div
+                        key={`slot-${slot}`}
+                        onPointerDown={e => {
+                          setSelectedLayerId(null);
+                          setSelectedTextSlot(slot);
+                          if (!isEditing) startTextSlotDrag(e, slot);
+                        }}
+                        onDoubleClick={e => {
+                          e.stopPropagation();
+                          setSelectedLayerId(null);
+                          setSelectedTextSlot(slot);
+                          setEditingTextSlot(slot);
+                        }}
+                        title={`Drag to move ${meta.label} · Double-click to edit text`}
+                        style={{
+                          left: `${(box.x / stageDims.width) * 100}%`,
+                          top: `${(box.y / stageDims.height) * 100}%`,
+                          width: `${(box.width / stageDims.width) * 100}%`,
+                          height: `${(box.height / stageDims.height) * 100}%`
+                        }}
+                        className={`absolute z-20 cursor-move rounded-[2px] transition-colors ${
+                          isSelected
+                            ? "border border-[#ed1c2b] bg-[#ed1c2b]/[0.05]"
+                            : "border border-transparent hover:border-white/55 hover:bg-white/[0.04]"
+                        }`}
+                      >
+                        {(isSelected || isEditing) && (
+                          <div
+                            onPointerDown={e => e.stopPropagation()}
+                            className="absolute -top-7 left-0 flex items-center gap-1 whitespace-nowrap rounded border border-[#2d2d32] bg-[#0b0b0e]/95 px-2 py-0.5 font-mono text-[9.5px] text-white shadow-lg"
+                          >
+                            <span className="font-semibold text-[#f4f4f5]">{meta.label}</span>
+                            {slot === "title" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => update({ titleScale: Math.max(55, (design.titleScale ?? 100) - 8) })}
+                                  className="rounded px-1 text-[#d4d4d8] hover:bg-[#232329] hover:text-white cursor-pointer"
+                                  title="Decrease headline size"
+                                >
+                                  A-
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => update({ titleScale: Math.min(180, (design.titleScale ?? 100) + 8) })}
+                                  className="rounded px-1 text-[#d4d4d8] hover:bg-[#232329] hover:text-white cursor-pointer"
+                                  title="Increase headline size"
+                                >
+                                  A+
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setEditingTextSlot(slot)}
+                              className="rounded px-1 text-[#d4d4d8] hover:bg-[#232329] hover:text-white cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            {hasOffset && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  commitChange(curr => {
+                                    const nextOff = { ...(curr.textOffsets ?? {}) };
+                                    delete nextOff[slot];
+                                    return { ...curr, textOffsets: nextOff };
+                                  })
+                                }
+                                className="rounded px-1 text-[#ff9aa2] hover:bg-[#2a1215] cursor-pointer"
+                                title="Reset text back to default position"
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {isEditing && (
+                          <input
+                            autoFocus
+                            type="text"
+                            value={value}
+                            onChange={e => update({ [meta.field]: e.target.value } as Partial<LiveGraphicTemplate>)}
+                            onBlur={() => setEditingTextSlot(null)}
+                            onKeyDown={e => {
+                              if (e.key === "Enter" || e.key === "Escape") {
+                                setEditingTextSlot(null);
+                              }
+                            }}
+                            className="h-full w-full rounded-[2px] border border-[#ed1c2b] bg-[#0b0b0e]/92 px-2 text-[13px] font-semibold text-white outline-none"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
 
                   {showSwissGrid && (
                     <div className="pointer-events-none absolute inset-0 z-20 grid grid-cols-12 gap-2 px-4">

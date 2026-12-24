@@ -5,7 +5,8 @@ import {
   drawLiveGraphicTemplate,
   getAspectDimensions,
   subscribeTemplateImages,
-  type LiveGraphicTemplate
+  type LiveGraphicTemplate,
+  type LiveTextSlotBoundsMap
 } from "@/lib/live-graphic-template";
 import { subscribeDRIXFonts } from "@/lib/drix-fonts-textures";
 import { renderDocumentToCanvas2D, type RenderAssetMap } from "@/lib/engine/graphics-renderer";
@@ -30,6 +31,7 @@ type LiveGraphicCanvasProps = {
   fx?: ShaderFxUniforms;
   enableGpuPipeline?: boolean;
   onBackendChange?: (backend: RenderBackendId) => void;
+  onTextBounds?: (bounds: LiveTextSlotBoundsMap) => void;
   animated?: boolean;
   active?: boolean;
   changedAt?: number;
@@ -137,6 +139,7 @@ export function LiveGraphicCanvas({
   fx,
   enableGpuPipeline = false,
   onBackendChange,
+  onTextBounds,
   animated = false,
   active = true,
   changedAt = 0,
@@ -296,7 +299,8 @@ export function LiveGraphicCanvas({
           },
           targetW,
           targetH,
-          now
+          now,
+          onTextBounds ? { onTextBounds } : undefined
         );
       }
 
@@ -362,7 +366,7 @@ export function LiveGraphicCanvas({
       if (raf) window.cancelAnimationFrame(raf);
       if (assetRefresh) window.clearTimeout(assetRefresh);
     };
-  }, [template, v2Document, renderEngine, fx, useGpu, animated, inView, active, changedAt, backdrop, safeGuides, targetW, targetH, onBackendChange]);
+  }, [template, v2Document, renderEngine, fx, useGpu, animated, inView, active, changedAt, backdrop, safeGuides, targetW, targetH, onBackendChange, onTextBounds]);
 
   return (
     <canvas

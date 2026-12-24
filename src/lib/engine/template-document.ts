@@ -200,6 +200,7 @@ export type DrixSourceMeta = Partial<
     | "awayScore"
     | "matchClock"
     | "freeformMode"
+    | "textOffsets"
   >
 > & {
   legacyCustomLayerIds?: string[];
@@ -640,6 +641,7 @@ export function convertLiveTemplateToDocument(tpl: LiveGraphicTemplate): DrixTem
       awayScore: tpl.awayScore,
       matchClock: tpl.matchClock,
       freeformMode: tpl.freeformMode,
+      textOffsets: tpl.textOffsets,
       legacyCustomLayerIds: (tpl.customLayers ?? []).map(l => l.id)
     }
   };
@@ -743,6 +745,7 @@ export function convertDocumentToLiveTemplate(doc: DrixTemplateDocument): LiveGr
     awayScore: m.awayScore,
     matchClock: m.matchClock,
     freeformMode: m.freeformMode,
+    textOffsets: m.textOffsets,
     customLayers
   };
 }
