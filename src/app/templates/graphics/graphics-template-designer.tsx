@@ -1467,6 +1467,18 @@ export function GraphicsTemplateDesigner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/slides"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#16181f] px-2.5 text-[11.5px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b] hover:text-white"
+          >
+            Slides (.PPTX)
+          </Link>
+          <Link
+            href="/videos"
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#16181f] px-2.5 text-[11.5px] font-medium text-[#e5e5e5] hover:border-[#ed1c2b] hover:text-white"
+          >
+            Intros &amp; Outros (30)
+          </Link>
           <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#232935]">
             <FileUp className="h-3.5 w-3.5" /> Import
             <input

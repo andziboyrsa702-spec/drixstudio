@@ -20,12 +20,14 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  Presentation,
   Radio,
   Scissors,
   Search,
   Send,
   Settings,
   Users,
+  Video,
   X
 } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
@@ -70,6 +72,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/brand", label: "Brand Library", icon: Palette },
       { href: "/templates", label: "Design", icon: LayoutTemplate },
+      { href: "/slides", label: "Slides & Decks", icon: Presentation },
+      { href: "/videos", label: "Intros & Outros", icon: Video },
       { href: "/publishing", label: "Publishing & Delivery", icon: Send, tierLabel: "CREATOR" }
     ]
   },

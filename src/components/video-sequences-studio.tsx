@@ -1,0 +1,394 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Download, Pause, Play, RotateCcw, Search, Volume2, VolumeX } from "lucide-react";
+import {
+  drawVideoSequenceFrame,
+  scheduleVideoSoundtrack,
+  VIDEO_CHOREOGRAPHIES,
+  VIDEO_SOUNDTRACKS,
+  type VideoChoreographyId,
+  type VideoSoundtrackId,
+  type VideoTemplateItem
+} from "@/lib/video-motion-audio-engine";
+import { VIDEO_CATALOG_30 } from "@/lib/video-catalog-30";
+
+function MiniVideoThumb({ item }: { item: VideoTemplateItem }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    drawVideoSequenceFrame(ctx, item, c.width, c.height, Math.min(item.durationSec * 0.45, 2.2));
+  }, [item]);
+  return <canvas ref={ref} width={320} height={180} className="block aspect-video w-full object-cover" />;
+}
+
+export function VideoSequencesStudio() {
+  const [selected, setSelected] = useState<VideoTemplateItem>(() => ({ ...VIDEO_CATALOG_30[0] }));
+  const [kindFilter, setKindFilter] = useState<"all" | "intro" | "outro">("all");
+  const [search, setSearch] = useState("");
+  const [playing, setPlaying] = useState(true);
+  const [soundOn, setSoundOn] = useState(true);
+  const [tSec, setTSec] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [status, setStatus] = useState("Select any intro or outro, press Preview with Sound, customize text, or Export Video with embedded audio.");
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const startWallRef = useRef<number>(0);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return VIDEO_CATALOG_30.filter(v => {
+      if (kindFilter !== "all" && v.kind !== kindFilter) return false;
+      if (!q) return true;
+      return v.name.toLowerCase().includes(q) || v.topic.toLowerCase().includes(q) || v.choreography.toLowerCase().includes(q);
+    });
+  }, [kindFilter, search]);
+
+  const stopAudio = useCallback(() => {
+    try {
+      void audioCtxRef.current?.close();
+    } catch {
+      // ignore
+    }
+    audioCtxRef.current = null;
+  }, []);
+
+  const triggerSound = useCallback(
+    (item: VideoTemplateItem) => {
+      stopAudio();
+      if (!soundOn || item.soundtrack === "none" || typeof window === "undefined") return;
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        audioCtxRef.current = ctx;
+        if (ctx.state === "suspended") void ctx.resume();
+        scheduleVideoSoundtrack(ctx, item.soundtrack, item.durationSec);
+      } catch {
+        // ignore audio policy block
+      }
+    },
+    [soundOn, stopAudio]
+  );
+
+  useEffect(() => () => stopAudio(), [stopAudio]);
+
+  // Real-time 60fps canvas animation loop
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+
+    if (!playing) {
+      drawVideoSequenceFrame(ctx, selected, c.width, c.height, tSec);
+      return;
+    }
+
+    startWallRef.current = performance.now() - tSec * 1000;
+    let raf = 0;
+    const tick = (now: number) => {
+      const elapsed = ((now - startWallRef.current) / 1000) % selected.durationSec;
+      setTSec(elapsed);
+      drawVideoSequenceFrame(ctx, selected, c.width, c.height, elapsed);
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, selected]);
+
+  function replayWithSound() {
+    setTSec(0);
+    startWallRef.current = performance.now();
+    setPlaying(true);
+    triggerSound(selected);
+    setStatus(`Playing "${selected.name}" with ${selected.soundtrack} soundtrack.`);
+  }
+
+  async function exportVideoWithAudio() {
+    if (exporting) return;
+    if (typeof document === "undefined" || typeof MediaRecorder === "undefined") {
+      setStatus("Video export requires MediaRecorder support.");
+      return;
+    }
+    stopAudio();
+    const W = 1280;
+    const H = 720;
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const ctx = off.getContext("2d");
+    if (!ctx || typeof off.captureStream !== "function") {
+      setStatus("Canvas video stream capture is unavailable in this environment.");
+      return;
+    }
+
+    const stream = off.captureStream(30);
+    let audioCtx: AudioContext | null = null;
+    if (selected.soundtrack !== "none") {
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        audioCtx = new AudioCtx();
+        const dest = audioCtx.createMediaStreamDestination();
+        dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+        scheduleVideoSoundtrack(audioCtx, selected.soundtrack, selected.durationSec, dest);
+      } catch {
+        audioCtx = null;
+      }
+    }
+
+    const mimeCandidates = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+    const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || "";
+    const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 5_000_000 } : { videoBitsPerSecond: 5_000_000 });
+    const chunks: BlobPart[] = [];
+    recorder.ondataavailable = ev => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const durMs = selected.durationSec * 1000;
+    const startMs = performance.now();
+    setExporting(true);
+    setStatus(`Rendering ${selected.durationSec}s HD video (1280×720 · 30fps · stereo audio)…`);
+
+    let raf = 0;
+    const renderFrame = (now: number) => {
+      const elapsedSec = Math.min(selected.durationSec, (now - startMs) / 1000);
+      drawVideoSequenceFrame(ctx, selected, W, H, elapsedSec);
+      if (now - startMs < durMs) raf = window.requestAnimationFrame(renderFrame);
+    };
+
+    recorder.onstop = () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      if (audioCtx) void audioCtx.close().catch(() => {});
+      const isMp4 = mimeType.includes("mp4");
+      const ext = isMp4 ? "mp4" : "webm";
+      const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${selected.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${selected.durationSec}s.${ext}`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setExporting(false);
+      setStatus(`Exported ${ext.toUpperCase()} with embedded audio (${(blob.size / 1024 / 1024).toFixed(2)} MB).`);
+    };
+
+    recorder.start(200);
+    raf = window.requestAnimationFrame(renderFrame);
+    window.setTimeout(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+    }, durMs + 120);
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
+        <div>
+          <div className="text-[13.5px] font-semibold text-white">Video Intros &amp; Outros Studio</div>
+          <p className="text-[11px] text-[#8a8a8a]">30 distinct broadcast sequences · 10 motion choreographies · 8 synthesized stereo soundtracks</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSoundOn(v => !v)}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#2e2e32] bg-[#161618] px-2.5 text-[11px] text-[#d4d4d8] hover:text-white cursor-pointer"
+          >
+            {soundOn ? <Volume2 className="h-3.5 w-3.5 text-[#16a34a]" /> : <VolumeX className="h-3.5 w-3.5 text-[#8a8a8a]" />}
+            {soundOn ? "Sound On" : "Muted"}
+          </button>
+          <button
+            type="button"
+            onClick={replayWithSound}
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#3a3a40] bg-[#1a1a1e] px-3 text-[11.5px] font-medium text-white hover:border-white cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Preview w/ Sound
+          </button>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void exportVideoWithAudio()}
+            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] disabled:opacity-60 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" /> {exporting ? "Rendering…" : "Export Video (w/ Audio)"}
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Zone Studio */}
+      <div className="grid items-start gap-2.5 xl:grid-cols-[276px_minmax(0,1fr)_284px]">
+        {/* Left: 30 Video Library */}
+        <aside className="flex max-h-[calc(100vh-175px)] flex-col rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3 space-y-2.5">
+          <div className="flex gap-1">
+            {(["all", "intro", "outro"] as const).map(k => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKindFilter(k)}
+                className={`flex-1 rounded py-1 text-[10.5px] font-semibold capitalize cursor-pointer ${kindFilter === k ? "bg-[#c91522] text-white" : "bg-[#19191d] text-[#a0a0a8] hover:text-white"}`}
+              >
+                {k === "all" ? `All (${VIDEO_CATALOG_30.length})` : k === "intro" ? "Intros (15)" : "Outros (15)"}
+              </button>
+            ))}
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search 30 videos…" className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] pl-8 pr-2 text-[11.5px] text-white" />
+          </div>
+          <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+            {visible.map(v => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => {
+                  setSelected({ ...v });
+                  setTSec(0);
+                  startWallRef.current = performance.now();
+                  setPlaying(true);
+                  triggerSound(v);
+                  setStatus(`Loaded ${v.kind.toUpperCase()}: "${v.name}" (${v.choreography} · ${v.soundtrack}).`);
+                }}
+                className={`w-full overflow-hidden rounded-md border text-left transition cursor-pointer ${selected.id === v.id ? "border-[#ed1c2b] bg-[#1a1113]" : "border-[#26262a] bg-[#141417] hover:border-[#484850]"}`}
+              >
+                <div className="relative">
+                  <MiniVideoThumb item={v} />
+                  <span className="absolute left-1.5 top-1.5 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white">
+                    {v.kind} · {v.durationSec}s
+                  </span>
+                </div>
+                <div className="p-2">
+                  <div className="truncate text-[11.5px] font-semibold text-white">{v.name}</div>
+                  <div className="mt-0.5 flex items-center justify-between text-[9.5px] text-[#8a8a8a]">
+                    <span>{v.topic}</span>
+                    <span className="font-mono">{v.soundtrack}</span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        {/* Center: Live 16:9 Broadcast Monitor */}
+        <section className="space-y-2.5 min-w-0">
+          <div className="overflow-hidden rounded-lg border border-[#242428] bg-[#08080a] p-4 sm:p-6">
+            <canvas ref={canvasRef} width={1280} height={720} className="block aspect-video w-full rounded-[2px] border border-[#28282c] shadow-2xl" />
+            <div className="mt-3 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !playing;
+                  setPlaying(next);
+                  if (next) triggerSound(selected);
+                  else stopAudio();
+                }}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#323238] bg-[#161619] text-white hover:border-white cursor-pointer"
+              >
+                {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={selected.durationSec}
+                step={0.05}
+                value={tSec}
+                onChange={e => {
+                  setPlaying(false);
+                  stopAudio();
+                  setTSec(Number(e.target.value));
+                }}
+                className="flex-1 accent-[#ed1c2b]"
+              />
+              <span className="w-20 text-right font-mono text-[10.5px] text-[#a3a3a3]">
+                {tSec.toFixed(1)}s / {selected.durationSec}.0s
+              </span>
+            </div>
+          </div>
+          <div className="rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2 text-[11px] text-[#8a8a8a]">
+            {status}
+          </div>
+        </section>
+
+        {/* Right: Video & Sound Inspector */}
+        <aside className="max-h-[calc(100vh-175px)] space-y-3 overflow-y-auto rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9a9aa0]">Sequence Inspector</div>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Motion Choreography (10 Styles)
+            <select
+              value={selected.choreography}
+              onChange={e => setSelected(curr => ({ ...curr, choreography: e.target.value as VideoChoreographyId }))}
+              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+            >
+              {VIDEO_CHOREOGRAPHIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Audio Soundtrack (Stereo Web Audio)
+            <select
+              value={selected.soundtrack}
+              onChange={e => setSelected(curr => ({ ...curr, soundtrack: e.target.value as VideoSoundtrackId }))}
+              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+            >
+              {VIDEO_SOUNDTRACKS.map(s => <option key={s.id} value={s.id}>{s.label} — {s.desc}</option>)}
+            </select>
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Duration · {selected.durationSec}s
+            <input type="range" min={3} max={10} value={selected.durationSec} onChange={e => setSelected(curr => ({ ...curr, durationSec: Number(e.target.value) }))} className="w-full accent-[#ed1c2b]" />
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Eyebrow / Kicker
+            <input value={selected.eyebrow} onChange={e => setSelected(curr => ({ ...curr, eyebrow: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white" />
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Main Title
+            <input value={selected.title} onChange={e => setSelected(curr => ({ ...curr, title: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[12px] font-semibold text-white" />
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Subtitle
+            <input value={selected.subtitle} onChange={e => setSelected(curr => ({ ...curr, subtitle: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white" />
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Brand / Channel Tag
+            <input value={selected.brand} onChange={e => setSelected(curr => ({ ...curr, brand: e.target.value }))} className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11.5px] text-white" />
+          </label>
+
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ["background", "Background"],
+                ["accent", "Accent"],
+                ["foreground", "Title"],
+                ["muted", "Subtitle"]
+              ] as const
+            ).map(([k, lbl]) => (
+              <label key={k} className="space-y-1 text-[10px] text-[#98a3b3]">
+                {lbl}
+                <input type="color" value={selected[k]} onChange={e => setSelected(curr => ({ ...curr, [k]: e.target.value }))} className="h-8 w-full cursor-pointer rounded border border-[#2a2a2e] bg-[#0b0b0c] p-1" />
+              </label>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => triggerSound(selected)}
+            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#343438] bg-[#18181b] text-[11px] font-medium text-white hover:border-[#ed1c2b] cursor-pointer"
+          >
+            <Volume2 className="h-3.5 w-3.5" /> Test Soundtrack Audio
+          </button>
+        </aside>
+      </div>
+    </div>
+  );
+}
