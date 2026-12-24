@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Check,
   Copy,
   Eye,
   EyeOff,
@@ -37,6 +38,7 @@ import {
   Undo2,
   Unlock,
   Video,
+  X,
   ZoomIn,
   ZoomOut
 } from "lucide-react";
@@ -1277,21 +1279,21 @@ export function GraphicsTemplateDesigner({
 
   return (
     <div className="w-full space-y-2">
-      {/* ── A. UNIFIED SINGLE 44px APPLICATION BAR (Replaces 4 stacked bars!) ── */}
-      <header className="flex h-11 flex-wrap items-center justify-between gap-2 rounded-lg border border-[#232327] bg-[#111113] px-2.5">
+      {/* ── A. UNIFIED SINGLE 44px APPLICATION BAR ── */}
+      <header className="flex h-11 items-center justify-between gap-2 rounded-lg border border-[#232327] bg-[#111113] px-2.5">
         {/* Left: Back · Workflow Switcher · Inline Document Title */}
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/templates"
             title="Back to Design Home"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#8a8a93] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-[15px] w-[15px]" />
           </Link>
 
-          <div className="h-4 w-px bg-[#232327]" />
+          <div className="h-4 w-px shrink-0 bg-[#232327]" />
 
-          <div className="flex items-center rounded-md bg-[#0b0b0d] p-0.5">
+          <div className="flex shrink-0 items-center rounded-[5px] bg-[#0b0b0d] p-0.5 ring-1 ring-[#1f1f24]">
             {(
               [
                 ["graphics", "Graphics"],
@@ -1303,9 +1305,9 @@ export function GraphicsTemplateDesigner({
                 key={mode}
                 type="button"
                 onClick={() => setDesignMode(mode)}
-                className={`h-6 rounded px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                className={`h-6 rounded-[4px] px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
                   designMode === mode
-                    ? "bg-[#26262c] text-white shadow-sm"
+                    ? "bg-[#26262c] text-white"
                     : "text-[#8a8a93] hover:text-[#e4e4e7]"
                 }`}
               >
@@ -1316,44 +1318,54 @@ export function GraphicsTemplateDesigner({
 
           {designMode === "graphics" && (
             <>
-              <div className="hidden h-4 w-px bg-[#232327] sm:block" />
-              <input
-                value={design.name}
-                onChange={e => update({ name: e.target.value })}
-                aria-label="Document name"
-                className="hidden h-7 w-40 truncate rounded border border-transparent bg-transparent px-1.5 text-[12px] font-medium text-[#f2f2f3] transition hover:border-[#2a2a30] focus:border-[#404048] focus:bg-[#0b0b0d] focus:outline-none sm:block lg:w-52"
-              />
+              <div className="hidden h-4 w-px shrink-0 bg-[#232327] sm:block" />
+              <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
+                <input
+                  value={design.name}
+                  onChange={e => update({ name: e.target.value })}
+                  aria-label="Document name"
+                  title="Rename document"
+                  className="h-7 w-40 truncate rounded-[4px] border border-transparent bg-transparent px-1.5 text-[12px] font-medium text-[#f2f2f3] transition-colors duration-150 hover:border-[#2a2a30] focus:border-[#46464f] focus:bg-[#0b0b0d] focus:outline-none lg:w-52"
+                />
+                <span
+                  title={historyPast.length > 0 ? "Unsaved edits" : "Document ready"}
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200 ${
+                    historyPast.length > 0 ? "bg-[#eab308]" : "bg-[#3f3f46]"
+                  }`}
+                />
+              </div>
             </>
           )}
         </div>
 
-        {/* Center: Undo · Redo · Aspect Ratio Selector */}
+        {/* Center: History · Canvas Format */}
         {designMode === "graphics" && (
-          <div className="hidden items-center gap-1.5 md:flex">
+          <div className="hidden shrink-0 items-center gap-1 md:flex">
             <button
               type="button"
               onClick={undo}
               disabled={!historyPast.length}
               title="Undo (Ctrl+Z)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white disabled:opacity-30 cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
             >
-              <Undo2 className="h-3.5 w-3.5" />
+              <Undo2 className="h-[14px] w-[14px]" />
             </button>
             <button
               type="button"
               onClick={redo}
               disabled={!historyFuture.length}
               title="Redo (Ctrl+Shift+Z)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white disabled:opacity-30 cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
             >
-              <Redo2 className="h-3.5 w-3.5" />
+              <Redo2 className="h-[14px] w-[14px]" />
             </button>
-            <div className="mx-1 h-4 w-px bg-[#232327]" />
+            <div className="mx-1.5 h-4 w-px bg-[#232327]" />
             <select
               aria-label="Canvas aspect ratio"
+              title="Canvas dimensions & aspect ratio"
               value={design.aspectRatio ?? "16:9"}
               onChange={e => update({ aspectRatio: e.target.value as LiveGraphicAspectRatio })}
-              className="h-7 rounded border border-[#26262b] bg-[#18181c] px-2 font-mono text-[10.5px] font-medium text-[#e4e4e7] focus:border-[#52525b] focus:outline-none cursor-pointer"
+              className="h-7 rounded-[4px] border border-[#26262b] bg-[#16161a] px-2 font-mono text-[10px] font-medium tabular-nums text-[#e4e4e7] transition-colors duration-150 hover:border-[#3a3a42] focus:border-[#52525b] focus:outline-none cursor-pointer"
             >
               <option value="16:9">16:9 · 1920×1080</option>
               <option value="9:16">9:16 · 1080×1920</option>
@@ -1363,14 +1375,14 @@ export function GraphicsTemplateDesigner({
           </div>
         )}
 
-        {/* Right: Import · Save · Export Popover · Push Live */}
+        {/* Right: File Actions · Export · Push Live */}
         {designMode === "graphics" && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <label
               title="Import .drixdoc.json or .drixgraphic.json"
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[11.5px] text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white"
             >
-              <FileUp className="h-3.5 w-3.5" />
+              <FileUp className="h-[14px] w-[14px]" />
               <span className="hidden lg:inline">Import</span>
               <input
                 type="file"
@@ -1385,12 +1397,13 @@ export function GraphicsTemplateDesigner({
             <button
               type="button"
               onClick={saveDesign}
-              title="Save template to library"
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11.5px] text-[#d4d4d8] transition hover:bg-[#212126] hover:text-white cursor-pointer"
+              title="Save v2 template to library"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#d4d4d8] transition-colors duration-150 hover:bg-[#1e1e23] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70"
             >
-              <Save className="h-3.5 w-3.5" />
+              <Save className="h-[14px] w-[14px]" />
               <span className="hidden sm:inline">Save</span>
             </button>
+            <div className="mx-1 h-4 w-px bg-[#232327]" />
             <StudioExportMenu
               v2Document={v2Doc}
               activeBackend={activeBackend}
@@ -1406,7 +1419,8 @@ export function GraphicsTemplateDesigner({
             <button
               type="button"
               onClick={() => pushLiveUpdate(design, true)}
-              className="inline-flex h-7 items-center gap-1.5 rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#ed1c2b] cursor-pointer"
+              title="Send current graphic to Live Studio preview"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-[#c91522] px-3 text-[11px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-[#ed1c2b] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
             >
               <Radio className="h-3 w-3" />
               <span>Push Live</span>
@@ -1442,127 +1456,183 @@ export function GraphicsTemplateDesigner({
         {/* B. Left Resource Rail + Collapsible Panel */}
         {leftOpen && (
         <aside className="flex h-[calc(100vh-118px)] min-h-[620px] overflow-hidden rounded-lg border border-[#232327] bg-[#141416]">
-          {/* Slim 48px Icon Rail with subtle left active bar */}
-          <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-[#232327] bg-[#101012] py-2">
-            {(
-              [
-                ["templates", "Templates", LayoutGrid],
-                ["videos", "Video", Video],
-                ["photos", "Photos", ImageIcon],
-                ["elements", "Elements", Shapes],
-                ["layers", "Layers", Layers3],
-                ["brand", "Brand", Palette]
-              ] as const
-            ).map(([id, label, Icon]) => {
-              const isActive = toolTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setToolTab(id)}
-                  title={label}
-                  className={`relative flex h-10 w-10 items-center justify-center rounded transition cursor-pointer ${
-                    isActive
-                      ? "bg-[#1f1f24] text-white"
-                      : "text-[#71717a] hover:bg-[#19191d] hover:text-[#d4d4d8]"
-                  }`}
-                >
-                  {isActive && <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r bg-[#c91522]" />}
-                  <Icon className="h-[17px] w-[17px]" />
-                </button>
-              );
-            })}
-          </div>
+          {/* Slim 50px Grouped Icon Rail */}
+          <nav aria-label="Workspace resources" className="flex w-[50px] shrink-0 flex-col items-center border-r border-[#232327] bg-[#101012] py-2">
+            <div className="flex w-full flex-col items-center gap-1">
+              {(
+                [
+                  ["templates", "Templates", LayoutGrid],
+                  ["videos", "Video & Motion", Video],
+                  ["photos", "Photos & Grade", ImageIcon],
+                  ["elements", "Vector Elements", Shapes]
+                ] as const
+              ).map(([id, label, Icon]) => {
+                const isActive = toolTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setToolTab(id)}
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={isActive}
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
+                      isActive
+                        ? "bg-[#1f1f24] text-white"
+                        : "text-[#71717a] hover:bg-[#19191d] hover:text-[#d4d4d8]"
+                    }`}
+                  >
+                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#c91522]" />}
+                    <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="my-2.5 h-px w-5 bg-[#232327]" />
+
+            <div className="flex w-full flex-col items-center gap-1">
+              {(
+                [
+                  ["layers", "Layers Stack", Layers3],
+                  ["brand", "Brand Identity", Palette]
+                ] as const
+              ).map(([id, label, Icon]) => {
+                const isActive = toolTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setToolTab(id)}
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={isActive}
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
+                      isActive
+                        ? "bg-[#1f1f24] text-white"
+                        : "text-[#71717a] hover:bg-[#19191d] hover:text-[#d4d4d8]"
+                    }`}
+                  >
+                    {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#c91522]" />}
+                    <Icon className="h-[16px] w-[16px]" strokeWidth={1.75} />
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
 
           {/* Drawer Content */}
-          <div className="flex min-w-0 flex-1 flex-col p-3">
+          <div className="flex min-w-0 flex-1 flex-col p-2.5">
             {toolTab === "templates" && (
-              <div className="flex min-h-0 flex-1 flex-col space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-semibold text-white">Live Templates</span>
-                  <span className="font-mono text-[10px] text-[#7e8898]">{visibleTemplates.length}</span>
+              <div className="flex min-h-0 flex-1 flex-col space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[11px] font-semibold tracking-[0.02em] text-[#e4e4e7]">Templates</span>
+                  <span className="font-mono text-[10px] tabular-nums text-[#71717a]">{visibleTemplates.length}</span>
                 </div>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6e7786]" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#63636b]" />
                   <input
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    placeholder="Search live templates…"
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] pl-8 pr-2.5 text-[11.5px] text-white"
+                    placeholder="Filter templates…"
+                    className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] pl-7 pr-7 text-[11px] text-[#f2f2f3] placeholder:text-[#5c5c64] transition-colors duration-150 focus:border-[#52525b] focus:outline-none"
                   />
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {CATEGORIES.map(item => (
+                  {search && (
                     <button
-                      key={item}
                       type="button"
-                      onClick={() => setCategory(item)}
-                      className={`rounded px-2 py-1 text-[10px] font-medium cursor-pointer ${
-                        category === item
-                          ? "bg-[#c91522] text-white"
-                          : "bg-[#1d222c] text-[#9aa4b4] hover:text-white"
-                      }`}
+                      onClick={() => setSearch("")}
+                      aria-label="Clear search"
+                      className="absolute right-1.5 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded text-[#71717a] hover:text-white cursor-pointer"
                     >
-                      {item}
+                      <X className="h-3 w-3" />
                     </button>
-                  ))}
+                  )}
                 </div>
-                <div className="max-h-[560px] flex-1 space-y-2 overflow-y-auto pr-1">
-                  {visibleTemplates.map(item => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setDesign({ ...item, customLayers: item.customLayers ? [...item.customLayers] : [] });
-                        setSelectedLayerId(null);
-                        setPreviewActive(true);
-                        setAnimNonce(Date.now());
-                        setStatus(`Loaded live template: ${item.name}`);
-                      }}
-                      className={`group w-full overflow-hidden rounded-md border text-left transition cursor-pointer ${
-                        design.id === item.id
-                          ? "border-[#ed1c2b] bg-[#1e222b]"
-                          : "border-[#2a303c] bg-[#181c23] hover:border-[#4b5568]"
-                      }`}
-                    >
-                      <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0c10]">
-                        <LiveGraphicCanvas
-                          template={item}
-                          scale={0.22}
-                          backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
-                        />
-                        <span className="absolute right-1.5 top-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] uppercase text-[#cfd7e3]">
-                          {item.aspectRatio ?? "16:9"}
-                        </span>
-                        {item.category === "Intros" ? (
-                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#141414]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white border border-white/25">
-                            <Play className="h-2.5 w-2.5 fill-current" /> INTRO
-                          </span>
-                        ) : item.category === "Outros" ? (
-                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#141414]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white border border-white/25">
-                            OUTRO
-                          </span>
-                        ) : item.category === "Presentations" ? (
-                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#141414]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white border border-white/25">
-                            SLIDE
-                          </span>
-                        ) : isVideoTemplate(item) ? (
-                          <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-[#c91522]/95 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase text-white">
-                            <Play className="h-2.5 w-2.5 fill-current" /> VIDEO
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="p-2">
-                        <div className="truncate text-[11.5px] font-semibold text-white">{item.name}</div>
-                        <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#838d9d]">
-                          <span>{item.category} · 1080p</span>
-                          {item.id.startsWith("custom-") && <span className="text-[#ed1c2b]">SAVED</span>}
+                <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {CATEGORIES.map(item => {
+                    const active = category === item;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCategory(item)}
+                        className={`shrink-0 rounded-[4px] px-2 py-1 text-[10px] font-medium transition-colors duration-150 cursor-pointer ${
+                          active
+                            ? "bg-[#26262c] text-white"
+                            : "text-[#8a8a93] hover:bg-[#1b1b20] hover:text-[#e4e4e7]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+                  {visibleTemplates.map(item => {
+                    const isSelected = design.id === item.id;
+                    const kindLabel =
+                      item.category === "Intros"
+                        ? "Intro"
+                        : item.category === "Outros"
+                          ? "Outro"
+                          : item.category === "Presentations"
+                            ? "Slide"
+                            : isVideoTemplate(item)
+                              ? "Motion"
+                              : null;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setDesign({ ...item, customLayers: item.customLayers ? [...item.customLayers] : [] });
+                          setSelectedLayerId(null);
+                          setSelectedTextSlot(null);
+                          setPreviewActive(true);
+                          setAnimNonce(Date.now());
+                          setStatus(`Loaded ${item.name}`);
+                        }}
+                        className={`group w-full overflow-hidden rounded-[5px] border text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c91522]/70 ${
+                          isSelected
+                            ? "border-[#c91522] bg-[#1a1516]"
+                            : "border-[#222226] bg-[#101012] hover:border-[#3a3a42] hover:bg-[#17171b]"
+                        }`}
+                      >
+                        <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[#0a0a0c]">
+                          <div className="h-full w-full transition-transform duration-200 group-hover:scale-[1.02]">
+                            <LiveGraphicCanvas
+                              template={item}
+                              scale={0.22}
+                              backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"}
+                            />
+                          </div>
+                          {isSelected && (
+                            <span className="absolute right-1.5 top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#c91522] text-white">
+                              <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                            </span>
+                          )}
+                          {kindLabel && (
+                            <span className="absolute left-1.5 top-1.5 rounded-[3px] bg-black/75 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.06em] text-[#e4e4e7]">
+                              {kindLabel}
+                            </span>
+                          )}
                         </div>
-                      </div>
-                    </button>
-                  ))}
+                        <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-medium text-[#f2f2f3]">{item.name}</div>
+                            <div className="truncate text-[9.5px] text-[#71717a]">{item.category}</div>
+                          </div>
+                          <span className="shrink-0 font-mono text-[9px] tabular-nums text-[#63636b]">
+                            {item.id.startsWith("custom-") ? "SAVED" : item.aspectRatio ?? "16:9"}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                   {visibleTemplates.length === 0 && (
-                    <p className="py-8 text-center text-[11px] text-[#7c8594]">No matching live templates.</p>
+                    <div className="py-10 text-center text-[11px] text-[#71717a]">
+                      No templates match your filter.
+                    </div>
                   )}
                 </div>
               </div>
@@ -2159,7 +2229,7 @@ export function GraphicsTemplateDesigner({
                 e.preventDefault();
                 setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
               }}
-              className="flex flex-1 overflow-auto bg-[#1a1a1d] p-8 pb-16 sm:p-12 sm:pb-16"
+              className="flex flex-1 items-center justify-center overflow-auto bg-[#1a1a1d] p-5 pb-14 sm:p-7 sm:pb-14"
             >
                 <div
                   ref={stageRef}
@@ -2709,9 +2779,9 @@ export function GraphicsTemplateDesigner({
           </button>
           <button
             type="button"
-            onClick={() => setCanvasZoom(100)}
-            title="Fit to view (100%)"
-            className="min-w-[40px] rounded px-1 font-mono text-[10px] text-[#e4e4e7] hover:bg-[#222227] cursor-pointer"
+            onClick={() => setCanvasZoom(z => (z === 100 ? 92 : 100))}
+            title="Toggle Fit / 100% zoom"
+            className="min-w-[42px] rounded px-1.5 font-mono text-[10px] tabular-nums text-[#e4e4e7] transition-colors duration-150 hover:bg-[#222227] cursor-pointer"
           >
             {canvasZoom}%
           </button>
@@ -2885,104 +2955,116 @@ export function GraphicsTemplateDesigner({
             </div>
           ) : selectedLayer ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-[#262c37] pb-2.5">
+              <div className="flex items-center justify-between border-b border-[#232327] pb-2">
                 <div>
-                  <div className="text-[12px] font-semibold text-white">Layer Inspector</div>
-                  <div className="text-[10px] text-[#848f9f]">{selectedLayer.kind}</div>
+                  <div className="text-[11.5px] font-semibold text-[#f2f2f3]">Layer</div>
+                  <div className="font-mono text-[9.5px] uppercase tracking-[0.04em] text-[#71717a]">{selectedLayer.kind}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedLayerId(null)}
-                  className="rounded border border-[#333b4a] px-2 py-1 text-[10px] text-[#c5cedb] hover:text-white cursor-pointer"
+                  className="rounded-[4px] px-2 py-1 text-[10px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[#222227] hover:text-white cursor-pointer"
                 >
-                  Template
+                  Done
                 </button>
               </div>
-              <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
-                Layer name
+              <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                Name
                 <input
                   value={selectedLayer.name}
                   onChange={e => updateLayer(selectedLayer.id, { name: e.target.value })}
-                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+                  className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white transition-colors duration-150 focus:border-[#52525b] focus:outline-none"
                 />
               </label>
               {(selectedLayer.kind === "text" || selectedLayer.kind === "pill" || selectedLayer.kind === "live-badge") && (
                 <>
-                  <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
-                    Text content
+                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                    Text
                     <input
                       value={selectedLayer.text}
                       maxLength={240}
                       onChange={e => updateLayer(selectedLayer.id, { text: e.target.value })}
-                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
+                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white transition-colors duration-150 focus:border-[#52525b] focus:outline-none"
                     />
                   </label>
-                  <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                    Layer Font (112 DRIX Studio Fonts)
+                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                    Font
                     <DrixFontPicker
                       compact
                       value={selectedLayer.fontFamily ?? design.fontFamily ?? FONT_FAMILIES[0].value}
                       onChange={fontStack => updateLayer(selectedLayer.id, { fontFamily: fontStack })}
                     />
                   </label>
-                  <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                    DRIX Text Effect
+                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                    Text Effect
                     <select
                       value={selectedLayer.textEffect ?? "none"}
                       onChange={e => updateLayer(selectedLayer.id, { textEffect: e.target.value as DrixTextEffect })}
-                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
+                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white focus:border-[#52525b] focus:outline-none"
                     >
                       {DRIX_TEXT_EFFECTS.map(ef => (
-                        <option key={ef.id} value={ef.id}>
-                          {ef.label} — {ef.desc}
-                        </option>
+                        <option key={ef.id} value={ef.id}>{ef.label}</option>
                       ))}
                     </select>
                   </label>
-                  <div className="flex items-center gap-3 text-[10.5px] text-[#c5cedb]">
+                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                    <div className="flex justify-between">
+                      <span>Font Size</span>
+                      <span className="font-mono tabular-nums text-[#d4d4d8]">{selectedLayer.fontSize}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={14}
+                      max={140}
+                      value={selectedLayer.fontSize}
+                      onChange={e => updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })}
+                      className="h-1 w-full accent-[#c91522] cursor-pointer"
+                    />
+                  </label>
+                  <div className="flex items-center gap-4 pt-0.5 text-[10.5px] text-[#d4d4d8]">
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(selectedLayer.uppercase)}
                         onChange={e => updateLayer(selectedLayer.id, { uppercase: e.target.checked })}
-                        className="accent-[#ed1c2b]"
+                        className="accent-[#c91522]"
                       />
-                      UPPERCASE
+                      Uppercase
                     </label>
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(selectedLayer.shadow)}
                         onChange={e => updateLayer(selectedLayer.id, { shadow: e.target.checked })}
-                        className="accent-[#ed1c2b]"
+                        className="accent-[#c91522]"
                       />
-                      Drop Shadow
+                      Shadow
                     </label>
                   </div>
                 </>
               )}
               {selectedLayer.kind === "image" && (
-                <div className="space-y-2 rounded border border-[var(--hairline-strong)] bg-[var(--rail)] p-2.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">Photo Frame Mask</div>
-                  <div className="grid grid-cols-4 gap-1">
+                <div className="space-y-2 border-t border-[#232327] pt-2.5">
+                  <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Image Frame</div>
+                  <div className="grid grid-cols-4 gap-1 rounded-[4px] bg-[#0b0b0d] p-0.5">
                     {(["rounded", "circle", "arch", "rect"] as const).map(shape => (
                       <button
                         key={shape}
                         type="button"
                         onClick={() => updateLayer(selectedLayer.id, { imageShape: shape })}
-                        className={`rounded py-1 text-[9.5px] font-semibold uppercase cursor-pointer ${
+                        className={`rounded-[3px] py-1 text-[9.5px] font-medium capitalize transition-colors duration-150 cursor-pointer ${
                           (selectedLayer.imageShape ?? "rounded") === shape
-                            ? "bg-[#c91522] text-white"
-                            : "bg-[#1b2029] text-[#9aa5b5] hover:text-white"
+                            ? "bg-[#26262c] text-white"
+                            : "text-[#8a8a93] hover:text-white"
                         }`}
                       >
                         {shape}
                       </button>
                     ))}
                   </div>
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded border border-dashed border-[#3f4a5d] bg-[#181c24] py-1.5 text-[10.5px] text-[#dce3ee] hover:border-[#ed1c2b]">
+                  <label className="flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-[#34343c] bg-[#101012] text-[10.5px] text-[#d4d4d8] transition-colors duration-150 hover:border-[#52525b] hover:text-white">
                     <ImagePlus className="h-3.5 w-3.5" />
-                    <span>Replace Photo in Frame</span>
+                    <span>Replace Image</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -2997,127 +3079,130 @@ export function GraphicsTemplateDesigner({
                     type="button"
                     disabled={removingBg || !selectedLayer.imageSrc}
                     onClick={() => void runPhotoBgRemoval("layer")}
-                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded bg-[#232b38] text-[10.5px] font-semibold text-white hover:bg-[#c91522] disabled:opacity-45 cursor-pointer"
+                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#2a2a30] bg-[#1b1b20] text-[10.5px] font-medium text-[#e4e4e7] transition-colors duration-150 hover:bg-[#25252b] disabled:opacity-40 cursor-pointer"
                   >
                     <Scissors className="h-3 w-3" />
-                    {removingBg ? "Removing background…" : "Remove Photo Background"}
+                    {removingBg ? "Removing…" : "Remove Background"}
                   </button>
-                  <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                    Frame Border · {selectedLayer.strokeWidth ?? 0}px
+                  <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                    <div className="flex justify-between">
+                      <span>Border</span>
+                      <span className="font-mono tabular-nums text-[#d4d4d8]">{selectedLayer.strokeWidth ?? 0}px</span>
+                    </div>
                     <input
                       type="range"
                       min={0}
                       max={16}
                       value={selectedLayer.strokeWidth ?? 0}
                       onChange={e => updateLayer(selectedLayer.id, { strokeWidth: Number(e.target.value) })}
-                      className="w-full accent-[#ed1c2b]"
+                      className="h-1 w-full accent-[#c91522] cursor-pointer"
                     />
                   </label>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-[10px] text-[#98a3b3]">
-                  Text / Accent
+              <div className="grid grid-cols-2 gap-2 border-t border-[#232327] pt-2.5">
+                <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                  {selectedLayer.kind === "text" ? "Text Color" : "Accent"}
                   <input
                     type="color"
                     value={selectedLayer.color}
                     onChange={e => updateLayer(selectedLayer.id, { color: e.target.value })}
-                    className="h-8 w-full cursor-pointer rounded border border-[#2a2a2a] bg-[#0b0b0c] p-1"
+                    className="h-7 w-full cursor-pointer rounded-[4px] border border-[#26262b] bg-[#0c0c0e] p-0.5"
                   />
                 </label>
-                <label className="space-y-1 text-[10px] text-[#98a3b3]">
-                  Fill / Box
+                <label className="space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                  Fill
                   <input
                     type="color"
                     value={selectedLayer.background}
                     onChange={e => updateLayer(selectedLayer.id, { background: e.target.value })}
-                    className="h-8 w-full cursor-pointer rounded border border-[#2a2a2a] bg-[#0b0b0c] p-1"
+                    className="h-7 w-full cursor-pointer rounded-[4px] border border-[#26262b] bg-[#0c0c0e] p-0.5"
                   />
                 </label>
               </div>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                Font size · {selectedLayer.fontSize}px
-                <input
-                  type="range"
-                  min={14}
-                  max={140}
-                  value={selectedLayer.fontSize}
-                  onChange={e => updateLayer(selectedLayer.id, { fontSize: Number(e.target.value) })}
-                  className="w-full accent-[#ed1c2b]"
-                />
-              </label>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                Opacity · {selectedLayer.opacity}%
+              <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                <div className="flex justify-between">
+                  <span>Opacity</span>
+                  <span className="font-mono tabular-nums text-[#d4d4d8]">{selectedLayer.opacity}%</span>
+                </div>
                 <input
                   type="range"
                   min={10}
                   max={100}
                   value={selectedLayer.opacity}
                   onChange={e => updateLayer(selectedLayer.id, { opacity: Number(e.target.value) })}
-                  className="w-full accent-[#ed1c2b]"
+                  className="h-1 w-full accent-[#c91522] cursor-pointer"
                 />
               </label>
-              <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                Corner radius · {selectedLayer.borderRadius}px
-                <input
-                  type="range"
-                  min={0}
-                  max={60}
-                  value={Math.min(60, selectedLayer.borderRadius)}
-                  onChange={e => updateLayer(selectedLayer.id, { borderRadius: Number(e.target.value) })}
-                  className="w-full accent-[#ed1c2b]"
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-2 font-mono text-[10px] text-[#98a3b3]">
-                <label className="space-y-1">
-                  X
+              {selectedLayer.kind !== "text" && (
+                <label className="block space-y-1 text-[10px] font-medium text-[#a1a1aa]">
+                  <div className="flex justify-between">
+                    <span>Corner Radius</span>
+                    <span className="font-mono tabular-nums text-[#d4d4d8]">{Math.min(60, selectedLayer.borderRadius)}px</span>
+                  </div>
                   <input
-                    type="number"
-                    value={selectedLayer.x}
-                    onChange={e => updateLayer(selectedLayer.id, { x: Number(e.target.value) })}
-                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
+                    type="range"
+                    min={0}
+                    max={60}
+                    value={Math.min(60, selectedLayer.borderRadius)}
+                    onChange={e => updateLayer(selectedLayer.id, { borderRadius: Number(e.target.value) })}
+                    className="h-1 w-full accent-[#c91522] cursor-pointer"
                   />
                 </label>
-                <label className="space-y-1">
-                  Y
-                  <input
-                    type="number"
-                    value={selectedLayer.y}
-                    onChange={e => updateLayer(selectedLayer.id, { y: Number(e.target.value) })}
-                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
-                  />
-                </label>
-                <label className="space-y-1">
-                  Width
-                  <input
-                    type="number"
-                    value={selectedLayer.width}
-                    onChange={e => updateLayer(selectedLayer.id, { width: Math.max(8, Number(e.target.value)) })}
-                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
-                  />
-                </label>
-                <label className="space-y-1">
-                  Height
-                  <input
-                    type="number"
-                    value={selectedLayer.height}
-                    onChange={e => updateLayer(selectedLayer.id, { height: Math.max(2, Number(e.target.value)) })}
-                    className="h-7 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-white"
-                  />
-                </label>
+              )}
+              <div className="space-y-1.5 border-t border-[#232327] pt-2.5">
+                <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Transform</div>
+                <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px] tabular-nums text-[#a1a1aa]">
+                  <label className="space-y-1">
+                    X
+                    <input
+                      type="number"
+                      value={selectedLayer.x}
+                      onChange={e => updateLayer(selectedLayer.id, { x: Number(e.target.value) })}
+                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    Y
+                    <input
+                      type="number"
+                      value={selectedLayer.y}
+                      onChange={e => updateLayer(selectedLayer.id, { y: Number(e.target.value) })}
+                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    W
+                    <input
+                      type="number"
+                      value={selectedLayer.width}
+                      onChange={e => updateLayer(selectedLayer.id, { width: Math.max(8, Number(e.target.value)) })}
+                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    H
+                    <input
+                      type="number"
+                      value={selectedLayer.height}
+                      onChange={e => updateLayer(selectedLayer.id, { height: Math.max(2, Number(e.target.value)) })}
+                      className="h-7 w-full rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-2 text-white focus:border-[#52525b] focus:outline-none"
+                    />
+                  </label>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => deleteLayer(selectedLayer.id)}
-                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#6e2a30] bg-[#2a1215] text-[11px] font-medium text-[#ff9aa2] hover:bg-[#38171b] cursor-pointer"
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#4a2024] bg-[#1e1012] text-[10.5px] font-medium text-[#fca5a5] transition-colors duration-150 hover:bg-[#2c1518] cursor-pointer"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Delete Selected Layer
+                <Trash2 className="h-3 w-3" /> Delete Layer
               </button>
             </div>
           ) : (
             <div className="space-y-3.5">
-              {/* Contextual 4-Tab Document Inspector: Design | Type | Motion | FX */}
-              <div className="grid grid-cols-4 rounded-md bg-[#0b0b0d] p-0.5">
+              {/* Precision Underline Tab Bar: Design | Type | Motion | FX */}
+              <div className="grid grid-cols-4 border-b border-[#232327]">
                 {(
                   [
                     ["design", "Design"],
@@ -3125,20 +3210,24 @@ export function GraphicsTemplateDesigner({
                     ["motion", "Motion"],
                     ["fx", "FX"]
                   ] as const
-                ).map(([tab, label]) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setInspectorTab(tab)}
-                    className={`h-7 rounded text-[11px] font-medium transition cursor-pointer ${
-                      inspectorTab === tab
-                        ? "bg-[#24242a] text-white"
-                        : "text-[#7a7a82] hover:text-[#d4d4d8]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+                ).map(([tab, label]) => {
+                  const active = inspectorTab === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setInspectorTab(tab)}
+                      className={`relative h-8 text-[11px] font-medium tracking-[0.02em] transition-colors duration-150 cursor-pointer focus-visible:outline-none ${
+                        active ? "text-white" : "text-[#71717a] hover:text-[#d4d4d8]"
+                      }`}
+                    >
+                      {label}
+                      {active && (
+                        <span className="absolute bottom-[-1px] left-2 right-2 h-[2px] rounded-t bg-[#c91522]" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               {inspectorTab === "design" && (
@@ -3241,27 +3330,35 @@ export function GraphicsTemplateDesigner({
                   </div>
 
                   <div className="space-y-2 border-t border-[#232327] pt-3">
-                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Colors</div>
-                    <div className="grid grid-cols-5 gap-1.5">
+                    <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-[#71717a]">Colors</div>
+                    <div className="space-y-1.5">
                       {(
                         [
                           ["accent", "Accent"],
-                          ["accentSecondary", "2nd"],
-                          ["background", "BG"],
-                          ["foreground", "Text"],
+                          ["accentSecondary", "Secondary"],
+                          ["background", "Background"],
+                          ["foreground", "Headline"],
                           ["muted", "Muted"]
                         ] as const
-                      ).map(([key, label]) => (
-                        <label key={key} title={label} className="flex flex-col items-center gap-1 text-[9px] text-[#8a8a93]">
-                          <input
-                            type="color"
-                            value={key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key]}
-                            onChange={e => update({ [key]: e.target.value })}
-                            className="h-7 w-full cursor-pointer rounded border border-[#2a2a30] bg-[#0c0c0e] p-0.5"
-                          />
-                          <span>{label}</span>
-                        </label>
-                      ))}
+                      ).map(([key, label]) => {
+                        const val = key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key];
+                        return (
+                          <label key={key} className="flex items-center justify-between gap-2 text-[10.5px] text-[#a1a1aa]">
+                            <span>{label}</span>
+                            <div className="flex items-center gap-1.5 rounded-[4px] border border-[#26262b] bg-[#0c0c0e] px-1.5 py-0.5">
+                              <input
+                                type="color"
+                                value={val}
+                                onChange={e => update({ [key]: e.target.value })}
+                                className="h-4 w-4 cursor-pointer rounded-[2px] border-0 bg-transparent p-0"
+                              />
+                              <span className="w-[56px] font-mono text-[9.5px] uppercase tabular-nums text-[#d4d4d8]">
+                                {val.slice(0, 7)}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -3408,10 +3505,10 @@ export function GraphicsTemplateDesigner({
                         ["vignette", "Vignette", 0, 0.85, 0.02]
                       ] as const
                     ).map(([key, label, min, max, step]) => (
-                      <label key={key} className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                      <label key={key} className="block space-y-1.5 text-[10px] font-medium text-[#a1a1aa]">
                         <div className="flex justify-between">
                           <span>{label}</span>
-                          <span className="font-mono text-[#e4e4e7]">{gpuFx[key].toFixed(2)}</span>
+                          <span className="font-mono tabular-nums text-[#e4e4e7]">{gpuFx[key].toFixed(2)}</span>
                         </div>
                         <input
                           type="range"
@@ -3420,7 +3517,7 @@ export function GraphicsTemplateDesigner({
                           step={step}
                           value={gpuFx[key]}
                           onChange={e => setGpuFx({ ...gpuFx, [key]: Number(e.target.value) })}
-                          className="w-full accent-[#c91522]"
+                          className="h-1 w-full accent-[#c91522] cursor-pointer"
                         />
                       </label>
                     ))}
