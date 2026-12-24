@@ -30,7 +30,9 @@ test("presentation catalog ships 50 unique decks (11–21 slides each, >=15 deck
   const usedLayouts = new Set<string>();
   let totalSlides = 0;
   let full21Count = 0;
+  const sequenceArchitectures = new Set<string>();
   for (const deck of PRESENTATION_DECKS_50) {
+    sequenceArchitectures.add(deck.slides.map(slide => slide.layout).join(">"));
     assert.equal(validateSlideDeck(deck), true, `Invalid deck: ${deck.id}`);
     assert.ok(deck.slides.length >= 10, `Deck ${deck.id} must contain >= 10 real slides, got ${deck.slides.length}`);
     if (deck.slides.length === 21) full21Count += 1;
@@ -48,6 +50,7 @@ test("presentation catalog ships 50 unique decks (11–21 slides each, >=15 deck
     }
     totalSlides += deck.slides.length;
   }
+  assert.ok(sequenceArchitectures.size === 5, `Expected 5 distinct slide-sequence architectures, got ${sequenceArchitectures.size}`);
   assert.ok(full21Count >= 15, `Expected >= 15 full 21-slide decks, got ${full21Count}`);
   assert.ok(totalSlides >= 650, `Expected >= 650 slides total, got ${totalSlides}`);
   assert.ok(usedLayouts.size >= 9, `Expected >= 9 distinct slide layouts used across catalog, got ${usedLayouts.size}`);
