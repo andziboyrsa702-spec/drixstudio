@@ -40,6 +40,7 @@ export type SlideCoverVariant =
 export type SlideTheme = {
   id: SlideThemeId;
   name: string;
+  vibe: string;
   background: string;
   surface: string;
   foreground: string;
@@ -52,21 +53,233 @@ export type SlideTheme = {
   pptxHeadingFont: string;
   pptxBodyFont: string;
   defaultCover: SlideCoverVariant;
+  dark: boolean;
 };
 
+/**
+ * 12 Editorial & Agency-Grade Presentation Themes.
+ * Every font maps strictly to self-hosted WOFF2 files in /public/fonts/display-fonts.css
+ * (Inter, IBM Plex Mono, Bebas Neue, Cormorant Garamond, Montserrat, Oswald,
+ *  Playfair Display, Space Grotesk, Syne) so slides render identically online and offline.
+ * Palettes use restrained print, architectural & broadcast tones — zero generic AI neon.
+ */
 export const SLIDE_THEMES: SlideTheme[] = [
-  { id: "swiss-paper", name: "Swiss Paper", background: "#f6f4ef", surface: "#ebe8e0", foreground: "#121210", muted: "#5a5750", accent: "#c91522", accentSecondary: "#121210", border: "#d6d2c8", headingFont: "'Space Grotesk', Inter, sans-serif", bodyFont: "Inter, system-ui, sans-serif", pptxHeadingFont: "Calibri", pptxBodyFont: "Calibri", defaultCover: "oversized-index" },
-  { id: "obsidian-ink", name: "Obsidian Studio", background: "#0f0f11", surface: "#17181c", foreground: "#f6f5f2", muted: "#9ea1a8", accent: "#ed1c2b", accentSecondary: "#e5e5e5", border: "#2a2c32", headingFont: "Syne, Inter, sans-serif", bodyFont: "'IBM Plex Mono', monospace", pptxHeadingFont: "Segoe UI", pptxBodyFont: "Consolas", defaultCover: "bold-poster" },
-  { id: "forest-sage", name: "Forest & Ivory", background: "#f2f4ee", surface: "#e3e8dc", foreground: "#14221c", muted: "#4d5e54", accent: "#1e4d3b", accentSecondary: "#8a6a33", border: "#cbd3c4", headingFont: "'Cormorant Garamond', Georgia, serif", bodyFont: "Montserrat, Inter, sans-serif", pptxHeadingFont: "Georgia", pptxBodyFont: "Calibri", defaultCover: "centered-editorial" },
-  { id: "editorial-cobalt", name: "Editorial Cobalt", background: "#f7f8fb", surface: "#ebeff7", foreground: "#0e1525", muted: "#525f75", accent: "#1740b5", accentSecondary: "#0e1525", border: "#d2dae8", headingFont: "'DM Serif Display', Georgia, serif", bodyFont: "'Plus Jakarta Sans', Inter, sans-serif", pptxHeadingFont: "Georgia", pptxBodyFont: "Calibri", defaultCover: "split-block" },
-  { id: "warm-linen", name: "Warm Linen", background: "#f5efe5", surface: "#e9e0d1", foreground: "#1d1814", muted: "#62584b", accent: "#8c5432", accentSecondary: "#2c241e", border: "#d4cab6", headingFont: "'Playfair Display', Georgia, serif", bodyFont: "Lora, Georgia, serif", pptxHeadingFont: "Georgia", pptxBodyFont: "Georgia", defaultCover: "centered-editorial" },
-  { id: "burgundy-wine", name: "Burgundy Reserve", background: "#180e11", surface: "#25161b", foreground: "#faf6f2", muted: "#c4adb4", accent: "#c4455d", accentSecondary: "#e2c8a2", border: "#3d262d", headingFont: "'Bodoni Moda', Georgia, serif", bodyFont: "Montserrat, Inter, sans-serif", pptxHeadingFont: "Georgia", pptxBodyFont: "Calibri", defaultCover: "centered-editorial" },
-  { id: "terracotta-sand", name: "Terracotta Sand", background: "#f5efe8", surface: "#e8ddd2", foreground: "#1e1612", muted: "#66564c", accent: "#a8442a", accentSecondary: "#3d5245", border: "#d6c8ba", headingFont: "Fraunces, Georgia, serif", bodyFont: "Outfit, Inter, sans-serif", pptxHeadingFont: "Georgia", pptxBodyFont: "Calibri", defaultCover: "split-block" },
-  { id: "slate-corporate", name: "Slate Executive", background: "#10151f", surface: "#18202e", foreground: "#f4f6fa", muted: "#9aa8be", accent: "#3b82f6", accentSecondary: "#cbd5e1", border: "#2a364a", headingFont: "'Plus Jakarta Sans', Inter, sans-serif", bodyFont: "'IBM Plex Mono', monospace", pptxHeadingFont: "Segoe UI", pptxBodyFont: "Consolas", defaultCover: "left-rail" },
-  { id: "pitch-crimson", name: "Pitch Crimson", background: "#9e1923", surface: "#82121b", foreground: "#ffffff", muted: "#f2d2d5", accent: "#ffffff", accentSecondary: "#1a0b0d", border: "#b9333d", headingFont: "'Archivo Black', Impact, sans-serif", bodyFont: "Inter, system-ui, sans-serif", pptxHeadingFont: "Impact", pptxBodyFont: "Calibri", defaultCover: "bold-poster" },
-  { id: "midnight-indigo", name: "Midnight Navy", background: "#0c1220", surface: "#151e33", foreground: "#f4f6fb", muted: "#9aa6bd", accent: "#60a5fa", accentSecondary: "#f8fafc", border: "#24314c", headingFont: "Unbounded, Inter, sans-serif", bodyFont: "'IBM Plex Mono', monospace", pptxHeadingFont: "Segoe UI", pptxBodyFont: "Consolas", defaultCover: "oversized-index" },
-  { id: "chalk-minimal", name: "Gallery White", background: "#ffffff", surface: "#f3f2ef", foreground: "#111111", muted: "#5c5c58", accent: "#111111", accentSecondary: "#6e6e68", border: "#e2e1dd", headingFont: "'Instrument Serif', Georgia, serif", bodyFont: "Inter, system-ui, sans-serif", pptxHeadingFont: "Georgia", pptxBodyFont: "Calibri", defaultCover: "centered-editorial" },
-  { id: "newsroom-graphite", name: "Newsroom Graphite", background: "#131316", surface: "#1c1c21", foreground: "#f4f4f6", muted: "#a0a0a8", accent: "#d92632", accentSecondary: "#d4d4d8", border: "#2d2d33", headingFont: "Oswald, 'Arial Narrow', sans-serif", bodyFont: "'IBM Plex Mono', monospace", pptxHeadingFont: "Arial Narrow", pptxBodyFont: "Consolas", defaultCover: "split-block" }
+  {
+    id: "swiss-paper",
+    name: "Swiss Archival",
+    vibe: "Warm cotton paper · Vermilion ink",
+    background: "#f4f1ea",
+    surface: "#e8e3d7",
+    foreground: "#141311",
+    muted: "#5f5a50",
+    accent: "#b5241b",
+    accentSecondary: "#141311",
+    border: "#d1cbbd",
+    headingFont: "'Space Grotesk', Inter, sans-serif",
+    bodyFont: "Inter, system-ui, sans-serif",
+    pptxHeadingFont: "Calibri",
+    pptxBodyFont: "Calibri",
+    defaultCover: "oversized-index",
+    dark: false
+  },
+  {
+    id: "obsidian-ink",
+    name: "Obsidian & Brass",
+    vibe: "Matte black · Brushed brass",
+    background: "#101012",
+    surface: "#18181b",
+    foreground: "#f4f2ec",
+    muted: "#9e9b93",
+    accent: "#c5a059",
+    accentSecondary: "#e6e2d8",
+    border: "#2a2a2f",
+    headingFont: "'Playfair Display', Georgia, serif",
+    bodyFont: "Montserrat, Inter, sans-serif",
+    pptxHeadingFont: "Georgia",
+    pptxBodyFont: "Calibri",
+    defaultCover: "bold-poster",
+    dark: true
+  },
+  {
+    id: "forest-sage",
+    name: "British Racing & Ivory",
+    vibe: "Parchment cream · Deep pine",
+    background: "#f2f1eb",
+    surface: "#e4e5dc",
+    foreground: "#13201b",
+    muted: "#4d5c54",
+    accent: "#1e4b3c",
+    accentSecondary: "#8c6d3f",
+    border: "#c9cfc4",
+    headingFont: "'Cormorant Garamond', Georgia, serif",
+    bodyFont: "Montserrat, Inter, sans-serif",
+    pptxHeadingFont: "Georgia",
+    pptxBodyFont: "Calibri",
+    defaultCover: "centered-editorial",
+    dark: false
+  },
+  {
+    id: "editorial-cobalt",
+    name: "Prussian Editorial",
+    vibe: "Crisp rag white · Prussian ink",
+    background: "#f6f7f9",
+    surface: "#e8ecf2",
+    foreground: "#101826",
+    muted: "#4f5c70",
+    accent: "#1b3a6b",
+    accentSecondary: "#9b7b4c",
+    border: "#cdd5e0",
+    headingFont: "'Playfair Display', Georgia, serif",
+    bodyFont: "Inter, system-ui, sans-serif",
+    pptxHeadingFont: "Georgia",
+    pptxBodyFont: "Calibri",
+    defaultCover: "split-block",
+    dark: false
+  },
+  {
+    id: "warm-linen",
+    name: "Espresso & Linen",
+    vibe: "Sand linen · Roasted umber",
+    background: "#f3ece1",
+    surface: "#e6dccb",
+    foreground: "#1e1712",
+    muted: "#65584a",
+    accent: "#7a4427",
+    accentSecondary: "#2f2721",
+    border: "#d0c3ae",
+    headingFont: "'Cormorant Garamond', Georgia, serif",
+    bodyFont: "Inter, system-ui, sans-serif",
+    pptxHeadingFont: "Georgia",
+    pptxBodyFont: "Georgia",
+    defaultCover: "centered-editorial",
+    dark: false
+  },
+  {
+    id: "burgundy-wine",
+    name: "Oxblood & Alabaster",
+    vibe: "Deep merlot · Warm champagne",
+    background: "#1c1014",
+    surface: "#28171d",
+    foreground: "#f6f1ea",
+    muted: "#bfa9b0",
+    accent: "#d4b483",
+    accentSecondary: "#8e2d43",
+    border: "#3f262e",
+    headingFont: "'Cormorant Garamond', Georgia, serif",
+    bodyFont: "Montserrat, Inter, sans-serif",
+    pptxHeadingFont: "Georgia",
+    pptxBodyFont: "Calibri",
+    defaultCover: "centered-editorial",
+    dark: true
+  },
+  {
+    id: "terracotta-sand",
+    name: "Terracotta & Clay",
+    vibe: "Warm chalk · Burnt sienna",
+    background: "#f4ede5",
+    surface: "#e6dacd",
+    foreground: "#1f1814",
+    muted: "#68584d",
+    accent: "#9e3f28",
+    accentSecondary: "#2d4039",
+    border: "#d4c4b4",
+    headingFont: "'Space Grotesk', Inter, sans-serif",
+    bodyFont: "Montserrat, Inter, sans-serif",
+    pptxHeadingFont: "Calibri",
+    pptxBodyFont: "Calibri",
+    defaultCover: "split-block",
+    dark: false
+  },
+  {
+    id: "slate-corporate",
+    name: "Architectural Slate",
+    vibe: "Graphite slate · Copper accent",
+    background: "#121519",
+    surface: "#1a1f26",
+    foreground: "#f0f2f5",
+    muted: "#959eab",
+    accent: "#c47d4b",
+    accentSecondary: "#d0d5dd",
+    border: "#2a313c",
+    headingFont: "'Space Grotesk', Inter, sans-serif",
+    bodyFont: "'IBM Plex Mono', monospace",
+    pptxHeadingFont: "Segoe UI",
+    pptxBodyFont: "Consolas",
+    defaultCover: "left-rail",
+    dark: true
+  },
+  {
+    id: "pitch-crimson",
+    name: "Editorial Poster Red",
+    vibe: "Deep lacquer crimson · Crisp bone",
+    background: "#7f141d",
+    surface: "#691018",
+    foreground: "#faf7f2",
+    muted: "#e6c8ca",
+    accent: "#f4ede0",
+    accentSecondary: "#1a0b0d",
+    border: "#9a2a33",
+    headingFont: "'Bebas Neue', Oswald, sans-serif",
+    bodyFont: "Inter, system-ui, sans-serif",
+    pptxHeadingFont: "Impact",
+    pptxBodyFont: "Calibri",
+    defaultCover: "bold-poster",
+    dark: true
+  },
+  {
+    id: "midnight-indigo",
+    name: "Midnight Steel",
+    vibe: "Deep petrol navy · Warm silver",
+    background: "#0f151d",
+    surface: "#161f2a",
+    foreground: "#f1f3f5",
+    muted: "#929eae",
+    accent: "#8fa6bf",
+    accentSecondary: "#d2b48c",
+    border: "#263241",
+    headingFont: "Syne, Inter, sans-serif",
+    bodyFont: "'IBM Plex Mono', monospace",
+    pptxHeadingFont: "Segoe UI",
+    pptxBodyFont: "Consolas",
+    defaultCover: "oversized-index",
+    dark: true
+  },
+  {
+    id: "chalk-minimal",
+    name: "Gallery Monograph",
+    vibe: "Pure bone white · Carbon black",
+    background: "#fbfaf7",
+    surface: "#f0eee9",
+    foreground: "#121212",
+    muted: "#5c5b57",
+    accent: "#121212",
+    accentSecondary: "#8a2320",
+    border: "#dfddd6",
+    headingFont: "'Playfair Display', Georgia, serif",
+    bodyFont: "Inter, system-ui, sans-serif",
+    pptxHeadingFont: "Georgia",
+    pptxBodyFont: "Calibri",
+    defaultCover: "centered-editorial",
+    dark: false
+  },
+  {
+    id: "newsroom-graphite",
+    name: "Broadcast Desk",
+    vibe: "Carbon charcoal · Signal scarlet",
+    background: "#121214",
+    surface: "#1b1b1f",
+    foreground: "#f5f5f5",
+    muted: "#9e9ea5",
+    accent: "#d62828",
+    accentSecondary: "#d4d4d8",
+    border: "#2d2d33",
+    headingFont: "Oswald, 'Arial Narrow', sans-serif",
+    bodyFont: "'IBM Plex Mono', monospace",
+    pptxHeadingFont: "Arial Narrow",
+    pptxBodyFont: "Consolas",
+    defaultCover: "split-block",
+    dark: true
+  }
 ];
 
 export function getSlideTheme(id?: SlideThemeId): SlideTheme {
@@ -85,6 +298,8 @@ export type SlideItem = {
   kicker: string;
   title: string;
   subtitle: string;
+  photoSrc?: string;
+  photoCaption?: string;
   bullets?: string[];
   metrics?: SlideMetricItem[];
   leftHeading?: string;
@@ -104,6 +319,7 @@ export type SlideDeck = {
   category: string;
   themeId: SlideThemeId;
   coverVariant?: SlideCoverVariant;
+  coverPhotoSrc?: string;
   author: string;
   updatedAt: string;
   slides: SlideItem[];

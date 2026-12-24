@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import path from "node:path";
+import fs from "node:fs/promises";
 import { createClient } from "@/lib/supabase/server";
 import { getSlideTheme, validateSlideDeck, type SlideDeck } from "@/lib/slides-engine";
 
@@ -6,6 +8,22 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const stripHash = (hex: string) => hex.replace(/^#/, "").toUpperCase();
+
+async function loadSafeLocalPhotoDataUri(photoSrc?: string): Promise<string | null> {
+  if (!photoSrc || !/^\/templates\/photos\/[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp)$/.test(photoSrc)) {
+    return null;
+  }
+  const safeBase = path.basename(photoSrc);
+  const fullPath = path.join(process.cwd(), "public", "templates", "photos", safeBase);
+  try {
+    const data = await fs.readFile(fullPath);
+    const ext = path.extname(safeBase).toLowerCase().replace(".", "");
+    const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+    return `data:${mime};base64,${data.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
 
 async function buildPptxBuffer(deck: SlideDeck): Promise<Buffer> {
   const PptxGenMod = await import("pptxgenjs");
@@ -22,6 +40,7 @@ async function buildPptxBuffer(deck: SlideDeck): Promise<Buffer> {
       addShape: (type: string, opts: Record<string, unknown>) => void;
       addText: (text: unknown, opts: Record<string, unknown>) => void;
       addTable: (rows: unknown, opts: Record<string, unknown>) => void;
+      addImage: (opts: Record<string, unknown>) => void;
     };
     write: (opts: { outputType: "nodebuffer" }) => Promise<Buffer>;
   };
@@ -30,6 +49,7 @@ async function buildPptxBuffer(deck: SlideDeck): Promise<Buffer> {
   ) as unknown as PptxConstructor;
   const pptx = new PptxGenJS();
   const theme = getSlideTheme(deck.themeId);
+  const coverPhotoData = await loadSafeLocalPhotoDataUri(deck.coverPhotoSrc || deck.slides[0]?.photoSrc);
 
   pptx.layout = "LAYOUT_WIDE";
   pptx.title = deck.name;
@@ -70,42 +90,66 @@ async function buildPptxBuffer(deck: SlideDeck): Promise<Buffer> {
 
     if (slide.layout === "title") {
       if (coverStyle === "centered-editorial") {
-        s.addShape(pptx.ShapeType.rect, { x: 0.45, y: 0.42, w: W - 0.9, h: H - 0.84, fill: { color: bg }, line: { color: brd, width: 1.2 } });
-        s.addText((slide.kicker || deck.category).toUpperCase(), { x: 1.2, y: 1.85, w: W - 2.4, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: acc, align: "center", charSpacing: 2.5 });
-        s.addText(slide.title, { x: 1.2, y: 2.45, w: W - 2.4, h: 2.0, fontFace: hFont, fontSize: 50, bold: true, color: fg, align: "center", valign: "middle" });
-        s.addShape(pptx.ShapeType.rect, { x: W / 2 - 0.75, y: 4.55, w: 1.5, h: 0.04, fill: { color: acc }, line: { type: "none" } });
-        s.addText(slide.subtitle || "", { x: 1.8, y: 4.82, w: W - 3.6, h: 0.8, fontFace: bFont, fontSize: 18, color: mut, align: "center" });
-        s.addText(`${deck.author.toUpperCase()}  ·  ${deck.name.toUpperCase()}`, { x: 1.2, y: 6.3, w: W - 2.4, h: 0.35, fontFace: bFont, fontSize: 10, color: mut, align: "center", charSpacing: 1.8 });
+        if (coverPhotoData) {
+          s.addImage({ data: coverPhotoData, x: 0, y: 0, w: W, h: H * 0.44, sizing: { type: "cover", w: W, h: H * 0.44 } });
+          s.addText((slide.kicker || deck.category).toUpperCase(), { x: 1.2, y: 3.65, w: W - 2.4, h: 0.36, fontFace: bFont, fontSize: 10.5, bold: true, color: acc, align: "center", charSpacing: 2.5 });
+          s.addText(slide.title, { x: 1.0, y: 4.1, w: W - 2.0, h: 1.4, fontFace: hFont, fontSize: 44, bold: true, color: fg, align: "center", valign: "middle" });
+          s.addText(slide.subtitle || "", { x: 1.8, y: 5.55, w: W - 3.6, h: 0.65, fontFace: bFont, fontSize: 16, color: mut, align: "center" });
+          s.addText(`${deck.author.toUpperCase()}  ·  ${deck.category.toUpperCase()}`, { x: 1.2, y: 6.55, w: W - 2.4, h: 0.3, fontFace: bFont, fontSize: 9.5, color: mut, align: "center", charSpacing: 1.8 });
+        } else {
+          s.addShape(pptx.ShapeType.rect, { x: 0.45, y: 0.42, w: W - 0.9, h: H - 0.84, fill: { color: bg }, line: { color: brd, width: 1.2 } });
+          s.addText((slide.kicker || deck.category).toUpperCase(), { x: 1.2, y: 1.85, w: W - 2.4, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: acc, align: "center", charSpacing: 2.5 });
+          s.addText(slide.title, { x: 1.2, y: 2.45, w: W - 2.4, h: 2.0, fontFace: hFont, fontSize: 50, bold: true, color: fg, align: "center", valign: "middle" });
+          s.addShape(pptx.ShapeType.rect, { x: W / 2 - 0.75, y: 4.55, w: 1.5, h: 0.04, fill: { color: acc }, line: { type: "none" } });
+          s.addText(slide.subtitle || "", { x: 1.8, y: 4.82, w: W - 3.6, h: 0.8, fontFace: bFont, fontSize: 18, color: mut, align: "center" });
+          s.addText(`${deck.author.toUpperCase()}  ·  ${deck.name.toUpperCase()}`, { x: 1.2, y: 6.3, w: W - 2.4, h: 0.35, fontFace: bFont, fontSize: 10, color: mut, align: "center", charSpacing: 1.8 });
+        }
       } else if (coverStyle === "split-block") {
-        s.addShape(pptx.ShapeType.rect, { x: W * 0.62, y: 0, w: W * 0.38, h: H, fill: { color: acc }, line: { type: "none" } });
-        s.addText("2027", { x: W * 0.64, y: 2.5, w: W * 0.34, h: 2.2, fontFace: hFont, fontSize: 82, bold: true, color: "FFFFFF", align: "center", transparency: 55 });
-        s.addText((slide.kicker || deck.category).toUpperCase(), { x: padX, y: 1.5, w: W * 0.52, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: acc, charSpacing: 2 });
-        s.addText(slide.title, { x: padX, y: 2.05, w: W * 0.52, h: 2.6, fontFace: hFont, fontSize: 44, bold: true, color: fg, valign: "middle" });
-        s.addText(slide.subtitle || "", { x: padX, y: 4.75, w: W * 0.5, h: 1.0, fontFace: bFont, fontSize: 17, color: mut });
-        s.addText(`${deck.author}  ·  ${deck.category}`, { x: padX, y: 6.35, w: W * 0.5, h: 0.35, fontFace: bFont, fontSize: 10.5, bold: true, color: mut });
+        s.addShape(pptx.ShapeType.rect, { x: W * 0.58, y: 0, w: W * 0.42, h: H, fill: { color: acc }, line: { type: "none" } });
+        if (coverPhotoData) {
+          s.addImage({ data: coverPhotoData, x: W * 0.58, y: 0, w: W * 0.42, h: H, sizing: { type: "cover", w: W * 0.42, h: H } });
+        } else {
+          s.addText("01", { x: W * 0.62, y: 2.5, w: W * 0.34, h: 2.2, fontFace: hFont, fontSize: 82, bold: true, color: "FFFFFF", align: "center", transparency: 55 });
+        }
+        s.addShape(pptx.ShapeType.rect, { x: padX, y: 0.9, w: 0.85, h: 0.07, fill: { color: acc }, line: { type: "none" } });
+        s.addText((slide.kicker || deck.category).toUpperCase(), { x: padX, y: 1.2, w: W * 0.48, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: acc, charSpacing: 2 });
+        s.addText(slide.title, { x: padX, y: 2.1, w: W * 0.48, h: 2.5, fontFace: hFont, fontSize: 42, bold: true, color: fg, valign: "middle" });
+        s.addText(slide.subtitle || "", { x: padX, y: 4.75, w: W * 0.46, h: 1.0, fontFace: bFont, fontSize: 16, color: mut });
+        s.addShape(pptx.ShapeType.rect, { x: padX, y: 6.18, w: W * 0.46, h: 0.015, fill: { color: brd }, line: { type: "none" } });
+        s.addText(`${deck.author}  ·  ${deck.category}`, { x: padX, y: 6.35, w: W * 0.46, h: 0.35, fontFace: bFont, fontSize: 10.5, bold: true, color: mut });
       } else if (coverStyle === "oversized-index") {
-        s.addText("01", { x: W - 4.8, y: -0.3, w: 4.5, h: 3.4, fontFace: hFont, fontSize: 190, bold: true, color: fg, align: "right", transparency: 88 });
-        s.addShape(pptx.ShapeType.rect, { x: padX, y: 0.72, w: 1.2, h: 0.08, fill: { color: acc }, line: { type: "none" } });
-        s.addText((slide.kicker || deck.category).toUpperCase(), { x: padX, y: 1.05, w: 8, h: 0.38, fontFace: bFont, fontSize: 11, bold: true, color: acc, charSpacing: 2.2 });
-        s.addText(slide.title, { x: padX, y: 2.45, w: 11.2, h: 2.2, fontFace: hFont, fontSize: 52, bold: true, color: fg, valign: "bottom" });
-        s.addShape(pptx.ShapeType.rect, { x: padX, y: 4.95, w: W - padX * 2, h: 0.02, fill: { color: brd }, line: { type: "none" } });
-        s.addText(slide.subtitle || "", { x: padX, y: 5.2, w: 7.8, h: 0.9, fontFace: bFont, fontSize: 18, color: mut });
-        s.addText(deck.author, { x: W - padX - 3.6, y: 5.25, w: 3.6, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: fg, align: "right" });
+        if (coverPhotoData) {
+          s.addImage({ data: coverPhotoData, x: W - padX - 4.9, y: 0.72, w: 4.9, h: 3.1, sizing: { type: "cover", w: 4.9, h: 3.1 } });
+        }
+        s.addText("01", { x: padX - 0.1, y: -0.25, w: 4.5, h: 3.1, fontFace: hFont, fontSize: 175, bold: true, color: fg, transparency: 90 });
+        s.addShape(pptx.ShapeType.rect, { x: padX, y: 0.75, w: 1.1, h: 0.075, fill: { color: acc }, line: { type: "none" } });
+        s.addText((slide.kicker || deck.category).toUpperCase(), { x: padX, y: 1.08, w: 6.2, h: 0.38, fontFace: bFont, fontSize: 11, bold: true, color: acc, charSpacing: 2.2 });
+        s.addText(slide.title, { x: padX, y: 3.45, w: 11.4, h: 1.8, fontFace: hFont, fontSize: 48, bold: true, color: fg, valign: "bottom" });
+        s.addShape(pptx.ShapeType.rect, { x: padX, y: 5.45, w: W - padX * 2, h: 0.02, fill: { color: brd }, line: { type: "none" } });
+        s.addText(slide.subtitle || "", { x: padX, y: 5.68, w: 7.8, h: 0.8, fontFace: bFont, fontSize: 17, color: mut });
+        s.addText(deck.author, { x: W - padX - 3.6, y: 5.75, w: 3.6, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: fg, align: "right" });
       } else if (coverStyle === "bold-poster") {
-        s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.24, fill: { color: acc }, line: { type: "none" } });
+        if (coverPhotoData) {
+          s.addImage({ data: coverPhotoData, x: 0, y: 0, w: W, h: H, sizing: { type: "cover", w: W, h: H } });
+          s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: H, fill: { color: theme.dark ? "0A0A0C" : "F4F1EA", transparency: theme.dark ? 32 : 25 }, line: { type: "none" } });
+        }
+        s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.22, fill: { color: acc }, line: { type: "none" } });
         s.addText((slide.kicker || deck.category).toUpperCase(), { x: padX, y: 1.0, w: 9, h: 0.4, fontFace: bFont, fontSize: 12, bold: true, color: acc, charSpacing: 2.5 });
-        s.addText(slide.title.toUpperCase(), { x: padX, y: 1.65, w: W - padX * 2, h: 3.0, fontFace: hFont, fontSize: 54, bold: true, color: fg, valign: "middle" });
-        s.addShape(pptx.ShapeType.rect, { x: padX, y: 5.1, w: W - padX * 2, h: 0.05, fill: { color: acc }, line: { type: "none" } });
-        s.addText(slide.subtitle || "", { x: padX, y: 5.38, w: 8.6, h: 0.8, fontFace: bFont, fontSize: 18, color: mut });
-        s.addText(deck.author.toUpperCase(), { x: W - padX - 3.2, y: 5.45, w: 3.2, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: acc, align: "right" });
+        s.addText(slide.title.toUpperCase(), { x: padX, y: 1.75, w: W - padX * 2, h: 2.9, fontFace: hFont, fontSize: 52, bold: true, color: theme.dark ? "FFFFFF" : fg, valign: "middle" });
+        s.addShape(pptx.ShapeType.rect, { x: padX, y: 5.15, w: W - padX * 2, h: 0.05, fill: { color: acc }, line: { type: "none" } });
+        s.addText(slide.subtitle || "", { x: padX, y: 5.45, w: 8.6, h: 0.8, fontFace: bFont, fontSize: 17, color: theme.dark ? "E5E5E5" : mut });
+        s.addText(deck.author.toUpperCase(), { x: W - padX - 3.2, y: 5.5, w: 3.2, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: acc, align: "right" });
       } else {
-        s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.28, h: H, fill: { color: acc }, line: { type: "none" } });
-        s.addText((slide.kicker || deck.category).toUpperCase(), { x: padX + 0.2, y: 1.55, w: 10.5, h: 0.4, fontFace: bFont, fontSize: 12, bold: true, color: acc, charSpacing: 2.2 });
-        s.addText(slide.title, { x: padX + 0.2, y: 2.1, w: 10.8, h: 2.2, fontFace: hFont, fontSize: 48, bold: true, color: fg, valign: "middle" });
-        s.addText(slide.subtitle || "", { x: padX + 0.2, y: 4.35, w: 9.2, h: 0.9, fontFace: bFont, fontSize: 20, color: mut });
-        s.addShape(pptx.ShapeType.rect, { x: padX + 0.2, y: 6.18, w: W - padX * 2 - 0.2, h: 0.02, fill: { color: brd }, line: { type: "none" } });
-        s.addText(`${deck.author}  ·  ${deck.category}`, { x: padX + 0.2, y: 6.36, w: 7, h: 0.4, fontFace: bFont, fontSize: 11, bold: true, color: mut });
-        s.addText(deck.name, { x: W - padX - 4.5, y: 6.36, w: 4.5, h: 0.4, fontFace: bFont, fontSize: 11, color: mut, align: "right" });
+        s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.24, h: H, fill: { color: acc }, line: { type: "none" } });
+        if (coverPhotoData) {
+          s.addImage({ data: coverPhotoData, x: W * 0.66, y: 0, w: W * 0.34, h: H, sizing: { type: "cover", w: W * 0.34, h: H } });
+        }
+        const textW = coverPhotoData ? 7.4 : 10.6;
+        s.addText((slide.kicker || deck.category).toUpperCase(), { x: padX + 0.15, y: 1.55, w: textW, h: 0.4, fontFace: bFont, fontSize: 11.5, bold: true, color: acc, charSpacing: 2.2 });
+        s.addText(slide.title, { x: padX + 0.15, y: 2.1, w: textW, h: 2.3, fontFace: hFont, fontSize: 44, bold: true, color: fg, valign: "middle" });
+        s.addText(slide.subtitle || "", { x: padX + 0.15, y: 4.5, w: textW, h: 0.9, fontFace: bFont, fontSize: 18, color: mut });
+        s.addShape(pptx.ShapeType.rect, { x: padX + 0.15, y: 6.18, w: textW, h: 0.02, fill: { color: brd }, line: { type: "none" } });
+        s.addText(`${deck.author}  ·  ${deck.category}`, { x: padX + 0.15, y: 6.36, w: textW, h: 0.4, fontFace: bFont, fontSize: 10.5, bold: true, color: mut });
       }
     } else if (isSection) {
       s.addText(String(idx + 1).padStart(2, "0"), { x: padX, y: 1.35, w: 5, h: 1.5, fontFace: hFont, fontSize: 82, bold: true, color: "FFFFFF", transparency: 65 });

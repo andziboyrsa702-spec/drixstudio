@@ -9,8 +9,8 @@ export default async function TemplatesPage() {
     <StudioShell
       userEmail={user.email ?? ""}
       displayName={displayName}
-      sectionTitle="Design Studio"
-      sectionSubtitle="Templates, video intros & outros, presentations, photos and 1,500+ vector elements"
+      sectionTitle="Design"
+      sectionSubtitle="Choose what to create — presentations, YouTube intros & outros, posters, social posts and broadcast graphics"
     >
       <TemplatesClient />
     </StudioShell>

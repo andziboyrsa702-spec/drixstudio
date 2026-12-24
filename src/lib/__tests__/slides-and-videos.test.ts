@@ -5,7 +5,7 @@ import { PRESENTATION_DECKS_50 } from "../presentations-catalog-50.js";
 import { drawVideoSequenceFrame, VIDEO_CHOREOGRAPHIES, VIDEO_SOUNDTRACKS } from "../video-motion-audio-engine.js";
 import { VIDEO_CATALOG_30 } from "../video-catalog-30.js";
 
-test("presentation catalog ships 50 unique multi-slide decks across 12 themes", () => {
+test("presentation catalog ships 50 unique, non-repeating decks with 50 unique real photos across 12 themes", () => {
   assert.equal(PRESENTATION_DECKS_50.length, 50);
   const ids = new Set(PRESENTATION_DECKS_50.map(d => d.id));
   assert.equal(ids.size, 50, "Every deck must have a unique id");
@@ -16,16 +16,38 @@ test("presentation catalog ships 50 unique multi-slide decks across 12 themes", 
   assert.equal(
     SLIDE_THEMES.filter(t => t.headingFont === "Arial").length,
     0,
-    "Every presentation theme must pair a distinct editorial display font"
+    "Every presentation theme must pair a distinct self-hosted display font"
   );
 
+  // Enforce 50 UNIQUE real-world cover photos (zero duplicate covers!)
+  const seenCoverPhotos = new Set<string>();
+  const bannedRepeatedTitles = new Set([
+    "Presentation Outline",
+    "Key Figures at a Glance",
+    "Challenges vs. Recommended Path",
+    "Thank You. Questions?"
+  ]);
+  const usedLayouts = new Set<string>();
   let totalSlides = 0;
   for (const deck of PRESENTATION_DECKS_50) {
     assert.equal(validateSlideDeck(deck), true, `Invalid deck: ${deck.id}`);
     assert.ok(deck.slides.length >= 6, `Deck ${deck.id} must contain >= 6 real slides`);
+    assert.ok(deck.coverPhotoSrc && deck.coverPhotoSrc.startsWith("/templates/photos/"), `Missing cover photo: ${deck.id}`);
+    assert.equal(seenCoverPhotos.has(deck.coverPhotoSrc), false, `Duplicate cover photo on deck ${deck.id}: ${deck.coverPhotoSrc}`);
+    seenCoverPhotos.add(deck.coverPhotoSrc);
+
+    for (const slide of deck.slides) {
+      usedLayouts.add(slide.layout);
+      assert.equal(
+        bannedRepeatedTitles.has(slide.title),
+        false,
+        `Deck ${deck.id} still uses generic repeated slide title: ${slide.title}`
+      );
+    }
     totalSlides += deck.slides.length;
   }
   assert.ok(totalSlides >= 300, `Expected >= 300 slides total, got ${totalSlides}`);
+  assert.ok(usedLayouts.size >= 8, `Expected >= 8 distinct slide layouts used across catalog, got ${usedLayouts.size}`);
 
   const roundTrip = parseSlideDeckJson(JSON.stringify({ format: "drix-slide-deck", version: 1, deck: PRESENTATION_DECKS_50[0] }));
   assert.equal(roundTrip.id, PRESENTATION_DECKS_50[0].id);
@@ -33,7 +55,7 @@ test("presentation catalog ships 50 unique multi-slide decks across 12 themes", 
   assert.equal(validateSlideDeck({ invalid: true }), false);
 });
 
-test("video catalog ships 30 distinct intros & outros across all 10 choreographies and 8 soundtracks", () => {
+test("video catalog ships 30 distinct 10–20s intros & outros with unique photos, 10 choreographies and 8 everyday soundtracks", () => {
   assert.equal(VIDEO_CATALOG_30.length, 30);
   assert.equal(VIDEO_CATALOG_30.filter(v => v.kind === "intro").length, 15);
   assert.equal(VIDEO_CATALOG_30.filter(v => v.kind === "outro").length, 15);
@@ -43,7 +65,18 @@ test("video catalog ships 30 distinct intros & outros across all 10 choreographi
   const choreos = new Set(VIDEO_CATALOG_30.map(v => v.choreography));
   assert.equal(choreos.size, VIDEO_CHOREOGRAPHIES.length, "All 10 distinct motion choreographies must be used");
   const tracks = new Set(VIDEO_CATALOG_30.map(v => v.soundtrack));
-  assert.ok(tracks.size >= VIDEO_SOUNDTRACKS.length - 1, "All 8 non-silent soundtracks must be used");
+  assert.ok(tracks.size >= VIDEO_SOUNDTRACKS.length - 1, "All 8 non-silent everyday soundtracks must be used");
+
+  const seenPhotos = new Set<string>();
+  for (const item of VIDEO_CATALOG_30) {
+    assert.ok(
+      item.durationSec >= 10 && item.durationSec <= 20,
+      `Video ${item.id} duration must be 10–20s, got ${item.durationSec}s`
+    );
+    assert.ok(item.photoSrc && item.photoSrc.startsWith("/templates/photos/"), `Missing photo plate on video ${item.id}`);
+    assert.equal(seenPhotos.has(item.photoSrc), false, `Duplicate photo plate on video ${item.id}: ${item.photoSrc}`);
+    seenPhotos.add(item.photoSrc);
+  }
 
   const noopCtx = {
     save: () => {},

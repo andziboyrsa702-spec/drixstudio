@@ -5,6 +5,7 @@ import { Download, Pause, Play, RotateCcw, Search, Volume2, VolumeX } from "luci
 import {
   drawVideoSequenceFrame,
   scheduleVideoSoundtrack,
+  subscribeVideoImages,
   VIDEO_CHOREOGRAPHIES,
   VIDEO_SOUNDTRACKS,
   type VideoChoreographyId,
@@ -12,28 +13,46 @@ import {
   type VideoTemplateItem
 } from "@/lib/video-motion-audio-engine";
 import { VIDEO_CATALOG_30 } from "@/lib/video-catalog-30";
+import { STUDIO_TEMPLATE_PHOTOS } from "@/lib/live-graphic-template";
 
-function MiniVideoThumb({ item }: { item: VideoTemplateItem }) {
+export function MiniVideoThumb({ item }: { item: VideoTemplateItem }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    drawVideoSequenceFrame(ctx, item, c.width, c.height, Math.min(item.durationSec * 0.45, 2.2));
+    const paint = () => {
+      const c = ref.current;
+      if (!c) return;
+      const ctx = c.getContext("2d");
+      if (!ctx) return;
+      drawVideoSequenceFrame(ctx, item, c.width, c.height, Math.max(3.2, item.durationSec * 0.36));
+    };
+    paint();
+    return subscribeVideoImages(paint);
   }, [item]);
-  return <canvas ref={ref} width={320} height={180} className="block aspect-video w-full object-cover" />;
+  return <canvas ref={ref} width={480} height={270} className="block aspect-video w-full object-cover" />;
 }
 
-export function VideoSequencesStudio() {
-  const [selected, setSelected] = useState<VideoTemplateItem>(() => ({ ...VIDEO_CATALOG_30[0] }));
+export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: string } = {}) {
+  const [selected, setSelected] = useState<VideoTemplateItem>(() => {
+    const found = initialVideoId ? VIDEO_CATALOG_30.find(v => v.id === initialVideoId) : undefined;
+    return { ...(found ?? VIDEO_CATALOG_30[0]) };
+  });
   const [kindFilter, setKindFilter] = useState<"all" | "intro" | "outro">("all");
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
   const [tSec, setTSec] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const [status, setStatus] = useState("Select any intro or outro, press Preview with Sound, customize text, or Export Video with embedded audio.");
+  const [status, setStatus] = useState("Select any 10–20s intro or outro, press Preview with Sound, swap photo plate, or Export Video with stereo audio.");
+
+  useEffect(() => {
+    if (!initialVideoId) return;
+    const found = VIDEO_CATALOG_30.find(v => v.id === initialVideoId);
+    if (found) {
+      setSelected({ ...found });
+      setTSec(0);
+      setPlaying(true);
+    }
+  }, [initialVideoId]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -191,7 +210,7 @@ export function VideoSequencesStudio() {
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
         <div>
           <div className="text-[13.5px] font-semibold text-white">Video Intros &amp; Outros Studio</div>
-          <p className="text-[11px] text-[#8a8a8a]">30 distinct broadcast sequences · 10 motion choreographies · 8 synthesized stereo soundtracks</p>
+          <p className="text-[11px] text-[#8a8a8a]">30 sequences (10–20s each) · Real motion plates · 10 choreographies · 8 everyday YouTube soundtracks</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -340,8 +359,22 @@ export function VideoSequencesStudio() {
           </label>
 
           <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-            Duration · {selected.durationSec}s
-            <input type="range" min={3} max={10} value={selected.durationSec} onChange={e => setSelected(curr => ({ ...curr, durationSec: Number(e.target.value) }))} className="w-full accent-[#ed1c2b]" />
+            Background Photo Plate
+            <select
+              value={selected.photoSrc ?? ""}
+              onChange={e => setSelected(curr => ({ ...curr, photoSrc: e.target.value || undefined }))}
+              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white"
+            >
+              <option value="">Solid matte background (no photo)</option>
+              {STUDIO_TEMPLATE_PHOTOS.slice(0, 60).map(ph => (
+                <option key={ph.id} value={ph.src}>{ph.name} ({ph.category})</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Duration · {selected.durationSec}s (10–20s standard)
+            <input type="range" min={10} max={20} value={selected.durationSec} onChange={e => setSelected(curr => ({ ...curr, durationSec: Number(e.target.value) }))} className="w-full accent-[#ed1c2b]" />
           </label>
 
           <label className="block space-y-1 text-[10px] text-[#98a3b3]">

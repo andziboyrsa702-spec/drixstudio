@@ -386,6 +386,8 @@ export function GraphicsTemplateDesigner({
   cloudLogos?: CloudBrandLogo[];
 }) {
   const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos">("graphics");
+  const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
+  const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
   const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
   const [saved, setSaved] = useState<LiveGraphicTemplate[]>([]);
   const [localKits, setLocalKits] = useState<CloudBrandKit[]>([]);
@@ -496,6 +498,10 @@ export function GraphicsTemplateDesigner({
         if (modeParam === "slides" || modeParam === "videos") {
           setDesignMode(modeParam);
         }
+        const deckParam = params.get("deck");
+        if (deckParam) setInitialDeckId(deckParam);
+        const videoParam = params.get("video");
+        if (videoParam) setInitialVideoId(videoParam);
         const tplId = params.get("template");
         if (tplId) {
           const found = LIVE_GRAPHIC_CATALOG.find(item => item.id === tplId);
@@ -1429,6 +1435,12 @@ export function GraphicsTemplateDesigner({
       {/* Unified DRIX Design Workspace Mode Switcher (Everything lives under Design!) */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-1.5">
         <div className="flex flex-wrap items-center gap-1">
+          <Link
+            href="/templates"
+            className="mr-1 inline-flex items-center gap-1.5 rounded-md border border-[#2a2a30] bg-[#16161a] px-3 py-1.5 text-[11.5px] font-medium text-[#d4d4d8] hover:border-[#52525b] hover:text-white"
+          >
+            ← Design Home
+          </Link>
           {(
             [
               ["graphics", "Posters & Graphics (316)"],
@@ -1451,14 +1463,14 @@ export function GraphicsTemplateDesigner({
           ))}
         </div>
         <span className="hidden pr-2 font-mono text-[10px] text-[#737373] sm:inline">
-          Unified Design Suite · Posters · Slides · Video Audio
+          Design Suite · Posters · Slides · 10–20s Video Audio
         </span>
       </div>
 
       {designMode === "slides" ? (
-        <SlidesStudioClient />
+        <SlidesStudioClient initialDeckId={initialDeckId} />
       ) : designMode === "videos" ? (
-        <VideoSequencesStudio />
+        <VideoSequencesStudio initialVideoId={initialVideoId} />
       ) : (
       <>
       {/* Studio Top Bar */}

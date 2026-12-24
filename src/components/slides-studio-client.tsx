@@ -33,10 +33,11 @@ import {
   type SlideThemeId
 } from "@/lib/slides-engine";
 import { PRESENTATION_DECKS_50 } from "@/lib/presentations-catalog-50";
+import { STUDIO_TEMPLATE_PHOTOS } from "@/lib/live-graphic-template";
 
 const SAVED_DECKS_KEY = "drix_saved_slide_decks_v1";
 
-function SlidePreview({
+export function SlidePreview({
   deck,
   slide,
   slideIndex,
@@ -57,6 +58,7 @@ function SlidePreview({
   const mut = isSection ? "rgba(255,255,255,0.82)" : theme.muted;
   const acc = isSection ? "#FFFFFF" : theme.accent;
   const s = compact ? 0.22 : 1;
+  const photo = slide.photoSrc || deck.coverPhotoSrc;
 
   return (
     <div
@@ -86,26 +88,34 @@ function SlidePreview({
         </div>
       )}
 
-      {/* Slide Content Layouts — 5 genuinely distinct architectural cover styles! */}
+      {/* Slide Content Layouts — 5 genuinely distinct photographic editorial cover architectures */}
       {slide.layout === "title" && (() => {
         const cv: SlideCoverVariant = deck.coverVariant ?? theme.defaultCover;
         if (cv === "centered-editorial") {
           return (
-            <div style={{ borderColor: theme.border }} className="absolute inset-[5%] flex flex-col items-center justify-center border text-center px-[8%]">
-              <div style={{ color: acc, fontSize: compact ? "4px" : "1.15cqw" }} className="font-mono font-bold uppercase tracking-[0.26em]">
-                {slide.kicker || deck.category}
-              </div>
-              <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9.5px" : "5.1cqw", lineHeight: 1.05 }} className="mt-[2.5%] font-bold tracking-tight">
-                {slide.title}
-              </h2>
-              <div style={{ background: acc }} className="my-[3%] h-[2px] w-[10%]" />
-              {slide.subtitle && (
-                <p style={{ color: mut, fontSize: compact ? "5px" : "1.75cqw" }} className="max-w-[78%] leading-snug">
-                  {slide.subtitle}
-                </p>
+            <div className="absolute inset-0 flex flex-col">
+              {photo && (
+                <div className="relative h-[44%] w-full overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo} alt="" className="h-full w-full object-cover" />
+                  <div className="absolute inset-0" style={{ background: theme.dark ? "linear-gradient(to bottom, rgba(0,0,0,0.08), rgba(0,0,0,0.45))" : "linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.18))" }} />
+                </div>
               )}
-              <div style={{ color: mut, fontSize: compact ? "3.5px" : "0.95cqw" }} className="mt-[6%] font-mono uppercase tracking-[0.18em]">
-                {deck.author} · {deck.category}
+              <div style={{ borderColor: theme.border }} className={`flex flex-1 flex-col items-center justify-center px-[8%] text-center ${photo ? "" : "m-[5%] border"}`}>
+                <div style={{ color: acc, fontSize: compact ? "4px" : "1.1cqw" }} className="font-mono font-bold uppercase tracking-[0.26em]">
+                  {slide.kicker || deck.category}
+                </div>
+                <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.4cqw", lineHeight: 1.04 }} className="mt-[2%] font-bold tracking-tight">
+                  {slide.title}
+                </h2>
+                {slide.subtitle && (
+                  <p style={{ color: mut, fontSize: compact ? "4.6px" : "1.5cqw" }} className="mt-[1.8%] max-w-[78%] leading-snug">
+                    {slide.subtitle}
+                  </p>
+                )}
+                <div style={{ color: mut, fontSize: compact ? "3.5px" : "0.9cqw" }} className="mt-[3%] font-mono uppercase tracking-[0.2em]">
+                  {deck.author} · {deck.category}
+                </div>
               </div>
             </div>
           );
@@ -113,26 +123,37 @@ function SlidePreview({
         if (cv === "split-block") {
           return (
             <>
-              <div style={{ background: acc }} className="absolute inset-y-0 right-0 flex w-[38%] items-center justify-center">
-                <span style={{ fontFamily: theme.headingFont, fontSize: compact ? "16px" : "10cqw", color: "rgba(255,255,255,0.28)" }} className="font-bold tracking-tighter">
-                  2027
-                </span>
+              <div style={{ background: acc }} className="absolute inset-y-0 right-0 flex w-[42%] items-center justify-center overflow-hidden">
+                {photo ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo} alt="" className="h-full w-full object-cover" />
+                    <div className="absolute inset-0" style={{ background: acc, opacity: 0.2 }} />
+                  </>
+                ) : (
+                  <span style={{ fontFamily: theme.headingFont, fontSize: compact ? "16px" : "10cqw", color: "rgba(255,255,255,0.28)" }} className="font-bold tracking-tighter">
+                    01
+                  </span>
+                )}
               </div>
-              <div className="absolute inset-y-[16%] left-[6%] right-[43%] flex flex-col justify-between">
+              <div className="absolute inset-y-[12%] left-[6%] right-[46%] flex flex-col justify-between">
                 <div>
-                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.15cqw" }} className="font-mono font-bold uppercase tracking-[0.2em]">
+                  <div style={{ background: acc }} className="h-[0.45cqw] w-[6cqw]" />
+                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.05cqw" }} className="mt-[4%] font-mono font-bold uppercase tracking-[0.22em]">
                     {slide.kicker || deck.category}
                   </div>
-                  <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.3cqw", lineHeight: 1.05 }} className="mt-[3%] font-bold">
+                </div>
+                <div>
+                  <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.15cqw", lineHeight: 1.04 }} className="font-bold">
                     {slide.title}
                   </h2>
                   {slide.subtitle && (
-                    <p style={{ color: mut, fontSize: compact ? "4.8px" : "1.6cqw" }} className="mt-[3.5%] leading-snug">
+                    <p style={{ color: mut, fontSize: compact ? "4.6px" : "1.5cqw" }} className="mt-[3.5%] leading-snug">
                       {slide.subtitle}
                     </p>
                   )}
                 </div>
-                <div style={{ color: mut, fontSize: compact ? "3.5px" : "1cqw" }} className="font-mono font-semibold">
+                <div style={{ color: mut, borderColor: theme.border, fontSize: compact ? "3.5px" : "0.95cqw" }} className="border-t pt-[3%] font-mono font-semibold">
                   {deck.author} · {deck.category}
                 </div>
               </div>
@@ -142,25 +163,31 @@ function SlidePreview({
         if (cv === "oversized-index") {
           return (
             <>
-              <div style={{ fontFamily: theme.headingFont, color: fg, opacity: 0.07, fontSize: compact ? "26px" : "19cqw" }} className="pointer-events-none absolute -top-[4%] right-[4%] font-bold leading-none">
+              {photo && (
+                <div className="absolute right-[5.5%] top-[10%] h-[42%] w-[38%] overflow-hidden border" style={{ borderColor: theme.border }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo} alt="" className="h-full w-full object-cover" />
+                </div>
+              )}
+              <div style={{ fontFamily: theme.headingFont, color: fg, opacity: 0.065, fontSize: compact ? "24px" : "17cqw" }} className="pointer-events-none absolute -top-[4%] left-[4.5%] font-bold leading-none">
                 01
               </div>
-              <div className="absolute inset-x-[6%] top-[12%] bottom-[12%] flex flex-col justify-between">
-                <div>
-                  <div style={{ background: acc }} className="h-[0.45cqw] w-[9cqw]" />
-                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.15cqw" }} className="mt-[2.5%] font-mono font-bold uppercase tracking-[0.22em]">
+              <div className="absolute inset-x-[6%] top-[11%] bottom-[11%] flex flex-col justify-between">
+                <div className="max-w-[52%]">
+                  <div style={{ background: acc }} className="h-[0.45cqw] w-[8cqw]" />
+                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.1cqw" }} className="mt-[3%] font-mono font-bold uppercase tracking-[0.22em]">
                     {slide.kicker || deck.category}
                   </div>
                 </div>
                 <div>
-                  <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "10px" : "5.4cqw", lineHeight: 1.02 }} className="font-bold tracking-tight">
+                  <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9.5px" : "5cqw", lineHeight: 1.02 }} className="max-w-[92%] font-bold tracking-tight">
                     {slide.title}
                   </h2>
-                  <div style={{ borderColor: theme.border }} className="mt-[3.5%] flex items-end justify-between border-t pt-[2.5%]">
-                    <p style={{ color: mut, fontSize: compact ? "4.8px" : "1.65cqw" }} className="max-w-[66%] leading-snug">
+                  <div style={{ borderColor: theme.border }} className="mt-[3%] flex items-end justify-between border-t pt-[2.2%]">
+                    <p style={{ color: mut, fontSize: compact ? "4.6px" : "1.55cqw" }} className="max-w-[66%] leading-snug">
                       {slide.subtitle}
                     </p>
-                    <span style={{ color: fg, fontSize: compact ? "3.5px" : "1cqw" }} className="font-mono font-bold uppercase shrink-0">
+                    <span style={{ color: fg, fontSize: compact ? "3.5px" : "0.95cqw" }} className="font-mono font-bold uppercase shrink-0">
                       {deck.author}
                     </span>
                   </div>
@@ -172,19 +199,38 @@ function SlidePreview({
         if (cv === "bold-poster") {
           return (
             <>
-              <div style={{ background: acc }} className="absolute inset-x-0 top-0 h-[3%]" />
-              <div className="absolute inset-x-[6%] top-[14%] bottom-[11%] flex flex-col justify-between">
-                <div style={{ color: acc, fontSize: compact ? "4px" : "1.2cqw" }} className="font-mono font-bold uppercase tracking-[0.24em]">
-                  {slide.kicker || deck.category}
+              {photo && (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: theme.dark
+                        ? `linear-gradient(180deg, rgba(10,10,12,0.52) 0%, rgba(10,10,12,0.86) 100%)`
+                        : `linear-gradient(180deg, rgba(245,242,235,0.62) 0%, rgba(245,242,235,0.95) 100%)`
+                    }}
+                  />
+                </>
+              )}
+              <div style={{ background: acc }} className="absolute inset-x-0 top-0 h-[2.4%]" />
+              <div className="absolute inset-x-[6%] top-[12%] bottom-[10%] flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.15cqw" }} className="font-mono font-bold uppercase tracking-[0.26em]">
+                    {slide.kicker || deck.category}
+                  </div>
+                  <div style={{ color: theme.dark ? "#e8e6e1" : fg, fontSize: compact ? "3.5px" : "0.95cqw" }} className="font-mono uppercase tracking-[0.18em]">
+                    {deck.category}
+                  </div>
                 </div>
-                <h2 style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "10px" : "5.5cqw", lineHeight: 0.96 }} className="font-extrabold uppercase tracking-tight">
+                <h2 style={{ fontFamily: theme.headingFont, color: theme.dark ? "#ffffff" : fg, fontSize: compact ? "10px" : "5.4cqw", lineHeight: 0.96 }} className="font-extrabold uppercase tracking-tight">
                   {slide.title}
                 </h2>
-                <div style={{ borderTopColor: acc }} className="flex items-center justify-between border-t-2 pt-[2.5%]">
-                  <p style={{ color: mut, fontSize: compact ? "4.8px" : "1.65cqw" }} className="max-w-[70%] truncate">
+                <div style={{ borderTopColor: acc }} className="flex items-center justify-between border-t-2 pt-[2.2%]">
+                  <p style={{ color: theme.dark ? "rgba(255,255,255,0.84)" : mut, fontSize: compact ? "4.6px" : "1.55cqw" }} className="max-w-[70%] truncate">
                     {slide.subtitle}
                   </p>
-                  <span style={{ color: acc, fontSize: compact ? "3.5px" : "1.05cqw" }} className="font-mono font-bold uppercase shrink-0">
+                  <span style={{ color: acc, fontSize: compact ? "3.5px" : "1cqw" }} className="font-mono font-bold uppercase shrink-0">
                     {deck.author}
                   </span>
                 </div>
@@ -194,27 +240,34 @@ function SlidePreview({
         }
         return (
           <>
-            <div style={{ background: acc }} className="absolute inset-y-0 left-0 w-[2.1%]" />
-            <div className="absolute inset-x-[8%] top-[21%] bottom-[12%] flex flex-col justify-between">
+            <div style={{ background: acc }} className="absolute inset-y-0 left-0 w-[1.8%]" />
+            {photo && (
+              <div className="absolute inset-y-0 right-0 w-[34%] overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo} alt="" className="h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-black/15" />
+              </div>
+            )}
+            <div className={`absolute inset-y-[16%] left-[7%] flex flex-col justify-between ${photo ? "right-[38%]" : "right-[8%]"}`}>
               <div>
-                <div style={{ color: acc, fontSize: `${1.3 * s}cqw` }} className="font-mono font-bold uppercase tracking-[0.18em]">
+                <div style={{ color: acc, fontSize: `${1.15 * s}cqw` }} className="font-mono font-bold uppercase tracking-[0.2em]">
                   {slide.kicker || deck.category}
                 </div>
                 <h2
-                  style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.8cqw", lineHeight: 1.06 }}
-                  className="mt-[2.5%] font-bold tracking-tight"
+                  style={{ fontFamily: theme.headingFont, color: fg, fontSize: compact ? "9px" : "4.25cqw", lineHeight: 1.05 }}
+                  className="mt-[3%] font-bold tracking-tight"
                 >
                   {slide.title}
                 </h2>
                 {slide.subtitle && (
-                  <p style={{ color: mut, fontSize: compact ? "5.5px" : "1.9cqw" }} className="mt-[2.5%] max-w-[78%] leading-snug">
+                  <p style={{ color: mut, fontSize: compact ? "4.8px" : "1.55cqw" }} className="mt-[3%] max-w-[92%] leading-snug">
                     {slide.subtitle}
                   </p>
                 )}
               </div>
-              <div style={{ borderColor: theme.border, color: mut, fontSize: compact ? "4px" : "1.05cqw" }} className="flex justify-between border-t pt-[2%] font-mono">
-                <span>{deck.author} · {deck.category}</span>
-                <span>{deck.name}</span>
+              <div style={{ borderColor: theme.border, color: mut, fontSize: compact ? "3.5px" : "0.95cqw" }} className="flex justify-between border-t pt-[2.5%] font-mono">
+                <span>{deck.author}</span>
+                <span>{deck.category}</span>
               </div>
             </div>
           </>
@@ -430,13 +483,27 @@ function SlidePreview({
                 </li>
               ))}
             </ul>
-            <div style={{ background: theme.surface, borderColor: theme.border, borderTopColor: acc }} className="border border-t-4 p-[8%]">
-              <div style={{ color: acc, fontSize: compact ? "4px" : "1.05cqw" }} className="font-mono font-bold uppercase tracking-[0.14em]">
-                KEY FOCUS
-              </div>
-              <p style={{ color: mut, fontSize: compact ? "4px" : "1.35cqw" }} className="mt-[8%] leading-relaxed">
-                {slide.notes || slide.subtitle || deck.name}
-              </p>
+            <div style={{ background: theme.surface, borderColor: theme.border, borderTopColor: acc }} className="relative overflow-hidden border border-t-4 p-[8%]">
+              {photo ? (
+                <div className="flex h-full flex-col gap-[6%]">
+                  <div className="aspect-[16/10] w-full overflow-hidden border" style={{ borderColor: theme.border }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo} alt="" className="h-full w-full object-cover" />
+                  </div>
+                  <p style={{ color: mut, fontSize: compact ? "3.8px" : "1.15cqw" }} className="leading-snug">
+                    {slide.notes || slide.subtitle || deck.name}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div style={{ color: acc, fontSize: compact ? "4px" : "1.05cqw" }} className="font-mono font-bold uppercase tracking-[0.14em]">
+                    KEY FOCUS
+                  </div>
+                  <p style={{ color: mut, fontSize: compact ? "4px" : "1.35cqw" }} className="mt-[8%] leading-relaxed">
+                    {slide.notes || slide.subtitle || deck.name}
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -456,8 +523,11 @@ function SlidePreview({
   );
 }
 
-export function SlidesStudioClient() {
-  const [deck, setDeck] = useState<SlideDeck>(() => structuredClone(PRESENTATION_DECKS_50[0]));
+export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string } = {}) {
+  const [deck, setDeck] = useState<SlideDeck>(() => {
+    const found = initialDeckId ? PRESENTATION_DECKS_50.find(d => d.id === initialDeckId) : undefined;
+    return structuredClone(found ?? PRESENTATION_DECKS_50[0]);
+  });
   const [savedDecks, setSavedDecks] = useState<SlideDeck[]>([]);
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -465,7 +535,16 @@ export function SlidesStudioClient() {
   const [libraryCat, setLibraryCat] = useState("All");
   const [presentMode, setPresentMode] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [status, setStatus] = useState("Ready — edit any slide, switch themes, or export as real PowerPoint (.pptx).");
+  const [status, setStatus] = useState("Ready — edit any slide, swap photos, switch themes, or export as PowerPoint (.pptx).");
+
+  useEffect(() => {
+    if (!initialDeckId) return;
+    const found = PRESENTATION_DECKS_50.find(d => d.id === initialDeckId);
+    if (found) {
+      setDeck(structuredClone(found));
+      setActiveSlideIdx(0);
+    }
+  }, [initialDeckId]);
 
   useEffect(() => {
     try {
@@ -809,6 +888,32 @@ export function SlidesStudioClient() {
               <option value="centered-editorial">Centered Gallery Frame</option>
               <option value="bold-poster">Bold Display Poster</option>
               <option value="left-rail">Executive Left Accent Rail</option>
+            </select>
+          </label>
+
+          {/* Real Editorial Photo Swapper */}
+          <label className="block space-y-1 text-[10px] text-[#98a3b3]">
+            Cover / Editorial Photo
+            <select
+              value={activeSlide.photoSrc || deck.coverPhotoSrc || ""}
+              onChange={e => {
+                const src = e.target.value || undefined;
+                if (activeSlide.layout === "title") {
+                  setDeck(curr => ({
+                    ...curr,
+                    coverPhotoSrc: src,
+                    slides: curr.slides.map((s, idx) => (idx === activeSlideIdx ? { ...s, photoSrc: src } : s))
+                  }));
+                } else {
+                  updateSlide({ photoSrc: src });
+                }
+              }}
+              className="h-8 w-full rounded border border-[#2a2a2e] bg-[#0b0b0c] px-2 text-[11px] text-white"
+            >
+              <option value="">No photo (pure typography)</option>
+              {STUDIO_TEMPLATE_PHOTOS.slice(0, 60).map(ph => (
+                <option key={ph.id} value={ph.src}>{ph.name} ({ph.category})</option>
+              ))}
             </select>
           </label>
 
