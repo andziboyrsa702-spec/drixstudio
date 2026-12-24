@@ -6,9 +6,9 @@ import {
   AlignCenter,
   AlignVerticalJustifyCenter,
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Copy,
-  Download,
   Eye,
   EyeOff,
   FileUp,
@@ -76,7 +76,8 @@ import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { SlidesStudioClient } from "@/components/slides-studio-client";
 import { VideoSequencesStudio } from "@/components/video-sequences-studio";
-import { EngineCapabilitiesBar } from "@/components/engine-capabilities-bar";
+import { StudioExportMenu } from "@/components/studio-export-menu";
+import { StudioViewMenu } from "@/components/studio-view-menu";
 import {
   convertDocumentToLiveTemplate,
   convertLiveTemplateToDocument,
@@ -418,6 +419,7 @@ export function GraphicsTemplateDesigner({
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [canvasZoom, setCanvasZoom] = useState(100);
+  const [inspectorTab, setInspectorTab] = useState<"design" | "type" | "motion" | "fx">("design");
   const [previewActive, setPreviewActive] = useState(true);
   const [animNonce, setAnimNonce] = useState(() => Date.now());
   const [autoSyncLive, setAutoSyncLive] = useState(false);
@@ -1274,80 +1276,66 @@ export function GraphicsTemplateDesigner({
   }
 
   return (
-    <div className="w-full space-y-2.5">
-      {/* Unified DRIX Design Workspace Mode Switcher (Everything lives under Design!) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-1.5">
-        <div className="flex flex-wrap items-center gap-1">
+    <div className="w-full space-y-2">
+      {/* ── A. UNIFIED SINGLE 44px APPLICATION BAR (Replaces 4 stacked bars!) ── */}
+      <header className="flex h-11 flex-wrap items-center justify-between gap-2 rounded-lg border border-[#232327] bg-[#111113] px-2.5">
+        {/* Left: Back · Workflow Switcher · Inline Document Title */}
+        <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/templates"
-            className="mr-1 inline-flex items-center gap-1.5 rounded-md border border-[#2a2a30] bg-[#16161a] px-3 py-1.5 text-[11.5px] font-medium text-[#d4d4d8] hover:border-[#52525b] hover:text-white"
+            title="Back to Design Home"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white"
           >
-            ← Design Home
+            <ArrowLeft className="h-4 w-4" />
           </Link>
-          {(
-            [
-              ["graphics", "Posters & Graphics (316)"],
-              ["slides", "Presentations · .PPTX (50)"],
-              ["videos", "Video Intros & Outros (30)"]
-            ] as const
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setDesignMode(mode)}
-              className={`rounded-md px-3.5 py-1.5 text-[12px] font-semibold transition cursor-pointer ${
-                designMode === mode
-                  ? "bg-[#c91522] text-white"
-                  : "text-[#9ca3af] hover:bg-[#1a1a1e] hover:text-white"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <span className="hidden pr-2 font-mono text-[10px] text-[#737373] sm:inline">
-          Design Suite · Posters · Slides · 10–20s Video Audio
-        </span>
-      </div>
 
-      {designMode === "slides" ? (
-        <SlidesStudioClient initialDeckId={initialDeckId} />
-      ) : designMode === "videos" ? (
-        <VideoSequencesStudio initialVideoId={initialVideoId} />
-      ) : (
-      <>
-      {/* Studio Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3.5 py-2.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
-              <span className="h-2 w-2 rounded-full bg-[#ed1c2b]" />
-              DRIX Design Studio
-            </div>
-            <p className="mt-0.5 text-[11px] text-[#8b95a5]">
-              Templates, video intros &amp; outros, presentations, 1,500+ vector elements &amp; live export
-            </p>
+          <div className="h-4 w-px bg-[#232327]" />
+
+          <div className="flex items-center rounded-md bg-[#0b0b0d] p-0.5">
+            {(
+              [
+                ["graphics", "Graphics"],
+                ["slides", "Slides"],
+                ["videos", "Video"]
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setDesignMode(mode)}
+                className={`h-6 rounded px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                  designMode === mode
+                    ? "bg-[#26262c] text-white shadow-sm"
+                    : "text-[#8a8a93] hover:text-[#e4e4e7]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center gap-1 border-l border-[#26262a] pl-3">
-            <button
-              type="button"
-              onClick={() => {
-                const expanding = leftOpen || rightOpen;
-                setLeftOpen(!expanding);
-                setRightOpen(!expanding);
-              }}
-              title={leftOpen || rightOpen ? "Expand canvas to full width" : "Restore side panels"}
-              className="inline-flex h-8 items-center gap-1.5 rounded border border-[#2d2d2d] bg-[#161616] px-2.5 text-[11px] font-medium text-[#e5e5e5] hover:border-[#525252] hover:text-white cursor-pointer"
-            >
-              {leftOpen || rightOpen ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
-              <span>{leftOpen || rightOpen ? "Focus Canvas" : "Show Panels"}</span>
-            </button>
+
+          {designMode === "graphics" && (
+            <>
+              <div className="hidden h-4 w-px bg-[#232327] sm:block" />
+              <input
+                value={design.name}
+                onChange={e => update({ name: e.target.value })}
+                aria-label="Document name"
+                className="hidden h-7 w-40 truncate rounded border border-transparent bg-transparent px-1.5 text-[12px] font-medium text-[#f2f2f3] transition hover:border-[#2a2a30] focus:border-[#404048] focus:bg-[#0b0b0d] focus:outline-none sm:block lg:w-52"
+              />
+            </>
+          )}
+        </div>
+
+        {/* Center: Undo · Redo · Aspect Ratio Selector */}
+        {designMode === "graphics" && (
+          <div className="hidden items-center gap-1.5 md:flex">
             <button
               type="button"
               onClick={undo}
               disabled={!historyPast.length}
               title="Undo (Ctrl+Z)"
-              className="flex h-8 w-8 items-center justify-center rounded border border-[#2f3644] bg-[#1a1f28] text-[#c8d0dc] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
@@ -1356,131 +1344,134 @@ export function GraphicsTemplateDesigner({
               onClick={redo}
               disabled={!historyFuture.length}
               title="Redo (Ctrl+Shift+Z)"
-              className="flex h-8 w-8 items-center justify-center rounded border border-[#2f3644] bg-[#1a1f28] text-[#c8d0dc] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
+            <div className="mx-1 h-4 w-px bg-[#232327]" />
+            <select
+              aria-label="Canvas aspect ratio"
+              value={design.aspectRatio ?? "16:9"}
+              onChange={e => update({ aspectRatio: e.target.value as LiveGraphicAspectRatio })}
+              className="h-7 rounded border border-[#26262b] bg-[#18181c] px-2 font-mono text-[10.5px] font-medium text-[#e4e4e7] focus:border-[#52525b] focus:outline-none cursor-pointer"
+            >
+              <option value="16:9">16:9 · 1920×1080</option>
+              <option value="9:16">9:16 · 1080×1920</option>
+              <option value="4:5">4:5 · 1080×1350</option>
+              <option value="1:1">1:1 · 1080×1080</option>
+            </select>
           </div>
-        </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#232935]">
-            <FileUp className="h-3.5 w-3.5" /> Import
-            <input
-              type="file"
-              accept=".drixdoc.json,.drixgraphic.json,.json,application/json"
-              className="hidden"
-              onChange={event => {
-                void importTemplatePackage(event.target.files?.[0]);
-                event.currentTarget.value = "";
-              }}
+        {/* Right: Import · Save · Export Popover · Push Live */}
+        {designMode === "graphics" && (
+          <div className="flex items-center gap-1.5">
+            <label
+              title="Import .drixdoc.json or .drixgraphic.json"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-2 text-[11.5px] text-[#a1a1aa] transition hover:bg-[#212126] hover:text-white"
+            >
+              <FileUp className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">Import</span>
+              <input
+                type="file"
+                accept=".drixdoc.json,.drixgraphic.json,.json,application/json"
+                className="hidden"
+                onChange={event => {
+                  void importTemplatePackage(event.target.files?.[0]);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={saveDesign}
+              title="Save template to library"
+              className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11.5px] text-[#d4d4d8] transition hover:bg-[#212126] hover:text-white cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Save</span>
+            </button>
+            <StudioExportMenu
+              v2Document={v2Doc}
+              activeBackend={activeBackend}
+              fx={gpuFx}
+              dimensionsLabel={`${stageDims.width}×${stageDims.height}`}
+              recordingVideo={recordingVideo}
+              recordSecondsLeft={recordSecondsLeft}
+              onExportRaster={exportRaster}
+              onExportVideo={() => void exportMotionVideo()}
+              onExportLegacy={exportTemplatePackage}
+              onStatus={setStatus}
             />
-          </label>
-          <button
-            type="button"
-            onClick={saveDesign}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-3 text-[11.5px] font-medium text-white hover:bg-[#252c38] cursor-pointer"
-          >
-            <Save className="h-3.5 w-3.5" /> Save
-          </button>
-          <button
-            type="button"
-            disabled={recordingVideo}
-            onClick={() => void exportMotionVideo()}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#525252] bg-[#1d1d20] px-3 text-[11.5px] font-semibold text-white hover:border-[#ed1c2b] hover:bg-[#2a1417] disabled:opacity-60 cursor-pointer"
-          >
-            <Video className="h-3.5 w-3.5 text-[#ed1c2b]" />
-            <span>{recordingVideo ? `Recording ${recordSecondsLeft}s…` : "Export Video"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => exportRaster("png")}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-3 text-[11.5px] font-medium text-white hover:bg-[#252c38] cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" /> PNG
-          </button>
-          <button
-            type="button"
-            onClick={() => exportRaster("jpeg")}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#252c38] hover:text-white cursor-pointer"
-          >
-            JPG
-          </button>
-          <button
-            type="button"
-            onClick={exportTemplatePackage}
-            className="inline-flex h-8 items-center gap-1.5 rounded border border-[#323a49] bg-[#1a1f28] px-2.5 text-[11.5px] text-[#cfd7e3] hover:bg-[#252c38] cursor-pointer"
-          >
-            .drixgraphic
-          </button>
-          <button
-            type="button"
-            onClick={() => pushLiveUpdate(design, true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#c91522] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#ed1c2b] cursor-pointer"
-          >
-            <Radio className="h-3.5 w-3.5" /> Push to Live Studio
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => pushLiveUpdate(design, true)}
+              className="inline-flex h-7 items-center gap-1.5 rounded bg-[#c91522] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#ed1c2b] cursor-pointer"
+            >
+              <Radio className="h-3 w-3" />
+              <span>Push Live</span>
+            </button>
+          </div>
+        )}
+      </header>
 
+      {designMode === "slides" ? (
+        <SlidesStudioClient initialDeckId={initialDeckId} />
+      ) : designMode === "videos" ? (
+        <VideoSequencesStudio initialVideoId={initialVideoId} />
+      ) : (
+      <>
       {importError && (
-        <div role="alert" className="rounded-md border border-[#6e2a30] bg-[#2a1215] px-3 py-2 text-[11.5px] text-[#ff9aa2]">
+        <div role="alert" className="rounded-md border border-[#5c2329] bg-[#211012] px-3 py-1.5 text-[11.5px] text-[#fca5a5]">
           {importError}
         </div>
       )}
 
-      <EngineCapabilitiesBar
-        v2Document={v2Doc}
-        renderEngine={renderEngine}
-        onRenderEngineChange={setRenderEngine}
-        activeBackend={activeBackend}
-        fx={gpuFx}
-        onFxChange={setGpuFx}
-        onSelectAspectRatio={ratio => setDesign(prev => ({ ...prev, aspectRatio: ratio }))}
-        onStatus={setStatus}
-      />
-
-      {/* Main 3-Zone DRIX STUDIO Graphics Workspace (Collapsible for Maximum Space) */}
+      {/* ── B / C / D. MAIN 3-ZONE PROFESSIONAL CREATIVE WORKSPACE ── */}
       <div
-        className={`grid items-start gap-2.5 ${
+        className={`grid items-stretch gap-2 ${
           leftOpen && rightOpen
-            ? "xl:grid-cols-[248px_minmax(0,1fr)_260px] 2xl:grid-cols-[276px_minmax(0,1fr)_288px]"
+            ? "xl:grid-cols-[296px_minmax(0,1fr)_272px]"
             : leftOpen && !rightOpen
-              ? "xl:grid-cols-[248px_minmax(0,1fr)] 2xl:grid-cols-[276px_minmax(0,1fr)]"
+              ? "xl:grid-cols-[296px_minmax(0,1fr)]"
               : !leftOpen && rightOpen
-                ? "xl:grid-cols-[minmax(0,1fr)_260px] 2xl:grid-cols-[minmax(0,1fr)_288px]"
+                ? "xl:grid-cols-[minmax(0,1fr)_272px]"
                 : "xl:grid-cols-[minmax(0,1fr)]"
         }`}
       >
-        {/* Left: Tool Rail + Drawer */}
+        {/* B. Left Resource Rail + Collapsible Panel */}
         {leftOpen && (
-        <aside className="flex min-h-[700px] overflow-hidden rounded-lg border border-[#1d1d1d] bg-[#0e0e0e]">
-          {/* Vertical Icon Rail */}
-          <div className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-[#242932] bg-[#101217] py-2.5">
+        <aside className="flex h-[calc(100vh-118px)] min-h-[620px] overflow-hidden rounded-lg border border-[#232327] bg-[#141416]">
+          {/* Slim 48px Icon Rail with subtle left active bar */}
+          <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-[#232327] bg-[#101012] py-2">
             {(
               [
                 ["templates", "Templates", LayoutGrid],
-                ["videos", "Videos", Video],
+                ["videos", "Video", Video],
                 ["photos", "Photos", ImageIcon],
                 ["elements", "Elements", Shapes],
                 ["layers", "Layers", Layers3],
                 ["brand", "Brand", Palette]
               ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setToolTab(id)}
-                className={`flex w-12 flex-col items-center gap-1 rounded-md py-2 text-[9.5px] font-medium cursor-pointer ${
-                  toolTab === id
-                    ? "bg-[#242934] text-white"
-                    : "text-[#7f8897] hover:bg-[#1a1e26] hover:text-[#d0d7e2]"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{label}</span>
-              </button>
-            ))}
+            ).map(([id, label, Icon]) => {
+              const isActive = toolTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setToolTab(id)}
+                  title={label}
+                  className={`relative flex h-10 w-10 items-center justify-center rounded transition cursor-pointer ${
+                    isActive
+                      ? "bg-[#1f1f24] text-white"
+                      : "text-[#71717a] hover:bg-[#19191d] hover:text-[#d4d4d8]"
+                  }`}
+                >
+                  {isActive && <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r bg-[#c91522]" />}
+                  <Icon className="h-[17px] w-[17px]" />
+                </button>
+              );
+            })}
           </div>
 
           {/* Drawer Content */}
@@ -2131,213 +2122,45 @@ export function GraphicsTemplateDesigner({
         </aside>
         )}
 
-        {/* Center: Live Interactive 60fps Broadcast Stage */}
-        <section className="flex min-w-0 flex-col space-y-2.5">
-          {/* Stage Controls Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[10.5px] font-medium text-[#7a7a7a]">Backdrop:</span>
-              {(
-                [
-                  ["stage", "Live Cam"],
-                  ["alpha", "Alpha Key"],
-                  ["studio", "Studio"],
-                  ["dark", "Dark"]
-                ] as const
-              ).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setBackdrop(mode)}
-                  className={`rounded px-2 py-1 text-[10.5px] font-medium cursor-pointer ${
-                    backdrop === mode
-                      ? "bg-[#222225] text-white"
-                      : "text-[#8a8a8a] hover:bg-[#18181b] hover:text-white"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-              <div className="mx-1 h-4 w-px bg-[#26262a]" />
-              {(["16:9", "9:16", "4:5", "1:1"] as LiveGraphicAspectRatio[]).map(ratio => (
-                <button
-                  key={ratio}
-                  type="button"
-                  onClick={() => update({ aspectRatio: ratio })}
-                  className={`rounded px-1.5 py-1 font-mono text-[10px] font-semibold cursor-pointer ${
-                    (design.aspectRatio ?? "16:9") === ratio
-                      ? "bg-[#c91522] text-white"
-                      : "text-[#8a8a8a] hover:bg-[#18181b] hover:text-white"
-                  }`}
-                >
-                  {ratio}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setSafeGuides(v => !v)}
-                className={`ml-1 rounded border px-2 py-1 font-mono text-[10px] cursor-pointer ${
-                  safeGuides
-                    ? "border-[#525252] bg-[#202022] text-white"
-                    : "border-[#242428] text-[#8a8a8a] hover:text-white"
-                }`}
-              >
-                Safe Guides
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRulers(v => !v)}
-                className={`rounded border px-2 py-1 font-mono text-[10px] cursor-pointer ${
-                  showRulers
-                    ? "border-[#525252] bg-[#202022] text-white"
-                    : "border-[#242428] text-[#8a8a8a] hover:text-white"
-                }`}
-              >
-                Rulers
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSwissGrid(v => !v)}
-                className={`rounded border px-2 py-1 font-mono text-[10px] cursor-pointer ${
-                  showSwissGrid
-                    ? "border-[#525252] bg-[#202022] text-white"
-                    : "border-[#242428] text-[#8a8a8a] hover:text-white"
-                }`}
-              >
-                12-Col
-              </button>
-              <div className="mx-1 h-4 w-px bg-[#26262a]" />
-              <button
-                type="button"
-                onClick={() => setLeftOpen(v => !v)}
-                title={leftOpen ? "Hide left panel for more space" : "Show left panel"}
-                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
-              >
-                {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const expanding = leftOpen || rightOpen;
-                  setLeftOpen(!expanding);
-                  setRightOpen(!expanding);
-                }}
-                title={leftOpen || rightOpen ? "Focus canvas (full width)" : "Restore side panels"}
-                className="inline-flex h-6 items-center gap-1 rounded border border-[#242428] bg-[#070708] px-1.5 font-mono text-[10px] text-[#a3a3a3] hover:text-white cursor-pointer"
-              >
-                {leftOpen || rightOpen ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
-                <span>{leftOpen || rightOpen ? "Focus" : "Panels"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRightOpen(v => !v)}
-                title={rightOpen ? "Hide inspector for more space" : "Show inspector"}
-                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
-              >
-                {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-              </button>
-              <div className="mx-1 h-4 w-px bg-[#26262a]" />
-              <button
-                type="button"
-                onClick={() => setCanvasZoom(z => Math.max(50, z - 15))}
-                title="Zoom out"
-                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
-              >
-                <ZoomOut className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setCanvasZoom(100)}
-                className="min-w-[38px] font-mono text-[10px] text-[#d4d4d4] hover:text-white cursor-pointer"
-                title="Reset zoom to 100%"
-              >
-                {canvasZoom}%
-              </button>
-              <button
-                type="button"
-                onClick={() => setCanvasZoom(z => Math.min(180, z + 15))}
-                title="Zoom in"
-                className="inline-flex h-6 w-6 items-center justify-center rounded border border-[#242428] bg-[#070708] text-[#a3a3a3] hover:text-white cursor-pointer"
-              >
-                <ZoomIn className="h-3 w-3" />
-              </button>
+        {/* C. Maximum-Space Neutral Central Creative Canvas */}
+        <section className="relative flex h-[calc(100vh-118px)] min-h-[620px] min-w-0 flex-col overflow-hidden rounded-lg border border-[#232327] bg-[#1a1a1d]">
+          {showRulers && (
+            <div className="flex h-4 shrink-0 items-end border-b border-[#27272c] bg-[#131316] pl-4 font-mono text-[8px] text-[#71717a] select-none">
+              <div className="relative h-full flex-1 overflow-hidden">
+                {[0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800].map(px => (
+                  <div
+                    key={`rx-${px}`}
+                    className="absolute bottom-0 h-full border-l border-[#303036] pl-0.5 pt-0.5 leading-none"
+                    style={{ left: `${(px / stageDims.width) * 100}%` }}
+                  >
+                    {px}
+                  </div>
+                ))}
+              </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewActive(true);
-                  setAnimNonce(Date.now());
-                }}
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#323a49] bg-[#1b2029] px-2.5 text-[11px] font-medium text-white hover:bg-[#262d39] cursor-pointer"
-              >
-                <Play className="h-3 w-3" /> Animate In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewActive(false);
-                  setAnimNonce(Date.now());
-                }}
-                className="inline-flex h-7 items-center gap-1 rounded border border-[#323a49] bg-[#1b2029] px-2.5 text-[11px] font-medium text-[#cfd7e3] hover:bg-[#262d39] cursor-pointer"
-              >
-                <Pause className="h-3 w-3" /> Animate Out
-              </button>
-              <label className="inline-flex items-center gap-1.5 rounded border border-[#323a49] bg-[#171c24] px-2.5 py-1 text-[10.5px] text-[#cfd7e3] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoSyncLive}
-                  onChange={e => {
-                    setAutoSyncLive(e.target.checked);
-                    if (e.target.checked) pushLiveUpdate(design, false);
-                  }}
-                  className="accent-[#ed1c2b]"
-                />
-                <span>Live Auto-Sync</span>
-              </label>
-            </div>
-          </div>
-
-          {/* Adaptive Aspect-Ratio Live Interactive Canvas Container with Adobe Pasteboard & Rulers */}
-          <div className="overflow-hidden rounded-lg border border-[#1d1d1d] bg-[#121214]">
+          )}
+          <div className="flex min-h-0 flex-1">
             {showRulers && (
-              <div className="flex h-4 items-end border-b border-[#242426] bg-[#1a1a1c] pl-4 font-mono text-[8px] text-[#6e6e6e] select-none">
-                <div className="relative flex-1 h-full overflow-hidden">
-                  {[0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800].map(px => (
-                    <div
-                      key={`rx-${px}`}
-                      className="absolute bottom-0 h-full border-l border-[#38383c] pl-0.5 leading-none pt-0.5"
-                      style={{ left: `${(px / stageDims.width) * 100}%` }}
-                    >
-                      {px}
-                    </div>
-                  ))}
-                </div>
+              <div className="relative w-4 shrink-0 border-r border-[#27272c] bg-[#131316] font-mono text-[7px] text-[#71717a] select-none">
+                {[0, 200, 400, 600, 800, 1000].map(px => (
+                  <div
+                    key={`ry-${px}`}
+                    className="absolute left-0 w-full border-t border-[#303036] pt-0.5"
+                    style={{ top: `${Math.min(96, (px / stageDims.height) * 100)}%` }}
+                  >
+                    <span className="[writing-mode:vertical-rl]">{px}</span>
+                  </div>
+                ))}
               </div>
             )}
-            <div className="flex">
-              {showRulers && (
-                <div className="relative w-4 shrink-0 border-r border-[#242426] bg-[#1a1a1c] font-mono text-[7px] text-[#6e6e6e] select-none">
-                  {[0, 200, 400, 600, 800, 1000].map(px => (
-                    <div
-                      key={`ry-${px}`}
-                      className="absolute left-0 w-full border-t border-[#38383c] pt-0.5"
-                      style={{ top: `${Math.min(96, (px / stageDims.height) * 100)}%` }}
-                    >
-                      <span className="[writing-mode:vertical-rl]">{px}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div
-                onWheel={e => {
-                  if (!e.ctrlKey && !e.metaKey) return;
-                  e.preventDefault();
-                  setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
-                }}
-                className="flex min-h-[600px] flex-1 overflow-auto bg-[radial-gradient(#1f1f22_1px,transparent_1px)] [background-size:20px_20px] p-10 sm:p-14"
-              >
+            <div
+              onWheel={e => {
+                if (!e.ctrlKey && !e.metaKey) return;
+                e.preventDefault();
+                setCanvasZoom(z => Math.max(50, Math.min(180, z + (e.deltaY < 0 ? 10 : -10))));
+              }}
+              className="flex flex-1 overflow-auto bg-[#1a1a1d] p-8 pb-16 sm:p-12 sm:pb-16"
+            >
                 <div
                   ref={stageRef}
                   onPointerDown={() => {
@@ -2738,20 +2561,11 @@ export function GraphicsTemplateDesigner({
             })}
                 </div>
               </div>
-            </div>
-          </div>
-
-          {/* Live Telemetry & Quick Controls Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] px-3 py-2 text-[11px] text-[#8a8a8a]">
-            <span className="truncate">{status}</span>
-            <span className="font-mono text-[10px] text-[#757f8f]">
-              {stageDims.width} × {stageDims.height} ({design.aspectRatio ?? "16:9"}) · 60fps Engine · {layers.length} custom layer{layers.length === 1 ? "" : "s"}
-            </span>
           </div>
 
           {/* Live Operator Dock (Countdown Timer or Sports Scorebug controls when applicable) */}
           {design.variant === "countdown" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3a282c] bg-[#1a1416] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#232327] bg-[#131316] px-4 py-2.5 pb-12">
               <div>
                 <div className="text-[12px] font-semibold text-white">Live Countdown Operator</div>
                 <div className="text-[10.5px] text-[#9aa4b4]">
@@ -2781,7 +2595,7 @@ export function GraphicsTemplateDesigner({
           )}
 
           {(design.variant === "scoreboard" || design.archetype === "sports-versus" || design.archetype === "podcast-dual-frame") && (
-            <div className="grid gap-3 rounded-lg border border-[#2a3444] bg-[#141922] p-3.5 sm:grid-cols-3">
+            <div className="grid gap-3 border-t border-[#232327] bg-[#131316] p-3 pb-12 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d98a9]">Home Team</div>
                 <input
@@ -2852,12 +2666,224 @@ export function GraphicsTemplateDesigner({
               </div>
             </div>
           )}
+        {/* Compact Floating Bottom Canvas HUD Pill */}
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#2c2c32] bg-[#111113]/92 px-2 py-1 shadow-[0_12px_36px_rgba(0,0,0,0.65)] backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setLeftOpen(v => !v)}
+            title={leftOpen ? "Hide left panel" : "Show left panel"}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+          >
+            {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const expanding = leftOpen || rightOpen;
+              setLeftOpen(!expanding);
+              setRightOpen(!expanding);
+            }}
+            title={leftOpen || rightOpen ? "Focus canvas" : "Show panels"}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+          >
+            {leftOpen || rightOpen ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRightOpen(v => !v)}
+            title={rightOpen ? "Hide inspector" : "Show inspector"}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+          >
+            {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+          </button>
+
+          <div className="mx-1 h-3.5 w-px bg-[#2c2c32]" />
+
+          <button
+            type="button"
+            onClick={() => setCanvasZoom(z => Math.max(50, z - 15))}
+            title="Zoom out"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+          >
+            <ZoomOut className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCanvasZoom(100)}
+            title="Fit to view (100%)"
+            className="min-w-[40px] rounded px-1 font-mono text-[10px] text-[#e4e4e7] hover:bg-[#222227] cursor-pointer"
+          >
+            {canvasZoom}%
+          </button>
+          <button
+            type="button"
+            onClick={() => setCanvasZoom(z => Math.min(180, z + 15))}
+            title="Zoom in"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+          >
+            <ZoomIn className="h-3 w-3" />
+          </button>
+
+          <div className="mx-1 h-3.5 w-px bg-[#2c2c32]" />
+
+          <StudioViewMenu
+            backdrop={backdrop}
+            onBackdropChange={setBackdrop}
+            showRulers={showRulers}
+            onToggleRulers={() => setShowRulers(v => !v)}
+            safeGuides={safeGuides}
+            onToggleSafeGuides={() => setSafeGuides(v => !v)}
+            showSwissGrid={showSwissGrid}
+            onToggleSwissGrid={() => setShowSwissGrid(v => !v)}
+            autoSyncLive={autoSyncLive}
+            onToggleAutoSyncLive={() => {
+              setAutoSyncLive(v => {
+                const next = !v;
+                if (next) pushLiveUpdate(design, false);
+                return next;
+              });
+            }}
+            renderEngine={renderEngine}
+            onRenderEngineChange={setRenderEngine}
+          />
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !previewActive;
+              setPreviewActive(next);
+              setAnimNonce(Date.now());
+            }}
+            title={previewActive ? "Preview animate out" : "Preview animate in"}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#d4d4d8] hover:bg-[#222227] hover:text-white cursor-pointer"
+          >
+            {previewActive ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+          </button>
+        </div>
+
+        {/* Whisper Status Indicator */}
+        {status && (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[240px] truncate rounded bg-[#111113]/80 px-2 py-0.5 text-[10px] text-[#8a8a93] backdrop-blur-sm 2xl:block">
+            {status}
+          </div>
+        )}
         </section>
 
-        {/* Right: DRIX STUDIO Graphics Inspector */}
+        {/* D. Right Contextual Properties Inspector */}
         {rightOpen && (
-        <aside className="max-h-[calc(100vh-140px)] space-y-4 overflow-y-auto rounded-lg border border-[#1d1d1d] bg-[#0e0e0e] p-4">
-          {selectedLayer ? (
+        <aside className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col overflow-hidden rounded-lg border border-[#232327] bg-[#141416]">
+          <div className="flex-1 space-y-4 overflow-y-auto p-3.5">
+          {selectedTextSlot ? (
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between border-b border-[#232327] pb-2.5">
+                <div>
+                  <div className="text-[12px] font-semibold text-white">{TEXT_SLOT_META[selectedTextSlot].label}</div>
+                  <div className="text-[10px] text-[#71717a]">Template text · drag to move</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTextSlot(null);
+                    setEditingTextSlot(null);
+                  }}
+                  className="rounded px-2 py-1 text-[10px] text-[#a1a1aa] hover:bg-[#222227] hover:text-white cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+              <label className="block space-y-1 text-[10.5px] text-[#a1a1aa]">
+                Content
+                <textarea
+                  rows={2}
+                  value={design[TEXT_SLOT_META[selectedTextSlot].field] ?? ""}
+                  onChange={e => update({ [TEXT_SLOT_META[selectedTextSlot].field]: e.target.value } as Partial<LiveGraphicTemplate>)}
+                  className="w-full resize-none rounded border border-[#26262b] bg-[#0c0c0e] p-2 text-[12px] text-white focus:border-[#52525b] focus:outline-none"
+                />
+              </label>
+              {selectedTextSlot === "title" && (
+                <>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Font
+                    <DrixFontPicker
+                      compact
+                      value={design.fontFamily ?? FONT_FAMILIES[0].value}
+                      onChange={fontStack => update({ fontFamily: fontStack })}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Size Scale · {design.titleScale}%
+                    <input
+                      type="range"
+                      min={60}
+                      max={160}
+                      value={design.titleScale}
+                      onChange={e => update({ titleScale: Number(e.target.value) })}
+                      className="w-full accent-[#c91522]"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Text Effect
+                    <select
+                      value={design.textEffect ?? "none"}
+                      onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
+                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                    >
+                      {DRIX_TEXT_EFFECTS.map(ef => (
+                        <option key={ef.id} value={ef.id}>{ef.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+              <div className="grid grid-cols-2 gap-2 font-mono text-[10px] text-[#a1a1aa]">
+                <label className="space-y-1">
+                  Offset X
+                  <input
+                    type="number"
+                    value={design.textOffsets?.[selectedTextSlot]?.x ?? 0}
+                    onChange={e =>
+                      update({
+                        textOffsets: {
+                          ...(design.textOffsets ?? {}),
+                          [selectedTextSlot]: { x: Number(e.target.value), y: design.textOffsets?.[selectedTextSlot]?.y ?? 0 }
+                        }
+                      })
+                    }
+                    className="h-7 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-white"
+                  />
+                </label>
+                <label className="space-y-1">
+                  Offset Y
+                  <input
+                    type="number"
+                    value={design.textOffsets?.[selectedTextSlot]?.y ?? 0}
+                    onChange={e =>
+                      update({
+                        textOffsets: {
+                          ...(design.textOffsets ?? {}),
+                          [selectedTextSlot]: { x: design.textOffsets?.[selectedTextSlot]?.x ?? 0, y: Number(e.target.value) }
+                        }
+                      })
+                    }
+                    className="h-7 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-white"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  commitChange(curr => {
+                    const nextOff = { ...(curr.textOffsets ?? {}) };
+                    delete nextOff[selectedTextSlot];
+                    return { ...curr, textOffsets: nextOff };
+                  })
+                }
+                className="inline-flex h-8 w-full items-center justify-center rounded border border-[#2a2a30] bg-[#1a1a1f] text-[11px] text-[#d4d4d8] hover:text-white cursor-pointer"
+              >
+                Reset Position
+              </button>
+            </div>
+          ) : selectedLayer ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between border-b border-[#262c37] pb-2.5">
                 <div>
@@ -3090,316 +3116,410 @@ export function GraphicsTemplateDesigner({
             </div>
           ) : (
             <div className="space-y-3.5">
-              <div className="flex items-center justify-between border-b border-[#262c37] pb-2.5">
-                <span className="text-[12px] font-semibold text-white">Essential Graphics</span>
-                <span className="font-mono text-[10px] uppercase text-[#ed1c2b]">{design.variant}</span>
+              {/* Contextual 4-Tab Document Inspector: Design | Type | Motion | FX */}
+              <div className="grid grid-cols-4 rounded-md bg-[#0b0b0d] p-0.5">
+                {(
+                  [
+                    ["design", "Design"],
+                    ["type", "Type"],
+                    ["motion", "Motion"],
+                    ["fx", "FX"]
+                  ] as const
+                ).map(([tab, label]) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setInspectorTab(tab)}
+                    className={`h-7 rounded text-[11px] font-medium transition cursor-pointer ${
+                      inspectorTab === tab
+                        ? "bg-[#24242a] text-white"
+                        : "text-[#7a7a82] hover:text-[#d4d4d8]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
 
-              <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
-                Template Name
-                <input
-                  value={design.name}
-                  onChange={e => update({ name: e.target.value })}
-                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2.5 text-[12px] text-white"
-                />
-              </label>
-
-              <label className="block space-y-1 text-[10.5px] text-[#98a3b3]">
-                Visual Design Engine
-                <select
-                  value={design.archetype ?? "broadcast-desk"}
-                  onChange={e => update({ archetype: e.target.value as LiveGraphicArchetype })}
-                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
-                >
-                  {ARCHETYPE_OPTIONS.map(opt => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-[10px] text-[#98a3b3]">
-                  Layout Format
-                  <select
-                    value={design.variant}
-                    onChange={e => update({ variant: e.target.value as LiveGraphicVariant })}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
-                  >
-                    <option value="lower-third">Lower Third</option>
-                    <option value="full-screen">Full-Screen Slate</option>
-                    <option value="scoreboard">Live Scoreboard</option>
-                    <option value="podcast">Podcast Nameplate</option>
-                    <option value="church">Church / Sermon</option>
-                    <option value="countdown">Countdown Timer</option>
-                  </select>
-                </label>
-                <label className="space-y-1 text-[10px] text-[#98a3b3]">
-                  Visual Style
-                  <select
-                    value={design.stylePreset ?? "broadcast"}
-                    onChange={e => update({ stylePreset: e.target.value as LiveGraphicStylePreset })}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
-                  >
-                    <option value="broadcast">Broadcast Pro</option>
-                    <option value="editorial">Editorial</option>
-                    <option value="glass">Frosted Glass</option>
-                    <option value="minimal">Minimal</option>
-                    <option value="sport">Sport Bold</option>
-                  </select>
-                </label>
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">
-                  Typography (112 DRIX Studio Fonts)
-                </div>
-                <DrixFontPicker
-                  value={design.fontFamily ?? FONT_FAMILIES[0].value}
-                  onChange={fontStack => update({ fontFamily: fontStack })}
-                />
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Headline Text Effect
-                  <select
-                    value={design.textEffect ?? "none"}
-                    onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
-                  >
-                    {DRIX_TEXT_EFFECTS.map(ef => (
-                      <option key={ef.id} value={ef.id}>
-                        {ef.label} — {ef.desc}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              {/* Surface Textures & Background Removal */}
-              <div className="space-y-2 border-t border-[#262c37] pt-3">
-                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8d97a7]">
-                  <Layers3 className="h-3 w-3 text-[#ed1c2b]" />
-                  Surface Texture &amp; Cutout
-                </div>
-                <select
-                  value={design.surfaceTexture ?? "none"}
-                  onChange={e => update({ surfaceTexture: e.target.value as SurfaceTextureKind })}
-                  className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11px] text-white"
-                >
-                  {SURFACE_TEXTURES.map(tex => (
-                    <option key={tex.id} value={tex.id}>
-                      {tex.label} — {tex.desc}
-                    </option>
-                  ))}
-                </select>
-                {design.surfaceTexture && design.surfaceTexture !== "none" && (
-                  <label className="block text-[10px] text-[#98a3b3]">
-                    Texture Intensity · {design.surfaceTextureOpacity ?? 32}%
-                    <input
-                      type="range"
-                      min={5}
-                      max={85}
-                      value={design.surfaceTextureOpacity ?? 32}
-                      onChange={e => update({ surfaceTextureOpacity: Number(e.target.value) })}
-                      className="w-full accent-[#ed1c2b]"
-                    />
-                  </label>
-                )}
-                {(design.featureImageDataUrl || design.logoDataUrl) && (
-                  <div className="flex gap-1.5">
-                    {design.featureImageDataUrl && (
-                      <button
-                        type="button"
-                        disabled={removingBg}
-                        onClick={() => void runPhotoBgRemoval("feature")}
-                        className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#343d4d] bg-[#1a1f28] text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b] hover:text-white disabled:opacity-45 cursor-pointer"
+              {inspectorTab === "design" && (
+                <div className="space-y-3.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                      Format
+                      <select
+                        value={design.variant}
+                        onChange={e => update({ variant: e.target.value as LiveGraphicVariant })}
+                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
                       >
-                        <Scissors className="h-3 w-3" /> Cutout Frame BG
-                      </button>
-                    )}
-                    {design.logoDataUrl && (
-                      <button
-                        type="button"
-                        disabled={removingBg}
-                        onClick={() => void runPhotoBgRemoval("logo")}
-                        className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#343d4d] bg-[#1a1f28] text-[10px] font-medium text-[#dce3ee] hover:border-[#ed1c2b] hover:text-white disabled:opacity-45 cursor-pointer"
+                        <option value="lower-third">Lower Third</option>
+                        <option value="full-screen">Full-Screen</option>
+                        <option value="scoreboard">Scoreboard</option>
+                        <option value="podcast">Podcast</option>
+                        <option value="church">Worship</option>
+                        <option value="countdown">Countdown</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                      Style
+                      <select
+                        value={design.stylePreset ?? "broadcast"}
+                        onChange={e => update({ stylePreset: e.target.value as LiveGraphicStylePreset })}
+                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
                       >
-                        <Scissors className="h-3 w-3" /> Remove Logo BG
-                      </button>
-                    )}
+                        <option value="broadcast">Broadcast</option>
+                        <option value="editorial">Editorial</option>
+                        <option value="glass">Glass</option>
+                        <option value="minimal">Minimal</option>
+                        <option value="sport">Sport</option>
+                      </select>
+                    </label>
                   </div>
-                )}
-              </div>
 
-              {/* Editable Text Content */}
-              <div className="space-y-2 border-t border-[#262c37] pt-3">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">Live Text Fields</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="space-y-1 text-[10px] text-[#98a3b3]">
-                    Live Badge
-                    <input
-                      value={design.badgeText ?? ""}
-                      maxLength={24}
-                      placeholder="LIVE / BREAKING"
-                      onChange={e => update({ badgeText: e.target.value })}
-                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
-                    />
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Layout Engine
+                    <select
+                      value={design.archetype ?? "broadcast-desk"}
+                      onChange={e => update({ archetype: e.target.value as LiveGraphicArchetype })}
+                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                    >
+                      {ARCHETYPE_OPTIONS.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
                   </label>
-                  <label className="space-y-1 text-[10px] text-[#98a3b3]">
-                    Brand Bug
-                    <input
-                      value={design.brandLabel}
-                      maxLength={26}
-                      onChange={e => update({ brandLabel: e.target.value })}
-                      className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
-                    />
-                  </label>
-                </div>
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Eyebrow / Kicker
-                  <input
-                    value={design.eyebrow}
-                    maxLength={64}
-                    onChange={e => update({ eyebrow: e.target.value })}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
-                  />
-                </label>
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Main Title
-                  <input
-                    value={design.title}
-                    maxLength={80}
-                    onChange={e => update({ title: e.target.value })}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[12px] font-medium text-white"
-                  />
-                </label>
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Subtitle / Description
-                  <input
-                    value={design.subtitle}
-                    maxLength={120}
-                    onChange={e => update({ subtitle: e.target.value })}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
-                  />
-                </label>
-              </div>
 
-              {/* Colors */}
-              <div className="space-y-2 border-t border-[#262c37] pt-3">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">Palette</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["accent", "Primary / Home"],
-                      ["accentSecondary", "Secondary / Away"],
-                      ["background", "Surface"],
-                      ["foreground", "Title Text"],
-                      ["muted", "Subtitle"]
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label key={key} className="space-y-1 text-[10px] text-[#98a3b3]">
-                      {label}
+                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Text Content</div>
+                    <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                      Headline
                       <input
-                        type="color"
-                        value={key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key]}
-                        onChange={e => update({ [key]: e.target.value })}
-                        className="h-8 w-full cursor-pointer rounded border border-[#2a2a2a] bg-[#0b0b0c] p-1"
+                        value={design.title}
+                        maxLength={80}
+                        onChange={e => update({ title: e.target.value })}
+                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2.5 text-[12px] font-medium text-white"
                       />
                     </label>
-                  ))}
+                    <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                      Subtitle
+                      <input
+                        value={design.subtitle}
+                        maxLength={120}
+                        onChange={e => update({ subtitle: e.target.value })}
+                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                      />
+                    </label>
+                    <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                      Eyebrow
+                      <input
+                        value={design.eyebrow}
+                        maxLength={64}
+                        onChange={e => update({ eyebrow: e.target.value })}
+                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                        Badge
+                        <input
+                          value={design.badgeText ?? ""}
+                          maxLength={24}
+                          placeholder="LIVE"
+                          onChange={e => update({ badgeText: e.target.value })}
+                          className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                        />
+                      </label>
+                      <label className="space-y-1 text-[10px] text-[#a1a1aa]">
+                        Brand
+                        <input
+                          value={design.brandLabel}
+                          maxLength={26}
+                          onChange={e => update({ brandLabel: e.target.value })}
+                          className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Colors</div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {(
+                        [
+                          ["accent", "Accent"],
+                          ["accentSecondary", "2nd"],
+                          ["background", "BG"],
+                          ["foreground", "Text"],
+                          ["muted", "Muted"]
+                        ] as const
+                      ).map(([key, label]) => (
+                        <label key={key} title={label} className="flex flex-col items-center gap-1 text-[9px] text-[#8a8a93]">
+                          <input
+                            type="color"
+                            value={key === "accentSecondary" ? (design.accentSecondary ?? "#2d8cff") : design[key]}
+                            onChange={e => update({ [key]: e.target.value })}
+                            className="h-7 w-full cursor-pointer rounded border border-[#2a2a30] bg-[#0c0c0e] p-0.5"
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                    <label className="flex items-center justify-between text-[11px] text-[#d4d4d8] cursor-pointer">
+                      <span>Scrolling Ticker</span>
+                      <input
+                        type="checkbox"
+                        checked={design.showTicker}
+                        onChange={e => update({ showTicker: e.target.checked })}
+                        className="accent-[#c91522]"
+                      />
+                    </label>
+                    {design.showTicker && (
+                      <input
+                        value={design.tickerText}
+                        maxLength={240}
+                        placeholder="Breaking ticker updates…"
+                        onChange={e => update({ tickerText: e.target.value })}
+                        className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Motion & Layout Sliders */}
-              <div className="space-y-2 border-t border-[#262c37] pt-3">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7e8898]">Motion &amp; Placement</div>
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Entrance / Exit Transition
-                  <select
-                    value={design.animation}
-                    onChange={e => {
-                      update({ animation: e.target.value as LiveGraphicAnimation });
-                      setPreviewActive(true);
-                      setAnimNonce(Date.now());
-                    }}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
-                  >
-                    <option value="none">Instant Cut</option>
-                    <option value="fade">Broadcast Dissolve</option>
-                    <option value="slide-up">Slide Up</option>
-                    <option value="slide-left">Slide In Left</option>
-                    <option value="zoom">Scale Zoom</option>
-                  </select>
-                </label>
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Duration · {design.animationDurationMs} ms
-                  <input
-                    type="range"
-                    min={150}
-                    max={2500}
-                    step={50}
-                    value={design.animationDurationMs}
-                    onChange={e => update({ animationDurationMs: Number(e.target.value) })}
-                    className="w-full accent-[#ed1c2b]"
+              {inspectorTab === "type" && (
+                <div className="space-y-3.5">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Headline Typography</div>
+                  <DrixFontPicker
+                    value={design.fontFamily ?? FONT_FAMILIES[0].value}
+                    onChange={fontStack => update({ fontFamily: fontStack })}
                   />
-                </label>
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Title Scale · {design.titleScale}%
-                  <input
-                    type="range"
-                    min={70}
-                    max={130}
-                    value={design.titleScale}
-                    onChange={e => update({ titleScale: Number(e.target.value) })}
-                    className="w-full accent-[#ed1c2b]"
-                  />
-                </label>
-                <label className="block space-y-1 text-[10px] text-[#98a3b3]">
-                  Vertical Position · {design.titleY}
-                  <input
-                    type="range"
-                    min={320}
-                    max={820}
-                    value={design.titleY}
-                    onChange={e => update({ titleY: Number(e.target.value) })}
-                    className="w-full accent-[#ed1c2b]"
-                  />
-                </label>
-              </div>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Text Effect
+                    <select
+                      value={design.textEffect ?? "none"}
+                      onChange={e => update({ textEffect: e.target.value as DrixTextEffect })}
+                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                    >
+                      {DRIX_TEXT_EFFECTS.map(ef => (
+                        <option key={ef.id} value={ef.id}>{ef.label} — {ef.desc}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Title Scale · {design.titleScale}%
+                    <input
+                      type="range"
+                      min={65}
+                      max={145}
+                      value={design.titleScale}
+                      onChange={e => update({ titleScale: Number(e.target.value) })}
+                      className="w-full accent-[#c91522]"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Vertical Anchor · {design.titleY}
+                    <input
+                      type="range"
+                      min={320}
+                      max={820}
+                      value={design.titleY}
+                      onChange={e => update({ titleY: Number(e.target.value) })}
+                      className="w-full accent-[#c91522]"
+                    />
+                  </label>
+                  <p className="rounded border border-[#232327] bg-[#101012] p-2.5 text-[10.5px] leading-relaxed text-[#8a8a93]">
+                    Tip: Drag Headline, Subtitle, Eyebrow, or Brand directly on the canvas — double-click any text to edit inline.
+                  </p>
+                </div>
+              )}
 
-              {/* Ticker */}
-              <div className="space-y-2 border-t border-[#262c37] pt-3">
-                <label className="flex items-center justify-between text-[11px] font-medium text-[#d2dae6]">
-                  <span>Live Scrolling Ticker</span>
-                  <input
-                    type="checkbox"
-                    checked={design.showTicker}
-                    onChange={e => update({ showTicker: e.target.checked })}
-                    className="accent-[#ed1c2b]"
-                  />
-                </label>
-                {design.showTicker && (
-                  <input
-                    value={design.tickerText}
-                    maxLength={240}
-                    placeholder="Breaking ticker updates…"
-                    onChange={e => update({ tickerText: e.target.value })}
-                    className="h-8 w-full rounded border border-[#2a2a2a] bg-[#0b0b0c] px-2 text-[11.5px] text-white"
-                  />
-                )}
-              </div>
+              {inspectorTab === "motion" && (
+                <div className="space-y-3.5">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Transition &amp; Timing</div>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Entrance / Exit
+                    <select
+                      value={design.animation}
+                      onChange={e => {
+                        update({ animation: e.target.value as LiveGraphicAnimation });
+                        setPreviewActive(true);
+                        setAnimNonce(Date.now());
+                      }}
+                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11.5px] text-white"
+                    >
+                      <option value="none">Instant Cut</option>
+                      <option value="fade">Dissolve</option>
+                      <option value="slide-up">Slide Up</option>
+                      <option value="slide-left">Slide Left</option>
+                      <option value="zoom">Scale Zoom</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                    Duration · {design.animationDurationMs} ms
+                    <input
+                      type="range"
+                      min={150}
+                      max={2500}
+                      step={50}
+                      value={design.animationDurationMs}
+                      onChange={e => update({ animationDurationMs: Number(e.target.value) })}
+                      className="w-full accent-[#c91522]"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewActive(true);
+                        setAnimNonce(Date.now());
+                      }}
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[11px] font-medium text-white hover:bg-[#24242b] cursor-pointer"
+                    >
+                      <Play className="h-3 w-3" /> Play In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewActive(false);
+                        setAnimNonce(Date.now());
+                      }}
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[11px] font-medium text-[#d4d4d8] hover:bg-[#24242b] cursor-pointer"
+                    >
+                      <Pause className="h-3 w-3" /> Play Out
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {inspectorTab === "fx" && (
+                <div className="space-y-3.5">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">GPU Color FX</span>
+                      <span className="font-mono text-[9.5px] uppercase text-[#a1a1aa]">{activeBackend}</span>
+                    </div>
+                    {(
+                      [
+                        ["exposure", "Exposure", 0.5, 1.8, 0.02],
+                        ["contrast", "Contrast", 0.6, 1.8, 0.02],
+                        ["saturation", "Saturation", 0, 2.0, 0.02],
+                        ["vignette", "Vignette", 0, 0.85, 0.02]
+                      ] as const
+                    ).map(([key, label, min, max, step]) => (
+                      <label key={key} className="block space-y-1 text-[10px] text-[#a1a1aa]">
+                        <div className="flex justify-between">
+                          <span>{label}</span>
+                          <span className="font-mono text-[#e4e4e7]">{gpuFx[key].toFixed(2)}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={min}
+                          max={max}
+                          step={step}
+                          value={gpuFx[key]}
+                          onChange={e => setGpuFx({ ...gpuFx, [key]: Number(e.target.value) })}
+                          className="w-full accent-[#c91522]"
+                        />
+                      </label>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setGpuFx(DEFAULT_SHADER_FX)}
+                      className="h-7 w-full rounded border border-[#2a2a30] bg-[#1a1a1f] text-[10.5px] text-[#d4d4d8] hover:text-white cursor-pointer"
+                    >
+                      Reset GPU FX
+                    </button>
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Surface Texture</div>
+                    <select
+                      value={design.surfaceTexture ?? "none"}
+                      onChange={e => update({ surfaceTexture: e.target.value as SurfaceTextureKind })}
+                      className="h-8 w-full rounded border border-[#26262b] bg-[#0c0c0e] px-2 text-[11px] text-white"
+                    >
+                      {SURFACE_TEXTURES.map(tex => (
+                        <option key={tex.id} value={tex.id}>{tex.label}</option>
+                      ))}
+                    </select>
+                    {design.surfaceTexture && design.surfaceTexture !== "none" && (
+                      <label className="block text-[10px] text-[#a1a1aa]">
+                        Intensity · {design.surfaceTextureOpacity ?? 32}%
+                        <input
+                          type="range"
+                          min={5}
+                          max={85}
+                          value={design.surfaceTextureOpacity ?? 32}
+                          onChange={e => update({ surfaceTextureOpacity: Number(e.target.value) })}
+                          className="w-full accent-[#c91522]"
+                        />
+                      </label>
+                    )}
+                    {(design.featureImageDataUrl || design.logoDataUrl) && (
+                      <div className="flex gap-1.5 pt-1">
+                        {design.featureImageDataUrl && (
+                          <button
+                            type="button"
+                            disabled={removingBg}
+                            onClick={() => void runPhotoBgRemoval("feature")}
+                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[10px] text-[#d4d4d8] hover:text-white disabled:opacity-45 cursor-pointer"
+                          >
+                            <Scissors className="h-3 w-3" /> Cutout BG
+                          </button>
+                        )}
+                        {design.logoDataUrl && (
+                          <button
+                            type="button"
+                            disabled={removingBg}
+                            onClick={() => void runPhotoBgRemoval("logo")}
+                            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border border-[#2a2a30] bg-[#1a1a1f] text-[10px] text-[#d4d4d8] hover:text-white disabled:opacity-45 cursor-pointer"
+                          >
+                            <Scissors className="h-3 w-3" /> Logo BG
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#232327] pt-3">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-[#71717a]">Render Engine</div>
+                    <div className="grid grid-cols-2 gap-1 rounded bg-[#0b0b0d] p-0.5">
+                      {(
+                        [
+                          ["auto", "Studio"],
+                          ["v2", "V2 Engine"]
+                        ] as const
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setRenderEngine(mode)}
+                          className={`h-7 rounded text-[10.5px] font-medium cursor-pointer ${
+                            renderEngine === mode ? "bg-[#26262c] text-white" : "text-[#8a8a93] hover:text-white"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {design.id.startsWith("custom-") && (
                 <button
                   type="button"
                   onClick={() => deleteSaved(design.id)}
-                  className="inline-flex items-center gap-1.5 pt-2 text-[11px] text-[#f19a9a] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 border-t border-[#232327] pt-3 text-[11px] text-[#fca5a5] hover:underline cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete Saved Template
                 </button>
               )}
             </div>
           )}
+          </div>
         </aside>
         )}
       </div>
