@@ -38,7 +38,8 @@ export async function middleware(request: NextRequest) {
   if (
     request.nextUrl.pathname === "/api/health" ||
     request.nextUrl.pathname === "/api/status" ||
-    request.nextUrl.pathname === "/api/live/network-probe"
+    request.nextUrl.pathname === "/api/live/network-probe" ||
+    request.nextUrl.pathname === "/api/fonts/google-ttf"
   ) {
     return NextResponse.next({ request: { headers: forwardedHeaders } });
   }

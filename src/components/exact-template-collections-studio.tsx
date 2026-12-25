@@ -1216,10 +1216,14 @@ export function ExactTemplateCollectionsStudio({
   async function handleExportPptx() {
     if (exportingPptx) return;
     setExportingPptx(true);
-    setStatus("Building native PowerPoint (.pptx) deck with your live edits…");
+    setStatus("Building PowerPoint (.pptx) with embedded studio fonts…");
     try {
-      const file = await exportHtmlDeckToPptx(activeDeck, activeDeckSlides);
-      setStatus(`Exported ${file} (${activeDeckSlides.length} slides).`);
+      const { filename, embeddedFonts } = await exportHtmlDeckToPptx(activeDeck, activeDeckSlides);
+      if (embeddedFonts.length > 0) {
+        setStatus(`Exported ${filename} (${activeDeckSlides.length} slides · embedded ${embeddedFonts.join(", ")}).`);
+      } else {
+        setStatus(`Exported ${filename} (${activeDeckSlides.length} slides).`);
+      }
     } catch {
       setStatus("Could not generate .pptx file.");
     } finally {

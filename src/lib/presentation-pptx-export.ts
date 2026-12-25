@@ -1,4 +1,56 @@
 import type { PresentationDeck10, PresentationDeckSlide } from "./presentation-decks-220";
+import type { FontEmbedRequest } from "./pptx-font-embedder";
+
+const FONT_EMBED_CACHE = new Map<string, Uint8Array | null>();
+
+function resolveCleanFontFamily(htmlEl: HTMLElement, cs: CSSStyleDeclaration): string {
+  const inlineRaw = htmlEl.style.fontFamily || "";
+  if (inlineRaw) {
+    const first = inlineRaw.split(",")[0].replace(/['"]/g, "").trim();
+    if (first && !first.startsWith("__")) return first;
+  }
+  const computedRaw = cs.fontFamily || "Inter";
+  const first = computedRaw.split(",")[0].replace(/['"]/g, "").trim();
+  return first && !first.startsWith("__") ? first : "Arial";
+}
+
+function getVariantKey(bold: boolean, italic: boolean): FontEmbedRequest["variant"] {
+  if (bold && italic) return "boldItalic";
+  if (bold) return "bold";
+  if (italic) return "italic";
+  return "regular";
+}
+
+async function fetchGoogleTtfBytes(req: FontEmbedRequest): Promise<Uint8Array | null> {
+  const cacheKey = `${req.family.toLowerCase()}::${req.weight}::${req.italic ? 1 : 0}`;
+  if (FONT_EMBED_CACHE.has(cacheKey)) {
+    return FONT_EMBED_CACHE.get(cacheKey) ?? null;
+  }
+  try {
+    const params = new URLSearchParams({
+      family: req.family,
+      weight: String(req.weight),
+      italic: req.italic ? "1" : "0"
+    });
+    const res = await fetch(`/api/fonts/google-ttf?${params.toString()}`);
+    if (!res.ok) {
+      FONT_EMBED_CACHE.set(cacheKey, null);
+      return null;
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const result = bytes.length >= 256 ? bytes : null;
+    FONT_EMBED_CACHE.set(cacheKey, result);
+    return result;
+  } catch {
+    FONT_EMBED_CACHE.set(cacheKey, null);
+    return null;
+  }
+}
+
+export type PptxExportResult = {
+  filename: string;
+  embeddedFonts: string[];
+};
 
 export type ParsedColor = {
   hex: string;
@@ -265,8 +317,9 @@ function getAllRunText(runs: StyledTextRun[]): string {
  */
 export async function exportHtmlDeckToPptx(
   deck: PresentationDeck10,
-  slidesOverride?: PresentationDeckSlide[]
-): Promise<string> {
+  slidesOverride?: PresentationDeckSlide[],
+  options?: { embedFonts?: boolean }
+): Promise<PptxExportResult> {
   const { default: PptxGenJS } = await import("pptxgenjs");
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE"; // 13.333 x 7.5 in (= 960 x 540 pt)
@@ -278,6 +331,7 @@ export async function exportHtmlDeckToPptx(
   const W = 13.333;
   const H = 7.5;
   const slides = slidesOverride ?? deck.slides;
+  const usedFonts = new Map<string, FontEmbedRequest>();
 
   // Ensure loaded webfonts are available before measuring text boxes
   if (typeof document !== "undefined" && "fonts" in document) {
@@ -511,7 +565,23 @@ export async function exportHtmlDeckToPptx(
 
         const fontPx = parseFloat(cs.fontSize || "24");
         const fontPt = pxToPptxPt(fontPx);
-        const fontFamily = (cs.fontFamily || "Inter").split(",")[0].replace(/['"]/g, "").trim() || "Arial";
+        const fontFamily = resolveCleanFontFamily(htmlEl, cs);
+        const variant = getVariantKey(baseBold, baseItalic);
+        const weightNum = Number(cs.fontWeight);
+        const embedWeight = Number.isFinite(weightNum) && weightNum >= 100
+          ? Math.max(100, Math.min(900, Math.round(weightNum / 100) * 100))
+          : baseBold
+            ? 700
+            : 400;
+        const fontKey = `${fontFamily.toLowerCase()}::${variant}`;
+        if (!usedFonts.has(fontKey)) {
+          usedFonts.set(fontKey, {
+            family: fontFamily,
+            variant,
+            weight: embedWeight,
+            italic: baseItalic
+          });
+        }
         const alignRaw = cs.textAlign;
         const align: "left" | "center" | "right" =
           alignRaw === "center" ? "center" : alignRaw === "right" ? "right" : "left";
@@ -576,6 +646,36 @@ export async function exportHtmlDeckToPptx(
   }
 
   const filename = `${deck.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-10-slides.pptx`;
+  const shouldEmbed = options?.embedFonts !== false;
+  let embeddedFonts: string[] = [];
+
+  if (shouldEmbed && usedFonts.size > 0) {
+    try {
+      const rawBuf = (await pptx.write({ outputType: "arraybuffer" })) as ArrayBuffer;
+      const { embedFontsIntoPptxBuffer } = await import("./pptx-font-embedder");
+      const result = await embedFontsIntoPptxBuffer(
+        rawBuf,
+        Array.from(usedFonts.values()),
+        fetchGoogleTtfBytes
+      );
+      embeddedFonts = result.embeddedFamilies;
+      const blob = new Blob([result.buffer], {
+        type: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      return { filename, embeddedFonts };
+    } catch {
+      // Fallback to unembedded PPTX if font embedding fails
+    }
+  }
+
   await pptx.writeFile({ fileName: filename });
-  return filename;
+  return { filename, embeddedFonts };
 }
