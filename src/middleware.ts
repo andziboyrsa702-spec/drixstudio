@@ -34,8 +34,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request: { headers: forwardedHeaders } });
   }
 
-  // Public health/status probes must stay fast and never trigger cloud auth round-trips.
-  if (request.nextUrl.pathname === "/api/health" || request.nextUrl.pathname === "/api/status") {
+  // Public health/status probes and live network bandwidth probe must stay fast and never trigger cloud auth round-trips.
+  if (
+    request.nextUrl.pathname === "/api/health" ||
+    request.nextUrl.pathname === "/api/status" ||
+    request.nextUrl.pathname === "/api/live/network-probe"
+  ) {
     return NextResponse.next({ request: { headers: forwardedHeaders } });
   }
 

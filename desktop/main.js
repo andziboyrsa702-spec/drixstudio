@@ -825,6 +825,10 @@ function resolveDesktopFfmpegPath() {
 }
 
 const RTMP_ENCODER_PROFILES = {
+  "low-240p24": { width: 426, height: 240, fps: 24, bitrate: "320k", maxrate: "380k", bufsize: "640k", audio: "64k" },
+  "low-360p24": { width: 640, height: 360, fps: 24, bitrate: "600k", maxrate: "720k", bufsize: "1200k", audio: "96k" },
+  "sd-480p30": { width: 854, height: 480, fps: 30, bitrate: "1100k", maxrate: "1350k", bufsize: "2200k", audio: "128k" },
+  "hd-720p30-eco": { width: 1280, height: 720, fps: 30, bitrate: "2200k", maxrate: "2600k", bufsize: "4400k", audio: "128k" },
   "hd-720p30": { width: 1280, height: 720, fps: 30, bitrate: "4500k", maxrate: "5000k", bufsize: "9000k", audio: "160k" },
   "fullhd-1080p30": { width: 1920, height: 1080, fps: 30, bitrate: "6000k", maxrate: "6500k", bufsize: "12000k", audio: "192k" },
   "fullhd-1080p60": { width: 1920, height: 1080, fps: 60, bitrate: "9000k", maxrate: "10000k", bufsize: "18000k", audio: "192k" },

@@ -1,4 +1,12 @@
-export type BroadcastEncoderPreset = "hd-720p30" | "fullhd-1080p30" | "fullhd-1080p60" | "qhd-1440p30";
+export type BroadcastEncoderPreset =
+  | "low-240p24"
+  | "low-360p24"
+  | "sd-480p30"
+  | "hd-720p30-eco"
+  | "hd-720p30"
+  | "fullhd-1080p30"
+  | "fullhd-1080p60"
+  | "qhd-1440p30";
 
 export type ExternalAudioCategory =
   | "X-AIR / Mixer"
@@ -43,14 +51,18 @@ export function isPreferredExternalAudioLabel(label: string): boolean {
   return cat === "X-AIR / Mixer" || cat === "REAPER / DAW" || cat === "Virtual / Loopback" || cat === "Audio Interface";
 }
 
+export type BroadcastNetworkQuality = "poor" | "low" | "fair" | "good" | "fast" | "ultra-fast";
+
 export type BroadcastEncoderProfile = {
   id: BroadcastEncoderPreset;
   label: string;
-  width: 1280 | 1920 | 2560;
-  height: 720 | 1080 | 1440;
-  fps: 30 | 60;
+  shortLabel: string;
+  width: 426 | 640 | 854 | 1280 | 1920 | 2560;
+  height: 240 | 360 | 480 | 720 | 1080 | 1440;
+  fps: 24 | 30 | 60;
   videoBitrate: string;
   captureBitrate: number;
+  audioCaptureBitrate: number;
   maxVideoBitrate: string;
   bufferSize: string;
   audioBitrate: string;
@@ -58,14 +70,76 @@ export type BroadcastEncoderProfile = {
 };
 
 export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, BroadcastEncoderProfile> = {
+  "low-240p24": {
+    id: "low-240p24",
+    label: "Low · 240p24",
+    shortLabel: "240p",
+    width: 426,
+    height: 240,
+    fps: 24,
+    videoBitrate: "320k",
+    captureBitrate: 320_000,
+    audioCaptureBitrate: 64_000,
+    maxVideoBitrate: "380k",
+    bufferSize: "640k",
+    audioBitrate: "64k",
+    keyframeInterval: 2
+  },
+  "low-360p24": {
+    id: "low-360p24",
+    label: "Low · 360p24",
+    shortLabel: "360p",
+    width: 640,
+    height: 360,
+    fps: 24,
+    videoBitrate: "600k",
+    captureBitrate: 600_000,
+    audioCaptureBitrate: 96_000,
+    maxVideoBitrate: "720k",
+    bufferSize: "1200k",
+    audioBitrate: "96k",
+    keyframeInterval: 2
+  },
+  "sd-480p30": {
+    id: "sd-480p30",
+    label: "SD · 480p30",
+    shortLabel: "480p",
+    width: 854,
+    height: 480,
+    fps: 30,
+    videoBitrate: "1100k",
+    captureBitrate: 1_100_000,
+    audioCaptureBitrate: 128_000,
+    maxVideoBitrate: "1350k",
+    bufferSize: "2200k",
+    audioBitrate: "128k",
+    keyframeInterval: 2
+  },
+  "hd-720p30-eco": {
+    id: "hd-720p30-eco",
+    label: "HD · 720p30",
+    shortLabel: "720p",
+    width: 1280,
+    height: 720,
+    fps: 30,
+    videoBitrate: "2200k",
+    captureBitrate: 2_200_000,
+    audioCaptureBitrate: 128_000,
+    maxVideoBitrate: "2600k",
+    bufferSize: "4400k",
+    audioBitrate: "128k",
+    keyframeInterval: 1
+  },
   "hd-720p30": {
     id: "hd-720p30",
-    label: "HD · 720p30",
+    label: "HD High · 720p30",
+    shortLabel: "720p HD",
     width: 1280,
     height: 720,
     fps: 30,
     videoBitrate: "4500k",
     captureBitrate: 5_000_000,
+    audioCaptureBitrate: 160_000,
     maxVideoBitrate: "5000k",
     bufferSize: "9000k",
     audioBitrate: "160k",
@@ -74,11 +148,13 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
   "fullhd-1080p30": {
     id: "fullhd-1080p30",
     label: "Full HD · 1080p30",
+    shortLabel: "1080p",
     width: 1920,
     height: 1080,
     fps: 30,
     videoBitrate: "6000k",
     captureBitrate: 8_000_000,
+    audioCaptureBitrate: 192_000,
     maxVideoBitrate: "6500k",
     bufferSize: "12000k",
     audioBitrate: "192k",
@@ -87,11 +163,13 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
   "fullhd-1080p60": {
     id: "fullhd-1080p60",
     label: "Full HD · 1080p60",
+    shortLabel: "1080p60",
     width: 1920,
     height: 1080,
     fps: 60,
     videoBitrate: "9000k",
     captureBitrate: 12_000_000,
+    audioCaptureBitrate: 192_000,
     maxVideoBitrate: "10000k",
     bufferSize: "18000k",
     audioBitrate: "192k",
@@ -100,17 +178,159 @@ export const BROADCAST_ENCODER_PROFILES: Record<BroadcastEncoderPreset, Broadcas
   "qhd-1440p30": {
     id: "qhd-1440p30",
     label: "2K QHD · 1440p30",
+    shortLabel: "1440p",
     width: 2560,
     height: 1440,
     fps: 30,
     videoBitrate: "12000k",
     captureBitrate: 16_000_000,
+    audioCaptureBitrate: 256_000,
     maxVideoBitrate: "13500k",
     bufferSize: "24000k",
     audioBitrate: "256k",
     keyframeInterval: 1
   }
 };
+
+/**
+ * Adaptive auto-quality ladder ordered from lowest to highest.
+ * Intentionally caps at 1080p60 — never auto-selects 1440p or 4K.
+ */
+export const ADAPTIVE_BROADCAST_LADDER: readonly BroadcastEncoderPreset[] = [
+  "low-240p24",
+  "low-360p24",
+  "sd-480p30",
+  "hd-720p30-eco",
+  "hd-720p30",
+  "fullhd-1080p30",
+  "fullhd-1080p60"
+] as const;
+
+export type AdaptiveBroadcastDecision = {
+  preset: BroadcastEncoderPreset;
+  profile: BroadcastEncoderProfile;
+  networkQuality: BroadcastNetworkQuality;
+  usableMbps: number | null;
+  reason: string;
+};
+
+export function stepDownAdaptiveBroadcastPreset(current: BroadcastEncoderPreset): BroadcastEncoderPreset {
+  const idx = ADAPTIVE_BROADCAST_LADDER.indexOf(current);
+  if (idx <= 0) return idx === -1 ? "low-360p24" : ADAPTIVE_BROADCAST_LADDER[0];
+  return ADAPTIVE_BROADCAST_LADDER[idx - 1];
+}
+
+function clampPresetToCeiling(preset: BroadcastEncoderPreset, ceiling: BroadcastEncoderPreset): BroadcastEncoderPreset {
+  const idx = ADAPTIVE_BROADCAST_LADDER.indexOf(preset);
+  const ceilIdx = ADAPTIVE_BROADCAST_LADDER.indexOf(ceiling);
+  if (idx === -1 || ceilIdx === -1) return preset;
+  return ADAPTIVE_BROADCAST_LADDER[Math.min(idx, ceilIdx)];
+}
+
+function networkQualityForPreset(preset: BroadcastEncoderPreset): BroadcastNetworkQuality {
+  switch (preset) {
+    case "low-240p24":
+      return "poor";
+    case "low-360p24":
+      return "low";
+    case "sd-480p30":
+      return "fair";
+    case "hd-720p30-eco":
+    case "hd-720p30":
+      return "good";
+    case "fullhd-1080p30":
+      return "fast";
+    default:
+      return "ultra-fast";
+  }
+}
+
+/**
+ * Automatically selects the safest live broadcast encoder preset from measured upload speed and RTT.
+ * Reserves ~32% headroom (more on high latency) so poor and unstable networks stay live without stalling.
+ */
+export function selectAdaptiveBroadcastPreset(
+  uploadMbps: number | null,
+  rttMs?: number | null,
+  opts?: { effectiveType?: string; downlinkMbps?: number; saveData?: boolean }
+): AdaptiveBroadcastDecision {
+  const hasUpload = typeof uploadMbps === "number" && Number.isFinite(uploadMbps) && uploadMbps > 0;
+  const hasRtt = typeof rttMs === "number" && Number.isFinite(rttMs) && rttMs >= 0;
+  const effectiveType = (opts?.effectiveType || "").toLowerCase();
+  const saveData = Boolean(opts?.saveData);
+
+  let measuredMbps: number | null = hasUpload ? uploadMbps : null;
+  let fromHint = false;
+
+  if (measuredMbps === null && typeof opts?.downlinkMbps === "number" && Number.isFinite(opts.downlinkMbps) && opts.downlinkMbps > 0) {
+    // Browser downlink is typically much higher than real upload, so apply a conservative factor.
+    measuredMbps = opts.downlinkMbps * 0.45;
+    fromHint = true;
+  }
+
+  let chosen: BroadcastEncoderPreset;
+  let usableMbps: number | null = null;
+  let reason: string;
+
+  if (measuredMbps === null) {
+    if (effectiveType === "slow-2g" || effectiveType === "2g") {
+      chosen = "low-240p24";
+      reason = "2G network detected — starting at 240p for stable streaming.";
+    } else if (effectiveType === "3g") {
+      chosen = "low-360p24";
+      reason = "3G network detected — starting at 360p for stable streaming.";
+    } else {
+      chosen = "low-360p24";
+      reason = "Could not measure upload speed — starting safely at 360p.";
+    }
+  } else {
+    let headroom = 0.68;
+    if (hasRtt && rttMs! > 500) headroom = 0.42;
+    else if (hasRtt && rttMs! > 250) headroom = 0.54;
+    else if (hasRtt && rttMs! > 140) headroom = 0.62;
+
+    usableMbps = Math.max(0.05, measuredMbps * headroom);
+
+    if (usableMbps < 0.68) {
+      chosen = "low-240p24";
+    } else if (usableMbps < 1.2) {
+      chosen = "low-360p24";
+    } else if (usableMbps < 2.25) {
+      chosen = "sd-480p30";
+    } else if (usableMbps < 4.5) {
+      chosen = "hd-720p30-eco";
+    } else if (usableMbps < 6.4) {
+      chosen = "hd-720p30";
+    } else if (usableMbps < 9.5 || (hasRtt && rttMs! > 90)) {
+      chosen = "fullhd-1080p30";
+    } else {
+      chosen = "fullhd-1080p60";
+    }
+
+    const rttSuffix = hasRtt ? ` · ${Math.round(rttMs!)} ms` : "";
+    reason = fromHint
+      ? `Estimated ${measuredMbps.toFixed(1)} Mbps up${rttSuffix} — selected ${BROADCAST_ENCODER_PROFILES[chosen].shortLabel}`
+      : `Measured ${measuredMbps.toFixed(1)} Mbps up${rttSuffix} — selected ${BROADCAST_ENCODER_PROFILES[chosen].shortLabel}`;
+  }
+
+  // Respect explicit browser radio / data-saver hints as safety ceilings.
+  if (effectiveType === "slow-2g" || effectiveType === "2g") {
+    chosen = clampPresetToCeiling(chosen, "low-240p24");
+  } else if (saveData) {
+    chosen = clampPresetToCeiling(chosen, "low-360p24");
+  } else if (effectiveType === "3g") {
+    chosen = clampPresetToCeiling(chosen, "sd-480p30");
+  }
+
+  const profile = BROADCAST_ENCODER_PROFILES[chosen];
+  return {
+    preset: chosen,
+    profile,
+    networkQuality: networkQualityForPreset(chosen),
+    usableMbps,
+    reason
+  };
+}
 
 export function resolveBroadcastEncoderProfile(value: unknown): BroadcastEncoderProfile {
   if (typeof value === "string" && Object.prototype.hasOwnProperty.call(BROADCAST_ENCODER_PROFILES, value)) {

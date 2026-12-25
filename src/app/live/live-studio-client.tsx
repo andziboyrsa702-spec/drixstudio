@@ -36,13 +36,13 @@ import {
   Upload,
   Volume2,
   VolumeX,
+  Wifi,
   X
 } from "lucide-react";
 import { SocialConnectPanel, type ActiveLiveTarget } from "@/components/social-connect-panel";
 import { createClient } from "@/lib/supabase/client";
 import { formatDuration } from "@/lib/timecode";
 import {
-  BROADCAST_ENCODER_PROFILES,
   classifyAudioInputDevice,
   createBroadcastGraphicsPreset,
   createVdoNinjaPair,
@@ -50,8 +50,11 @@ import {
   isPreferredExternalAudioLabel,
   normalizeWebCameraUrl,
   resolveBroadcastEncoderProfile,
+  selectAdaptiveBroadcastPreset,
+  stepDownAdaptiveBroadcastPreset,
   type BroadcastEncoderPreset,
-  type BroadcastGraphicsConfig
+  type BroadcastGraphicsConfig,
+  type BroadcastNetworkQuality
 } from "@/lib/live-broadcast-engine";
 import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-panel";
 import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
@@ -295,7 +298,29 @@ export function LiveStudioClient({
   const [remoteMobileConnected, setRemoteMobileConnected] = useState(false);
   const [showRemoteModal, setShowRemoteModal] = useState(false);
   const [copiedRemoteUrl, setCopiedRemoteUrl] = useState(false);
-  const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("fullhd-1080p30");
+  const [encoderPreset, setEncoderPreset] = useState<BroadcastEncoderPreset>("hd-720p30-eco");
+  const encoderPresetRef = useRef<BroadcastEncoderPreset>("hd-720p30-eco");
+  useEffect(() => {
+    encoderPresetRef.current = encoderPreset;
+  }, [encoderPreset]);
+  const [networkProbe, setNetworkProbe] = useState<{
+    checking: boolean;
+    checkedAt: number | null;
+    uploadMbps: number | null;
+    rttMs: number | null;
+    source: "origin-up" | "cloudflare-up" | "rtt-only" | "navigator-hint" | "safe-fallback" | null;
+    quality: BroadcastNetworkQuality | null;
+    reason: string;
+  }>({
+    checking: false,
+    checkedAt: null,
+    uploadMbps: null,
+    rttMs: null,
+    source: null,
+    quality: null,
+    reason: ""
+  });
+  const networkProbeInFlightRef = useRef<Promise<{ preset: BroadcastEncoderPreset; uploadMbps: number | null; rttMs: number | null; reason: string }> | null>(null);
   const [liveTelemetry, setLiveTelemetry] = useState<{
     fps: number;
     bitrateKbps: number;
@@ -896,7 +921,6 @@ export function LiveStudioClient({
           extAudioGain: number;
           extAudioDelayMs: number;
           extAudioBypassMaster: boolean;
-          encoderPreset: BroadcastEncoderPreset;
           transition: TransitionType;
           transitionDurationMs: number;
           slateMode: SlateMode;
@@ -922,7 +946,6 @@ export function LiveStudioClient({
         if (typeof s.extAudioGain === "number" && Number.isFinite(s.extAudioGain)) setExtAudioGain(s.extAudioGain);
         if (typeof s.extAudioDelayMs === "number" && Number.isFinite(s.extAudioDelayMs)) setExtAudioDelayMs(s.extAudioDelayMs);
         if (typeof s.extAudioBypassMaster === "boolean") setExtAudioBypassMaster(s.extAudioBypassMaster);
-        if (s.encoderPreset && s.encoderPreset in BROADCAST_ENCODER_PROFILES) setEncoderPreset(s.encoderPreset);
         if (s.transition === "cut" || s.transition === "fade" || s.transition === "wipe") setTransition(s.transition);
         if (typeof s.transitionDurationMs === "number" && s.transitionDurationMs >= 100 && s.transitionDurationMs <= 2000) {
           setTransitionDurationMs(s.transitionDurationMs);
@@ -958,7 +981,6 @@ export function LiveStudioClient({
           extAudioGain,
           extAudioDelayMs,
           extAudioBypassMaster,
-          encoderPreset,
           transition,
           transitionDurationMs,
           slateMode: slateMode === "image" || slateMode === "video" ? "starting" : slateMode,
@@ -973,7 +995,6 @@ export function LiveStudioClient({
     }
   }, [
     camDeviceIds,
-    encoderPreset,
     extAudioBypassMaster,
     extAudioDelayMs,
     extAudioDeviceId,
@@ -3119,6 +3140,168 @@ export function LiveStudioClient({
     recTimerRef.current = setInterval(() => setRecSeconds(s => s + 1), 1000);
   }
 
+  const detectAdaptiveNetworkPreset = useCallback(async (opts?: { silent?: boolean }) => {
+    if (networkProbeInFlightRef.current) return networkProbeInFlightRef.current;
+
+    const run = (async () => {
+      setNetworkProbe(prev => ({ ...prev, checking: true }));
+
+      const nav = navigator as Navigator & {
+        connection?: { effectiveType?: string; downlink?: number; rtt?: number; saveData?: boolean };
+      };
+      const conn = nav.connection;
+      const effectiveType = conn?.effectiveType;
+      const downlinkMbps = typeof conn?.downlink === "number" ? conn.downlink : undefined;
+      const saveData = Boolean(conn?.saveData);
+
+      let uploadMbps: number | null = null;
+      let rttMs: number | null = typeof conn?.rtt === "number" && conn.rtt > 0 ? Math.round(conn.rtt) : null;
+      let source: "origin-up" | "cloudflare-up" | "rtt-only" | "navigator-hint" | "safe-fallback" = "safe-fallback";
+
+      const host = window.location.hostname;
+      const isLoopback = host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+
+      try {
+        if (isLoopback) {
+          // On localhost / Desktop app, origin POST only measures loopback speed.
+          // Query the backend internet probe for real outbound RTT + upload speed.
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 9500);
+          try {
+            const res = await fetch("/api/live/network-probe?mode=internet", {
+              cache: "no-store",
+              signal: ac.signal
+            });
+            if (res.ok) {
+              const data = (await res.json()) as {
+                uploadMbps?: number | null;
+                rttMs?: number | null;
+                source?: "cloudflare-up" | "rtt-only" | "unreachable";
+              };
+              if (typeof data.uploadMbps === "number" && Number.isFinite(data.uploadMbps) && data.uploadMbps > 0) {
+                uploadMbps = data.uploadMbps;
+                source = "cloudflare-up";
+              }
+              if (typeof data.rttMs === "number" && Number.isFinite(data.rttMs) && data.rttMs >= 0) {
+                rttMs = data.rttMs;
+                if (source !== "cloudflare-up") source = "rtt-only";
+              }
+            }
+          } finally {
+            clearTimeout(timer);
+          }
+        } else {
+          // Remote server: measure true client -> relay RTT and upload throughput directly.
+          const pingStart = performance.now();
+          const pingAc = new AbortController();
+          const pingTimer = setTimeout(() => pingAc.abort(), 3000);
+          try {
+            const pingRes = await fetch("/api/live/network-probe?mode=ping", { cache: "no-store", signal: pingAc.signal });
+            if (pingRes.ok) rttMs = Math.max(1, Math.round(performance.now() - pingStart));
+          } finally {
+            clearTimeout(pingTimer);
+          }
+
+          const measureOriginUpload = async (byteCount: number, timeoutMs = 4500) => {
+            const payload = new Uint8Array(byteCount);
+            const upAc = new AbortController();
+            const upTimer = setTimeout(() => upAc.abort(), timeoutMs);
+            const upStart = performance.now();
+            try {
+              const upRes = await fetch("/api/live/network-probe", {
+                method: "POST",
+                cache: "no-store",
+                headers: { "Content-Type": "application/octet-stream" },
+                body: payload,
+                signal: upAc.signal
+              });
+              const elapsedMs = Math.max(1, performance.now() - upStart);
+              if (!upRes.ok) return { ok: false, elapsedMs, mbps: null as number | null, timedOut: false };
+              return {
+                ok: true,
+                elapsedMs,
+                mbps: (byteCount * 8) / (elapsedMs / 1000) / 1_000_000,
+                timedOut: false
+              };
+            } catch (err) {
+              const elapsedMs = Math.max(1, performance.now() - upStart);
+              const timedOut = err instanceof DOMException && err.name === "AbortError";
+              return {
+                ok: false,
+                elapsedMs,
+                mbps: timedOut ? Math.max(0.15, ((byteCount * 8) / (timeoutMs / 1000) / 1_000_000) * 0.5) : null,
+                timedOut
+              };
+            } finally {
+              clearTimeout(upTimer);
+            }
+          };
+
+          const stage1 = await measureOriginUpload(192 * 1024);
+          if (stage1.mbps !== null) {
+            uploadMbps = stage1.mbps;
+            source = "origin-up";
+            if (stage1.ok && stage1.elapsedMs < 550) {
+              const stage2 = await measureOriginUpload(512 * 1024);
+              if (stage2.ok && stage2.mbps !== null) uploadMbps = stage2.mbps;
+              else if (stage2.timedOut && stage2.mbps !== null) uploadMbps = Math.min(uploadMbps, stage2.mbps);
+            }
+          }
+        }
+      } catch {
+        // Fall through cleanly to navigator hint / safe low preset.
+      }
+
+      if (uploadMbps === null && typeof downlinkMbps === "number" && downlinkMbps > 0 && source === "safe-fallback") {
+        source = "navigator-hint";
+      }
+
+      const decision = selectAdaptiveBroadcastPreset(uploadMbps, rttMs, {
+        effectiveType,
+        downlinkMbps,
+        saveData
+      });
+
+      encoderPresetRef.current = decision.preset;
+      setEncoderPreset(decision.preset);
+      setNetworkProbe({
+        checking: false,
+        checkedAt: Date.now(),
+        uploadMbps: uploadMbps !== null ? Number(uploadMbps.toFixed(2)) : null,
+        rttMs,
+        source,
+        quality: decision.networkQuality,
+        reason: decision.reason
+      });
+
+      if (!opts?.silent) {
+        setStatus(`Auto quality: ${decision.profile.label} (${decision.profile.videoBitrate}) — ${decision.reason}`);
+      }
+      return {
+        preset: decision.preset,
+        uploadMbps,
+        rttMs,
+        reason: decision.reason
+      };
+    })();
+
+    networkProbeInFlightRef.current = run;
+    try {
+      return await run;
+    } finally {
+      if (networkProbeInFlightRef.current === run) {
+        networkProbeInFlightRef.current = null;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void detectAdaptiveNetworkPreset({ silent: true });
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [detectAdaptiveNetworkPreset]);
+
   async function startRtmpOutput(
     isAutomaticRetry = false,
     overrideTargets?: Array<{ id: string; url: string }>
@@ -3193,15 +3376,39 @@ export function LiveStudioClient({
       mixDestRef.current.stream.getAudioTracks().some(track => track.readyState === "live")
     );
 
+    // Always auto-select safe output quality right before going live (never force 1080p/4K).
+    let activePreset: BroadcastEncoderPreset = encoderPresetRef.current;
+    if (!isAutomaticRetry) {
+      setRtmpConnectionState("connecting");
+      setRtmpConnectionDetail("Checking your network speed to pick the best broadcast quality…");
+      setStatus("Checking network speed before going live…");
+      const probeResult = await detectAdaptiveNetworkPreset({ silent: true });
+      activePreset = probeResult.preset;
+    } else if (
+      lastRtmpAbortErrorRef.current &&
+      /stalled|timed out|congested|queue/i.test(lastRtmpAbortErrorRef.current)
+    ) {
+      activePreset = stepDownAdaptiveBroadcastPreset(encoderPresetRef.current);
+      encoderPresetRef.current = activePreset;
+      setEncoderPreset(activePreset);
+      setNetworkProbe(prev => ({
+        ...prev,
+        reason: `Stepped down to ${resolveBroadcastEncoderProfile(activePreset).shortLabel} for unstable upload.`
+      }));
+    }
+
     const useDesktopBridge = Boolean(desktop?.startRtmpDestinations || desktop?.startRtmpOutput);
-    const profile = resolveBroadcastEncoderProfile(encoderPreset);
+    const profile = resolveBroadcastEncoderProfile(activePreset);
+
+    // Wait one animation frame so the backing program canvas matches the auto-selected dimensions.
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
     try {
       if (useDesktopBridge && desktop) {
         const result: { ok: boolean; error?: string; failed?: { id: string; error: string }[] } = desktop.startRtmpDestinations
-          ? await desktop.startRtmpDestinations(targets, { preset: encoderPreset, hasAudioTrack: audioReady })
+          ? await desktop.startRtmpDestinations(targets, { preset: activePreset, hasAudioTrack: audioReady })
           : targets.length === 1 && desktop.startRtmpOutput
-            ? await desktop.startRtmpOutput(targets[0].url, { preset: encoderPreset, hasAudioTrack: audioReady })
+            ? await desktop.startRtmpOutput(targets[0].url, { preset: activePreset, hasAudioTrack: audioReady })
             : { ok: false, error: "This desktop build does not support multiple destinations." };
         if (!result.ok) throw new Error(result.error || "Could not start an RTMP destination.");
         if (result.failed?.length) {
@@ -3222,7 +3429,7 @@ export function LiveStudioClient({
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             signal: startAbort.signal,
-            body: JSON.stringify({ destinations: targets, preset: encoderPreset, hasAudioTrack: audioReady })
+            body: JSON.stringify({ destinations: targets, preset: activePreset, hasAudioTrack: audioReady })
           });
         } finally {
           clearTimeout(startTimer);
@@ -3301,7 +3508,7 @@ export function LiveStudioClient({
       const recorder = new MediaRecorder(stream, {
         mimeType,
         videoBitsPerSecond: profile.captureBitrate,
-        ...(audioReady ? { audioBitsPerSecond: 192_000 } : {})
+        ...(audioReady ? { audioBitsPerSecond: profile.audioCaptureBitrate } : {})
       });
       rtmpWriteQueueRef.current = Promise.resolve();
       const abortWebRelay = (msg: string, httpStatus?: number) => {
@@ -3342,7 +3549,7 @@ export function LiveStudioClient({
         if (!event.data.size) return;
         if (!useDesktopBridge && (webRtmpAbortedRef.current || !webRtmpSessionIdRef.current)) return;
         if (!useDesktopBridge && webRtmpPendingChunksRef.current >= 40) {
-          abortWebRelay("Upload queue stalled — lower the stream quality preset or check your network connection.");
+          abortWebRelay("Upload queue stalled — lowering stream quality automatically and reconnecting…");
           return;
         }
         if (!useDesktopBridge) webRtmpPendingChunksRef.current += 1;
@@ -3432,7 +3639,7 @@ export function LiveStudioClient({
           if (webRtmpAbortedRef.current) return;
           const isTimeout = error instanceof DOMException && error.name === "AbortError";
           const msg = isTimeout
-            ? "Live relay request timed out. Check your internet connection or try 720p30."
+            ? "Live relay request timed out — retrying at a lower quality for your network."
             : error instanceof Error
               ? error.message
               : "Unable to forward media chunk";
@@ -3815,19 +4022,37 @@ export function LiveStudioClient({
                 ? `Recording ${formatDuration(recSeconds)}`
                 : "Live Studio · Ready"}
           </span>
-          <select
-            value={encoderPreset}
-            onChange={e => setEncoderPreset(e.target.value as BroadcastEncoderPreset)}
-            disabled={rtmpOutputLive || rtmpOutputStarting || recording || ndiOutputLive || ndiOutputStarting}
-            aria-label="Live Broadcast Quality"
-            className="h-8 rounded-lg border border-white/[0.11] bg-white/[0.04] px-2.5 font-mono text-[11px] text-[#f5f5f7] outline-none focus:border-[#ff3746]/50"
+          <div
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.11] bg-white/[0.04] px-2.5 font-mono text-[11px] text-[#f5f5f7]"
+            title={networkProbe.reason || "Broadcast quality is automatically detected from your live network speed before going live."}
           >
-            {Object.values(BROADCAST_ENCODER_PROFILES).map(p => (
-              <option key={p.id} value={p.id}>
-                {p.label} · {p.videoBitrate}
-              </option>
-            ))}
-          </select>
+            <Wifi
+              className={`h-3.5 w-3.5 ${
+                networkProbe.checking
+                  ? "animate-pulse text-[#a1a1aa]"
+                  : networkProbe.quality === "poor"
+                    ? "text-[#ff453a]"
+                    : networkProbe.quality === "low" || networkProbe.quality === "fair"
+                      ? "text-[#ffd60a]"
+                      : "text-[#30d158]"
+              }`}
+            />
+            <span>
+              {networkProbe.checking
+                ? "Auto · Checking…"
+                : `Auto · ${resolveBroadcastEncoderProfile(encoderPreset).shortLabel}${networkProbe.uploadMbps !== null ? ` · ${networkProbe.uploadMbps.toFixed(1)} Mbps` : ""}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => void detectAdaptiveNetworkPreset()}
+              disabled={networkProbe.checking || rtmpOutputLive || rtmpOutputStarting}
+              title="Re-check network speed"
+              aria-label="Re-check network speed"
+              className="ml-0.5 inline-flex h-5 w-5 items-center justify-center rounded text-[#a1a1aa] transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer"
+            >
+              <RefreshCw className={`h-3 w-3 ${networkProbe.checking ? "animate-spin" : ""}`} />
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => void toggleRecording()}
@@ -4028,14 +4253,30 @@ export function LiveStudioClient({
           {showAdvancedRtmp && (
             <div className="mt-3 space-y-2.5 rounded-[5px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
-                <label className="space-y-1 text-[10px] text-[#a1a1aa]">Stream Quality Profile
-                  <select value={encoderPreset} onChange={event => setEncoderPreset(event.target.value as BroadcastEncoderPreset)} disabled={rtmpOutputLive || rtmpOutputStarting || recording || ndiOutputLive || ndiOutputStarting} className="h-8 w-full rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2 text-[11px] text-white">
-                    {Object.values(BROADCAST_ENCODER_PROFILES).map(profile => <option key={profile.id} value={profile.id}>{profile.label} · {profile.videoBitrate} video</option>)}
-                  </select>
-                </label>
+                <div className="space-y-1 rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 py-2 text-[10px] leading-relaxed text-[#a1a1aa]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white">Adaptive Quality (Automatic)</span>
+                    <button
+                      type="button"
+                      onClick={() => void detectAdaptiveNetworkPreset()}
+                      disabled={networkProbe.checking || rtmpOutputLive || rtmpOutputStarting}
+                      className="inline-flex h-5 items-center gap-1 rounded border border-white/[0.11] bg-white/[0.05] px-1.5 text-[9.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.1] disabled:opacity-40 cursor-pointer"
+                    >
+                      <RefreshCw className={`h-2.5 w-2.5 ${networkProbe.checking ? "animate-spin" : ""}`} />
+                      {networkProbe.checking ? "Checking…" : "Re-check"}
+                    </button>
+                  </div>
+                  <p className="text-[#a1a1aa]">
+                    {networkProbe.reason || "Automatically measures upload speed before going live and selects the safest tier from 240p up to 1080p60."}
+                  </p>
+                </div>
                 <div className="rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-2.5 py-2 text-[10px] leading-relaxed text-[#a1a1aa]">
-                  Output: {resolveBroadcastEncoderProfile(encoderPreset).width}×{resolveBroadcastEncoderProfile(encoderPreset).height} · {resolveBroadcastEncoderProfile(encoderPreset).fps} fps · AAC {resolveBroadcastEncoderProfile(encoderPreset).audioBitrate}
-                  <span className="mt-0.5 block text-[#ffd60a]">1080p60 depends on camera, GPU and upload speed.</span>
+                  Output: {resolveBroadcastEncoderProfile(encoderPreset).width}×{resolveBroadcastEncoderProfile(encoderPreset).height} · {resolveBroadcastEncoderProfile(encoderPreset).fps} fps · {resolveBroadcastEncoderProfile(encoderPreset).videoBitrate} video · AAC {resolveBroadcastEncoderProfile(encoderPreset).audioBitrate}
+                  <span className="mt-0.5 block text-[#30d158]">
+                    {networkProbe.rttMs !== null ? `Ping ${networkProbe.rttMs} ms · ` : ""}
+                    {networkProbe.uploadMbps !== null ? `${networkProbe.uploadMbps.toFixed(1)} Mbps up · ` : ""}
+                    Auto-steps down if your network drops.
+                  </span>
                 </div>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
