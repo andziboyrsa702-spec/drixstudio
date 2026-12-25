@@ -79,6 +79,7 @@ import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { DrixIntroStudio } from "@/components/drix-intro-studio";
 import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
 import { ExactTemplateCollectionsStudio, type ExactCollectionKind } from "@/components/exact-template-collections-studio";
+import { EventPostersStudio } from "@/components/event-posters-studio";
 import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
 import { StudioExportMenu } from "@/components/studio-export-menu";
 import { StudioViewMenu } from "@/components/studio-view-menu";
@@ -405,10 +406,10 @@ export type DesignerInitialParams = {
 
 function resolveInitialDesignerState(params?: DesignerInitialParams) {
   const modeParam = params?.mode;
-  let mode: "graphics" | "slides" | "videos" | "vector" | "exact" = "graphics";
+  let mode: "graphics" | "slides" | "videos" | "vector" | "exact" | "eventPosters" = "graphics";
   let exactCollection: ExactCollectionKind = "broadcast";
   let exactItemId: string | undefined = undefined;
-  if (modeParam === "videos" || modeParam === "vector") {
+  if (modeParam === "videos" || modeParam === "vector" || modeParam === "eventPosters") {
     mode = modeParam;
   } else if (modeParam === "slides") {
     mode = "exact";
@@ -449,7 +450,7 @@ export function GraphicsTemplateDesigner({
   initialParams?: DesignerInitialParams;
 }) {
   const initState = resolveInitialDesignerState(initialParams);
-  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact">(initState.mode);
+  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact" | "eventPosters">(initState.mode);
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(initState.deckId);
   const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(initState.artboardId);
   const [initialExactCollection, setInitialExactCollection] = useState<ExactCollectionKind>(initState.exactCollection);
@@ -585,8 +586,9 @@ export function GraphicsTemplateDesigner({
       const artboardParam = params.get("artboard");
       const tplId = params.get("template");
 
-      if (modeParam === "videos" || modeParam === "vector") {
+      if (modeParam === "videos" || modeParam === "vector" || modeParam === "eventPosters") {
         setDesignMode(modeParam);
+        if (itemParam) setInitialExactItemId(itemParam);
         openedFromUrl = true;
       } else if (modeParam === "slides") {
         setDesignMode("exact");
@@ -1391,6 +1393,7 @@ export function GraphicsTemplateDesigner({
                 ["graphics", "Graphics"],
                 ["vector", "Vector"],
                 ["exact", "Collections"],
+                ["eventPosters", "Events"],
                 ["slides", "Slides"],
                 ["videos", "Video"]
               ] as const
@@ -1526,6 +1529,8 @@ export function GraphicsTemplateDesigner({
           initialCollection={initialExactCollection}
           initialItemId={initialExactItemId}
         />
+      ) : designMode === "eventPosters" ? (
+        <EventPostersStudio initialItemId={initialExactItemId} />
       ) : designMode === "vector" ? (
         <VectorArtboardStudio initialArtboardId={initialArtboardId} />
       ) : designMode === "slides" ? (

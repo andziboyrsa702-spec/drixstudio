@@ -50,6 +50,8 @@ import {
 import { BROADCAST_OVERLAY_CATEGORIES, BROADCAST_OVERLAYS_25, type BroadcastOverlayCategory } from "@/lib/broadcast-overlays-25";
 import { CHURCH_DESIGNS_10 } from "@/lib/church-designs-10";
 import { SPORTS_EVENTS_DESIGNS_15 } from "@/lib/sports-events-designs-15";
+import { EVENT_POSTERS_20 } from "@/lib/event-posters-20";
+import { EventPosterPreview } from "@/components/event-posters-studio";
 import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
 import {
   getMarketplaceCollections,
@@ -116,7 +118,7 @@ const FORMAT_TILES: Array<{
   { id: "church", label: "Church", meta: "10 Exact Designs", icon: Sparkles, ratioHint: "A3/16:9" },
   { id: "sports", label: "Football & Sports", meta: "15 Exact Designs", icon: Trophy, ratioHint: "A3/9:16" },
   { id: "corporate", label: "Corporate", meta: "16 Vector Artboards", icon: LayoutTemplate, ratioHint: "16:9" },
-  { id: "events", label: "Events & Awards", meta: "9 Vector Posters", icon: Calendar, ratioHint: "A4" },
+  { id: "events", label: "Events & Posters", meta: "20 Posters + 9 Vector", icon: Calendar, ratioHint: "4:5/A3" },
   { id: "intros", label: "YouTube Intros", meta: "10 designs · silent", icon: Clapperboard, ratioHint: "16:9" },
   { id: "social", label: "Social & School", meta: "Feed & Story", icon: Share2, ratioHint: "1:1" }
 ];
@@ -718,16 +720,62 @@ export function TemplatesClient() {
                   destination === "events" ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
                 }`}
               >
-                Events &amp; Awards ({VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Events").length})
+                Events &amp; Posters ({EVENT_POSTERS_20.length + VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Events").length})
               </button>
             </div>
-            <Link
-              href="/templates/graphics?mode=vector"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
-            >
-              <Pencil className="h-3.5 w-3.5" /> Open Vector Studio
-            </Link>
+            <div className="flex items-center gap-2">
+              {destination === "events" && (
+                <Link
+                  href="/templates/graphics?mode=eventPosters"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Open Event Posters Editor
+                </Link>
+              )}
+              <Link
+                href="/templates/graphics?mode=vector"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.12]"
+              >
+                <Pencil className="h-3.5 w-3.5" /> Open Vector Studio
+              </Link>
+            </div>
           </div>
+
+          {destination === "events" && (
+            <div className="space-y-2.5">
+              <div className="text-[12px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
+                Event Posters 21–40 (Editable Photos &amp; Text)
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {EVENT_POSTERS_20.filter(item => {
+                  if (!q) return true;
+                  return item.fullLabel.toLowerCase().includes(q) || item.category.toLowerCase().includes(q) || item.formatLabel.toLowerCase().includes(q);
+                }).map(item => (
+                  <Link
+                    key={item.id}
+                    href={`/templates/graphics?mode=eventPosters&item=${encodeURIComponent(item.id)}`}
+                    className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                  >
+                    <div className="relative flex h-[300px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-3">
+                      <EventPosterPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-2xl" />
+                      <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                        {item.category}
+                      </span>
+                      <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] text-[#a1a1aa]">
+                        {item.formatLabel}
+                      </span>
+                    </div>
+                    <div className="px-4 py-3">
+                      <div className="truncate text-[13.5px] font-semibold text-[#f5f5f7]">{item.fullLabel}</div>
+                      <div className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
+                        {item.width}×{item.height} · {item.photoSlotsCount > 0 ? `${item.photoSlotsCount} photo slot${item.photoSlotsCount > 1 ? "s" : ""}` : "Typographic"}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredVectorArtboards.map(item => (
@@ -809,6 +857,45 @@ export function TemplatesClient() {
               ))}
             </div>
           </section>
+          {/* Row 0A: Event Posters 21–40 (Editable Picture Slots & Typography) */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                  Event Posters · 21 to 40
+                </h2>
+                <p className="text-[12px] text-[#a1a1aa]">Amapiano, Weddings, Comedy, Gospel, Golf, Birthdays, Art, Cars, Fashion, Awards &amp; Stories — tap any photo slot to drop your own picture</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openDestination("events")}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+              >
+                See all 20 <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {EVENT_POSTERS_20.slice(0, 8).map(item => (
+                <Link
+                  key={item.id}
+                  href={`/templates/graphics?mode=eventPosters&item=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative flex h-[250px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
+                    <EventPosterPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
+                    <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      {item.formatLabel}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.fullLabel}</div>
+                    <div className="text-[10.5px] text-[#a1a1aa]">{item.category} · {item.width}×{item.height}</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+
           {/* Row 0B: Broadcast Overlays (25), Church (10), Football & Sports (15) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">

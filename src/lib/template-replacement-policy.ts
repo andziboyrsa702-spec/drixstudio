@@ -21,7 +21,7 @@ export const REPLACED_LEGACY_GRAPHIC_CATEGORIES = new Set<string>([
 ]);
 
 export const DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bitter:wght@100..900&family=Bodoni+Moda&family=Cardo:ital@0;1&family=Caveat&family=DM+Sans:wght@100..1000&family=Fira+Sans:wght@100;300;900&family=Inter:wght@300..900&family=Italiana&family=Lora:ital,wght@0,400..700;1,400&family=Monoton&family=Montserrat:wght@100..900&family=Orbitron&family=Outfit:wght@300..800&family=Poppins:wght@300;600;700&family=Righteous&family=Roboto+Condensed:wght@700&family=Shippori+Mincho&family=Space+Mono&family=Syne:wght@400..800&display=swap";
+  "https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;700;800&family=Archivo+Black&family=Bebas+Neue&family=Bitter:wght@100..900&family=Bodoni+Moda&family=Cardo:ital@0;1&family=Caveat&family=Cormorant+Garamond:ital,wght@0,600;1,500&family=DM+Sans:wght@100..1000&family=DM+Serif+Display:ital@0;1&family=Fira+Sans:wght@100;300;900&family=Inter:wght@300..900&family=Italiana&family=Lora:ital,wght@0,400..700;1,400&family=Monoton&family=Montserrat:wght@100..900&family=Orbitron&family=Outfit:wght@300..800&family=Poppins:wght@300;600;700&family=Righteous&family=Roboto+Condensed:wght@700&family=Shippori+Mincho&family=Space+Mono&family=Syne:wght@400..800&display=swap";
 
 export function isLegacyTemplateReplaced(item: {
   category: string;

@@ -15,6 +15,7 @@ import { VECTOR_ARTBOARD_CATALOG } from "../vector-artboard-catalog";
 import { BROADCAST_OVERLAYS_25 } from "../broadcast-overlays-25";
 import { CHURCH_DESIGNS_10 } from "../church-designs-10";
 import { SPORTS_EVENTS_DESIGNS_15 } from "../sports-events-designs-15";
+import { EVENT_POSTERS_20 } from "../event-posters-20";
 import { isLegacyTemplateReplaced } from "../template-replacement-policy";
 import {
   convertLiveTemplateToDocument,
@@ -141,6 +142,21 @@ export function getMarketplaceCatalog(): MarketplaceItem[] {
       tags: [se.subCategory.toLowerCase(), "football", "sports", "events", se.code.toLowerCase()],
       metaLabel: `${se.formatLabel} · ${se.subCategory}`,
       href: `/templates/graphics?mode=sports&item=${encodeURIComponent(se.id)}`
+    });
+  }
+
+  for (const ep of EVENT_POSTERS_20) {
+    items.push({
+      id: `ep:${ep.id}`,
+      rawId: ep.id,
+      kind: "graphic",
+      formatGroup: ep.formatLabel === "9:16" || ep.formatLabel === "1:1" ? "social" : "posters",
+      name: ep.fullLabel,
+      category: `Events · ${ep.category}`,
+      aspectRatio: ep.formatLabel,
+      tags: ["event", "poster", ep.category.toLowerCase(), ep.formatLabel.toLowerCase(), ep.code],
+      metaLabel: `${ep.formatLabel} · ${ep.photoSlotsCount > 0 ? `${ep.photoSlotsCount} photo slot${ep.photoSlotsCount > 1 ? "s" : ""}` : "Typographic"}`,
+      href: `/templates/graphics?mode=eventPosters&item=${encodeURIComponent(ep.id)}`
     });
   }
 

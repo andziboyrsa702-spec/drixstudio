@@ -1,0 +1,455 @@
+/**
+ * DRIX STUDIO — 20 Exact Event Posters (21 to 40)
+ * Preserves every exact dimension, typography, rotation, clip-path, -webkit-text-stroke,
+ * writing-mode, color, and `data-picture-slot` drop zone verbatim.
+ */
+
+export type EventPosterFormat = "4:5" | "A3" | "16:9" | "9:16" | "1:1";
+
+export type EventPosterItem = {
+  id: string;
+  code: string;
+  name: string;
+  fullLabel: string;
+  category: "Music & Nightlife" | "Celebrations" | "Community & Faith" | "Business & Sports" | "Stories";
+  formatLabel: EventPosterFormat;
+  width: number;
+  height: number;
+  background: string;
+  innerHtml: string;
+  photoSlotsCount: number;
+};
+
+export const EVENT_POSTERS_GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Syne:wght@800&family=Italiana&family=Caveat&family=Archivo+Black&family=Archivo:wght@400;800&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap";
+
+export const EVENT_POSTERS_20: EventPosterItem[] = [
+  {
+    id: "ep-21-amapiano-night",
+    code: "21",
+    name: "Amapiano Night",
+    fullLabel: "21. Amapiano Night",
+    category: "Music & Nightlife",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#3414a8",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:40px;top:60px;width:1000px;font-family:'Bebas Neue',sans-serif;font-size:230px;line-height:1.05;color:transparent;text-align:center;-webkit-text-stroke:3px #c8ff2e;">AMAPIANO</div>
+<div style="position:absolute;left:40px;top:260px;width:1000px;font-family:'Bebas Neue',sans-serif;font-size:230px;line-height:1.05;color:#c8ff2e;text-align:center;-webkit-text-stroke:0px #c8ff2e;">AMAPIANO</div>
+<div style="position:absolute;left:40px;top:460px;width:1000px;font-family:'Bebas Neue',sans-serif;font-size:230px;line-height:1.05;color:transparent;text-align:center;-webkit-text-stroke:3px #c8ff2e;">AMAPIANO</div>
+<div data-picture-slot style="position:absolute;left:240px;top:480px;width:600px;height:620px;background:#6a46e0;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;transform:rotate(-4deg);overflow:hidden;">DJ photo</div>
+<div style="position:absolute;left:0px;top:1110px;width:1080px;height:240px;box-sizing:border-box;background:#c8ff2e;"></div>
+<div style="position:absolute;left:60px;top:1150px;width:960px;font-family:'Archivo Black',sans-serif;font-size:60px;line-height:1.4;color:#16083f;text-align:left;">SAT 16 JAN · 18:00<br>[Venue] · R[00]</div>`
+  },
+  {
+    id: "ep-22-wedding-invite",
+    code: "22",
+    name: "Wedding Invite",
+    fullLabel: "22. Wedding Invite",
+    category: "Celebrations",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#f6f1ea",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:170px;top:90px;width:900px;height:1200px;box-sizing:border-box;background:#d8c7b0;border-radius:450px 450px 0 0"></div>
+<div data-picture-slot style="position:absolute;left:200px;top:120px;width:840px;height:1140px;background:#a8927a;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:420px 420px 0 0;overflow:hidden;">Couple photo</div>
+<div style="position:absolute;left:0px;top:1340px;width:1240px;font-family:'Italiana',sans-serif;font-size:150px;line-height:1.05;color:#3f2f25;text-align:center;">[Name] &amp; [Name]</div>
+<div style="position:absolute;left:0px;top:1540px;width:1240px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#7a5c48;text-align:center;letter-spacing:8px">ARE GETTING MARRIED</div>
+<div style="position:absolute;left:0px;top:1620px;width:1240px;font-family:'Cormorant Garamond',sans-serif;font-size:44px;line-height:1.05;color:#3f2f25;text-align:center;font-style:italic">8 May 2027 · [Venue]</div>`
+  },
+  {
+    id: "ep-23-comedy-night",
+    code: "23",
+    name: "Comedy Night",
+    fullLabel: "23. Comedy Night",
+    category: "Music & Nightlife",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#ffcc00",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:-150px;top:380px;width:900px;height:900px;box-sizing:border-box;background:#111111;border-radius:50%;"></div>
+<div data-picture-slot style="position:absolute;left:30px;top:560px;width:540px;height:790px;background:#6b6253;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Comedian cut-out</div>
+<div style="position:absolute;left:60px;top:50px;width:960px;font-family:'Bebas Neue',sans-serif;font-size:250px;line-height:0.95;color:#111111;text-align:left;">LAUGH<br>OUT LOUD</div>
+<div style="position:absolute;left:650px;top:620px;width:370px;height:370px;box-sizing:border-box;background:#e8322d;border-radius:50%;transform:rotate(10deg);"></div>
+<div style="position:absolute;left:650px;top:740px;width:370px;font-family:'Archivo Black',sans-serif;font-size:60px;line-height:1.05;color:#fff;text-align:center;transform:rotate(10deg);">R[00]<br>ONLY</div>
+<div style="position:absolute;left:640px;top:1080px;width:390px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.4;color:#111111;text-align:left;font-weight:800">Fri 29 Jan<br>19:30<br>[Venue]</div>`
+  },
+  {
+    id: "ep-24-gospel-concert",
+    code: "24",
+    name: "Gospel Concert",
+    fullLabel: "24. Gospel Concert",
+    category: "Community & Faith",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#12061f",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1240px;height:1754px;background:#2c1a45;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Choir photo</div>
+<div style="position:absolute;left:0px;top:0px;width:1240px;height:520px;box-sizing:border-box;background:#12061fd9;"></div>
+<div style="position:absolute;left:0px;top:1180px;width:1240px;height:574px;box-sizing:border-box;background:#12061fee;"></div>
+<div style="position:absolute;left:0px;top:100px;width:1240px;font-family:'DM Serif Display',sans-serif;font-size:240px;line-height:1.05;color:#f5cf6a;text-align:center;font-style:italic">Praise</div>
+<div style="position:absolute;left:0px;top:360px;width:1240px;font-family:'Archivo',sans-serif;font-size:60px;line-height:1.05;color:#fff;text-align:center;letter-spacing:22px">LIVE RECORDING</div>
+<div style="position:absolute;left:80px;top:1260px;width:1080px;font-family:'DM Serif Display',sans-serif;font-size:90px;line-height:1.05;color:#fff;text-align:center;">[Lead artist]</div>
+<div style="position:absolute;left:80px;top:1400px;width:1080px;font-family:'Cormorant Garamond',sans-serif;font-size:44px;line-height:1.05;color:#f5cf6a;text-align:center;font-style:italic">with [guest choirs]</div>
+<div style="position:absolute;left:420px;top:1500px;width:400px;height:2px;box-sizing:border-box;background:#f5cf6a;"></div>
+<div style="position:absolute;left:80px;top:1550px;width:1080px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.7;color:#fff;text-align:center;">28 March · 15:00 · [Arena]<br>Tickets R[000]</div>`
+  },
+  {
+    id: "ep-25-golf-day",
+    code: "25",
+    name: "Golf Day",
+    fullLabel: "25. Golf Day",
+    category: "Business & Sports",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#0e4a33",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:620px;top:0px;width:620px;height:1754px;box-sizing:border-box;background:#efe8d6;"></div>
+<div data-picture-slot style="position:absolute;left:620px;top:200px;width:540px;height:1100px;background:#5f8a6f;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Golfer photo</div>
+<div style="position:absolute;left:70px;top:160px;width:540px;font-family:'DM Serif Display',sans-serif;font-size:170px;line-height:1.05;color:#efe8d6;text-align:left;">Corporate<br>Golf<br>Day</div>
+<div style="position:absolute;left:90px;top:900px;width:420px;height:420px;box-sizing:border-box;background:#efe8d6;border-radius:50%;"></div>
+<div style="position:absolute;left:90px;top:1030px;width:420px;font-family:'DM Serif Display',sans-serif;font-size:100px;line-height:1.05;color:#0e4a33;text-align:center;">12.03<br>2027</div>
+<div style="position:absolute;left:70px;top:1470px;width:500px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.7;color:#efe8d6;text-align:left;">[Golf estate]<br>Four-ball R[0 000]<br>Shotgun start 11:00</div>
+<div style="position:absolute;left:690px;top:1480px;width:480px;font-family:'Cormorant Garamond',sans-serif;font-size:38px;line-height:1.3;color:#0e4a33;text-align:left;font-style:italic">Hosted by [Company] in aid of [cause]</div>`
+  },
+  {
+    id: "ep-26-birthday-bash",
+    code: "26",
+    name: "Birthday Bash",
+    fullLabel: "26. Birthday Bash",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#ff8fb1",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:-80px;top:-60px;width:320px;height:320px;box-sizing:border-box;background:#ffd23f;border-radius:50%;"></div>
+<div style="position:absolute;left:850px;top:120px;width:200px;height:200px;box-sizing:border-box;background:#3a86ff;border-radius:50%;"></div>
+<div style="position:absolute;left:880px;top:1100px;width:320px;height:320px;box-sizing:border-box;background:#ffd23f;border-radius:50%;"></div>
+<div style="position:absolute;left:40px;top:1000px;width:150px;height:150px;box-sizing:border-box;background:#3a86ff;border-radius:50%;"></div>
+<div data-picture-slot style="position:absolute;left:250px;top:250px;width:580px;height:580px;background:#c9597c;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:50%;border:18px solid #fff;overflow:hidden;">Birthday photo</div>
+<div style="position:absolute;left:0px;top:80px;width:1080px;font-family:'Caveat',sans-serif;font-size:90px;line-height:1.05;color:#3b0a2a;text-align:center;">You’re invited to</div>
+<div style="position:absolute;left:0px;top:860px;width:1080px;font-family:'Bebas Neue',sans-serif;font-size:220px;line-height:1.05;color:#fff;text-align:center;">[NAME]’S 30TH</div>
+<div style="position:absolute;left:0px;top:1120px;width:1080px;font-family:'Archivo',sans-serif;font-size:44px;line-height:1.5;color:#3b0a2a;text-align:center;font-weight:800">Sat 20 Feb · 14:00<br>[Address] · RSVP [number]</div>`
+  },
+  {
+    id: "ep-27-art-exhibition",
+    code: "27",
+    name: "Art Exhibition",
+    fullLabel: "27. Art Exhibition",
+    category: "Community & Faith",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#e8e6e1",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:80px;top:80px;width:520px;height:720px;box-sizing:border-box;background:#d33f2a;"></div>
+<div style="position:absolute;left:640px;top:80px;width:520px;height:340px;box-sizing:border-box;background:#1f3c88;"></div>
+<div data-picture-slot style="position:absolute;left:640px;top:460px;width:520px;height:900px;background:#8d8a84;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Artwork</div>
+<div style="position:absolute;left:80px;top:840px;width:520px;height:520px;box-sizing:border-box;background:#f0b429;border-radius:50%;"></div>
+<div style="position:absolute;left:80px;top:1430px;width:1080px;font-family:'Syne',sans-serif;font-size:128px;line-height:1.05;color:#111;text-align:left;font-weight:800">FORM/COLOUR</div>
+<div style="position:absolute;left:80px;top:1620px;width:1080px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#111;text-align:left;">[Gallery] · 5 – 26 June 2027 · Free entry</div>`
+  },
+  {
+    id: "ep-28-product-launch",
+    code: "28",
+    name: "Product Launch",
+    fullLabel: "28. Product Launch",
+    category: "Business & Sports",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#000000",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:20px;top:100px;width:1040px;height:1040px;box-sizing:border-box;background:transparent;border-radius:50%;border:2px solid rgba(120,170,255,0.15)"></div>
+<div style="position:absolute;left:120px;top:200px;width:840px;height:840px;box-sizing:border-box;background:transparent;border-radius:50%;border:2px solid rgba(120,170,255,0.3)"></div>
+<div style="position:absolute;left:220px;top:300px;width:640px;height:640px;box-sizing:border-box;background:transparent;border-radius:50%;border:2px solid rgba(120,170,255,0.55)"></div>
+<div data-picture-slot style="position:absolute;left:340px;top:320px;width:400px;height:600px;background:#1c2233;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:40px;overflow:hidden;">Product shot</div>
+<div style="position:absolute;left:0px;top:90px;width:1080px;font-family:'Archivo',sans-serif;font-size:32px;line-height:1.05;color:#8fb4ff;text-align:center;letter-spacing:18px">INTRODUCING</div>
+<div style="position:absolute;left:0px;top:990px;width:1080px;font-family:'Syne',sans-serif;font-size:150px;line-height:1.05;color:#fff;text-align:center;font-weight:800">[Product]</div>
+<div style="position:absolute;left:0px;top:1180px;width:1080px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#aab4c8;text-align:center;">Live reveal · 4 March · 10:00</div>`
+  },
+  {
+    id: "ep-29-career-expo",
+    code: "29",
+    name: "Career Expo",
+    fullLabel: "29. Career Expo",
+    category: "Business & Sports",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#ff6b35",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:70px;top:80px;width:1100px;font-family:'Archivo Black',sans-serif;font-size:200px;line-height:1;color:#101828;text-align:left;">CAREER<br>EXPO</div>
+<div style="position:absolute;left:70px;top:640px;width:540px;height:300px;box-sizing:border-box;background:#fff;"></div>
+<div style="position:absolute;left:110px;top:690px;width:470px;font-family:'Archivo Black',sans-serif;font-size:54px;line-height:1.05;color:#101828;text-align:left;">50+<br>[exhibitors]</div>
+<div style="position:absolute;left:630px;top:640px;width:540px;height:300px;box-sizing:border-box;background:#ffd166;"></div>
+<div style="position:absolute;left:670px;top:690px;width:470px;font-family:'Archivo Black',sans-serif;font-size:54px;line-height:1.05;color:#101828;text-align:left;">Bursaries</div>
+<div style="position:absolute;left:70px;top:970px;width:540px;height:300px;box-sizing:border-box;background:#9ee6cf;"></div>
+<div style="position:absolute;left:110px;top:1020px;width:470px;font-family:'Archivo Black',sans-serif;font-size:54px;line-height:1.05;color:#101828;text-align:left;">CV<br>clinic</div>
+<div style="position:absolute;left:630px;top:970px;width:540px;height:300px;box-sizing:border-box;background:#fff;"></div>
+<div style="position:absolute;left:670px;top:1020px;width:470px;font-family:'Archivo Black',sans-serif;font-size:54px;line-height:1.05;color:#101828;text-align:left;">Free<br>entry</div>
+<div style="position:absolute;left:70px;top:1420px;width:1100px;font-family:'Archivo',sans-serif;font-size:60px;line-height:1.5;color:#fff;text-align:left;font-weight:800">22 April 2027<br>09:00 – 15:00 · [Campus hall]</div>`
+  },
+  {
+    id: "ep-30-family-picnic",
+    code: "30",
+    name: "Family Picnic",
+    fullLabel: "30. Family Picnic",
+    category: "Community & Faith",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#bfe3ff",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:760px;top:70px;width:240px;height:240px;box-sizing:border-box;background:#ffd23f;border-radius:50%;"></div>
+<div style="position:absolute;left:-200px;top:780px;width:900px;height:700px;box-sizing:border-box;background:#5fae5a;border-radius:50%;"></div>
+<div style="position:absolute;left:400px;top:840px;width:900px;height:700px;box-sizing:border-box;background:#3f8f4a;border-radius:50%;"></div>
+<div style="position:absolute;left:60px;top:120px;width:800px;font-family:'DM Serif Display',sans-serif;font-size:190px;line-height:1;color:#14361f;text-align:left;">Family<br>Picnic</div>
+<div data-picture-slot style="position:absolute;left:120px;top:580px;width:840px;height:480px;background:#7fa37a;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border:16px solid #fff;transform:rotate(-3deg);overflow:hidden;">Family photo</div>
+<div style="position:absolute;left:60px;top:1150px;width:960px;font-family:'Archivo',sans-serif;font-size:50px;line-height:1.4;color:#fff;text-align:center;font-weight:800">6 March · 10:00 · [Park]<br>Bring a blanket and a basket</div>`
+  },
+  {
+    id: "ep-31-car-show",
+    code: "31",
+    name: "Car Show",
+    fullLabel: "31. Car Show",
+    category: "Business & Sports",
+    formatLabel: "16:9",
+    width: 1600,
+    height: 900,
+    background: "#0a0a0a",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:500px;top:0px;width:1100px;height:900px;background:#33363d;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;clip-path:polygon(22% 0,100% 0,100% 100%,0 100%);overflow:hidden;">Car photo</div>
+<div style="position:absolute;left:0px;top:720px;width:900px;height:14px;box-sizing:border-box;background:#ff2a2a;transform:skewX(-20deg)"></div>
+<div style="position:absolute;left:60px;top:80px;width:900px;font-family:'Bebas Neue',sans-serif;font-size:280px;line-height:0.9;color:#fff;text-align:left;font-style:italic">SHOW &amp;<br>SHINE</div>
+<div style="position:absolute;left:70px;top:760px;width:800px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.05;color:#fff;text-align:left;font-weight:800">17 April · [Raceway] · Entry R[00]</div>
+<div style="position:absolute;left:70px;top:650px;width:500px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#ff2a2a;text-align:left;letter-spacing:8px">CARS · BIKES · MUSIC</div>`
+  },
+  {
+    id: "ep-32-fashion-show",
+    code: "32",
+    name: "Fashion Show",
+    fullLabel: "32. Fashion Show",
+    category: "Music & Nightlife",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#d9d2c7",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:160px;top:0px;width:760px;height:1920px;background:#8f8579;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Model photo</div>
+<div style="position:absolute;left:20px;top:80px;width:140px;font-family:'Italiana',sans-serif;font-size:150px;line-height:1.05;color:#111;text-align:left;writing-mode:vertical-rl;">RUNWAY 2027</div>
+<div style="position:absolute;left:930px;top:1000px;width:130px;font-family:'Italiana',sans-serif;font-size:90px;line-height:1.05;color:#111;text-align:left;writing-mode:vertical-rl;">COLLECTION ONE</div>
+<div style="position:absolute;left:160px;top:1600px;width:760px;height:200px;box-sizing:border-box;background:#111;"></div>
+<div style="position:absolute;left:160px;top:1640px;width:760px;font-family:'Archivo',sans-serif;font-size:44px;line-height:1.6;color:#d9d2c7;text-align:center;letter-spacing:8px">14 MAY · 19:00<br>[VENUE]</div>`
+  },
+  {
+    id: "ep-33-awards-night",
+    code: "33",
+    name: "Awards Night",
+    fullLabel: "33. Awards Night",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#090909",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(-70deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(-56deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(-42deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(-28deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(-14deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(0deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(14deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(28deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(42deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(56deg);opacity:.35"></div>
+<div style="position:absolute;left:538px;top:-100px;width:4px;height:900px;box-sizing:border-box;background:#d6af52;transform-origin:bottom;transform:rotate(70deg);opacity:.35"></div>
+<div style="position:absolute;left:390px;top:440px;width:300px;height:300px;box-sizing:border-box;background:#d6af52;transform:rotate(45deg);"></div>
+<div style="position:absolute;left:390px;top:500px;width:300px;font-family:'Archivo',sans-serif;font-size:150px;line-height:1.05;color:#090909;text-align:center;">★</div>
+<div style="position:absolute;left:0px;top:880px;width:1080px;font-family:'DM Serif Display',sans-serif;font-size:130px;line-height:1;color:#f7e7bb;text-align:center;">The Excellence<br>Awards</div>
+<div style="position:absolute;left:0px;top:1190px;width:1080px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#d6af52;text-align:center;letter-spacing:8px">30 APRIL 2027 · BLACK TIE</div>`
+  },
+  {
+    id: "ep-34-health-screening",
+    code: "34",
+    name: "Health Screening",
+    fullLabel: "34. Health Screening",
+    category: "Community & Faith",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#ffffff",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:1080px;height:620px;box-sizing:border-box;background:#00857c;"></div>
+<div style="position:absolute;left:800px;top:80px;width:70px;height:210px;box-sizing:border-box;background:#fff;"></div>
+<div style="position:absolute;left:730px;top:150px;width:210px;height:70px;box-sizing:border-box;background:#fff;"></div>
+<div style="position:absolute;left:60px;top:110px;width:700px;font-family:'Syne',sans-serif;font-size:120px;line-height:1.05;color:#fff;text-align:left;font-weight:800">Free<br>health<br>day</div>
+<div data-picture-slot style="position:absolute;left:60px;top:520px;width:960px;height:460px;background:#86b8b3;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:32px;overflow:hidden;">Community photo</div>
+<div style="position:absolute;left:60px;top:1030px;width:300px;font-family:'Archivo Black',sans-serif;font-size:42px;line-height:1.05;color:#00857c;text-align:center;">Blood<br>pressure</div>
+<div style="position:absolute;left:390px;top:1030px;width:300px;font-family:'Archivo Black',sans-serif;font-size:42px;line-height:1.05;color:#00857c;text-align:center;">Sugar<br>test</div>
+<div style="position:absolute;left:720px;top:1030px;width:300px;font-family:'Archivo Black',sans-serif;font-size:42px;line-height:1.05;color:#00857c;text-align:center;">Eye<br>check</div>
+<div style="position:absolute;left:60px;top:1180px;width:960px;height:2px;box-sizing:border-box;background:#00857c;"></div>
+<div style="position:absolute;left:60px;top:1215px;width:960px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#123;text-align:center;font-weight:800">9 February · 08:00 · [Clinic or hall]</div>`
+  },
+  {
+    id: "ep-35-braai-day",
+    code: "35",
+    name: "Braai Day",
+    fullLabel: "35. Braai Day",
+    category: "Celebrations",
+    formatLabel: "1:1",
+    width: 1080,
+    height: 1080,
+    background: "#2b1a12",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:90px;top:90px;width:900px;height:900px;box-sizing:border-box;background:transparent;border-radius:50%;border:30px solid #e9672b"></div>
+<div style="position:absolute;left:190px;top:270px;width:700px;height:10px;box-sizing:border-box;background:#6b4a38;"></div>
+<div style="position:absolute;left:190px;top:360px;width:700px;height:10px;box-sizing:border-box;background:#6b4a38;"></div>
+<div style="position:absolute;left:190px;top:450px;width:700px;height:10px;box-sizing:border-box;background:#6b4a38;"></div>
+<div style="position:absolute;left:190px;top:540px;width:700px;height:10px;box-sizing:border-box;background:#6b4a38;"></div>
+<div style="position:absolute;left:190px;top:630px;width:700px;height:10px;box-sizing:border-box;background:#6b4a38;"></div>
+<div style="position:absolute;left:190px;top:720px;width:700px;height:10px;box-sizing:border-box;background:#6b4a38;"></div>
+<div style="position:absolute;left:190px;top:810px;width:700px;height:10px;box-sizing:border-box;background:#6b4a38;"></div>
+<div style="position:absolute;left:0px;top:250px;width:1080px;font-family:'Caveat',sans-serif;font-size:100px;line-height:1.05;color:#f7e3c4;text-align:center;">Come over for a</div>
+<div style="position:absolute;left:0px;top:390px;width:1080px;font-family:'Bebas Neue',sans-serif;font-size:320px;line-height:1.05;color:#fff;text-align:center;">BRAAI</div>
+<div style="position:absolute;left:0px;top:730px;width:1080px;font-family:'Archivo',sans-serif;font-size:44px;line-height:1.5;color:#f7e3c4;text-align:center;font-weight:800">Sat 13:00 · [Home address]<br>Bring your own drinks</div>`
+  },
+  {
+    id: "ep-36-open-house",
+    code: "36",
+    name: "Open House",
+    fullLabel: "36. Open House",
+    category: "Business & Sports",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#f4f4f2",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1080px;height:860px;background:#8a9aa5;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Property photo</div>
+<div style="position:absolute;left:60px;top:780px;width:520px;height:160px;box-sizing:border-box;background:#1b2a3a;"></div>
+<div style="position:absolute;left:60px;top:825px;width:520px;font-family:'Archivo Black',sans-serif;font-size:64px;line-height:1.05;color:#fff;text-align:center;">OPEN HOUSE</div>
+<div style="position:absolute;left:60px;top:990px;width:960px;font-family:'DM Serif Display',sans-serif;font-size:70px;line-height:1.05;color:#1b2a3a;text-align:left;">[3] bed · [2] bath · [2] garage</div>
+<div style="position:absolute;left:60px;top:1110px;width:620px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.6;color:#444;text-align:left;">Sunday 11:00 – 14:00<br>[Street address]</div>
+<div style="position:absolute;left:640px;top:1130px;width:380px;font-family:'Archivo Black',sans-serif;font-size:64px;line-height:1.05;color:#b4862b;text-align:right;">R[price]</div>
+<div style="position:absolute;left:60px;top:1270px;width:960px;font-family:'Archivo',sans-serif;font-size:28px;line-height:1.05;color:#1b2a3a;text-align:left;">[Agent name] · [Contact number]</div>`
+  },
+  {
+    id: "ep-37-story-school-reunion",
+    code: "37",
+    name: "Story School Reunion",
+    fullLabel: "37. Story School Reunion",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#efe4cc",
+    photoSlotsCount: 2,
+    innerHtml: `<div style="position:absolute;left:0px;top:120px;width:1080px;font-family:'Caveat',sans-serif;font-size:130px;line-height:1;color:#7a1f1f;text-align:center;">Remember<br>when?</div>
+<div data-picture-slot style="position:absolute;left:120px;top:520px;width:620px;height:700px;background:#9b8667;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border:28px solid #fff;transform:rotate(-7deg);overflow:hidden;">Old class photo</div>
+<div data-picture-slot style="position:absolute;left:420px;top:900px;width:540px;height:620px;background:#7c6a50;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border:28px solid #fff;transform:rotate(6deg);overflow:hidden;">Recent photo</div>
+<div style="position:absolute;left:0px;top:1600px;width:1080px;font-family:'Bebas Neue',sans-serif;font-size:150px;line-height:1.05;color:#2a1c10;text-align:center;">CLASS OF [YEAR]</div>
+<div style="position:absolute;left:0px;top:1780px;width:1080px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#7a1f1f;text-align:center;font-weight:800">Reunion · [Date] · [Venue]</div>`
+  },
+  {
+    id: "ep-38-story-flash-sale",
+    code: "38",
+    name: "Story Flash Sale",
+    fullLabel: "38. Story Flash Sale",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#e10600",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:-40px;top:140px;width:1160px;font-family:'Archivo Black',sans-serif;font-size:700px;line-height:1.05;color:#fff;text-align:center;letter-spacing:-30px">50</div>
+<div style="position:absolute;left:0px;top:880px;width:1080px;font-family:'Archivo Black',sans-serif;font-size:220px;line-height:1.05;color:#111;text-align:center;">% OFF</div>
+<div style="position:absolute;left:-80px;top:1180px;width:1240px;height:150px;box-sizing:border-box;background:#fff200;transform:rotate(-6deg);"></div>
+<div style="position:absolute;left:-80px;top:1205px;width:1240px;font-family:'Archivo Black',sans-serif;font-size:80px;line-height:1.05;color:#111;text-align:center;transform:rotate(-6deg);">TODAY ONLY · TODAY ONLY</div>
+<div style="position:absolute;left:0px;top:1540px;width:1080px;font-family:'Archivo',sans-serif;font-size:48px;line-height:1.6;color:#fff;text-align:center;font-weight:800">[Store name]<br>Ends midnight · T&amp;Cs apply</div>`
+  },
+  {
+    id: "ep-39-story-charity-walk",
+    code: "39",
+    name: "Story Charity Walk",
+    fullLabel: "39. Story Charity Walk",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#f3f0ff",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:140px;top:-200px;width:800px;height:1100px;box-sizing:border-box;background:#6c4ce0;border-radius:400px"></div>
+<div data-picture-slot style="position:absolute;left:200px;top:260px;width:680px;height:900px;background:#a391e8;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:340px;overflow:hidden;">Walkers photo</div>
+<div style="position:absolute;left:0px;top:1240px;width:1080px;font-family:'DM Serif Display',sans-serif;font-size:150px;line-height:1;color:#2a1a66;text-align:center;">Walk for<br>Hope</div>
+<div style="position:absolute;left:0px;top:1610px;width:1080px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.05;color:#2a1a66;text-align:center;font-weight:800">5 km · 25 September · 07:00</div>
+<div style="position:absolute;left:240px;top:1720px;width:600px;height:110px;box-sizing:border-box;background:#2a1a66;border-radius:60px"></div>
+<div style="position:absolute;left:240px;top:1752px;width:600px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#fff;text-align:center;">Register at [link]</div>`
+  },
+  {
+    id: "ep-40-story-live-stream",
+    code: "40",
+    name: "Story Live Stream",
+    fullLabel: "40. Story Live Stream",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#04121c",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:90px;top:730px;width:18px;height:60px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:130px;top:662px;width:18px;height:197px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:170px;top:593px;width:18px;height:334px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:210px;top:525px;width:18px;height:471px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:250px;top:666px;width:18px;height:188px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:290px;top:598px;width:18px;height:325px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:330px;top:529px;width:18px;height:462px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:370px;top:671px;width:18px;height:179px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:410px;top:602px;width:18px;height:316px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:450px;top:534px;width:18px;height:453px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:490px;top:675px;width:18px;height:170px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:530px;top:607px;width:18px;height:307px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:570px;top:538px;width:18px;height:444px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:610px;top:680px;width:18px;height:161px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:650px;top:611px;width:18px;height:298px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:690px;top:543px;width:18px;height:435px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:730px;top:684px;width:18px;height:152px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:770px;top:616px;width:18px;height:289px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:810px;top:547px;width:18px;height:426px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:850px;top:689px;width:18px;height:143px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:890px;top:620px;width:18px;height:280px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:930px;top:552px;width:18px;height:417px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:970px;top:693px;width:18px;height:134px;box-sizing:border-box;background:#19e3c2;border-radius:9px"></div>
+<div style="position:absolute;left:90px;top:150px;width:230px;height:90px;box-sizing:border-box;background:#ff3355;border-radius:50px"></div>
+<div style="position:absolute;left:90px;top:170px;width:230px;font-family:'Archivo Black',sans-serif;font-size:44px;line-height:1.05;color:#fff;text-align:center;">LIVE</div>
+<div style="position:absolute;left:90px;top:1100px;width:900px;font-family:'Syne',sans-serif;font-size:170px;line-height:1.05;color:#fff;text-align:left;font-weight:800">Tonight<br>at 20:00</div>
+<div style="position:absolute;left:90px;top:1520px;width:900px;font-family:'Archivo',sans-serif;font-size:48px;line-height:1.05;color:#19e3c2;text-align:left;font-weight:800">[Show name] with [host]</div>
+<div style="position:absolute;left:90px;top:1620px;width:900px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#fff;text-align:left;">Set a reminder · [platform]</div>`
+  }
+];
+
+export function buildEventPosterStandaloneHtml(
+  poster: EventPosterItem,
+  innerHtmlOverride?: string,
+  backgroundOverride?: string
+): string {
+  const safeTitle = poster.fullLabel.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const bg = backgroundOverride ?? poster.background;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${safeTitle} · DRIX Event Poster</title>
+<link rel="stylesheet" href="${EVENT_POSTERS_GOOGLE_FONTS_URL}">
+<style>body{margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>
+</head>
+<body>
+<div style="position:relative;width:${poster.width}px;height:${poster.height}px;overflow:hidden;background:${bg}">${innerHtmlOverride ?? poster.innerHtml}</div>
+</body>
+</html>`;
+}
