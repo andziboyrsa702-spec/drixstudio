@@ -429,8 +429,6 @@ export function TemplatesClient() {
             <span>·</span>
             <span>{libraryStats.intros} Intros</span>
             <span>·</span>
-            <span>{libraryStats.outros} Outros</span>
-            <span>·</span>
             <span>{libraryStats.motion} Motion</span>
           </div>
           <button
@@ -458,7 +456,6 @@ export function TemplatesClient() {
                   ["social", `Social (${libraryStats.social})`],
                   ["presentations", `Presentations (${libraryStats.presentations})`],
                   ["intros", `Intros (${libraryStats.intros})`],
-                  ["outros", `Outros (${libraryStats.outros})`],
                   ["motion", `Motion (${libraryStats.motion})`]
                 ] as const
               ).map(([groupKey, label]) => (
