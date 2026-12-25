@@ -75,21 +75,47 @@ function drawBorderSide(
   ctx.restore();
 }
 
-/**
- * Pure Canvas 2D renderer for positioned broadcast overlay HTML (`<div style="left:...;top:...;...">`).
- * Zero SVG foreignObject, zero canvas tainting, works identically in Chrome, Edge, Safari, Firefox & Electron.
- */
-export function renderExactHtmlBoxesToCanvas(
-  ctx: CanvasRenderingContext2D,
-  rawHtml: string,
-  targetW = 1920,
-  targetH = 1080,
-  opts?: { sourceWidth?: number; sourceHeight?: number; background?: string; transparent?: boolean }
-): boolean {
-  if (typeof DOMParser === "undefined" || !rawHtml?.trim()) return false;
-  const srcW = opts?.sourceWidth && opts.sourceWidth >= 200 ? opts.sourceWidth : 1920;
-  const srcH = opts?.sourceHeight && opts.sourceHeight >= 200 ? opts.sourceHeight : 1080;
+export type BroadcastOverlaySlotKind = "clock" | "wallclock" | "score" | "ticker" | "text";
 
+export type BroadcastOverlaySlot = {
+  index: number;
+  label: string;
+  text: string;
+  kind: BroadcastOverlaySlotKind;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  background: string;
+  color: string;
+};
+
+export function formatMatchClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function parseMatchClockToSeconds(text: string): number | null {
+  const m = text.trim().match(/^(\d{1,3}):([0-5]\d)$/);
+  if (!m) return null;
+  const mins = Number(m[1]);
+  const secs = Number(m[2]);
+  if (!Number.isFinite(mins) || !Number.isFinite(secs)) return null;
+  return mins * 60 + secs;
+}
+
+export function formatLocalWallClock(date: Date = new Date()): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/**
+ * Classifies every text element inside a broadcast overlay HTML fragment into editable slots
+ * (match clock `MM:SS`, wall clock `HH:MM`, score digit, scrolling ticker, or normal text).
+ */
+export function parseBroadcastOverlaySlots(rawHtml: string): BroadcastOverlaySlot[] {
+  if (typeof DOMParser === "undefined" || !rawHtml?.trim()) return [];
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(`<!DOCTYPE html><body>${rawHtml}</body>`, "text/html");
@@ -97,6 +123,251 @@ export function renderExactHtmlBoxesToCanvas(
       const st = el.getAttribute("style") || "";
       return /left\s*:|top\s*:/i.test(st);
     });
+    const slots: BroadcastOverlaySlot[] = [];
+    divs.forEach((el, index) => {
+      const rawText = (el.textContent ?? "").replace(/\u2003/g, "  ").trim();
+      if (!rawText) return;
+      const s = el.style;
+      const left = parsePxValue(s.left, 0);
+      const top = parsePxValue(s.top, 0);
+      const width = parsePxValue(s.width, 0);
+      const height = parsePxValue(s.height, 0);
+      const background = (s.backgroundColor || s.background || "transparent").trim();
+      const color = (s.color || "#ffffff").trim();
+
+      let kind: BroadcastOverlaySlotKind = "text";
+      let label = `Text ${slots.length + 1}`;
+      if (width >= 900 && top >= 980 && (rawText.includes("■") || rawText.includes("•") || rawText.includes("|"))) {
+        kind = "ticker";
+        label = "Ticker";
+      } else if (width <= 180 && height <= 80 && /^\d{1,2}:[0-5]\d$/.test(rawText)) {
+        // Top-right small clock under [NET] is a wall clock (e.g. 19:00); sports bug (left < 1200) is a live match clock (e.g. 67:12).
+        if (left >= 1500 && top <= 200) {
+          kind = "wallclock";
+          label = "Live Time";
+        } else {
+          kind = "clock";
+          label = "Match Clock";
+        }
+      } else if (width <= 120 && height <= 90 && /^\d{1,2}$/.test(rawText) && top <= 200) {
+        kind = "score";
+        const scoreCount = slots.filter(sl => sl.kind === "score").length;
+        label = scoreCount === 0 ? "Home Score" : scoreCount === 1 ? "Away Score" : `Score ${scoreCount + 1}`;
+      } else {
+        const preview = rawText.replace(/\s+/g, " ").slice(0, 18);
+        label = preview.length < rawText.length ? `${preview}…` : preview;
+      }
+
+      slots.push({
+        index,
+        label,
+        text: el.textContent ?? "",
+        kind,
+        left,
+        top,
+        width,
+        height,
+        background,
+        color
+      });
+    });
+    return slots;
+  } catch {
+    return [];
+  }
+}
+
+export function isDynamicBroadcastOverlay(rawHtml?: string | null): boolean {
+  if (!rawHtml) return false;
+  return parseBroadcastOverlaySlots(rawHtml).some(
+    s => s.kind === "clock" || s.kind === "wallclock" || s.kind === "ticker"
+  );
+}
+
+function drawFullBorder(
+  ctx: CanvasRenderingContext2D,
+  borderDecl: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number
+) {
+  const m = borderDecl.trim().match(/^([\d.]+)px\s+\w+\s+(.+)$/i);
+  if (!m) return;
+  const bw = Number.parseFloat(m[1]);
+  const color = m[2].trim();
+  if (!Number.isFinite(bw) || bw <= 0 || color === "transparent") return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = bw;
+  if (radius > 0 && typeof ctx.roundRect === "function") {
+    ctx.beginPath();
+    ctx.roundRect(x + bw / 2, y + bw / 2, w - bw, h - bw, radius);
+    ctx.stroke();
+  } else {
+    ctx.strokeRect(x + bw / 2, y + bw / 2, w - bw, h - bw);
+  }
+  ctx.restore();
+}
+
+export type LiveOverlayRenderOptions = {
+  sourceWidth?: number;
+  sourceHeight?: number;
+  background?: string;
+  transparent?: boolean;
+  /** Per-element text overrides keyed by `div` index inside `rawHtml` */
+  textOverrides?: Record<number, string>;
+  /** Override text for any detected match clock (`MM:SS`) */
+  matchClockText?: string;
+  /** Override text for any detected wall clock (`HH:MM`) */
+  wallClockText?: string;
+  /** Horizontal scroll offset (px) for detected ticker bars */
+  tickerOffsetPx?: number;
+  /** Broadcast left-to-right wipe animation progress (0..1) */
+  wipeProgress?: number;
+};
+
+type ParsedOverlayRun = { text: string; bold: boolean; color: string; gapLeft: number };
+
+type ParsedOverlayDiv = {
+  idx: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  bg: string;
+  opacity: number | null;
+  radius: number;
+  border: string;
+  borderTop: string;
+  borderBottom: string;
+  borderLeft: string;
+  borderRight: string;
+  color: string;
+  fontSize: number;
+  fontWeight: string;
+  fontFamily: string;
+  lineHeightMult: number;
+  pad: { top: number; right: number; bottom: number; left: number };
+  justify: string;
+  alignItems: string;
+  originalPlain: string;
+  hasBoldChild: boolean;
+  boldColor: string;
+  isTickerBar: boolean;
+  isWallClock: boolean;
+  isMatchClock: boolean;
+  runs: ParsedOverlayRun[];
+};
+
+const PARSED_OVERLAY_CACHE = new Map<string, ParsedOverlayDiv[]>();
+
+function getParsedOverlayDivs(rawHtml: string): ParsedOverlayDiv[] {
+  const hit = PARSED_OVERLAY_CACHE.get(rawHtml);
+  if (hit) return hit;
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<!DOCTYPE html><body>${rawHtml}</body>`, "text/html");
+  const divs = Array.from(doc.body.querySelectorAll("div")).filter(el => {
+    const st = el.getAttribute("style") || "";
+    return /left\s*:|top\s*:/i.test(st);
+  });
+
+  const parsed: ParsedOverlayDiv[] = [];
+  for (let idx = 0; idx < divs.length; idx++) {
+    const el = divs[idx];
+    const s = el.style;
+    const x = parsePxValue(s.left, 0);
+    const y = parsePxValue(s.top, 0);
+    const w = parsePxValue(s.width, 0);
+    const h = parsePxValue(s.height, 0);
+    if (w <= 0 || h <= 0) continue;
+
+    const baseColor = (s.color || "#ffffff").trim();
+    const originalPlain = (el.textContent ?? "").trim();
+    const isTickerBar = w >= 900 && y >= 980 && (originalPlain.includes("■") || originalPlain.includes("•") || originalPlain.includes("|"));
+    const isWallClock = w <= 180 && h <= 80 && /^\d{1,2}:[0-5]\d$/.test(originalPlain) && x >= 1500 && y <= 200;
+    const isMatchClock = w <= 180 && h <= 80 && /^\d{1,2}:[0-5]\d$/.test(originalPlain) && !isWallClock;
+
+    const boldEl = el.querySelector("b, strong") as HTMLElement | null;
+    const runs: ParsedOverlayRun[] = [];
+    el.childNodes.forEach(node => {
+      if (node.nodeType === 3) {
+        const text = node.textContent ?? "";
+        if (text) runs.push({ text, bold: false, color: baseColor, gapLeft: 0 });
+      } else if (node.nodeType === 1) {
+        const child = node as HTMLElement;
+        const tag = child.tagName.toLowerCase();
+        const text = child.textContent ?? "";
+        if (!text) return;
+        if (tag === "b" || tag === "strong") {
+          const c = (child.style.color || "#d6ff3f").trim();
+          runs.push({ text, bold: true, color: c, gapLeft: parsePxValue(child.style.marginLeft, 16) });
+        } else {
+          runs.push({ text, bold: false, color: child.style.color || baseColor, gapLeft: 0 });
+        }
+      }
+    });
+
+    parsed.push({
+      idx,
+      x,
+      y,
+      w,
+      h,
+      bg: (s.backgroundColor || s.background || "").trim(),
+      opacity: s.opacity ? Math.max(0, Math.min(1, Number.parseFloat(s.opacity) || 1)) : null,
+      radius: parsePxValue(s.borderRadius, 0),
+      border: s.border || "",
+      borderTop: s.borderTop || "",
+      borderBottom: s.borderBottom || "",
+      borderLeft: s.borderLeft || "",
+      borderRight: s.borderRight || "",
+      color: baseColor,
+      fontSize: parsePxValue(s.fontSize, 28),
+      fontWeight: s.fontWeight || "700",
+      fontFamily: s.fontFamily || "'Roboto Condensed', 'Arial Narrow', Arial, sans-serif",
+      lineHeightMult: s.lineHeight ? parsePxValue(s.lineHeight, 1.25) : 1.22,
+      pad: parsePaddingBox(s.padding, s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft),
+      justify: (s.justifyContent || s.textAlign || "flex-start").toLowerCase(),
+      alignItems: (s.alignItems || "center").toLowerCase(),
+      originalPlain,
+      hasBoldChild: Boolean(boldEl),
+      boldColor: (boldEl?.style.color || "#d6ff3f").trim(),
+      isTickerBar,
+      isWallClock,
+      isMatchClock,
+      runs
+    });
+  }
+
+  if (PARSED_OVERLAY_CACHE.size >= 16) {
+    const oldest = PARSED_OVERLAY_CACHE.keys().next().value;
+    if (oldest) PARSED_OVERLAY_CACHE.delete(oldest);
+  }
+  PARSED_OVERLAY_CACHE.set(rawHtml, parsed);
+  return parsed;
+}
+
+/**
+ * Pure Canvas 2D renderer for positioned broadcast overlay HTML (`<div style="left:...;top:...;...">`).
+ * Caches parsed DOM once per overlay for smooth 60 FPS live clocks, scrolling tickers,
+ * multi-line text, full borders, `<b>` highlights, live text overrides, and wipe-in animations.
+ */
+export function renderExactHtmlBoxesToCanvas(
+  ctx: CanvasRenderingContext2D,
+  rawHtml: string,
+  targetW = 1920,
+  targetH = 1080,
+  opts?: LiveOverlayRenderOptions
+): boolean {
+  if (typeof DOMParser === "undefined" || !rawHtml?.trim()) return false;
+  const srcW = opts?.sourceWidth && opts.sourceWidth >= 200 ? opts.sourceWidth : 1920;
+  const srcH = opts?.sourceHeight && opts.sourceHeight >= 200 ? opts.sourceHeight : 1080;
+
+  try {
+    const divs = getParsedOverlayDivs(rawHtml);
     if (divs.length === 0) return false;
 
     const scale = Math.min(targetW / srcW, targetH / srcH);
@@ -111,103 +382,135 @@ export function renderExactHtmlBoxesToCanvas(
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
 
-    let drawn = 0;
-    for (const el of divs) {
-      const s = el.style;
-      const x = parsePxValue(s.left, 0);
-      const y = parsePxValue(s.top, 0);
-      const w = parsePxValue(s.width, 0);
-      const h = parsePxValue(s.height, 0);
-      if (w <= 0 || h <= 0) continue;
+    // Authentic TV left-to-right wipe-in when taking overlay to Program
+    const wipe = opts?.wipeProgress;
+    const hasWipe = typeof wipe === "number" && wipe < 0.999;
+    const clampedWipe = hasWipe ? Math.max(0.001, Math.min(1, wipe)) : 1;
 
-      // Background fill (transparent safe for camera overlays)
-      const bg = (s.backgroundColor || s.background || "").trim();
-      const radius = parsePxValue(s.borderRadius, 0);
-      if (bg && bg !== "transparent" && bg !== "none") {
+    for (let i = 0; i < divs.length; i++) {
+      const d = divs[i];
+      ctx.save();
+      if (hasWipe) {
+        const localProgress = Math.max(0, Math.min(1, clampedWipe * 1.15 - i * 0.02));
+        if (localProgress <= 0.001) {
+          ctx.restore();
+          continue;
+        }
+        ctx.beginPath();
+        ctx.rect(d.x - 2, d.y - 2, (d.w + 4) * localProgress, d.h + 4);
+        ctx.clip();
+      }
+
+      if (d.bg && d.bg !== "transparent" && d.bg !== "none") {
         ctx.save();
-        if (s.opacity) ctx.globalAlpha = Math.max(0, Math.min(1, Number.parseFloat(s.opacity) || 1));
-        ctx.fillStyle = bg;
-        if (radius > 0 && typeof ctx.roundRect === "function") {
+        if (d.opacity !== null) ctx.globalAlpha = d.opacity;
+        ctx.fillStyle = d.bg;
+        if (d.radius > 0 && typeof ctx.roundRect === "function") {
           ctx.beginPath();
-          ctx.roundRect(x, y, w, h, radius);
+          ctx.roundRect(d.x, d.y, d.w, d.h, d.radius);
           ctx.fill();
         } else {
-          ctx.fillRect(x, y, w, h);
+          ctx.fillRect(d.x, d.y, d.w, d.h);
         }
         ctx.restore();
       }
 
-      // Per-side broadcast accent borders
-      if (s.borderTop) drawBorderSide(ctx, s.borderTop, x, y, x + w, y);
-      if (s.borderBottom) drawBorderSide(ctx, s.borderBottom, x, y + h - parsePxValue(s.borderBottom, 0), x + w, y + h);
-      if (s.borderLeft) drawBorderSide(ctx, s.borderLeft, x, y, x, y + h);
-      if (s.borderRight) drawBorderSide(ctx, s.borderRight, x + w - parsePxValue(s.borderRight, 0), y, x + w, y + h);
+      if (d.border) drawFullBorder(ctx, d.border, d.x, d.y, d.w, d.h, d.radius);
+      if (d.borderTop) drawBorderSide(ctx, d.borderTop, d.x, d.y, d.x + d.w, d.y);
+      if (d.borderBottom) drawBorderSide(ctx, d.borderBottom, d.x, d.y + d.h - parsePxValue(d.borderBottom, 0), d.x + d.w, d.y + d.h);
+      if (d.borderLeft) drawBorderSide(ctx, d.borderLeft, d.x, d.y, d.x, d.y + d.h);
+      if (d.borderRight) drawBorderSide(ctx, d.borderRight, d.x + d.w - parsePxValue(d.borderRight, 0), d.y, d.x + d.w, d.y + d.h);
 
-      // Build inline text runs (supports plain text + <b> accent highlight tags used by Football/News/Weather overlays)
-      const runs: Array<{ text: string; bold: boolean; color: string; gapLeft: number }> = [];
-      const baseColor = (s.color || "#ffffff").trim();
-      el.childNodes.forEach(node => {
-        if (node.nodeType === 3) {
-          const text = node.textContent ?? "";
-          if (text) runs.push({ text, bold: false, color: baseColor, gapLeft: 0 });
-        } else if (node.nodeType === 1) {
-          const child = node as HTMLElement;
-          const tag = child.tagName.toLowerCase();
-          const text = child.textContent ?? "";
-          if (!text) return;
-          if (tag === "b" || tag === "strong") {
-            const c = (child.style.color || "#d6ff3f").trim();
-            runs.push({ text, bold: true, color: c, gapLeft: parsePxValue(child.style.marginLeft, 16) });
-          } else {
-            runs.push({ text, bold: false, color: child.style.color || baseColor, gapLeft: 0 });
-          }
+      const overrideText = opts?.textOverrides?.[d.idx];
+      let effectiveOverride: string | undefined = overrideText !== undefined ? overrideText : undefined;
+      if (effectiveOverride === undefined) {
+        if (d.isMatchClock && opts?.matchClockText) effectiveOverride = opts.matchClockText;
+        else if (d.isWallClock && opts?.wallClockText) effectiveOverride = opts.wallClockText;
+      }
+
+      let runs: ParsedOverlayRun[];
+      if (effectiveOverride !== undefined) {
+        const boldMatch = d.hasBoldChild ? effectiveOverride.match(/^(.*\s)(\d+['’+0-9]*)$/) : null;
+        if (boldMatch) {
+          runs = [
+            { text: boldMatch[1], bold: false, color: d.color, gapLeft: 0 },
+            { text: boldMatch[2], bold: true, color: d.boldColor, gapLeft: 10 }
+          ];
+        } else {
+          runs = [{ text: effectiveOverride, bold: false, color: d.color, gapLeft: 0 }];
         }
-      });
+      } else {
+        runs = d.runs;
+      }
 
-      const hasText = runs.some(r => r.text.trim().length > 0);
-      if (hasText) {
-        const fontSize = parsePxValue(s.fontSize, 28);
-        const fontWeight = s.fontWeight || "700";
-        const fontFamily = s.fontFamily || "'Roboto Condensed', 'Arial Narrow', Arial, sans-serif";
-        const pad = parsePaddingBox(s.padding, s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft);
-
+      const fullText = runs.map(r => r.text).join("");
+      if (fullText.trim().length > 0) {
         ctx.save();
         ctx.beginPath();
-        ctx.rect(x, y, w, h);
+        ctx.rect(d.x, d.y, d.w, d.h);
         ctx.clip();
 
-        ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-        const totalWidth = runs.reduce((acc, r) => acc + r.gapLeft + ctx.measureText(r.text).width, 0);
-        const justify = (s.justifyContent || s.textAlign || "flex-start").toLowerCase();
-        let drawX = x + pad.left;
-        if (justify === "center") drawX = x + (w - totalWidth) / 2;
-        else if (justify === "flex-end" || justify === "right" || justify === "end") drawX = x + w - pad.right - totalWidth;
+        ctx.font = `${d.fontWeight} ${d.fontSize}px ${d.fontFamily}`;
 
-        const alignItems = (s.alignItems || "center").toLowerCase();
-        let drawY = y + h / 2;
-        ctx.textBaseline = "middle";
-        if (alignItems === "flex-start" || alignItems === "top") {
-          ctx.textBaseline = "top";
-          drawY = y + pad.top;
-        } else if (alignItems === "flex-end" || alignItems === "bottom") {
-          ctx.textBaseline = "bottom";
-          drawY = y + h - pad.bottom;
-        }
-        ctx.textAlign = "left";
+        if (d.isTickerBar && typeof opts?.tickerOffsetPx === "number") {
+          const tickerUnit = `${fullText.trim()}    ■    `;
+          const unitWidth = Math.max(120, ctx.measureText(tickerUnit).width);
+          const offset = ((opts.tickerOffsetPx % unitWidth) + unitWidth) % unitWidth;
+          ctx.fillStyle = d.color;
+          ctx.textBaseline = "middle";
+          ctx.textAlign = "left";
+          for (let tx = d.x + d.pad.left - offset; tx < d.x + d.w + unitWidth; tx += unitWidth) {
+            ctx.fillText(tickerUnit, tx, d.y + d.h / 2);
+          }
+        } else if (fullText.includes("\n")) {
+          const lines = fullText.split("\n");
+          const step = d.fontSize * (d.lineHeightMult > 3 ? d.lineHeightMult / d.fontSize : d.lineHeightMult);
+          const blockH = lines.length * step;
+          let startY = d.y + (d.h - blockH) / 2 + step / 2;
+          if (d.alignItems === "flex-start" || d.alignItems === "top") startY = d.y + d.pad.top + step / 2;
+          else if (d.alignItems === "flex-end" || d.alignItems === "bottom") startY = d.y + d.h - d.pad.bottom - blockH + step / 2;
+          ctx.fillStyle = d.color;
+          ctx.textBaseline = "middle";
+          ctx.textAlign = "left";
+          for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
+            const lw = ctx.measureText(line).width;
+            let lx = d.x + d.pad.left;
+            if (d.justify === "center") lx = d.x + (d.w - lw) / 2;
+            else if (d.justify === "flex-end" || d.justify === "right" || d.justify === "end") lx = d.x + d.w - d.pad.right - lw;
+            ctx.fillText(line, lx, startY + li * step);
+          }
+        } else {
+          const totalWidth = runs.reduce((acc, r) => acc + r.gapLeft + ctx.measureText(r.text).width, 0);
+          let drawX = d.x + d.pad.left;
+          if (d.justify === "center") drawX = d.x + (d.w - totalWidth) / 2;
+          else if (d.justify === "flex-end" || d.justify === "right" || d.justify === "end") drawX = d.x + d.w - d.pad.right - totalWidth;
 
-        for (const r of runs) {
-          drawX += r.gapLeft;
-          ctx.fillStyle = r.color;
-          ctx.fillText(r.text, drawX, drawY);
-          drawX += ctx.measureText(r.text).width;
+          let drawY = d.y + d.h / 2;
+          ctx.textBaseline = "middle";
+          if (d.alignItems === "flex-start" || d.alignItems === "top") {
+            ctx.textBaseline = "top";
+            drawY = d.y + d.pad.top;
+          } else if (d.alignItems === "flex-end" || d.alignItems === "bottom") {
+            ctx.textBaseline = "bottom";
+            drawY = d.y + d.h - d.pad.bottom;
+          }
+          ctx.textAlign = "left";
+
+          for (const r of runs) {
+            drawX += r.gapLeft;
+            ctx.fillStyle = r.color;
+            ctx.fillText(r.text, drawX, drawY);
+            drawX += ctx.measureText(r.text).width;
+          }
         }
         ctx.restore();
       }
-      drawn++;
+      ctx.restore();
     }
 
     ctx.restore();
-    return drawn > 0;
+    return divs.length > 0;
   } catch {
     return false;
   }

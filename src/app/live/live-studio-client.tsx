@@ -60,7 +60,12 @@ import { BroadcastGraphicsPanel } from "@/components/live/broadcast-graphics-pan
 import { drawLiveGraphicTemplate, validateLiveGraphicTemplate, type LiveGraphicCommand } from "@/lib/live-graphic-template";
 import {
   EXACT_LIVE_OVERLAY_KEY,
+  formatLocalWallClock,
+  formatMatchClock,
+  parseBroadcastOverlaySlots,
+  parseMatchClockToSeconds,
   renderExactHtmlBoxesToCanvas,
+  type BroadcastOverlaySlot,
   type ExactLiveOverlayPayload
 } from "@/lib/send-to-live-studio";
 import { INTRO_H, INTRO_W, renderDrixIntroFrame } from "@/lib/drix-intros-renderer";
@@ -362,6 +367,70 @@ export function LiveStudioClient({
   const [customGraphicProgram, setCustomGraphicProgram] = useState<LiveGraphicCommand | null>(null);
   const [exactOverlayPreview, setExactOverlayPreview] = useState<ExactLiveOverlayPayload | null>(null);
   const [exactOverlayProgram, setExactOverlayProgram] = useState<{ active: boolean; overlay: ExactLiveOverlayPayload } | null>(null);
+  // Live Broadcast Overlay runtime controls (match clock, scoreboard, ticker, wall clock & live text editor)
+  const [overlaySlots, setOverlaySlots] = useState<BroadcastOverlaySlot[]>([]);
+  const [overlayTextOverrides, setOverlayTextOverrides] = useState<Record<number, string>>({});
+  const [overlayClockRunning, setOverlayClockRunning] = useState(false);
+  const [overlayClockDisplaySec, setOverlayClockDisplaySec] = useState(0);
+  const [overlayAddedTime, setOverlayAddedTime] = useState("");
+  const [overlayTickerRunning, setOverlayTickerRunning] = useState(true);
+  const [overlayLiveWallClock, setOverlayLiveWallClock] = useState(true);
+  const [overlayEditOpen, setOverlayEditOpen] = useState(false);
+  const overlayTextOverridesRef = useRef<Record<number, string>>({});
+  const overlayClockRunningRef = useRef(false);
+  const overlayClockBaseSecRef = useRef(0);
+  const overlayClockAnchorMsRef = useRef(0);
+  const overlayAddedTimeRef = useRef("");
+  const overlayTickerRunningRef = useRef(true);
+  const overlayLiveWallClockRef = useRef(true);
+  const overlayTickerStartMsRef = useRef(0);
+  useEffect(() => { overlayTextOverridesRef.current = overlayTextOverrides; }, [overlayTextOverrides]);
+  useEffect(() => { overlayClockRunningRef.current = overlayClockRunning; }, [overlayClockRunning]);
+  useEffect(() => { overlayAddedTimeRef.current = overlayAddedTime; }, [overlayAddedTime]);
+  useEffect(() => { overlayTickerRunningRef.current = overlayTickerRunning; }, [overlayTickerRunning]);
+  useEffect(() => { overlayLiveWallClockRef.current = overlayLiveWallClock; }, [overlayLiveWallClock]);
+
+  const getCurrentMatchClockSec = useCallback((nowMs?: number): number => {
+    const base = overlayClockBaseSecRef.current;
+    if (!overlayClockRunningRef.current) return base;
+    const t = nowMs ?? performance.now();
+    return base + Math.max(0, (t - overlayClockAnchorMsRef.current) / 1000);
+  }, []);
+
+  const setMatchClockSeconds = useCallback((nextSec: number, keepRunning?: boolean) => {
+    const clamped = Math.max(0, Math.floor(Number.isFinite(nextSec) ? nextSec : 0));
+    overlayClockBaseSecRef.current = clamped;
+    overlayClockAnchorMsRef.current = performance.now();
+    setOverlayClockDisplaySec(clamped);
+    if (keepRunning !== undefined) {
+      overlayClockRunningRef.current = keepRunning;
+      setOverlayClockRunning(keepRunning);
+    }
+  }, []);
+
+  const toggleMatchClockRunning = useCallback(() => {
+    const nowMs = performance.now();
+    if (overlayClockRunningRef.current) {
+      const current = getCurrentMatchClockSec(nowMs);
+      overlayClockBaseSecRef.current = current;
+      overlayClockRunningRef.current = false;
+      setOverlayClockDisplaySec(Math.floor(current));
+      setOverlayClockRunning(false);
+    } else {
+      overlayClockAnchorMsRef.current = nowMs;
+      overlayClockRunningRef.current = true;
+      setOverlayClockRunning(true);
+    }
+  }, [getCurrentMatchClockSec]);
+
+  // Keep UI readout in sync with live ticking clock (1 Hz only while running — zero 60fps re-renders).
+  useEffect(() => {
+    if (!overlayClockRunning) return;
+    const id = setInterval(() => {
+      setOverlayClockDisplaySec(Math.floor(getCurrentMatchClockSec()));
+    }, 500);
+    return () => clearInterval(id);
+  }, [overlayClockRunning, getCurrentMatchClockSec]);
   const [recFps, setRecFps] = useState<30 | 60>(30);
   const [recBitrateMbps, setRecBitrateMbps] = useState<4 | 8 | 14>(8);
   const [showLowerThird, setShowLowerThird] = useState(false);
@@ -617,7 +686,31 @@ export function LiveStudioClient({
       };
       exactOverlayPreviewRef.current = full;
       exactOverlayPreviewStartRef.current = performance.now();
+      overlayTickerStartMsRef.current = performance.now();
       setExactOverlayPreview(full);
+      // Parse live-editable slots (match clock, wall clock, scores, scrolling ticker, text fields)
+      const parsedSlots = full.rawHtml ? parseBroadcastOverlaySlots(full.rawHtml) : [];
+      setOverlaySlots(parsedSlots);
+      setOverlayTextOverrides({});
+      overlayTextOverridesRef.current = {};
+      setOverlayAddedTime("");
+      overlayAddedTimeRef.current = "";
+      const clockSlot = parsedSlots.find(s => s.kind === "clock");
+      if (clockSlot) {
+        const initSec = parseMatchClockToSeconds(clockSlot.text) ?? 0;
+        overlayClockBaseSecRef.current = initSec;
+        overlayClockAnchorMsRef.current = performance.now();
+        overlayClockRunningRef.current = true;
+        setOverlayClockDisplaySec(initSec);
+        setOverlayClockRunning(true);
+      } else {
+        overlayClockRunningRef.current = false;
+        setOverlayClockRunning(false);
+      }
+      setOverlayTickerRunning(true);
+      overlayTickerRunningRef.current = true;
+      setOverlayLiveWallClock(true);
+      overlayLiveWallClockRef.current = true;
       // Preload PNG into image cache for instant zero-flicker TAKE TO PGM
       if (full.dataUrl && !exactOverlayImgCacheRef.current.has(full.dataUrl)) {
         const pre = new Image();
@@ -2801,12 +2894,13 @@ export function LiveStudioClient({
             }
           }
 
-          const drawExactOrIntro = (
+          const drawLiveOverlayFrame = (
             targetCtx: CanvasRenderingContext2D,
             overlay: ExactLiveOverlayPayload | null | undefined,
             startedAt: number,
             tw: number,
-            th: number
+            th: number,
+            isPreviewMode: boolean
           ): boolean => {
             if (!overlay) return false;
             if (overlay.introScene) {
@@ -2826,6 +2920,34 @@ export function LiveStudioClient({
                 targetCtx.drawImage(off, 0, 0, tw, th);
                 return true;
               }
+            }
+            // Live broadcast overlays with rawHtml render dynamically at 60 FPS so clocks tick,
+            // tickers scroll, scores & headlines update immediately on air, and wipe-in plays cleanly.
+            if (overlay.rawHtml && (overlay.transparent || Object.keys(overlayTextOverridesRef.current).length > 0)) {
+              const elapsedSec = overlayClockRunningRef.current
+                ? overlayClockBaseSecRef.current + Math.max(0, (now - overlayClockAnchorMsRef.current) / 1000)
+                : overlayClockBaseSecRef.current;
+              const added = overlayAddedTimeRef.current.trim();
+              const clockText = `${formatMatchClock(elapsedSec)}${added ? `+${added.replace(/^\+/, "")}` : ""}`;
+              const wallText = overlayLiveWallClockRef.current ? formatLocalWallClock() : undefined;
+              const tickerOffset = overlayTickerRunningRef.current
+                ? Math.max(0, (now - overlayTickerStartMsRef.current) * 0.11)
+                : 0;
+              const wipeProgress = !isPreviewMode && startedAt > 0
+                ? Math.min(1, Math.max(0, (now - startedAt) / 450))
+                : 1;
+              const drawnLive = renderExactHtmlBoxesToCanvas(targetCtx, overlay.rawHtml, tw, th, {
+                sourceWidth: overlay.width,
+                sourceHeight: overlay.height,
+                background: overlay.background,
+                transparent: overlay.transparent,
+                textOverrides: overlayTextOverridesRef.current,
+                matchClockText: clockText,
+                wallClockText: wallText,
+                tickerOffsetPx: tickerOffset,
+                wipeProgress
+              });
+              if (drawnLive) return true;
             }
             if (overlay.dataUrl) {
               const img = exactOverlayImgCacheRef.current.get(overlay.dataUrl);
@@ -2862,7 +2984,7 @@ export function LiveStudioClient({
 
           const exactPgmState = exactOverlayProgramRef.current;
           const exactPgmDrawn = exactPgmState?.active
-            ? drawExactOrIntro(g, exactPgmState.overlay, exactPgmState.startedAt, w, h)
+            ? drawLiveOverlayFrame(g, exactPgmState.overlay, exactPgmState.startedAt, w, h, false)
             : false;
           const customGraphicOnAir = exactPgmDrawn || (customGraphicProgramRef.current
             ? drawLiveGraphicTemplate(g, customGraphicProgramRef.current, w, h)
@@ -2954,6 +3076,22 @@ export function LiveStudioClient({
               pg.drawImage(off, 0, 0, pw, ph);
               exactPvwDrawn = true;
             }
+          } else if (exactPvwOverlay?.rawHtml && (exactPvwOverlay.transparent || Object.keys(overlayTextOverridesRef.current).length > 0)) {
+            const elapsedSec = overlayClockRunningRef.current
+              ? overlayClockBaseSecRef.current + Math.max(0, (now - overlayClockAnchorMsRef.current) / 1000)
+              : overlayClockBaseSecRef.current;
+            const added = overlayAddedTimeRef.current.trim();
+            exactPvwDrawn = renderExactHtmlBoxesToCanvas(pg, exactPvwOverlay.rawHtml, pw, ph, {
+              sourceWidth: exactPvwOverlay.width,
+              sourceHeight: exactPvwOverlay.height,
+              background: exactPvwOverlay.background,
+              transparent: exactPvwOverlay.transparent,
+              textOverrides: overlayTextOverridesRef.current,
+              matchClockText: `${formatMatchClock(elapsedSec)}${added ? `+${added.replace(/^\+/, "")}` : ""}`,
+              wallClockText: overlayLiveWallClockRef.current ? formatLocalWallClock() : undefined,
+              tickerOffsetPx: overlayTickerRunningRef.current ? Math.max(0, (now - overlayTickerStartMsRef.current) * 0.11) : 0,
+              wipeProgress: 1
+            });
           } else if (exactPvwOverlay?.dataUrl) {
             const img = exactOverlayImgCacheRef.current.get(exactPvwOverlay.dataUrl);
             if (img && img.complete && img.naturalWidth > 0) {
@@ -3051,6 +3189,22 @@ export function LiveStudioClient({
             if (ep?.active && ep.overlay.introScene && introLiveCanvasRef.current) {
               fg.drawImage(introLiveCanvasRef.current, 0, 0, fw, fh);
               exactFsDrawn = true;
+            } else if (ep?.active && ep.overlay.rawHtml && (ep.overlay.transparent || Object.keys(overlayTextOverridesRef.current).length > 0)) {
+              const elapsedSec = overlayClockRunningRef.current
+                ? overlayClockBaseSecRef.current + Math.max(0, (now - overlayClockAnchorMsRef.current) / 1000)
+                : overlayClockBaseSecRef.current;
+              const added = overlayAddedTimeRef.current.trim();
+              exactFsDrawn = renderExactHtmlBoxesToCanvas(fg, ep.overlay.rawHtml, fw, fh, {
+                sourceWidth: ep.overlay.width,
+                sourceHeight: ep.overlay.height,
+                background: ep.overlay.background,
+                transparent: ep.overlay.transparent,
+                textOverrides: overlayTextOverridesRef.current,
+                matchClockText: `${formatMatchClock(elapsedSec)}${added ? `+${added.replace(/^\+/, "")}` : ""}`,
+                wallClockText: overlayLiveWallClockRef.current ? formatLocalWallClock() : undefined,
+                tickerOffsetPx: overlayTickerRunningRef.current ? Math.max(0, (now - overlayTickerStartMsRef.current) * 0.11) : 0,
+                wipeProgress: ep.startedAt > 0 ? Math.min(1, Math.max(0, (now - ep.startedAt) / 450)) : 1
+              });
             } else if (ep?.active && ep.overlay.dataUrl) {
               const img = exactOverlayImgCacheRef.current.get(ep.overlay.dataUrl);
               if (img && img.complete && img.naturalWidth > 0) {
@@ -3081,6 +3235,22 @@ export function LiveStudioClient({
             if (epv?.introScene && introLiveCanvasRef.current) {
               fg.drawImage(introLiveCanvasRef.current, 0, 0, fw, fh);
               exactFsPvw = true;
+            } else if (epv?.rawHtml && (epv.transparent || Object.keys(overlayTextOverridesRef.current).length > 0)) {
+              const elapsedSec = overlayClockRunningRef.current
+                ? overlayClockBaseSecRef.current + Math.max(0, (now - overlayClockAnchorMsRef.current) / 1000)
+                : overlayClockBaseSecRef.current;
+              const added = overlayAddedTimeRef.current.trim();
+              exactFsPvw = renderExactHtmlBoxesToCanvas(fg, epv.rawHtml, fw, fh, {
+                sourceWidth: epv.width,
+                sourceHeight: epv.height,
+                background: epv.background,
+                transparent: epv.transparent,
+                textOverrides: overlayTextOverridesRef.current,
+                matchClockText: `${formatMatchClock(elapsedSec)}${added ? `+${added.replace(/^\+/, "")}` : ""}`,
+                wallClockText: overlayLiveWallClockRef.current ? formatLocalWallClock() : undefined,
+                tickerOffsetPx: overlayTickerRunningRef.current ? Math.max(0, (now - overlayTickerStartMsRef.current) * 0.11) : 0,
+                wipeProgress: 1
+              });
             } else if (epv?.dataUrl) {
               const img = exactOverlayImgCacheRef.current.get(epv.dataUrl);
               if (img && img.complete && img.naturalWidth > 0) {
@@ -3121,6 +3291,22 @@ export function LiveStudioClient({
               tg.clearRect(0, 0, tileCanvas.width, tileCanvas.height);
               if (activeTileOverlay.introScene && introLiveCanvasRef.current) {
                 tg.drawImage(introLiveCanvasRef.current, 0, 0, tileCanvas.width, tileCanvas.height);
+              } else if (activeTileOverlay.rawHtml && (activeTileOverlay.transparent || Object.keys(overlayTextOverridesRef.current).length > 0)) {
+                const elapsedSec = overlayClockRunningRef.current
+                  ? overlayClockBaseSecRef.current + Math.max(0, (now - overlayClockAnchorMsRef.current) / 1000)
+                  : overlayClockBaseSecRef.current;
+                const added = overlayAddedTimeRef.current.trim();
+                renderExactHtmlBoxesToCanvas(tg, activeTileOverlay.rawHtml, tileCanvas.width, tileCanvas.height, {
+                  sourceWidth: activeTileOverlay.width,
+                  sourceHeight: activeTileOverlay.height,
+                  background: activeTileOverlay.background,
+                  transparent: activeTileOverlay.transparent,
+                  textOverrides: overlayTextOverridesRef.current,
+                  matchClockText: `${formatMatchClock(elapsedSec)}${added ? `+${added.replace(/^\+/, "")}` : ""}`,
+                  wallClockText: overlayLiveWallClockRef.current ? formatLocalWallClock() : undefined,
+                  tickerOffsetPx: overlayTickerRunningRef.current ? Math.max(0, (now - overlayTickerStartMsRef.current) * 0.11) : 0,
+                  wipeProgress: 1
+                });
               } else if (activeTileOverlay.dataUrl) {
                 const img = exactOverlayImgCacheRef.current.get(activeTileOverlay.dataUrl);
                 if (img && img.complete && img.naturalWidth > 0) {
@@ -5720,8 +5906,17 @@ export function LiveStudioClient({
             </div>
             <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 py-2 text-[10px] text-[#f5f5f7]">
               {exactOverlayPreview?.name ?? customGraphicPreview?.template.name ?? "Open Design Studio and click Send to Live on any overlay, poster, church, sports or slide design."}
-              {exactOverlayPreview?.rawHtml && !exactOverlayPreview.dataUrl && (
-                <div className="mt-1 text-[9px] text-[#30d158]">Transparent overlay active via native Canvas 2D renderer.</div>
+              {exactOverlayPreview?.rawHtml && !exactOverlayPreview.introScene && (
+                <div className="mt-1 flex items-center justify-between gap-2 text-[9px] text-[#30d158]">
+                  <span>LIVE broadcast layer · edits update on air immediately</span>
+                  <button
+                    type="button"
+                    onClick={() => setOverlayEditOpen(v => !v)}
+                    className="rounded border border-white/[0.14] bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold text-white hover:bg-white/[0.12] cursor-pointer"
+                  >
+                    {overlayEditOpen ? "Hide Editor" : "Edit Live"}
+                  </button>
+                </div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -5733,7 +5928,7 @@ export function LiveStudioClient({
                   setStatus(
                     exactOverlayPreviewRef.current.introScene
                       ? `Live animated intro playing on Program: ${exactOverlayPreviewRef.current.name}`
-                      : `Overlay taken to Program: ${exactOverlayPreviewRef.current.name}`
+                      : `Live overlay wiped on air: ${exactOverlayPreviewRef.current.name}`
                   );
                   return;
                 }
@@ -5742,7 +5937,7 @@ export function LiveStudioClient({
                 customGraphicProgramRef.current = command;
                 setCustomGraphicProgram(command);
                 setStatus(`Custom graphic taken to Program: ${command.template.name}`);
-              }} className="h-8 rounded bg-[rgba(48,209,88,0.16)] px-2 text-[10px] font-bold text-white disabled:opacity-40 cursor-pointer">TAKE TO PGM</button>
+              }} className="h-8 rounded bg-[#1f9d45] px-2 text-[10px] font-bold text-white hover:bg-[#24b850] disabled:opacity-40 cursor-pointer">TAKE TO PGM</button>
               <button type="button" disabled={!exactOverlayProgram?.active && !customGraphicProgram?.active} onClick={() => {
                 if (exactOverlayProgramRef.current?.active) {
                   exactOverlayProgramRef.current = { active: false, overlay: exactOverlayProgramRef.current.overlay, startedAt: 0 };
@@ -5757,6 +5952,141 @@ export function LiveStudioClient({
                 setStatus("Custom graphic is animating off air.");
               }} className="h-8 rounded border border-white/[0.13] px-2 text-[10px] font-bold text-[#ff453a] disabled:opacity-40 cursor-pointer">TAKE OFF AIR</button>
             </div>
+
+            {/* LIVE MATCH CLOCK / SCORE / TICKER / ON-AIR TEXT CONTROLS */}
+            {exactOverlayPreview?.rawHtml && !exactOverlayPreview.introScene && overlaySlots.length > 0 && (
+              <div className="space-y-2 rounded border border-white/[0.1] bg-[rgba(8,8,12,0.58)] p-2">
+                {/* Match Clock controls (Football Scorebug etc.) */}
+                {overlaySlots.some(s => s.kind === "clock") && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[9px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Live Match Clock</span>
+                      <span className="rounded bg-[#d6ff3f] px-2 py-0.5 font-mono text-[11px] font-bold text-[#111318]">
+                        {formatMatchClock(overlayClockDisplaySec)}{overlayAddedTime ? `+${overlayAddedTime.replace(/^\+/, "")}` : ""}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={toggleMatchClockRunning}
+                        className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[9.5px] font-semibold text-white cursor-pointer ${overlayClockRunning ? "bg-[#d11a2a] hover:bg-[#ff3746]" : "bg-[#1f9d45] hover:bg-[#24b850]"}`}
+                      >
+                        {overlayClockRunning ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
+                        {overlayClockRunning ? "Pause" : "Start"}
+                      </button>
+                      <button type="button" onClick={() => setMatchClockSeconds(getCurrentMatchClockSec() - 60)} className="h-6 rounded border border-white/[0.12] bg-white/[0.05] px-1.5 font-mono text-[9.5px] text-white hover:bg-white/[0.1] cursor-pointer">-1m</button>
+                      <button type="button" onClick={() => setMatchClockSeconds(getCurrentMatchClockSec() + 60)} className="h-6 rounded border border-white/[0.12] bg-white/[0.05] px-1.5 font-mono text-[9.5px] text-white hover:bg-white/[0.1] cursor-pointer">+1m</button>
+                      <button type="button" onClick={() => setMatchClockSeconds(0, false)} className="h-6 rounded border border-white/[0.12] bg-white/[0.05] px-1.5 font-mono text-[9.5px] text-white hover:bg-white/[0.1] cursor-pointer">00:00</button>
+                      <button type="button" onClick={() => setMatchClockSeconds(45 * 60, false)} className="h-6 rounded border border-white/[0.12] bg-white/[0.05] px-1.5 font-mono text-[9.5px] text-white hover:bg-white/[0.1] cursor-pointer">HT</button>
+                      <input
+                        type="text"
+                        value={overlayAddedTime}
+                        onChange={e => setOverlayAddedTime(e.target.value.replace(/[^0-9+]/g, "").slice(0, 3))}
+                        placeholder="+3"
+                        aria-label="Added stoppage time"
+                        title="Stoppage / added time (e.g. +3)"
+                        className="h-6 w-10 rounded border border-white/[0.12] bg-black/50 px-1 text-center font-mono text-[9.5px] text-[#d6ff3f] placeholder:text-[#71717a]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Live Score +/- controls */}
+                {overlaySlots.some(s => s.kind === "score") && (
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    {overlaySlots.filter(s => s.kind === "score").slice(0, 2).map(scoreSlot => {
+                      const raw = overlayTextOverrides[scoreSlot.index] ?? scoreSlot.text;
+                      const num = Number.parseInt(raw, 10) || 0;
+                      return (
+                        <div key={scoreSlot.index} className="flex items-center justify-between gap-1 rounded border border-white/[0.1] bg-black/35 px-1.5 py-1">
+                          <span className="truncate text-[9px] text-[#a1a1aa]">{scoreSlot.label}</span>
+                          <div className="flex items-center gap-1">
+                            <button type="button" onClick={() => setOverlayTextOverrides(prev => ({ ...prev, [scoreSlot.index]: String(Math.max(0, num - 1)) }))} className="h-5 w-5 rounded bg-white/[0.08] font-mono text-[10px] text-white hover:bg-white/[0.16] cursor-pointer">-</button>
+                            <span className="w-4 text-center font-mono text-[10.5px] font-bold text-white">{num}</span>
+                            <button type="button" onClick={() => setOverlayTextOverrides(prev => ({ ...prev, [scoreSlot.index]: String(Math.min(99, num + 1)) }))} className="h-5 w-5 rounded bg-[#1f9d45] font-mono text-[10px] text-white hover:bg-[#24b850] cursor-pointer">+</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Ticker / Wall Clock / Replay Wipe bar */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {overlaySlots.some(s => s.kind === "ticker") && (
+                    <button
+                      type="button"
+                      onClick={() => setOverlayTickerRunning(v => !v)}
+                      className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.12] bg-white/[0.05] px-2 text-[9.5px] text-white hover:bg-white/[0.1] cursor-pointer"
+                    >
+                      {overlayTickerRunning ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
+                      {overlayTickerRunning ? "Pause Ticker" : "Scroll Ticker"}
+                    </button>
+                  )}
+                  {overlaySlots.some(s => s.kind === "wallclock") && (
+                    <button
+                      type="button"
+                      onClick={() => setOverlayLiveWallClock(v => !v)}
+                      className={`inline-flex h-6 items-center gap-1 rounded border px-2 text-[9.5px] cursor-pointer ${overlayLiveWallClock ? "border-[#30d158]/40 bg-[rgba(48,209,88,0.12)] text-[#30d158]" : "border-white/[0.12] bg-white/[0.05] text-[#a1a1aa]"}`}
+                    >
+                      {overlayLiveWallClock ? "Auto Clock ON" : "Auto Clock OFF"}
+                    </button>
+                  )}
+                  {exactOverlayProgram?.active && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!exactOverlayProgramRef.current) return;
+                        exactOverlayProgramRef.current = { ...exactOverlayProgramRef.current, startedAt: performance.now() };
+                      }}
+                      className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.12] bg-white/[0.05] px-2 text-[9.5px] text-white hover:bg-white/[0.1] cursor-pointer"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" /> Replay Wipe
+                    </button>
+                  )}
+                </div>
+
+                {/* Full On-Air Text Editor */}
+                {overlayEditOpen && (
+                  <div className="max-h-52 space-y-1.5 overflow-y-auto border-t border-white/[0.09] pt-2">
+                    {overlaySlots.map(slot => {
+                      const val =
+                        overlayTextOverrides[slot.index] ??
+                        (slot.kind === "clock" ? formatMatchClock(overlayClockDisplaySec) : slot.text);
+                      return (
+                        <label key={slot.index} className="block space-y-0.5">
+                          <span className="flex items-center justify-between text-[9px] text-[#a1a1aa]">
+                            <span>{slot.label}</span>
+                            <span className="font-mono uppercase text-[8px] text-[#71717a]">{slot.kind}</span>
+                          </span>
+                          <input
+                            type="text"
+                            value={val}
+                            onChange={e => {
+                              const next = e.target.value;
+                              if (slot.kind === "clock") {
+                                const parsed = parseMatchClockToSeconds(next);
+                                if (parsed !== null) {
+                                  setMatchClockSeconds(parsed);
+                                  setOverlayTextOverrides(prev => {
+                                    const copy = { ...prev };
+                                    delete copy[slot.index];
+                                    return copy;
+                                  });
+                                  return;
+                                }
+                              }
+                              setOverlayTextOverrides(prev => ({ ...prev, [slot.index]: next }));
+                            }}
+                            className="h-7 w-full rounded border border-white/[0.11] bg-black/55 px-2 text-[10.5px] text-white outline-none focus:border-[#ff3746]/50"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             <p className="text-[9px] leading-relaxed text-[#a1a1aa]">The Preview monitor shows the incoming design. TAKE TO PGM composites it into the Program canvas, recording, RTMP and NDI feed.</p>
           </section>
 
