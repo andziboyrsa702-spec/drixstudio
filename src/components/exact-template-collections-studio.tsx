@@ -1270,7 +1270,7 @@ export function ExactTemplateCollectionsStudio({
           ? ".drix-ch-art{font-family:'DM Sans',sans-serif}.drix-ch-art svg{position:absolute;left:0;top:0}.drix-ch-art .t{position:absolute;line-height:1.05;white-space:nowrap}"
           : collection === "sports"
           ? SPORTS_EVENTS_SCOPED_CSS.replaceAll(".drix-se-root ", "")
-          : ".s{position:relative;width:1280px;height:720px;overflow:hidden;container-type:inline-size}.s>div{position:absolute;box-sizing:border-box}";
+          : ".s{position:relative;width:1280px;height:720px;overflow:hidden;container-type:inline-size}.s>div{position:absolute;box-sizing:border-box}.s>svg{position:absolute;pointer-events:none}";
       const isTransparent = collection === "broadcast" || (collection === "church" && currentChurchBg === "transparent");
       const bg = isTransparent
         ? "transparent"

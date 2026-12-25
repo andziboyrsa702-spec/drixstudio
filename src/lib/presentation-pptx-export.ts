@@ -310,6 +310,43 @@ function getAllRunText(runs: StyledTextRun[]): string {
 }
 
 /**
+ * Rasterizes an inline SVG illustration/chart to a crisp 2× PNG data URL for PowerPoint embedding.
+ */
+async function rasterizeSvgToPngDataUrl(svgEl: SVGSVGElement, targetW: number, targetH: number): Promise<string | null> {
+  try {
+    const pxW = Math.max(40, Math.round(targetW * 2));
+    const pxH = Math.max(40, Math.round(targetH * 2));
+    const clone = svgEl.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(pxW));
+    clone.setAttribute("height", String(pxH));
+    clone.removeAttribute("style");
+    const serialized = new XMLSerializer().serializeToString(clone);
+    const svgBlob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(svgBlob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("SVG load failed"));
+        el.src = url;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = pxW;
+      canvas.height = pxH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, pxW, pxH);
+      return canvas.toDataURL("image/png");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Exports any editable 10-slide HTML presentation deck to a real native
  * widescreen PowerPoint (.pptx) file using pptxgenjs, preserving exact background,
  * positioned shapes, circles/arches, hairlines, rotations, fonts, colors, alpha
@@ -351,7 +388,7 @@ export async function exportHtmlDeckToPptx(
     "position:fixed;left:-12000px;top:0;width:1280px;height:720px;opacity:0;pointer-events:none;z-index:-1;";
   const styleEl = document.createElement("style");
   styleEl.textContent =
-    ".s{position:relative;width:1280px;height:720px;overflow:hidden;container-type:inline-size;box-sizing:border-box}.s>div{position:absolute;box-sizing:border-box}";
+    ".s{position:relative;width:1280px;height:720px;overflow:hidden;container-type:inline-size;box-sizing:border-box}.s>div{position:absolute;box-sizing:border-box}.s>svg{position:absolute;pointer-events:none}";
   host.appendChild(styleEl);
   document.body.appendChild(host);
 
@@ -377,9 +414,33 @@ export async function exportHtmlDeckToPptx(
       pSlide.background = { color: rootBgColor };
 
       // Walk direct slide elements in exact DOM paint order (avoids duplicate text inside nested spans/strongs)
-      const directLayers = Array.from(root.querySelectorAll(":scope > div, :scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4"));
+      const directLayers = Array.from(root.querySelectorAll(":scope > div, :scope > svg, :scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4"));
 
       for (const el of directLayers) {
+        // Rasterize inline SVG charts & vector illustrations at 2× PNG for crisp PowerPoint output
+        if (el.tagName.toLowerCase() === "svg") {
+          const svgEl = el as SVGSVGElement;
+          const svgStyle = svgEl.style;
+          const leftPct = parseFloat(svgStyle.left || "0");
+          const topPct = parseFloat(svgStyle.top || "0");
+          const widthPct = parseFloat(svgStyle.width || "0");
+          const heightPct = parseFloat(svgStyle.height || "0");
+          const r = svgEl.getBoundingClientRect();
+          const sx = Number.isFinite(widthPct) && widthPct > 0 ? (leftPct / 100) * W : ((r.left - root.getBoundingClientRect().left) / REF_W) * W;
+          const sy = Number.isFinite(heightPct) && heightPct > 0 ? (topPct / 100) * H : ((r.top - root.getBoundingClientRect().top) / REF_H) * H;
+          const sw = Number.isFinite(widthPct) && widthPct > 0 ? (widthPct / 100) * W : (r.width / REF_W) * W;
+          const sh = Number.isFinite(heightPct) && heightPct > 0 ? (heightPct / 100) * H : (r.height / REF_H) * H;
+          const pxW = (sw / W) * REF_W;
+          const pxH = (sh / H) * REF_H;
+          if (sw > 0.05 && sh > 0.05) {
+            const png = await rasterizeSvgToPngDataUrl(svgEl, pxW, pxH);
+            if (png) {
+              pSlide.addImage({ data: png, x: sx, y: sy, w: sw, h: sh });
+            }
+          }
+          continue;
+        }
+
         const htmlEl = el as HTMLElement;
         const inlineBg = htmlEl.style.background || "";
         const cs = getComputedStyle(htmlEl);
