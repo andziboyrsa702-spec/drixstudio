@@ -78,6 +78,7 @@ import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { SlidesStudioClient } from "@/components/slides-studio-client";
 import { VideoSequencesStudio } from "@/components/video-sequences-studio";
+import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
 import { StudioExportMenu } from "@/components/studio-export-menu";
 import { StudioViewMenu } from "@/components/studio-view-menu";
 import {
@@ -400,9 +401,10 @@ export function GraphicsTemplateDesigner({
   cloudBrandKits?: CloudBrandKit[];
   cloudLogos?: CloudBrandLogo[];
 }) {
-  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos">("graphics");
+  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector">("graphics");
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
   const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
+  const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(undefined);
   const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
   const [v2Doc, setV2Doc] = useState<DrixTemplateDocument>(() => convertLiveTemplateToDocument(LIVE_GRAPHIC_CATALOG[0]));
   const [renderEngine, setRenderEngine] = useState<CanvasRenderEngineMode>("auto");
@@ -525,13 +527,15 @@ export function GraphicsTemplateDesigner({
       } else if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         const modeParam = params.get("mode");
-        if (modeParam === "slides" || modeParam === "videos") {
+        if (modeParam === "slides" || modeParam === "videos" || modeParam === "vector") {
           setDesignMode(modeParam);
         }
         const deckParam = params.get("deck");
         if (deckParam) setInitialDeckId(deckParam);
         const videoParam = params.get("video");
         if (videoParam) setInitialVideoId(videoParam);
+        const artboardParam = params.get("artboard");
+        if (artboardParam) setInitialArtboardId(artboardParam);
         const tplId = params.get("template");
         if (tplId) {
           const found = LIVE_GRAPHIC_CATALOG.find(item => item.id === tplId);
@@ -1297,6 +1301,7 @@ export function GraphicsTemplateDesigner({
             {(
               [
                 ["graphics", "Graphics"],
+                ["vector", "Vector"],
                 ["slides", "Slides"],
                 ["videos", "Video"]
               ] as const
@@ -1429,7 +1434,9 @@ export function GraphicsTemplateDesigner({
         )}
       </header>
 
-      {designMode === "slides" ? (
+      {designMode === "vector" ? (
+        <VectorArtboardStudio initialArtboardId={initialArtboardId} />
+      ) : designMode === "slides" ? (
         <SlidesStudioClient initialDeckId={initialDeckId} />
       ) : designMode === "videos" ? (
         <VideoSequencesStudio initialVideoId={initialVideoId} />

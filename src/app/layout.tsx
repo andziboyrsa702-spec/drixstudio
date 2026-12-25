@@ -48,6 +48,10 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link rel="stylesheet" href="/fonts/display-fonts.css" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bitter:wght@100..900&family=DM+Sans:wght@100..1000&family=Fira+Sans:wght@100;300;900&family=Lora:ital,wght@0,400..700;1,400&family=Montserrat:wght@100..900&family=Poppins:wght@300;600&display=swap"
+        />
       </head>
       <body className="relative min-h-screen overflow-x-hidden bg-[#060608] text-[#f5f5f7] antialiased selection:bg-[#ff3746]/30 selection:text-white">
         <div className="drix-ambient-bg" aria-hidden="true" />

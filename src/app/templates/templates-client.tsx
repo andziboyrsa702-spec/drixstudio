@@ -42,6 +42,8 @@ import { getSlideTheme } from "@/lib/slides-engine";
 import { SlidePreview } from "@/components/slides-studio-client";
 import { VIDEO_CATALOG_30 } from "@/lib/video-catalog-30";
 import { MiniVideoThumb } from "@/components/video-sequences-studio";
+import { VectorArtboardPreview } from "@/components/vector-artboard-studio";
+import { VECTOR_ARTBOARD_CATALOG } from "@/lib/vector-artboard-catalog";
 import {
   getMarketplaceCollections,
   getUnifiedLibraryStats,
@@ -58,6 +60,7 @@ type DesignDestination =
   | "posters"
   | "social"
   | "news"
+  | "corporate"
   | "events"
   | "sequences";
 
@@ -106,7 +109,8 @@ const FORMAT_TILES: Array<{
   { id: "posters", label: "Poster & Flyer", meta: "Print & Digital", icon: ImageIcon, ratioHint: "4:5" },
   { id: "social", label: "Social Post", meta: "Feed & Story", icon: Share2, ratioHint: "1:1" },
   { id: "news", label: "News & Live", meta: "Broadcast Overlays", icon: Newspaper, ratioHint: "16:9" },
-  { id: "events", label: "Events & Gala", meta: "Tickets & Lineups", icon: Calendar, ratioHint: "4:5" },
+  { id: "corporate", label: "Corporate", meta: "16 Vector Artboards", icon: LayoutTemplate, ratioHint: "16:9" },
+  { id: "events", label: "Events & Awards", meta: "9 Vector Posters", icon: Calendar, ratioHint: "A4" },
   { id: "sequences", label: "Project Timeline", meta: "Video, Audio, Pod", icon: Film, ratioHint: "4K" }
 ];
 
@@ -216,14 +220,14 @@ export function TemplatesClient() {
 
   const filteredLive = useMemo(() => {
     return allLiveTemplates.filter(item => {
+      // Old Corporate & Events graphics are replaced by the new exact Vector Artboards
+      if (item.category === "Corporate" || item.category === "Events") return false;
       if (destination === "posters" && liveCategory === "All") {
-        if (!["Editorial", "Church", "Sports", "Events", "School", "Football", "Corporate"].includes(item.category)) return false;
+        if (!["Editorial", "Church", "Sports", "School", "Football"].includes(item.category)) return false;
       } else if (destination === "social" && liveCategory === "All") {
         if (item.category !== "Social" && item.aspectRatio !== "1:1" && item.aspectRatio !== "9:16") return false;
       } else if (destination === "news" && liveCategory === "All") {
         if (item.category !== "News" && item.category !== "Podcast" && item.category !== "Sports") return false;
-      } else if (destination === "events" && liveCategory === "All") {
-        if (item.category !== "Events" && item.category !== "Church") return false;
       } else if (liveCategory !== "All" && liveCategory !== "Saved" && item.category !== liveCategory) {
         return false;
       }
@@ -342,13 +346,22 @@ export function TemplatesClient() {
     return Video;
   }
 
-  const isGraphicsView = destination === "posters" || destination === "social" || destination === "news" || destination === "events";
+  const isGraphicsView = destination === "posters" || destination === "social" || destination === "news";
+  const isVectorView = destination === "corporate" || destination === "events";
+  const filteredVectorArtboards = useMemo(() => {
+    return VECTOR_ARTBOARD_CATALOG.filter(item => {
+      if (destination === "corporate" && item.category !== "Corporate") return false;
+      if (destination === "events" && item.category !== "Events") return false;
+      if (!q) return true;
+      return item.name.toLowerCase().includes(q) || item.style.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+    });
+  }, [destination, q]);
   const destLabel = FORMAT_TILES.find(t => t.id === destination)?.label ?? "All Formats";
 
   return (
     <div className="mx-auto max-w-[1520px] space-y-6">
       {/* ── CANVA-STYLE DESIGN HERO & SEARCH ─────────────────────────── */}
-      <section className="rounded-xl border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-6 py-7 sm:px-8">
+      <section className="glass-panel rounded-2xl px-6 py-7 sm:px-8">
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           {destination !== "home" && (
             <button
@@ -395,7 +408,7 @@ export function TemplatesClient() {
         </div>
 
         {/* Format Launcher Row — Canva-style quick format picker */}
-        <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
+        <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-9">
           {FORMAT_TILES.map(tile => {
             const Icon = tile.icon;
             const active = destination === tile.id;
@@ -551,9 +564,118 @@ export function TemplatesClient() {
         </div>
       )}
 
+      {/* ── CORPORATE & EVENTS VECTOR ARTBOARDS (17 REFERENCE + 8 NEW) ── */}
+      {isVectorView && (
+        <div className="space-y-4">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => openDestination("corporate")}
+                className={`h-8 rounded-lg border px-3 text-[12px] font-medium cursor-pointer ${
+                  destination === "corporate" ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
+                }`}
+              >
+                Corporate ({VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Corporate").length})
+              </button>
+              <button
+                type="button"
+                onClick={() => openDestination("events")}
+                className={`h-8 rounded-lg border px-3 text-[12px] font-medium cursor-pointer ${
+                  destination === "events" ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
+                }`}
+              >
+                Events &amp; Awards ({VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Events").length})
+              </button>
+            </div>
+            <Link
+              href="/templates/graphics?mode=vector"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
+            >
+              <Pencil className="h-3.5 w-3.5" /> Open Vector Studio
+            </Link>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredVectorArtboards.map(item => (
+              <Link
+                key={item.id}
+                href={`/templates/graphics?mode=vector&artboard=${encodeURIComponent(item.id)}`}
+                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+              >
+                <div className="relative flex h-[280px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-3">
+                  <VectorArtboardPreview design={item} className="max-h-full max-w-full rounded-[3px] shadow-2xl" />
+                  <span className="absolute left-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                    {item.style}
+                  </span>
+                  <span className="absolute right-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] text-[#a1a1aa]">
+                    {item.formatLabel}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13.5px] font-semibold text-[#f5f5f7]">{item.name}</div>
+                    <div className="mt-0.5 text-[10.5px] text-[#a1a1aa]">
+                      {item.category} · {item.isReference ? "Reference Design" : "New Original"} · {item.width}×{item.height}
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── HOME SHOWCASE: REAL VISUAL ROWS FOR EVERY FORMAT ─────────── */}
       {destination === "home" && (
         <div className="space-y-8">
+          {/* Row 0: New Reference Vector Artboards (Corporate & Events) */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                  Corporate &amp; Events · Vector Artboards
+                </h2>
+                <p className="text-[12px] text-[#a1a1aa]">Bold Swiss Geometric &amp; Editorial Data designs — exact editable SVG, typography, HTML &amp; PNG export</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openDestination("corporate")}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                >
+                  Corporate ({VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Corporate").length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openDestination("events")}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                >
+                  Events ({VECTOR_ARTBOARD_CATALOG.filter(v => v.category === "Events").length}) <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {VECTOR_ARTBOARD_CATALOG.slice(0, 6).map(item => (
+                <Link
+                  key={item.id}
+                  href={`/templates/graphics?mode=vector&artboard=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
+                    <VectorArtboardPreview design={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
+                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      {item.style}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.name}</div>
+                    <div className="text-[10.5px] text-[#a1a1aa]">{item.category} · {item.formatLabel}</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
           {/* Row 1: Presentations (.PPTX) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -686,7 +808,7 @@ export function TemplatesClient() {
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {LIVE_GRAPHIC_CATALOG.filter(t => !q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
+              {LIVE_GRAPHIC_CATALOG.filter(t => t.category !== "Corporate" && t.category !== "Events" && (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)))
                 .slice(0, 6)
                 .map(item => (
                   <Link
@@ -837,7 +959,7 @@ export function TemplatesClient() {
           <div className="glass-panel space-y-2.5 rounded-xl px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(["All", "Video", "Social", "Podcast", "Church", "Sports", "Football", "News", "School", "Corporate", "Events", "Saved"] as const).map(cat => (
+                {(["All", "Video", "Social", "Podcast", "Church", "Sports", "Football", "News", "School", "Saved"] as const).map(cat => (
                   <button
                     key={cat}
                     type="button"
