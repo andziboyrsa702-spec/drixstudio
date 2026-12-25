@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -13,20 +13,14 @@ import {
   Save,
   Search
 } from "lucide-react";
+import {
+  DRIX_INTRO_META,
+  INTRO_H,
+  INTRO_W,
+  renderDrixIntroFrame,
+  type IntroRenderConfig
+} from "@/lib/drix-intros-renderer";
 import { pushExactOverlayToLiveStudio } from "@/lib/send-to-live-studio";
-
-const INTRO_ITEMS = [
-  { name: "Welcome", category: "Channel opener", title: "YOUR CHANNEL", kicker: "WELCOME TO", tagline: "NEW VIDEOS WEEKLY" },
-  { name: "Church", category: "Worship & ministry", title: "Grace Church", kicker: "Welcome to", tagline: "COME AS YOU ARE" },
-  { name: "News", category: "News broadcast", title: "DAILY NEWS", kicker: "● LIVE", tagline: "The stories that matter, every day" },
-  { name: "Sports", category: "Sports highlights", title: "SPORTS ZONE", kicker: "WELCOME TO", tagline: "HIGHLIGHTS  /  ANALYSIS  /  ACTION" },
-  { name: "Podcast", category: "Podcast opener", title: "The Podcast", kicker: "You are listening to", tagline: "REAL PEOPLE. REAL TALK." },
-  { name: "Gaming", category: "Gaming channel", title: "GAME ARENA", kicker: "PLAYER ONE, WELCOME TO", tagline: "▶  PRESS START" },
-  { name: "Music", category: "Music channel", title: "Music Lounge", kicker: "TUNE IN TO", tagline: "LIVE MIX • STUDIO SESSION" },
-  { name: "Business", category: "Corporate opener", title: "Business Hub", kicker: "WELCOME TO", tagline: "Strategy  |  Money  |  Growth" },
-  { name: "Travel", category: "Travel stories", title: "Travel Diaries", kicker: "COME EXPLORE", tagline: "NEW PLACES  •  NEW STORIES" },
-  { name: "Education", category: "Learning channel", title: "Learning Lab", kicker: "Welcome to the", tagline: "Learn something new today" }
-] as const;
 
 const INTRO_FONTS = [
   "",
@@ -55,25 +49,14 @@ const TINT_PRESETS: Array<{ label: string; color: string }> = [
   { label: "Violet", color: "#7c3aed" }
 ];
 
-type IntroEditState = {
-  title: string;
-  kicker: string;
-  tagline: string;
-  titleFont: string;
-  titleColor: string;
-  titleScale: number;
-  titleOffsetX: number;
-  titleOffsetY: number;
-  duration: number;
+type IntroEditState = IntroRenderConfig & {
   speed: number;
-  showCurtain: boolean;
-  accentTint: string;
   brightness: number;
   contrast: number;
 };
 
 function defaultEditFor(index: number): IntroEditState {
-  const item = INTRO_ITEMS[index] ?? INTRO_ITEMS[0];
+  const item = DRIX_INTRO_META[index] ?? DRIX_INTRO_META[0];
   return {
     title: item.title,
     kicker: item.kicker,
@@ -97,13 +80,16 @@ function storageKeyFor(index: number): string {
 }
 
 /**
- * DrixStudio Animated Intro Editor — preserves 100% of all 10 original canvas animations
- * while providing full live editing (titles, kicker, tagline, font, color, scale, X/Y offset,
- * duration, speed, scrubber, tint/grade, per-intro Save, PNG frame, silent video & Send to Live).
+ * DrixStudio Animated Intro Editor — renders all 10 original animated intros directly
+ * on a native <canvas width={1920} height={1080}> (zero iframe, zero X-Frame-Options blocking,
+ * instant frame-1 playback, zero flicker, full live editing + Save + PNG + Live Studio + Video export).
  */
 export function DrixIntroStudio() {
   const router = useRouter();
-  const frameRef = useRef<HTMLIFrameElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const startRef = useRef<number>(0);
+  const lastTimeRef = useRef<number>(1.4);
+
   const [active, setActive] = useState(0);
   const [edit, setEdit] = useState<IntroEditState>(() => defaultEditFor(0));
   const [savedIndices, setSavedIndices] = useState<number[]>([]);
@@ -112,13 +98,23 @@ export function DrixIntroStudio() {
   const [paused, setPaused] = useState(false);
   const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [feedback, setFeedback] = useState("Edit title, kicker, tagline, typography, position, timing or grade — all 10 original animations stay 100% intact.");
+  const [feedback, setFeedback] = useState("Native 1920×1080 60fps canvas — edit title, kicker, tagline, font, color, scale, position, timing or grade live.");
+
+  // Keep latest values in refs so the RAF loop never restarts or flickers
+  const activeRef = useRef(active);
+  const editRef = useRef(edit);
+  const pausedRef = useRef(paused);
+  const scrubRef = useRef(scrubTime);
+  activeRef.current = active;
+  editRef.current = edit;
+  pausedRef.current = paused;
+  scrubRef.current = scrubTime;
 
   // Hydrate saved index list on mount
   useEffect(() => {
     try {
       const found: number[] = [];
-      for (let i = 0; i < INTRO_ITEMS.length; i++) {
+      for (let i = 0; i < DRIX_INTRO_META.length; i++) {
         if (localStorage.getItem(storageKeyFor(i))) found.push(i);
       }
       setSavedIndices(found);
@@ -131,44 +127,44 @@ export function DrixIntroStudio() {
     }
   }, []);
 
-  const pushToFrame = useCallback(
-    (index: number, state: IntroEditState, opts?: { restart?: boolean; paused?: boolean; scrubTime?: number | null }) => {
-      frameRef.current?.contentWindow?.postMessage(
-        {
-          type: "update",
-          index,
-          title: state.title,
-          kicker: state.kicker,
-          tagline: state.tagline,
-          titleFont: state.titleFont,
-          titleColor: state.titleColor,
-          titleScale: state.titleScale,
-          titleOffsetX: state.titleOffsetX,
-          titleOffsetY: state.titleOffsetY,
-          duration: state.duration,
-          speed: state.speed,
-          showCurtain: state.showCurtain,
-          accentTint: state.accentTint,
-          brightness: state.brightness,
-          contrast: state.contrast,
-          paused: opts?.paused ?? paused,
-          scrubTime: opts?.scrubTime !== undefined ? opts.scrubTime : scrubTime,
-          restart: Boolean(opts?.restart)
-        },
-        "*"
-      );
-    },
-    [paused, scrubTime]
-  );
-
+  // Single rock-solid native Canvas 2D animation loop (starts immediately on mount!)
   useEffect(() => {
-    pushToFrame(active, edit);
-  }, [active, edit, pushToFrame]);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    startRef.current = performance.now();
+    let rafId = 0;
+    let alive = true;
+
+    const tick = (now: number) => {
+      if (!alive) return;
+      const cfg = editRef.current;
+      const dur = Math.max(2, cfg.duration || 4);
+      const t =
+        scrubRef.current !== null
+          ? Math.max(0, Math.min(dur, scrubRef.current))
+          : pausedRef.current
+          ? lastTimeRef.current
+          : (((now - startRef.current) / 1000) * (cfg.speed || 1)) % dur;
+      lastTimeRef.current = t;
+      renderDrixIntroFrame(ctx, activeRef.current, Math.max(0, t), cfg);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   function choose(index: number) {
     setActive(index);
     setScrubTime(null);
     setPaused(false);
+    startRef.current = performance.now();
     let next = defaultEditFor(index);
     try {
       const raw = localStorage.getItem(storageKeyFor(index));
@@ -179,12 +175,17 @@ export function DrixIntroStudio() {
       // ignore
     }
     setEdit(next);
-    pushToFrame(index, next, { restart: true, paused: false, scrubTime: null });
-    setFeedback(`Loaded “${INTRO_ITEMS[index].name}” intro${savedIndices.includes(index) ? " (saved edits restored)" : ""}.`);
+    setFeedback(`Loaded “${DRIX_INTRO_META[index].name}” intro${savedIndices.includes(index) ? " (saved edits restored)" : ""}.`);
   }
 
   function updateField<K extends keyof IntroEditState>(key: K, value: IntroEditState[K]) {
     setEdit(prev => ({ ...prev, [key]: value }));
+  }
+
+  function handleReplay() {
+    setScrubTime(null);
+    setPaused(false);
+    startRef.current = performance.now();
   }
 
   function handleSave() {
@@ -193,7 +194,7 @@ export function DrixIntroStudio() {
       setSavedIndices(prev => (prev.includes(active) ? prev : [...prev, active]));
       setSaveBadge("saved");
       const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      setFeedback(`Saved “${INTRO_ITEMS[active].name}” intro edits at ${time}.`);
+      setFeedback(`Saved “${DRIX_INTRO_META[active].name}” intro edits at ${time}.`);
       setTimeout(() => setSaveBadge("idle"), 2200);
     } catch {
       setFeedback("Could not save intro edits (browser storage blocked or full).");
@@ -207,39 +208,30 @@ export function DrixIntroStudio() {
     } catch {
       // ignore
     }
-    const fresh = defaultEditFor(active);
-    setEdit(fresh);
-    setScrubTime(null);
-    setPaused(false);
-    pushToFrame(active, fresh, { restart: true, paused: false, scrubTime: null });
-    setFeedback(`Restored original “${INTRO_ITEMS[active].name}” intro design.`);
+    setEdit(defaultEditFor(active));
+    handleReplay();
+    setFeedback(`Restored original “${DRIX_INTRO_META[active].name}” intro design.`);
   }
 
   function handleExportPngFrame() {
-    const canvas = frameRef.current?.contentDocument?.querySelector("canvas") as HTMLCanvasElement | null;
-    if (!canvas) {
-      setFeedback("Preview canvas not ready yet.");
-      return;
-    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     const url = canvas.toDataURL("image/png");
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${String(active + 1).padStart(2, "0")}-${INTRO_ITEMS[active].name.toLowerCase()}-frame.png`;
+    a.download = `${String(active + 1).padStart(2, "0")}-${DRIX_INTRO_META[active].name.toLowerCase()}-frame.png`;
     a.click();
     setFeedback("Saved current 1920 × 1080 PNG frame.");
   }
 
   function handleSendToLive() {
-    const canvas = frameRef.current?.contentDocument?.querySelector("canvas") as HTMLCanvasElement | null;
-    if (!canvas) {
-      setFeedback("Preview canvas not ready yet.");
-      return;
-    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     const dataUrl = canvas.toDataURL("image/png");
     pushExactOverlayToLiveStudio(
       {
         id: `drix-intro-${active}`,
-        name: `${INTRO_ITEMS[active].name} Intro — ${edit.title}`,
+        name: `${DRIX_INTRO_META[active].name} Intro — ${edit.title}`,
         dataUrl,
         width: 1920,
         height: 1080,
@@ -247,30 +239,26 @@ export function DrixIntroStudio() {
       },
       { onNavigate: () => router.push("/live?graphics=1") }
     );
-    setFeedback(`Sent “${INTRO_ITEMS[active].name} Intro” frame to Live Studio.`);
+    setFeedback(`Sent “${DRIX_INTRO_META[active].name} Intro” frame to Live Studio.`);
   }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return INTRO_ITEMS.map((item, index) => ({ ...item, index })).filter(
+    return DRIX_INTRO_META.filter(
       item => !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
     );
   }, [query]);
 
   async function exportSilentVideo() {
-    const doc = frameRef.current?.contentDocument;
-    const canvas = doc?.querySelector("canvas") as HTMLCanvasElement | null;
+    const canvas = canvasRef.current;
     if (!canvas || typeof canvas.captureStream !== "function" || typeof MediaRecorder === "undefined") {
-      setFeedback("Video export is unavailable in this browser. Preview remains available.");
+      setFeedback("Video export is unavailable in this browser. Try the desktop app or Chromium.");
       return;
     }
     setExporting(true);
     const durMs = Math.max(2000, edit.duration * 1000);
     setFeedback(`Rendering 1920 × 1080 · 30 FPS · ${edit.duration}s · silent…`);
-    // Restart cleanly from 0s before recording
-    setScrubTime(null);
-    setPaused(false);
-    pushToFrame(active, edit, { restart: true, paused: false, scrubTime: null });
+    handleReplay();
     try {
       const stream = canvas.captureStream(30);
       const mime = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find(v => MediaRecorder.isTypeSupported(v)) || "";
@@ -288,7 +276,7 @@ export function DrixIntroStudio() {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `${String(active + 1).padStart(2, "0")}-${INTRO_ITEMS[active].name.toLowerCase()}-intro.${type.includes("mp4") ? "mp4" : "webm"}`;
+      anchor.download = `${String(active + 1).padStart(2, "0")}-${DRIX_INTRO_META[active].name.toLowerCase()}-intro.${type.includes("mp4") ? "mp4" : "webm"}`;
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 5000);
       setFeedback(`Exported ${type.includes("mp4") ? "MP4" : "WebM"} · ${edit.duration}s · silent · 1920 × 1080 · 30 FPS.`);
@@ -299,13 +287,18 @@ export function DrixIntroStudio() {
     }
   }
 
+  const cssFilter =
+    edit.brightness === 100 && edit.contrast === 100
+      ? undefined
+      : `brightness(${edit.brightness}%) contrast(${edit.contrast}%)`;
+
   return (
     <div className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col gap-2 overflow-hidden text-[#f5f5f7]">
       {/* Matching Compact Top Bar */}
       <div className="glass-panel flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5">
         <div className="flex items-center gap-2">
           <span className="text-[12px] font-semibold text-white">
-            {String(active + 1).padStart(2, "0")} · {INTRO_ITEMS[active].name} Intro
+            {String(active + 1).padStart(2, "0")} · {DRIX_INTRO_META[active].name} Intro
           </span>
           <span className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
             1920 × 1080 · 30 FPS · {edit.duration}s · Silent
@@ -400,7 +393,7 @@ export function DrixIntroStudio() {
           </div>
         </aside>
 
-        {/* Center: Full-Height Stage + Live Timeline Scrubber */}
+        {/* Center: Direct Native Canvas Stage + Live Scrubber */}
         <main className="glass-panel flex h-full min-h-0 flex-col overflow-hidden rounded-xl">
           <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2 text-[11px]">
             <span className="font-medium text-[#f5f5f7]">Live 16:9 Motion Canvas</span>
@@ -410,16 +403,13 @@ export function DrixIntroStudio() {
           </div>
 
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[rgba(6,6,9,0.52)] p-4">
-            <div className="w-full max-w-[920px] overflow-hidden rounded-lg border border-white/[0.12] bg-black shadow-2xl">
-              <iframe
-                ref={frameRef}
-                title="DrixStudio animated intro preview"
-                src="/drix-intros/index.html?v=2"
-                onLoad={() => pushToFrame(active, edit, { restart: true })}
-                className="block aspect-video w-full border-0 bg-black"
-                allow="autoplay"
-              />
-            </div>
+            <canvas
+              ref={canvasRef}
+              width={INTRO_W}
+              height={INTRO_H}
+              style={{ filter: cssFilter }}
+              className="aspect-video max-h-full w-full max-w-[960px] rounded-lg border border-white/[0.12] bg-[#080808] object-contain shadow-2xl"
+            />
           </div>
 
           {/* Transport & Scrubber Bar */}
@@ -430,7 +420,6 @@ export function DrixIntroStudio() {
                 const next = !paused;
                 setPaused(next);
                 if (!next) setScrubTime(null);
-                pushToFrame(active, edit, { paused: next, scrubTime: next ? scrubTime : null });
               }}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/[0.12] bg-white/[0.06] text-white hover:bg-white/[0.12] cursor-pointer"
               title={paused ? "Play" : "Pause"}
@@ -439,11 +428,7 @@ export function DrixIntroStudio() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setScrubTime(null);
-                setPaused(false);
-                pushToFrame(active, edit, { restart: true, paused: false, scrubTime: null });
-              }}
+              onClick={handleReplay}
               className="inline-flex h-7 items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.04] px-2 text-[10px] text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" /> Replay
@@ -458,7 +443,6 @@ export function DrixIntroStudio() {
                 const t = Number(e.target.value);
                 setPaused(true);
                 setScrubTime(t);
-                pushToFrame(active, edit, { paused: true, scrubTime: t });
               }}
               aria-label="Timeline scrubber"
               className="h-1.5 min-w-[120px] flex-1 accent-[#ff3746] cursor-pointer"
@@ -475,7 +459,6 @@ export function DrixIntroStudio() {
 
         {/* Right: Full Intro Properties Inspector */}
         <aside className="glass-panel flex h-full min-h-0 flex-col space-y-4 overflow-y-auto rounded-xl p-3.5">
-          {/* Copy & Text */}
           <div className="space-y-2.5 border-b border-white/[0.08] pb-4">
             <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#ff3746]">
               Text Layers
@@ -509,7 +492,6 @@ export function DrixIntroStudio() {
             </label>
           </div>
 
-          {/* Typography & Placement */}
           <div className="space-y-2.5 border-b border-white/[0.08] pb-4">
             <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#71717a]">
               Title Typography &amp; Position
@@ -583,7 +565,6 @@ export function DrixIntroStudio() {
             </div>
           </div>
 
-          {/* Timing & Color Grade */}
           <div className="space-y-2.5">
             <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#71717a]">
               Timing &amp; Color Grade
