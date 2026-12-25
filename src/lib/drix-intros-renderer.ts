@@ -5,6 +5,8 @@
  * zero X-Frame-Options issues, zero postMessage flicker, instant frame-1 playback.
  */
 
+import { EXTRA_INTRO_META, renderExtraIntroFrame, type IntroSoundPreset } from "./drix-intros-pack-20";
+
 export const INTRO_W = 1920;
 export const INTRO_H = 1080;
 const TAU = Math.PI * 2;
@@ -16,19 +18,24 @@ export type IntroMeta = {
   title: string;
   kicker: string;
   tagline: string;
+  defaultDuration?: number;
+  pack?: "classic" | "multi-act" | "styled-fx";
+  accent?: string;
+  sound?: IntroSoundPreset;
 };
 
 export const DRIX_INTRO_META: readonly IntroMeta[] = [
-  { index: 0, name: "Welcome", category: "Channel opener", title: "YOUR CHANNEL", kicker: "WELCOME TO", tagline: "NEW VIDEOS WEEKLY" },
-  { index: 1, name: "Church", category: "Worship & ministry", title: "Grace Church", kicker: "Welcome to", tagline: "COME AS YOU ARE" },
-  { index: 2, name: "News", category: "News broadcast", title: "DAILY NEWS", kicker: "● LIVE", tagline: "The stories that matter, every day" },
-  { index: 3, name: "Sports", category: "Sports highlights", title: "SPORTS ZONE", kicker: "WELCOME TO", tagline: "HIGHLIGHTS  /  ANALYSIS  /  ACTION" },
-  { index: 4, name: "Podcast", category: "Podcast opener", title: "The Podcast", kicker: "You are listening to", tagline: "REAL PEOPLE. REAL TALK." },
-  { index: 5, name: "Gaming", category: "Gaming channel", title: "GAME ARENA", kicker: "PLAYER ONE, WELCOME TO", tagline: "▶  PRESS START" },
-  { index: 6, name: "Music", category: "Music channel", title: "Music Lounge", kicker: "TUNE IN TO", tagline: "LIVE MIX • STUDIO SESSION" },
-  { index: 7, name: "Business", category: "Corporate opener", title: "Business Hub", kicker: "WELCOME TO", tagline: "Strategy  |  Money  |  Growth" },
-  { index: 8, name: "Travel", category: "Travel stories", title: "Travel Diaries", kicker: "COME EXPLORE", tagline: "NEW PLACES  •  NEW STORIES" },
-  { index: 9, name: "Education", category: "Learning channel", title: "Learning Lab", kicker: "Welcome to the", tagline: "Learn something new today" }
+  { index: 0, name: "Welcome", category: "Channel opener", title: "YOUR CHANNEL", kicker: "WELCOME TO", tagline: "NEW VIDEOS WEEKLY", defaultDuration: 4, pack: "classic" },
+  { index: 1, name: "Church", category: "Worship & ministry", title: "Grace Church", kicker: "Welcome to", tagline: "COME AS YOU ARE", defaultDuration: 4, pack: "classic" },
+  { index: 2, name: "News", category: "News broadcast", title: "DAILY NEWS", kicker: "● LIVE", tagline: "The stories that matter, every day", defaultDuration: 4, pack: "classic" },
+  { index: 3, name: "Sports", category: "Sports highlights", title: "SPORTS ZONE", kicker: "WELCOME TO", tagline: "HIGHLIGHTS  /  ANALYSIS  /  ACTION", defaultDuration: 4, pack: "classic" },
+  { index: 4, name: "Podcast", category: "Podcast opener", title: "The Podcast", kicker: "You are listening to", tagline: "REAL PEOPLE. REAL TALK.", defaultDuration: 4, pack: "classic" },
+  { index: 5, name: "Gaming", category: "Gaming channel", title: "GAME ARENA", kicker: "PLAYER ONE, WELCOME TO", tagline: "▶  PRESS START", defaultDuration: 4, pack: "classic" },
+  { index: 6, name: "Music", category: "Music channel", title: "Music Lounge", kicker: "TUNE IN TO", tagline: "LIVE MIX • STUDIO SESSION", defaultDuration: 4, pack: "classic" },
+  { index: 7, name: "Business", category: "Corporate opener", title: "Business Hub", kicker: "WELCOME TO", tagline: "Strategy  |  Money  |  Growth", defaultDuration: 4, pack: "classic" },
+  { index: 8, name: "Travel", category: "Travel stories", title: "Travel Diaries", kicker: "COME EXPLORE", tagline: "NEW PLACES  •  NEW STORIES", defaultDuration: 4, pack: "classic" },
+  { index: 9, name: "Education", category: "Learning channel", title: "Learning Lab", kicker: "Welcome to the", tagline: "Learn something new today", defaultDuration: 4, pack: "classic" },
+  ...EXTRA_INTRO_META
 ] as const;
 
 export type IntroRenderConfig = {
@@ -58,6 +65,10 @@ export function renderDrixIntroFrame(
 ): void {
   const W = INTRO_W;
   const H = INTRO_H;
+  if (sceneIndex >= 10 && sceneIndex < DRIX_INTRO_META.length) {
+    renderExtraIntroFrame(g, sceneIndex, t, cfg);
+    return;
+  }
   const n = Math.max(0, Math.min(9, sceneIndex));
 
   const box = (x: number, y: number, w: number, h: number, color: string | CanvasGradient) => {

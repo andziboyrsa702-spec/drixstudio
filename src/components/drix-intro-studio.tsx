@@ -11,7 +11,9 @@ import {
   Radio,
   RotateCcw,
   Save,
-  Search
+  Search,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 import {
   DRIX_INTRO_META,
@@ -20,6 +22,7 @@ import {
   renderDrixIntroFrame,
   type IntroRenderConfig
 } from "@/lib/drix-intros-renderer";
+import { startIntroSoundtrack, synthesizeIntroBuffer } from "@/lib/drix-intro-soundtrack";
 import { pushExactOverlayToLiveStudio } from "@/lib/send-to-live-studio";
 
 const INTRO_FONTS = [
@@ -66,7 +69,7 @@ function defaultEditFor(index: number): IntroEditState {
     titleScale: 1,
     titleOffsetX: 0,
     titleOffsetY: 0,
-    duration: 4,
+    duration: item.defaultDuration ?? 4,
     speed: 1,
     showCurtain: true,
     accentTint: "",
@@ -95,6 +98,9 @@ export function DrixIntroStudio() {
   const [savedIndices, setSavedIndices] = useState<number[]>([]);
   const [saveBadge, setSaveBadge] = useState<"idle" | "saved">("idle");
   const [query, setQuery] = useState("");
+  const [packFilter, setPackFilter] = useState<"all" | "classic" | "multi-act" | "styled-fx">("all");
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundCtrlRef = useRef<{ stop: () => void } | null>(null);
   const [paused, setPaused] = useState(false);
   const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -292,12 +298,26 @@ export function DrixIntroStudio() {
     setFeedback(`Sent live animated “${DRIX_INTRO_META[active].name} Intro” to Live Studio.`);
   }
 
+  // Play optional Web Audio soundtrack matching the active 10s intro style
+  useEffect(() => {
+    soundCtrlRef.current?.stop();
+    soundCtrlRef.current = null;
+    const preset = DRIX_INTRO_META[active]?.sound;
+    if (!soundEnabled || paused || !preset) return;
+    soundCtrlRef.current = startIntroSoundtrack(preset);
+    return () => {
+      soundCtrlRef.current?.stop();
+      soundCtrlRef.current = null;
+    };
+  }, [active, soundEnabled, paused]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return DRIX_INTRO_META.filter(
-      item => !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
-    );
-  }, [query]);
+    return DRIX_INTRO_META.filter(item => {
+      if (packFilter !== "all" && (item.pack ?? "classic") !== packFilter) return false;
+      return !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+    });
+  }, [query, packFilter]);
 
   async function exportSilentVideo() {
     const canvas = canvasRef.current;
@@ -306,12 +326,35 @@ export function DrixIntroStudio() {
       return;
     }
     setExporting(true);
+    const meta = DRIX_INTRO_META[active];
+    const includeAudio = Boolean(meta.sound && soundEnabled);
     const durMs = Math.max(2000, edit.duration * 1000);
-    setFeedback(`Rendering 1920 × 1080 · 30 FPS · ${edit.duration}s · silent…`);
+    setFeedback(`Rendering 1920 × 1080 · 30 FPS · ${edit.duration}s · ${includeAudio ? "with soundtrack" : "silent"}…`);
     handleReplay();
+    let audioCtx: AudioContext | null = null;
     try {
       const stream = canvas.captureStream(30);
-      const mime = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find(v => MediaRecorder.isTypeSupported(v)) || "";
+      if (includeAudio && meta.sound) {
+        try {
+          const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          audioCtx = new AC();
+          const buf = synthesizeIntroBuffer(audioCtx, meta.sound);
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+          const dest = audioCtx.createMediaStreamDestination();
+          src.connect(dest);
+          src.start();
+          dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+        } catch {
+          // continue video-only if audio track fails
+        }
+      }
+      const mime = [
+        includeAudio ? "video/webm;codecs=vp9,opus" : "video/mp4",
+        includeAudio ? "video/webm;codecs=vp8,opus" : "video/webm;codecs=vp9",
+        "video/webm"
+      ].find(v => MediaRecorder.isTypeSupported(v)) || "";
       const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12_000_000 } : { videoBitsPerSecond: 12_000_000 });
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
@@ -326,13 +369,14 @@ export function DrixIntroStudio() {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `${String(active + 1).padStart(2, "0")}-${DRIX_INTRO_META[active].name.toLowerCase()}-intro.${type.includes("mp4") ? "mp4" : "webm"}`;
+      anchor.download = `${String(active + 1).padStart(2, "0")}-${meta.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-intro.${type.includes("mp4") ? "mp4" : "webm"}`;
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setFeedback(`Exported ${type.includes("mp4") ? "MP4" : "WebM"} · ${edit.duration}s · silent · 1920 × 1080 · 30 FPS.`);
+      setFeedback(`Exported ${type.includes("mp4") ? "MP4" : "WebM"} · ${edit.duration}s · ${includeAudio ? "with audio" : "silent"} · 1920 × 1080.`);
     } catch {
       setFeedback("The browser could not complete this export. Try the desktop app or a Chromium-based browser.");
     } finally {
+      if (audioCtx) void audioCtx.close().catch(() => {});
       setExporting(false);
     }
   }
@@ -351,10 +395,24 @@ export function DrixIntroStudio() {
             {String(active + 1).padStart(2, "0")} · {DRIX_INTRO_META[active].name} Intro
           </span>
           <span className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-[#a1a1aa]">
-            1920 × 1080 · 30 FPS · {edit.duration}s · Silent
+            1920 × 1080 · 30 FPS · {edit.duration}s · {DRIX_INTRO_META[active]?.sound ? (soundEnabled ? "Sound ON" : "Sound Ready") : "Silent"}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {DRIX_INTRO_META[active]?.sound && (
+            <button
+              type="button"
+              onClick={() => setSoundEnabled(v => !v)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                soundEnabled
+                  ? "border-[#30d158]/50 bg-[#30d158]/20 text-[#30d158]"
+                  : "border-white/[0.1] bg-white/[0.04] text-[#f5f5f7] hover:bg-white/[0.1]"
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              {soundEnabled ? "Sound ON" : "Sound OFF"}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSave}
@@ -409,9 +467,28 @@ export function DrixIntroStudio() {
               <input
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="Search intros…"
+                placeholder="Search 30 intros…"
                 className="h-8 w-full rounded-lg border border-white/[0.08] bg-black/35 pl-8 pr-2.5 text-xs text-[#f5f5f7] placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
               />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {([
+                ["all", "All (30)"],
+                ["multi-act", "4-Act 10s"],
+                ["styled-fx", "FX 10s"],
+                ["classic", "Classic"]
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setPackFilter(key)}
+                  className={`rounded-md px-2 py-1 text-[10px] font-medium cursor-pointer ${
+                    packFilter === key ? "bg-white/[0.14] text-white" : "text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">

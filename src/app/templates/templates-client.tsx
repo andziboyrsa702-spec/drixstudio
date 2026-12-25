@@ -119,7 +119,7 @@ const FORMAT_TILES: Array<{
   { id: "sports", label: "Football & Sports", meta: "15 Exact Designs", icon: Trophy, ratioHint: "A3/9:16" },
   { id: "corporate", label: "Corporate", meta: "16 Vector Artboards", icon: LayoutTemplate, ratioHint: "16:9" },
   { id: "events", label: "Events & Posters", meta: "40 Posters + 9 Vector", icon: Calendar, ratioHint: "4:5/A3" },
-  { id: "intros", label: "YouTube Intros", meta: "10 designs · silent", icon: Clapperboard, ratioHint: "16:9" },
+  { id: "intros", label: "YouTube Intros", meta: "30 Intros · Sound", icon: Clapperboard, ratioHint: "16:9" },
   { id: "social", label: "Social & School", meta: "Feed & Story", icon: Share2, ratioHint: "1:1" }
 ];
 
@@ -383,7 +383,7 @@ export function TemplatesClient() {
                 : destination === "presentations"
                 ? "32 editable 10-slide presentation decks (320 slides total) — drag, resize, edit inline & export to PowerPoint (.pptx) or HTML."
                 : destination === "intros"
-                  ? "10 animated 16:9 YouTube intros with editable titles and silent 1920 × 1080 exports."
+                  ? "30 animated 16:9 YouTube intros — 10 Classic + 10 4-Act Broadcast (10s) + 10 Styled FX (10s) with optional synthesized soundtracks."
                   : "Click any template to open and customize inside the DRIX Design Canvas."}
           </p>
 
@@ -1053,7 +1053,7 @@ export function TemplatesClient() {
           <section className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-4">
             <div>
               <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">DrixStudio Intro Collection</h2>
-              <p className="mt-1 text-[12px] text-[#a1a1aa]">10 original animated openers · 1920 × 1080 · 30 FPS · silent exports</p>
+              <p className="mt-1 text-[12px] text-[#a1a1aa]">30 animated openers (10 classic + 10 4-act 10s + 10 styled FX 10s) · 1920 × 1080 · live editing &amp; optional soundtrack</p>
             </div>
             <button type="button" onClick={() => openDestination("intros")} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer">
               Explore intro templates <ArrowRight className="h-3.5 w-3.5" />
