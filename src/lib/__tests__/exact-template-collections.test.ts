@@ -59,6 +59,8 @@ test("all 22 presentation decks have exactly 10 slides each (220 total) preservi
     totalSlides += deck.slides.length;
   }
   assert.equal(totalSlides, 220);
+  const uniqueS3 = new Set(PRESENTATION_DECKS_22.map(d => d.slides[2].html));
+  assert.equal(uniqueS3.size, 22, "Every presentation must have its own distinct Slide 3 design");
   const html = buildPresentationDeckStandaloneHtml(PRESENTATION_DECKS_22[0]);
   assert.ok(html.includes("Slide 10"));
 });

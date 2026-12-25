@@ -447,7 +447,14 @@ export function ExactTemplateCollectionsStudio({
   const [query, setQuery] = useState("");
   const [broadcastCat, setBroadcastCat] = useState<"All" | BroadcastOverlayCategory>("All");
   const [sportsCat, setSportsCat] = useState<"All" | "Football" | "Events & Sports">("All");
-  const [backdrop, setBackdrop] = useState<"alpha" | "field" | "dark">("field");
+  const [backdrop, setBackdrop] = useState<"alpha" | "field" | "dark">("alpha");
+  const [showNewPosterModal, setShowNewPosterModal] = useState(false);
+  const [newPosterName, setNewPosterName] = useState("New Custom Poster");
+  const [newPosterFormat, setNewPosterFormat] = useState("1240x1754");
+  const [newPosterStyle, setNewPosterStyle] = useState<"blank" | "swiss" | "sports" | "church" | "broadcast">("swiss");
+  const [newPosterBg, setNewPosterBg] = useState("#14141f");
+  const [newPosterAccent, setNewPosterAccent] = useState("#ffd84d");
+  const [customPosters, setCustomPosters] = useState<ChurchDesignItem[]>([]);
   const [animateKey, setAnimateKey] = useState(0);
   const [copied, setCopied] = useState(false);
   const [exportingPptx, setExportingPptx] = useState(false);
@@ -503,6 +510,11 @@ export function ExactTemplateCollectionsStudio({
           decks: parsed.decks ?? {}
         });
       }
+      const rawCustom = localStorage.getItem("drix_custom_exact_posters_v1");
+      if (rawCustom) {
+        const parsedCustom = JSON.parse(rawCustom) as ChurchDesignItem[];
+        if (Array.isArray(parsedCustom)) setCustomPosters(parsedCustom);
+      }
     } catch {
       // ignore storage errors
     }
@@ -530,9 +542,10 @@ export function ExactTemplateCollectionsStudio({
     () => BROADCAST_OVERLAYS_25.find(x => x.id === selectedBroadcastId) ?? BROADCAST_OVERLAYS_25[0],
     [selectedBroadcastId]
   );
+  const allChurchAndCustom = useMemo(() => [...customPosters, ...CHURCH_DESIGNS_10], [customPosters]);
   const activeChurch = useMemo(
-    () => CHURCH_DESIGNS_10.find(x => x.id === selectedChurchId) ?? CHURCH_DESIGNS_10[0],
-    [selectedChurchId]
+    () => allChurchAndCustom.find(x => x.id === selectedChurchId) ?? allChurchAndCustom[0],
+    [allChurchAndCustom, selectedChurchId]
   );
   const activeSports = useMemo(
     () => SPORTS_EVENTS_DESIGNS_15.find(x => x.id === selectedSportsId) ?? SPORTS_EVENTS_DESIGNS_15[0],
@@ -1227,10 +1240,10 @@ export function ExactTemplateCollectionsStudio({
   );
   const filteredChurch = useMemo(
     () =>
-      CHURCH_DESIGNS_10.filter(
+      allChurchAndCustom.filter(
         item => !q || item.name.toLowerCase().includes(q) || item.formatLabel.toLowerCase().includes(q) || item.code.toLowerCase().includes(q)
       ),
-    [q]
+    [allChurchAndCustom, q]
   );
   const filteredSports = useMemo(
     () =>
@@ -1285,6 +1298,55 @@ export function ExactTemplateCollectionsStudio({
           "--on": currentSportsVars.on
         } as React.CSSProperties)
       : {};
+
+  function handleCreateNewPoster() {
+    const [w, h] = newPosterFormat.split("x").map(Number);
+    const id = `custom-${Date.now().toString(36)}`;
+    const bg = newPosterStyle === "broadcast" ? "transparent" : newPosterBg;
+    const ac = newPosterAccent;
+    const fg = newPosterStyle === "broadcast" || bg === "#14141f" || bg === "#0b0f18" ? "#ffffff" : "#14141f";
+    const fmtMap: Record<string, string> = {
+      "1240x1754": "A4 Portrait",
+      "1754x1240": "A4 Landscape",
+      "1080x1350": "Portrait 4:5",
+      "1080x1920": "Story 9:16",
+      "1080x1080": "Square 1:1",
+      "1920x1080": newPosterStyle === "broadcast" ? "Broadcast Overlay" : "Screen 16:9",
+      "1200x628": "Wide 1.91:1"
+    };
+    const starterHtml =
+      newPosterStyle === "blank"
+        ? `<div class="t" style="left:${Math.round(w * 0.08)}px;top:${Math.round(h * 0.14)}px;width:${Math.round(w * 0.84)}px;font-family:'Archivo Black';font-size:${Math.round(Math.min(w, h) * 0.08)}px;color:${fg};white-space:normal">Your Headline Here</div>`
+        : newPosterStyle === "swiss"
+        ? `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="${Math.round(w * 0.56)}" y="0" width="${Math.round(w * 0.44)}" height="${h}" fill="${ac}"/><circle cx="${Math.round(w * 0.72)}" cy="${Math.round(h * 0.52)}" r="${Math.round(Math.min(w, h) * 0.2)}" fill="${fg}"/></svg><div class="t" style="left:${Math.round(w * 0.07)}px;top:${Math.round(h * 0.08)}px;font-family:'DM Sans';font-size:${Math.round(w * 0.032)}px;font-weight:700;color:${ac};letter-spacing:.12em;text-transform:uppercase">NEW POSTER</div><div class="t" style="left:${Math.round(w * 0.07)}px;top:${Math.round(h * 0.2)}px;width:${Math.round(w * 0.48)}px;font-family:'Archivo Black';font-size:${Math.round(w * 0.1)}px;color:${fg};line-height:.96;white-space:normal">Bold<br>Title<br>Here.</div><div class="t" style="left:${Math.round(w * 0.07)}px;top:${Math.round(h * 0.82)}px;font-family:'DM Sans';font-size:${Math.round(w * 0.032)}px;font-weight:700;color:${fg}">Date · Time · Venue</div>`
+        : newPosterStyle === "sports"
+        ? `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="0" y="${Math.round(h * 0.78)}" width="${w}" height="${Math.round(h * 0.22)}" fill="${ac}"/><polygon points="0,${Math.round(h * 0.62)} ${w},${Math.round(h * 0.48)} ${w},${Math.round(h * 0.78)} 0,${Math.round(h * 0.78)}" fill="${ac}" opacity="0.2"/></svg><div class="t" style="left:${Math.round(w * 0.08)}px;top:${Math.round(h * 0.08)}px;font-family:'Montserrat';font-size:${Math.round(w * 0.028)}px;font-weight:800;letter-spacing:.28em;color:${ac}">MATCHDAY</div><div class="t" style="left:${Math.round(w * 0.08)}px;top:${Math.round(h * 0.22)}px;width:${Math.round(w * 0.84)}px;font-family:'Anton';font-size:${Math.round(w * 0.14)}px;color:${fg};line-height:.95;white-space:normal">TEAM A<br>VS<br>TEAM B</div><div class="t" style="left:${Math.round(w * 0.08)}px;top:${Math.round(h * 0.86)}px;font-family:'Montserrat';font-size:${Math.round(w * 0.038)}px;font-weight:800;color:#14141f">SATURDAY · 15:00 · STADIUM</div>`
+        : newPosterStyle === "church"
+        ? `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="M${Math.round(w * 0.18)} ${h}V${Math.round(h * 0.38)}Q${Math.round(w * 0.18)} ${Math.round(h * 0.14)} ${Math.round(w * 0.5)} ${Math.round(h * 0.1)}Q${Math.round(w * 0.82)} ${Math.round(h * 0.14)} ${Math.round(w * 0.82)} ${Math.round(h * 0.38)}V${h}Z" fill="none" stroke="${ac}" stroke-width="6"/></svg><div class="t" style="left:0;top:${Math.round(h * 0.26)}px;width:${w}px;text-align:center;font-family:'DM Sans';font-size:${Math.round(w * 0.026)}px;font-weight:700;letter-spacing:.3em;color:${ac}">SUNDAY SERVICE</div><div class="t" style="left:${Math.round(w * 0.1)}px;top:${Math.round(h * 0.36)}px;width:${Math.round(w * 0.8)}px;text-align:center;font-family:'Cardo';font-size:${Math.round(w * 0.11)}px;color:${fg};line-height:1.05;white-space:normal">Grace &amp;<br>Renewal</div><div class="t" style="left:0;top:${Math.round(h * 0.82)}px;width:${w}px;text-align:center;font-family:'DM Sans';font-size:${Math.round(w * 0.03)}px;font-weight:600;color:${fg}">09:00 &amp; 11:00 · All Welcome</div>`
+        : `<div style="position:absolute;left:96px;top:820px;width:240px;height:46px;background:${ac};color:#14141f;font-family:'Roboto Condensed',sans-serif;font-weight:700;font-size:28px;display:flex;align-items:center;padding:0 20px">LIVE</div><div style="position:absolute;left:96px;top:866px;width:1280px;height:86px;background:#ffffff;color:#14141f;font-family:'Roboto Condensed',sans-serif;font-weight:700;font-size:48px;display:flex;align-items:center;padding:0 24px">Your broadcast headline goes here</div><div style="position:absolute;left:96px;top:952px;width:1280px;height:48px;background:#14141f;color:#ffffff;font-family:'Roboto Condensed',sans-serif;font-weight:700;font-size:28px;display:flex;align-items:center;padding:0 24px">Subtitle or location details</div>`;
+
+    const created: ChurchDesignItem = {
+      id,
+      code: "NEW",
+      name: newPosterName.trim() || "Custom Design",
+      formatLabel: fmtMap[newPosterFormat] || `${w}×${h}`,
+      width: w,
+      height: h,
+      background: bg,
+      innerHtml: starterHtml
+    };
+    const nextList = [created, ...customPosters];
+    setCustomPosters(nextList);
+    try {
+      localStorage.setItem("drix_custom_exact_posters_v1", JSON.stringify(nextList));
+    } catch {
+      // ignore storage errors
+    }
+    setCollection("church");
+    setSelectedChurchId(id);
+    setShowNewPosterModal(false);
+    setStatus(`Created “${created.name}” (${created.width}×${created.height}) — click, drag or edit any layer.`);
+  }
 
   return (
     <div className="flex h-[calc(100vh-118px)] min-h-[620px] flex-col gap-2 overflow-hidden text-[#f5f5f7]">
@@ -1388,6 +1450,14 @@ export function ExactTemplateCollectionsStudio({
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => setShowNewPosterModal(true)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.14] bg-white/[0.06] px-2.5 text-[11px] font-semibold text-white hover:bg-white/[0.12] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Poster
+          </button>
           <button
             type="button"
             disabled={sendingLive}
@@ -1617,6 +1687,25 @@ export function ExactTemplateCollectionsStudio({
                     {mode}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (collection === "broadcast") {
+                      setBackdrop("alpha");
+                      setStatus("Background cleared — transparent area shows your Live Studio camera.");
+                    } else if (collection === "church") {
+                      const cur = savedBundle.church[activeChurch.id] ?? { bg: activeChurch.background, html: activeChurch.innerHtml };
+                      persistBundle({
+                        ...savedBundle,
+                        church: { ...savedBundle.church, [activeChurch.id]: { ...cur, bg: "transparent" } }
+                      });
+                      setStatus("Background cleared to transparent for Live Studio overlay.");
+                    }
+                  }}
+                  className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
+                >
+                  Clear BG
+                </button>
                 <button
                   type="button"
                   onClick={() => setAnimateKey(k => k + 1)}
@@ -2249,6 +2338,110 @@ export function ExactTemplateCollectionsStudio({
             >
               Next <ChevronRight className="h-4 w-4" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* + New Poster / Overlay Creator Modal */}
+      {showNewPosterModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+          <div className="glass-panel w-full max-w-md space-y-4 rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-white">Create New Poster / Overlay</h2>
+                <p className="text-[11px] text-[#a1a1aa]">Exact HTML/SVG artboard — editable, exportable &amp; Live Studio ready</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewPosterModal(false)}
+                className="rounded-lg p-1.5 text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <label className="block space-y-1 text-[#a1a1aa]">
+                <span>Design Name</span>
+                <input
+                  value={newPosterName}
+                  onChange={e => setNewPosterName(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-3 text-white outline-none focus:border-[#ff3746]/55"
+                />
+              </label>
+              <label className="block space-y-1 text-[#a1a1aa]">
+                <span>Format &amp; Dimensions</span>
+                <select
+                  value={newPosterFormat}
+                  onChange={e => setNewPosterFormat(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-2.5 text-white outline-none focus:border-[#ff3746]/55"
+                >
+                  <option value="1240x1754">A4 Portrait Poster · 1240×1754</option>
+                  <option value="1754x1240">A4 Landscape Poster · 1754×1240</option>
+                  <option value="1080x1350">Portrait 4:5 · 1080×1350</option>
+                  <option value="1080x1920">Story / Reel 9:16 · 1080×1920</option>
+                  <option value="1080x1080">Square Post 1:1 · 1080×1080</option>
+                  <option value="1920x1080">16:9 Screen / Broadcast Overlay · 1920×1080</option>
+                  <option value="1200x628">Wide Banner 1.91:1 · 1200×628</option>
+                </select>
+              </label>
+              <label className="block space-y-1 text-[#a1a1aa]">
+                <span>Starting Style</span>
+                <select
+                  value={newPosterStyle}
+                  onChange={e => {
+                    const next = e.target.value as typeof newPosterStyle;
+                    setNewPosterStyle(next);
+                    if (next === "broadcast") setNewPosterFormat("1920x1080");
+                  }}
+                  className="h-9 w-full rounded-lg border border-white/[0.1] bg-black/40 px-2.5 text-white outline-none focus:border-[#ff3746]/55"
+                >
+                  <option value="swiss">Bold Swiss Poster</option>
+                  <option value="sports">Matchday / Sports Flyer</option>
+                  <option value="church">Church / Ministry Arch</option>
+                  <option value="broadcast">Transparent Broadcast Overlay (Camera Clear)</option>
+                  <option value="blank">Blank Canvas</option>
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[#a1a1aa]">
+                  <span>Background</span>
+                  <input
+                    type="color"
+                    disabled={newPosterStyle === "broadcast"}
+                    value={newPosterBg}
+                    onChange={e => setNewPosterBg(e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent disabled:opacity-40"
+                  />
+                </label>
+                <label className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-[#a1a1aa]">
+                  <span>Accent</span>
+                  <input
+                    type="color"
+                    value={newPosterAccent}
+                    onChange={e => setNewPosterAccent(e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowNewPosterModal(false)}
+                className="h-9 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3.5 text-xs text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateNewPoster}
+                className="h-9 rounded-lg bg-[#d11a2a] px-4 text-xs font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
+              >
+                Create &amp; Edit
+              </button>
+            </div>
           </div>
         </div>
       )}
