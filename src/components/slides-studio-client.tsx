@@ -789,7 +789,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
   return (
     <div className="space-y-2.5">
       {/* Studio Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5">
+      <div className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <Presentation className="h-4 w-4 text-[#ff453a] shrink-0" />
           <input
@@ -811,7 +811,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
             <FileUp className="h-3.5 w-3.5" /> Import
             <input type="file" accept=".json,.drixdeck.json" className="hidden" onChange={e => { void handleImportJson(e.target.files?.[0]); e.currentTarget.value = ""; }} />
           </label>
-          <button type="button" onClick={saveDeck} className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:bg-[rgba(18,18,24,0.58)] cursor-pointer">
+          <button type="button" onClick={saveDeck} className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-medium text-white hover:bg-white/[0.08] cursor-pointer">
             <Save className="h-3.5 w-3.5" /> Save Deck
           </button>
           <button type="button" onClick={handleExportJson} className="inline-flex h-8 items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2.5 text-[11px] text-[#f5f5f7] hover:text-white cursor-pointer">
@@ -824,7 +824,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
             type="button"
             disabled={exporting}
             onClick={() => void handleExportPptx()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#ff3746] disabled:opacity-60 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> {exporting ? "Exporting…" : "Export .PPTX"}
           </button>
@@ -834,13 +834,13 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
       {/* 3-Zone Slides Workspace */}
       <div className="grid items-start gap-2.5 xl:grid-cols-[248px_minmax(0,1fr)_284px]">
         {/* Left: Slide Thumbnail Strip */}
-        <aside className="flex max-h-[calc(100vh-180px)] flex-col rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-2.5 space-y-2">
+        <aside className="glass-panel flex max-h-[calc(100vh-180px)] flex-col space-y-2 rounded-xl p-2.5">
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Slides ({deck.slides.length})</span>
             <button
               type="button"
               onClick={() => addSlide("bullets")}
-              className="inline-flex items-center gap-1 rounded bg-[#d11a2a] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#d11a2a] px-2.5 py-1 text-[10px] font-semibold text-white transition-colors hover:bg-[#ff3746] cursor-pointer"
             >
               <Plus className="h-3 w-3" /> Add
             </button>
@@ -888,7 +888,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
 
         {/* Center: Live 16:9 Slide Stage */}
         <section className="space-y-2.5 min-w-0">
-          <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-5 sm:p-8">
+          <div className="glass-panel overflow-hidden rounded-xl p-5 sm:p-8">
             <div className="mx-auto max-w-[960px] overflow-hidden rounded-[2px] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
               <div
                 key={`stage-${activeSlide.id}-${activeSlide.transition ?? deck.defaultTransition ?? "fade"}`}
@@ -898,7 +898,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11px] text-[#a1a1aa]">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-[11px] text-[#a1a1aa]">
             <span className="truncate">{status}</span>
             <div className="flex items-center gap-2 font-mono text-[10.5px]">
               <button type="button" onClick={() => setActiveSlideIdx(i => Math.max(0, i - 1))} disabled={activeSlideIdx === 0} className="rounded border border-white/[0.08] p-1 text-white disabled:opacity-35 cursor-pointer"><ChevronLeft className="h-3.5 w-3.5" /></button>
@@ -909,7 +909,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
         </section>
 
         {/* Right: Slide Inspector & Theme Picker */}
-        <aside className="max-h-[calc(100vh-180px)] space-y-3 overflow-y-auto rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3.5">
+        <aside className="glass-panel max-h-[calc(100vh-180px)] space-y-3 overflow-y-auto rounded-xl p-3.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Slide Inspector</div>
 
           <label className="block space-y-1 text-[10px] text-[#a1a1aa]">
@@ -1086,13 +1086,13 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
       {/* 50 Presentation Decks Library Modal */}
       {libraryOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="flex max-h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[rgba(8,8,12,0.68)] shadow-2xl">
+          <div className="glass-panel flex max-h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
               <div>
                 <div className="text-[14px] font-semibold text-white">Presentation Deck Library (50 Ready-Made Decks)</div>
                 <div className="text-[11px] text-[#a1a1aa]">50 unique photo-backed decks · 11–21 editable slides each with transitions &amp; native PowerPoint (.pptx) export</div>
               </div>
-              <button type="button" onClick={() => setLibraryOpen(false)} className="rounded p-1.5 text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setLibraryOpen(false)} className="rounded p-1.5 text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
             <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] px-5 py-3">
               <div className="relative w-64">
@@ -1101,7 +1101,7 @@ export function SlidesStudioClient({ initialDeckId }: { initialDeckId?: string }
               </div>
               <div className="flex flex-wrap gap-1">
                 {categories.map(c => (
-                  <button key={c} type="button" onClick={() => setLibraryCat(c)} className={`rounded px-2 py-1 text-[10px] font-medium cursor-pointer ${libraryCat === c ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"}`}>{c}</button>
+                  <button key={c} type="button" onClick={() => setLibraryCat(c)} className={`rounded-lg border px-2.5 py-1 text-[10px] font-medium transition-colors cursor-pointer ${libraryCat === c ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent bg-white/[0.04] text-[#a1a1aa] hover:text-[#f5f5f7]"}`}>{c}</button>
                 ))}
               </div>
             </div>

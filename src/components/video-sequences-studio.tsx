@@ -310,7 +310,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
   return (
     <div className="space-y-2.5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3.5 py-2.5">
+      <div className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5">
         <div>
           <div className="text-[13.5px] font-semibold text-white">Video Intros &amp; Outros Studio</div>
           <p className="text-[11px] text-[#a1a1aa]">30 multi-scene packages (10–20s) · Real SA &amp; studio MP3 music · Custom commentary/audio upload</p>
@@ -335,7 +335,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
             type="button"
             disabled={exporting}
             onClick={() => void exportVideoWithAudio()}
-            className="inline-flex h-8 items-center gap-1.5 rounded bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#ff3746] disabled:opacity-60 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> {exporting ? "Rendering…" : "Export Video (w/ Audio)"}
           </button>
@@ -345,14 +345,14 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
       {/* 3-Zone Studio */}
       <div className="grid items-start gap-2.5 xl:grid-cols-[276px_minmax(0,1fr)_284px]">
         {/* Left: 30 Video Library */}
-        <aside className="flex max-h-[calc(100vh-175px)] flex-col rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3 space-y-2.5">
+        <aside className="glass-panel flex max-h-[calc(100vh-175px)] flex-col space-y-2.5 rounded-xl p-3">
           <div className="flex gap-1">
             {(["all", "intro", "outro"] as const).map(k => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKindFilter(k)}
-                className={`flex-1 rounded py-1 text-[10.5px] font-semibold capitalize cursor-pointer ${kindFilter === k ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"}`}
+                className={`flex-1 rounded-lg border py-1 text-[10.5px] font-semibold capitalize transition-colors cursor-pointer ${kindFilter === k ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent bg-white/[0.04] text-[#a1a1aa] hover:text-[#f5f5f7]"}`}
               >
                 {k === "all" ? `All (${VIDEO_CATALOG_30.length})` : k === "intro" ? "Intros (15)" : "Outros (15)"}
               </button>
@@ -397,7 +397,7 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
 
         {/* Center: Live 16:9 Broadcast Monitor */}
         <section className="space-y-2.5 min-w-0">
-          <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-4 sm:p-6">
+          <div className="glass-panel overflow-hidden rounded-xl p-4 sm:p-6">
             <canvas ref={canvasRef} width={1280} height={720} className="block aspect-video w-full rounded-[2px] border border-white/[0.08] shadow-2xl" />
             <div className="mt-3 flex items-center gap-3">
               <button
@@ -430,13 +430,13 @@ export function VideoSequencesStudio({ initialVideoId }: { initialVideoId?: stri
               </span>
             </div>
           </div>
-          <div className="rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] px-3 py-2 text-[11px] text-[#a1a1aa]">
+          <div className="glass-panel rounded-xl px-3.5 py-2 text-[11px] text-[#a1a1aa]">
             {status}
           </div>
         </section>
 
         {/* Right: Video & Sound Inspector */}
-        <aside className="max-h-[calc(100vh-175px)] space-y-3 overflow-y-auto rounded-lg border border-white/[0.08] bg-[rgba(8,8,12,0.68)] p-3.5">
+        <aside className="glass-panel max-h-[calc(100vh-175px)] space-y-3 overflow-y-auto rounded-xl p-3.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-[#a1a1aa]">Sequence Inspector</div>
 
           <label className="block space-y-1 text-[10px] text-[#a1a1aa]">

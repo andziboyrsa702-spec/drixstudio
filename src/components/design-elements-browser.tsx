@@ -139,7 +139,7 @@ export function DesignElementsBrowser({
             key={label}
             type="button"
             onClick={() => onAddElement(kind, opts)}
-            className="flex items-center gap-1.5 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] px-2 py-1.5 text-left text-[10px] font-medium text-[#f5f5f7] hover:border-[#ff3746]/45 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-2 py-1.5 text-left text-[10px] font-medium text-[#f5f5f7] transition-colors hover:border-white/[0.18] hover:bg-white/[0.08] cursor-pointer"
           >
             <Icon className="h-3.5 w-3.5 shrink-0 text-[#f5f5f7]" />
             <span className="truncate">{label}</span>
@@ -186,7 +186,7 @@ export function DesignElementsBrowser({
               setLimit(84);
             }}
             placeholder={`Search ${ALL_ICON_NAMES.length.toLocaleString()} icons…`}
-            className="h-7 w-full rounded border border-white/[0.08] bg-[rgba(8,8,12,0.68)] pl-7 pr-2 text-[11px] text-white"
+            className="h-7 w-full rounded-lg border border-white/[0.1] bg-white/[0.04] pl-7 pr-2 text-[11px] text-[#f5f5f7] placeholder:text-[#71717a] outline-none focus:border-[#ff3746]/50"
           />
         </div>
 
@@ -199,8 +199,8 @@ export function DesignElementsBrowser({
                 setCat(c);
                 setLimit(84);
               }}
-              className={`rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer ${
-                cat === c ? "bg-[#d11a2a] text-white" : "bg-[rgba(18,18,24,0.58)] text-[#a1a1aa] hover:text-white"
+              className={`rounded-md border px-1.5 py-0.5 text-[9px] font-medium transition-colors cursor-pointer ${
+                cat === c ? "border-white/[0.2] bg-white/[0.14] text-[#f5f5f7]" : "border-transparent bg-white/[0.04] text-[#a1a1aa] hover:text-[#f5f5f7]"
               }`}
             >
               {c}
@@ -219,7 +219,7 @@ export function DesignElementsBrowser({
                 disabled={busyName === name}
                 onClick={e => void handlePickIcon(name, e.currentTarget)}
                 title={FORMAT_LABEL(name)}
-                className="flex h-10 items-center justify-center rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] transition hover:border-[#ff3746]/45 hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-50 cursor-pointer"
+                className="flex h-10 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-[#f5f5f7] transition-colors hover:border-white/[0.2] hover:bg-white/[0.09] disabled:opacity-50 cursor-pointer"
               >
                 <IconComp className="h-4 w-4" style={{ color: iconColor === "#111111" ? "#e5e5e5" : iconColor }} />
               </button>

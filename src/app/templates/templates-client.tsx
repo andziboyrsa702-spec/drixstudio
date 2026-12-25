@@ -116,7 +116,7 @@ function LaunchButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-[#d11a2a] text-[12px] font-medium text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#d11a2a] text-[12px] font-semibold text-white shadow-lg shadow-[#d11a2a]/20 transition-colors hover:bg-[#ff3746] disabled:opacity-50 cursor-pointer"
     >
       <Plus className="h-3.5 w-3.5" />
       {pending ? "Creating project…" : label}
@@ -389,7 +389,7 @@ export function TemplatesClient() {
                   ? "Search presentations, YouTube intros, outros, posters, flyers…"
                   : `Search ${destLabel.toLowerCase()}…`
               }
-              className="h-11 w-full rounded-lg border border-white/[0.09] bg-[rgba(18,18,24,0.58)] pl-10 pr-4 text-[13.5px] text-white placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
+              className="glass-panel h-11 w-full rounded-xl pl-10 pr-4 text-[13.5px] text-[#f5f5f7] placeholder:text-[#71717a] focus:border-[#ff3746]/50 focus:outline-none"
             />
           </div>
         </div>
@@ -404,17 +404,17 @@ export function TemplatesClient() {
                 key={tile.id}
                 type="button"
                 onClick={() => openDestination(tile.id)}
-                className={`group flex flex-col items-center rounded-lg border px-2.5 py-3.5 text-center transition cursor-pointer ${
+                className={`group flex flex-col items-center rounded-xl border px-2.5 py-3.5 text-center transition-all cursor-pointer backdrop-blur-xl ${
                   active
-                    ? "border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] text-white"
-                    : "border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.13] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
+                    ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.14)] text-[#f5f5f7] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : "border-white/[0.09] bg-white/[0.035] text-[#f5f5f7] hover:border-white/[0.18] hover:bg-white/[0.07]"
                 }`}
               >
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-lg border transition ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
                     active
-                      ? "border-[#ff3746]/50 bg-[#d11a2a] text-white"
-                      : "border-white/[0.09] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] group-hover:border-white/[0.13]"
+                      ? "border-[#ff3746]/55 bg-[#d11a2a] text-white"
+                      : "border-white/[0.12] bg-white/[0.06] text-[#f5f5f7] group-hover:border-white/[0.2]"
                   }`}
                 >
                   <Icon className="h-4.5 w-4.5" />
@@ -427,7 +427,7 @@ export function TemplatesClient() {
         </div>
 
         {/* Unified Library Strip — Single Entry for ALL 6 Format Groups */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-2.5">
+        <div className="glass-panel mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#a1a1aa]">
             <span className="font-mono text-[10px] uppercase tracking-wider text-[#f5f5f7]">
               Unified Library ({libraryStats.total})
@@ -451,7 +451,7 @@ export function TemplatesClient() {
               setLibraryGroup("all");
               openDestination("library");
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#ff3746] cursor-pointer"
           >
             Browse Unified Library <ArrowRight className="h-3.5 w-3.5" />
           </button>
@@ -461,7 +461,7 @@ export function TemplatesClient() {
       {/* ── UNIFIED LIBRARY (ALL 6 FORMAT GROUPS IN ONE SEARCHABLE INDEX) ─ */}
       {destination === "library" && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
@@ -478,10 +478,10 @@ export function TemplatesClient() {
                   key={groupKey}
                   type="button"
                   onClick={() => setLibraryGroup(groupKey)}
-                  className={`h-8 rounded-md px-3 text-[11.5px] font-medium cursor-pointer ${
+                  className={`h-8 rounded-lg border px-3 text-[11.5px] font-medium transition-colors cursor-pointer ${
                     libraryGroup === groupKey
-                      ? "bg-[#d11a2a] text-white"
-                      : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
+                      ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]"
+                      : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
                   }`}
                 >
                   {label}
@@ -496,7 +496,7 @@ export function TemplatesClient() {
           {!globalQuery.trim() && libraryGroup === "all" && (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
               {libraryCollections.map(col => (
-                <div key={col.id} className="rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3.5">
+                <div key={col.id} className="glass-panel rounded-xl p-3.5">
                   <div className="text-[12.5px] font-semibold text-white">{col.title}</div>
                   <p className="mt-1 line-clamp-2 text-[11px] text-[#a1a1aa]">{col.description}</p>
                   <div className="mt-2 font-mono text-[10px] text-[#a1a1aa]">{col.itemIds.length} curated items</div>
@@ -510,7 +510,7 @@ export function TemplatesClient() {
               <Link
                 key={item.id}
                 href={item.href}
-                className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-[#ff3746]/50"
+                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
               >
                 <div className="relative aspect-video w-full overflow-hidden border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
                   {item.previewImageSrc ? (
@@ -586,7 +586,7 @@ export function TemplatesClient() {
                   <Link
                     key={d.id}
                     href={`/templates/graphics?mode=slides&deck=${encodeURIComponent(d.id)}`}
-                    className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-white/[0.13]"
+                    className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
                   >
                     <div className="overflow-hidden border-b border-white/[0.09]">
                       <SlidePreview deck={d} slide={d.slides[0]} slideIndex={0} totalSlides={d.slides.length} theme={t} compact />
@@ -637,7 +637,7 @@ export function TemplatesClient() {
                 <Link
                   key={v.id}
                   href={`/templates/graphics?mode=videos&video=${encodeURIComponent(v.id)}`}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-white/[0.13]"
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
                 >
                   <div className="relative overflow-hidden border-b border-white/[0.09]">
                     <MiniVideoThumb item={v} />
@@ -692,7 +692,7 @@ export function TemplatesClient() {
                   <Link
                     key={item.id}
                     href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
-                    className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-white/[0.13]"
+                    className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
                   >
                     <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
                       <LiveGraphicCanvas template={item} animated={false} changedAt={0} backdrop={item.archetype === "podcast-dual-frame" ? "alpha" : "stage"} scale={0.35} />
@@ -714,15 +714,15 @@ export function TemplatesClient() {
       {/* ── PRESENTATIONS DEDICATED GALLERY (50 UNIQUE DECKS) ────────── */}
       {destination === "presentations" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {deckCategories.map(c => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setDeckCategory(c)}
-                  className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                    deckCategory === c ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
+                  className={`h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
+                    deckCategory === c ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
                   }`}
                 >
                   {c}
@@ -731,7 +731,7 @@ export function TemplatesClient() {
             </div>
             <Link
               href="/templates/graphics?mode=slides"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white hover:bg-[#d11a2a]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
             >
               <Plus className="h-3.5 w-3.5" /> Start Blank Deck
             </Link>
@@ -743,7 +743,7 @@ export function TemplatesClient() {
                 <Link
                   key={d.id}
                   href={`/templates/graphics?mode=slides&deck=${encodeURIComponent(d.id)}`}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-[#ff3746]/50"
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
                 >
                   <div className="overflow-hidden border-b border-white/[0.09]">
                     <SlidePreview deck={d} slide={d.slides[0]} slideIndex={0} totalSlides={d.slides.length} theme={t} compact />
@@ -774,19 +774,19 @@ export function TemplatesClient() {
       {/* ── YOUTUBE INTROS & OUTROS DEDICATED GALLERY (10–20s w/ Audio) ─ */}
       {(destination === "intros" || destination === "outros") && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] px-4 py-3">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => openDestination("intros")}
-                className={`h-8 rounded-md px-3.5 text-[12px] font-semibold cursor-pointer ${destination === "intros" ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"}`}
+                className={`h-8 rounded-lg border px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${destination === "intros" ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"}`}
               >
                 YouTube Intros (15 · 10–15s)
               </button>
               <button
                 type="button"
                 onClick={() => openDestination("outros")}
-                className={`h-8 rounded-md px-3.5 text-[12px] font-semibold cursor-pointer ${destination === "outros" ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white"}`}
+                className={`h-8 rounded-lg border px-3.5 text-[12px] font-semibold transition-colors cursor-pointer ${destination === "outros" ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"}`}
               >
                 YouTube Outros (15 · 15–20s)
               </button>
@@ -804,7 +804,7 @@ export function TemplatesClient() {
               <Link
                 key={v.id}
                 href={`/templates/graphics?mode=videos&video=${encodeURIComponent(v.id)}`}
-                className="group flex flex-col overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] transition hover:border-[#ff3746]/50"
+                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
               >
                 <div className="relative overflow-hidden border-b border-white/[0.09]">
                   <MiniVideoThumb item={v} />
@@ -834,7 +834,7 @@ export function TemplatesClient() {
       {/* ── POSTERS / SOCIAL / NEWS / EVENTS GRAPHICS GALLERY ────────── */}
       {isGraphicsView && (
         <div className="space-y-4">
-          <div className="studio-toolbar space-y-2.5 rounded-md border border-[rgba(255,255,255,0.095)] px-4 py-3">
+          <div className="glass-panel space-y-2.5 rounded-xl px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(["All", "Video", "Social", "Podcast", "Church", "Sports", "Football", "News", "School", "Corporate", "Events", "Saved"] as const).map(cat => (
@@ -842,8 +842,8 @@ export function TemplatesClient() {
                     key={cat}
                     type="button"
                     onClick={() => setLiveCategory(cat)}
-                    className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                      liveCategory === cat ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
+                    className={`h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
+                      liveCategory === cat ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
                     }`}
                   >
                     {cat}
@@ -904,7 +904,7 @@ export function TemplatesClient() {
                   key={item.id}
                   onMouseEnter={() => setHoveredLiveId(item.id)}
                   onMouseLeave={() => setHoveredLiveId(curr => (curr === item.id ? null : curr))}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-[rgba(255,255,255,0.10)] bg-[rgba(22,22,28,0.58)] transition hover:border-white/[0.20]"
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
                 >
                   <div className={`relative flex w-full items-center justify-center overflow-hidden ${isVertical || isSquare ? "h-[270px] bg-[rgba(8,8,12,0.68)] py-3" : "aspect-video bg-[rgba(8,8,12,0.68)]"}`}>
                     <div
@@ -939,7 +939,7 @@ export function TemplatesClient() {
                       >
                         <Pencil className="h-3.5 w-3.5" /> Open in Canvas
                       </Link>
-                      <button type="button" onClick={() => sendTemplateToLive(item)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer">
+                      <button type="button" onClick={() => sendTemplateToLive(item)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#ff3746] cursor-pointer">
                         <Radio className="h-3.5 w-3.5" /> Live
                       </button>
                       <button type="button" onClick={() => downloadTemplatePng(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[rgba(255,255,255,0.13)] bg-[rgba(255,255,255,0.06)] text-[#f5f5f7] hover:text-white cursor-pointer" title="Download PNG">
@@ -957,15 +957,15 @@ export function TemplatesClient() {
       {/* ── PROJECT & TIMELINE PRESETS ───────────────────────────────── */}
       {destination === "sequences" && (
         <div className="space-y-4">
-          <div className="studio-toolbar flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.09] px-4 py-3">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {(["All", "Favorites", "Video & Cinema", "Podcast & Broadcast", "Shorts & Social", "Audio & Music", "Custom"] as const).map(cat => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setSeqCategory(cat)}
-                  className={`h-8 rounded-md px-3 text-[12px] font-medium cursor-pointer ${
-                    seqCategory === cat ? "bg-[#d11a2a] text-white" : "text-[#a1a1aa] hover:bg-[rgba(255,255,255,0.07)] hover:text-white"
+                  className={`h-8 rounded-lg border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
+                    seqCategory === cat ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
                   }`}
                 >
                   {cat}
@@ -978,7 +978,7 @@ export function TemplatesClient() {
           </div>
 
           {showBuilder && (
-            <section className="studio-panel space-y-4 rounded-md border border-white/[0.13] p-5">
+            <section className="glass-panel space-y-4 rounded-xl p-5">
               <div className="text-[14px] font-semibold text-white">Save Reusable Production Sequence Preset</div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <input type="text" placeholder="Template name" value={newName} onChange={e => setNewName(e.target.value)} className="h-9 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white sm:col-span-2" />
@@ -1007,7 +1007,7 @@ export function TemplatesClient() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <input type="text" placeholder="Short description…" value={newDesc} onChange={e => setNewDesc(e.target.value)} className="h-9 flex-1 rounded-md border border-white/[0.13] bg-[rgba(12,12,16,0.62)] px-3 text-[12.5px] text-white" />
-                <button type="button" onClick={handleSaveCustomTemplate} className="h-9 rounded-md bg-[#d11a2a] px-4 text-[12.5px] font-medium text-white hover:bg-[#d11a2a] cursor-pointer">
+                <button type="button" onClick={handleSaveCustomTemplate} className="h-9 rounded-lg bg-[#d11a2a] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#ff3746] cursor-pointer">
                   Save Preset
                 </button>
               </div>
@@ -1018,7 +1018,7 @@ export function TemplatesClient() {
             {filteredSequences.map(tpl => {
               const Icon = iconFor(tpl);
               return (
-                <article key={tpl.id} className="studio-card flex flex-col justify-between overflow-hidden rounded-lg border border-white/[0.09] bg-[rgba(22,22,28,0.58)]">
+                <article key={tpl.id} className="glass-panel flex flex-col justify-between overflow-hidden rounded-xl">
                   <div className="border-b border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">

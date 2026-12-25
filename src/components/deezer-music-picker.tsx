@@ -94,7 +94,7 @@ export function DeezerMusicPicker({
         <button
           type="submit"
           disabled={loading}
-          className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-50 cursor-pointer"
+          className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-50 cursor-pointer"
         >
           {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : "Find"}
         </button>

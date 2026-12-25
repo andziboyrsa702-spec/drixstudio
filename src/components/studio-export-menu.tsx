@@ -147,7 +147,7 @@ export function StudioExportMenu({
                 onExportRaster("png");
                 setOpen(false);
               }}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
             >
               <span className="flex items-center gap-2"><ImageIcon className="h-3.5 w-3.5 text-[#a1a1aa]" /> PNG Image</span>
               <span className="font-mono text-[9.5px] text-[#71717a]">Lossless</span>
@@ -158,7 +158,7 @@ export function StudioExportMenu({
                 onExportRaster("jpeg");
                 setOpen(false);
               }}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
             >
               <span className="flex items-center gap-2"><ImageIcon className="h-3.5 w-3.5 text-[#a1a1aa]" /> JPG Image</span>
               <span className="font-mono text-[9.5px] text-[#71717a]">94%</span>
@@ -166,7 +166,7 @@ export function StudioExportMenu({
             <button
               type="button"
               onClick={handleSvg}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
             >
               <span className="flex items-center gap-2"><FileCode2 className="h-3.5 w-3.5 text-[#a1a1aa]" /> Vector SVG</span>
               <span className="font-mono text-[9.5px] text-[#71717a]">SVG 1.1</span>
@@ -178,7 +178,7 @@ export function StudioExportMenu({
                 onExportVideo();
                 setOpen(false);
               }}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-50 cursor-pointer"
+              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.08] disabled:opacity-50 cursor-pointer"
             >
               <span className="flex items-center gap-2"><Video className="h-3.5 w-3.5 text-[#ff453a]" /> Motion Video (5s)</span>
               <span className="font-mono text-[9.5px] text-[#71717a]">30 fps</span>
@@ -189,7 +189,7 @@ export function StudioExportMenu({
             <button
               type="button"
               onClick={handleV2}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
             >
               <span className="flex items-center gap-2"><FileJson2 className="h-3.5 w-3.5 text-[#a1a1aa]" /> Template v2</span>
               <span className="font-mono text-[9.5px] text-[#71717a]">.drixdoc</span>
@@ -200,7 +200,7 @@ export function StudioExportMenu({
                 onExportLegacy();
                 setOpen(false);
               }}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[11.5px] text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
             >
               <span className="flex items-center gap-2"><FileJson2 className="h-3.5 w-3.5 text-[#71717a]" /> Legacy Package</span>
               <span className="font-mono text-[9.5px] text-[#71717a]">v1</span>

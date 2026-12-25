@@ -3820,7 +3820,7 @@ export function LiveStudioClient({
                 <button
                   type="button"
                   onClick={() => void startRtmpOutput(false, lastRtmpTargetsRef.current)}
-                  className="inline-flex h-7 items-center gap-1 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                 >
                   <RefreshCw className="h-3 w-3" /> Retry Live
                 </button>
@@ -4151,7 +4151,7 @@ export function LiveStudioClient({
                         onClick={() => void captureSystemOrAppAudio()}
                         className={`inline-flex h-7 flex-1 items-center justify-center gap-1 rounded border text-[10px] font-semibold cursor-pointer ${extAudioLive && extAudioSourceKind === "system"
                           ? "border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] text-[#ff453a]"
-                          : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)]"
+                          : "border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:bg-white/[0.08]"
                           }`}
                       >
                         <Volume2 className="h-3 w-3" />
@@ -4225,7 +4225,7 @@ export function LiveStudioClient({
                           {audioDevices.length === 0 && <option value="">Default Microphone</option>}
                           {audioDevices.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Mic ${i + 1}`}</option>)}
                         </select>
-                        <button type="button" onClick={() => void toggleMic()} className={`h-7 rounded px-2.5 text-[10px] font-semibold text-white cursor-pointer ${micLive ? "bg-[#d11a2a]" : "bg-[#d11a2a] hover:bg-[#d11a2a]"}`}>{micLive ? "Stop" : "Arm"}</button>
+                        <button type="button" onClick={() => void toggleMic()} className={`h-7 rounded px-2.5 text-[10px] font-semibold text-white cursor-pointer ${micLive ? "bg-[#d11a2a]" : "bg-[#d11a2a] hover:bg-[#ff3746]"}`}>{micLive ? "Stop" : "Arm"}</button>
                         <button type="button" onClick={() => setMicMuted(m => !m)} className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] cursor-pointer">{micMuted ? <MicOff className="h-3.5 w-3.5 text-[#ff453a]" /> : <Mic className="h-3.5 w-3.5" />}</button>
                       </div>
                       <div className="overflow-hidden rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
@@ -4318,7 +4318,7 @@ export function LiveStudioClient({
                       <button
                         type="button"
                         onClick={() => switchScene("slate")}
-                        className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                        className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                       >
                         Show Slate Live
                       </button>
@@ -4462,7 +4462,7 @@ export function LiveStudioClient({
                             <button
                               type="button"
                               onClick={() => triggerMediaItem(item, "program")}
-                              className="h-6 flex-1 rounded bg-[#d11a2a] text-[9.5px] font-bold text-white hover:bg-[#d11a2a] cursor-pointer"
+                              className="h-6 flex-1 rounded bg-[#d11a2a] text-[9.5px] font-bold text-white hover:bg-[#ff3746] cursor-pointer"
                             >
                               {isLive ? "ON AIR" : "LIVE (PGM)"}
                             </button>
@@ -4722,7 +4722,7 @@ export function LiveStudioClient({
                   Your current <strong className="uppercase">{planTier}</strong> plan includes up to <strong>{planCameraLimit}</strong> cameras and <strong>{planRtmpLimit}</strong> simultaneous stream destination{planRtmpLimit === 1 ? "" : "s"}.
                 </p>
                 <div className="flex items-center gap-2 pt-0.5">
-                  <a href="/billing" className="rounded bg-[#d11a2a] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#d11a2a]">
+                  <a href="/billing" className="rounded bg-[#d11a2a] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#ff3746]">
                     View Plans &amp; Trials
                   </a>
                   <button type="button" onClick={() => setShowUpgradeBanner(false)} className="text-[10px] text-[#a1a1aa] hover:text-white cursor-pointer">
@@ -4753,7 +4753,7 @@ export function LiveStudioClient({
                 <button
                   type="button"
                   onClick={handleGenerateVdoPhoneLink}
-                  className="inline-flex h-6 items-center gap-1 rounded border border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] px-2 text-[9.5px] font-semibold text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+                  className="inline-flex h-6 items-center gap-1 rounded border border-[#ff3746]/50 bg-[rgba(18,18,24,0.58)] px-2 text-[9.5px] font-semibold text-[#ff453a] hover:bg-white/[0.08] cursor-pointer"
                 >
                   <Link2 className="h-2.5 w-2.5" /> New Phone Cam Link
                 </button>
@@ -4821,7 +4821,7 @@ export function LiveStudioClient({
                 <button
                   type="button"
                   onClick={() => void handleConnectNetworkCamera()}
-                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded bg-[#d11a2a] px-2.5 text-[11px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded bg-[#d11a2a] px-2.5 text-[11px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Cam
                 </button>
@@ -4973,7 +4973,7 @@ export function LiveStudioClient({
                                 }
                               }
                             }}
-                            className="h-6 rounded bg-[#d11a2a] px-2 text-[9.5px] font-bold text-white hover:bg-[#d11a2a] cursor-pointer"
+                            className="h-6 rounded bg-[#d11a2a] px-2 text-[9.5px] font-bold text-white hover:bg-[#ff3746] cursor-pointer"
                           >
                             LIVE
                           </button>
@@ -5189,7 +5189,7 @@ export function LiveStudioClient({
                   <button
                     type="button"
                     onClick={() => switchScene(fullscreenTarget.scene, "cut")}
-                    className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                    className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                   >
                     CUT LIVE (PGM)
                   </button>
@@ -5216,7 +5216,7 @@ export function LiveStudioClient({
                 <button
                   type="button"
                   onClick={() => takePreviewToProgram("cut")}
-                  className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                  className="h-7 rounded bg-[#d11a2a] px-2.5 text-[10.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                 >
                   TAKE TO PGM
                 </button>
@@ -5314,7 +5314,7 @@ export function LiveStudioClient({
                         <button
                           type="button"
                           onClick={() => switchScene(item.id, "cut")}
-                          className="h-6 flex-1 rounded bg-[#d11a2a] text-[9.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                          className="h-6 flex-1 rounded bg-[#d11a2a] text-[9.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                         >
                           CUT LIVE
                         </button>
@@ -5380,11 +5380,11 @@ export function LiveStudioClient({
       {/* MOBILE REMOTE PAIRING MODAL */}
       {showRemoteModal && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
           onClick={() => setShowRemoteModal(false)}
         >
           <div
-            className="w-full max-w-md space-y-4 rounded-xl border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5 text-white shadow-2xl"
+            className="glass-panel w-full max-w-md space-y-4 rounded-2xl p-5 text-[#f5f5f7] shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/[0.09] pb-3">
@@ -5395,13 +5395,13 @@ export function LiveStudioClient({
               <button
                 type="button"
                 onClick={() => setShowRemoteModal(false)}
-                className="rounded p-1 text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+                className="rounded p-1 text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-2 rounded-lg border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-4 text-center">
+            <div className="space-y-2 rounded-xl border border-white/[0.09] bg-white/[0.035] p-4 text-center">
               <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#a1a1aa]">
                 One-Time Pairing Code (Expires in 10 min)
               </div>

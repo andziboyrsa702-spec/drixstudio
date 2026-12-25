@@ -1058,11 +1058,11 @@ export function SocialConnectPanel({
       {/* Guided 2-Step Browser Connect Modal (Zero API / RTMP Jargon!) */}
       {guidedPlatform && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
           onClick={() => setGuidedPlatform(null)}
         >
           <div
-            className="w-full max-w-[440px] rounded-[8px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-5 shadow-2xl"
+            className="glass-panel w-full max-w-[440px] rounded-2xl p-5 shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/[0.09] pb-3">
@@ -1073,7 +1073,7 @@ export function SocialConnectPanel({
               <button
                 type="button"
                 onClick={() => setGuidedPlatform(null)}
-                className="rounded p-1 text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+                className="rounded p-1 text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1081,7 +1081,7 @@ export function SocialConnectPanel({
 
             <div className="mt-4 space-y-4">
               {/* Step 1 */}
-              <div className="space-y-2 rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3">
+              <div className="space-y-2 rounded-xl border border-white/[0.09] bg-white/[0.035] p-3">
                 <div className="text-[11px] font-semibold text-white">
                   Step 1 — Sign in on {SOCIAL_PLATFORMS[guidedPlatform].name}
                 </div>
@@ -1091,7 +1091,7 @@ export function SocialConnectPanel({
                 <button
                   type="button"
                   onClick={() => openUrlInBrowser(SOCIAL_PLATFORMS[guidedPlatform].liveDashboardUrl)}
-                  className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[11.5px] font-medium text-white hover:border-white/[0.13] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+                  className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] text-[11.5px] font-medium text-white hover:border-white/[0.13] hover:bg-white/[0.08] cursor-pointer"
                 >
                   Open {SOCIAL_PLATFORMS[guidedPlatform].name} in Browser
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1099,7 +1099,7 @@ export function SocialConnectPanel({
               </div>
 
               {/* Step 2 */}
-              <div className="space-y-2.5 rounded-[6px] border border-white/[0.09] bg-[rgba(8,8,12,0.68)] p-3">
+              <div className="space-y-2.5 rounded-xl border border-white/[0.09] bg-white/[0.035] p-3">
                 <div className="text-[11px] font-semibold text-white">
                   Step 2 — Paste your Stream Key once
                 </div>
@@ -1137,7 +1137,7 @@ export function SocialConnectPanel({
                 type="button"
                 disabled={savingGuided || guidedKey.trim().length < 6}
                 onClick={() => void handleSaveGuidedConnection()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#d11a2a] px-4 text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-[#d11a2a] px-4 text-[11.5px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-40 cursor-pointer"
               >
                 {savingGuided ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Save &amp; Connect

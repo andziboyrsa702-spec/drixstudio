@@ -1286,14 +1286,14 @@ export function GraphicsTemplateDesigner({
           <Link
             href="/templates"
             title="Back to Design Home"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-[#a1a1aa] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
           >
             <ArrowLeft className="h-[15px] w-[15px]" />
           </Link>
 
-          <div className="h-4 w-px shrink-0 bg-[rgba(18,18,24,0.58)]" />
+          <div className="h-4 w-px shrink-0 bg-white/[0.1]" />
 
-          <div className="flex shrink-0 items-center rounded-[5px] bg-[rgba(8,8,12,0.68)] p-0.5 ring-1 ring-white/[0.08]">
+          <div className="flex shrink-0 items-center rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.09]">
             {(
               [
                 ["graphics", "Graphics"],
@@ -1305,9 +1305,9 @@ export function GraphicsTemplateDesigner({
                 key={mode}
                 type="button"
                 onClick={() => setDesignMode(mode)}
-                className={`h-6 rounded-[4px] px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
+                className={`h-6 rounded-md px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                   designMode === mode
-                    ? "bg-white/[0.06] text-white"
+                    ? "bg-white/[0.14] text-[#f5f5f7]"
                     : "text-[#a1a1aa] hover:text-[#f5f5f7]"
                 }`}
               >
@@ -1318,7 +1318,7 @@ export function GraphicsTemplateDesigner({
 
           {designMode === "graphics" && (
             <>
-              <div className="hidden h-4 w-px shrink-0 bg-[rgba(18,18,24,0.58)] sm:block" />
+              <div className="hidden h-4 w-px shrink-0 bg-white/[0.1] sm:block" />
               <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
                 <input
                   value={design.name}
@@ -1346,7 +1346,7 @@ export function GraphicsTemplateDesigner({
               onClick={undo}
               disabled={!historyPast.length}
               title="Undo (Ctrl+Z)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
             >
               <Undo2 className="h-[14px] w-[14px]" />
             </button>
@@ -1355,11 +1355,11 @@ export function GraphicsTemplateDesigner({
               onClick={redo}
               disabled={!historyFuture.length}
               title="Redo (Ctrl+Shift+Z)"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#a1a1aa] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white disabled:opacity-30 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
             >
               <Redo2 className="h-[14px] w-[14px]" />
             </button>
-            <div className="mx-1.5 h-4 w-px bg-[rgba(18,18,24,0.58)]" />
+            <div className="mx-1.5 h-4 w-px bg-white/[0.1]" />
             <select
               aria-label="Canvas aspect ratio"
               title="Canvas dimensions & aspect ratio"
@@ -1380,7 +1380,7 @@ export function GraphicsTemplateDesigner({
           <div className="flex shrink-0 items-center gap-1">
             <label
               title="Import .drixdoc.json or .drixgraphic.json"
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#a1a1aa] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white"
             >
               <FileUp className="h-[14px] w-[14px]" />
               <span className="hidden lg:inline">Import</span>
@@ -1398,12 +1398,12 @@ export function GraphicsTemplateDesigner({
               type="button"
               onClick={saveDesign}
               title="Save v2 template to library"
-              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
+              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45"
             >
               <Save className="h-[14px] w-[14px]" />
               <span className="hidden sm:inline">Save</span>
             </button>
-            <div className="mx-1 h-4 w-px bg-[rgba(18,18,24,0.58)]" />
+            <div className="mx-1 h-4 w-px bg-white/[0.1]" />
             <StudioExportMenu
               v2Document={v2Doc}
               activeBackend={activeBackend}
@@ -1420,7 +1420,7 @@ export function GraphicsTemplateDesigner({
               type="button"
               onClick={() => pushLiveUpdate(design, true)}
               title="Send current graphic to Live Studio preview"
-              className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-[#d11a2a] px-3 text-[11px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-[#d11a2a] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3 text-[11px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-[#ff3746] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/60"
             >
               <Radio className="h-3 w-3" />
               <span>Push Live</span>
@@ -1479,7 +1479,7 @@ export function GraphicsTemplateDesigner({
                     className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                       isActive
                         ? "bg-[rgba(18,18,24,0.58)] text-white"
-                        : "text-[#71717a] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
+                        : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
                     }`}
                   >
                     {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
@@ -1510,7 +1510,7 @@ export function GraphicsTemplateDesigner({
                     className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                       isActive
                         ? "bg-[rgba(18,18,24,0.58)] text-white"
-                        : "text-[#71717a] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
+                        : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
                     }`}
                   >
                     {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
@@ -1559,7 +1559,7 @@ export function GraphicsTemplateDesigner({
                         className={`shrink-0 rounded-[4px] px-2 py-1 text-[10px] font-medium transition-colors duration-150 cursor-pointer ${
                           active
                             ? "bg-white/[0.06] text-white"
-                            : "text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#f5f5f7]"
+                            : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
                         }`}
                       >
                         {item}
@@ -1595,7 +1595,7 @@ export function GraphicsTemplateDesigner({
                         className={`group w-full overflow-hidden rounded-[5px] border text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${
                           isSelected
                             ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
-                            : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11] hover:bg-[rgba(18,18,24,0.58)]"
+                            : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11] hover:bg-white/[0.08]"
                         }`}
                       >
                         <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[rgba(8,8,12,0.68)]">
@@ -1666,7 +1666,7 @@ export function GraphicsTemplateDesigner({
                   <button
                     type="button"
                     onClick={() => update({ backgroundVideoUrl: undefined })}
-                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+                    className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] hover:bg-white/[0.08] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Remove Active Video File
                   </button>
@@ -1705,7 +1705,7 @@ export function GraphicsTemplateDesigner({
                   type="button"
                   disabled={recordingVideo}
                   onClick={() => void exportMotionVideo()}
-                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] text-[11.5px] font-semibold text-white hover:bg-[#d11a2a] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded bg-[#d11a2a] text-[11.5px] font-semibold text-white hover:bg-[#ff3746] disabled:opacity-60 cursor-pointer"
                 >
                   <Video className="h-3.5 w-3.5" />
                   {recordingVideo ? `Recording ${recordSecondsLeft}s…` : "Export 5s Video (30fps)"}
@@ -1861,7 +1861,7 @@ export function GraphicsTemplateDesigner({
                           <button
                             type="button"
                             onClick={() => addElement("image", { imageSrc: photo.src, imageShape: "rounded", name: photo.name })}
-                            className="rounded bg-[#d11a2a] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                            className="rounded bg-[#d11a2a] px-1.5 py-0.5 text-[8.5px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                             title="Add as extra draggable photo layer"
                           >
                             +
@@ -2301,7 +2301,7 @@ export function GraphicsTemplateDesigner({
                     onPointerDown={e => e.stopPropagation()}
                     className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-white/20 bg-[rgba(8,8,12,0.68)] px-2 py-1 shadow-xl opacity-0 transition-opacity group-hover:opacity-100"
                   >
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium text-white hover:bg-[#d11a2a]">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-medium text-white hover:bg-[#ff3746]">
                       <ImagePlus className="h-3 w-3" />
                       <span>{design.backgroundImageDataUrl || design.featureImageDataUrl ? "Replace Photo" : "Add Photo"}</span>
                       <input
@@ -2318,7 +2318,7 @@ export function GraphicsTemplateDesigner({
                       <button
                         type="button"
                         onClick={() => update({ backgroundImageDataUrl: undefined, featureImageDataUrl: undefined })}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-[#ff453a] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] text-[#f5f5f7] hover:bg-white/[0.08] hover:text-[#ff453a] cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
                         <span>Remove Photo</span>
@@ -2391,7 +2391,7 @@ export function GraphicsTemplateDesigner({
                                 <button
                                   type="button"
                                   onClick={() => update({ titleScale: Math.max(55, (design.titleScale ?? 100) - 8) })}
-                                  className="rounded px-1 text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+                                  className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
                                   title="Decrease headline size"
                                 >
                                   A-
@@ -2399,7 +2399,7 @@ export function GraphicsTemplateDesigner({
                                 <button
                                   type="button"
                                   onClick={() => update({ titleScale: Math.min(180, (design.titleScale ?? 100) + 8) })}
-                                  className="rounded px-1 text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+                                  className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
                                   title="Increase headline size"
                                 >
                                   A+
@@ -2409,7 +2409,7 @@ export function GraphicsTemplateDesigner({
                             <button
                               type="button"
                               onClick={() => setEditingTextSlot(slot)}
-                              className="rounded px-1 text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+                              className="rounded px-1 text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
                             >
                               Edit
                             </button>
@@ -2423,7 +2423,7 @@ export function GraphicsTemplateDesigner({
                                     return { ...curr, textOffsets: nextOff };
                                   })
                                 }
-                                className="rounded px-1 text-[#ff453a] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+                                className="rounded px-1 text-[#ff453a] hover:bg-white/[0.08] cursor-pointer"
                                 title="Reset text back to default position"
                               >
                                 Reset
@@ -2648,7 +2648,7 @@ export function GraphicsTemplateDesigner({
                     key={mins}
                     type="button"
                     onClick={() => startCountdown(mins)}
-                    className="rounded bg-[#d11a2a] px-3 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#d11a2a] cursor-pointer"
+                    className="rounded bg-[#d11a2a] px-3 py-1.5 font-mono text-[11px] font-semibold text-white hover:bg-[#ff3746] cursor-pointer"
                   >
                     Start {mins}:00
                   </button>
@@ -2688,7 +2688,7 @@ export function GraphicsTemplateDesigner({
                   <button
                     type="button"
                     onClick={() => adjustScore("home", 1)}
-                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#d11a2a] cursor-pointer"
+                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#ff3746] cursor-pointer"
                   >
                     +1
                   </button>
@@ -2728,7 +2728,7 @@ export function GraphicsTemplateDesigner({
                   <button
                     type="button"
                     onClick={() => adjustScore("away", 1)}
-                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#d11a2a] cursor-pointer"
+                    className="h-7 flex-1 rounded bg-[#d11a2a] text-xs font-bold text-white hover:bg-[#ff3746] cursor-pointer"
                   >
                     +1
                   </button>
@@ -2742,7 +2742,7 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setLeftOpen(v => !v)}
             title={leftOpen ? "Hide left panel" : "Show left panel"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
           >
             {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
           </button>
@@ -2754,7 +2754,7 @@ export function GraphicsTemplateDesigner({
               setRightOpen(!expanding);
             }}
             title={leftOpen || rightOpen ? "Focus canvas" : "Show panels"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
           >
             {leftOpen || rightOpen ? <Maximize2 className="h-3 w-3" /> : <Minimize2 className="h-3 w-3" />}
           </button>
@@ -2762,7 +2762,7 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setRightOpen(v => !v)}
             title={rightOpen ? "Hide inspector" : "Show inspector"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
           >
             {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
           </button>
@@ -2773,7 +2773,7 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setCanvasZoom(z => Math.max(50, z - 15))}
             title="Zoom out"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
           >
             <ZoomOut className="h-3 w-3" />
           </button>
@@ -2781,7 +2781,7 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setCanvasZoom(z => (z === 100 ? 92 : 100))}
             title="Toggle Fit / 100% zoom"
-            className="min-w-[42px] rounded px-1.5 font-mono text-[10px] tabular-nums text-[#f5f5f7] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+            className="min-w-[42px] rounded px-1.5 font-mono text-[10px] tabular-nums text-[#f5f5f7] transition-colors duration-150 hover:bg-white/[0.08] cursor-pointer"
           >
             {canvasZoom}%
           </button>
@@ -2789,7 +2789,7 @@ export function GraphicsTemplateDesigner({
             type="button"
             onClick={() => setCanvasZoom(z => Math.min(180, z + 15))}
             title="Zoom in"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
           >
             <ZoomIn className="h-3 w-3" />
           </button>
@@ -2825,7 +2825,7 @@ export function GraphicsTemplateDesigner({
               setAnimNonce(Date.now());
             }}
             title={previewActive ? "Preview animate out" : "Preview animate in"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#f5f5f7] hover:bg-white/[0.08] hover:text-white cursor-pointer"
           >
             {previewActive ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
           </button>
@@ -2856,7 +2856,7 @@ export function GraphicsTemplateDesigner({
                     setSelectedTextSlot(null);
                     setEditingTextSlot(null);
                   }}
-                  className="rounded px-2 py-1 text-[10px] text-[#a1a1aa] hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+                  className="rounded px-2 py-1 text-[10px] text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
                 >
                   Done
                 </button>
@@ -2963,7 +2963,7 @@ export function GraphicsTemplateDesigner({
                 <button
                   type="button"
                   onClick={() => setSelectedLayerId(null)}
-                  className="rounded-[4px] px-2 py-1 text-[10px] text-[#a1a1aa] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] hover:text-white cursor-pointer"
+                  className="rounded-[4px] px-2 py-1 text-[10px] text-[#a1a1aa] transition-colors duration-150 hover:bg-white/[0.08] hover:text-white cursor-pointer"
                 >
                   Done
                 </button>
@@ -3079,7 +3079,7 @@ export function GraphicsTemplateDesigner({
                     type="button"
                     disabled={removingBg || !selectedLayer.imageSrc}
                     onClick={() => void runPhotoBgRemoval("layer")}
-                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#f5f5f7] transition-colors duration-150 hover:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
                   >
                     <Scissors className="h-3 w-3" />
                     {removingBg ? "Removing…" : "Remove Background"}
@@ -3194,7 +3194,7 @@ export function GraphicsTemplateDesigner({
               <button
                 type="button"
                 onClick={() => deleteLayer(selectedLayer.id)}
-                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] transition-colors duration-150 hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+                className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-[10.5px] font-medium text-[#ff453a] transition-colors duration-150 hover:bg-white/[0.08] cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" /> Delete Layer
               </button>
@@ -3472,7 +3472,7 @@ export function GraphicsTemplateDesigner({
                         setPreviewActive(true);
                         setAnimNonce(Date.now());
                       }}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-white hover:bg-white/[0.08] cursor-pointer"
                     >
                       <Play className="h-3 w-3" /> Play In
                     </button>
@@ -3482,7 +3482,7 @@ export function GraphicsTemplateDesigner({
                         setPreviewActive(false);
                         setAnimNonce(Date.now());
                       }}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-[#f5f5f7] hover:bg-[rgba(18,18,24,0.58)] cursor-pointer"
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded border border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[11px] font-medium text-[#f5f5f7] hover:bg-white/[0.08] cursor-pointer"
                     >
                       <Pause className="h-3 w-3" /> Play Out
                     </button>
