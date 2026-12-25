@@ -234,6 +234,8 @@ export function LiveStudioClient({
   // Audio Mixer
   const [micId, setMicId] = useState("");
   const [micLive, setMicLive] = useState(false);
+  const [micConnecting, setMicConnecting] = useState(false);
+  const [micFeedback, setMicFeedback] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [micMuted, setMicMuted] = useState(false);
   const [micGain, setMicGain] = useState(1.0);
   const [micPan, setMicPan] = useState(0);
@@ -249,6 +251,8 @@ export function LiveStudioClient({
   // External Console / DAW / Loopback Feed (Behringer X-AIR, X32, REAPER, VB-Cable, Voicemeeter, Dante, App/System Audio)
   const [extAudioDeviceId, setExtAudioDeviceId] = useState("");
   const [extAudioLive, setExtAudioLive] = useState(false);
+  const [extAudioConnecting, setExtAudioConnecting] = useState(false);
+  const [extAudioFeedback, setExtAudioFeedback] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [extAudioSourceLabel, setExtAudioSourceLabel] = useState("");
   const [extAudioSourceKind, setExtAudioSourceKind] = useState<"device" | "system" | null>(null);
   const [extAudioMuted, setExtAudioMuted] = useState(false);
@@ -395,6 +399,7 @@ export function LiveStudioClient({
   const netVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const micStreamRef = useRef<MediaStream | null>(null);
+  const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micGainNodeRef = useRef<GainNode | null>(null);
   const micPanNodeRef = useRef<StereoPannerNode | null>(null);
@@ -723,12 +728,20 @@ export function LiveStudioClient({
           prev[4] || vids[4]?.deviceId || "",
           prev[5] || vids[5]?.deviceId || ""
         ]);
-        if (!micId && auds[0]?.deviceId) setMicId(auds[0].deviceId);
-        // Auto-select the first detected mixer / DAW / loopback / interface (X-AIR, REAPER, VB-Cable, Voicemeeter, etc.)
-        if (!extAudioDeviceId && auds.length > 0) {
+        const validMicExists = Boolean(micId && auds.some(d => d.deviceId === micId));
+        if (!validMicExists && auds[0]?.deviceId) {
+          setMicId(auds[0].deviceId);
+        } else if (!validMicExists && micId && auds.length === 0) {
+          setMicId("");
+        }
+        // Auto-select the first detected mixer / DAW / loopback / interface — and repair stale saved IDs.
+        const validExtExists = Boolean(extAudioDeviceId && auds.some(d => d.deviceId === extAudioDeviceId));
+        if (!validExtExists && auds.length > 0) {
           const preferred = auds.find(d => isPreferredExternalAudioLabel(d.label || ""));
           if (preferred?.deviceId) setExtAudioDeviceId(preferred.deviceId);
           else if (auds[0]?.deviceId) setExtAudioDeviceId(auds[0].deviceId);
+        } else if (!validExtExists && extAudioDeviceId && auds.length === 0) {
+          setExtAudioDeviceId("");
         }
         if (vids.length === 0) {
           setStatus(
@@ -1344,7 +1357,15 @@ export function LiveStudioClient({
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = audioCtxRef.current ?? new AC({ sampleRate: 48000 });
+      let ctx = audioCtxRef.current;
+      if (!ctx) {
+        try {
+          ctx = new AC({ sampleRate: 48000 });
+        } catch {
+          // Fall back to OS/driver native sample rate (e.g. 44.1 kHz Bluetooth / laptop mics).
+          ctx = new AC();
+        }
+      }
       audioCtxRef.current = ctx;
       if (ctx.state === "suspended") {
         await Promise.race([ctx.resume(), new Promise<void>(resolve => setTimeout(resolve, 1000))]);
@@ -1570,7 +1591,15 @@ export function LiveStudioClient({
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = audioCtxRef.current ?? new AC({ sampleRate: 48000 });
+      let ctx = audioCtxRef.current;
+      if (!ctx) {
+        try {
+          ctx = new AC({ sampleRate: 48000 });
+        } catch {
+          // Fall back to OS/driver native sample rate (e.g. 44.1 kHz Bluetooth / laptop mics).
+          ctx = new AC();
+        }
+      }
       audioCtxRef.current = ctx;
       if (ctx.state === "suspended") {
         await Promise.race([ctx.resume(), new Promise<void>(resolve => setTimeout(resolve, 1000))]);
@@ -1630,60 +1659,93 @@ export function LiveStudioClient({
   );
 
   async function toggleExternalAudioDevice() {
-    if (extAudioLive) {
+    if (extAudioConnecting) return;
+    if (extAudioLive && extAudioSourceKind === "device") {
       disconnectExternalAudio();
+      setExtAudioFeedback(null);
       setStatus("External audio feed stopped.");
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      setStatus("Audio capture API unavailable in this browser context.");
+      const msg = "Audio capture API unavailable. Open DRIX STUDIO on localhost, HTTPS, or Desktop.";
+      setExtAudioFeedback({ kind: "error", text: msg });
+      setStatus(msg);
       return;
     }
+    setExtAudioConnecting(true);
+    setExtAudioFeedback(null);
     try {
-      const constraints: MediaTrackConstraints = {
-        ...(extAudioDeviceId ? { deviceId: { exact: extAudioDeviceId } } : {}),
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-        channelCount: { ideal: 2 },
-        sampleRate: { ideal: 48000 },
-        sampleSize: { ideal: 24 }
-      };
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: constraints, video: false });
-      } catch {
-        // Fallback if a driver rejects sampleSize/sampleRate ideal constraints
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: extAudioDeviceId
-            ? { deviceId: { exact: extAudioDeviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-            : { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          video: false
-        });
+      const preferredId = extAudioDeviceId && audioDevices.some(d => d.deviceId === extAudioDeviceId)
+        ? extAudioDeviceId
+        : "";
+      const attempts: MediaTrackConstraints[] = [
+        {
+          ...(preferredId ? { deviceId: { exact: preferredId } } : {}),
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: { ideal: 2 },
+          sampleRate: { ideal: 48000 },
+          sampleSize: { ideal: 24 }
+        },
+        ...(preferredId
+          ? [{ deviceId: { ideal: preferredId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }]
+          : []),
+        { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        {}
+      ];
+      let stream: MediaStream | null = null;
+      let lastErr: unknown = null;
+      for (const audioConstraints of attempts) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: Object.keys(audioConstraints).length ? audioConstraints : true,
+            video: false
+          });
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
       }
+      if (!stream) {
+        throw lastErr instanceof Error ? lastErr : new Error("Could not open mixer / DAW audio input.");
+      }
+      if (extAudioLive) disconnectExternalAudio();
+      const track = stream.getAudioTracks()[0];
+      const realId = track?.getSettings?.().deviceId;
+      if (realId) setExtAudioDeviceId(realId);
       const trackLabel =
-        stream.getAudioTracks()[0]?.label ||
-        audioDevices.find(d => d.deviceId === extAudioDeviceId)?.label ||
+        track?.label ||
+        audioDevices.find(d => d.deviceId === (realId || preferredId))?.label ||
         "External Mixer / DAW";
       await attachExternalAudioStream(stream, trackLabel, "device");
+      setExtAudioFeedback({ kind: "ok", text: `Connected: ${trackLabel}` });
       await scanDevices(false);
     } catch (err) {
-      setStatus(
-        `External audio error: ${err instanceof Error ? err.message : "Could not open mixer / DAW audio input."}`
-      );
+      const msg = err instanceof Error ? err.message : "Could not open mixer / DAW audio input.";
+      setExtAudioFeedback({ kind: "error", text: `Could not connect: ${msg}` });
+      setStatus(`External audio error: ${msg}`);
+    } finally {
+      setExtAudioConnecting(false);
     }
   }
 
   async function captureSystemOrAppAudio() {
+    if (extAudioConnecting) return;
     if (extAudioLive && extAudioSourceKind === "system") {
       disconnectExternalAudio();
+      setExtAudioFeedback(null);
       setStatus("System / app audio capture stopped.");
       return;
     }
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      setStatus("System / app audio capture is not supported in this browser. Use a Chrome/Edge browser or DRIX Desktop.");
+      const msg = "System / app audio capture is not supported in this browser. Use Chrome/Edge or DRIX Desktop.";
+      setExtAudioFeedback({ kind: "error", text: msg });
+      setStatus(msg);
       return;
     }
+    setExtAudioConnecting(true);
+    setExtAudioFeedback(null);
     try {
       const displayStream = await navigator.mediaDevices.getDisplayMedia({
         video: true,
@@ -1699,15 +1761,21 @@ export function LiveStudioClient({
       // Drop video tracks immediately — we only need the pure stereo audio stream!
       displayStream.getVideoTracks().forEach(t => t.stop());
       if (audioTracks.length === 0) {
-        setStatus("No audio track was shared. Re-click Capture App Audio and turn ON 'Share system audio' / 'Share tab audio'.");
+        const msg = "No audio track was shared. Turn ON 'Share system audio' / 'Share tab audio' in the popup.";
+        setExtAudioFeedback({ kind: "error", text: msg });
+        setStatus(msg);
         return;
       }
       if (extAudioLive) disconnectExternalAudio();
       const audioOnlyStream = new MediaStream(audioTracks);
       const label = audioTracks[0]?.label || "System / App Audio (REAPER / DAW)";
       await attachExternalAudioStream(audioOnlyStream, label, "system");
+      setExtAudioFeedback({ kind: "ok", text: `Capturing: ${label}` });
     } catch {
+      setExtAudioFeedback({ kind: "error", text: "App / system audio capture was canceled." });
       setStatus("App / system audio capture canceled.");
+    } finally {
+      setExtAudioConnecting(false);
     }
   }
 
@@ -1728,25 +1796,76 @@ export function LiveStudioClient({
   }, [extAudioBypassMaster, extAudioLive, routeExternalAudioOutput]);
 
   async function toggleMic() {
+    if (micConnecting) return;
     if (micLive) {
       micStreamRef.current?.getTracks().forEach(t => t.stop());
       micStreamRef.current = null;
+      try { micSourceRef.current?.disconnect(); } catch { /* ignore */ }
+      try { micGainNodeRef.current?.disconnect(); } catch { /* ignore */ }
+      try { micPanNodeRef.current?.disconnect(); } catch { /* ignore */ }
+      micSourceRef.current = null;
+      micGainNodeRef.current = null;
+      micPanNodeRef.current = null;
+      analyserRef.current = null;
       setMicLive(false);
+      setMicFeedback(null);
+      setStatus("Microphone stopped.");
       return;
     }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      const msg = "Microphone API unavailable. Open DRIX STUDIO on localhost, HTTPS, or Desktop.";
+      setMicFeedback({ kind: "error", text: msg });
+      setStatus(msg);
+      return;
+    }
+    setMicConnecting(true);
+    setMicFeedback(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: micId
-          ? { deviceId: { exact: micId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-          : { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-      });
+      const preferredMicId = micId && audioDevices.some(d => d.deviceId === micId) ? micId : "";
+      const attempts: (MediaTrackConstraints | true)[] = [
+        ...(preferredMicId
+          ? [{ deviceId: { exact: preferredMicId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }]
+          : []),
+        ...(preferredMicId
+          ? [{ deviceId: { ideal: preferredMicId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }]
+          : []),
+        { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        true
+      ];
+      let stream: MediaStream | null = null;
+      let lastErr: unknown = null;
+      for (const audio of attempts) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!stream) {
+        throw lastErr instanceof Error ? lastErr : new Error("Permission denied or microphone unavailable.");
+      }
       micStreamRef.current = stream;
+      const track = stream.getAudioTracks()[0];
+      const realMicId = track?.getSettings?.().deviceId;
+      if (realMicId) setMicId(realMicId);
+      const micLabel = track?.label || "Microphone";
+
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = audioCtxRef.current ?? new AC();
+      let ctx = audioCtxRef.current;
+      if (!ctx) {
+        try {
+          ctx = new AC({ sampleRate: 48000 });
+        } catch {
+          ctx = new AC();
+        }
+      }
       audioCtxRef.current = ctx;
-      if (ctx.state === "suspended") await ctx.resume();
+      if (ctx.state === "suspended") {
+        await Promise.race([ctx.resume(), new Promise<void>(resolve => setTimeout(resolve, 1000))]);
+      }
 
       const src = ctx.createMediaStreamSource(stream);
       const gain = ctx.createGain();
@@ -1762,13 +1881,20 @@ export function LiveStudioClient({
       pan.connect(analyser);
       pan.connect(masterGainRef.current!);
 
+      micSourceRef.current = src;
       micGainNodeRef.current = gain;
       micPanNodeRef.current = pan;
       analyserRef.current = analyser;
       setMicLive(true);
-      setStatus("Live microphone connected to broadcast audio bus.");
+      setMicFeedback({ kind: "ok", text: `Connected: ${micLabel}` });
+      setStatus(`Live microphone connected: ${micLabel}`);
+      await scanDevices(false);
     } catch (err) {
-      setStatus(`Microphone error: ${err instanceof Error ? err.message : "Permission denied"}`);
+      const msg = err instanceof Error ? err.message : "Permission denied";
+      setMicFeedback({ kind: "error", text: `Could not arm mic: ${msg}` });
+      setStatus(`Microphone error: ${msg}`);
+    } finally {
+      setMicConnecting(false);
     }
   }
 
@@ -4561,11 +4687,11 @@ export function LiveStudioClient({
                       <select
                         value={extAudioDeviceId}
                         onChange={e => setExtAudioDeviceId(e.target.value)}
-                        disabled={extAudioLive}
+                        disabled={extAudioLive || extAudioConnecting}
                         aria-label="External console or DAW audio input"
                         className="h-7 min-w-0 flex-1 rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] px-1.5 text-[10.5px] text-[#f5f5f7] disabled:opacity-60"
                       >
-                        {audioDevices.length === 0 && <option value="">Scan to detect X-AIR / REAPER / Interface</option>}
+                        {audioDevices.length === 0 && <option value="">Default Audio Input (click Scan to list all)</option>}
                         {audioDevices.map((d, i) => (
                           <option key={d.deviceId || i} value={d.deviceId}>
                             [{classifyAudioInputDevice(d.label || "Audio")}] {d.label || `Audio Input ${i + 1}`}
@@ -4574,13 +4700,36 @@ export function LiveStudioClient({
                       </select>
                       <button
                         type="button"
+                        onClick={() => void scanDevices(true)}
+                        disabled={extAudioConnecting}
+                        title="Scan & unlock audio devices"
+                        aria-label="Scan audio devices"
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] hover:bg-white/[0.08] disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={extAudioConnecting}
                         onClick={() => void toggleExternalAudioDevice()}
-                        className={`h-7 shrink-0 rounded px-2.5 text-[10px] font-semibold text-white cursor-pointer ${extAudioLive && extAudioSourceKind === "device" ? "bg-[#d11a2a]" : "bg-[rgba(48,209,88,0.16)] hover:bg-[#30d158]"
+                        className={`h-7 shrink-0 rounded px-2.5 text-[10px] font-semibold text-white transition-colors disabled:opacity-50 cursor-pointer ${extAudioLive && extAudioSourceKind === "device" ? "bg-[#d11a2a] hover:bg-[#ff3746]" : "bg-[#1f9d45] hover:bg-[#24b850]"
                           }`}
                       >
-                        {extAudioLive && extAudioSourceKind === "device" ? "Disconnect" : "Connect"}
+                        {extAudioConnecting ? "Connecting…" : extAudioLive && extAudioSourceKind === "device" ? "Disconnect" : "Connect"}
                       </button>
                     </div>
+                    {extAudioFeedback && (
+                      <div
+                        role={extAudioFeedback.kind === "error" ? "alert" : "status"}
+                        className={`rounded border px-2 py-1 text-[10px] ${
+                          extAudioFeedback.kind === "error"
+                            ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.14)] text-[#ff6961]"
+                            : "border-[#30d158]/40 bg-[rgba(48,209,88,0.12)] text-[#30d158]"
+                        }`}
+                      >
+                        {extAudioFeedback.text}
+                      </div>
+                    )}
                     <div className="flex gap-1.5">
                       <button
                         type="button"
@@ -4661,9 +4810,21 @@ export function LiveStudioClient({
                           {audioDevices.length === 0 && <option value="">Default Microphone</option>}
                           {audioDevices.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Mic ${i + 1}`}</option>)}
                         </select>
-                        <button type="button" onClick={() => void toggleMic()} className={`h-7 rounded px-2.5 text-[10px] font-semibold text-white cursor-pointer ${micLive ? "bg-[#d11a2a]" : "bg-[#d11a2a] hover:bg-[#ff3746]"}`}>{micLive ? "Stop" : "Arm"}</button>
+                        <button type="button" disabled={micConnecting} onClick={() => void toggleMic()} className={`h-7 rounded px-2.5 text-[10px] font-semibold text-white transition-colors disabled:opacity-50 cursor-pointer ${micLive ? "bg-[#d11a2a] hover:bg-[#ff3746]" : "bg-[#d11a2a] hover:bg-[#ff3746]"}`}>{micConnecting ? "Arming…" : micLive ? "Stop" : "Arm"}</button>
                         <button type="button" onClick={() => setMicMuted(m => !m)} className="inline-flex h-7 w-7 items-center justify-center rounded border border-white/[0.13] bg-[rgba(8,8,12,0.68)] text-[#f5f5f7] cursor-pointer">{micMuted ? <MicOff className="h-3.5 w-3.5 text-[#ff453a]" /> : <Mic className="h-3.5 w-3.5" />}</button>
                       </div>
+                      {micFeedback && (
+                        <div
+                          role={micFeedback.kind === "error" ? "alert" : "status"}
+                          className={`rounded border px-2 py-1 text-[10px] ${
+                            micFeedback.kind === "error"
+                              ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.14)] text-[#ff6961]"
+                              : "border-[#30d158]/40 bg-[rgba(48,209,88,0.12)] text-[#30d158]"
+                          }`}
+                        >
+                          {micFeedback.text}
+                        </div>
+                      )}
                       <div className="overflow-hidden rounded border border-white/[0.09] bg-[rgba(8,8,12,0.68)]">
                         <canvas ref={waveCanvasRef} width={320} height={36} className="h-9 w-full" />
                       </div>

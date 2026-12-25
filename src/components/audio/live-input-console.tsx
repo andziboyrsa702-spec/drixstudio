@@ -31,6 +31,7 @@ const makeChannel = (index: number): ChannelConfig => ({
 
 export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name: string) => void }) {
   const [devices, setDevices] = useState<InputDevice[]>([]);
+  const [connectingIds, setConnectingIds] = useState<Record<string, boolean>>({});
   const [channels, setChannels] = useState<ChannelConfig[]>(() => Array.from({ length: 8 }, (_, i) => makeChannel(i)));
   const [meters, setMeters] = useState<Record<string, number>>({});
   const [rescueAlerts, setRescueAlerts] = useState<string[]>([]);
@@ -206,14 +207,35 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
   }, []);
 
   const connectChannel = useCallback(async (channel: ChannelConfig) => {
+    if (connectingIds[channel.id]) return;
+    setConnectingIds(prev => ({ ...prev, [channel.id]: true }));
+    setError("");
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Live audio capture is unavailable. Use a secure origin or the desktop app.");
-      const constraints: MediaTrackConstraints = {
-        echoCancellation: false, noiseSuppression: false, autoGainControl: false
-      };
-      if (channel.deviceId) constraints.deviceId = { exact: channel.deviceId };
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: constraints });
+      const preferredId = channel.deviceId && devices.some(d => d.deviceId === channel.deviceId) ? channel.deviceId : "";
+      const attempts: (MediaTrackConstraints | true)[] = [
+        ...(preferredId ? [{ deviceId: { exact: preferredId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }] : []),
+        ...(preferredId ? [{ deviceId: { ideal: preferredId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false }] : []),
+        { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        true
+      ];
+      let stream: MediaStream | null = null;
+      let lastErr: unknown = null;
+      for (const audio of attempts) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+          break;
+        } catch (attemptErr) {
+          lastErr = attemptErr;
+        }
+      }
+      if (!stream) throw lastErr instanceof Error ? lastErr : new Error("Could not connect this audio input.");
+      const realDeviceId = stream.getAudioTracks()[0]?.getSettings?.().deviceId || channel.deviceId;
+      const realLabel = stream.getAudioTracks()[0]?.label || "audio input";
       const ctx = getContext();
+      if (ctx.state === "suspended") {
+        await Promise.race([ctx.resume(), new Promise<void>(resolve => setTimeout(resolve, 1000))]);
+      }
       const source = ctx.createMediaStreamSource(stream);
       const trim = ctx.createGain(); trim.gain.value = 1;
       const hpf = ctx.createBiquadFilter(); hpf.type = "highpass"; hpf.frequency.value = channel.hpf;
@@ -243,14 +265,16 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
         recordIncident(channel.name + ": input device stream ended unexpectedly.", "device-disconnect");
         disconnectChannel(channel.id);
       }, { once: true });
-      setChannels(current => current.map(item => item.id === channel.id ? { ...item, connected: true } : item));
+      setChannels(current => current.map(item => item.id === channel.id ? { ...item, deviceId: realDeviceId, connected: true } : item));
       setError("");
-      setNotice(`${channel.name} connected. Signal is processed locally on this device.`);
+      setNotice(`${channel.name} connected (${realLabel}). Signal is processed locally on this device.`);
       await refreshDevices();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not connect this audio input.");
+    } finally {
+      setConnectingIds(prev => ({ ...prev, [channel.id]: false }));
     }
-  }, [disconnectChannel, getContext, refreshDevices, recordIncident]);
+  }, [connectingIds, devices, disconnectChannel, getContext, refreshDevices, recordIncident]);
 
   const switchToBackup = useCallback(async (channel: ChannelConfig) => {
     const backupId = backupDevices[channel.id];
@@ -439,7 +463,7 @@ export function LiveInputConsole({ onRecorded }: { onRecorded: (blob: Blob, name
               </div>
               <div className="flex gap-1">
                 {channel.connected ? <button type="button" onClick={() => disconnectChannel(channel.id)} className="flex-1 rounded border border-white/[0.16] bg-[rgba(209,26,42,0.16)] py-1.5 text-[9px] text-[#ff453a]"><Unplug className="mr-1 inline h-3 w-3"/> Disconnect</button>
-                  : <button type="button" onClick={() => void connectChannel(channel)} className="flex-1 rounded border border-[#30d158]/35 bg-[rgba(18,18,24,0.58)] py-1.5 text-[9px] font-semibold text-[#30d158]"><Mic className="mr-1 inline h-3 w-3"/> Connect input</button>}
+                  : <button type="button" disabled={Boolean(connectingIds[channel.id])} onClick={() => void connectChannel(channel)} className="flex-1 rounded border border-[#30d158]/45 bg-[#1f9d45] py-1.5 text-[9px] font-semibold text-white hover:bg-[#24b850] disabled:opacity-50 cursor-pointer"><Mic className="mr-1 inline h-3 w-3"/> {connectingIds[channel.id] ? "Connecting…" : "Connect input"}</button>}
                 <button type="button" disabled={!channel.connected} onClick={() => toggleRecord(channel)} className={`rounded border px-2 py-1.5 text-[9px] disabled:opacity-30 ${channel.recording ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-white" : "border-white/[0.11] text-[#f5f5f7]"}`}>
                   {channel.recording ? <CircleStop className="inline h-3 w-3"/> : "REC"}
                 </button>
