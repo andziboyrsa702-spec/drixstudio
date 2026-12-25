@@ -288,6 +288,8 @@ export function LiveStudioClient({
   const [remoteOriginUrl, setRemoteOriginUrl] = useState("");
   const [remoteSecret, setRemoteSecret] = useState("");
   const [remoteDevices, setRemoteDevices] = useState<Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>>([]);
+  const [remoteDecisionBusyId, setRemoteDecisionBusyId] = useState<string | null>(null);
+  const [remoteActionError, setRemoteActionError] = useState("");
   const [remoteMobileConnected, setRemoteMobileConnected] = useState(false);
   const [showRemoteModal, setShowRemoteModal] = useState(false);
   const [copiedRemoteUrl, setCopiedRemoteUrl] = useState(false);
@@ -2229,27 +2231,69 @@ export function LiveStudioClient({
   }
 
   async function handleRemoteDeviceDecision(deviceId: string, decision: "approved" | "revoked") {
-    if (!remoteRoomId || !remoteSecret) return;
-    try {
+    if (!remoteRoomId || !remoteSecret) {
+      setRemoteActionError("Remote session not ready. Close and reopen Mobile Remote.");
+      return;
+    }
+    setRemoteActionError("");
+    setRemoteDecisionBusyId(deviceId);
+    const sendDecision = async (roomId: string, secret: string) => {
       const res = await fetch("/api/live/remote", {
         method: "PUT",
-        headers: { "Content-Type": "application/json", "x-drix-remote-secret": remoteSecret },
+        headers: { "Content-Type": "application/json", "x-drix-remote-secret": secret },
         body: JSON.stringify({
           role: "host",
-          roomId: remoteRoomId,
+          roomId,
           hostAction: decision === "approved" ? "approve-device" : "revoke-device",
           deviceId
         })
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        error?: string;
         devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
       };
+      return { res, json };
+    };
+    try {
+      let { res, json } = await sendDecision(remoteRoomId, remoteSecret);
+      // Auto-refresh host session secret if another tab or HMR rotated it
+      if (res.status === 404 || res.status === 401) {
+        const refreshRes = await fetch("/api/live/remote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const refreshJson = (await refreshRes.json().catch(() => ({}))) as {
+          ok?: boolean;
+          roomId?: string;
+          hostSecret?: string;
+          code?: string;
+          devices?: Array<{ id: string; label: string; status: "pending" | "approved" | "revoked"; requestedAt: number; lastSeenAt: number }>;
+        };
+        if (refreshRes.ok && refreshJson.ok && refreshJson.roomId && refreshJson.hostSecret) {
+          setRemoteRoomId(refreshJson.roomId);
+          setRemoteSecret(refreshJson.hostSecret);
+          if (refreshJson.code) setRemoteCode(refreshJson.code);
+          const retried = await sendDecision(refreshJson.roomId, refreshJson.hostSecret);
+          res = retried.res;
+          json = retried.json;
+        }
+      }
       if (res.ok && json.ok && Array.isArray(json.devices)) {
         setRemoteDevices(json.devices);
+        setRemoteMobileConnected(json.devices.some(d => d.status === "approved"));
+        setStatus(decision === "approved" ? "Mobile controller approved." : "Mobile controller access revoked.");
+      } else {
+        const msg = json.error || `Could not update device access (HTTP ${res.status}).`;
+        setRemoteActionError(msg);
+        setStatus(msg);
       }
     } catch {
+      setRemoteActionError("Network error while updating paired device access.");
       setStatus("Could not update paired device access.");
+    } finally {
+      setRemoteDecisionBusyId(null);
     }
   }
 
@@ -5397,17 +5441,25 @@ export function LiveStudioClient({
                         {dev.status === "pending" && (
                           <button
                             type="button"
-                            onClick={() => void handleRemoteDeviceDecision(dev.id, "approved")}
-                            className="rounded bg-[rgba(48,209,88,0.16)] px-2 py-1 text-[10px] font-semibold text-white cursor-pointer"
+                            disabled={remoteDecisionBusyId === dev.id}
+                            onClick={e => {
+                              e.stopPropagation();
+                              void handleRemoteDeviceDecision(dev.id, "approved");
+                            }}
+                            className="rounded border border-[#30d158]/40 bg-[rgba(48,209,88,0.16)] px-2.5 py-1 text-[10px] font-semibold text-[#30d158] hover:bg-[rgba(48,209,88,0.26)] disabled:opacity-45 cursor-pointer"
                           >
-                            Approve
+                            {remoteDecisionBusyId === dev.id ? "Saving…" : "Approve"}
                           </button>
                         )}
                         {dev.status !== "revoked" && (
                           <button
                             type="button"
-                            onClick={() => void handleRemoteDeviceDecision(dev.id, "revoked")}
-                            className="rounded border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-2 py-1 text-[10px] font-semibold text-[#ff453a] cursor-pointer"
+                            disabled={remoteDecisionBusyId === dev.id}
+                            onClick={e => {
+                              e.stopPropagation();
+                              void handleRemoteDeviceDecision(dev.id, "revoked");
+                            }}
+                            className="rounded border border-[#ff3746]/50 bg-[rgba(209,26,42,0.16)] px-2.5 py-1 text-[10px] font-semibold text-[#ff453a] hover:bg-[rgba(209,26,42,0.26)] disabled:opacity-45 cursor-pointer"
                           >
                             {dev.status === "pending" ? "Deny" : "Revoke"}
                           </button>
@@ -5416,6 +5468,11 @@ export function LiveStudioClient({
                     </div>
                   ))}
                 </div>
+                {remoteActionError && (
+                  <p className="rounded border border-[#ff3746]/45 bg-[rgba(209,26,42,0.14)] px-2.5 py-1.5 text-[10.5px] text-[#ff453a]">
+                    {remoteActionError}
+                  </p>
+                )}
               </div>
             )}
 
