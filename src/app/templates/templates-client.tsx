@@ -11,10 +11,8 @@ import {
   Clapperboard,
   Download,
   Film,
-  Image as ImageIcon,
   LayoutTemplate,
   Mic2,
-  Newspaper,
   Pencil,
   Play,
   Plus,
@@ -23,8 +21,11 @@ import {
   Scissors,
   Search,
   Share2,
+  Sparkles,
   Star,
   Trash2,
+  Trophy,
+  Tv,
   Video
 } from "lucide-react";
 import { createProject } from "@/app/auth/actions";
@@ -45,6 +46,17 @@ import { MiniVideoThumb } from "@/components/video-sequences-studio";
 import { VectorArtboardPreview } from "@/components/vector-artboard-studio";
 import { VECTOR_ARTBOARD_CATALOG } from "@/lib/vector-artboard-catalog";
 import {
+  BroadcastOverlayPreview,
+  ChurchDesignPreview,
+  PresentationIdeaPreview,
+  SportsEventPreview
+} from "@/components/exact-template-collections-studio";
+import { BROADCAST_OVERLAY_CATEGORIES, BROADCAST_OVERLAYS_25, type BroadcastOverlayCategory } from "@/lib/broadcast-overlays-25";
+import { CHURCH_DESIGNS_10 } from "@/lib/church-designs-10";
+import { SPORTS_EVENTS_DESIGNS_15 } from "@/lib/sports-events-designs-15";
+import { PRESENTATION_IDEAS_22 } from "@/lib/presentation-ideas-22";
+import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
+import {
   getMarketplaceCollections,
   getUnifiedLibraryStats,
   searchMarketplace,
@@ -55,11 +67,13 @@ type DesignDestination =
   | "home"
   | "library"
   | "presentations"
+  | "broadcast"
+  | "church"
+  | "sports"
   | "intros"
   | "outros"
   | "posters"
   | "social"
-  | "news"
   | "corporate"
   | "events"
   | "sequences";
@@ -103,15 +117,15 @@ const FORMAT_TILES: Array<{
   icon: typeof Presentation;
   ratioHint: string;
 }> = [
-  { id: "presentations", label: "Presentation", meta: "50 decks · .PPTX", icon: Presentation, ratioHint: "16:9" },
-  { id: "intros", label: "YouTube Intro", meta: "15 intros · 10–15s", icon: Clapperboard, ratioHint: "16:9" },
-  { id: "outros", label: "YouTube Outro", meta: "15 outros · 15–20s", icon: Play, ratioHint: "16:9" },
-  { id: "posters", label: "Poster & Flyer", meta: "Print & Digital", icon: ImageIcon, ratioHint: "4:5" },
-  { id: "social", label: "Social Post", meta: "Feed & Story", icon: Share2, ratioHint: "1:1" },
-  { id: "news", label: "News & Live", meta: "Broadcast Overlays", icon: Newspaper, ratioHint: "16:9" },
+  { id: "presentations", label: "Presentation", meta: "22 Ideas + 50 Decks", icon: Presentation, ratioHint: "16:9" },
+  { id: "broadcast", label: "Broadcast", meta: "25 Overlays", icon: Tv, ratioHint: "16:9" },
+  { id: "church", label: "Church", meta: "10 Exact Designs", icon: Sparkles, ratioHint: "A3/16:9" },
+  { id: "sports", label: "Football & Sports", meta: "15 Exact Designs", icon: Trophy, ratioHint: "A3/9:16" },
   { id: "corporate", label: "Corporate", meta: "16 Vector Artboards", icon: LayoutTemplate, ratioHint: "16:9" },
   { id: "events", label: "Events & Awards", meta: "9 Vector Posters", icon: Calendar, ratioHint: "A4" },
-  { id: "sequences", label: "Project Timeline", meta: "Video, Audio, Pod", icon: Film, ratioHint: "4K" }
+  { id: "intros", label: "YouTube Intro", meta: "15 intros · 10–15s", icon: Clapperboard, ratioHint: "16:9" },
+  { id: "outros", label: "YouTube Outro", meta: "15 outros · 15–20s", icon: Play, ratioHint: "16:9" },
+  { id: "social", label: "Social & School", meta: "Feed & Story", icon: Share2, ratioHint: "1:1" }
 ];
 
 function LaunchButton({ label }: { label: string }) {
@@ -149,6 +163,8 @@ export function TemplatesClient() {
 
   // Presentations filter
   const [deckCategory, setDeckCategory] = useState("All");
+  const [broadcastCat, setBroadcastCat] = useState<"All" | BroadcastOverlayCategory>("All");
+  const [sportsCat, setSportsCat] = useState<"All" | "Football" | "Events & Sports">("All");
 
   // Sequence filters
   const [seqCategory, setSeqCategory] = useState<"All" | "Favorites" | TemplateCategory>("All");
@@ -220,14 +236,13 @@ export function TemplatesClient() {
 
   const filteredLive = useMemo(() => {
     return allLiveTemplates.filter(item => {
-      // Old Corporate & Events graphics are replaced by the new exact Vector Artboards
-      if (item.category === "Corporate" || item.category === "Events") return false;
+      if (liveCategory !== "Saved" && isLegacyTemplateReplaced({ category: item.category, name: item.name })) {
+        return false;
+      }
       if (destination === "posters" && liveCategory === "All") {
-        if (!["Editorial", "Church", "Sports", "School", "Football"].includes(item.category)) return false;
+        if (!["Editorial", "School"].includes(item.category)) return false;
       } else if (destination === "social" && liveCategory === "All") {
         if (item.category !== "Social" && item.aspectRatio !== "1:1" && item.aspectRatio !== "9:16") return false;
-      } else if (destination === "news" && liveCategory === "All") {
-        if (item.category !== "News" && item.category !== "Podcast" && item.category !== "Sports") return false;
       } else if (liveCategory !== "All" && liveCategory !== "Saved" && item.category !== liveCategory) {
         return false;
       }
@@ -346,8 +361,34 @@ export function TemplatesClient() {
     return Video;
   }
 
-  const isGraphicsView = destination === "posters" || destination === "social" || destination === "news";
+  const isGraphicsView = destination === "posters" || destination === "social";
   const isVectorView = destination === "corporate" || destination === "events";
+  const filteredBroadcast = useMemo(() => {
+    return BROADCAST_OVERLAYS_25.filter(item => {
+      if (broadcastCat !== "All" && item.category !== broadcastCat) return false;
+      if (!q) return true;
+      return item.fullLabel.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+    });
+  }, [broadcastCat, q]);
+  const filteredChurch = useMemo(() => {
+    return CHURCH_DESIGNS_10.filter(item => {
+      if (!q) return true;
+      return item.name.toLowerCase().includes(q) || item.code.toLowerCase().includes(q) || item.formatLabel.toLowerCase().includes(q);
+    });
+  }, [q]);
+  const filteredSports = useMemo(() => {
+    return SPORTS_EVENTS_DESIGNS_15.filter(item => {
+      if (sportsCat !== "All" && item.subCategory !== sportsCat) return false;
+      if (!q) return true;
+      return item.name.toLowerCase().includes(q) || item.subCategory.toLowerCase().includes(q) || item.code.toLowerCase().includes(q);
+    });
+  }, [sportsCat, q]);
+  const filteredPresIdeas = useMemo(() => {
+    return PRESENTATION_IDEAS_22.filter(item => {
+      if (!q) return true;
+      return item.fullLabel.toLowerCase().includes(q) || item.name.toLowerCase().includes(q);
+    });
+  }, [q]);
   const filteredVectorArtboards = useMemo(() => {
     return VECTOR_ARTBOARD_CATALOG.filter(item => {
       if (destination === "corporate" && item.category !== "Corporate") return false;
@@ -564,6 +605,148 @@ export function TemplatesClient() {
         </div>
       )}
 
+      {/* ── BROADCAST OVERLAYS (25 EXACT TRANSPARENT 1920×1080) ─────── */}
+      {destination === "broadcast" && (
+        <div className="space-y-4">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["All", ...BROADCAST_OVERLAY_CATEGORIES] as const).map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setBroadcastCat(cat)}
+                  className={`h-8 rounded-lg border px-3 text-[12px] font-medium cursor-pointer ${
+                    broadcastCat === cat ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <Link
+              href="/templates/graphics?mode=broadcast"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
+            >
+              <Pencil className="h-3.5 w-3.5" /> Open Broadcast Studio
+            </Link>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {filteredBroadcast.map(item => (
+              <Link
+                key={item.id}
+                href={`/templates/graphics?mode=broadcast&item=${encodeURIComponent(item.id)}`}
+                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+              >
+                <div className="relative overflow-hidden border-b border-white/[0.08]">
+                  <BroadcastOverlayPreview item={item} backdrop="field" className="w-full" />
+                  <span className="absolute left-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                    {item.category}
+                  </span>
+                  <span className="absolute right-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] text-[#a1a1aa]">
+                    1920×1080 · ?solo
+                  </span>
+                </div>
+                <div className="px-4 py-3">
+                  <div className="truncate text-[13.5px] font-semibold text-[#f5f5f7]">{item.fullLabel}</div>
+                  <div className="mt-0.5 text-[10.5px] text-[#a1a1aa]">Transparent overlay · Roboto Condensed · Wipe animation</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── CHURCH DESIGNS (10 EXACT SVG ARTBOARDS C01–C10) ──────────── */}
+      {destination === "church" && (
+        <div className="space-y-4">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
+            <span className="text-[12px] text-[#a1a1aa]">
+              Showing {filteredChurch.length} of {CHURCH_DESIGNS_10.length} exact Church designs (legacy Church graphics replaced)
+            </span>
+            <Link
+              href="/templates/graphics?mode=church"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
+            >
+              <Pencil className="h-3.5 w-3.5" /> Open Church Studio
+            </Link>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredChurch.map(item => (
+              <Link
+                key={item.id}
+                href={`/templates/graphics?mode=church&item=${encodeURIComponent(item.id)}`}
+                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+              >
+                <div className="relative flex h-[290px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-3">
+                  <ChurchDesignPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-2xl" />
+                  <span className="absolute left-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                    {item.code}
+                  </span>
+                  <span className="absolute right-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] text-[#a1a1aa]">
+                    {item.formatLabel}
+                  </span>
+                </div>
+                <div className="px-4 py-3">
+                  <div className="truncate text-[13.5px] font-semibold text-[#f5f5f7]">{item.name}</div>
+                  <div className="mt-0.5 text-[10.5px] text-[#a1a1aa]">Exact SVG Artboard · {item.width}×{item.height}</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── FOOTBALL, SPORTS & EVENTS (15 EXACT DESIGNS S01–S15) ─────── */}
+      {destination === "sports" && (
+        <div className="space-y-4">
+          <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["All", "Football", "Events & Sports"] as const).map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSportsCat(cat)}
+                  className={`h-8 rounded-lg border px-3 text-[12px] font-medium cursor-pointer ${
+                    sportsCat === cat ? "border-white/[0.2] bg-white/[0.13] text-[#f5f5f7]" : "border-transparent text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <Link
+              href="/templates/graphics?mode=sports"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d11a2a] px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-[#ff3746]"
+            >
+              <Pencil className="h-3.5 w-3.5" /> Open Sports Studio
+            </Link>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredSports.map(item => (
+              <Link
+                key={item.id}
+                href={`/templates/graphics?mode=sports&item=${encodeURIComponent(item.id)}`}
+                className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+              >
+                <div className="relative flex h-[300px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-3">
+                  <SportsEventPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-2xl" />
+                  <span className="absolute left-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                    {item.subCategory}
+                  </span>
+                  <span className="absolute right-2.5 top-2.5 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[9px] text-[#a1a1aa]">
+                    {item.formatLabel}
+                  </span>
+                </div>
+                <div className="px-4 py-3">
+                  <div className="truncate text-[13.5px] font-semibold text-[#f5f5f7]">{item.code} · {item.name}</div>
+                  <div className="mt-0.5 text-[10.5px] text-[#a1a1aa]">Editable CSS tokens · {item.width}×{item.height}</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── CORPORATE & EVENTS VECTOR ARTBOARDS (17 REFERENCE + 8 NEW) ── */}
       {isVectorView && (
         <div className="space-y-4">
@@ -676,7 +859,111 @@ export function TemplatesClient() {
               ))}
             </div>
           </section>
-          {/* Row 1: Presentations (.PPTX) */}
+          {/* Row 0B: Broadcast Overlays (25), Church (10), Football & Sports (15) */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                  Broadcast Overlays · 25 Transparent Graphics
+                </h2>
+                <p className="text-[12px] text-[#a1a1aa]">News, Football, Corporate, Weather, Podcast &amp; Church — exact 1920×1080 overlays with ?solo browser-source export</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openDestination("broadcast")}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+              >
+                See all 25 <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {BROADCAST_OVERLAYS_25.slice(0, 6).map(item => (
+                <Link
+                  key={item.id}
+                  href={`/templates/graphics?mode=broadcast&item=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative overflow-hidden border-b border-white/[0.08]">
+                    <BroadcastOverlayPreview item={item} backdrop="field" className="w-full" />
+                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      {item.category}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.fullLabel}</div>
+                    <div className="text-[10.5px] text-[#a1a1aa]">1920×1080 · Transparent overlay</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                  Church (10) · Football &amp; Sports (15)
+                </h2>
+                <p className="text-[12px] text-[#a1a1aa]">Exact SVG &amp; CSS-variable artboards replacing the legacy Church, Football, Sports &amp; Events templates</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openDestination("church")}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                >
+                  Church (10)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openDestination("sports")}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
+                >
+                  Sports &amp; Events (15) <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {CHURCH_DESIGNS_10.slice(0, 3).map(item => (
+                <Link
+                  key={item.id}
+                  href={`/templates/graphics?mode=church&item=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
+                    <ChurchDesignPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
+                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      Church
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.code} · {item.name}</div>
+                    <div className="text-[10.5px] text-[#a1a1aa]">{item.formatLabel} · {item.width}×{item.height}</div>
+                  </div>
+                </Link>
+              ))}
+              {SPORTS_EVENTS_DESIGNS_15.slice(0, 3).map(item => (
+                <Link
+                  key={item.id}
+                  href={`/templates/graphics?mode=sports&item=${encodeURIComponent(item.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="relative flex h-[220px] items-center justify-center overflow-hidden border-b border-white/[0.08] bg-black/35 p-2">
+                    <SportsEventPreview item={item} className="max-h-full max-w-full rounded-[3px] shadow-xl" />
+                    <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#f5f5f7]">
+                      {item.subCategory}
+                    </span>
+                  </div>
+                  <div className="px-3.5 py-2.5">
+                    <div className="truncate text-[13px] font-semibold text-[#f5f5f7]">{item.code} · {item.name}</div>
+                    <div className="text-[10.5px] text-[#a1a1aa]">{item.formatLabel} · {item.width}×{item.height}</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* Row 1: Presentations (.PPTX + 22 Exact Design Ideas) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
@@ -808,7 +1095,7 @@ export function TemplatesClient() {
               </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {LIVE_GRAPHIC_CATALOG.filter(t => t.category !== "Corporate" && t.category !== "Events" && (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)))
+              {LIVE_GRAPHIC_CATALOG.filter(t => !isLegacyTemplateReplaced({ category: t.category, name: t.name }) && (!q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q)))
                 .slice(0, 6)
                 .map(item => (
                   <Link
@@ -858,6 +1145,40 @@ export function TemplatesClient() {
               <Plus className="h-3.5 w-3.5" /> Start Blank Deck
             </Link>
           </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+                22 Distinct Design Ideas (Cover + Layout Pair)
+              </h2>
+              <Link
+                href="/templates/graphics?mode=presentations"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12]"
+              >
+                Open Pair Viewer <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredPresIdeas.map(pi => (
+                <Link
+                  key={pi.id}
+                  href={`/templates/graphics?mode=presentations&item=${encodeURIComponent(pi.id)}`}
+                  className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.24]"
+                >
+                  <div className="overflow-hidden border-b border-white/[0.09]">
+                    <PresentationIdeaPreview item={pi} slide="cover" className="w-full" />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                    <span className="truncate text-[13px] font-semibold text-[#f5f5f7]">{pi.fullLabel}</span>
+                    <span className="shrink-0 font-mono text-[9.5px] text-[#a1a1aa]">2 slides</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <h2 className="pt-2 text-[17px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+            50 Multi-Slide Decks (.PPTX Export)
+          </h2>
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredDecks.map(d => {
               const t = getSlideTheme(d.themeId);
@@ -959,7 +1280,7 @@ export function TemplatesClient() {
           <div className="glass-panel space-y-2.5 rounded-xl px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(["All", "Video", "Social", "Podcast", "Church", "Sports", "Football", "News", "School", "Saved"] as const).map(cat => (
+                {(["All", "Video", "Social", "School", "Saved"] as const).map(cat => (
                   <button
                     key={cat}
                     type="button"

@@ -47,8 +47,9 @@ export const VECTOR_ARTBOARD_FONTS = [
   "Poppins"
 ] as const;
 
-export const VECTOR_GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bitter:wght@100..900&family=DM+Sans:wght@100..1000&family=Fira+Sans:wght@100;300;900&family=Lora:ital,wght@0,400..700;1,400&family=Montserrat:wght@100..900&family=Poppins:wght@300;600&display=swap";
+import { DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL } from "./template-replacement-policy";
+
+export const VECTOR_GOOGLE_FONTS_URL = DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL;
 
 /**
  * 17 EXACT user-provided reference designs — grouped by Corporate & Events.

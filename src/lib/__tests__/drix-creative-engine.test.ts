@@ -379,11 +379,11 @@ test("video-composition-engine handles frame math, SMPTE timecode, solo/mute, an
 
 test("template-marketplace unifies all catalogs with collections, search and aspect variants", () => {
   const all = getMarketplaceCatalog();
-  assert.ok(all.length >= 396, `Expected >= 396 unified items, got ${all.length}`);
+  assert.ok(all.length >= 390, `Expected >= 390 unified items, got ${all.length}`);
 
   const decks = searchMarketplace("", { kind: "presentation" });
   const videos = searchMarketplace("", { kind: "video" });
-  assert.equal(decks.length, 50);
+  assert.equal(decks.length, 72); // 50 .PPTX decks + 22 exact Presentation Design Ideas
   assert.equal(videos.length, 30);
 
   const football = searchMarketplace("football");
@@ -406,7 +406,7 @@ test("template-marketplace unifies all catalogs with collections, search and asp
     stats.posters + stats.social + stats.presentations + stats.intros + stats.outros + stats.motion,
     stats.total
   );
-  assert.equal(stats.presentations, 50);
+  assert.equal(stats.presentations, 72);
   assert.equal(stats.intros, 15);
   assert.equal(stats.outros, 15);
   assert.ok(stats.posters > 0 && stats.social > 0 && stats.motion > 0);

@@ -13,6 +13,12 @@
 import { isVideoTemplate, LIVE_GRAPHIC_CATALOG, type LiveGraphicTemplate } from "../live-graphic-template";
 import { PRESENTATION_DECKS_50 } from "../presentations-catalog-50";
 import { VIDEO_CATALOG_30 } from "../video-catalog-30";
+import { VECTOR_ARTBOARD_CATALOG } from "../vector-artboard-catalog";
+import { BROADCAST_OVERLAYS_25 } from "../broadcast-overlays-25";
+import { CHURCH_DESIGNS_10 } from "../church-designs-10";
+import { SPORTS_EVENTS_DESIGNS_15 } from "../sports-events-designs-15";
+import { PRESENTATION_IDEAS_22 } from "../presentation-ideas-22";
+import { isLegacyTemplateReplaced } from "../template-replacement-policy";
 import {
   convertLiveTemplateToDocument,
   resizeDocumentWithConstraints,
@@ -62,6 +68,9 @@ export function getMarketplaceCatalog(): MarketplaceItem[] {
   const items: MarketplaceItem[] = [];
 
   for (const tpl of LIVE_GRAPHIC_CATALOG) {
+    if (isLegacyTemplateReplaced({ category: tpl.category, name: tpl.name, isVideo: isVideoTemplate(tpl) })) {
+      continue;
+    }
     const { kind, formatGroup } = classifyGraphicGroup(tpl);
     items.push({
       id: `${kind === "motion" ? "mot" : "gfx"}:${tpl.id}`,
@@ -75,6 +84,81 @@ export function getMarketplaceCatalog(): MarketplaceItem[] {
       tags: [tpl.category.toLowerCase(), tpl.variant, tpl.archetype ?? "poster", formatGroup].filter(Boolean),
       metaLabel: `${tpl.aspectRatio ?? "16:9"} · ${kind === "motion" ? "Motion" : formatGroup === "social" ? "Social" : "Poster"}`,
       href: `/templates/graphics?template=${encodeURIComponent(tpl.id)}`
+    });
+  }
+
+  for (const art of VECTOR_ARTBOARD_CATALOG) {
+    items.push({
+      id: `vec:${art.id}`,
+      rawId: art.id,
+      kind: "graphic",
+      formatGroup: "posters",
+      name: art.name,
+      category: art.category,
+      aspectRatio: art.formatLabel,
+      tags: [art.category.toLowerCase(), art.style.toLowerCase(), "vector", "html", "svg"],
+      metaLabel: `${art.formatLabel} · Vector`,
+      href: `/templates/graphics?mode=vector&artboard=${encodeURIComponent(art.id)}`
+    });
+  }
+
+  for (const ov of BROADCAST_OVERLAYS_25) {
+    items.push({
+      id: `bo:${ov.id}`,
+      rawId: ov.id,
+      kind: "motion",
+      formatGroup: "motion",
+      name: ov.fullLabel,
+      category: ov.category,
+      aspectRatio: "16:9",
+      tags: [ov.category.toLowerCase(), "broadcast", "overlay", "transparent", "solo"],
+      metaLabel: `16:9 · Overlay`,
+      href: `/templates/graphics?mode=broadcast&item=${encodeURIComponent(ov.id)}`
+    });
+  }
+
+  for (const ch of CHURCH_DESIGNS_10) {
+    items.push({
+      id: `ch:${ch.id}`,
+      rawId: ch.id,
+      kind: "graphic",
+      formatGroup: "posters",
+      name: ch.name,
+      category: "Church",
+      aspectRatio: ch.formatLabel,
+      tags: ["church", "ministry", "poster", "svg", ch.code.toLowerCase()],
+      metaLabel: `${ch.formatLabel} · Church`,
+      href: `/templates/graphics?mode=church&item=${encodeURIComponent(ch.id)}`
+    });
+  }
+
+  for (const se of SPORTS_EVENTS_DESIGNS_15) {
+    items.push({
+      id: `se:${se.id}`,
+      rawId: se.id,
+      kind: "graphic",
+      formatGroup: se.formatLabel.includes("Story") || se.formatLabel.includes("Square") ? "social" : "posters",
+      name: se.name,
+      category: se.subCategory === "Football" ? "Football" : "Sports & Events",
+      aspectRatio: se.formatLabel,
+      tags: [se.subCategory.toLowerCase(), "football", "sports", "events", se.code.toLowerCase()],
+      metaLabel: `${se.formatLabel} · ${se.subCategory}`,
+      href: `/templates/graphics?mode=sports&item=${encodeURIComponent(se.id)}`
+    });
+  }
+
+  for (const pi of PRESENTATION_IDEAS_22) {
+    items.push({
+      id: `pi:${pi.id}`,
+      rawId: pi.id,
+      kind: "presentation",
+      formatGroup: "presentations",
+      name: pi.fullLabel,
+      category: "Design Concepts",
+      aspectRatio: "16:9",
+      tags: ["presentation", "slides", "concept", pi.name.toLowerCase()],
+      metaLabel: "2 Slides · Idea",
+      href: `/templates/graphics?mode=presentations&item=${encodeURIComponent(pi.id)}`
     });
   }
 

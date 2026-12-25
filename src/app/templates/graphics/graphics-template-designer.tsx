@@ -79,6 +79,8 @@ import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { SlidesStudioClient } from "@/components/slides-studio-client";
 import { VideoSequencesStudio } from "@/components/video-sequences-studio";
 import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
+import { ExactTemplateCollectionsStudio, type ExactCollectionKind } from "@/components/exact-template-collections-studio";
+import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
 import { StudioExportMenu } from "@/components/studio-export-menu";
 import { StudioViewMenu } from "@/components/studio-view-menu";
 import {
@@ -401,10 +403,12 @@ export function GraphicsTemplateDesigner({
   cloudBrandKits?: CloudBrandKit[];
   cloudLogos?: CloudBrandLogo[];
 }) {
-  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector">("graphics");
+  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact">("graphics");
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
   const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
   const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(undefined);
+  const [initialExactCollection, setInitialExactCollection] = useState<ExactCollectionKind>("broadcast");
+  const [initialExactItemId, setInitialExactItemId] = useState<string | undefined>(undefined);
   const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
   const [v2Doc, setV2Doc] = useState<DrixTemplateDocument>(() => convertLiveTemplateToDocument(LIVE_GRAPHIC_CATALOG[0]));
   const [renderEngine, setRenderEngine] = useState<CanvasRenderEngineMode>("auto");
@@ -529,6 +533,17 @@ export function GraphicsTemplateDesigner({
         const modeParam = params.get("mode");
         if (modeParam === "slides" || modeParam === "videos" || modeParam === "vector") {
           setDesignMode(modeParam);
+        } else if (
+          modeParam === "broadcast" ||
+          modeParam === "church" ||
+          modeParam === "sports" ||
+          modeParam === "presentations" ||
+          modeParam === "exact"
+        ) {
+          setDesignMode("exact");
+          setInitialExactCollection(modeParam === "exact" ? "broadcast" : modeParam);
+          const itemParam = params.get("item");
+          if (itemParam) setInitialExactItemId(itemParam);
         }
         const deckParam = params.get("deck");
         if (deckParam) setInitialDeckId(deckParam);
@@ -1062,6 +1077,9 @@ export function GraphicsTemplateDesigner({
     const base = category === "Saved" ? saved : [...saved, ...LIVE_GRAPHIC_CATALOG];
     const q = search.trim().toLowerCase();
     return base.filter(item => {
+      if (category !== "Saved" && isLegacyTemplateReplaced({ category: item.category, name: item.name, isVideo: isVideoTemplate(item) })) {
+        return false;
+      }
       if (category === "Videos") {
         if (!isVideoTemplate(item)) return false;
       } else if (category !== "All" && category !== "Saved" && item.category !== category) {
@@ -1302,6 +1320,7 @@ export function GraphicsTemplateDesigner({
               [
                 ["graphics", "Graphics"],
                 ["vector", "Vector"],
+                ["exact", "Collections"],
                 ["slides", "Slides"],
                 ["videos", "Video"]
               ] as const
@@ -1434,7 +1453,12 @@ export function GraphicsTemplateDesigner({
         )}
       </header>
 
-      {designMode === "vector" ? (
+      {designMode === "exact" ? (
+        <ExactTemplateCollectionsStudio
+          initialCollection={initialExactCollection}
+          initialItemId={initialExactItemId}
+        />
+      ) : designMode === "vector" ? (
         <VectorArtboardStudio initialArtboardId={initialArtboardId} />
       ) : designMode === "slides" ? (
         <SlidesStudioClient initialDeckId={initialDeckId} />

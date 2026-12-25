@@ -1,0 +1,35 @@
+/**
+ * Single source of truth for legacy graphic template categories replaced by the user's
+ * verbatim HTML/CSS/SVG template collections:
+ *   - Corporate: 16 Vector Artboards + Broadcast o10
+ *   - Events: 9 Vector Artboards + Sports & Events S01–S15
+ *   - Church: Church C01–C10 + Broadcast o22–o25
+ *   - Sports / Football: Sports & Events S01–S15 + Broadcast o3–o9
+ *   - News: Broadcast o1, o2, o15–o18
+ *   - Weather: Broadcast o11–o14
+ *   - Podcast: Broadcast o19–o21
+ */
+
+export const REPLACED_LEGACY_GRAPHIC_CATEGORIES = new Set<string>([
+  "Corporate",
+  "Events",
+  "Church",
+  "Sports",
+  "News",
+  "Weather",
+  "Podcast"
+]);
+
+export const DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bitter:wght@100..900&family=Bodoni+Moda&family=Cardo:ital@0;1&family=Caveat&family=DM+Sans:wght@100..1000&family=Fira+Sans:wght@100;300;900&family=Inter:wght@300..900&family=Italiana&family=Lora:ital,wght@0,400..700;1,400&family=Monoton&family=Montserrat:wght@100..900&family=Orbitron&family=Outfit:wght@300..800&family=Poppins:wght@300;600;700&family=Righteous&family=Roboto+Condensed:wght@700&family=Shippori+Mincho&family=Space+Mono&family=Syne:wght@400..800&display=swap";
+
+export function isLegacyTemplateReplaced(item: {
+  category: string;
+  name?: string;
+  isVideo?: boolean;
+}): boolean {
+  if (item.isVideo || item.category === "Video") return false;
+  if (REPLACED_LEGACY_GRAPHIC_CATEGORIES.has(item.category)) return true;
+  if (item.name && /\b(weather|forecast)\b/i.test(item.name)) return true;
+  return false;
+}

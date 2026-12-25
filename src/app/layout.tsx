@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL } from "@/lib/template-replacement-policy";
 import { getSiteUrl } from "@/lib/site-config";
 import "./globals.css";
 
@@ -50,7 +51,7 @@ export default function RootLayout({
         <link rel="stylesheet" href="/fonts/display-fonts.css" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bitter:wght@100..900&family=DM+Sans:wght@100..1000&family=Fira+Sans:wght@100;300;900&family=Lora:ital,wght@0,400..700;1,400&family=Montserrat:wght@100..900&family=Poppins:wght@300;600&display=swap"
+          href={DRIX_ALL_TEMPLATE_GOOGLE_FONTS_URL}
         />
       </head>
       <body className="relative min-h-screen overflow-x-hidden bg-[#060608] text-[#f5f5f7] antialiased selection:bg-[#ff3746]/30 selection:text-white">
