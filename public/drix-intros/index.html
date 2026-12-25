@@ -86,11 +86,10 @@ const scenes=[
 function render(n,t){
   activeSceneIndex=n;
   lastRenderedTime=t;
+  c.style.filter=(cfg.brightness!==100||cfg.contrast!==100)?`brightness(${cfg.brightness||100}%) contrast(${cfg.contrast||100}%)`:"none";
   g.save();
-  g.filter=`brightness(${cfg.brightness||100}%) contrast(${cfg.contrast||100}%)`;
   g.clearRect(0,0,W,H);
-  scenes[n](t);
-  g.filter="none";
+  try{scenes[n](t);}catch(err){console.error("drixIntro scene error",err);}
   if(cfg.accentTint){
     g.globalCompositeOperation="color";
     g.globalAlpha=0.28;
@@ -160,6 +159,7 @@ function loop(now){
   render(current,t);
   requestAnimationFrame(loop);
 }
-document.fonts.ready.then(()=>requestAnimationFrame(loop));
+render(current,0);
+requestAnimationFrame(loop);
 })();
 </script></body></html>
