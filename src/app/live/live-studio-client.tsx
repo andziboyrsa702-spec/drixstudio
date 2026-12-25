@@ -444,6 +444,14 @@ export function LiveStudioClient({
   const [rtmpOutputUrl3, setRtmpOutputUrl3] = useState("");
   const [showAdvancedRtmp, setShowAdvancedRtmp] = useState(false);
   const [activeControlTab, setActiveControlTab] = useState<"multiview" | "audio" | "media" | "graphics">("multiview");
+  const [operateMode, setOperateMode] = useState(false);
+  const [operateDspOpen, setOperateDspOpen] = useState(false);
+  const operateModeRef = useRef(false);
+  operateModeRef.current = operateMode;
+  const prevRtmpLiveForOperateRef = useRef(false);
+  const operateStripCanvasRefs = useRef<Partial<Record<SceneMode, HTMLCanvasElement | null>>>({});
+  const operateOverlayTileCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const operateStripLastTickRef = useRef(0);
   const [rtmpDestinationStatuses, setRtmpDestinationStatuses] = useState<Record<string, { state: string; detail: string }>>({});
   const [rtmpOutputLive, setRtmpOutputLive] = useState(false);
   const [rtmpOutputStarting, setRtmpOutputStarting] = useState(false);
@@ -536,6 +544,12 @@ export function LiveStudioClient({
   fullscreenTargetRef.current = fullscreenTarget;
   rtmpOutputLiveRef.current = rtmpOutputLive;
   recordingRef.current = recording;
+  useEffect(() => {
+    if (rtmpOutputLive && !prevRtmpLiveForOperateRef.current) {
+      setOperateMode(true);
+    }
+    prevRtmpLiveForOperateRef.current = rtmpOutputLive;
+  }, [rtmpOutputLive]);
   const chunksRef = useRef<Blob[]>([]);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fadeAlphaRef = useRef(1);
@@ -3142,9 +3156,9 @@ export function LiveStudioClient({
         }
       });
 
-      // Flexible Fullscreen Preview renderer (only runs while fullscreen overlay is open).
+      // Flexible Fullscreen Preview & Operate Mode filmstrip renderer (zero cost when neither is open).
       const fsTarget = fullscreenTargetRef.current;
-      if (fsTarget) {
+      if (fsTarget || operateModeRef.current) {
         const renderSceneTo = (targetCanvas: HTMLCanvasElement | null, targetScene: SceneMode, overlay: "program" | "preview" | "none") => {
           if (!targetCanvas) return;
           const fg = targetCanvas.getContext("2d");
@@ -3274,7 +3288,7 @@ export function LiveStudioClient({
           }
         };
 
-        if (fsTarget.mode === "grid") {
+        if (fsTarget?.mode === "grid") {
           for (const item of ALL_SCENES) {
             const idx = CAM_SCENES.indexOf(item.id);
             if (idx >= 0 && idx >= visibleCamCountRef.current) continue;
@@ -3321,12 +3335,70 @@ export function LiveStudioClient({
               }
             }
           }
-        } else if (fsTarget.mode === "program") {
+        } else if (fsTarget?.mode === "program") {
           renderSceneTo(fsSingleCanvasRef.current, sceneRef.current, "program");
-        } else if (fsTarget.mode === "preview") {
+        } else if (fsTarget?.mode === "preview") {
           renderSceneTo(fsSingleCanvasRef.current, previewSceneRef.current, "preview");
-        } else {
+        } else if (fsTarget) {
           renderSceneTo(fsSingleCanvasRef.current, fsTarget.scene, "none");
+        }
+
+        // Paint live ~10fps source thumbnails in the Go Live Operate Console filmstrip
+        if (operateModeRef.current && now - operateStripLastTickRef.current >= 100) {
+          operateStripLastTickRef.current = now;
+          for (const item of ALL_SCENES) {
+            const idx = CAM_SCENES.indexOf(item.id);
+            if (idx >= 0 && idx >= visibleCamCountRef.current) continue;
+            renderSceneTo(operateStripCanvasRefs.current[item.id] ?? null, item.id, "none");
+          }
+          const opTile = operateOverlayTileCanvasRef.current;
+          const opOverlay = exactOverlayProgramRef.current?.active
+            ? exactOverlayProgramRef.current.overlay
+            : exactOverlayPreviewRef.current;
+          if (opTile) {
+            const og = opTile.getContext("2d");
+            if (og) {
+              og.clearRect(0, 0, opTile.width, opTile.height);
+              if (opOverlay?.introScene && introLiveCanvasRef.current) {
+                og.drawImage(introLiveCanvasRef.current, 0, 0, opTile.width, opTile.height);
+              } else if (opOverlay?.rawHtml && (opOverlay.transparent || Object.keys(overlayTextOverridesRef.current).length > 0)) {
+                const elapsedSec = overlayClockRunningRef.current
+                  ? overlayClockBaseSecRef.current + Math.max(0, (now - overlayClockAnchorMsRef.current) / 1000)
+                  : overlayClockBaseSecRef.current;
+                const added = overlayAddedTimeRef.current.trim();
+                renderExactHtmlBoxesToCanvas(og, opOverlay.rawHtml, opTile.width, opTile.height, {
+                  sourceWidth: opOverlay.width,
+                  sourceHeight: opOverlay.height,
+                  background: opOverlay.background,
+                  transparent: opOverlay.transparent,
+                  textOverrides: overlayTextOverridesRef.current,
+                  matchClockText: `${formatMatchClock(elapsedSec)}${added ? `+${added.replace(/^\+/, "")}` : ""}`,
+                  wallClockText: overlayLiveWallClockRef.current ? formatLocalWallClock() : undefined,
+                  tickerOffsetPx: overlayTickerRunningRef.current ? Math.max(0, (now - overlayTickerStartMsRef.current) * 0.11) : 0,
+                  wipeProgress: 1
+                });
+              } else if (opOverlay?.dataUrl) {
+                const img = exactOverlayImgCacheRef.current.get(opOverlay.dataUrl);
+                if (img && img.complete && img.naturalWidth > 0) {
+                  og.drawImage(img, 0, 0, opTile.width, opTile.height);
+                }
+              } else if (customGraphicProgramRef.current?.active) {
+                drawLiveGraphicTemplate(og, customGraphicProgramRef.current, opTile.width, opTile.height);
+              } else if (customGraphicPreviewRef.current) {
+                drawLiveGraphicTemplate(og, customGraphicPreviewRef.current, opTile.width, opTile.height);
+              } else if (graphicsRef.current.enabled) {
+                drawBroadcastGraphics(og, graphicsRef.current, opTile.width, opTile.height);
+              } else {
+                og.fillStyle = "#121218";
+                og.fillRect(0, 0, opTile.width, opTile.height);
+                og.fillStyle = "#71717a";
+                og.font = "600 11px Inter, sans-serif";
+                og.textAlign = "center";
+                og.textBaseline = "middle";
+                og.fillText("GRAPHICS", opTile.width / 2, opTile.height / 2);
+              }
+            }
+          }
         }
       }
 
@@ -4320,7 +4392,160 @@ export function LiveStudioClient({
   }
 
   return (
-    <div className="space-y-2.5">
+    <div
+      className={
+        operateMode
+          ? "fixed inset-0 z-50 flex h-screen w-screen flex-col gap-2 overflow-hidden bg-[#060608] p-2.5 text-[#f5f5f7]"
+          : "space-y-2.5"
+      }
+    >
+      {operateMode && (
+        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          <div className="absolute -left-[12%] -top-[18%] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px] rounded-full bg-[radial-gradient(circle,rgba(209,26,42,0.16)_0%,rgba(6,6,8,0)_70%)] blur-[110px]" />
+          <div className="absolute -bottom-[20%] -right-[10%] h-[52vw] w-[52vw] max-h-[760px] max-w-[760px] rounded-full bg-[radial-gradient(circle,rgba(48,209,88,0.08)_0%,rgba(6,6,8,0)_72%)] blur-[110px]" />
+        </div>
+      )}
+
+      {/* ULTRA-SLIM FULL-SCREEN OPERATE TOP BAR (visible when live / in Operate Mode) */}
+      {operateMode && (
+        <header className="glass-panel flex h-10 shrink-0 items-center justify-between gap-2 rounded-xl px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-[14px] font-bold tracking-tight text-[#ff3746]">DRIX</span>
+            <span className="h-3.5 w-px bg-white/[0.12]" />
+            <nav className="flex items-center gap-1" aria-label="Live studio views">
+              <button
+                type="button"
+                onClick={() => setOperateMode(true)}
+                className="h-7 rounded-lg bg-white/[0.14] px-2.5 text-[11px] font-semibold text-white cursor-pointer"
+              >
+                OPERATE
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOperateMode(false);
+                  setOperateDspOpen(false);
+                }}
+                title="Open YouTube connections, schedule & cameras without stopping your stream"
+                className="h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
+              >
+                SETUP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOperateMode(false);
+                  setActiveControlTab("audio");
+                }}
+                className="hidden h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white sm:inline-flex sm:items-center cursor-pointer"
+              >
+                AUDIO
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOperateMode(false);
+                  setActiveControlTab("graphics");
+                }}
+                className="hidden h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white sm:inline-flex sm:items-center cursor-pointer"
+              >
+                GRAPHICS
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOperateMode(false);
+                  setActiveControlTab("media");
+                }}
+                className="hidden h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white md:inline-flex md:items-center cursor-pointer"
+              >
+                MEDIA
+              </button>
+            </nav>
+            <span className="h-3.5 w-px bg-white/[0.12]" />
+            <span
+              className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 font-mono text-[10.5px] font-semibold ${
+                rtmpOutputLive
+                  ? "bg-[#d3112e]/25 text-[#ff453a] ring-1 ring-[#ff3746]/45"
+                  : "bg-[#30d158]/15 text-[#30d158] ring-1 ring-[#30d158]/35"
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${rtmpOutputLive ? "bg-[#ff3746] animate-pulse" : "bg-[#30d158]"}`} />
+              {rtmpOutputLive
+                ? `LIVE · ${formatDuration(liveTelemetry.uptimeSec)} · ${liveTelemetry.fps || resolveBroadcastEncoderProfile(encoderPreset).fps}fps`
+                : `READY · ${resolveBroadcastEncoderProfile(encoderPreset).shortLabel}`}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span
+              title={networkProbe.reason || "Adaptive network quality"}
+              className="hidden items-center gap-1 rounded-lg border border-white/[0.09] bg-white/[0.04] px-2 py-1 font-mono text-[10px] text-[#c7c7cc] xl:inline-flex"
+            >
+              <Wifi className={`h-3 w-3 ${networkProbe.quality === "poor" ? "text-[#ff453a]" : networkProbe.quality === "low" || networkProbe.quality === "fair" ? "text-[#ffd60a]" : "text-[#30d158]"}`} />
+              Auto {resolveBroadcastEncoderProfile(encoderPreset).shortLabel}
+              {networkProbe.uploadMbps !== null ? ` · ${networkProbe.uploadMbps.toFixed(1)}M` : ""}
+            </span>
+            <button
+              type="button"
+              onClick={() => openFullscreen({ mode: "grid" })}
+              title="All scenes fullscreen grid"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.11] bg-white/[0.05] px-2.5 text-[10.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.11] cursor-pointer"
+            >
+              <LayoutGrid className="h-3 w-3" />
+              <span className="hidden md:inline">Multiview</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void toggleRecording()}
+              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-semibold cursor-pointer ${
+                recording
+                  ? "border-[#ff3746]/60 bg-[#d3112e] text-white"
+                  : "border-white/[0.11] bg-white/[0.05] text-[#f5f5f7] hover:bg-white/[0.11]"
+              }`}
+            >
+              {recording ? <Square className="h-3 w-3" /> : <Circle className="h-3 w-3 fill-current text-[#ff453a]" />}
+              <span>{recording ? formatDuration(recSeconds) : "Rec"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void openMobileRemote()}
+              className={`hidden h-7 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-medium sm:inline-flex cursor-pointer ${
+                remoteMobileConnected
+                  ? "border-[#30d158]/40 bg-[#30d158]/15 text-[#30d158]"
+                  : "border-white/[0.11] bg-white/[0.05] text-[#f5f5f7] hover:bg-white/[0.11]"
+              }`}
+            >
+              <Smartphone className="h-3 w-3" />
+              <span>{remoteCode || "Remote"}</span>
+            </button>
+            {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
+              <button
+                type="button"
+                onClick={stopRtmpOutput}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#d3112e] px-3 text-[11px] font-semibold text-white hover:bg-[#e61c39] cursor-pointer"
+              >
+                <Square className="h-3 w-3 fill-current" /> End Live
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (lastRtmpTargetsRef.current.length > 0) {
+                    void startRtmpOutput(false, lastRtmpTargetsRef.current);
+                  } else {
+                    setOperateMode(false);
+                  }
+                }}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#1f9d45] px-3 text-[11px] font-semibold text-white hover:bg-[#24b850] cursor-pointer"
+              >
+                <Radio className="h-3 w-3" /> Go Live
+              </button>
+            )}
+          </div>
+        </header>
+      )}
+
       {/* Active offscreen-decoded live video/MJPEG sources (never display:none so browsers decode frames) */}
       <div className="pointer-events-none fixed left-0 top-0 h-1 w-1 overflow-hidden opacity-0">
         {[0, 1, 2, 3, 4, 5].map(i => (
@@ -4397,8 +4622,8 @@ export function LiveStudioClient({
         )}
       </div>
 
-      {/* UNIFIED BROADCAST CONTROL BAR (Apple Liquid Glass) */}
-      <div className="glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5">
+      {/* UNIFIED BROADCAST CONTROL BAR (Apple Liquid Glass) — hidden inside full-screen Operate Console */}
+      <div className={operateMode ? "hidden" : "glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5"}>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium ${rtmpOutputLive
             ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-[#ff453a]"
@@ -4444,6 +4669,14 @@ export function LiveStudioClient({
               <RefreshCw className={`h-3 w-3 ${networkProbe.checking ? "animate-spin" : ""}`} />
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setOperateMode(true)}
+            title="Switch to full-screen broadcast switcher console"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#30d158]/40 bg-[#30d158]/14 px-2.5 text-[11.5px] font-semibold text-[#30d158] transition-colors hover:bg-[#30d158]/22 cursor-pointer"
+          >
+            <Maximize2 className="h-3.5 w-3.5" /> Operate Console
+          </button>
           <button
             type="button"
             onClick={() => void toggleRecording()}
@@ -4499,8 +4732,8 @@ export function LiveStudioClient({
         <span className="truncate text-[11.5px] text-[#a1a1aa]">{status}</span>
       </div>
 
-      {/* OBS-STYLE 1-CLICK ACCOUNT CONNECT & GO LIVE DECK (Apple Liquid Glass) */}
-      <div className="glass-panel rounded-xl p-4 space-y-3.5">
+      {/* OBS-STYLE 1-CLICK ACCOUNT CONNECT & GO LIVE DECK — stays mounted for active stream session, hides in Operate Mode */}
+      <div className={operateMode ? "hidden" : "glass-panel rounded-xl p-4 space-y-3.5"}>
         <SocialConnectPanel
           mode="live"
           returnTo="/live"
@@ -4703,12 +4936,12 @@ export function LiveStudioClient({
         </div>
       </div>
 
-      {/* MAIN BROADCAST CONTROL ROOM (balanced two-column Apple Liquid Glass desk) */}
-      <div className="grid grid-cols-1 items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      {/* MAIN BROADCAST CONTROL ROOM (expands to full-screen switcher console in Operate Mode) */}
+      <div className={operateMode ? "flex min-h-0 flex-1 flex-col gap-2" : "grid grid-cols-1 items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_380px]"}>
         {/* LEFT: MONITORS + UNIFIED TABBED PRODUCTION DECK */}
-        <div className="min-w-0 space-y-3.5">
-          <div className="glass-panel overflow-hidden rounded-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-4 py-2.5">
+        <div className={operateMode ? "flex min-h-0 flex-1 flex-col gap-2" : "min-w-0 space-y-3.5"}>
+          <div className={operateMode ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[rgba(10,10,14,0.65)]" : "glass-panel overflow-hidden rounded-xl"}>
+            <div className={operateMode ? "hidden" : "flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-4 py-2.5"}>
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#f5f5f7]">
                 <span className="h-2 w-2 rounded-full bg-[#d11a2a]" />
                 Program &amp; Preview Monitors
@@ -4723,9 +4956,9 @@ export function LiveStudioClient({
               </button>
             </div>
 
-            <div className="studio-well grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#30d158]">
+            <div className={operateMode ? "grid min-h-0 flex-1 grid-cols-1 gap-2.5 p-2.5 md:grid-cols-2" : "studio-well grid grid-cols-1 gap-3 p-3 md:grid-cols-2"}>
+              <div className={operateMode ? "flex min-h-0 min-w-0 flex-col" : "min-w-0 space-y-1.5"}>
+                <div className={operateMode ? "hidden" : "flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#30d158]"}>
                   <span>Preview · PVW</span>
                   <span className="flex items-center gap-1.5 font-mono">
                     {previewScene.toUpperCase()}
@@ -4742,10 +4975,35 @@ export function LiveStudioClient({
                 </div>
                 <div
                   onDoubleClick={() => openFullscreen({ mode: "preview" })}
-                  className="relative aspect-video w-full overflow-hidden rounded border border-[#30d158]/40 bg-black cursor-pointer"
+                  className={
+                    operateMode
+                      ? "relative flex min-h-0 flex-1 w-full items-center justify-center overflow-hidden rounded-lg border-2 border-[#30d158] bg-black shadow-[0_0_0_1px_rgba(48,209,88,0.2)] cursor-pointer"
+                      : "relative aspect-video w-full overflow-hidden rounded border border-[#30d158]/40 bg-black cursor-pointer"
+                  }
                   title="Double-click for fullscreen preview"
                 >
-                  <canvas ref={previewCanvasRef} width={640} height={360} className="h-full w-full" />
+                  {operateMode && (
+                    <>
+                      <span className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-[#30d158] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-black">
+                        NEXT
+                      </span>
+                      <span className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-black/75 px-2 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-sm">
+                        {ALL_SCENES.find(s => s.id === previewScene)?.label ?? previewScene.toUpperCase()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          openFullscreen({ mode: "preview" });
+                        }}
+                        title="Fullscreen preview"
+                        className="absolute right-2 top-2 z-10 rounded bg-black/65 p-1 text-white/80 hover:bg-black hover:text-white cursor-pointer"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                  <canvas ref={previewCanvasRef} width={640} height={360} className={operateMode ? "h-full w-full object-contain" : "h-full w-full"} />
                   {(() => {
                     const pvwSlotIdx = CAM_SCENES.indexOf(previewScene);
                     const pvwWebCam = pvwSlotIdx >= 0 ? webCameras.find(c => c.assignedSlot === pvwSlotIdx && (c.kind === "vdo-ninja" || c.kind === "webrtc-iframe")) : null;
@@ -4785,10 +5043,10 @@ export function LiveStudioClient({
                     return null;
                   })()}
                 </div>
-                <p className="text-[9px] text-[#a1a1aa]">Queued source · double-click or press maximize for fullscreen.</p>
+                <p className={operateMode ? "hidden" : "text-[9px] text-[#a1a1aa]"}>Queued source · double-click or press maximize for fullscreen.</p>
               </div>
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#ff453a]">
+              <div className={operateMode ? "flex min-h-0 min-w-0 flex-col" : "min-w-0 space-y-1.5"}>
+                <div className={operateMode ? "hidden" : "flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[#ff453a]"}>
                   <span>Program · PGM</span>
                   <span className="flex items-center gap-1.5 font-mono">
                     {scene.toUpperCase()}
@@ -4805,10 +5063,35 @@ export function LiveStudioClient({
                 </div>
                 <div
                   onDoubleClick={() => openFullscreen({ mode: "program" })}
-                  className="relative aspect-video w-full overflow-hidden rounded border border-white/[0.13] bg-black cursor-pointer"
+                  className={
+                    operateMode
+                      ? "relative flex min-h-0 flex-1 w-full items-center justify-center overflow-hidden rounded-lg border-2 border-[#ff3746] bg-black shadow-[0_0_24px_rgba(255,55,70,0.16)] cursor-pointer"
+                      : "relative aspect-video w-full overflow-hidden rounded border border-white/[0.13] bg-black cursor-pointer"
+                  }
                   title="Double-click for fullscreen program monitor"
                 >
-                  <canvas ref={programCanvasRef} width={resolveBroadcastEncoderProfile(encoderPreset).width} height={resolveBroadcastEncoderProfile(encoderPreset).height} className="h-full w-full" />
+                  {operateMode && (
+                    <>
+                      <span className={`pointer-events-none absolute left-2 top-2 z-10 rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white ${ftbActive ? "bg-[#ffd60a] text-black animate-pulse" : "bg-[#d3112e]"}`}>
+                        {ftbActive ? "BLACK" : "LIVE"}
+                      </span>
+                      <span className="pointer-events-none absolute bottom-2 left-2 z-10 rounded bg-black/75 px-2 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-sm">
+                        {ALL_SCENES.find(s => s.id === scene)?.label ?? scene.toUpperCase()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          openFullscreen({ mode: "program" });
+                        }}
+                        title="Fullscreen program"
+                        className="absolute right-2 top-2 z-10 rounded bg-black/65 p-1 text-white/80 hover:bg-black hover:text-white cursor-pointer"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                  <canvas ref={programCanvasRef} width={resolveBroadcastEncoderProfile(encoderPreset).width} height={resolveBroadcastEncoderProfile(encoderPreset).height} className={operateMode ? "h-full w-full object-contain" : "h-full w-full"} />
                   {(() => {
                     const slotIdx = CAM_SCENES.indexOf(scene);
                     const assignedCam = slotIdx >= 0 ? webCameras.find(c => c.assignedSlot === slotIdx && (c.kind === "vdo-ninja" || c.kind === "webrtc-iframe")) : null;
@@ -4848,12 +5131,12 @@ export function LiveStudioClient({
                     return null;
                   })()}
                 </div>
-                <p className="text-[9px] text-[#a1a1aa]">On-air source · double-click or press maximize for fullscreen.</p>
+                <p className={operateMode ? "hidden" : "text-[9px] text-[#a1a1aa]"}>On-air source · double-click or press maximize for fullscreen.</p>
               </div>
             </div>
 
-            {/* COMPACT SCENE PRESET BAR */}
-            <div className="border-t border-white/[0.08] bg-white/[0.02] p-3">
+            {/* COMPACT SCENE PRESET BAR (hidden in Operate Mode) */}
+            <div className={operateMode ? "hidden" : "border-t border-white/[0.08] bg-white/[0.02] p-3"}>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
                 <div className="flex min-w-0 gap-1.5">
                   <input
@@ -4892,8 +5175,446 @@ export function LiveStudioClient({
             </div>
           </div>
 
-          {/* UNIFIED TABBED PRODUCTION DECK (no endless stacked/hanging panels) */}
-          <div className="glass-panel overflow-hidden rounded-xl">
+          {/* OPERATE MODE: LIVE THUMBNAIL FILMSTRIP + 4-MODULE BROADCAST CONTROL DECK */}
+          {operateMode && (
+            <>
+              {/* Live 16:9 Source Filmstrip */}
+              <div className="glass-panel flex h-[78px] shrink-0 items-center justify-center gap-2 overflow-x-auto rounded-xl px-2.5 py-1.5">
+                {ALL_SCENES.filter(item => {
+                  const idx = CAM_SCENES.indexOf(item.id);
+                  return idx < 0 || idx < visibleCamCount;
+                }).map(item => {
+                  const isLive = scene === item.id;
+                  const isPvw = previewScene === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setPreviewScene(item.id)}
+                      onDoubleClick={() => switchScene(item.id)}
+                      title={`Click: queue ${item.label} to NEXT · Double-click: cut LIVE`}
+                      className={`relative h-[62px] w-[110px] shrink-0 overflow-hidden rounded-lg bg-black transition cursor-pointer ${
+                        isLive
+                          ? "ring-2 ring-[#ff3746] shadow-[0_0_14px_rgba(255,55,70,0.3)]"
+                          : isPvw
+                            ? "ring-2 ring-[#30d158]"
+                            : "ring-1 ring-white/[0.14] hover:ring-white/[0.4]"
+                      }`}
+                    >
+                      <canvas
+                        ref={el => {
+                          operateStripCanvasRefs.current[item.id] = el;
+                        }}
+                        width={160}
+                        height={90}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold text-white">
+                        {item.short}
+                      </span>
+                      {(isLive || isPvw) && (
+                        <span
+                          className={`absolute right-1 top-1 rounded px-1 py-0.5 font-mono text-[8px] font-bold uppercase ${
+                            isLive ? "bg-[#d3112e] text-white" : "bg-[#30d158] text-black"
+                          }`}
+                        >
+                          {isLive ? "LIVE" : "NEXT"}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {/* Live Graphics / Overlay Thumbnail Tile */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (exactOverlayPreviewRef.current && !exactOverlayProgramRef.current?.active) {
+                      const cmd = { active: true, overlay: exactOverlayPreviewRef.current, startedAt: performance.now() };
+                      exactOverlayProgramRef.current = cmd;
+                      setExactOverlayProgram(cmd);
+                    } else if (exactOverlayProgramRef.current?.active) {
+                      exactOverlayProgramRef.current = { active: false, overlay: exactOverlayProgramRef.current.overlay, startedAt: 0 };
+                      setExactOverlayProgram(null);
+                    } else {
+                      setShowLowerThird(v => !v);
+                    }
+                  }}
+                  title="Toggle live graphics / overlay on Program"
+                  className={`relative h-[62px] w-[110px] shrink-0 overflow-hidden rounded-lg bg-[#101016] transition cursor-pointer ${
+                    exactOverlayProgram?.active || customGraphicProgram?.active || showLowerThird
+                      ? "ring-2 ring-[#ff9f0a]"
+                      : "ring-1 ring-white/[0.14] hover:ring-white/[0.4]"
+                  }`}
+                >
+                  <canvas ref={operateOverlayTileCanvasRef} width={160} height={90} className="h-full w-full object-cover" />
+                  <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold text-white">
+                    Graphics
+                  </span>
+                  {(exactOverlayProgram?.active || customGraphicProgram?.active || showLowerThird) && (
+                    <span className="absolute right-1 top-1 rounded bg-[#ff9f0a] px-1 py-0.5 font-mono text-[8px] font-bold text-black">
+                      ON
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Bottom 4-Module Hardware-Style Broadcast Control Deck */}
+              <div className="relative grid shrink-0 grid-cols-1 gap-2 lg:grid-cols-[minmax(250px,1.05fr)_minmax(340px,1.4fr)_minmax(210px,0.85fr)_230px]">
+                {/* MODULE 1: Shot & Scene Quick-Fire Matrix */}
+                <div className="glass-panel flex flex-col gap-2 rounded-xl p-2.5">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    <span>Scenes &amp; Cameras</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void scanDevices(true)}
+                        title="Scan cameras & mics"
+                        className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[9px] text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
+                      >
+                        Scan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOperateMode(false)}
+                        title="Manage camera devices"
+                        className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[9px] text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
+                      >
+                        Manage
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid flex-1 grid-cols-3 gap-1.5">
+                    {ALL_SCENES.filter(item => {
+                      const idx = CAM_SCENES.indexOf(item.id);
+                      return idx < 0 || idx < visibleCamCount;
+                    }).slice(0, 9).map(item => {
+                      const isLive = scene === item.id;
+                      const isPvw = previewScene === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setPreviewScene(item.id)}
+                          onDoubleClick={() => switchScene(item.id)}
+                          className={`flex min-h-[38px] flex-col items-center justify-center rounded-lg border px-1.5 text-[10.5px] font-semibold transition cursor-pointer ${
+                            isLive
+                              ? "border-[#ff3746] bg-[#d3112e]/25 text-white"
+                              : isPvw
+                                ? "border-[#30d158] bg-[#30d158]/20 text-white"
+                                : "border-white/[0.10] bg-white/[0.04] text-[#e5e5ea] hover:bg-white/[0.10]"
+                          }`}
+                        >
+                          <span className="truncate">{item.short}</span>
+                          {isLive && <span className="font-mono text-[7.5px] text-[#ff453a]">LIVE</span>}
+                          {!isLive && isPvw && <span className="font-mono text-[7.5px] text-[#30d158]">NEXT</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* MODULE 2: Live Audio System Console (Mixer + Mic + Master + DSP) */}
+                <div className="glass-panel relative flex flex-col gap-2 rounded-xl p-2.5">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    <span className="flex items-center gap-1.5 text-[#f5f5f7]">
+                      <Sliders className="h-3 w-3 text-[#30d158]" /> Audio System
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setMonitorEnabled(v => !v)}
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold cursor-pointer ${
+                          monitorEnabled
+                            ? "border-[#30d158]/50 bg-[#30d158]/18 text-[#30d158]"
+                            : "border-white/[0.1] bg-white/[0.04] text-[#a1a1aa]"
+                        }`}
+                      >
+                        HP {monitorEnabled ? "ON" : "OFF"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOperateDspOpen(v => !v)}
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold cursor-pointer ${
+                          operateDspOpen
+                            ? "border-[#0a84ff]/60 bg-[#0a84ff]/20 text-white"
+                            : "border-white/[0.1] bg-white/[0.04] text-[#f5f5f7] hover:bg-white/[0.1]"
+                        }`}
+                      >
+                        DSP
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Compact 3-Bus Console: External Mixer / Main Mic / Master Out */}
+                  <div className="grid flex-1 grid-cols-1 gap-1.5 sm:grid-cols-3">
+                    {/* EXT / MIXER */}
+                    <div className={`flex flex-col justify-between gap-1 rounded-lg border p-2 ${extAudioLive ? "border-[#30d158]/40 bg-[#30d158]/[0.06]" : "border-white/[0.09] bg-black/35"}`}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate font-mono text-[9px] font-bold text-[#f5f5f7]">MIXER</span>
+                        <button
+                          type="button"
+                          disabled={!extAudioLive}
+                          onClick={() => setExtAudioMuted(m => !m)}
+                          className="text-[#a1a1aa] hover:text-white disabled:opacity-35 cursor-pointer"
+                        >
+                          {extAudioMuted ? <VolumeX className="h-3 w-3 text-[#ff453a]" /> : <Volume2 className="h-3 w-3 text-[#30d158]" />}
+                        </button>
+                      </div>
+                      <div className="space-y-0.5">
+                        <div className="h-1.5 overflow-hidden rounded bg-white/[0.08]">
+                          <div className={`h-full transition-[width] duration-75 ${extAudioPeakL > 94 ? "bg-[#ff3746]" : extAudioPeakL > 75 ? "bg-[#ffd60a]" : "bg-[#30d158]"}`} style={{ width: `${extAudioPeakL}%` }} />
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded bg-white/[0.08]">
+                          <div className={`h-full transition-[width] duration-75 ${extAudioPeakR > 94 ? "bg-[#ff3746]" : extAudioPeakR > 75 ? "bg-[#ffd60a]" : "bg-[#30d158]"}`} style={{ width: `${extAudioPeakR}%` }} />
+                        </div>
+                      </div>
+                      <input type="range" min={0} max={200} value={Math.round(extAudioGain * 100)} onChange={e => setExtAudioGain(Number(e.target.value) / 100)} aria-label="Mixer gain" className="studio-slider w-full" />
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-[8.5px] text-[#a1a1aa]">{extAudioPeakDb <= -59 ? "-∞" : extAudioPeakDb.toFixed(0)}dB</span>
+                        <button
+                          type="button"
+                          disabled={extAudioConnecting}
+                          onClick={() => void toggleExternalAudioDevice()}
+                          className={`rounded px-1.5 py-0.5 text-[8.5px] font-bold text-white cursor-pointer disabled:opacity-50 ${extAudioLive && extAudioSourceKind === "device" ? "bg-[#d3112e]" : "bg-[#1f9d45]"}`}
+                        >
+                          {extAudioConnecting ? "…" : extAudioLive && extAudioSourceKind === "device" ? "OFF" : "CON"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* MAIN MIC */}
+                    <div className={`flex flex-col justify-between gap-1 rounded-lg border p-2 ${micLive ? "border-[#ff3746]/45 bg-[#d3112e]/[0.08]" : "border-white/[0.09] bg-black/35"}`}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate font-mono text-[9px] font-bold text-[#f5f5f7]">MIC</span>
+                        <button
+                          type="button"
+                          onClick={() => setMicMuted(m => !m)}
+                          className="text-[#a1a1aa] hover:text-white cursor-pointer"
+                        >
+                          {micMuted ? <MicOff className="h-3 w-3 text-[#ff453a]" /> : <Mic className="h-3 w-3 text-[#f5f5f7]" />}
+                        </button>
+                      </div>
+                      <div className="h-3 overflow-hidden rounded bg-white/[0.08] flex items-center">
+                        <div className={`h-full transition-[width] duration-75 ${clipping ? "bg-[#ff3746]" : micPeakDb > -12 ? "bg-[#ffd60a]" : "bg-[#30d158]"}`} style={{ width: `${Math.min(100, Math.max(0, Math.round((micPeakDb + 60) * 1.66)))}%` }} />
+                      </div>
+                      <input type="range" min={0} max={200} value={Math.round(micGain * 100)} onChange={e => setMicGain(Number(e.target.value) / 100)} aria-label="Mic gain" className="studio-slider w-full" />
+                      <div className="flex items-center justify-between gap-1">
+                        <span className={`font-mono text-[8.5px] ${clipping ? "text-[#ff453a]" : "text-[#a1a1aa]"}`}>{micPeakDb <= -59 ? "-∞" : micPeakDb.toFixed(0)}dB</span>
+                        <button
+                          type="button"
+                          disabled={micConnecting}
+                          onClick={() => void toggleMic()}
+                          className={`rounded px-1.5 py-0.5 text-[8.5px] font-bold text-white cursor-pointer disabled:opacity-50 ${micLive ? "bg-[#d3112e]" : "bg-white/[0.18] hover:bg-white/[0.28]"}`}
+                        >
+                          {micConnecting ? "…" : micLive ? "LIVE" : "ARM"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* MASTER OUT */}
+                    <div className={`flex flex-col justify-between gap-1 rounded-lg border p-2 ${masterOutClip ? "border-[#ff3746] bg-[#d3112e]/20" : "border-white/[0.09] bg-black/35"}`}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate font-mono text-[9px] font-bold text-[#f5f5f7]">MASTER</span>
+                        <span className={`font-mono text-[8.5px] font-bold ${masterOutClip ? "text-[#ff453a]" : "text-[#30d158]"}`}>
+                          {masterOutClip ? "CLIP" : masterOutDb <= -59 ? "-∞" : `${masterOutDb.toFixed(0)}dB`}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1">
+                          <span className="text-[7.5px] text-[#71717a]">L</span>
+                          <div className="h-2 flex-1 overflow-hidden rounded bg-white/[0.08]">
+                            <div className={`h-full transition-[width] duration-75 ${masterOutPeakL >= 94 ? "bg-[#ff3746]" : masterOutPeakL >= 78 ? "bg-[#ffd60a]" : "bg-[#30d158]"}`} style={{ width: `${masterOutPeakL}%` }} />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[7.5px] text-[#71717a]">R</span>
+                          <div className="h-2 flex-1 overflow-hidden rounded bg-white/[0.08]">
+                            <div className={`h-full transition-[width] duration-75 ${masterOutPeakR >= 94 ? "bg-[#ff3746]" : masterOutPeakR >= 78 ? "bg-[#ffd60a]" : "bg-[#30d158]"}`} style={{ width: `${masterOutPeakR}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void captureSystemOrAppAudio()}
+                        className={`rounded border py-0.5 text-[8.5px] font-semibold cursor-pointer ${extAudioLive && extAudioSourceKind === "system" ? "border-[#ff3746]/50 bg-[#d3112e]/25 text-[#ff6961]" : "border-white/[0.12] bg-white/[0.06] text-[#e5e5ea] hover:bg-white/[0.12]"}`}
+                      >
+                        {extAudioLive && extAudioSourceKind === "system" ? "Stop App Audio" : "App Audio"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Floating DSP Popover */}
+                  {operateDspOpen && (
+                    <div className="glass-panel absolute bottom-[calc(100%+8px)] left-0 right-0 z-30 space-y-2.5 rounded-xl p-3 shadow-2xl">
+                      <div className="flex items-center justify-between text-[10.5px] font-semibold text-white">
+                        <span>Broadcast Audio DSP &amp; Routing</span>
+                        <button type="button" onClick={() => setOperateDspOpen(false)} className="text-[#a1a1aa] hover:text-white cursor-pointer">
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={extAudioDeviceId}
+                          onChange={e => setExtAudioDeviceId(e.target.value)}
+                          disabled={extAudioLive || extAudioConnecting}
+                          aria-label="External console device"
+                          className="h-7 rounded border border-white/[0.12] bg-black/50 px-1.5 text-[10px] text-white"
+                        >
+                          {audioDevices.length === 0 && <option value="">Default Audio Input</option>}
+                          {audioDevices.map((d, i) => (
+                            <option key={d.deviceId || i} value={d.deviceId}>
+                              [{classifyAudioInputDevice(d.label || "Audio")}] {d.label || `Input ${i + 1}`}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={micId}
+                          onChange={e => setMicId(e.target.value)}
+                          aria-label="Microphone device"
+                          className="h-7 rounded border border-white/[0.12] bg-black/50 px-1.5 text-[10px] text-white"
+                        >
+                          {audioDevices.length === 0 && <option value="">Default Microphone</option>}
+                          {audioDevices.map((d, i) => (
+                            <option key={d.deviceId || i} value={d.deviceId}>
+                              {d.label || `Mic ${i + 1}`}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <label className="block space-y-0.5 text-[9.5px] text-[#a1a1aa]">
+                        <span className="flex justify-between"><span>SYNC DELAY</span><span className="text-white">{extAudioDelayMs} ms</span></span>
+                        <input type="range" min={0} max={500} step={10} value={extAudioDelayMs} onChange={e => setExtAudioDelayMs(Number(e.target.value))} className="studio-slider w-full" />
+                      </label>
+                      <BroadcastAudioProcessingPanel
+                        threshold={compressorThreshold}
+                        ratio={compressorRatio}
+                        highPassEnabled={highPassEnabled}
+                        onThresholdChange={setCompressorThreshold}
+                        onRatioChange={setCompressorRatio}
+                        onHighPassChange={setHighPassEnabled}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* MODULE 3: Transition Timing, Live Overlay Clock & Stream Health */}
+                <div className="glass-panel flex flex-col justify-between gap-2 rounded-xl p-2.5">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
+                    <span>Mix &amp; Live Data</span>
+                    <span className={`font-mono text-[9px] font-bold ${rtmpOutputLive ? "text-[#30d158]" : "text-[#71717a]"}`}>
+                      {rtmpOutputLive ? `${liveTelemetry.bitrateKbps || 0}k · ${liveTelemetry.droppedChunks}d` : "STANDBY"}
+                    </span>
+                  </div>
+
+                  {/* Transition Type & Duration */}
+                  <div className="flex items-center gap-1">
+                    {(["cut", "fade", "wipe", "slide"] as TransitionType[]).map(t => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setTransition(t)}
+                        className={`h-6 flex-1 rounded border text-[9px] font-semibold uppercase cursor-pointer ${
+                          transition === t
+                            ? "border-white/[0.25] bg-white/[0.16] text-white"
+                            : "border-white/[0.08] bg-white/[0.03] text-[#a1a1aa] hover:text-white"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {[250, 350, 600, 1000].map(ms => (
+                      <button
+                        key={ms}
+                        type="button"
+                        onClick={() => setTransitionDurationMs(ms)}
+                        className={`h-6 flex-1 rounded border font-mono text-[8.5px] cursor-pointer ${
+                          transitionDurationMs === ms
+                            ? "border-[#0a84ff]/60 bg-[#0a84ff]/20 text-white"
+                            : "border-white/[0.08] bg-white/[0.03] text-[#a1a1aa]"
+                        }`}
+                      >
+                        {ms}ms
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Live Match Clock mini control if loaded */}
+                  {exactOverlayPreview?.rawHtml && overlaySlots.some(s => s.kind === "clock") ? (
+                    <div className="flex items-center justify-between gap-1 rounded-lg border border-white/[0.1] bg-black/40 px-2 py-1">
+                      <span className="rounded bg-[#d6ff3f] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#111318]">
+                        {formatMatchClock(overlayClockDisplaySec)}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={toggleMatchClockRunning} className={`rounded px-2 py-0.5 text-[9px] font-bold text-white cursor-pointer ${overlayClockRunning ? "bg-[#d3112e]" : "bg-[#1f9d45]"}`}>
+                          {overlayClockRunning ? "Pause" : "Start"}
+                        </button>
+                        <button type="button" onClick={() => setMatchClockSeconds(getCurrentMatchClockSec() + 60)} className="rounded bg-white/[0.1] px-1.5 py-0.5 font-mono text-[9px] text-white cursor-pointer">+1m</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-black/35 px-2 py-1 text-[9.5px] text-[#a1a1aa]">
+                      <span className="truncate">{liveTelemetry.encoderLabel || "Auto GPU/CPU"}</span>
+                      <span className="font-mono text-white">{resolveBroadcastEncoderProfile(encoderPreset).shortLabel}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* MODULE 4: Classic Broadcast Take Deck (FADE / CUT / BLACK / LOWER THIRDS) */}
+                <div className="glass-panel flex flex-col gap-2 rounded-xl p-2.5">
+                  <div className="grid flex-1 grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => takePreviewToProgram("fade")}
+                      className="flex min-h-[62px] flex-col items-center justify-center rounded-xl bg-[linear-gradient(180deg,#ff6a2b_0%,#d33c18_100%)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_18px_rgba(211,60,24,0.35)] transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                    >
+                      <span className="text-[16px] font-bold tracking-wide">FADE</span>
+                      <span className="font-mono text-[8.5px] opacity-85">{transitionDurationMs}ms</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => takePreviewToProgram("cut")}
+                      className="flex min-h-[62px] flex-col items-center justify-center rounded-xl border border-white/[0.18] bg-[linear-gradient(180deg,#303038_0%,#1c1c22_100%)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition hover:brightness-115 active:scale-[0.98] cursor-pointer"
+                    >
+                      <span className="text-[16px] font-bold tracking-wide">CUT</span>
+                      <span className="font-mono text-[8.5px] text-[#a1a1aa]">Space</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFtbActive(v => !v)}
+                      className={`flex h-10 flex-col items-center justify-center rounded-lg border text-[10px] font-bold tracking-wide transition cursor-pointer ${
+                        ftbActive
+                          ? "border-[#ff3746] bg-[#d3112e] text-white animate-pulse"
+                          : "border-white/[0.14] bg-black/60 text-[#e5e5ea] hover:bg-black/80"
+                      }`}
+                    >
+                      <span>BLACK</span>
+                      <span className="font-mono text-[7.5px] opacity-75">{ftbActive ? "ON AIR" : "OFF"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowLowerThird(v => !v)}
+                      className={`flex h-10 flex-col items-center justify-center rounded-lg border text-[10px] font-bold tracking-wide transition cursor-pointer ${
+                        showLowerThird
+                          ? "border-[#30d158] bg-[#30d158]/25 text-[#30d158]"
+                          : "border-white/[0.14] bg-white/[0.06] text-[#e5e5ea] hover:bg-white/[0.12]"
+                      }`}
+                    >
+                      <span>LOWER 3RD</span>
+                      <span className="font-mono text-[7.5px] opacity-75">{showLowerThird ? "ON" : "OFF"}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* UNIFIED TABBED PRODUCTION DECK (kept mounted so waveCanvasRef & audio meters run live inside Operate Mode!) */}
+          <div className={operateMode ? "hidden" : "glass-panel overflow-hidden rounded-xl"}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-3 py-2">
               <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Production Console">
                 {([
@@ -5488,8 +6209,8 @@ export function LiveStudioClient({
           )}
         </div>
 
-        {/* RIGHT: CAMERAS (ALWAYS 16:9 LANDSCAPE) + LOWER-THIRD + TEMPLATE DECK + NDI + REPLAY BUFFER */}
-        <div className="min-w-0 space-y-3.5">
+        {/* RIGHT: CAMERAS (ALWAYS 16:9 LANDSCAPE) + LOWER-THIRD + TEMPLATE DECK + NDI + REPLAY BUFFER — hidden in Operate Mode */}
+        <div className={operateMode ? "hidden" : "min-w-0 space-y-3.5"}>
           <div className="glass-panel space-y-2.5 rounded-xl p-3.5">
             <div className="flex items-center justify-between border-b border-white/[0.09] pb-2">
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
