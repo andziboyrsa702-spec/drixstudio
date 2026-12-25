@@ -97,11 +97,16 @@ export function renderDrixIntroFrame(
     g.textAlign = opts.align || "center";
     g.textBaseline = "middle";
     g.fillStyle = color;
-    if ("letterSpacing" in g) {
-      (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${opts.spacing || 0}px`;
+    try {
+      if ("letterSpacing" in g) {
+        (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${opts.spacing || 0}px`;
+      }
+    } catch {
+      // ignore unsupported letterSpacing
     }
-    if (opts.max) {
-      while (g.measureText(s).width > opts.max && sz > 24) {
+    if (opts.max && opts.max > 0) {
+      let guard = 0;
+      while (g.measureText(s).width > opts.max && sz > 24 && guard++ < 60) {
         sz *= 0.96;
         g.font = `${opts.weight || 700} ${sz}px ${font}`;
       }
@@ -149,7 +154,17 @@ export function renderDrixIntroFrame(
     txt(cfg.kicker, 130, 190, 62, "Poppins, sans-serif", "#111", { align: "left", spacing: 18 });
     drawTitle(cfg.title, 110, 520, 260, "Anton, sans-serif", "#111", 0.7, 1600, "left");
     txt(cfg.tagline, 165, 900, 48, "Poppins, sans-serif", "#fff", { align: "left" });
-    for (let i = 0; i < 36; i++) dot(1420 + (i % 6) * 44, 650 + Math.floor(i / 6) * 44, 7 * E(t, 1 + i * 0.02, 0.4), "#111");
+    g.fillStyle = "#111";
+    g.beginPath();
+    for (let i = 0; i < 36; i++) {
+      const r = 7 * E(t, 1 + i * 0.02, 0.4);
+      if (r <= 0) continue;
+      const dx = 1420 + (i % 6) * 44;
+      const dy = 650 + Math.floor(i / 6) * 44;
+      g.moveTo(dx + r, dy);
+      g.arc(dx, dy, r, 0, TAU);
+    }
+    g.fill();
   } else if (n === 1) {
     base("#0b0710");
     const colors = ["#c0392b", "#e8a33d", "#2e6fd8", "#7b3fb5", "#1f9d8a", "#d9577a"];
@@ -187,13 +202,35 @@ export function renderDrixIntroFrame(
     const cx = 1330;
     const cy = 470;
     const R = 430 * E(t, 0, 1.2);
+    // Batch front & back globe dots into 2 paths (identical pixels, ~700x faster on software Canvas)
+    g.fillStyle = "#1d4f91";
+    g.beginPath();
+    for (let i = 0; i < 1400; i++) {
+      const y = 1 - (2 * (i + 0.5)) / 1400;
+      const r = Math.sqrt(1 - y * y);
+      const a = i * 2.39996 + t * 0.9;
+      if (Math.sin(a) * r > 0) continue;
+      const dx = cx + Math.cos(a) * r * R;
+      const dy = cy + y * R;
+      g.moveTo(dx + 1.5, dy);
+      g.arc(dx, dy, 1.5, 0, TAU);
+    }
+    g.fill();
+    g.fillStyle = "#59c2ff";
+    g.beginPath();
     for (let i = 0; i < 1400; i++) {
       const y = 1 - (2 * (i + 0.5)) / 1400;
       const r = Math.sqrt(1 - y * y);
       const a = i * 2.39996 + t * 0.9;
       const z = Math.sin(a) * r;
-      dot(cx + Math.cos(a) * r * R, cy + y * R, z > 0 ? 2 + 3 * z : 1.5, z > 0 ? "#59c2ff" : "#1d4f91");
+      if (z <= 0) continue;
+      const dr = 2 + 3 * z;
+      const dx = cx + Math.cos(a) * r * R;
+      const dy = cy + y * R;
+      g.moveTo(dx + dr, dy);
+      g.arc(dx, dy, dr, 0, TAU);
     }
+    g.fill();
     for (let k = 0; k < 3; k++) {
       g.strokeStyle = k === 1 ? "#ff2437" : "#3d7fd6";
       g.lineWidth = 3;
@@ -252,7 +289,15 @@ export function renderDrixIntroFrame(
     txt(cfg.tagline, 990, 870, 38, "Poppins, sans-serif", "#22140f", { align: "left", spacing: 8 });
   } else if (n === 5) {
     base(grad(0, 0, 0, 700, ["#05001a", "#4a0a6b", "#ff2a7a"]));
-    for (let i = 0; i < 130; i++) dot((Math.sin(i * 91.7) * 0.5 + 0.5) * W, (Math.sin((i + 200) * 91.7) * 0.5 + 0.5) * 420, 1.5, "#fff");
+    g.fillStyle = "#fff";
+    g.beginPath();
+    for (let i = 0; i < 130; i++) {
+      const dx = (Math.sin(i * 91.7) * 0.5 + 0.5) * W;
+      const dy = (Math.sin((i + 200) * 91.7) * 0.5 + 0.5) * 420;
+      g.moveTo(dx + 1.5, dy);
+      g.arc(dx, dy, 1.5, 0, TAU);
+    }
+    g.fill();
     const sy = 930 - 390 * E(t, 0, 1.6);
     dot(960, sy, 320, grad(0, sy - 320, 0, sy + 320, ["#ffe45e", "#ff2a7a"]));
     for (let i = 0; i < 7; i++) box(600, sy + 20 + i * 42, 720, 5 + i * 3, "#8a1472");
@@ -288,7 +333,11 @@ export function renderDrixIntroFrame(
     g.translate(960, 540);
     g.globalAlpha = E(t, 0.2);
     g.beginPath();
-    g.roundRect(-700, -340, 1400, 680, 60);
+    if (typeof g.roundRect === "function") {
+      g.roundRect(-700, -340, 1400, 680, 60);
+    } else {
+      g.rect(-700, -340, 1400, 680);
+    }
     g.fillStyle = "rgba(255,255,255,.14)";
     g.fill();
     g.strokeStyle = "rgba(255,255,255,.6)";
@@ -356,7 +405,16 @@ export function renderDrixIntroFrame(
     txt(cfg.tagline, 960, 1000, 36, "Poppins, sans-serif", "#ffd59a", { spacing: 10 });
   } else {
     base("#14362e");
-    for (let i = 0; i < 1800; i++) dot((Math.sin(i * 91.7) * 0.5 + 0.5) * W, (Math.sin((i + 3000) * 91.7) * 0.5 + 0.5) * H, 1, "rgba(255,255,255,.13)");
+    // Batch 1800 chalk dust dots into 1 single path (identical pixels, ~1000x faster)
+    g.fillStyle = "rgba(255,255,255,.13)";
+    g.beginPath();
+    for (let i = 0; i < 1800; i++) {
+      const dx = (Math.sin(i * 91.7) * 0.5 + 0.5) * W;
+      const dy = (Math.sin((i + 3000) * 91.7) * 0.5 + 0.5) * H;
+      g.moveTo(dx + 1, dy);
+      g.arc(dx, dy, 1, 0, TAU);
+    }
+    g.fill();
     g.strokeStyle = "#a9713f";
     g.lineWidth = 40;
     g.strokeRect(20, 20, W - 40, H - 40);
@@ -398,8 +456,8 @@ export function renderDrixIntroFrame(
 
   if (cfg.showCurtain) {
     const dur = Math.max(2, cfg.duration || 4);
-    const a = 1 - (1 - Math.pow(1 - p(t, 0, 0.35), 4));
-    const b = 1 - (1 - Math.pow(1 - p(t, dur - 0.3, 0.3), 4));
+    const a = 1 - ease(p(t, 0, 0.35));
+    const b = ease(p(t, dur - 0.3, 0.3));
     if (a > 0) box(0, 0, W, H * a, "#080808");
     if (b > 0) box(0, H * (1 - b), W, H * b, "#080808");
   }

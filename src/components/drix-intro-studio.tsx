@@ -98,6 +98,7 @@ export function DrixIntroStudio() {
   const [paused, setPaused] = useState(false);
   const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [renderError, setRenderError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("Native 1920×1080 60fps canvas — edit title, kicker, tagline, font, color, scale, position, timing or grade live.");
 
   // Keep latest values in refs so the RAF loop never restarts or flickers
@@ -132,25 +133,58 @@ export function DrixIntroStudio() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) {
+      setRenderError("Canvas 2D context is unavailable in this browser.");
+      return;
+    }
 
-    startRef.current = performance.now();
+    startRef.current = 0;
     let rafId = 0;
     let alive = true;
+    let reportedError = false;
+
+    const sanitize = (raw: IntroEditState): IntroEditState => ({
+      ...raw,
+      title: typeof raw.title === "string" ? raw.title : DRIX_INTRO_META[0].title,
+      kicker: typeof raw.kicker === "string" ? raw.kicker : "",
+      tagline: typeof raw.tagline === "string" ? raw.tagline : "",
+      titleScale: Number.isFinite(raw.titleScale) && raw.titleScale >= 0.4 ? Math.min(2, raw.titleScale) : 1,
+      titleOffsetX: Number.isFinite(raw.titleOffsetX) ? raw.titleOffsetX : 0,
+      titleOffsetY: Number.isFinite(raw.titleOffsetY) ? raw.titleOffsetY : 0,
+      duration: Number.isFinite(raw.duration) && raw.duration >= 2 ? Math.min(20, raw.duration) : 4,
+      speed: Number.isFinite(raw.speed) && raw.speed > 0 ? Math.min(2.5, raw.speed) : 1
+    });
 
     const tick = (now: number) => {
       if (!alive) return;
-      const cfg = editRef.current;
-      const dur = Math.max(2, cfg.duration || 4);
-      const t =
-        scrubRef.current !== null
-          ? Math.max(0, Math.min(dur, scrubRef.current))
-          : pausedRef.current
-          ? lastTimeRef.current
-          : (((now - startRef.current) / 1000) * (cfg.speed || 1)) % dur;
-      lastTimeRef.current = t;
-      renderDrixIntroFrame(ctx, activeRef.current, Math.max(0, t), cfg);
-      rafId = requestAnimationFrame(tick);
+      try {
+        if (startRef.current === 0) {
+          // Offset slightly so the hero artwork is visible immediately on frame 1 instead of a black curtain
+          startRef.current = now - 1400;
+        }
+        const cfg = sanitize(editRef.current);
+        const dur = cfg.duration;
+        const elapsed = Math.max(0, ((now - startRef.current) / 1000) * cfg.speed);
+        const t =
+          scrubRef.current !== null
+            ? Math.max(0, Math.min(dur, scrubRef.current))
+            : pausedRef.current
+            ? lastTimeRef.current
+            : elapsed % dur;
+        lastTimeRef.current = t;
+        renderDrixIntroFrame(ctx, activeRef.current, Math.max(0, t), cfg);
+        if (reportedError) {
+          reportedError = false;
+          setRenderError(null);
+        }
+      } catch (err) {
+        if (!reportedError) {
+          reportedError = true;
+          setRenderError(err instanceof Error ? err.message : "Could not draw intro frame.");
+        }
+      } finally {
+        if (alive) rafId = requestAnimationFrame(tick);
+      }
     };
 
     rafId = requestAnimationFrame(tick);
@@ -402,14 +436,21 @@ export function DrixIntroStudio() {
             </span>
           </div>
 
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[rgba(6,6,9,0.52)] p-4">
-            <canvas
-              ref={canvasRef}
-              width={INTRO_W}
-              height={INTRO_H}
-              style={{ filter: cssFilter }}
-              className="aspect-video max-h-full w-full max-w-[960px] rounded-lg border border-white/[0.12] bg-[#080808] object-contain shadow-2xl"
-            />
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden bg-[rgba(6,6,9,0.52)] p-4">
+            <div className="relative aspect-video w-full max-w-[920px] overflow-hidden rounded-lg border border-white/[0.12] bg-[#080808] shadow-2xl">
+              <canvas
+                ref={canvasRef}
+                width={INTRO_W}
+                height={INTRO_H}
+                style={{ filter: cssFilter }}
+                className="block h-full w-full"
+              />
+            </div>
+            {renderError && (
+              <div role="alert" className="mt-2 rounded-lg border border-[#ff453a]/40 bg-[#ff453a]/10 px-3 py-1.5 text-[11px] text-[#ff453a]">
+                Canvas render error: {renderError}
+              </div>
+            )}
           </div>
 
           {/* Transport & Scrubber Bar */}
