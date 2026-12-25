@@ -47,20 +47,22 @@ test("legacy replacement policy removes replaced graphic categories while keepin
   assert.equal(isLegacyTemplateReplaced({ category: "Editorial", name: "Weekend Weather Forecast" }), true);
 });
 
-test("all 22 presentation decks have exactly 10 slides each (220 total) preserving slides 1 & 2 verbatim", () => {
-  assert.equal(PRESENTATION_DECKS_22.length, 22);
+test("all 32 presentation decks have exactly 10 slides each (320 total) preserving slides 1 & 2 verbatim for 01-22", () => {
+  assert.equal(PRESENTATION_DECKS_22.length, 32);
   let totalSlides = 0;
   for (let i = 0; i < PRESENTATION_DECKS_22.length; i++) {
     const deck = PRESENTATION_DECKS_22[i];
-    const idea = PRESENTATION_IDEAS_22[i];
     assert.equal(deck.slides.length, 10, `Deck ${deck.id} must have 10 slides`);
-    assert.equal(deck.slides[0].html, idea.coverSlideHtml, `Deck ${deck.id} slide 1 must stay verbatim`);
-    assert.equal(deck.slides[1].html, idea.contentSlideHtml, `Deck ${deck.id} slide 2 must stay verbatim`);
+    if (i < PRESENTATION_IDEAS_22.length) {
+      const idea = PRESENTATION_IDEAS_22[i];
+      assert.equal(deck.slides[0].html, idea.coverSlideHtml, `Deck ${deck.id} slide 1 must stay verbatim`);
+      assert.equal(deck.slides[1].html, idea.contentSlideHtml, `Deck ${deck.id} slide 2 must stay verbatim`);
+    }
     totalSlides += deck.slides.length;
   }
-  assert.equal(totalSlides, 220);
+  assert.equal(totalSlides, 320);
   const uniqueS3 = new Set(PRESENTATION_DECKS_22.map(d => d.slides[2].html));
-  assert.equal(uniqueS3.size, 22, "Every presentation must have its own distinct Slide 3 design");
+  assert.equal(uniqueS3.size, 32, "Every presentation must have its own distinct Slide 3 design");
   const html = buildPresentationDeckStandaloneHtml(PRESENTATION_DECKS_22[0]);
   assert.ok(html.includes("Slide 10"));
 });

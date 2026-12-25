@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlignCenter,
   AlignLeft,
@@ -203,6 +204,7 @@ const SHAPE_SNIPPETS: Array<{ label: string; build: (w: number, h: number, color
 ];
 
 export function VectorArtboardStudio({ initialArtboardId }: { initialArtboardId?: string }) {
+  const router = useRouter();
   // Ensure exact Google Fonts used by the reference designs are available
   useEffect(() => {
     const id = "drix-vector-artboard-fonts";
@@ -476,7 +478,10 @@ export function VectorArtboardStudio({ initialArtboardId }: { initialArtboardId?
               setStatus("Sending vector artboard to Live Studio…");
               void rasterizeVectorArtboardToPngDataUrl(design)
                 .then(dataUrl => {
-                  pushExactOverlayToLiveStudio({ id: design.id, name: design.name, dataUrl, width: 1920, height: 1080, transparent: false });
+                  pushExactOverlayToLiveStudio(
+                    { id: design.id, name: design.name, dataUrl, width: 1920, height: 1080, transparent: false },
+                    { onNavigate: () => router.push("/live?graphics=1") }
+                  );
                   setStatus(`Sent “${design.name}” to Live Studio Preview. Click TAKE TO PGM.`);
                 })
                 .catch(() => setStatus("Could not send artboard to Live Studio."));

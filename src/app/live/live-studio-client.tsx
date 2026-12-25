@@ -559,11 +559,16 @@ export function LiveStudioClient({
     const applyIncomingExactOverlay = (overlay: unknown) => {
       if (!overlay || typeof overlay !== "object") return;
       const cand = overlay as Partial<ExactLiveOverlayPayload>;
-      if (typeof cand.dataUrl !== "string" || !cand.dataUrl.startsWith("data:image/png")) return;
+      const hasPng = typeof cand.dataUrl === "string" && cand.dataUrl.startsWith("data:image/png");
+      const hasHtml = typeof cand.rawHtml === "string" && cand.rawHtml.trim().length > 0;
+      if (!hasPng && !hasHtml) return;
       const full: ExactLiveOverlayPayload = {
         id: typeof cand.id === "string" ? cand.id : "exact-overlay",
         name: typeof cand.name === "string" ? cand.name : "Design Overlay",
-        dataUrl: cand.dataUrl,
+        dataUrl: hasPng ? cand.dataUrl : undefined,
+        rawHtml: hasHtml ? cand.rawHtml : undefined,
+        extraCss: typeof cand.extraCss === "string" ? cand.extraCss : undefined,
+        background: typeof cand.background === "string" ? cand.background : undefined,
         width: typeof cand.width === "number" ? cand.width : 1920,
         height: typeof cand.height === "number" ? cand.height : 1080,
         transparent: Boolean(cand.transparent),
@@ -571,8 +576,8 @@ export function LiveStudioClient({
       };
       exactOverlayPreviewRef.current = full;
       setExactOverlayPreview(full);
-      // Preload into image cache for instant zero-flicker TAKE TO PGM
-      if (!exactOverlayImgCacheRef.current.has(full.dataUrl)) {
+      // Preload PNG into image cache for instant zero-flicker TAKE TO PGM
+      if (full.dataUrl && !exactOverlayImgCacheRef.current.has(full.dataUrl)) {
         const pre = new Image();
         pre.src = full.dataUrl;
         exactOverlayImgCacheRef.current.set(full.dataUrl, pre);
@@ -5130,7 +5135,12 @@ export function LiveStudioClient({
               <div><h3 className="text-[12px] font-semibold text-white">Custom Template Deck</h3><p className="mt-0.5 text-[9px] text-[#a1a1aa]">Design Studio handoff · Preview → Program</p></div>
               <span className={`rounded px-2 py-1 text-[9px] font-bold ${(exactOverlayProgram?.active || customGraphicProgram?.active) ? "bg-[rgba(255,255,255,0.07)] text-[#ff453a]" : (exactOverlayPreview || customGraphicPreview) ? "bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"}`}>{(exactOverlayProgram?.active || customGraphicProgram?.active) ? "ON AIR" : (exactOverlayPreview || customGraphicPreview) ? "PREVIEW READY" : "NO TEMPLATE"}</span>
             </div>
-            <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 py-2 text-[10px] text-[#f5f5f7]">{exactOverlayPreview?.name ?? customGraphicPreview?.template.name ?? "Open Design Studio and click Send to Live on any overlay, poster, church, sports or slide design."}</div>
+            <div className="rounded border border-white/[0.13] bg-[rgba(18,18,24,0.58)] px-2.5 py-2 text-[10px] text-[#f5f5f7]">
+              {exactOverlayPreview?.name ?? customGraphicPreview?.template.name ?? "Open Design Studio and click Send to Live on any overlay, poster, church, sports or slide design."}
+              {exactOverlayPreview?.rawHtml && !exactOverlayPreview.dataUrl && (
+                <div className="mt-1 text-[9px] text-[#ffd60a]">HTML overlay loaded (transparent camera layer ready).</div>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" disabled={!exactOverlayPreview && !customGraphicPreview} onClick={() => {
                 if (exactOverlayPreviewRef.current) {

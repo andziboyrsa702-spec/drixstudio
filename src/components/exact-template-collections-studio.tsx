@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlignCenter,
   AlignLeft,
@@ -441,6 +442,7 @@ export function ExactTemplateCollectionsStudio({
   initialCollection?: ExactCollectionKind;
   initialItemId?: string;
 }) {
+  const router = useRouter();
   useEffect(ensureFontsAndStyles, []);
 
   const [collection, setCollection] = useState<ExactCollectionKind>(initialCollection);
@@ -448,6 +450,7 @@ export function ExactTemplateCollectionsStudio({
   const [broadcastCat, setBroadcastCat] = useState<"All" | BroadcastOverlayCategory>("All");
   const [sportsCat, setSportsCat] = useState<"All" | "Football" | "Events & Sports">("All");
   const [backdrop, setBackdrop] = useState<"alpha" | "field" | "dark">("alpha");
+  const [saveFeedback, setSaveFeedback] = useState<"idle" | "saved" | "error">("idle");
   const [showNewPosterModal, setShowNewPosterModal] = useState(false);
   const [newPosterName, setNewPosterName] = useState("New Custom Poster");
   const [newPosterFormat, setNewPosterFormat] = useState("1240x1754");
@@ -602,12 +605,80 @@ export function ExactTemplateCollectionsStudio({
       : `${activeDeck.id}:${safeSlideIdx}`
   }`;
 
+  const saveItemToStorage = useCallback((kind: ExactCollectionKind, id: string, value: unknown): boolean => {
+    try {
+      const itemKey = `drix_exact_v3:${kind}:${id}`;
+      localStorage.setItem(itemKey, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const persistBundle = useCallback((next: SavedEditsBundle) => {
     setSavedBundle(next);
     try {
-      localStorage.setItem(SAVED_EDITS_KEY, JSON.stringify(next));
+      // Write per-item keys so one large poster/deck never wipes or overflows the whole library
+      let ok = true;
+      for (const [id, html] of Object.entries(next.broadcast)) {
+        if (!saveItemToStorage("broadcast", id, html)) ok = false;
+      }
+      for (const [id, val] of Object.entries(next.church)) {
+        if (!saveItemToStorage("church", id, val)) ok = false;
+      }
+      for (const [id, val] of Object.entries(next.sports)) {
+        if (!saveItemToStorage("sports", id, val)) ok = false;
+      }
+      for (const [id, slides] of Object.entries(next.decks)) {
+        if (!saveItemToStorage("presentations", id, slides)) ok = false;
+      }
+      // Best-effort legacy index mirror
+      try {
+        localStorage.setItem(SAVED_EDITS_KEY, JSON.stringify(next));
+      } catch {
+        // per-item keys already persisted safely
+      }
+      return ok;
     } catch {
-      // ignore quota errors
+      return false;
+    }
+  }, [saveItemToStorage]);
+
+  // Hydrate per-item v3 saves cleanly on mount (merges over v2 bundle if present)
+  useEffect(() => {
+    try {
+      const loaded: SavedEditsBundle = { broadcast: {}, church: {}, sports: {}, decks: {} };
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith("drix_exact_v3:")) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        const rest = k.slice("drix_exact_v3:".length);
+        const sep = rest.indexOf(":");
+        if (sep < 0) continue;
+        const kind = rest.slice(0, sep) as ExactCollectionKind;
+        const id = rest.slice(sep + 1);
+        const parsed = JSON.parse(raw);
+        if (kind === "broadcast" && typeof parsed === "string") loaded.broadcast[id] = parsed;
+        else if (kind === "church" && parsed) loaded.church[id] = parsed;
+        else if (kind === "sports" && parsed) loaded.sports[id] = parsed;
+        else if (kind === "presentations" && Array.isArray(parsed)) loaded.decks[id] = parsed;
+      }
+      if (
+        Object.keys(loaded.broadcast).length ||
+        Object.keys(loaded.church).length ||
+        Object.keys(loaded.sports).length ||
+        Object.keys(loaded.decks).length
+      ) {
+        setSavedBundle(prev => ({
+          broadcast: { ...prev.broadcast, ...loaded.broadcast },
+          church: { ...prev.church, ...loaded.church },
+          sports: { ...prev.sports, ...loaded.sports },
+          decks: { ...prev.decks, ...loaded.decks }
+        }));
+      }
+    } catch {
+      // ignore hydration errors
     }
   }, []);
 
@@ -626,26 +697,27 @@ export function ExactTemplateCollectionsStudio({
         };
         if (collection === "broadcast") {
           next.broadcast = { ...prev.broadcast, [activeBroadcast.id]: nextHtml };
+          saveItemToStorage("broadcast", activeBroadcast.id, nextHtml);
         } else if (collection === "church") {
           const cur = prev.church[activeChurch.id] ?? { bg: activeChurch.background, html: activeChurch.innerHtml };
-          next.church = { ...prev.church, [activeChurch.id]: { ...cur, html: nextHtml } };
+          const updated = { ...cur, html: nextHtml };
+          next.church = { ...prev.church, [activeChurch.id]: updated };
+          saveItemToStorage("church", activeChurch.id, updated);
         } else if (collection === "sports") {
           const cur = prev.sports[activeSports.id] ?? { vars: activeSports.vars, html: activeSports.innerHtml };
-          next.sports = { ...prev.sports, [activeSports.id]: { ...cur, html: nextHtml } };
+          const updated = { ...cur, html: nextHtml };
+          next.sports = { ...prev.sports, [activeSports.id]: updated };
+          saveItemToStorage("sports", activeSports.id, updated);
         } else {
           const curSlides = [...(prev.decks[activeDeck.id] ?? activeDeck.slides)];
           curSlides[safeSlideIdx] = { ...curSlides[safeSlideIdx], html: nextHtml };
           next.decks = { ...prev.decks, [activeDeck.id]: curSlides };
-        }
-        try {
-          localStorage.setItem(SAVED_EDITS_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
+          saveItemToStorage("presentations", activeDeck.id, curSlides);
         }
         return next;
       });
     },
-    [activeEditKey, activeHtml, collection, activeBroadcast, activeChurch, activeSports, activeDeck, safeSlideIdx]
+    [activeEditKey, activeHtml, collection, activeBroadcast, activeChurch, activeSports, activeDeck, safeSlideIdx, saveItemToStorage]
   );
 
   // Locate actual editable root inside our mounted canvas (for presentations it's .s!)
@@ -1164,7 +1236,7 @@ export function ExactTemplateCollectionsStudio({
   async function handlePushOverlayToLive() {
     if (sendingLive) return;
     setSendingLive(true);
-    setStatus("Rendering crisp 1920×1080 overlay and sending to Live Studio…");
+    setStatus("Preparing overlay and opening Live Studio…");
     try {
       const name =
         collection === "broadcast"
@@ -1190,39 +1262,48 @@ export function ExactTemplateCollectionsStudio({
           : collection === "sports"
           ? SPORTS_EVENTS_SCOPED_CSS.replaceAll(".drix-se-root ", "")
           : ".s{position:relative;width:1280px;height:720px;overflow:hidden;container-type:inline-size}.s>div{position:absolute;box-sizing:border-box}";
+      const isTransparent = collection === "broadcast" || (collection === "church" && currentChurchBg === "transparent");
+      const bg = isTransparent
+        ? "transparent"
+        : collection === "church"
+        ? currentChurchBg
+        : collection === "sports"
+        ? currentSportsVars.bg
+        : activeDeck.bg;
+
       const dataUrl = await rasterizeExactHtmlToPngDataUrl({
         innerHtml: activeHtml,
         width: artWidth,
         height: artHeight,
-        background: collection === "church" ? currentChurchBg : collection === "sports" ? currentSportsVars.bg : collection === "presentations" ? activeDeck.bg : "transparent",
+        background: bg,
         extraCss,
-        transparent: collection === "broadcast",
+        transparent: isTransparent,
         containerClass: collection === "broadcast" ? "drix-bo-stage" : collection === "church" ? "drix-ch-art" : collection === "sports" ? "d" : "",
         containerStyle:
           collection === "sports"
             ? `--bg:${currentSportsVars.bg};--ink:${currentSportsVars.ink};--ac:${currentSportsVars.ac};--on:${currentSportsVars.on};font-family:Montserrat,sans-serif;color:${currentSportsVars.ink};text-align:center;`
             : ""
       });
-      pushExactOverlayToLiveStudio({
-        id,
-        name,
-        dataUrl,
-        width: 1920,
-        height: 1080,
-        transparent: collection === "broadcast"
-      });
-      setStatus(`Sent “${name}” to Live Studio Preview. Click TAKE TO PGM when ready.`);
+
+      pushExactOverlayToLiveStudio(
+        {
+          id,
+          name,
+          dataUrl: dataUrl ?? undefined,
+          rawHtml: activeHtml,
+          extraCss,
+          background: bg,
+          width: 1920,
+          height: 1080,
+          transparent: isTransparent
+        },
+        {
+          onNavigate: () => router.push("/live?graphics=1")
+        }
+      );
+      setStatus(`Sent “${name}” to Live Studio Preview. Click TAKE TO PGM.`);
     } catch {
-      // Fallback: open transparent solo window for Broadcast Overlays
-      if (collection === "broadcast") {
-        const html = buildBroadcastOverlayStandaloneHtml(activeBroadcast, activeHtml, { solo: true });
-        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        window.open(`${url}#${activeBroadcast.id}`, "drix-broadcast-overlay-solo", "width=1280,height=720");
-        setStatus(`Opened “${activeBroadcast.fullLabel}” in transparent browser-source preview.`);
-      } else {
-        setStatus("Could not send design to Live Studio.");
-      }
+      setStatus("Could not send design to Live Studio.");
     } finally {
       setSendingLive(false);
     }
@@ -1260,7 +1341,7 @@ export function ExactTemplateCollectionsStudio({
   );
 
   const tabs: Array<{ id: ExactCollectionKind; label: string; count: string; icon: typeof Tv }> = [
-    { id: "presentations", label: "Presentations", count: "22×10", icon: Presentation },
+    { id: "presentations", label: "Presentations", count: `${PRESENTATION_DECKS_22.length}×10`, icon: Presentation },
     { id: "broadcast", label: "Broadcast", count: "25", icon: Tv },
     { id: "church", label: "Church", count: "10", icon: Sparkles },
     { id: "sports", label: "Sports & Events", count: "15", icon: Trophy }
@@ -1401,17 +1482,56 @@ export function ExactTemplateCollectionsStudio({
           <button
             type="button"
             onClick={() => {
-              try {
-                localStorage.setItem(SAVED_EDITS_KEY, JSON.stringify(savedBundle));
-                setStatus("Saved edits locally in your browser.");
-              } catch {
-                setStatus("Could not save edits.");
+              // Explicitly flush current live DOM before saving so even mid-edit clicks save cleanly!
+              const outer = artRootRef.current;
+              const liveHtml = outer ? stripEditorAttrs(outer) : activeHtml;
+              let ok = false;
+              let label = "";
+              if (collection === "broadcast") {
+                ok = saveItemToStorage("broadcast", activeBroadcast.id, liveHtml);
+                label = activeBroadcast.fullLabel;
+              } else if (collection === "church") {
+                const payload = { bg: currentChurchBg, html: liveHtml };
+                ok = saveItemToStorage("church", activeChurch.id, payload);
+                label = activeChurch.name;
+              } else if (collection === "sports") {
+                const payload = { vars: currentSportsVars, html: liveHtml };
+                ok = saveItemToStorage("sports", activeSports.id, payload);
+                label = activeSports.name;
+              } else {
+                const slides = [...activeDeckSlides];
+                slides[safeSlideIdx] = { ...slides[safeSlideIdx], html: liveHtml };
+                ok = saveItemToStorage("presentations", activeDeck.id, slides);
+                label = `${activeDeck.name} (${slides.length} slides)`;
+              }
+              if (ok) {
+                commitActiveHtml(liveHtml, false);
+                setSaveFeedback("saved");
+                const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                setStatus(`Saved “${label}” at ${time}. Safe across reloads.`);
+                setTimeout(() => setSaveFeedback("idle"), 2400);
+              } else {
+                // Backup download so work is never lost even if browser storage is full/blocked
+                setSaveFeedback("error");
+                downloadFile(
+                  `${activeEditKey.replace(/[^a-z0-9_-]+/gi, "-")}.drixdesign.json`,
+                  JSON.stringify({ key: activeEditKey, label, html: liveHtml, background: currentChurchBg, vars: currentSportsVars }, null, 2),
+                  "application/json"
+                );
+                setStatus("Browser storage was full/blocked — downloaded a .drixdesign.json backup instead.");
+                setTimeout(() => setSaveFeedback("idle"), 3500);
               }
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-[#f5f5f7] hover:border-white/[0.16] cursor-pointer"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+              saveFeedback === "saved"
+                ? "border-[#30d158]/50 bg-[#30d158]/20 text-[#30d158]"
+                : saveFeedback === "error"
+                ? "border-[#ffd60a]/50 bg-[#ffd60a]/20 text-[#ffd60a]"
+                : "border-white/[0.08] bg-white/[0.03] text-[#f5f5f7] hover:border-white/[0.16]"
+            }`}
           >
-            <Save className="h-3.5 w-3.5" />
-            Save
+            {saveFeedback === "saved" ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
+            {saveFeedback === "saved" ? "Saved" : saveFeedback === "error" ? "Backed up" : "Save"}
           </button>
           <button
             type="button"

@@ -1,7 +1,7 @@
 /**
- * DRIX STUDIO — 22 Distinct 10-Slide Presentation Decks (220 unique slides total)
- * Slide 1 (Cover) and Slide 2 (Layout 2) remain 100% verbatim from the user's pasted designs.
- * Slides 3–10 give EACH presentation its OWN bespoke layout architecture matching its theme.
+ * DRIX STUDIO — 32 Distinct 10-Slide Presentation Decks (320 unique slides total)
+ * Decks 01–22 preserve Slide 1 (Cover) and Slide 2 (Layout 2) 100% verbatim from the user's designs.
+ * Decks 23–32 add 10 brand-new original 10-slide presentation themes.
  */
 
 export type PresentationDeckSlide = {
@@ -1584,11 +1584,721 @@ export const PRESENTATION_DECKS_22: PresentationDeck10[] = [
         "html": "<div class=\"s\" style=\"background:#10293f\"><div style=\"left:0%;top:72%;width:100%;height:28%;background:radial-gradient(circle at 50% 100%,transparent 2cqw,#7fb4c855 2.2cqw 2.4cqw,transparent 2.6cqw 4.2cqw,#7fb4c855 4.4cqw 4.6cqw,transparent 4.8cqw);background-size:14cqw 10cqw\"></div><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#7fb4c8\"></div><div style=\"left:0%;top:34%;width:100%;font:6.2cqw/1 'Shippori Mincho';color:#7fb4c8;text-align:center\">Thank you.</div><div style=\"left:0%;top:58%;width:100%;font:1.6cqw/1.5 'Inter';color:#f4efe2;text-align:center\">Zen Waves · Questions &amp; Next Steps</div></div>"
       }
     ]
+  },
+  {
+    "id": "pres-idea-23-desert-terracotta",
+    "code": "23",
+    "name": "Desert Terracotta",
+    "fullLabel": "23. Desert Terracotta",
+    "bg": "#f4e5d3",
+    "accent": "#b84a2c",
+    "fontFamily": "'Lora'",
+    "slides": [
+      {
+        "id": "pres-idea-23-desert-terracotta-s01",
+        "layoutLabel": "Cover",
+        "title": "Desert Terracotta — Cover",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:58%;top:0%;width:42%;height:100%;background:#b84a2c\"></div><div style=\"left:48%;top:22%;width:24%;height:56%;border-radius:16cqw 16cqw 0 0;background:#d99259\"></div><div style=\"left:7%;top:12%;width:42%;font:1.3cqw/1 'DM Sans';font-weight:700;letter-spacing:.26em;color:#b84a2c;text-transform:uppercase\">EARTH COLLECTION · 2027</div><div style=\"left:7%;top:28%;width:42%;font:6.4cqw/1.02 'Lora';font-weight:700;color:#2a1812\">Warm<br>Modern<br>Stories.</div><div style=\"left:7%;top:78%;width:42%;font:1.6cqw/1.4 'DM Sans';color:#704d3e\">Architecture, hospitality &amp; brand decks.</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Desert Terracotta — Overview",
+        "html": "<div class=\"s\" style=\"background:#2a1812\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#d99259\"></div><div style=\"left:7%;top:12%;width:40%;font:1.25cqw/1 'DM Sans';letter-spacing:.26em;color:#d99259;text-transform:uppercase\">CHAPTER 01</div><div style=\"left:7%;top:22%;width:38%;font:4.2cqw/1.1 'Lora';color:#f4e5d3\">Grounded in craft &amp; warm light.</div><div style=\"left:52%;top:24%;width:40%;height:16%;border-bottom:1px solid #d9925966\"></div><div style=\"left:52%;top:27%;width:10%;font:3.2cqw/1 'Lora';color:#d99259\">01</div><div style=\"left:64%;top:29%;width:28%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#f4e5d3\">Origin</div><div style=\"left:52%;top:45%;width:40%;height:16%;border-bottom:1px solid #d9925966\"></div><div style=\"left:52%;top:48%;width:10%;font:3.2cqw/1 'Lora';color:#d99259\">02</div><div style=\"left:64%;top:50%;width:28%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#f4e5d3\">Material</div><div style=\"left:52%;top:66%;width:40%;height:16%;border-bottom:1px solid #d9925966\"></div><div style=\"left:52%;top:69%;width:10%;font:3.2cqw/1 'Lora';color:#d99259\">03</div><div style=\"left:64%;top:71%;width:28%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#f4e5d3\">Horizon</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#b84a2c\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Lora';color:#2a1812\">Desert Terracotta · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #b84a2c55\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Lora';color:#b84a2c\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#2a1812\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #b84a2c55\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Lora';color:#b84a2c\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#2a1812\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #b84a2c55\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Lora';color:#b84a2c\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#2a1812\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #b84a2c55\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Lora';color:#b84a2c\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#2a1812\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Lora';color:#2a1812\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #b84a2c;border-radius:10cqw 10cqw 0 0\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Lora';color:#b84a2c\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Lora';color:#2a1812\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'DM Sans';color:#704d3e\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#b84a2c;border-top:.7cqw solid #b84a2c;border-radius:10cqw 10cqw 0 0\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Lora';color:#fff8f1\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Lora';color:#fff8f1\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'DM Sans';color:#fff8f1\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #b84a2c;border-radius:10cqw 10cqw 0 0\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Lora';color:#b84a2c\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Lora';color:#2a1812\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'DM Sans';color:#704d3e\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#b84a2c\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'DM Sans';font-weight:700;letter-spacing:.26em;color:#fff8f1;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Lora';color:#fff8f1\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'DM Sans';color:#fff8f1\">Faster concept-to-publish turnaround powered by Desert Terracotta.</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#b84a2c\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Lora';color:#2a1812\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'DM Sans';color:#704d3e\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Lora';color:#fff8f1\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Lora';color:#2a1812\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#b84a2c\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84a2c;border:.4cqw solid #f4e5d3\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Lora';color:#b84a2c;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#2a1812;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84a2c;border:.4cqw solid #f4e5d3\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Lora';color:#b84a2c;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#2a1812;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84a2c;border:.4cqw solid #f4e5d3\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Lora';color:#b84a2c;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#2a1812;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84a2c;border:.4cqw solid #f4e5d3\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Lora';color:#b84a2c;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#2a1812;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #704d3e\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Lora';color:#704d3e\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'DM Sans';color:#704d3e\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#b84a2c\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Lora';color:#fff8f1\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'DM Sans';color:#fff8f1\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Lora';color:#2a1812;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#b84a2c\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'DM Sans';letter-spacing:.26em;color:#704d3e;text-align:center;text-transform:uppercase\">Desert Terracotta · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-23-desert-terracotta-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#f4e5d3\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#b84a2c\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Lora';color:#2a1812\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'DM Sans';color:#704d3e\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'DM Sans';font-weight:700;color:#fff8f1\">Desert Terracotta · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-24-midnight-emerald",
+    "code": "24",
+    "name": "Midnight Emerald",
+    "fullLabel": "24. Midnight Emerald",
+    "bg": "#071c17",
+    "accent": "#e6c87d",
+    "fontFamily": "'Cardo'",
+    "slides": [
+      {
+        "id": "pres-idea-24-midnight-emerald-s01",
+        "layoutLabel": "Cover",
+        "title": "Midnight Emerald — Cover",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:5%;top:7%;width:90%;height:86%;border:1px solid #e6c87d66\"></div><div style=\"left:6.5%;top:9.5%;width:87%;height:81%;border:1px solid #e6c87d2e\"></div><div style=\"left:0%;top:24%;width:100%;font:1.25cqw/1 'Inter';letter-spacing:.34em;color:#e6c87d;text-align:center;text-transform:uppercase\">PRIVATE BRIEFING</div><div style=\"left:12%;top:34%;width:76%;font:7.4cqw/1.02 'Cardo';color:#f2ece0;text-align:center\">Enduring<br>Value.</div><div style=\"left:43%;top:69%;width:14%;height:.3%;background:#e6c87d\"></div><div style=\"left:0%;top:75%;width:100%;font:1.35cqw/1 'Inter';letter-spacing:.22em;color:#9bb8ad;text-align:center\">2027 ANNUAL OUTLOOK</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Midnight Emerald — Overview",
+        "html": "<div class=\"s\" style=\"background:#0b2620\"><div style=\"left:8%;top:12%;width:84%;font:1.2cqw/1 'Inter';letter-spacing:.28em;color:#e6c87d;text-transform:uppercase\">EXECUTIVE SUMMARY · 02</div><div style=\"left:8%;top:18%;width:84%;height:.18%;background:#e6c87d55\"></div><div style=\"left:8%;top:28%;width:40%;font:3.8cqw/1.15 'Cardo';color:#f2ece0\">Measured growth built on disciplined capital.</div><div style=\"left:54%;top:30%;width:38%;font:1.6cqw/1.75 'Inter';color:#c5dbd2\">Strategic reserves, recurring partnerships and resilient operating margins anchor our five-year horizon.</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#e6c87d\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Cardo';color:#f2ece0\">Midnight Emerald · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #e6c87d55\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Cardo';color:#e6c87d\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#f2ece0\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #e6c87d55\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Cardo';color:#e6c87d\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#f2ece0\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #e6c87d55\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Cardo';color:#e6c87d\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#f2ece0\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #e6c87d55\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Cardo';color:#e6c87d\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#f2ece0\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Cardo';color:#f2ece0\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #e6c87d;border-radius:0.5cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Cardo';color:#e6c87d\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Cardo';color:#f2ece0\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#9bb8ad\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#e6c87d;border-top:.7cqw solid #e6c87d;border-radius:0.5cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Cardo';color:#071c17\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Cardo';color:#071c17\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#071c17\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #e6c87d;border-radius:0.5cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Cardo';color:#e6c87d\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Cardo';color:#f2ece0\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#9bb8ad\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#e6c87d\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Inter';font-weight:700;letter-spacing:.26em;color:#071c17;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Cardo';color:#071c17\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Inter';color:#071c17\">Faster concept-to-publish turnaround powered by Midnight Emerald.</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#e6c87d\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Cardo';color:#f2ece0\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Inter';color:#9bb8ad\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Cardo';color:#071c17\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Cardo';color:#f2ece0\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#e6c87d\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e6c87d;border:.4cqw solid #071c17\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Cardo';color:#e6c87d;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#f2ece0;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e6c87d;border:.4cqw solid #071c17\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Cardo';color:#e6c87d;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#f2ece0;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e6c87d;border:.4cqw solid #071c17\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Cardo';color:#e6c87d;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#f2ece0;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e6c87d;border:.4cqw solid #071c17\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Cardo';color:#e6c87d;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#f2ece0;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #9bb8ad\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Cardo';color:#9bb8ad\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#9bb8ad\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#e6c87d\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Cardo';color:#071c17\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#071c17\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Cardo';color:#f2ece0;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#e6c87d\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Inter';letter-spacing:.26em;color:#9bb8ad;text-align:center;text-transform:uppercase\">Midnight Emerald · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-24-midnight-emerald-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#071c17\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#e6c87d\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Cardo';color:#f2ece0\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Inter';color:#9bb8ad\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Inter';font-weight:700;color:#071c17\">Midnight Emerald · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-25-carbon-racing",
+    "code": "25",
+    "name": "Carbon Racing",
+    "fullLabel": "25. Carbon Racing",
+    "bg": "#0d0e11",
+    "accent": "#e11d2f",
+    "fontFamily": "'Anton'",
+    "slides": [
+      {
+        "id": "pres-idea-25-carbon-racing-s01",
+        "layoutLabel": "Cover",
+        "title": "Carbon Racing — Cover",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:0%;top:0%;width:100%;height:100%;background:repeating-linear-gradient(-45deg,transparent 0 28px,rgba(255,255,255,0.03) 28px 30px)\"></div><div style=\"left:72%;top:0%;width:16%;height:100%;background:#e11d2f;transform:skewX(-12deg)\"></div><div style=\"left:7%;top:14%;width:60%;font:1.4cqw/1 'Space Mono';color:#e11d2f;letter-spacing:.2em\">SECTOR 01 // TELEMETRY</div><div style=\"left:7%;top:26%;width:64%;font:8.6cqw/.92 'Anton';color:#f5f5f5;text-transform:uppercase\">BUILT<br>FOR<br>SPEED.</div><div style=\"left:7%;top:80%;width:58%;font:1.5cqw/1 'Space Mono';color:#9a9ea8\">LAP 01 · FULL THROTTLE LAUNCH DECK</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Carbon Racing — Overview",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:0%;top:0%;width:100%;height:2%;background:#e11d2f\"></div><div style=\"left:7%;top:10%;width:60%;font:3.4cqw/1 'Anton';color:#fff;text-transform:uppercase\">PERFORMANCE BENCHMARKS</div><div style=\"left:7%;top:32%;width:26%;height:44%;border-left:.7cqw solid #e11d2f;background:#16181e\"></div><div style=\"left:10%;top:43%;width:22%;font:4.2cqw/1 'Anton';color:#fff\">0.8s</div><div style=\"left:10%;top:62%;width:22%;font:1.3cqw/1 'Space Mono';color:#e11d2f\">RESPONSE</div><div style=\"left:37%;top:32%;width:26%;height:44%;border-left:.7cqw solid #fff;background:#16181e\"></div><div style=\"left:40%;top:43%;width:22%;font:4.2cqw/1 'Anton';color:#fff\">120 FPS</div><div style=\"left:40%;top:62%;width:22%;font:1.3cqw/1 'Space Mono';color:#e11d2f\">FRAME PACE</div><div style=\"left:67%;top:32%;width:26%;height:44%;border-left:.7cqw solid #e11d2f;background:#16181e\"></div><div style=\"left:70%;top:43%;width:22%;font:4.2cqw/1 'Anton';color:#fff\">99.9%</div><div style=\"left:70%;top:62%;width:22%;font:1.3cqw/1 'Space Mono';color:#e11d2f\">PRECISION</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#e11d2f\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Anton';color:#f5f5f5\">Carbon Racing · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #e11d2f55\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Anton';color:#e11d2f\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#f5f5f5\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #e11d2f55\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Anton';color:#e11d2f\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#f5f5f5\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #e11d2f55\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Anton';color:#e11d2f\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#f5f5f5\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #e11d2f55\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Anton';color:#e11d2f\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#f5f5f5\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Anton';color:#f5f5f5\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #e11d2f;border-radius:0.5cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Anton';color:#e11d2f\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Anton';color:#f5f5f5\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Space Mono';color:#9a9ea8\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#e11d2f;border-top:.7cqw solid #e11d2f;border-radius:0.5cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Anton';color:#ffffff\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Anton';color:#ffffff\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Space Mono';color:#ffffff\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #e11d2f;border-radius:0.5cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Anton';color:#e11d2f\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Anton';color:#f5f5f5\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Space Mono';color:#9a9ea8\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#e11d2f\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Space Mono';font-weight:700;letter-spacing:.26em;color:#ffffff;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Anton';color:#ffffff\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Space Mono';color:#ffffff\">Faster concept-to-publish turnaround powered by Carbon Racing.</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#e11d2f\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Anton';color:#f5f5f5\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Space Mono';color:#9a9ea8\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Anton';color:#ffffff\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Anton';color:#f5f5f5\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#e11d2f\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e11d2f;border:.4cqw solid #0d0e11\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Anton';color:#e11d2f;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#f5f5f5;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e11d2f;border:.4cqw solid #0d0e11\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Anton';color:#e11d2f;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#f5f5f5;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e11d2f;border:.4cqw solid #0d0e11\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Anton';color:#e11d2f;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#f5f5f5;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#e11d2f;border:.4cqw solid #0d0e11\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Anton';color:#e11d2f;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#f5f5f5;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #9a9ea8\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Anton';color:#9a9ea8\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Space Mono';color:#9a9ea8\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#e11d2f\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Anton';color:#ffffff\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Space Mono';color:#ffffff\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Anton';color:#f5f5f5;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#e11d2f\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Space Mono';letter-spacing:.26em;color:#9a9ea8;text-align:center;text-transform:uppercase\">Carbon Racing · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-25-carbon-racing-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#0d0e11\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#e11d2f\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Anton';color:#f5f5f5\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Space Mono';color:#9a9ea8\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Space Mono';font-weight:700;color:#ffffff\">Carbon Racing · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-26-lavender-lab",
+    "code": "26",
+    "name": "Soft Lavender Lab",
+    "fullLabel": "26. Soft Lavender Lab",
+    "bg": "#f0edfa",
+    "accent": "#7c3aed",
+    "fontFamily": "'Outfit'",
+    "slides": [
+      {
+        "id": "pres-idea-26-lavender-lab-s01",
+        "layoutLabel": "Cover",
+        "title": "Soft Lavender Lab — Cover",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:56%;top:14%;width:36%;height:64%;border-radius:4cqw;background:linear-gradient(155deg,#7c3aed,#c084fc)\"></div><div style=\"left:62%;top:28%;width:24%;height:36%;border-radius:50%;background:rgba(255,255,255,0.22)\"></div><div style=\"left:7%;top:14%;width:44%;font:1.25cqw/1 'Inter';font-weight:700;letter-spacing:.22em;color:#7c3aed;text-transform:uppercase\">RESEARCH REPORT</div><div style=\"left:7%;top:27%;width:46%;font:5.8cqw/1.02 'Outfit';font-weight:700;color:#2e165c\">Ideas<br>shaped by<br>evidence.</div><div style=\"left:7%;top:74%;width:44%;font:1.55cqw/1.5 'Inter';color:#685591\">Product science, UX studies &amp; quarterly findings.</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Soft Lavender Lab — Overview",
+        "html": "<div class=\"s\" style=\"background:#ffffff\"><div style=\"left:7%;top:10%;width:60%;font:3.2cqw/1 'Outfit';font-weight:700;color:#2e165c\">Study Highlights</div><div style=\"left:7%;top:28%;width:26%;height:50%;border-radius:2.4cqw;background:#f0edfa\"></div><div style=\"left:10%;top:46%;width:20%;font:2.4cqw/1 'Outfit';font-weight:700;color:#2e165c;text-align:center\">Hypothesis</div><div style=\"left:37%;top:28%;width:26%;height:50%;border-radius:2.4cqw;background:#e4dcff\"></div><div style=\"left:40%;top:46%;width:20%;font:2.4cqw/1 'Outfit';font-weight:700;color:#2e165c;text-align:center\">Experiment</div><div style=\"left:67%;top:28%;width:26%;height:50%;border-radius:2.4cqw;background:#7c3aed\"></div><div style=\"left:70%;top:46%;width:20%;font:2.4cqw/1 'Outfit';font-weight:700;color:#fff;text-align:center\">Validation</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#7c3aed\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Outfit';color:#2e165c\">Soft Lavender Lab · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #7c3aed55\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Outfit';color:#7c3aed\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#2e165c\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #7c3aed55\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Outfit';color:#7c3aed\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#2e165c\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #7c3aed55\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Outfit';color:#7c3aed\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#2e165c\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #7c3aed55\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Outfit';color:#7c3aed\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#2e165c\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Outfit';color:#2e165c\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #7c3aed;border-radius:2.4cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Outfit';color:#7c3aed\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Outfit';color:#2e165c\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#685591\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#7c3aed;border-top:.7cqw solid #7c3aed;border-radius:2.4cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Outfit';color:#ffffff\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Outfit';color:#ffffff\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#ffffff\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #7c3aed;border-radius:2.4cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Outfit';color:#7c3aed\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Outfit';color:#2e165c\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#685591\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#7c3aed\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Inter';font-weight:700;letter-spacing:.26em;color:#ffffff;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Outfit';color:#ffffff\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Inter';color:#ffffff\">Faster concept-to-publish turnaround powered by Soft Lavender Lab.</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#7c3aed\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Outfit';color:#2e165c\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Inter';color:#685591\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Outfit';color:#ffffff\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Outfit';color:#2e165c\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#7c3aed\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#7c3aed;border:.4cqw solid #f0edfa\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Outfit';color:#7c3aed;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#2e165c;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#7c3aed;border:.4cqw solid #f0edfa\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Outfit';color:#7c3aed;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#2e165c;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#7c3aed;border:.4cqw solid #f0edfa\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Outfit';color:#7c3aed;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#2e165c;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#7c3aed;border:.4cqw solid #f0edfa\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Outfit';color:#7c3aed;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#2e165c;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #685591\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Outfit';color:#685591\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#685591\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#7c3aed\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Outfit';color:#ffffff\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#ffffff\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Outfit';color:#2e165c;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#7c3aed\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Inter';letter-spacing:.26em;color:#685591;text-align:center;text-transform:uppercase\">Soft Lavender Lab · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-26-lavender-lab-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#f0edfa\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#7c3aed\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Outfit';color:#2e165c\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Inter';color:#685591\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Inter';font-weight:700;color:#ffffff\">Soft Lavender Lab · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-27-nordic-timber",
+    "code": "27",
+    "name": "Nordic Timber",
+    "fullLabel": "27. Nordic Timber",
+    "bg": "#f4f1ea",
+    "accent": "#b87a42",
+    "fontFamily": "'Shippori Mincho'",
+    "slides": [
+      {
+        "id": "pres-idea-27-nordic-timber-s01",
+        "layoutLabel": "Cover",
+        "title": "Nordic Timber — Cover",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:0%;top:64%;width:100%;height:36%;background:#24362d\"></div><div style=\"left:72%;top:12%;width:20%;height:52%;background:#b87a42\"></div><div style=\"left:8%;top:18%;width:58%;font:1.2cqw/1 'DM Sans';font-weight:700;letter-spacing:.26em;color:#b87a42;text-transform:uppercase\">NORDIC STUDIO</div><div style=\"left:8%;top:28%;width:58%;font:5.2cqw/1.08 'Shippori Mincho';color:#24362d\">Simple lines.<br>Honest materials.</div><div style=\"left:8%;top:76%;width:60%;font:1.8cqw/1.4 'DM Sans';color:#f4f1ea\">Annual Design &amp; Architecture Review · 2027</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Nordic Timber — Overview",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:8%;top:16%;width:2.5%;height:68%;background:#b87a42\"></div><div style=\"left:15%;top:18%;width:72%;font:4cqw/1.15 'Shippori Mincho';color:#24362d\">Crafted for calm daily living.</div><div style=\"left:15%;top:44%;width:70%;font:1.65cqw/1.75 'DM Sans';color:#4b5a52\">Natural oak tones paired with deep pine create clarity without cold sterility. Built for architecture, sustainability and lifestyle brands.</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#b87a42\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Shippori Mincho';color:#24362d\">Nordic Timber · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #b87a4255\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Shippori Mincho';color:#b87a42\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#24362d\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #b87a4255\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Shippori Mincho';color:#b87a42\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#24362d\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #b87a4255\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Shippori Mincho';color:#b87a42\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#24362d\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #b87a4255\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Shippori Mincho';color:#b87a42\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'DM Sans';font-weight:600;color:#24362d\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Shippori Mincho';color:#24362d\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #b87a42;border-radius:0.5cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Shippori Mincho';color:#b87a42\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Shippori Mincho';color:#24362d\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'DM Sans';color:#5e6e65\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#b87a42;border-top:.7cqw solid #b87a42;border-radius:0.5cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Shippori Mincho';color:#f4f1ea\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Shippori Mincho';color:#f4f1ea\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'DM Sans';color:#f4f1ea\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #b87a42;border-radius:0.5cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Shippori Mincho';color:#b87a42\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Shippori Mincho';color:#24362d\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'DM Sans';color:#5e6e65\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#b87a42\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'DM Sans';font-weight:700;letter-spacing:.26em;color:#f4f1ea;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Shippori Mincho';color:#f4f1ea\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'DM Sans';color:#f4f1ea\">Faster concept-to-publish turnaround powered by Nordic Timber.</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#b87a42\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Shippori Mincho';color:#24362d\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'DM Sans';color:#5e6e65\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Shippori Mincho';color:#f4f1ea\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Shippori Mincho';color:#24362d\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#b87a42\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b87a42;border:.4cqw solid #f4f1ea\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Shippori Mincho';color:#b87a42;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#24362d;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b87a42;border:.4cqw solid #f4f1ea\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Shippori Mincho';color:#b87a42;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#24362d;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b87a42;border:.4cqw solid #f4f1ea\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Shippori Mincho';color:#b87a42;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#24362d;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b87a42;border:.4cqw solid #f4f1ea\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Shippori Mincho';color:#b87a42;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'DM Sans';font-weight:700;color:#24362d;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #5e6e65\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Shippori Mincho';color:#5e6e65\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'DM Sans';color:#5e6e65\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#b87a42\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Shippori Mincho';color:#f4f1ea\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'DM Sans';color:#f4f1ea\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Shippori Mincho';color:#24362d;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#b87a42\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'DM Sans';letter-spacing:.26em;color:#5e6e65;text-align:center;text-transform:uppercase\">Nordic Timber · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-27-nordic-timber-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#f4f1ea\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#b87a42\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Shippori Mincho';color:#24362d\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'DM Sans';color:#5e6e65\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'DM Sans';font-weight:700;color:#f4f1ea\">Nordic Timber · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-28-solar-keynote",
+    "code": "28",
+    "name": "Solar Keynote",
+    "fullLabel": "28. Solar Keynote",
+    "bg": "#08080a",
+    "accent": "#ffbf00",
+    "fontFamily": "'Archivo Black'",
+    "slides": [
+      {
+        "id": "pres-idea-28-solar-keynote-s01",
+        "layoutLabel": "Cover",
+        "title": "Solar Keynote — Cover",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:58%;top:10%;width:36%;height:64%;border-radius:50%;background:radial-gradient(circle,#ffbf00,#ff8800 55%,transparent 72%)\"></div><div style=\"left:7%;top:14%;width:50%;font:1.3cqw/1 'Inter';font-weight:700;letter-spacing:.26em;color:#ffbf00;text-transform:uppercase\">KEYNOTE 2027</div><div style=\"left:7%;top:28%;width:62%;font:7.4cqw/.96 'Archivo Black';color:#fff\">One Big<br>Launch.</div><div style=\"left:7%;top:76%;width:52%;font:1.7cqw/1.4 'Inter';color:#a1a1aa\">Built for high-impact stage screens &amp; live streams.</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Solar Keynote — Overview",
+        "html": "<div class=\"s\" style=\"background:#ffbf00\"><div style=\"left:7%;top:14%;width:86%;font:1.3cqw/1 'Inter';font-weight:800;letter-spacing:.26em;color:#08080a;text-transform:uppercase\">KEYNOTE MOMENT · 02</div><div style=\"left:7%;top:28%;width:84%;font:8cqw/.95 'Archivo Black';color:#08080a\">10× faster<br>from start<br>to stage.</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#ffbf00\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Archivo Black';color:#ffffff\">Solar Keynote · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #ffbf0055\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Archivo Black';color:#ffbf00\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#ffffff\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #ffbf0055\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Archivo Black';color:#ffbf00\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#ffffff\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #ffbf0055\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Archivo Black';color:#ffbf00\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#ffffff\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #ffbf0055\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Archivo Black';color:#ffbf00\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#ffffff\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Archivo Black';color:#ffffff\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #ffbf00;border-radius:0.5cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Archivo Black';color:#ffbf00\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Archivo Black';color:#ffffff\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#a1a1aa\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#ffbf00;border-top:.7cqw solid #ffbf00;border-radius:0.5cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Archivo Black';color:#08080a\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Archivo Black';color:#08080a\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#08080a\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #ffbf00;border-radius:0.5cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Archivo Black';color:#ffbf00\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Archivo Black';color:#ffffff\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#a1a1aa\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#ffbf00\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Inter';font-weight:700;letter-spacing:.26em;color:#08080a;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Archivo Black';color:#08080a\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Inter';color:#08080a\">Faster concept-to-publish turnaround powered by Solar Keynote.</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#ffbf00\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Archivo Black';color:#ffffff\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Inter';color:#a1a1aa\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Archivo Black';color:#08080a\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Archivo Black';color:#ffffff\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#ffbf00\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ffbf00;border:.4cqw solid #08080a\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Archivo Black';color:#ffbf00;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#ffffff;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ffbf00;border:.4cqw solid #08080a\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Archivo Black';color:#ffbf00;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#ffffff;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ffbf00;border:.4cqw solid #08080a\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Archivo Black';color:#ffbf00;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#ffffff;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ffbf00;border:.4cqw solid #08080a\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Archivo Black';color:#ffbf00;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#ffffff;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #a1a1aa\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Archivo Black';color:#a1a1aa\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#a1a1aa\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#ffbf00\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Archivo Black';color:#08080a\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#08080a\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Archivo Black';color:#ffffff;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#ffbf00\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Inter';letter-spacing:.26em;color:#a1a1aa;text-align:center;text-transform:uppercase\">Solar Keynote · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-28-solar-keynote-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#08080a\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#ffbf00\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Archivo Black';color:#ffffff\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Inter';color:#a1a1aa\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Inter';font-weight:700;color:#08080a\">Solar Keynote · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-29-ocean-monograph",
+    "code": "29",
+    "name": "Ocean Monograph",
+    "fullLabel": "29. Ocean Monograph",
+    "bg": "#062038",
+    "accent": "#6de0d2",
+    "fontFamily": "'Italiana'",
+    "slides": [
+      {
+        "id": "pres-idea-29-ocean-monograph-s01",
+        "layoutLabel": "Cover",
+        "title": "Ocean Monograph — Cover",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:0%;top:62%;width:100%;height:38%;background:radial-gradient(ellipse at 50% 0%,#165070,#062038 72%)\"></div><div style=\"left:0%;top:61.6%;width:100%;height:.45%;background:#6de0d2\"></div><div style=\"left:0%;top:22%;width:100%;font:1.3cqw/1 'Outfit';letter-spacing:.34em;color:#6de0d2;text-align:center;text-transform:uppercase\">COASTAL SERIES</div><div style=\"left:0%;top:32%;width:100%;font:8.6cqw/1 'Italiana';color:#eef7f8;text-align:center\">Blue Horizon</div><div style=\"left:0%;top:76%;width:100%;font:1.5cqw/1 'Outfit';color:#8eb9c9;text-align:center\">Strategy &amp; Sustainability Report</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Ocean Monograph — Overview",
+        "html": "<div class=\"s\" style=\"background:#0a2b49\"><div style=\"left:8%;top:14%;width:84%;font:4.2cqw/1.1 'Italiana';color:#6de0d2\">Three currents shaping tomorrow</div><div style=\"left:8%;top:42%;width:25%;height:38%;border-top:2px solid #6de0d2\"></div><div style=\"left:8%;top:48%;width:25%;font:1.25cqw/1 'Outfit';letter-spacing:.2em;color:#8eb9c9\">Tide 01</div><div style=\"left:8%;top:58%;width:25%;font:2.6cqw/1.1 'Italiana';color:#eef7f8\">Clean Energy</div><div style=\"left:37%;top:42%;width:25%;height:38%;border-top:2px solid #6de0d2\"></div><div style=\"left:37%;top:48%;width:25%;font:1.25cqw/1 'Outfit';letter-spacing:.2em;color:#8eb9c9\">Tide 02</div><div style=\"left:37%;top:58%;width:25%;font:2.6cqw/1.1 'Italiana';color:#eef7f8\">Global Logistics</div><div style=\"left:66%;top:42%;width:25%;height:38%;border-top:2px solid #6de0d2\"></div><div style=\"left:66%;top:48%;width:25%;font:1.25cqw/1 'Outfit';letter-spacing:.2em;color:#8eb9c9\">Tide 03</div><div style=\"left:66%;top:58%;width:25%;font:2.6cqw/1.1 'Italiana';color:#eef7f8\">Resilient Coasts</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#6de0d2\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Italiana';color:#eef7f8\">Ocean Monograph · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #6de0d255\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Italiana';color:#6de0d2\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Outfit';font-weight:600;color:#eef7f8\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #6de0d255\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Italiana';color:#6de0d2\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Outfit';font-weight:600;color:#eef7f8\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #6de0d255\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Italiana';color:#6de0d2\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Outfit';font-weight:600;color:#eef7f8\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #6de0d255\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Italiana';color:#6de0d2\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Outfit';font-weight:600;color:#eef7f8\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Italiana';color:#eef7f8\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #6de0d2;border-radius:0.5cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Italiana';color:#6de0d2\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Italiana';color:#eef7f8\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Outfit';color:#8eb9c9\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#6de0d2;border-top:.7cqw solid #6de0d2;border-radius:0.5cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Italiana';color:#062038\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Italiana';color:#062038\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Outfit';color:#062038\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #6de0d2;border-radius:0.5cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Italiana';color:#6de0d2\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Italiana';color:#eef7f8\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Outfit';color:#8eb9c9\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#6de0d2\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Outfit';font-weight:700;letter-spacing:.26em;color:#062038;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Italiana';color:#062038\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Outfit';color:#062038\">Faster concept-to-publish turnaround powered by Ocean Monograph.</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#6de0d2\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Italiana';color:#eef7f8\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Outfit';color:#8eb9c9\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Italiana';color:#062038\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Italiana';color:#eef7f8\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#6de0d2\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#6de0d2;border:.4cqw solid #062038\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Italiana';color:#6de0d2;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Outfit';font-weight:700;color:#eef7f8;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#6de0d2;border:.4cqw solid #062038\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Italiana';color:#6de0d2;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Outfit';font-weight:700;color:#eef7f8;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#6de0d2;border:.4cqw solid #062038\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Italiana';color:#6de0d2;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Outfit';font-weight:700;color:#eef7f8;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#6de0d2;border:.4cqw solid #062038\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Italiana';color:#6de0d2;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Outfit';font-weight:700;color:#eef7f8;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #8eb9c9\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Italiana';color:#8eb9c9\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Outfit';color:#8eb9c9\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#6de0d2\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Italiana';color:#062038\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Outfit';color:#062038\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Italiana';color:#eef7f8;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#6de0d2\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Outfit';letter-spacing:.26em;color:#8eb9c9;text-align:center;text-transform:uppercase\">Ocean Monograph · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-29-ocean-monograph-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#062038\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#6de0d2\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Italiana';color:#eef7f8\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Outfit';color:#8eb9c9\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Outfit';font-weight:700;color:#062038\">Ocean Monograph · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-30-concrete-brutal",
+    "code": "30",
+    "name": "Concrete Brutal",
+    "fullLabel": "30. Concrete Brutal",
+    "bg": "#d6d6d2",
+    "accent": "#ff5b00",
+    "fontFamily": "'Fira Sans'",
+    "slides": [
+      {
+        "id": "pres-idea-30-concrete-brutal-s01",
+        "layoutLabel": "Cover",
+        "title": "Concrete Brutal — Cover",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:0%;top:0%;width:100%;height:14%;background:#1b1c1f\"></div><div style=\"left:6%;top:5%;width:50%;font:1.4cqw/1 'Space Mono';color:#ff5b00\">BLOCK // 30 — INDUSTRIAL</div><div style=\"left:62%;top:26%;width:32%;height:58%;background:#ff5b00\"></div><div style=\"left:6%;top:28%;width:52%;font:6.6cqw/.96 'Fira Sans';font-weight:900;color:#1b1c1f\">RAW<br>SYSTEMS<br>REPORT.</div><div style=\"left:6%;top:78%;width:50%;font:1.4cqw/1 'Space Mono';color:#1b1c1f\">REV 04 · ISSUED 2027</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Concrete Brutal — Overview",
+        "html": "<div class=\"s\" style=\"background:#1b1c1f\"><div style=\"left:6%;top:10%;width:80%;font:3.4cqw/1 'Fira Sans';font-weight:900;color:#d6d6d2\">SPECIFICATION OVERVIEW</div><div style=\"left:6%;top:24%;width:88%;height:1%;background:#ff5b00\"></div><div style=\"left:6%;top:34%;width:88%;height:14%;background:#26282e;border-left:.9cqw solid #ff5b00\"></div><div style=\"left:9%;top:38%;width:22%;font:1.6cqw/1 'Space Mono';color:#ff5b00\">PHASE A</div><div style=\"left:34%;top:37.5%;width:54%;font:2.4cqw/1 'Fira Sans';font-weight:900;color:#fff\">SITE SURVEY</div><div style=\"left:6%;top:53%;width:88%;height:14%;background:#26282e;border-left:.9cqw solid #ff5b00\"></div><div style=\"left:9%;top:57%;width:22%;font:1.6cqw/1 'Space Mono';color:#ff5b00\">PHASE B</div><div style=\"left:34%;top:56.5%;width:54%;font:2.4cqw/1 'Fira Sans';font-weight:900;color:#fff\">CORE BUILD</div><div style=\"left:6%;top:72%;width:88%;height:14%;background:#26282e;border-left:.9cqw solid #ff5b00\"></div><div style=\"left:9%;top:76%;width:22%;font:1.6cqw/1 'Space Mono';color:#ff5b00\">PHASE C</div><div style=\"left:34%;top:75.5%;width:54%;font:2.4cqw/1 'Fira Sans';font-weight:900;color:#fff\">COMMISSION</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#ff5b00\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Fira Sans';color:#1b1c1f\">Concrete Brutal · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #ff5b0055\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Fira Sans';color:#ff5b00\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#1b1c1f\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #ff5b0055\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Fira Sans';color:#ff5b00\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#1b1c1f\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #ff5b0055\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Fira Sans';color:#ff5b00\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#1b1c1f\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #ff5b0055\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Fira Sans';color:#ff5b00\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Space Mono';font-weight:600;color:#1b1c1f\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Fira Sans';color:#1b1c1f\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #ff5b00;border-radius:0.5cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Fira Sans';color:#ff5b00\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Fira Sans';color:#1b1c1f\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Space Mono';color:#4e5057\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#ff5b00;border-top:.7cqw solid #ff5b00;border-radius:0.5cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Fira Sans';color:#ffffff\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Fira Sans';color:#ffffff\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Space Mono';color:#ffffff\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #ff5b00;border-radius:0.5cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Fira Sans';color:#ff5b00\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Fira Sans';color:#1b1c1f\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Space Mono';color:#4e5057\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#ff5b00\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Space Mono';font-weight:700;letter-spacing:.26em;color:#ffffff;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Fira Sans';color:#ffffff\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Space Mono';color:#ffffff\">Faster concept-to-publish turnaround powered by Concrete Brutal.</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#ff5b00\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Fira Sans';color:#1b1c1f\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Space Mono';color:#4e5057\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Fira Sans';color:#ffffff\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Fira Sans';color:#1b1c1f\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#ff5b00\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ff5b00;border:.4cqw solid #d6d6d2\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Fira Sans';color:#ff5b00;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#1b1c1f;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ff5b00;border:.4cqw solid #d6d6d2\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Fira Sans';color:#ff5b00;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#1b1c1f;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ff5b00;border:.4cqw solid #d6d6d2\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Fira Sans';color:#ff5b00;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#1b1c1f;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#ff5b00;border:.4cqw solid #d6d6d2\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Fira Sans';color:#ff5b00;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Space Mono';font-weight:700;color:#1b1c1f;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #4e5057\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Fira Sans';color:#4e5057\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Space Mono';color:#4e5057\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#ff5b00\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Fira Sans';color:#ffffff\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Space Mono';color:#ffffff\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Fira Sans';color:#1b1c1f;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#ff5b00\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Space Mono';letter-spacing:.26em;color:#4e5057;text-align:center;text-transform:uppercase\">Concrete Brutal · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-30-concrete-brutal-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#d6d6d2\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#ff5b00\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Fira Sans';color:#1b1c1f\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Space Mono';color:#4e5057\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Space Mono';font-weight:700;color:#ffffff\">Concrete Brutal · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-31-rose-editorial",
+    "code": "31",
+    "name": "Rose Editorial",
+    "fullLabel": "31. Rose Editorial",
+    "bg": "#faf1f2",
+    "accent": "#b84463",
+    "fontFamily": "'Bodoni Moda'",
+    "slides": [
+      {
+        "id": "pres-idea-31-rose-editorial-s01",
+        "layoutLabel": "Cover",
+        "title": "Rose Editorial — Cover",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:52%;top:8%;width:40%;height:84%;background:#5c1328\"></div><div style=\"left:44%;top:20%;width:30%;height:60%;background:#d9a4a8\"></div><div style=\"left:7%;top:16%;width:36%;font:1.2cqw/1 'Lora';letter-spacing:.26em;color:#b84463;text-transform:uppercase\">MAISON EDITION</div><div style=\"left:7%;top:30%;width:38%;font:5.4cqw/1.05 'Bodoni Moda';color:#5c1328\">Graceful<br>Impact.</div><div style=\"left:7%;top:74%;width:35%;font:1.5cqw/1.5 'Lora';font-style:italic;color:#8f5164\">Beauty, fashion &amp; brand lookbooks.</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Rose Editorial — Overview",
+        "html": "<div class=\"s\" style=\"background:#5c1328\"><div style=\"left:0%;top:18%;width:100%;font:1.25cqw/1 'Lora';letter-spacing:.3em;color:#d9a4a8;text-align:center;text-transform:uppercase\">SIGNATURE STATEMENT</div><div style=\"left:14%;top:32%;width:72%;font:4.2cqw/1.2 'Bodoni Moda';font-style:italic;color:#faf1f2;text-align:center\">“Refinement speaks softly and lingers longest.”</div><div style=\"left:44%;top:70%;width:12%;height:.25%;background:#d9a4a8\"></div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#b84463\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Bodoni Moda';color:#5c1328\">Rose Editorial · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #b8446355\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Bodoni Moda';color:#b84463\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Lora';font-weight:600;color:#5c1328\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #b8446355\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Bodoni Moda';color:#b84463\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Lora';font-weight:600;color:#5c1328\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #b8446355\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Bodoni Moda';color:#b84463\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Lora';font-weight:600;color:#5c1328\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #b8446355\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Bodoni Moda';color:#b84463\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Lora';font-weight:600;color:#5c1328\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Bodoni Moda';color:#5c1328\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #b84463;border-radius:0.5cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Bodoni Moda';color:#b84463\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Bodoni Moda';color:#5c1328\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Lora';color:#8f5164\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#b84463;border-top:.7cqw solid #b84463;border-radius:0.5cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Bodoni Moda';color:#fff8f9\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Bodoni Moda';color:#fff8f9\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Lora';color:#fff8f9\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #b84463;border-radius:0.5cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Bodoni Moda';color:#b84463\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Bodoni Moda';color:#5c1328\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Lora';color:#8f5164\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#b84463\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Lora';font-weight:700;letter-spacing:.26em;color:#fff8f9;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Bodoni Moda';color:#fff8f9\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Lora';color:#fff8f9\">Faster concept-to-publish turnaround powered by Rose Editorial.</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#b84463\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Bodoni Moda';color:#5c1328\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Lora';color:#8f5164\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Bodoni Moda';color:#fff8f9\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Bodoni Moda';color:#5c1328\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#b84463\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84463;border:.4cqw solid #faf1f2\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Bodoni Moda';color:#b84463;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Lora';font-weight:700;color:#5c1328;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84463;border:.4cqw solid #faf1f2\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Bodoni Moda';color:#b84463;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Lora';font-weight:700;color:#5c1328;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84463;border:.4cqw solid #faf1f2\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Bodoni Moda';color:#b84463;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Lora';font-weight:700;color:#5c1328;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#b84463;border:.4cqw solid #faf1f2\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Bodoni Moda';color:#b84463;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Lora';font-weight:700;color:#5c1328;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #8f5164\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Bodoni Moda';color:#8f5164\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Lora';color:#8f5164\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#b84463\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Bodoni Moda';color:#fff8f9\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Lora';color:#fff8f9\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Bodoni Moda';color:#5c1328;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#b84463\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Lora';letter-spacing:.26em;color:#8f5164;text-align:center;text-transform:uppercase\">Rose Editorial · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-31-rose-editorial-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#faf1f2\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#b84463\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Bodoni Moda';color:#5c1328\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Lora';color:#8f5164\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Lora';font-weight:700;color:#fff8f9\">Rose Editorial · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
+  },
+  {
+    "id": "pres-idea-32-electric-citrus",
+    "code": "32",
+    "name": "Electric Citrus",
+    "fullLabel": "32. Electric Citrus",
+    "bg": "#d9f94e",
+    "accent": "#0d0d10",
+    "fontFamily": "'Syne'",
+    "slides": [
+      {
+        "id": "pres-idea-32-electric-citrus-s01",
+        "layoutLabel": "Cover",
+        "title": "Electric Citrus — Cover",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:60%;top:16%;width:32%;height:56%;border-radius:50%;background:#0d0d10\"></div><div style=\"left:60%;top:35%;width:32%;font:5.8cqw/1 'Syne';font-weight:800;color:#d9f94e;text-align:center\">2027</div><div style=\"left:7%;top:14%;width:50%;font:1.3cqw/1 'Inter';font-weight:800;letter-spacing:.22em;color:#0d0d10;text-transform:uppercase\">NEXT WAVE DECK</div><div style=\"left:7%;top:28%;width:52%;font:6.4cqw/.98 'Syne';font-weight:800;color:#0d0d10\">Fresh.<br>Fast.<br>Fearless.</div><div style=\"left:7%;top:78%;width:50%;font:1.6cqw/1.4 'Inter';font-weight:600;color:#0d0d10\">Built for creator brands &amp; bold startups.</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s02",
+        "layoutLabel": "Layout 2",
+        "title": "Electric Citrus — Overview",
+        "html": "<div class=\"s\" style=\"background:#0d0d10\"><div style=\"left:7%;top:10%;width:80%;font:4cqw/1 'Syne';font-weight:800;color:#d9f94e\">Three sparks.</div><div style=\"left:7%;top:34%;width:26%;height:46%;border-radius:2cqw;background:#d9f94e\"></div><div style=\"left:9%;top:45%;width:22%;font:4.2cqw/1 'Syne';font-weight:800;color:#0d0d10\">+240%</div><div style=\"left:9%;top:64%;width:22%;font:1.4cqw/1 'Inter';font-weight:600;color:#0d0d10\">Creator Reach</div><div style=\"left:37%;top:34%;width:26%;height:46%;border-radius:2cqw;background:#1c1c22\"></div><div style=\"left:39%;top:45%;width:22%;font:4.2cqw/1 'Syne';font-weight:800;color:#d9f94e\">14s</div><div style=\"left:39%;top:64%;width:22%;font:1.4cqw/1 'Inter';font-weight:600;color:#fff\">Avg Clip Hook</div><div style=\"left:67%;top:34%;width:26%;height:46%;border-radius:2cqw;background:#1c1c22\"></div><div style=\"left:69%;top:45%;width:22%;font:4.2cqw/1 'Syne';font-weight:800;color:#d9f94e\">100%</div><div style=\"left:69%;top:64%;width:22%;font:1.4cqw/1 'Inter';font-weight:600;color:#fff\">Editable</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s03",
+        "layoutLabel": "Agenda",
+        "title": "Deck Roadmap",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:0%;top:0%;width:100%;height:1.4%;background:#0d0d10\"></div><div style=\"left:7%;top:9%;width:60%;font:3.4cqw/1.08 'Syne';color:#0d0d10\">Electric Citrus · Agenda</div><div style=\"left:7%;top:28%;width:86%;height:12.5%;border-bottom:1.5px solid #0d0d1055\"></div><div style=\"left:7%;top:31%;width:10%;font:3cqw/1 'Syne';color:#0d0d10\">01</div><div style=\"left:20%;top:32.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#0d0d10\">Vision & Context</div><div style=\"left:7%;top:44%;width:86%;height:12.5%;border-bottom:1.5px solid #0d0d1055\"></div><div style=\"left:7%;top:47%;width:10%;font:3cqw/1 'Syne';color:#0d0d10\">02</div><div style=\"left:20%;top:48.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#0d0d10\">Core Opportunities</div><div style=\"left:7%;top:60%;width:86%;height:12.5%;border-bottom:1.5px solid #0d0d1055\"></div><div style=\"left:7%;top:63%;width:10%;font:3cqw/1 'Syne';color:#0d0d10\">03</div><div style=\"left:20%;top:64.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#0d0d10\">Execution Plan</div><div style=\"left:7%;top:76%;width:86%;height:12.5%;border-bottom:1.5px solid #0d0d1055\"></div><div style=\"left:7%;top:79%;width:10%;font:3cqw/1 'Syne';color:#0d0d10\">04</div><div style=\"left:20%;top:80.5%;width:70%;font:2.2cqw/1 'Inter';font-weight:600;color:#0d0d10\">Target Metrics</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s04",
+        "layoutLabel": "Pillars",
+        "title": "Three Priorities",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:7%;top:9%;width:70%;font:3.4cqw/1.08 'Syne';color:#0d0d10\">Three focus pillars</div><div style=\"left:7%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #0d0d10;border-radius:2.4cqw\"></div><div style=\"left:10%;top:39%;width:20%;font:3.6cqw/1 'Syne';color:#0d0d10\">01</div><div style=\"left:10%;top:53%;width:20%;font:2.2cqw/1 'Syne';color:#0d0d10\">Clarity</div><div style=\"left:10%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#3a3f28\">Remove complexity so teams move with focus.</div><div style=\"left:37%;top:30%;width:26%;height:54%;background:#0d0d10;border-top:.7cqw solid #0d0d10;border-radius:2.4cqw\"></div><div style=\"left:40%;top:39%;width:20%;font:3.6cqw/1 'Syne';color:#d9f94e\">02</div><div style=\"left:40%;top:53%;width:20%;font:2.2cqw/1 'Syne';color:#d9f94e\">Craft</div><div style=\"left:40%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#d9f94e\">Elevate every touchpoint to flagship standard.</div><div style=\"left:67%;top:30%;width:26%;height:54%;background:rgba(128,128,128,0.1);border-top:.7cqw solid #0d0d10;border-radius:2.4cqw\"></div><div style=\"left:70%;top:39%;width:20%;font:3.6cqw/1 'Syne';color:#0d0d10\">03</div><div style=\"left:70%;top:53%;width:20%;font:2.2cqw/1 'Syne';color:#0d0d10\">Momentum</div><div style=\"left:70%;top:64%;width:20%;font:1.38cqw/1.45 'Inter';color:#3a3f28\">Compound wins through tight weekly feedback.</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s05",
+        "layoutLabel": "Big Metric",
+        "title": "Headline Number",
+        "html": "<div class=\"s\" style=\"background:#0d0d10\"><div style=\"left:7%;top:14%;width:60%;font:1.3cqw/1 'Inter';font-weight:700;letter-spacing:.26em;color:#d9f94e;text-transform:uppercase\">IMPACT · 05</div><div style=\"left:7%;top:28%;width:86%;font:15cqw/.92 'Syne';color:#d9f94e\">3.4×</div><div style=\"left:7%;top:72%;width:68%;font:2.4cqw/1.25 'Inter';color:#d9f94e\">Faster concept-to-publish turnaround powered by Electric Citrus.</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s06",
+        "layoutLabel": "Split Story",
+        "title": "Deep Dive",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:52%;top:0%;width:48%;height:100%;background:#0d0d10\"></div><div style=\"left:7%;top:18%;width:40%;font:3.8cqw/1.1 'Syne';color:#0d0d10\">Why this direction wins</div><div style=\"left:7%;top:48%;width:38%;font:1.58cqw/1.7 'Inter';color:#3a3f28\">• Unmistakable visual voice<br>• Zero repetitive layouts<br>• Editable right on canvas<br>• Instant .PPTX export</div><div style=\"left:58%;top:32%;width:36%;font:3.4cqw/1.2 'Syne';color:#d9f94e\">One theme.<br>Ten distinct stories.</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s07",
+        "layoutLabel": "Timeline",
+        "title": "Milestones",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:7%;top:10%;width:70%;font:3.4cqw/1 'Syne';color:#0d0d10\">Four-phase rollout</div><div style=\"left:8%;top:50%;width:84%;height:.5%;background:#0d0d10\"></div><div style=\"left:12%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#0d0d10;border:.4cqw solid #d9f94e\"></div><div style=\"left:6%;top:32%;width:15%;font:2.8cqw/1 'Syne';color:#0d0d10;text-align:center\">Q1</div><div style=\"left:6%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#0d0d10;text-align:center\">Align</div><div style=\"left:34%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#0d0d10;border:.4cqw solid #d9f94e\"></div><div style=\"left:28%;top:32%;width:15%;font:2.8cqw/1 'Syne';color:#0d0d10;text-align:center\">Q2</div><div style=\"left:28%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#0d0d10;text-align:center\">Build</div><div style=\"left:56%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#0d0d10;border:.4cqw solid #d9f94e\"></div><div style=\"left:50%;top:32%;width:15%;font:2.8cqw/1 'Syne';color:#0d0d10;text-align:center\">Q3</div><div style=\"left:50%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#0d0d10;text-align:center\">Launch</div><div style=\"left:78%;top:47%;width:3cqw;height:3cqw;border-radius:50%;background:#0d0d10;border:.4cqw solid #d9f94e\"></div><div style=\"left:72%;top:32%;width:15%;font:2.8cqw/1 'Syne';color:#0d0d10;text-align:center\">Q4</div><div style=\"left:72%;top:60%;width:15%;font:1.9cqw/1 'Inter';font-weight:700;color:#0d0d10;text-align:center\">Scale</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s08",
+        "layoutLabel": "Comparison",
+        "title": "Before & After",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:7%;top:22%;width:40%;height:62%;border:2px dashed #3a3f28\"></div><div style=\"left:11%;top:30%;width:32%;font:2.4cqw/1 'Syne';color:#3a3f28\">Before</div><div style=\"left:11%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#3a3f28\">Generic decks<br>Slow manual edits<br>Weak contrast</div><div style=\"left:53%;top:22%;width:40%;height:62%;background:#0d0d10\"></div><div style=\"left:57%;top:30%;width:32%;font:2.4cqw/1 'Syne';color:#d9f94e\">After</div><div style=\"left:57%;top:44%;width:32%;font:1.6cqw/1.85 'Inter';color:#d9f94e\">Bespoke direction<br>Direct drag &amp; edit<br>Sharp hierarchy</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s09",
+        "layoutLabel": "Quote",
+        "title": "Key Takeaway",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:12%;top:28%;width:76%;font:3.8cqw/1.25 'Syne';color:#0d0d10;text-align:center\">“Great presentations feel effortless because every detail was deliberate.”</div><div style=\"left:43%;top:66%;width:14%;height:.45%;background:#0d0d10\"></div><div style=\"left:20%;top:72%;width:60%;font:1.25cqw/1 'Inter';letter-spacing:.26em;color:#3a3f28;text-align:center;text-transform:uppercase\">Electric Citrus · 09</div></div>"
+      },
+      {
+        "id": "pres-idea-32-electric-citrus-s10",
+        "layoutLabel": "Closing",
+        "title": "Next Steps",
+        "html": "<div class=\"s\" style=\"background:#d9f94e\"><div style=\"left:0%;top:76%;width:100%;height:24%;background:#0d0d10\"></div><div style=\"left:7%;top:26%;width:86%;font:6.6cqw/1 'Syne';color:#0d0d10\">Thank you.</div><div style=\"left:7%;top:50%;width:68%;font:1.85cqw/1.5 'Inter';color:#3a3f28\">Confirm scope · Assign owners · Kick off Phase 1</div><div style=\"left:7%;top:84%;width:86%;font:1.5cqw/1 'Inter';font-weight:700;color:#d9f94e\">Electric Citrus · QUESTIONS & FEEDBACK · drixstudio.drixelsa.co.za</div></div>"
+      }
+    ]
   }
 ];
 
 export const PRESENTATION_DECKS_GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bodoni+Moda&family=Orbitron&family=Space+Mono&family=Outfit&family=Shippori+Mincho&family=Monoton&family=Righteous&family=Italiana&family=Caveat&family=Inter:wght@400;500;600;700&family=Syne:wght@400..800&display=swap";
+  "https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bodoni+Moda&family=Cardo:ital@0;1&family=Caveat&family=DM+Sans:wght@400;600;700&family=Fira+Sans:wght@400;700;900&family=Inter:wght@400;500;600;700;800&family=Italiana&family=Lora:ital,wght@0,400..700;1,400&family=Orbitron&family=Outfit:wght@400;600;700&family=Righteous&family=Shippori+Mincho&family=Space+Mono&family=Syne:wght@400..800&display=swap";
 
 export function buildPresentationDeckStandaloneHtml(
   deck: PresentationDeck10,
