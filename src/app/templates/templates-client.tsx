@@ -118,7 +118,7 @@ const FORMAT_TILES: Array<{
   { id: "church", label: "Church", meta: "10 Exact Designs", icon: Sparkles, ratioHint: "A3/16:9" },
   { id: "sports", label: "Football & Sports", meta: "15 Exact Designs", icon: Trophy, ratioHint: "A3/9:16" },
   { id: "corporate", label: "Corporate", meta: "16 Vector Artboards", icon: LayoutTemplate, ratioHint: "16:9" },
-  { id: "events", label: "Events & Posters", meta: "20 Posters + 9 Vector", icon: Calendar, ratioHint: "4:5/A3" },
+  { id: "events", label: "Events & Posters", meta: "40 Posters + 9 Vector", icon: Calendar, ratioHint: "4:5/A3" },
   { id: "intros", label: "YouTube Intros", meta: "10 designs · silent", icon: Clapperboard, ratioHint: "16:9" },
   { id: "social", label: "Social & School", meta: "Feed & Story", icon: Share2, ratioHint: "1:1" }
 ];
@@ -744,7 +744,7 @@ export function TemplatesClient() {
           {destination === "events" && (
             <div className="space-y-2.5">
               <div className="text-[12px] font-semibold uppercase tracking-wider text-[#a1a1aa]">
-                Event Posters 21–40 (Editable Photos &amp; Text)
+                Event Posters 01–40 (Editable Photos &amp; Text)
               </div>
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {EVENT_POSTERS_20.filter(item => {
@@ -857,21 +857,21 @@ export function TemplatesClient() {
               ))}
             </div>
           </section>
-          {/* Row 0A: Event Posters 21–40 (Editable Picture Slots & Typography) */}
+          {/* Row 0A: Event Posters 01–40 (Editable Picture Slots & Typography) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-                  Event Posters · 21 to 40
+                  Event Posters · 01 to 40
                 </h2>
-                <p className="text-[12px] text-[#a1a1aa]">Amapiano, Weddings, Comedy, Gospel, Golf, Birthdays, Art, Cars, Fashion, Awards &amp; Stories — tap any photo slot to drop your own picture</p>
+                <p className="text-[12px] text-[#a1a1aa]">Gala, Business, Match Day, Heritage, Jazz, Amapiano, Weddings, Comedy, Gospel, Tickets &amp; Stories — tap any photo slot to drop your own picture</p>
               </div>
               <button
                 type="button"
                 onClick={() => openDestination("events")}
                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-3 text-[11.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.12] cursor-pointer"
               >
-                See all 20 <ArrowRight className="h-3.5 w-3.5" />
+                See all 40 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

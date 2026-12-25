@@ -26,6 +26,8 @@ import {
 import { pushExactOverlayToLiveStudio, rasterizeExactHtmlToPngDataUrl } from "@/lib/send-to-live-studio";
 
 const EVENT_POSTER_FONTS = [
+  "Anton",
+  "Playfair Display",
   "Bebas Neue",
   "DM Serif Display",
   "Syne",
@@ -529,7 +531,7 @@ export function EventPostersStudio({ initialItemId }: { initialItemId?: string }
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search posters 21–40…"
+              placeholder="Search posters 01–40…"
               className="h-8 w-full rounded-lg border border-white/[0.08] bg-black/35 pl-8 pr-2.5 text-[11.5px] text-white placeholder:text-[#71717a] outline-none focus:border-[#ff3746]/50"
             />
           </div>

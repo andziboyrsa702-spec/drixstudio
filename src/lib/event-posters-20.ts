@@ -4,7 +4,7 @@
  * writing-mode, color, and `data-picture-slot` drop zone verbatim.
  */
 
-export type EventPosterFormat = "4:5" | "A3" | "16:9" | "9:16" | "1:1";
+export type EventPosterFormat = "4:5" | "A3" | "16:9" | "9:16" | "1:1" | "Ticket";
 
 export type EventPosterItem = {
   id: string;
@@ -21,9 +21,396 @@ export type EventPosterItem = {
 };
 
 export const EVENT_POSTERS_GOOGLE_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Syne:wght@800&family=Italiana&family=Caveat&family=Archivo+Black&family=Archivo:wght@400;800&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:ital,wght@0,600;1,600&family=Bebas+Neue&family=DM+Serif+Display:ital@0;1&family=Syne:wght@800&family=Italiana&family=Caveat&family=Archivo+Black&family=Archivo:wght@400;800&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap";
 
 export const EVENT_POSTERS_20: EventPosterItem[] = [
+  {
+    id: "ep-01-gala-dinner",
+    code: "01",
+    name: "Gala Dinner",
+    fullLabel: "01. Gala Dinner",
+    category: "Celebrations",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#0f1f1a",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:60px;top:60px;width:1120px;height:1634px;box-sizing:border-box;background:transparent;border:2px solid #c8a96a"></div>
+<div style="position:absolute;left:0px;top:200px;width:1240px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#c8a96a;text-align:center;letter-spacing:8px">THE ANNUAL</div>
+<div style="position:absolute;left:0px;top:300px;width:1240px;font-family:'Cormorant Garamond',sans-serif;font-size:210px;line-height:0.9;color:#f3ead8;text-align:center;font-style:italic">Gala<br>Dinner</div>
+<div style="position:absolute;left:520px;top:760px;width:200px;height:2px;box-sizing:border-box;background:#c8a96a;"></div>
+<div style="position:absolute;left:0px;top:830px;width:1240px;font-family:'Cormorant Garamond',sans-serif;font-size:48px;line-height:1.05;color:#f3ead8;text-align:center;">An evening in black tie</div>
+<div style="position:absolute;left:0px;top:1020px;width:1240px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.05;color:#c8a96a;text-align:center;">SATURDAY · 13 MARCH 2027 · 18:30</div>
+<div style="position:absolute;left:0px;top:1100px;width:1240px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#f3ead8;text-align:center;">[Venue name and town]</div>
+<div style="position:absolute;left:0px;top:1440px;width:1240px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.6;color:#f3ead8;text-align:center;">Tickets R[000] · Table of ten R[0 000]<br>RSVP [contact number]</div>`
+  },
+  {
+    id: "ep-02-gala-portrait",
+    code: "02",
+    name: "Gala Portrait",
+    fullLabel: "02. Gala Portrait",
+    category: "Celebrations",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#efe9df",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:80px;top:80px;width:1080px;height:1050px;background:#6d5f52;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Guest of honour photo</div>
+<div style="position:absolute;left:80px;top:1170px;width:1080px;font-family:'Playfair Display',sans-serif;font-size:150px;line-height:1.05;color:#3b0d16;text-align:left;">Night of Honour</div>
+<div style="position:absolute;left:80px;top:1370px;width:600px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.4;color:#1d1a18;text-align:left;">Awards and fundraising dinner for [organisation]</div>
+<div style="position:absolute;left:760px;top:1370px;width:400px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.5;color:#1d1a18;text-align:right;">24 April 2027<br>18:00<br>[Venue]</div>
+<div style="position:absolute;left:80px;top:1560px;width:1080px;height:110px;box-sizing:border-box;background:#3b0d16;"></div>
+<div style="position:absolute;left:80px;top:1595px;width:1080px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#efe9df;text-align:center;">TICKETS R[000] · [Booking number]</div>`
+  },
+  {
+    id: "ep-03-business-forum",
+    code: "03",
+    name: "Business Forum",
+    fullLabel: "03. Business Forum",
+    category: "Business & Sports",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#ffffff",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:1240px;height:760px;box-sizing:border-box;background:#0a2e5c;"></div>
+<div style="position:absolute;left:80px;top:90px;width:1000px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#ffffff;text-align:left;letter-spacing:8px">[ORGANISATION] PRESENTS</div>
+<div style="position:absolute;left:80px;top:260px;width:1100px;font-family:'Archivo',sans-serif;font-size:170px;line-height:1.05;color:#ffffff;text-align:left;font-weight:800">Business<br>Forum 2027</div>
+<div data-picture-slot style="position:absolute;left:640px;top:760px;width:600px;height:480px;background:#7d8ea6;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Venue photo</div>
+<div style="position:absolute;left:0px;top:760px;width:640px;height:480px;box-sizing:border-box;background:#f2b705;"></div>
+<div style="position:absolute;left:80px;top:830px;width:500px;font-family:'Archivo',sans-serif;font-size:44px;line-height:1.5;color:#0a2e5c;text-align:left;font-weight:800">19 May<br>08:00 – 16:00<br>[Venue]</div>
+<div style="position:absolute;left:80px;top:1300px;width:1080px;height:2px;box-sizing:border-box;background:#0a2e5c;"></div>
+<div style="position:absolute;left:80px;top:1325px;width:200px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.05;color:#0a2e5c;text-align:left;font-weight:800">09:00</div>
+<div style="position:absolute;left:320px;top:1325px;width:840px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.05;color:#111111;text-align:left;">Growing a local business</div>
+<div style="position:absolute;left:80px;top:1400px;width:1080px;height:2px;box-sizing:border-box;background:#0a2e5c;"></div>
+<div style="position:absolute;left:80px;top:1425px;width:200px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.05;color:#0a2e5c;text-align:left;font-weight:800">11:30</div>
+<div style="position:absolute;left:320px;top:1425px;width:840px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.05;color:#111111;text-align:left;">Funding and procurement</div>
+<div style="position:absolute;left:80px;top:1500px;width:1080px;height:2px;box-sizing:border-box;background:#0a2e5c;"></div>
+<div style="position:absolute;left:80px;top:1525px;width:200px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.05;color:#0a2e5c;text-align:left;font-weight:800">14:00</div>
+<div style="position:absolute;left:320px;top:1525px;width:840px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.05;color:#111111;text-align:left;">Networking session</div>
+<div style="position:absolute;left:80px;top:1660px;width:1080px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#0a2e5c;text-align:left;">Register: [link or number]</div>`
+  },
+  {
+    id: "ep-04-match-day",
+    code: "04",
+    name: "Match Day",
+    fullLabel: "04. Match Day",
+    category: "Business & Sports",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#0b0b0d",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1240px;height:1150px;background:#2b3038;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Player cut-out or action photo</div>
+<div style="position:absolute;left:0px;top:1040px;width:1240px;height:110px;box-sizing:border-box;background:#e4002b;"></div>
+<div style="position:absolute;left:0px;top:1062px;width:1240px;font-family:'Anton',sans-serif;font-size:56px;line-height:1.05;color:#ffffff;text-align:center;letter-spacing:8px">MATCH DAY</div>
+<div style="position:absolute;left:40px;top:1190px;width:1160px;font-family:'Anton',sans-serif;font-size:150px;line-height:1.05;color:#ffffff;text-align:center;">RIVERSIDE FC</div>
+<div style="position:absolute;left:0px;top:1365px;width:1240px;font-family:'Anton',sans-serif;font-size:60px;line-height:1.05;color:#f2b705;text-align:center;">VS</div>
+<div style="position:absolute;left:40px;top:1450px;width:1160px;font-family:'Anton',sans-serif;font-size:150px;line-height:1.05;color:#ffffff;text-align:center;">HIGHVELD CITY</div>
+<div style="position:absolute;left:0px;top:1650px;width:1240px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#ffffff;text-align:center;">SAT 6 FEB · 15:00 · [Stadium] · R[00]</div>`
+  },
+  {
+    id: "ep-05-grand-opening",
+    code: "05",
+    name: "Grand Opening",
+    fullLabel: "05. Grand Opening",
+    category: "Business & Sports",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#c41e2a",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:70px;top:90px;width:1100px;font-family:'Anton',sans-serif;font-size:290px;line-height:1;color:#fff4e0;text-align:left;">GRAND<br>OPENING</div>
+<div data-picture-slot style="position:absolute;left:70px;top:800px;width:1100px;height:600px;background:#7e1119;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Shop or team photo</div>
+<div style="position:absolute;left:70px;top:1450px;width:700px;font-family:'Archivo',sans-serif;font-size:54px;line-height:1.3;color:#fff4e0;text-align:left;font-weight:800">Saturday 27 February<br>from 09:00</div>
+<div style="position:absolute;left:70px;top:1620px;width:1100px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#fff4e0;text-align:left;">[Business name] · [Address] · Opening specials</div>`
+  },
+  {
+    id: "ep-06-heritage-festival",
+    code: "06",
+    name: "Heritage Festival",
+    fullLabel: "06. Heritage Festival",
+    category: "Community & Faith",
+    formatLabel: "A3",
+    width: 1240,
+    height: 1754,
+    background: "#f1e3c6",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#b23a1e;"></div>
+<div style="position:absolute;left:155px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#e8a317;"></div>
+<div style="position:absolute;left:310px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#1f6f50;"></div>
+<div style="position:absolute;left:465px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#1d2b53;"></div>
+<div style="position:absolute;left:620px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#b23a1e;"></div>
+<div style="position:absolute;left:775px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#e8a317;"></div>
+<div style="position:absolute;left:930px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#1f6f50;"></div>
+<div style="position:absolute;left:1085px;top:0px;width:155px;height:150px;box-sizing:border-box;background:#1d2b53;"></div>
+<div style="position:absolute;left:80px;top:230px;width:1080px;font-family:'Anton',sans-serif;font-size:220px;line-height:1.05;color:#1d2b53;text-align:left;">HERITAGE<br>FESTIVAL</div>
+<div data-picture-slot style="position:absolute;left:80px;top:740px;width:1080px;height:650px;background:#8a6d4b;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Performers photo</div>
+<div style="position:absolute;left:80px;top:1440px;width:1080px;font-family:'Playfair Display',sans-serif;font-size:44px;line-height:1.05;color:#b23a1e;text-align:left;font-style:italic">Music · Food · Dance · Craft market</div>
+<div style="position:absolute;left:80px;top:1540px;width:1080px;font-family:'Archivo',sans-serif;font-size:38px;line-height:1.05;color:#1d2b53;text-align:left;">24 September 2027 · 10:00 · [Grounds]</div>
+<div style="position:absolute;left:80px;top:1630px;width:1080px;font-family:'Archivo',sans-serif;font-size:32px;line-height:1.05;color:#1d2b53;text-align:left;">Entry R[00] · Children free</div>`
+  },
+  {
+    id: "ep-07-midnight-party",
+    code: "07",
+    name: "Midnight Party",
+    fullLabel: "07. Midnight Party",
+    category: "Music & Nightlife",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#050507",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1080px;height:1350px;background:#1c1a24;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Crowd or DJ photo</div>
+<div style="position:absolute;left:0px;top:760px;width:1080px;height:590px;box-sizing:border-box;background:#050507;"></div>
+<div style="position:absolute;left:60px;top:790px;width:960px;font-family:'Anton',sans-serif;font-size:200px;line-height:1.05;color:#ffffff;text-align:left;">MIDNIGHT</div>
+<div style="position:absolute;left:60px;top:1000px;width:960px;font-family:'Playfair Display',sans-serif;font-size:90px;line-height:1.05;color:#d8b45a;text-align:left;font-style:italic">New Year’s Eve 2026</div>
+<div style="position:absolute;left:60px;top:1130px;width:960px;height:2px;box-sizing:border-box;background:#d8b45a;"></div>
+<div style="position:absolute;left:60px;top:1165px;width:560px;font-family:'Archivo',sans-serif;font-size:32px;line-height:1.5;color:#ffffff;text-align:left;">31 December · 21:00 till late<br>[Venue]</div>
+<div style="position:absolute;left:640px;top:1165px;width:380px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.05;color:#d8b45a;text-align:right;font-weight:800">From R[00]</div>`
+  },
+  {
+    id: "ep-08-all-white-party",
+    code: "08",
+    name: "All White Party",
+    fullLabel: "08. All White Party",
+    category: "Celebrations",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#f7f6f2",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:80px;width:1080px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#111111;text-align:center;letter-spacing:8px">[HOST] INVITES YOU TO</div>
+<div style="position:absolute;left:0px;top:170px;width:1080px;font-family:'Cormorant Garamond',sans-serif;font-size:230px;line-height:1.05;color:#111111;text-align:center;font-style:italic">All White</div>
+<div data-picture-slot style="position:absolute;left:190px;top:450px;width:700px;height:620px;background:#b9b4aa;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:350px 350px 0 0;overflow:hidden;">Venue photo</div>
+<div style="position:absolute;left:0px;top:1110px;width:1080px;font-family:'Archivo',sans-serif;font-size:44px;line-height:1.05;color:#111111;text-align:center;">SUNDAY 10 JANUARY · 14:00</div>
+<div style="position:absolute;left:0px;top:1200px;width:1080px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#111111;text-align:center;">Dress code: white · Tickets R[00]</div>`
+  },
+  {
+    id: "ep-09-live-jazz",
+    code: "09",
+    name: "Live Jazz",
+    fullLabel: "09. Live Jazz",
+    category: "Music & Nightlife",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#14304a",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:540px;top:0px;width:540px;height:810px;box-sizing:border-box;background:#e2643c;"></div>
+<div data-picture-slot style="position:absolute;left:540px;top:810px;width:540px;height:540px;background:#8aa0b3;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Artist photo</div>
+<div style="position:absolute;left:0px;top:810px;width:540px;height:540px;box-sizing:border-box;background:#efe3cc;"></div>
+<div style="position:absolute;left:60px;top:90px;width:960px;font-family:'Playfair Display',sans-serif;font-size:200px;line-height:1;color:#efe3cc;text-align:left;font-style:italic">Sunday<br>Jazz</div>
+<div style="position:absolute;left:60px;top:880px;width:440px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.7;color:#14304a;text-align:left;font-weight:800">[Artist one]<br>[Artist two]<br>[Artist three]</div>
+<div style="position:absolute;left:60px;top:1190px;width:440px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#14304a;text-align:left;">7 Feb · 15:00 · [Venue]</div>`
+  },
+  {
+    id: "ep-10-youth-conference",
+    code: "10",
+    name: "Youth Conference",
+    fullLabel: "10. Youth Conference",
+    category: "Community & Faith",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#d6ff3f",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:50px;top:50px;width:1000px;font-family:'Anton',sans-serif;font-size:280px;line-height:0.95;color:#13102b;text-align:left;">RISE<br>UP</div>
+<div data-picture-slot style="position:absolute;left:420px;top:330px;width:610px;height:720px;background:#5b4bd6;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Speaker photo</div>
+<div style="position:absolute;left:50px;top:720px;width:360px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.25;color:#13102b;text-align:left;font-weight:800">Youth<br>Conference<br>2027</div>
+<div style="position:absolute;left:0px;top:1100px;width:1080px;height:250px;box-sizing:border-box;background:#13102b;"></div>
+<div style="position:absolute;left:50px;top:1140px;width:980px;font-family:'Archivo',sans-serif;font-size:44px;line-height:1.05;color:#d6ff3f;text-align:left;font-weight:800">3 April · 09:00 · [Church or hall]</div>
+<div style="position:absolute;left:50px;top:1230px;width:980px;font-family:'Archivo',sans-serif;font-size:32px;line-height:1.05;color:#ffffff;text-align:left;">Free entry · Register at [link]</div>`
+  },
+  {
+    id: "ep-11-sunday-service",
+    code: "11",
+    name: "Sunday Service",
+    fullLabel: "11. Sunday Service",
+    category: "Community & Faith",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#eee6d8",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1080px;height:850px;background:#7b6a58;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Pastor or congregation photo</div>
+<div style="position:absolute;left:70px;top:900px;width:940px;font-family:'Cormorant Garamond',sans-serif;font-size:140px;line-height:1.05;color:#4a1520;text-align:left;font-style:italic">Come as you are</div>
+<div style="position:absolute;left:70px;top:1075px;width:120px;height:4px;box-sizing:border-box;background:#a8842c;"></div>
+<div style="position:absolute;left:70px;top:1120px;width:940px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.6;color:#201a17;text-align:left;">Sundays · 09:30<br>[Church name] · [Address]</div>`
+  },
+  {
+    id: "ep-12-food-market",
+    code: "12",
+    name: "Food Market",
+    fullLabel: "12. Food Market",
+    category: "Community & Faith",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#1f5c43",
+    photoSlotsCount: 3,
+    innerHtml: `<div style="position:absolute;left:60px;top:60px;width:960px;font-family:'Anton',sans-serif;font-size:170px;line-height:1.05;color:#f6ecd2;text-align:left;">NIGHT<br>MARKET</div>
+<div data-picture-slot style="position:absolute;left:60px;top:470px;width:470px;height:400px;background:#8fae84;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Food</div>
+<div data-picture-slot style="position:absolute;left:550px;top:470px;width:470px;height:400px;background:#c78d4a;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Stalls</div>
+<div data-picture-slot style="position:absolute;left:60px;top:890px;width:960px;height:260px;background:#46735c;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Crowd</div>
+<div style="position:absolute;left:60px;top:1190px;width:960px;font-family:'Archivo',sans-serif;font-size:42px;line-height:1.05;color:#f6ecd2;text-align:left;font-weight:800">Every last Friday · 17:00 – 22:00</div>
+<div style="position:absolute;left:60px;top:1260px;width:960px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#f6ecd2;text-align:left;">[Location] · Free parking</div>`
+  },
+  {
+    id: "ep-13-ticket-release",
+    code: "13",
+    name: "Ticket Release",
+    fullLabel: "13. Ticket Release",
+    category: "Business & Sports",
+    formatLabel: "4:5",
+    width: 1080,
+    height: 1350,
+    background: "#ff5a1f",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:60px;top:70px;width:960px;font-family:'Archivo',sans-serif;font-size:36px;line-height:1.05;color:#111111;text-align:left;letter-spacing:8px">[EVENT NAME]</div>
+<div style="position:absolute;left:60px;top:160px;width:960px;font-family:'Anton',sans-serif;font-size:240px;line-height:1.05;color:#111111;text-align:left;">TICKETS<br>ON SALE</div>
+<div style="position:absolute;left:60px;top:720px;width:960px;height:160px;box-sizing:border-box;background:#fff6ec;border-radius:20px"></div>
+<div style="position:absolute;left:760px;top:720px;width:4px;height:160px;box-sizing:border-box;background:#ff5a1f;"></div>
+<div style="position:absolute;left:100px;top:770px;width:600px;font-family:'Anton',sans-serif;font-size:56px;line-height:1.05;color:#111111;text-align:left;">EARLY BIRD</div>
+<div style="position:absolute;left:780px;top:770px;width:220px;font-family:'Anton',sans-serif;font-size:54px;line-height:1.05;color:#111111;text-align:center;">R[00]</div>
+<div style="position:absolute;left:60px;top:900px;width:960px;height:160px;box-sizing:border-box;background:#fff6ec;border-radius:20px"></div>
+<div style="position:absolute;left:760px;top:900px;width:4px;height:160px;box-sizing:border-box;background:#ff5a1f;"></div>
+<div style="position:absolute;left:100px;top:950px;width:600px;font-family:'Anton',sans-serif;font-size:56px;line-height:1.05;color:#111111;text-align:left;">GENERAL</div>
+<div style="position:absolute;left:780px;top:950px;width:220px;font-family:'Anton',sans-serif;font-size:54px;line-height:1.05;color:#111111;text-align:center;">R[00]</div>
+<div style="position:absolute;left:60px;top:1080px;width:960px;height:160px;box-sizing:border-box;background:#fff6ec;border-radius:20px"></div>
+<div style="position:absolute;left:760px;top:1080px;width:4px;height:160px;box-sizing:border-box;background:#ff5a1f;"></div>
+<div style="position:absolute;left:100px;top:1130px;width:600px;font-family:'Anton',sans-serif;font-size:56px;line-height:1.05;color:#111111;text-align:left;">VIP</div>
+<div style="position:absolute;left:780px;top:1130px;width:220px;font-family:'Anton',sans-serif;font-size:54px;line-height:1.05;color:#111111;text-align:center;">R[000]</div>
+<div style="position:absolute;left:60px;top:1280px;width:960px;font-family:'Archivo',sans-serif;font-size:30px;line-height:1.05;color:#111111;text-align:left;font-weight:800">Book: [link or number]</div>`
+  },
+  {
+    id: "ep-14-event-ticket",
+    code: "14",
+    name: "Event Ticket",
+    fullLabel: "14. Event Ticket",
+    category: "Business & Sports",
+    formatLabel: "Ticket",
+    width: 1600,
+    height: 640,
+    background: "#16121f",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:460px;height:640px;background:#43375c;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Artist</div>
+<div style="position:absolute;left:520px;top:70px;width:700px;font-family:'Archivo',sans-serif;font-size:28px;line-height:1.05;color:#e7b84b;text-align:left;letter-spacing:8px">ADMIT ONE · [TIER]</div>
+<div style="position:absolute;left:520px;top:160px;width:720px;font-family:'Anton',sans-serif;font-size:120px;line-height:1.05;color:#ffffff;text-align:left;">SUMMER<br>SOUNDS</div>
+<div style="position:absolute;left:520px;top:460px;width:700px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.6;color:#ffffff;text-align:left;">20 March 2027 · Doors 17:00<br>[Venue]</div>
+<div style="position:absolute;left:1260px;top:0px;width:340px;height:640px;box-sizing:border-box;background:#e7b84b;"></div>
+<div style="position:absolute;left:1258px;top:0px;width:4px;height:640px;box-sizing:border-box;background:transparent;border-left:4px dashed #16121f"></div>
+<div style="position:absolute;left:1260px;top:150px;width:340px;font-family:'Anton',sans-serif;font-size:90px;line-height:1.05;color:#16121f;text-align:center;">R[000]</div>
+<div style="position:absolute;left:1260px;top:360px;width:340px;font-family:'Archivo',sans-serif;font-size:28px;line-height:1.8;color:#16121f;text-align:center;">No. [0000]<br>Keep this stub</div>`
+  },
+  {
+    id: "ep-15-story-countdown",
+    code: "15",
+    name: "Story Countdown",
+    fullLabel: "15. Story Countdown",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#101010",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1080px;height:1920px;background:#2d2a27;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Full-screen photo</div>
+<div style="position:absolute;left:70px;top:1180px;width:940px;height:520px;box-sizing:border-box;background:#f4f0e8;"></div>
+<div style="position:absolute;left:120px;top:1230px;width:840px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#101010;text-align:left;letter-spacing:8px">COUNTING DOWN</div>
+<div style="position:absolute;left:120px;top:1300px;width:840px;font-family:'Anton',sans-serif;font-size:260px;line-height:1.05;color:#101010;text-align:left;">07</div>
+<div style="position:absolute;left:520px;top:1440px;width:440px;font-family:'Playfair Display',sans-serif;font-size:60px;line-height:1.05;color:#101010;text-align:left;font-style:italic">days to go</div>
+<div style="position:absolute;left:120px;top:1610px;width:840px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#101010;text-align:left;">[Event] · [Date] · [Venue]</div>`
+  },
+  {
+    id: "ep-16-story-lineup",
+    code: "16",
+    name: "Story Lineup",
+    fullLabel: "16. Story Lineup",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#3b1f8f",
+    photoSlotsCount: 0,
+    innerHtml: `<div style="position:absolute;left:0px;top:200px;width:1080px;font-family:'Anton',sans-serif;font-size:210px;line-height:1.05;color:#ffd23f;text-align:center;">LINE UP</div>
+<div style="position:absolute;left:0px;top:540px;width:1080px;font-family:'Anton',sans-serif;font-size:110px;line-height:1.05;color:#ffffff;text-align:center;">[HEADLINE ACT]</div>
+<div style="position:absolute;left:0px;top:690px;width:1080px;font-family:'Anton',sans-serif;font-size:90px;line-height:1.05;color:#ffffff;text-align:center;">[SECOND ACT]</div>
+<div style="position:absolute;left:0px;top:840px;width:1080px;font-family:'Anton',sans-serif;font-size:90px;line-height:1.05;color:#ffffff;text-align:center;">[THIRD ACT]</div>
+<div style="position:absolute;left:0px;top:990px;width:1080px;font-family:'Anton',sans-serif;font-size:70px;line-height:1.05;color:#ffffff;text-align:center;">[DJ NAME]</div>
+<div style="position:absolute;left:0px;top:1140px;width:1080px;font-family:'Anton',sans-serif;font-size:70px;line-height:1.05;color:#ffffff;text-align:center;">[DJ NAME]</div>
+<div style="position:absolute;left:0px;top:1290px;width:1080px;font-family:'Anton',sans-serif;font-size:70px;line-height:1.05;color:#ffffff;text-align:center;">[MC NAME]</div>
+<div style="position:absolute;left:240px;top:1530px;width:600px;height:4px;box-sizing:border-box;background:#ffd23f;"></div>
+<div style="position:absolute;left:0px;top:1580px;width:1080px;font-family:'Archivo',sans-serif;font-size:44px;line-height:1.05;color:#ffd23f;text-align:center;font-weight:800">15 MAY · [VENUE]</div>`
+  },
+  {
+    id: "ep-17-story-dinner",
+    code: "17",
+    name: "Story Dinner",
+    fullLabel: "17. Story Dinner",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#5a1224",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:0px;top:240px;width:1080px;font-family:'Archivo',sans-serif;font-size:32px;line-height:1.05;color:#e9cfa0;text-align:center;letter-spacing:8px">YOU ARE INVITED</div>
+<div style="position:absolute;left:0px;top:340px;width:1080px;font-family:'Playfair Display',sans-serif;font-size:170px;line-height:1.05;color:#f8ecd8;text-align:center;font-style:italic">Grand<br>Dinner</div>
+<div data-picture-slot style="position:absolute;left:240px;top:780px;width:600px;height:600px;background:#8a3a4c;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;border-radius:300px;overflow:hidden;">Photo</div>
+<div style="position:absolute;left:0px;top:1450px;width:1080px;font-family:'Cormorant Garamond',sans-serif;font-size:46px;line-height:1.5;color:#f8ecd8;text-align:center;">Friday 11 June · 19:00<br>[Venue]</div>
+<div style="position:absolute;left:0px;top:1660px;width:1080px;font-family:'Archivo',sans-serif;font-size:32px;line-height:1.05;color:#e9cfa0;text-align:center;">RSVP [number] · R[000] per person</div>`
+  },
+  {
+    id: "ep-18-story-fun-run",
+    code: "18",
+    name: "Story Fun Run",
+    fullLabel: "18. Story Fun Run",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#f2f2ee",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1080px;height:1080px;background:#5a7d8c;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Runners photo</div>
+<div style="position:absolute;left:0px;top:1080px;width:1080px;height:30px;box-sizing:border-box;background:#ff3d2e;"></div>
+<div style="position:absolute;left:70px;top:1160px;width:940px;font-family:'Anton',sans-serif;font-size:260px;line-height:1;color:#111111;text-align:left;">FUN<br>RUN</div>
+<div style="position:absolute;left:560px;top:1230px;width:450px;font-family:'Anton',sans-serif;font-size:90px;line-height:1.05;color:#ff3d2e;text-align:right;">5 km<br>10 km</div>
+<div style="position:absolute;left:70px;top:1760px;width:940px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#111111;text-align:left;font-weight:800">7 August · 07:00 · [School or park] · R[00]</div>`
+  },
+  {
+    id: "ep-19-story-graduation",
+    code: "19",
+    name: "Story Graduation",
+    fullLabel: "19. Story Graduation",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#0c1b33",
+    photoSlotsCount: 1,
+    innerHtml: `<div style="position:absolute;left:60px;top:60px;width:960px;height:1800px;box-sizing:border-box;background:transparent;border:3px solid #d9b25f"></div>
+<div data-picture-slot style="position:absolute;left:140px;top:160px;width:800px;height:900px;background:#425474;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Graduate photo</div>
+<div style="position:absolute;left:0px;top:1140px;width:1080px;font-family:'Archivo',sans-serif;font-size:34px;line-height:1.05;color:#d9b25f;text-align:center;letter-spacing:8px">CONGRATULATIONS</div>
+<div style="position:absolute;left:0px;top:1230px;width:1080px;font-family:'Playfair Display',sans-serif;font-size:130px;line-height:1.05;color:#ffffff;text-align:center;">[Full Name]</div>
+<div style="position:absolute;left:0px;top:1420px;width:1080px;font-family:'Cormorant Garamond',sans-serif;font-size:48px;line-height:1.05;color:#ffffff;text-align:center;font-style:italic">Class of 2026</div>
+<div style="position:absolute;left:0px;top:1640px;width:1080px;font-family:'Archivo',sans-serif;font-size:32px;line-height:1.05;color:#d9b25f;text-align:center;">[School or university]</div>`
+  },
+  {
+    id: "ep-20-story-worship-night",
+    code: "20",
+    name: "Story Worship Night",
+    fullLabel: "20. Story Worship Night",
+    category: "Stories",
+    formatLabel: "9:16",
+    width: 1080,
+    height: 1920,
+    background: "#1b1030",
+    photoSlotsCount: 1,
+    innerHtml: `<div data-picture-slot style="position:absolute;left:0px;top:0px;width:1080px;height:1200px;background:#3d2b5e;display:flex;align-items:center;justify-content:center;font:28px Archivo,sans-serif;color:#fff;overflow:hidden;">Worship team photo</div>
+<div style="position:absolute;left:0px;top:1200px;width:1080px;height:720px;box-sizing:border-box;background:#1b1030;"></div>
+<div style="position:absolute;left:70px;top:1250px;width:940px;font-family:'Cormorant Garamond',sans-serif;font-size:190px;line-height:0.95;color:#f4e9d0;text-align:left;font-style:italic">Night of<br>Worship</div>
+<div style="position:absolute;left:70px;top:1680px;width:160px;height:4px;box-sizing:border-box;background:#c9a24b;"></div>
+<div style="position:absolute;left:70px;top:1720px;width:940px;font-family:'Archivo',sans-serif;font-size:40px;line-height:1.5;color:#c9a24b;text-align:left;">Friday 26 March · 19:00<br>[Church name] · All welcome</div>`
+  },
   {
     id: "ep-21-amapiano-night",
     code: "21",
