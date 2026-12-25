@@ -62,7 +62,8 @@ test("embedFontsIntoPptxBuffer injects ppt/fonts/*.fntdata, Content_Types, rels,
   assert.ok(rels.includes('relationships/font" Target="fonts/font2.fntdata"'));
 
   const pres = await zip.file("ppt/presentation.xml")!.async("text");
-  assert.ok(pres.includes('embedTrueTypeFonts="1"'));
+  assert.equal((pres.match(/\bembedTrueTypeFonts="/g) ?? []).length, 1, "embedTrueTypeFonts must appear exactly once");
+  assert.equal((pres.match(/\bsaveSubsetFonts="/g) ?? []).length, 1, "saveSubsetFonts must appear exactly once (no duplicate XML attr)");
   assert.ok(pres.includes('<p:embeddedFont><p:font typeface="Playfair Display" charset="0"/>'));
   assert.ok(pres.includes("<p:regular "));
   assert.ok(pres.includes("<p:bold "));

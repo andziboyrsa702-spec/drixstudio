@@ -299,9 +299,16 @@ export async function embedFontsIntoPptxBuffer(
 
   relsXml = relsXml.replace("</Relationships>", `${newRels.join("")}</Relationships>`);
 
-  // 4. Enable embedTrueTypeFonts on <p:presentation> and inject <p:embeddedFontLst> in exact ECMA-376 order
-  if (!/embedTrueTypeFonts=/i.test(presXml)) {
-    presXml = presXml.replace("<p:presentation ", '<p:presentation embedTrueTypeFonts="1" saveSubsetFonts="1" ');
+  // 4. Enable embedTrueTypeFonts (and saveSubsetFonts if missing) WITHOUT duplicating attributes
+  const attrsToAdd: string[] = [];
+  if (!/\bembedTrueTypeFonts="/i.test(presXml)) {
+    attrsToAdd.push('embedTrueTypeFonts="1"');
+  }
+  if (!/\bsaveSubsetFonts="/i.test(presXml)) {
+    attrsToAdd.push('saveSubsetFonts="1"');
+  }
+  if (attrsToAdd.length > 0) {
+    presXml = presXml.replace("<p:presentation ", `<p:presentation ${attrsToAdd.join(" ")} `);
   }
 
   const embeddedEntries = Array.from(byFamily.entries()).map(([family, variants]) => {
