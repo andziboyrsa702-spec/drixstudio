@@ -45,6 +45,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   // Exclude static assets, fonts, audio worklets, and media files so they never hit Supabase auth/MFA.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|fonts/|audio/|brand/|screenshots/|templates/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|otf|css|js|map|mp3|wav|ogg|mp4|webm|json)$).*)"
+    "/((?!_next/static|_next/image|favicon.ico|fonts/|audio/|brand/|screenshots/|templates/|drix-intros/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|otf|css|js|map|mp3|wav|ogg|mp4|webm|json)$).*)"
   ]
 };
