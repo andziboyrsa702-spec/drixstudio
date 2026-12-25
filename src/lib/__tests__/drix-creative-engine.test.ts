@@ -403,12 +403,11 @@ test("template-marketplace unifies all catalogs with collections, search and asp
   const stats = getUnifiedLibraryStats();
   assert.equal(stats.total, all.length);
   assert.equal(
-    stats.posters + stats.social + stats.presentations + stats.intros + stats.outros + stats.motion,
+    stats.posters + stats.social + stats.presentations + stats.intros + stats.motion,
     stats.total
   );
   assert.equal(stats.presentations, 50);
-  assert.equal(stats.intros, 15);
-  assert.equal(stats.outros, 15);
+  assert.equal(stats.intros, 10);
   assert.ok(stats.posters > 0 && stats.social > 0 && stats.motion > 0);
 });
 

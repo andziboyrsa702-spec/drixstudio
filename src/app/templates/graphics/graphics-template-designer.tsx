@@ -77,7 +77,7 @@ import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode } from "@/components/live-graphic-canvas";
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
 import { SlidesStudioClient } from "@/components/slides-studio-client";
-import { VideoSequencesStudio } from "@/components/video-sequences-studio";
+import { DrixIntroStudio } from "@/components/drix-intro-studio";
 import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
 import { StudioExportMenu } from "@/components/studio-export-menu";
 import { StudioViewMenu } from "@/components/studio-view-menu";
@@ -403,7 +403,6 @@ export function GraphicsTemplateDesigner({
 }) {
   const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector">("graphics");
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
-  const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
   const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(undefined);
   const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
   const [v2Doc, setV2Doc] = useState<DrixTemplateDocument>(() => convertLiveTemplateToDocument(LIVE_GRAPHIC_CATALOG[0]));
@@ -532,8 +531,6 @@ export function GraphicsTemplateDesigner({
         }
         const deckParam = params.get("deck");
         if (deckParam) setInitialDeckId(deckParam);
-        const videoParam = params.get("video");
-        if (videoParam) setInitialVideoId(videoParam);
         const artboardParam = params.get("artboard");
         if (artboardParam) setInitialArtboardId(artboardParam);
         const tplId = params.get("template");
@@ -1439,7 +1436,7 @@ export function GraphicsTemplateDesigner({
       ) : designMode === "slides" ? (
         <SlidesStudioClient initialDeckId={initialDeckId} />
       ) : designMode === "videos" ? (
-        <VideoSequencesStudio initialVideoId={initialVideoId} />
+        <DrixIntroStudio />
       ) : (
       <>
       {importError && (
