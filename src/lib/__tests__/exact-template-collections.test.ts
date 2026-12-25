@@ -47,8 +47,8 @@ test("legacy replacement policy removes replaced graphic categories while keepin
   assert.equal(isLegacyTemplateReplaced({ category: "Editorial", name: "Weekend Weather Forecast" }), true);
 });
 
-test("all 42 presentation decks have exactly 10 slides each (420 total) preserving slides 1 & 2 verbatim for 01-22", () => {
-  assert.equal(PRESENTATION_DECKS_22.length, 42);
+test("all 62 presentation decks have exactly 10 slides each (620 total) preserving slides 1 & 2 verbatim for 01-22", () => {
+  assert.equal(PRESENTATION_DECKS_22.length, 62);
   let totalSlides = 0;
   for (let i = 0; i < PRESENTATION_DECKS_22.length; i++) {
     const deck = PRESENTATION_DECKS_22[i];
@@ -60,9 +60,9 @@ test("all 42 presentation decks have exactly 10 slides each (420 total) preservi
     }
     totalSlides += deck.slides.length;
   }
-  assert.equal(totalSlides, 420);
+  assert.equal(totalSlides, 620);
   const uniqueS3 = new Set(PRESENTATION_DECKS_22.map(d => d.slides[2].html));
-  assert.equal(uniqueS3.size, 42, "Every presentation must have its own distinct Slide 3 design");
+  assert.equal(uniqueS3.size, 62, "Every presentation must have its own distinct Slide 3 design");
   const html = buildPresentationDeckStandaloneHtml(PRESENTATION_DECKS_22[0]);
   assert.ok(html.includes("Slide 10"));
 });

@@ -113,7 +113,7 @@ const FORMAT_TILES: Array<{
   icon: typeof Presentation;
   ratioHint: string;
 }> = [
-  { id: "presentations", label: "Presentation", meta: "42 Decks × 10 Slides", icon: Presentation, ratioHint: "16:9" },
+  { id: "presentations", label: "Presentation", meta: "62 Decks × 10 Slides", icon: Presentation, ratioHint: "16:9" },
   { id: "broadcast", label: "Broadcast", meta: "25 Overlays", icon: Tv, ratioHint: "16:9" },
   { id: "church", label: "Church", meta: "10 Exact Designs", icon: Sparkles, ratioHint: "A3/16:9" },
   { id: "sports", label: "Football & Sports", meta: "15 Exact Designs", icon: Trophy, ratioHint: "A3/9:16" },
@@ -381,7 +381,7 @@ export function TemplatesClient() {
               : destination === "library"
                 ? `One unified library (${libraryStats.total} templates) spanning posters, social graphics, presentations, intros, and motion templates.`
                 : destination === "presentations"
-                ? "42 editable 10-slide presentation decks (420 slides total) — drag, resize, edit inline & export to PowerPoint (.pptx) or HTML."
+                ? "62 editable 10-slide presentation decks (620 slides total) — drag, resize, edit inline & export to PowerPoint (.pptx) or HTML."
                 : destination === "intros"
                   ? "30 animated 16:9 YouTube intros — 10 Classic + 10 4-Act Broadcast (10s) + 10 Styled FX (10s) with optional synthesized soundtracks."
                   : "Click any template to open and customize inside the DRIX Design Canvas."}
@@ -1000,12 +1000,12 @@ export function TemplatesClient() {
             </div>
           </section>
 
-          {/* Row 1: 42 Full 10-Slide Presentations (.PPTX & Editable HTML) */}
+          {/* Row 1: 62 Full 10-Slide Presentations (.PPTX & Editable HTML) */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-                  Presentations · 42 Decks × 10 Slides
+                  Presentations · 62 Decks × 10 Slides
                 </h2>
                 <p className="text-[12px] text-[#a1a1aa]">Every design expanded into 10 fully editable slides — click, drag, resize &amp; export to PowerPoint (.pptx) or HTML</p>
               </div>
@@ -1021,7 +1021,7 @@ export function TemplatesClient() {
                   onClick={() => openDestination("presentations")}
                   className="inline-flex h-8 items-center gap-1 rounded-md bg-[rgba(18,18,24,0.58)] px-3 text-[11.5px] font-semibold text-white hover:bg-[rgba(255,255,255,0.07)] cursor-pointer"
                 >
-                  See all 42 <ArrowRight className="h-3.5 w-3.5" />
+                  See all 62 <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
