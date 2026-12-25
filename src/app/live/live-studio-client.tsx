@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowLeft,
   Camera,
   Check,
   ChevronDown,
@@ -444,10 +446,11 @@ export function LiveStudioClient({
   const [rtmpOutputUrl3, setRtmpOutputUrl3] = useState("");
   const [showAdvancedRtmp, setShowAdvancedRtmp] = useState(false);
   const [activeControlTab, setActiveControlTab] = useState<"multiview" | "audio" | "media" | "graphics">("multiview");
-  const [operateMode, setOperateMode] = useState(false);
+  const [studioView, setStudioView] = useState<"operate" | "stream" | "cameras" | "audio" | "graphics" | "media">("operate");
+  const operateMode = studioView === "operate";
   const [operateDspOpen, setOperateDspOpen] = useState(false);
   const [confirmEndLive, setConfirmEndLive] = useState(false);
-  const operateModeRef = useRef(false);
+  const operateModeRef = useRef(true);
   operateModeRef.current = operateMode;
   const prevRtmpLiveForOperateRef = useRef(false);
   const operateStripCanvasRefs = useRef<Partial<Record<SceneMode, HTMLCanvasElement | null>>>({});
@@ -560,7 +563,7 @@ export function LiveStudioClient({
   recordingRef.current = recording;
   useEffect(() => {
     if (rtmpOutputLive && !prevRtmpLiveForOperateRef.current) {
-      setOperateMode(true);
+      setStudioView("operate");
     }
     prevRtmpLiveForOperateRef.current = rtmpOutputLive;
   }, [rtmpOutputLive]);
@@ -4406,181 +4409,170 @@ export function LiveStudioClient({
   }
 
   return (
-    <div
-      className={
-        operateMode
-          ? "fixed inset-0 z-50 flex h-screen w-screen flex-col gap-2 overflow-hidden bg-[#060608] p-2.5 text-[#f5f5f7]"
-          : "space-y-2.5"
-      }
-    >
-      {operateMode && (
-        <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-          <div className="absolute -left-[12%] -top-[18%] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px] rounded-full bg-[radial-gradient(circle,rgba(209,26,42,0.16)_0%,rgba(6,6,8,0)_70%)] blur-[110px]" />
-          <div className="absolute -bottom-[20%] -right-[10%] h-[52vw] w-[52vw] max-h-[760px] max-w-[760px] rounded-full bg-[radial-gradient(circle,rgba(48,209,88,0.08)_0%,rgba(6,6,8,0)_72%)] blur-[110px]" />
+    <div className="fixed inset-0 z-50 flex h-screen w-screen flex-col gap-2 overflow-hidden bg-[#060608] p-2.5 text-[#f5f5f7]">
+      {/* Subtle Apple × Suno ambient dark background glow */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -left-[12%] -top-[18%] h-[58vw] w-[58vw] max-h-[820px] max-w-[820px] rounded-full bg-[radial-gradient(circle,rgba(209,26,42,0.16)_0%,rgba(6,6,8,0)_70%)] blur-[110px]" />
+        <div className="absolute -bottom-[20%] -right-[10%] h-[52vw] w-[52vw] max-h-[760px] max-w-[760px] rounded-full bg-[radial-gradient(circle,rgba(48,209,88,0.08)_0%,rgba(6,6,8,0)_72%)] blur-[110px]" />
+      </div>
+
+      {/* PERMANENT UNIFIED FULL-SCREEN LIVE STUDIO TOP BAR */}
+      <header className="glass-panel flex h-11 shrink-0 items-center justify-between gap-2 rounded-xl px-2.5 sm:px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            href="/"
+            title="Back to DRIX Studio"
+            aria-label="Back to DRIX Studio"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#a1a1aa] transition hover:bg-white/[0.08] hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <span className="text-[14px] font-bold tracking-tight text-[#ff3746]">DRIX</span>
+          <span className="h-3.5 w-px bg-white/[0.12]" />
+          <nav className="flex items-center gap-0.5 overflow-x-auto" aria-label="Live studio views">
+            {(
+              [
+                { id: "operate", label: "OPERATE" },
+                { id: "stream", label: "STREAM" },
+                { id: "cameras", label: "CAMERAS" },
+                { id: "audio", label: "AUDIO" },
+                { id: "graphics", label: "GRAPHICS" },
+                { id: "media", label: "MEDIA" }
+              ] as const
+            ).map(tab => {
+              const active = studioView === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setStudioView(tab.id);
+                    setOperateDspOpen(false);
+                    if (tab.id === "audio" || tab.id === "graphics" || tab.id === "media") {
+                      setActiveControlTab(tab.id);
+                    } else if (tab.id === "cameras") {
+                      setActiveControlTab("multiview");
+                    }
+                  }}
+                  className={`h-7 shrink-0 rounded-lg px-2.5 text-[10.5px] font-semibold tracking-wide transition cursor-pointer ${
+                    active
+                      ? "bg-white/[0.15] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                      : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+          <span className="hidden h-3.5 w-px bg-white/[0.12] md:inline-block" />
+          <span
+            className={`hidden h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-mono text-[10px] font-semibold md:inline-flex ${
+              rtmpOutputLive
+                ? "bg-[#d3112e]/25 text-[#ff453a] ring-1 ring-[#ff3746]/45"
+                : "bg-[#30d158]/15 text-[#30d158] ring-1 ring-[#30d158]/35"
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${rtmpOutputLive ? "bg-[#ff3746] animate-pulse" : "bg-[#30d158]"}`} />
+            {rtmpOutputLive
+              ? `LIVE · ${formatDuration(liveTelemetry.uptimeSec)} · ${liveTelemetry.fps || resolveBroadcastEncoderProfile(encoderPreset).fps}fps`
+              : `READY · ${resolveBroadcastEncoderProfile(encoderPreset).shortLabel}`}
+          </span>
         </div>
-      )}
 
-      {/* ULTRA-SLIM FULL-SCREEN OPERATE TOP BAR (visible when live / in Operate Mode) */}
-      {operateMode && (
-        <header className="glass-panel flex h-10 shrink-0 items-center justify-between gap-2 rounded-xl px-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-[14px] font-bold tracking-tight text-[#ff3746]">DRIX</span>
-            <span className="h-3.5 w-px bg-white/[0.12]" />
-            <nav className="flex items-center gap-1" aria-label="Live studio views">
-              <button
-                type="button"
-                onClick={() => setOperateMode(true)}
-                className="h-7 rounded-lg bg-white/[0.14] px-2.5 text-[11px] font-semibold text-white cursor-pointer"
-              >
-                OPERATE
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOperateMode(false);
-                  setOperateDspOpen(false);
-                }}
-                title="Open YouTube connections, schedule & cameras without stopping your stream"
-                className="h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white cursor-pointer"
-              >
-                SETUP
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOperateMode(false);
-                  setActiveControlTab("audio");
-                }}
-                className="hidden h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white sm:inline-flex sm:items-center cursor-pointer"
-              >
-                AUDIO
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOperateMode(false);
-                  setActiveControlTab("graphics");
-                }}
-                className="hidden h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white sm:inline-flex sm:items-center cursor-pointer"
-              >
-                GRAPHICS
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOperateMode(false);
-                  setActiveControlTab("media");
-                }}
-                className="hidden h-7 rounded-lg px-2.5 text-[11px] font-medium text-[#a1a1aa] hover:bg-white/[0.08] hover:text-white md:inline-flex md:items-center cursor-pointer"
-              >
-                MEDIA
-              </button>
-            </nav>
-            <span className="h-3.5 w-px bg-white/[0.12]" />
-            <span
-              className={`inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 font-mono text-[10.5px] font-semibold ${
-                rtmpOutputLive
-                  ? "bg-[#d3112e]/25 text-[#ff453a] ring-1 ring-[#ff3746]/45"
-                  : "bg-[#30d158]/15 text-[#30d158] ring-1 ring-[#30d158]/35"
-              }`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${rtmpOutputLive ? "bg-[#ff3746] animate-pulse" : "bg-[#30d158]"}`} />
-              {rtmpOutputLive
-                ? `LIVE · ${formatDuration(liveTelemetry.uptimeSec)} · ${liveTelemetry.fps || resolveBroadcastEncoderProfile(encoderPreset).fps}fps`
-                : `READY · ${resolveBroadcastEncoderProfile(encoderPreset).shortLabel}`}
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <span
-              title={networkProbe.reason || "Adaptive network quality"}
-              className="hidden items-center gap-1 rounded-lg border border-white/[0.09] bg-white/[0.04] px-2 py-1 font-mono text-[10px] text-[#c7c7cc] xl:inline-flex"
-            >
-              <Wifi className={`h-3 w-3 ${networkProbe.quality === "poor" ? "text-[#ff453a]" : networkProbe.quality === "low" || networkProbe.quality === "fair" ? "text-[#ffd60a]" : "text-[#30d158]"}`} />
-              Auto {resolveBroadcastEncoderProfile(encoderPreset).shortLabel}
-              {networkProbe.uploadMbps !== null ? ` · ${networkProbe.uploadMbps.toFixed(1)}M` : ""}
-            </span>
-            <button
-              type="button"
-              onClick={() => openFullscreen({ mode: "grid" })}
-              title="All scenes fullscreen grid"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.11] bg-white/[0.05] px-2.5 text-[10.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.11] cursor-pointer"
-            >
-              <LayoutGrid className="h-3 w-3" />
-              <span className="hidden md:inline">Multiview</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void toggleRecording()}
-              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-semibold cursor-pointer ${
-                recording
-                  ? "border-[#ff3746]/60 bg-[#d3112e] text-white"
-                  : "border-white/[0.11] bg-white/[0.05] text-[#f5f5f7] hover:bg-white/[0.11]"
-              }`}
-            >
-              {recording ? <Square className="h-3 w-3" /> : <Circle className="h-3 w-3 fill-current text-[#ff453a]" />}
-              <span>{recording ? formatDuration(recSeconds) : "Rec"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void openMobileRemote()}
-              className={`hidden h-7 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-medium sm:inline-flex cursor-pointer ${
-                remoteMobileConnected
-                  ? "border-[#30d158]/40 bg-[#30d158]/15 text-[#30d158]"
-                  : "border-white/[0.11] bg-white/[0.05] text-[#f5f5f7] hover:bg-white/[0.11]"
-              }`}
-            >
-              <Smartphone className="h-3 w-3" />
-              <span>{remoteCode || "Remote"}</span>
-            </button>
-            {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
-              confirmEndLive ? (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmEndLive(false);
-                      stopRtmpOutput();
-                    }}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#d3112e] px-2.5 text-[10.5px] font-bold text-white ring-1 ring-white/40 hover:bg-[#e61c39] animate-pulse cursor-pointer"
-                  >
-                    <Square className="h-3 w-3 fill-current" /> Confirm End?
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmEndLive(false)}
-                    className="inline-flex h-7 items-center rounded-lg border border-white/[0.12] bg-white/[0.06] px-2 text-[10.5px] text-[#d4d4d8] hover:text-white cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void detectAdaptiveNetworkPreset()}
+            disabled={networkProbe.checking || rtmpOutputLive || rtmpOutputStarting}
+            title={networkProbe.reason || "Click to re-check adaptive network speed"}
+            className="hidden items-center gap-1 rounded-lg border border-white/[0.09] bg-white/[0.04] px-2 py-1 font-mono text-[10px] text-[#c7c7cc] hover:bg-white/[0.08] disabled:opacity-60 xl:inline-flex cursor-pointer"
+          >
+            <Wifi className={`h-3 w-3 ${networkProbe.checking ? "animate-pulse text-[#a1a1aa]" : networkProbe.quality === "poor" ? "text-[#ff453a]" : networkProbe.quality === "low" || networkProbe.quality === "fair" ? "text-[#ffd60a]" : "text-[#30d158]"}`} />
+            {networkProbe.checking
+              ? "Auto…"
+              : `Auto ${resolveBroadcastEncoderProfile(encoderPreset).shortLabel}${networkProbe.uploadMbps !== null ? ` · ${networkProbe.uploadMbps.toFixed(1)}M` : ""}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => openFullscreen({ mode: "grid" })}
+            title="All scenes fullscreen grid"
+            className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.11] bg-white/[0.05] px-2.5 text-[10.5px] font-medium text-[#f5f5f7] hover:bg-white/[0.11] cursor-pointer"
+          >
+            <LayoutGrid className="h-3 w-3" />
+            <span className="hidden lg:inline">Multiview</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void toggleRecording()}
+            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-semibold cursor-pointer ${
+              recording
+                ? "border-[#ff3746]/60 bg-[#d3112e] text-white"
+                : "border-white/[0.11] bg-white/[0.05] text-[#f5f5f7] hover:bg-white/[0.11]"
+            }`}
+          >
+            {recording ? <Square className="h-3 w-3" /> : <Circle className="h-3 w-3 fill-current text-[#ff453a]" />}
+            <span>{recording ? formatDuration(recSeconds) : "Rec"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void openMobileRemote()}
+            className={`hidden h-7 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-medium sm:inline-flex cursor-pointer ${
+              remoteMobileConnected
+                ? "border-[#30d158]/40 bg-[#30d158]/15 text-[#30d158]"
+                : "border-white/[0.11] bg-white/[0.05] text-[#f5f5f7] hover:bg-white/[0.11]"
+            }`}
+          >
+            <Smartphone className="h-3 w-3" />
+            <span>{remoteCode || "Remote"}</span>
+          </button>
+          {rtmpOutputLive || rtmpConnectionState === "reconnecting" ? (
+            confirmEndLive ? (
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setConfirmEndLive(true)}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#d3112e] px-3 text-[11px] font-semibold text-white hover:bg-[#e61c39] cursor-pointer"
+                  onClick={() => {
+                    setConfirmEndLive(false);
+                    stopRtmpOutput();
+                  }}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#d3112e] px-2.5 text-[10.5px] font-bold text-white ring-1 ring-white/40 hover:bg-[#e61c39] animate-pulse cursor-pointer"
                 >
-                  <Square className="h-3 w-3 fill-current" /> End Live
+                  <Square className="h-3 w-3 fill-current" /> Confirm End?
                 </button>
-              )
+                <button
+                  type="button"
+                  onClick={() => setConfirmEndLive(false)}
+                  className="inline-flex h-7 items-center rounded-lg border border-white/[0.12] bg-white/[0.06] px-2 text-[10.5px] text-[#d4d4d8] hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  if (lastRtmpTargetsRef.current.length > 0) {
-                    void startRtmpOutput(false, lastRtmpTargetsRef.current);
-                  } else {
-                    setOperateMode(false);
-                  }
-                }}
-                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#1f9d45] px-3 text-[11px] font-semibold text-white hover:bg-[#24b850] cursor-pointer"
+                onClick={() => setConfirmEndLive(true)}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#d3112e] px-3 text-[11px] font-semibold text-white hover:bg-[#e61c39] cursor-pointer"
               >
-                <Radio className="h-3 w-3" /> Go Live
+                <Square className="h-3 w-3 fill-current" /> End Live
               </button>
-            )}
-          </div>
-        </header>
-      )}
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (lastRtmpTargetsRef.current.length > 0) {
+                  void startRtmpOutput(false, lastRtmpTargetsRef.current);
+                } else {
+                  setStudioView("stream");
+                }
+              }}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#1f9d45] px-3 text-[11px] font-semibold text-white hover:bg-[#24b850] cursor-pointer"
+            >
+              <Radio className="h-3 w-3" /> Go Live
+            </button>
+          )}
+        </div>
+      </header>
 
       {/* Active offscreen-decoded live video/MJPEG sources (never display:none so browsers decode frames) */}
       <div className="pointer-events-none fixed left-0 top-0 h-1 w-1 overflow-hidden opacity-0">
@@ -4658,8 +4650,8 @@ export function LiveStudioClient({
         )}
       </div>
 
-      {/* UNIFIED BROADCAST CONTROL BAR (Apple Liquid Glass) — hidden inside full-screen Operate Console */}
-      <div className={operateMode ? "hidden" : "glass-panel flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5"}>
+      {/* MAIN STREAM / RECORDING SETTINGS BAR — shown inside the STREAM tab of the unified frame */}
+      <div className={studioView === "stream" ? "glass-panel mx-auto flex w-full max-w-5xl shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-xl px-4 py-2.5" : "hidden"}>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium ${rtmpOutputLive
             ? "border-[#ff3746]/45 bg-[rgba(209,26,42,0.16)] text-[#ff453a]"
@@ -4707,11 +4699,11 @@ export function LiveStudioClient({
           </div>
           <button
             type="button"
-            onClick={() => setOperateMode(true)}
-            title="Switch to full-screen broadcast switcher console"
+            onClick={() => setStudioView("operate")}
+            title="Return to live switcher monitors"
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#30d158]/40 bg-[#30d158]/14 px-2.5 text-[11.5px] font-semibold text-[#30d158] transition-colors hover:bg-[#30d158]/22 cursor-pointer"
           >
-            <Maximize2 className="h-3.5 w-3.5" /> Operate Console
+            <Maximize2 className="h-3.5 w-3.5" /> Back to Operate
           </button>
           <button
             type="button"
@@ -4768,8 +4760,8 @@ export function LiveStudioClient({
         <span className="truncate text-[11.5px] text-[#a1a1aa]">{status}</span>
       </div>
 
-      {/* OBS-STYLE 1-CLICK ACCOUNT CONNECT & GO LIVE DECK — stays mounted for active stream session, hides in Operate Mode */}
-      <div className={operateMode ? "hidden" : "glass-panel rounded-xl p-4 space-y-3.5"}>
+      {/* OBS-STYLE 1-CLICK ACCOUNT CONNECT & GO LIVE DECK — mounted inside the unified frame under STREAM tab */}
+      <div className={studioView === "stream" ? "glass-panel mx-auto w-full max-w-5xl min-h-0 flex-1 overflow-y-auto rounded-xl p-4 space-y-3.5" : "hidden"}>
         <SocialConnectPanel
           mode="live"
           returnTo="/live"
@@ -4972,11 +4964,21 @@ export function LiveStudioClient({
         </div>
       </div>
 
-      {/* MAIN BROADCAST CONTROL ROOM (expands to full-screen switcher console in Operate Mode) */}
-      <div className={operateMode ? "flex min-h-0 flex-1 flex-col gap-2" : "grid grid-cols-1 items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_380px]"}>
+      {/* MAIN BROADCAST CONTROL ROOM — unified inside the permanent full-screen frame */}
+      <div
+        className={
+          operateMode
+            ? "flex min-h-0 flex-1 flex-col gap-2"
+            : studioView === "stream"
+              ? "hidden"
+              : studioView === "cameras" || studioView === "graphics"
+                ? "grid min-h-0 flex-1 grid-cols-1 items-start gap-3 overflow-y-auto pr-0.5 xl:grid-cols-[minmax(0,1fr)_390px]"
+                : "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5"
+        }
+      >
         {/* LEFT: MONITORS + UNIFIED TABBED PRODUCTION DECK */}
         <div className={operateMode ? "flex min-h-0 flex-1 flex-col gap-2" : "min-w-0 space-y-3.5"}>
-          <div className={operateMode ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[rgba(10,10,14,0.65)]" : "glass-panel overflow-hidden rounded-xl"}>
+          <div className={operateMode ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[rgba(10,10,14,0.65)]" : studioView === "cameras" ? "glass-panel overflow-hidden rounded-xl" : "hidden"}>
             <div className={operateMode ? "hidden" : "flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-4 py-2.5"}>
               <div className="flex items-center gap-2 text-[12px] font-medium text-[#f5f5f7]">
                 <span className="h-2 w-2 rounded-full bg-[#d11a2a]" />
@@ -5324,11 +5326,11 @@ export function LiveStudioClient({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setOperateMode(false)}
+                        onClick={() => setStudioView("cameras")}
                         title="Manage devices & cameras"
                         className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[9px] text-[#f5f5f7] hover:bg-white/[0.1] cursor-pointer"
                       >
-                        Setup
+                        Cameras
                       </button>
                     </div>
                   </div>
@@ -5791,21 +5793,20 @@ export function LiveStudioClient({
                 </div>
               </div>
 
-              {/* Live Status & Hotkey Strip */}
-              <div className="flex h-6 shrink-0 items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 text-[10px]">
-                <span className={`truncate ${/error|alert|fail|denied|block/i.test(status) ? "font-semibold text-[#ff6961]" : "text-[#a1a1aa]"}`}>
-                  {status}
-                </span>
-                <span className="hidden shrink-0 font-mono text-[9px] text-[#71717a] sm:inline">
-                  1–9 Cut · Shift+1–9 Next · Space Take · Esc Close DSP
-                </span>
-              </div>
+            <div className="flex h-6 shrink-0 items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 text-[10px]">
+              <span className={`truncate ${/error|alert|fail|denied|block/i.test(status) ? "font-semibold text-[#ff6961]" : "text-[#a1a1aa]"}`}>
+                {status}
+              </span>
+              <span className="hidden shrink-0 font-mono text-[9px] text-[#71717a] sm:inline">
+                1–9 Cut · Shift+1–9 Next · Space Take · Esc Close DSP
+              </span>
+            </div>
             </>
           )}
 
-          {/* UNIFIED TABBED PRODUCTION DECK (kept mounted so waveCanvasRef & audio meters run live inside Operate Mode!) */}
-          <div className={operateMode ? "hidden" : "glass-panel overflow-hidden rounded-xl"}>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-3 py-2">
+          {/* UNIFIED TABBED PRODUCTION DECK (Audio / Media / Multiview / Graphics — mounted directly inside the unified frame!) */}
+          <div className={studioView === "audio" || studioView === "media" || studioView === "cameras" || studioView === "graphics" ? "glass-panel overflow-hidden rounded-xl" : "hidden"}>
+            <div className="hidden">
               <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Production Console">
                 {([
                   { id: "multiview", label: `Multiview (${visibleCamCount})` },
@@ -6399,9 +6400,9 @@ export function LiveStudioClient({
           )}
         </div>
 
-        {/* RIGHT: CAMERAS (ALWAYS 16:9 LANDSCAPE) + LOWER-THIRD + TEMPLATE DECK + NDI + REPLAY BUFFER — hidden in Operate Mode */}
-        <div className={operateMode ? "hidden" : "min-w-0 space-y-3.5"}>
-          <div className="glass-panel space-y-2.5 rounded-xl p-3.5">
+        {/* RIGHT: CAMERAS / LOWER-THIRD / EXACT OVERLAY / NDI / REPLAY — shown cleanly inside CAMERAS & GRAPHICS tabs of the unified frame */}
+        <div className={studioView === "cameras" || studioView === "graphics" ? "min-w-0 space-y-3.5" : "hidden"}>
+          <div className={studioView === "cameras" ? "glass-panel space-y-2.5 rounded-xl p-3.5" : "hidden"}>
             <div className="flex items-center justify-between border-b border-white/[0.09] pb-2">
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
                 <Camera className="h-3.5 w-3.5" /> Cameras (USB, Capture &amp; Web / VDO.Ninja)
@@ -6781,7 +6782,7 @@ export function LiveStudioClient({
           </div>
 
           {/* Compact Broadcast Lower-Third Quick Toggle */}
-          <div className="glass-panel space-y-2.5 rounded-xl p-3.5">
+          <div className={studioView === "graphics" ? "glass-panel space-y-2.5 rounded-xl p-3.5" : "hidden"}>
             <label className="flex items-center justify-between text-[11.5px] font-medium text-[#f5f5f7]">
               <span className="flex items-center gap-1.5">
                 <Type className="h-3.5 w-3.5" /> Broadcast Lower-Third
@@ -6810,7 +6811,7 @@ export function LiveStudioClient({
           </div>
 
           {/* Custom Template Deck (balances right column cleanly alongside left column) */}
-          <section className="glass-panel space-y-2.5 rounded-xl p-2.5">
+          <section className={studioView === "graphics" ? "glass-panel space-y-2.5 rounded-xl p-2.5" : "hidden"}>
             <div className="flex items-center justify-between gap-2">
               <div><h3 className="text-[12px] font-semibold text-white">Custom Template Deck</h3><p className="mt-0.5 text-[9px] text-[#a1a1aa]">Design Studio handoff · Preview → Program</p></div>
               <span className={`rounded px-2 py-1 text-[9px] font-bold ${(exactOverlayProgram?.active || customGraphicProgram?.active) ? "bg-[rgba(255,255,255,0.07)] text-[#ff453a]" : (exactOverlayPreview || customGraphicPreview) ? "bg-[rgba(48,209,88,0.16)] text-[#30d158]" : "bg-[rgba(255,255,255,0.07)] text-[#a1a1aa]"}`}>{(exactOverlayProgram?.active || customGraphicProgram?.active) ? "ON AIR" : (exactOverlayPreview || customGraphicPreview) ? "PREVIEW READY" : "NO TEMPLATE"}</span>
@@ -7002,7 +7003,7 @@ export function LiveStudioClient({
           </section>
 
           {/* Compact NDI® Program Video Output */}
-          <div className="glass-panel space-y-2.5 rounded-xl p-2.5">
+          <div className={studioView === "cameras" ? "glass-panel space-y-2.5 rounded-xl p-2.5" : "hidden"}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#f5f5f7]">
                 <Radio className="h-3.5 w-3.5" /> NDI® Output
@@ -7029,6 +7030,7 @@ export function LiveStudioClient({
           </div>
 
           {/* Instant Replay Buffer */}
+          <div className={studioView === "cameras" ? "block" : "hidden"}>
           <ReplayBufferPanel getProgramStream={() => {
             const canvas = programCanvasRef.current;
             if (!canvas) throw new Error("Program canvas is not ready.");
@@ -7036,8 +7038,21 @@ export function LiveStudioClient({
             mixDestRef.current?.stream.getAudioTracks().forEach(track => stream.addTrack(track.clone()));
             return stream;
           }} />
+          </div>
         </div>
       </div>
+
+      {/* Persistent live status bar across all views in the unified Live Studio frame */}
+      {!operateMode && (
+        <div className="flex h-6 shrink-0 items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 text-[10px]">
+          <span className={`truncate ${/error|alert|fail|denied|block/i.test(status) ? "font-semibold text-[#ff6961]" : "text-[#a1a1aa]"}`}>
+            {status}
+          </span>
+          <span className="hidden shrink-0 font-mono text-[9px] text-[#71717a] sm:inline">
+            Live frame stays connected across all tabs · Press OPERATE to return to switcher
+          </span>
+        </div>
+      )}
 
       {/* FLEXIBLE FULLSCREEN PREVIEW (ALL SCENES GRID OR SINGLE SCENE) */}
       {fullscreenTarget && (
