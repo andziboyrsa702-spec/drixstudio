@@ -76,7 +76,7 @@ import { removeImageBackgroundToPng } from "@/lib/background-removal";
 import { DrixFontPicker } from "@/components/drix-font-picker";
 import { LiveGraphicCanvas, type CanvasBackdropMode, type CanvasRenderEngineMode } from "@/components/live-graphic-canvas";
 import { DesignElementsBrowser } from "@/components/design-elements-browser";
-import { VideoSequencesStudio } from "@/components/video-sequences-studio";
+import { DrixIntroStudio } from "@/components/drix-intro-studio";
 import { VectorArtboardStudio } from "@/components/vector-artboard-studio";
 import { ExactTemplateCollectionsStudio, type ExactCollectionKind } from "@/components/exact-template-collections-studio";
 import { isLegacyTemplateReplaced } from "@/lib/template-replacement-policy";
@@ -404,7 +404,6 @@ export function GraphicsTemplateDesigner({
 }) {
   const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact">("graphics");
   const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
-  const [initialVideoId, setInitialVideoId] = useState<string | undefined>(undefined);
   const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(undefined);
   const [initialExactCollection, setInitialExactCollection] = useState<ExactCollectionKind>("broadcast");
   const [initialExactItemId, setInitialExactItemId] = useState<string | undefined>(undefined);
@@ -551,8 +550,6 @@ export function GraphicsTemplateDesigner({
         }
         const deckParam = params.get("deck");
         if (deckParam) setInitialDeckId(deckParam);
-        const videoParam = params.get("video");
-        if (videoParam) setInitialVideoId(videoParam);
         const artboardParam = params.get("artboard");
         if (artboardParam) setInitialArtboardId(artboardParam);
         const tplId = params.get("template");
@@ -1334,8 +1331,8 @@ export function GraphicsTemplateDesigner({
                 type="button"
                 onClick={() => setDesignMode(mode)}
                 className={`h-6 rounded-md px-2.5 text-[11px] font-medium tracking-[0.01em] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${designMode === mode
-                    ? "bg-white/[0.14] text-[#f5f5f7]"
-                    : "text-[#a1a1aa] hover:text-[#f5f5f7]"
+                  ? "bg-white/[0.14] text-[#f5f5f7]"
+                  : "text-[#a1a1aa] hover:text-[#f5f5f7]"
                   }`}
               >
                 {label}
@@ -1468,7 +1465,7 @@ export function GraphicsTemplateDesigner({
           initialItemId={initialDeckId ?? initialExactItemId}
         />
       ) : designMode === "videos" ? (
-        <VideoSequencesStudio initialVideoId={initialVideoId} />
+        <DrixIntroStudio />
       ) : (
         <>
           {importError && (
@@ -1480,12 +1477,12 @@ export function GraphicsTemplateDesigner({
           {/* ── B / C / D. MAIN 3-ZONE PROFESSIONAL CREATIVE WORKSPACE ── */}
           <div
             className={`grid items-stretch gap-2 ${leftOpen && rightOpen
-                ? "xl:grid-cols-[296px_minmax(0,1fr)_272px]"
-                : leftOpen && !rightOpen
-                  ? "xl:grid-cols-[296px_minmax(0,1fr)]"
-                  : !leftOpen && rightOpen
-                    ? "xl:grid-cols-[minmax(0,1fr)_272px]"
-                    : "xl:grid-cols-[minmax(0,1fr)]"
+              ? "xl:grid-cols-[296px_minmax(0,1fr)_272px]"
+              : leftOpen && !rightOpen
+                ? "xl:grid-cols-[296px_minmax(0,1fr)]"
+                : !leftOpen && rightOpen
+                  ? "xl:grid-cols-[minmax(0,1fr)_272px]"
+                  : "xl:grid-cols-[minmax(0,1fr)]"
               }`}
           >
             {/* B. Left Resource Rail + Collapsible Panel */}
@@ -1512,8 +1509,8 @@ export function GraphicsTemplateDesigner({
                           aria-label={label}
                           aria-pressed={isActive}
                           className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${isActive
-                              ? "bg-[rgba(18,18,24,0.58)] text-white"
-                              : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
+                            ? "bg-[rgba(18,18,24,0.58)] text-white"
+                            : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
                             }`}
                         >
                           {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
@@ -1542,8 +1539,8 @@ export function GraphicsTemplateDesigner({
                           aria-label={label}
                           aria-pressed={isActive}
                           className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${isActive
-                              ? "bg-[rgba(18,18,24,0.58)] text-white"
-                              : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
+                            ? "bg-[rgba(18,18,24,0.58)] text-white"
+                            : "text-[#71717a] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
                             }`}
                         >
                           {isActive && <span className="absolute -left-[7px] top-2 bottom-2 w-[2px] rounded-r bg-[#d11a2a]" />}
@@ -1590,8 +1587,8 @@ export function GraphicsTemplateDesigner({
                               type="button"
                               onClick={() => setCategory(item)}
                               className={`shrink-0 rounded-[4px] px-2 py-1 text-[10px] font-medium transition-colors duration-150 cursor-pointer ${active
-                                  ? "bg-white/[0.06] text-white"
-                                  : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
+                                ? "bg-white/[0.06] text-white"
+                                : "text-[#a1a1aa] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
                                 }`}
                             >
                               {item}
@@ -1625,8 +1622,8 @@ export function GraphicsTemplateDesigner({
                                 setStatus(`Loaded ${item.name}`);
                               }}
                               className={`group w-full overflow-hidden rounded-[5px] border text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff3746]/45 ${isSelected
-                                  ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
-                                  : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11] hover:bg-white/[0.08]"
+                                ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
+                                : "border-white/[0.08] bg-[rgba(8,8,12,0.68)] hover:border-white/[0.11] hover:bg-white/[0.08]"
                                 }`}
                             >
                               <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-[rgba(8,8,12,0.68)]">
@@ -1717,8 +1714,8 @@ export function GraphicsTemplateDesigner({
                                 setStatus(`Applied motion video style: ${mp.label}`);
                               }}
                               className={`flex items-center justify-between rounded-md border px-2.5 py-2 text-left transition cursor-pointer ${(design.motionPreset ?? "none") === mp.value
-                                  ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
-                                  : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
+                                ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                                : "border-white/[0.08] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
                                 }`}
                             >
                               <div>
@@ -1791,8 +1788,8 @@ export function GraphicsTemplateDesigner({
                               type="button"
                               onClick={() => update({ photoFilter: f.value })}
                               className={`rounded px-1.5 py-1 text-[9.5px] font-medium cursor-pointer ${(design.photoFilter ?? "none") === f.value
-                                  ? "bg-[#d11a2a] text-white"
-                                  : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa] hover:text-white"
+                                ? "bg-[#d11a2a] text-white"
+                                : "bg-[rgba(255,255,255,0.06)] text-[#a1a1aa] hover:text-white"
                                 }`}
                             >
                               {f.label}
@@ -1951,8 +1948,8 @@ export function GraphicsTemplateDesigner({
                             key={layer.id}
                             onClick={() => setSelectedLayerId(layer.id)}
                             className={`flex items-center justify-between gap-1.5 rounded border px-2 py-1.5 text-[11px] cursor-pointer ${selectedLayerId === layer.id
-                                ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
-                                : "border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
+                              ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)] text-white"
+                              : "border-[rgba(255,255,255,0.10)] bg-[rgba(18,18,24,0.58)] text-[#f5f5f7] hover:border-white/[0.11]"
                               }`}
                           >
                             <span className="truncate font-medium">{layer.name}</span>
@@ -2176,8 +2173,8 @@ export function GraphicsTemplateDesigner({
                                   e.dataTransfer.effectAllowed = "copy";
                                 }}
                                 className={`overflow-hidden rounded border p-1.5 text-left cursor-grab active:cursor-grabbing ${design.logoDataUrl === logo.url
-                                    ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
-                                    : "border-white/[0.11] bg-[rgba(18,18,24,0.58)] hover:border-[#ff3746]/45"
+                                  ? "border-[#ff3746]/45 bg-[rgba(18,18,24,0.58)]"
+                                  : "border-white/[0.11] bg-[rgba(18,18,24,0.58)] hover:border-[#ff3746]/45"
                                   }`}
                               >
                                 <div className="checkerboard flex h-12 items-center justify-center rounded p-1">
@@ -2400,8 +2397,8 @@ export function GraphicsTemplateDesigner({
                             height: `${(box.height / stageDims.height) * 100}%`
                           }}
                           className={`absolute z-20 cursor-move rounded-[2px] transition-colors ${isSelected
-                              ? "border border-[#ff3746]/45 bg-[#d11a2a]/[0.05]"
-                              : "border border-transparent hover:border-white/55 hover:bg-white/[0.04]"
+                            ? "border border-[#ff3746]/45 bg-[#d11a2a]/[0.05]"
+                            : "border border-transparent hover:border-white/55 hover:bg-white/[0.04]"
                             }`}
                         >
                           {(isSelected || isEditing) && (
@@ -2549,10 +2546,10 @@ export function GraphicsTemplateDesigner({
                             height: `${(layer.height / stageDims.height) * 100}%`
                           }}
                           className={`absolute z-20 ${layer.locked ? "cursor-not-allowed" : "cursor-move"} ${dropTargetLayerId === layer.id
-                              ? "ring-4 ring-[#ff3746]/45 bg-[#d11a2a]/15"
-                              : isSelected
-                                ? "ring-2 ring-white bg-white/[0.04]"
-                                : "hover:ring-1 hover:ring-white/50"
+                            ? "ring-4 ring-[#ff3746]/45 bg-[#d11a2a]/15"
+                            : isSelected
+                              ? "ring-2 ring-white bg-white/[0.04]"
+                              : "hover:ring-1 hover:ring-white/50"
                             }`}
                         >
                           {isEditing && canInlineEdit && (
@@ -3076,8 +3073,8 @@ export function GraphicsTemplateDesigner({
                                 type="button"
                                 onClick={() => updateLayer(selectedLayer.id, { imageShape: shape })}
                                 className={`rounded-[3px] py-1 text-[9.5px] font-medium capitalize transition-colors duration-150 cursor-pointer ${(selectedLayer.imageShape ?? "rounded") === shape
-                                    ? "bg-white/[0.06] text-white"
-                                    : "text-[#a1a1aa] hover:text-white"
+                                  ? "bg-white/[0.06] text-white"
+                                  : "text-[#a1a1aa] hover:text-white"
                                   }`}
                               >
                                 {shape}
