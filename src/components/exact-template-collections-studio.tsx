@@ -226,7 +226,7 @@ export function BroadcastOverlayPreview({
       : { background: "linear-gradient(#5d6875 0 55%, #39533f 55%)" };
 
   return (
-    <div ref={ref} className={`relative overflow-hidden ${className}`} style={{ aspectRatio: "16 / 9", ...bgStyle }}>
+    <div ref={ref} className={`pointer-events-none select-none relative overflow-hidden ${className}`} style={{ aspectRatio: "16 / 9", ...bgStyle }}>
       <div
         key={animateKey}
         className={`drix-bo-stage${animateKey > 0 ? " animate" : ""}`}
@@ -260,7 +260,7 @@ export function ChurchDesignPreview({
   return (
     <div
       ref={ref}
-      className={`relative flex items-center justify-center overflow-hidden ${className}`}
+      className={`pointer-events-none select-none relative flex items-center justify-center overflow-hidden ${className}`}
       style={{ aspectRatio: `${item.width} / ${item.height}` }}
     >
       <div
@@ -313,7 +313,7 @@ export function SportsEventPreview({
   return (
     <div
       ref={ref}
-      className={`drix-se-root relative flex items-center justify-center overflow-hidden ${className}`}
+      className={`drix-se-root pointer-events-none select-none relative flex items-center justify-center overflow-hidden ${className}`}
       style={{ aspectRatio: `${item.width} / ${item.height}` }}
     >
       <div
@@ -349,7 +349,7 @@ export function PresentationIdeaPreview({
       : item.contentSlideHtml);
   return (
     <div
-      className={`drix-pi-slide relative overflow-hidden ${className}`}
+      className={`drix-pi-slide pointer-events-none select-none relative overflow-hidden ${className}`}
       style={{ aspectRatio: "16 / 9" }}
       dangerouslySetInnerHTML={{ __html: html || "" }}
     />

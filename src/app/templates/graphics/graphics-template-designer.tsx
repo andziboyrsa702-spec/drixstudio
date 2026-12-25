@@ -395,20 +395,67 @@ function makeLayer(
   };
 }
 
+export type DesignerInitialParams = {
+  mode?: string;
+  item?: string;
+  deck?: string;
+  artboard?: string;
+  template?: string;
+};
+
+function resolveInitialDesignerState(params?: DesignerInitialParams) {
+  const modeParam = params?.mode;
+  let mode: "graphics" | "slides" | "videos" | "vector" | "exact" = "graphics";
+  let exactCollection: ExactCollectionKind = "broadcast";
+  let exactItemId: string | undefined = undefined;
+  if (modeParam === "videos" || modeParam === "vector") {
+    mode = modeParam;
+  } else if (modeParam === "slides") {
+    mode = "exact";
+    exactCollection = "presentations";
+    exactItemId = params?.deck ?? params?.item;
+  } else if (
+    modeParam === "broadcast" ||
+    modeParam === "church" ||
+    modeParam === "sports" ||
+    modeParam === "presentations" ||
+    modeParam === "exact"
+  ) {
+    mode = "exact";
+    exactCollection = modeParam === "exact" ? "presentations" : modeParam;
+    exactItemId = params?.item;
+  }
+  const foundTemplate = params?.template
+    ? LIVE_GRAPHIC_CATALOG.find(item => item.id === params.template)
+    : undefined;
+  return {
+    mode,
+    exactCollection,
+    exactItemId,
+    deckId: params?.deck,
+    artboardId: params?.artboard,
+    template: foundTemplate ? { ...foundTemplate } : LIVE_GRAPHIC_CATALOG[0],
+    templateName: foundTemplate?.name
+  };
+}
+
 export function GraphicsTemplateDesigner({
   cloudBrandKits = [],
-  cloudLogos = []
+  cloudLogos = [],
+  initialParams
 }: {
   cloudBrandKits?: CloudBrandKit[];
   cloudLogos?: CloudBrandLogo[];
+  initialParams?: DesignerInitialParams;
 }) {
-  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact">("graphics");
-  const [initialDeckId, setInitialDeckId] = useState<string | undefined>(undefined);
-  const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(undefined);
-  const [initialExactCollection, setInitialExactCollection] = useState<ExactCollectionKind>("broadcast");
-  const [initialExactItemId, setInitialExactItemId] = useState<string | undefined>(undefined);
-  const [design, setDesign] = useState<LiveGraphicTemplate>(LIVE_GRAPHIC_CATALOG[0]);
-  const [v2Doc, setV2Doc] = useState<DrixTemplateDocument>(() => convertLiveTemplateToDocument(LIVE_GRAPHIC_CATALOG[0]));
+  const initState = resolveInitialDesignerState(initialParams);
+  const [designMode, setDesignMode] = useState<"graphics" | "slides" | "videos" | "vector" | "exact">(initState.mode);
+  const [initialDeckId, setInitialDeckId] = useState<string | undefined>(initState.deckId);
+  const [initialArtboardId, setInitialArtboardId] = useState<string | undefined>(initState.artboardId);
+  const [initialExactCollection, setInitialExactCollection] = useState<ExactCollectionKind>(initState.exactCollection);
+  const [initialExactItemId, setInitialExactItemId] = useState<string | undefined>(initState.exactItemId);
+  const [design, setDesign] = useState<LiveGraphicTemplate>(initState.template);
+  const [v2Doc, setV2Doc] = useState<DrixTemplateDocument>(() => convertLiveTemplateToDocument(initState.template));
   const [renderEngine, setRenderEngine] = useState<CanvasRenderEngineMode>("auto");
   const [activeBackend, setActiveBackend] = useState<RenderBackendId>("canvas2d");
   const [gpuFx, setGpuFx] = useState<ShaderFxUniforms>(DEFAULT_SHADER_FX);
@@ -505,65 +552,87 @@ export function GraphicsTemplateDesigner({
       const parsedV2List: DrixTemplateDocument[] = storedV2
         ? (JSON.parse(storedV2) as unknown[]).filter(validateDrixDocument)
         : [];
-      const stored = localStorage.getItem(SAVED_KEY);
       if (parsedV2List.length > 0) {
         setSaved(parsedV2List.map(convertDocumentToLiveTemplate));
-      } else if (stored) {
-        const parsed = JSON.parse(stored) as Array<Partial<LiveGraphicTemplate>>;
-        setSaved(parsed.map(normalizeTemplate));
+      } else {
+        const stored = localStorage.getItem(SAVED_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored) as Array<Partial<LiveGraphicTemplate>>;
+          setSaved(parsed.map(normalizeTemplate));
+        }
       }
+    } catch {
+      // ignore corrupt saved templates so URL deep-links always open
+    }
+
+    try {
       const brandRaw = localStorage.getItem(BRAND_KEY);
       if (brandRaw) {
         const parsed = JSON.parse(brandRaw) as CloudBrandKit[];
         setLocalKits(parsed);
       }
+    } catch {
+      // ignore corrupt brand kits
+    }
+
+    // Apply URL deep-link query params unconditionally so tapping any design always opens it.
+    let openedFromUrl = false;
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const modeParam = params.get("mode");
+      const itemParam = params.get("item");
+      const deckParam = params.get("deck");
+      const artboardParam = params.get("artboard");
+      const tplId = params.get("template");
+
+      if (modeParam === "videos" || modeParam === "vector") {
+        setDesignMode(modeParam);
+        openedFromUrl = true;
+      } else if (modeParam === "slides") {
+        setDesignMode("exact");
+        setInitialExactCollection("presentations");
+        if (deckParam ?? itemParam) setInitialExactItemId(deckParam ?? itemParam ?? undefined);
+        openedFromUrl = true;
+      } else if (
+        modeParam === "broadcast" ||
+        modeParam === "church" ||
+        modeParam === "sports" ||
+        modeParam === "presentations" ||
+        modeParam === "exact"
+      ) {
+        setDesignMode("exact");
+        setInitialExactCollection(modeParam === "exact" ? "presentations" : modeParam);
+        if (itemParam) setInitialExactItemId(itemParam);
+        openedFromUrl = true;
+      }
+      if (deckParam) setInitialDeckId(deckParam);
+      if (artboardParam) setInitialArtboardId(artboardParam);
+      if (tplId) {
+        const found = LIVE_GRAPHIC_CATALOG.find(item => item.id === tplId);
+        if (found) {
+          setDesign({ ...found });
+          setAnimNonce(Date.now());
+          setStatus(`Loaded live template: ${found.name}`);
+          openedFromUrl = true;
+        }
+      }
+    }
+
+    try {
       const handoffRaw = localStorage.getItem("drix_graphic_template_handoff_v1");
       if (handoffRaw) {
-        const handoff = JSON.parse(handoffRaw) as Partial<LiveGraphicTemplate>;
-        if (handoff && typeof handoff.title === "string" && typeof handoff.variant === "string") {
-          setDesign(normalizeTemplate(handoff));
-          setAnimNonce(Date.now());
-          setStatus(`Loaded template: ${handoff.name || handoff.title}`);
-        }
         localStorage.removeItem("drix_graphic_template_handoff_v1");
-      } else if (typeof window !== "undefined") {
-        const params = new URLSearchParams(window.location.search);
-        const modeParam = params.get("mode");
-        if (modeParam === "videos" || modeParam === "vector") {
-          setDesignMode(modeParam);
-        } else if (modeParam === "slides") {
-          setDesignMode("exact");
-          setInitialExactCollection("presentations");
-          const deckParam = params.get("deck") ?? params.get("item");
-          if (deckParam) setInitialExactItemId(deckParam);
-        } else if (
-          modeParam === "broadcast" ||
-          modeParam === "church" ||
-          modeParam === "sports" ||
-          modeParam === "presentations" ||
-          modeParam === "exact"
-        ) {
-          setDesignMode("exact");
-          setInitialExactCollection(modeParam === "exact" ? "presentations" : modeParam);
-          const itemParam = params.get("item");
-          if (itemParam) setInitialExactItemId(itemParam);
-        }
-        const deckParam = params.get("deck");
-        if (deckParam) setInitialDeckId(deckParam);
-        const artboardParam = params.get("artboard");
-        if (artboardParam) setInitialArtboardId(artboardParam);
-        const tplId = params.get("template");
-        if (tplId) {
-          const found = LIVE_GRAPHIC_CATALOG.find(item => item.id === tplId);
-          if (found) {
-            setDesign({ ...found });
+        if (!openedFromUrl) {
+          const handoff = JSON.parse(handoffRaw) as Partial<LiveGraphicTemplate>;
+          if (handoff && typeof handoff.title === "string" && typeof handoff.variant === "string") {
+            setDesign(normalizeTemplate(handoff));
             setAnimNonce(Date.now());
-            setStatus(`Loaded live template: ${found.name}`);
+            setStatus(`Loaded template: ${handoff.name || handoff.title}`);
           }
         }
       }
     } catch {
-      setStatus("Some saved browser data could not be loaded.");
+      // ignore corrupt handoff payload
     }
   }, []);
 

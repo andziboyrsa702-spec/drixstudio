@@ -312,7 +312,7 @@ export function StudioShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-transparent text-[#f5f5f7]">
+    <div className="relative z-10 flex min-h-screen bg-transparent text-[#f5f5f7]">
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       <aside

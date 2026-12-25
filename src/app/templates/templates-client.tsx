@@ -402,7 +402,7 @@ export function TemplatesClient() {
         </div>
 
         {/* Format Launcher Row — Canva-style quick format picker */}
-        <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-9">
+        <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
           {FORMAT_TILES.map(tile => {
             const Icon = tile.icon;
             const active = destination === tile.id;
@@ -1176,9 +1176,12 @@ export function TemplatesClient() {
                   onMouseLeave={() => setHoveredLiveId(curr => (curr === item.id ? null : curr))}
                   className="glass-panel group flex flex-col overflow-hidden rounded-xl transition-all hover:border-white/[0.22]"
                 >
-                  <div className={`relative flex w-full items-center justify-center overflow-hidden ${isVertical || isSquare ? "h-[270px] bg-[rgba(8,8,12,0.68)] py-3" : "aspect-video bg-[rgba(8,8,12,0.68)]"}`}>
+                  <Link
+                    href={`/templates/graphics?template=${encodeURIComponent(item.id)}`}
+                    className={`relative flex w-full items-center justify-center overflow-hidden cursor-pointer ${isVertical || isSquare ? "h-[270px] bg-[rgba(8,8,12,0.68)] py-3" : "aspect-video bg-[rgba(8,8,12,0.68)]"}`}
+                  >
                     <div
-                      className={
+                      className={`pointer-events-none select-none ${
                         item.aspectRatio === "9:16"
                           ? "h-full aspect-[9/16] overflow-hidden rounded ring-1 ring-white/10"
                           : item.aspectRatio === "4:5"
@@ -1186,7 +1189,7 @@ export function TemplatesClient() {
                             : isSquare
                               ? "h-full aspect-square overflow-hidden rounded ring-1 ring-white/10"
                               : "h-full w-full"
-                      }
+                      }`}
                     >
                       <LiveGraphicCanvas
                         template={item}
@@ -1196,7 +1199,7 @@ export function TemplatesClient() {
                         scale={isVertical ? 0.36 : 0.38}
                       />
                     </div>
-                  </div>
+                  </Link>
                   <div className="flex flex-1 flex-col justify-between p-4">
                     <div>
                       <h3 className="text-[14px] font-semibold text-white">{item.name}</h3>

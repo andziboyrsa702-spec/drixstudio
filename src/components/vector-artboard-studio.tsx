@@ -123,10 +123,11 @@ export function VectorArtboardPreview({
     window.addEventListener("pointerup", onUp);
   }
 
+  const isInteractive = Boolean(onDragText || onSelectText);
   return (
     <div
       ref={wrapRef}
-      className={`relative flex items-center justify-center overflow-hidden ${className}`}
+      className={`${isInteractive ? "" : "pointer-events-none select-none "}relative flex items-center justify-center overflow-hidden ${className}`}
       style={{ aspectRatio: `${design.width} / ${design.height}` }}
     >
       <div

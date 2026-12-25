@@ -2,8 +2,27 @@ import { requireStudioUser } from "@/lib/studio-data";
 import { StudioShell } from "@/components/studio-shell";
 import { GraphicsTemplateDesigner, type CloudBrandKit, type CloudBrandLogo } from "./graphics-template-designer";
 
-export default async function GraphicsTemplatesPage() {
+export default async function GraphicsTemplatesPage({
+  searchParams
+}: {
+  searchParams?: Promise<{
+    mode?: string | string[];
+    item?: string | string[];
+    deck?: string | string[];
+    artboard?: string | string[];
+    template?: string | string[];
+  }>;
+}) {
   const { supabase, user, displayName } = await requireStudioUser();
+  const resolvedParams = (await searchParams) ?? {};
+  const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v) || undefined;
+  const initialParams = {
+    mode: first(resolvedParams.mode),
+    item: first(resolvedParams.item),
+    deck: first(resolvedParams.deck),
+    artboard: first(resolvedParams.artboard),
+    template: first(resolvedParams.template)
+  };
 
   const [{ data: brandRows }, { data: imageAssets }] = await Promise.all([
     supabase
@@ -71,7 +90,11 @@ export default async function GraphicsTemplatesPage() {
       sectionTitle="DRIX Design Studio"
       sectionSubtitle="Posters, video intros & outros, presentations, photos, 1,500+ vector elements and live broadcast sync"
     >
-      <GraphicsTemplateDesigner cloudBrandKits={cloudBrandKits} cloudLogos={cloudLogos} />
+      <GraphicsTemplateDesigner
+        cloudBrandKits={cloudBrandKits}
+        cloudLogos={cloudLogos}
+        initialParams={initialParams}
+      />
     </StudioShell>
   );
 }
